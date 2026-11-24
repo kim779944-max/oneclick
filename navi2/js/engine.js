@@ -198,22 +198,16 @@
       return { lv:k.lv, l:k.l, p:k.p || '', t:k.t };
     });
 
-    /* 153번: ① 문항에서 직접 물어본 영역의 단정 한 줄 + ② 반전 한 줄 (뜻풀이 없음) */
+    /* 153 보강(2026-11-24): 단정 한 줄(DECL) + 생활 예시 한 줄(TURN) — 그 외 문장 0 */
     var V = NAV.VOICE || { DECL:{}, TURN:{} };
     var secAxis = sc.rank[1] && sc.rank[1].v > 0 ? sc.rank[1].t : OPP[primary];
     var turn = (V.TURN[primary] || {})[groupOf(secAxis)] || '';
     var ordered = picks.slice().sort(function(a, b){ return (a.lv - b.lv) || 0; });
     var mainPick = ordered.filter(function(k){ return k.t === primary && k.s; })[0] || null;
     var subj = isSelf ? '당신은 ' : '그 사람은 ';
-    var decl = String(V.DECL[primary] || '').replace(/^당신은 /, subj);
-    var said = mainPick ? subj + mainPick.s : decl;
-    var declare = (said + ' ' + turn).trim();
-    var more = [], usedLv = {};
-    if (mainPick) usedLv[mainPick.lv] = 1;
-    ordered.filter(function(k){ return k.s && k !== mainPick && (k.t === secAxis || k.t2 === primary); })
-      .concat(ordered.filter(function(k){ return k.s && k !== mainPick; }))
-      .forEach(function(k){ if (more.length < 2 && !usedLv[k.lv]){ usedLv[k.lv] = 1; more.push(k.s); } });
-    var voiceInner = [mainPick ? decl : ''].concat(more).filter(Boolean).join(' ');
+    var decl = subj + String(V.DECL[primary] || '');
+    var declare = decl;          /* 단정 한 줄 */
+    var voiceInner = turn;       /* 생활 예시 한 줄 — 고른 보기 문장을 이어 붙이지 않는다 */
 
     var view = {
       teaser: isSelf ? (sub.line[band] || sub.line.mid)

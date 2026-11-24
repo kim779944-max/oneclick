@@ -64,10 +64,10 @@
 
   /* ── v2 결과지 검사 (2026-11-21) ──
      ㉠ 금지어 0건  ㉡ 고른 보기 문구 그대로 재출력 0건(+고른 그림 썸네일 0장)
-     ㉢ ①~④ 소제목 순서  ㉣ ③ 소제목 지정 문구 존재
+     ㉢ 4구획 순서(data-part 1→4) + 번호 딱지 0  ㉣ 3구획 소제목 '앞으로' (153 보강 · 2026-11-24)
      금지어는 이 파일 안에서도 글자 그대로 쓰지 않는다(유니코드로만). */
   var BAN_WORD = '\uC131\uACA9';
-  var CAP3 = '그래서 이런 사람은 이런 일이 자주 일어났거나, 앞으로 일어납니다';
+  var CAP3 = '앞으로', NUMS = /[\u2460-\u2463]/;
   function checkResult(bodyEl, picks, pics){
     var txt = String((bodyEl && bodyEl.textContent) || '');
     var caps = [].map.call(bodyEl ? bodyEl.querySelectorAll('.sec > .cap') : [], function(c){ return c.textContent.trim(); });
@@ -76,14 +76,14 @@
     var thumbs = [].filter.call(bodyEl ? bodyEl.querySelectorAll('img') : [], function(im){
       var s = im.getAttribute('src') || ''; return picSrc.indexOf(s) !== -1;
     }).length;
-    var order = caps.map(function(c){ return c.charAt(0); }).join('');
+    var order = [].map.call(bodyEl ? bodyEl.querySelectorAll('.sec[data-part]') : [], function(s){ return s.dataset.part; }).join('');
     var r = {
       banWord: txt.split(BAN_WORD).length - 1,
       echoed: echoed.length, echoedList: echoed, pickedThumbs: thumbs,
-      order: order, orderOk: order === '①②③④',
-      cap3: caps.length >= 3 && caps[2].indexOf(CAP3) !== -1
+      order: order, orderOk: order === '1234' && !NUMS.test(caps.join('')), numMarks: (txt.match(/[\u2460-\u2463]/g) || []).length,
+      cap3: caps.length >= 3 && caps[2] === CAP3
     };
-    r.ok = r.banWord === 0 && r.echoed === 0 && r.pickedThumbs === 0 && r.orderOk && r.cap3;
+    r.ok = r.banWord === 0 && r.echoed === 0 && r.pickedThumbs === 0 && r.orderOk && r.numMarks === 0 && r.cap3;
     return r;
   }
 
