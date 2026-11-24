@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script src="../master.js?v=20261121k"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>KTS 설명서 제작기 — 사진 넣고 1초, 상품 상세설명서 &amp; 부동산 매물 브리핑</title>
+<title>KTS 설명서 제작기 — 사진 넣고 1초, 상품 상세설명서</title>
 <meta name="description" content="상품명·키워드·사진만 넣으면 쿠팡·스마트스토어·블로그용 SEO 상세페이지를, 매물 정보와 사진을 넣으면 권리분석·입지·공시지가·시장조사까지 담은 블로그 3p+ 매물 브리핑을 1초에 만들어 드립니다.">
 <meta name="theme-color" content="#0A1128">
 <style>
@@ -245,7 +245,8 @@
     <div class="brand"><span class="led"></span><div>KTS 설명서 제작기<small>1SEC DETAIL</small></div></div>
     <div class="spacer"></div>
     <a href="https://autooneclick.com/" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;font-size:11px;font-weight:800;color:#FFA24D;text-decoration:none;border:1px solid rgba(255,107,0,.45);border-radius:999px;padding:5px 9px;white-space:nowrap;flex:0 0 auto;letter-spacing:-.2px;">← 쇼룸</a>
-    <div class="sw" role="tablist" aria-label="모드 선택">
+    <!-- 174: 부동산 모드는 listing/poster.html(물건 포스터)로 이관 — 모드 스위치 숨김 -->
+    <div class="sw" role="tablist" aria-label="모드 선택" style="display:none" hidden>
       <button id="swP" class="on" role="tab" aria-selected="true" type="button"><i></i>상품</button>
       <button id="swE" role="tab" aria-selected="false" type="button"><i></i>부동산</button>
     </div>
@@ -262,7 +263,7 @@
     <div class="ticks">
       <span class="tick"><i></i>키워드 자동 배치</span>
       <span class="tick"><i></i>블로그급 서사</span>
-      <span class="tick"><i></i>전체 · 브리핑 · 한 장</span>
+      <span class="tick"><i></i>전체 · 브리핑</span>
     </div>
   </div>
 
@@ -365,7 +366,7 @@
           <label class="fl" for="fContact">문의처</label>
           <input type="text" id="fContact" placeholder="예) 카카오톡 @kts 또는 010-0000-0000">
         </div>
-        <label class="chk"><input type="checkbox" id="fMark" checked> 하단에 KTS 더상세 표시 넣기</label>
+        <label class="chk"><input type="checkbox" id="fMark" checked> 하단에 KTS 설명서 제작기 표시 넣기</label>
         <div>
           <label class="fl" for="fWidth">이미지 크기</label>
           <select id="fWidth" class="nat">
@@ -508,7 +509,7 @@
           <label class="fl" for="ePriceNote">가격 명분 한 줄 <span style="color:#5E6F91;font-weight:600">(선택)</span></label>
           <input type="text" id="ePriceNote" placeholder="예) 감정 52억 대비 7억 낮은 급매 조건">
         </div>
-        <label class="chk"><input type="checkbox" id="eMark" checked> 하단에 KTS 더상세 표시 넣기</label>
+        <label class="chk"><input type="checkbox" id="eMark" checked> 하단에 KTS 설명서 제작기 표시 넣기</label>
         <div>
           <label class="fl" for="eWidth">이미지 크기</label>
           <select id="eWidth" class="nat">
@@ -545,7 +546,6 @@
   <div class="modesw" id="modesw" role="tablist" aria-label="출력 형태">
     <button type="button" data-out="full" class="on" role="tab" aria-selected="true"><b>전체 3p+</b><em>블로그·상세</em></button>
     <button type="button" data-out="brief" role="tab" aria-selected="false"><b>브리핑용</b><em>중개사·상담</em></button>
-    <button type="button" data-out="poster" role="tab" aria-selected="false"><b>한 장 요약</b><em>포스터·문자</em></button>
   </div>
 
   <div class="meta" id="meta"></div>
@@ -589,7 +589,7 @@
 
 <script>
 /* =========================================================================
-   KTS 더상세 v2.0 — 2026-11-20 (적립 101·102번)
+   KTS 설명서 제작기 v2.0 — 2026-11-20 (적립 101·102번)
    상품: 쿠팡·네이버 SEO 구조 + 블로그급 서사 / 부동산: 물건표 → 심층분석 → 현장사진
    출력 3단: 전체(블로그 3p+) · 브리핑용 · 한 장 요약 포스터  (PNG/JPG/PDF)
    외부 요청 0건 · 서버 0 · 사진은 브라우저 안에서만 처리
@@ -988,6 +988,25 @@ var HOOK_BANK=[
   '설명이 길어질수록 좋은 물건입니다. 이유는 아래에 있습니다.'
 ];
 
+/* 174 보강: 분류 키워드 → 문장 틀 (지어낸 수치 없음 · 일반 문장만) */
+var CAT_RULES=[
+  {re:/곰팡이|세제|청소|욕실|얼룩|세정|탈취|물때/, sum:'{n} — 한 번에 끝내는 청소 구성입니다.',
+   pts:['바르고 기다렸다 닦는 순서가 단순합니다.','필요한 도구가 함께 들어 있습니다.','욕실·주방 등 자주 쓰는 자리에 맞춘 구성입니다.']},
+  {re:/주방|냄비|프라이팬|도마|칼|그릇|밀폐|용기|텀블러|컵/, sum:'{n} — 매일 쓰는 주방 살림입니다.',
+   pts:['매일 손이 가는 크기와 구성입니다.','세척과 보관이 쉬운 구조입니다.','구성품을 사진으로 그대로 확인할 수 있습니다.']},
+  {re:/식품|간식|과자|커피|차|쌀|김치|고기|과일|음료|건강/, sum:'{n} — 받는 날 바로 드실 수 있게 준비했습니다.',
+   pts:['용량과 구성을 사진 그대로 담았습니다.','보관 방법을 함께 안내합니다.','선물·가정용 모두 맞는 구성입니다.']},
+  {re:/옷|의류|티셔츠|바지|자켓|코트|양말|신발|가방|모자/, sum:'{n} — 사이즈와 핏을 사진으로 먼저 확인하세요.',
+   pts:['실측 사이즈를 표로 정리했습니다.','소재와 마감을 가까이에서 찍었습니다.','일상에서 자주 입는 기본 디자인입니다.']},
+  {re:/화장품|크림|로션|세럼|샴푸|바디|향수|마스크팩|선크림/, sum:'{n} — 매일 루틴에 바로 넣을 수 있습니다.',
+   pts:['사용 순서를 한눈에 정리했습니다.','용량과 구성을 사진 그대로 담았습니다.','성분·주의사항은 제원표에서 확인할 수 있습니다.']},
+  {re:/충전|케이블|이어폰|스피커|전자|led|조명|선풍기|마우스|키보드|거치대/i, sum:'{n} — 꽂고 바로 쓰는 구성입니다.',
+   pts:['연결과 사용 방법이 간단합니다.','구성품과 규격을 제원표에 정리했습니다.','책상·차량 등 쓰는 자리를 사진으로 보여 드립니다.']}
+];
+function catRule(t){
+  for(var i=0;i<CAT_RULES.length;i++) if(CAT_RULES[i].re.test(t)) return CAT_RULES[i];
+  return {sum:'{n} — 사진과 구성 그대로 소개합니다.', pts:['사진과 구성 그대로 담았습니다.','무엇이 들어 있는지 한눈에 정리했습니다.','받고 나서 바로 쓸 수 있게 준비했습니다.']};
+}
 function productCopy(){
   var name=nz(S.name)||'상품';
   var kws=kwList(), main=kws[0]||'';
@@ -1015,7 +1034,12 @@ function productCopy(){
 
   /* 3) 특장점 */
   var pointCards=pts.map(function(p,i){ return {no:('0'+(i+1)).slice(-2), text:p}; });
-  if(!pointCards.length) pointCards=[{no:'01',text:'사진과 구성 그대로 담았습니다.'}];
+  /* 174 보강: 장점 비어 있으면 상품명·키워드의 분류 규칙으로 3개 자동(유료 AI 0 · 입력하면 입력값 우선) */
+  if(!pointCards.length){
+    var cr=catRule(name+' '+kws.join(' '));
+    pointCards=cr.pts.map(function(t,i){ return {no:('0'+(i+1)).slice(-2), text:t}; });
+    if(firstLines.length<2) firstLines.push(cr.sum.replace('{n}',name));
+  }
 
   /* 4) 비교 */
   var compare=lines(S.compare).map(function(l){
@@ -1071,7 +1095,7 @@ function productCopy(){
     photos:photoItems, storyLines:storyLines,
     specs:specs, price:price||'', comp:comp||'',
     reasons:reasons, info:info, trust:trust,
-    target:target, contact:contact, brand:nz(S.brand)||'KTS 더상세',
+    target:target, contact:contact, brand:nz(S.brand)||'KTS 설명서 제작기',
     cta:{title:'오늘 담아두시면, 준비는 여기서 끝납니다.',
          sub:name+J(name,'은/는')+' 사진과 구성 그대로. 궁금한 점은 문의로 남겨 주세요.'},
     mark:S.mark
@@ -1452,7 +1476,7 @@ function buildEstateFull(C,W){
   d.y+=30*k;
   if(C.mark){
     d.text(W/2,d.y+18*k,C.brand,17,800,'#FFFFFF','center'); d.y+=30*k;
-    d.text(W/2,d.y+14*k,'부동산 매물 브리핑 · 사진 '+PH.length+'장 → 1초 · KTS 더상세',12,500,'#6E80A3','center'); d.y+=24*k;
+    d.text(W/2,d.y+14*k,'부동산 매물 브리핑 · 사진 '+PH.length+'장 → 1초 · KTS 설명서 제작기',12,500,'#6E80A3','center'); d.y+=24*k;
     d.text(W/2,d.y+14*k,'autooneclick.com',12,700,ORANGE,'center'); d.y+=32*k;
   }else{
     d.text(W/2,d.y+18*k,C.brand||' ',17,800,'#FFFFFF','center'); d.y+=34*k;
@@ -1563,7 +1587,7 @@ function buildEstateBrief(C,W){
   d.bg(0,s,W,d.y-s,NAVY2);
 
   s=d.y; d.y+=18*k;
-  if(C.mark) d.text(W/2,d.y+12*k,C.brand+' · KTS 더상세',11,600,'#6E80A3','center');
+  if(C.mark) d.text(W/2,d.y+12*k,C.brand+' · KTS 설명서 제작기',11,600,'#6E80A3','center');
   d.y+=30*k;
   d.bg(0,s,W,d.y-s,'#070D1E');
 
@@ -1709,7 +1733,7 @@ function buildEstatePoster(C,W){
   /* 6. 푸터 */
   if(C.mark){
     d.rect(0,d.y,W,26*k,'#070D1E');
-    d.text(W/2,d.y+17*k,C.brand+' · KTS 더상세 · autooneclick.com',9,600,'#6E80A3','center');
+    d.text(W/2,d.y+17*k,C.brand+' · KTS 설명서 제작기 · autooneclick.com',9,600,'#6E80A3','center');
     d.y+=26*k;
   }
   return {blocks:d.blocks,W:W,H:Math.ceil(d.y)};
@@ -1724,7 +1748,7 @@ function buildProductFull(C,W){
   var badgeH=64*k;
   d.bg(0,0,W,badgeH,NAVY);
   d.led(P,badgeH/2,5*k,ORANGE);
-  d.text(P+18*k,badgeH/2+6*k,'KTS 더상세',17,800,'#FFFFFF');
+  d.text(P+18*k,badgeH/2+6*k,'KTS 설명서 제작기',17,800,'#FFFFFF');
   d.text(W-P,badgeH/2+5*k,'PRODUCT DETAIL',11,700,'#8FA1C0','right');
   d.rect(0,badgeH,W,3*k,ORANGE);
   d.y=badgeH+3*k;
@@ -1928,7 +1952,7 @@ function buildProductFull(C,W){
   d.y+=26*k;
   if(C.mark){
     d.text(W/2,d.y+16*k,C.brand,15,800,'#FFFFFF','center'); d.y+=28*k;
-    d.text(W/2,d.y+12*k,'사진 '+PH.length+'장 → 상세페이지 1초 · KTS 더상세',11,500,'#6E80A3','center'); d.y+=22*k;
+    d.text(W/2,d.y+12*k,'사진 '+PH.length+'장 → 상세페이지 1초 · KTS 설명서 제작기',11,500,'#6E80A3','center'); d.y+=22*k;
     d.text(W/2,d.y+12*k,'autooneclick.com',11,700,ORANGE,'center'); d.y+=28*k;
   }else{
     d.text(W/2,d.y+16*k,C.brand||' ',15,800,'#FFFFFF','center'); d.y+=30*k;
@@ -1946,7 +1970,7 @@ function buildProductBrief(C,W){
   var badgeH=60*k;
   d.bg(0,0,W,badgeH,NAVY);
   d.led(P,badgeH/2,5*k,ORANGE);
-  d.text(P+18*k,badgeH/2+6*k,'KTS 더상세',16,800,'#FFFFFF');
+  d.text(P+18*k,badgeH/2+6*k,'KTS 설명서 제작기',16,800,'#FFFFFF');
   d.text(W-P,badgeH/2+5*k,'BRIEF',11,700,'#8FA1C0','right');
   d.rect(0,badgeH,W,3*k,ORANGE);
   d.y=badgeH+3*k;
@@ -2047,7 +2071,7 @@ function buildProductPoster(C,W){
   d.y+=10*k;
   var band=d.y;
   d.rect(0,band,W,34*k,NAVY);
-  d.text(W/2,band+17*k,'KTS 더상세 · autooneclick.com',10,700,'#DCE6F6','center','middle');
+  d.text(W/2,band+17*k,'KTS 설명서 제작기 · autooneclick.com',10,700,'#DCE6F6','center','middle');
   d.y=band+34*k;
   return {blocks:d.blocks,W:W,H:Math.ceil(d.y)};
 }
@@ -2299,7 +2323,7 @@ function safeName(){
 }
 function fileName(ext){
   var d=new Date();
-  return 'KTS_더상세_'+safeName()+'_'+OUT_LABEL[S.out]+'_'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'.'+ext;
+  return 'KTS_설명서제작기_'+safeName()+'_'+OUT_LABEL[S.out]+'_'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'.'+ext;
 }
 function dl(blob,name){
   var url=URL.createObjectURL(blob);
@@ -2389,7 +2413,7 @@ var ESTATE_CSS=[
 function buildEstateHTML(C){
   var tel=String(C.phone||'').replace(/[^0-9+]/g,'');
   var h=[];
-  h.push('<!-- KTS 더상세 v2.0 · 부동산 매물 브리핑 · '+new Date().toLocaleString('ko-KR')+' -->');
+  h.push('<!-- KTS 설명서 제작기 v2.0 · 부동산 매물 브리핑 · '+new Date().toLocaleString('ko-KR')+' -->');
   h.push('<article class="kts-prop">');
   h.push('  <header class="kp-top"><span>KTS 매물 브리핑</span><em>PROPERTY BRIEF</em></header>');
   if(C.photos[0]) h.push('  <figure class="kp-hero"><img src="'+C.photos[0].img.src+'" alt="'+esc(C.name+' '+C.addr+' '+C.photos[0].role)+'"><figcaption>'+esc(C.photos[0].role)+'</figcaption></figure>');
@@ -2474,7 +2498,7 @@ function buildEstateHTML(C){
   if(tel) h.push('    <a class="kp-tel" href="tel:'+tel+'">전화 문의 '+esc(C.phone)+'</a>');
   if(C.contact) h.push('    <p>'+esc(C.contact)+'</p>');
   h.push('  </section>');
-  h.push('  <footer class="kp-foot">'+(C.mark?('<b>'+esc(C.brand)+'</b><span>부동산 매물 브리핑 · 사진 '+C.photos.length+'장 · KTS 더상세</span>'):('<b>'+esc(C.brand)+'</b>'))+'</footer>');
+  h.push('  <footer class="kp-foot">'+(C.mark?('<b>'+esc(C.brand)+'</b><span>부동산 매물 브리핑 · 사진 '+C.photos.length+'장 · KTS 설명서 제작기</span>'):('<b>'+esc(C.brand)+'</b>'))+'</footer>');
   h.push('</article>');
   h.push('<style>');
   h.push(ESTATE_CSS);
@@ -2532,7 +2556,7 @@ var PRODUCT_CSS=[
 
 function buildProductHTML(C){
   var h=[];
-  h.push('<!-- KTS 더상세 v2.0 · 상품 상세(SEO) · '+new Date().toLocaleString('ko-KR')+' -->');
+  h.push('<!-- KTS 설명서 제작기 v2.0 · 상품 상세(SEO) · '+new Date().toLocaleString('ko-KR')+' -->');
   h.push('<!-- 키워드: '+esc(C.kws.join(', '))+' -->');
   h.push('<article class="kts-detail">');
   h.push('  <header class="kts-hero">');
@@ -2586,7 +2610,7 @@ function buildProductHTML(C){
   }
   h.push('  <section class="kts-cta"><h2>'+esc(C.cta.title)+'</h2><p>'+esc(C.cta.sub)+'</p>');
   h.push('    <div class="kts-pill">'+esc(C.contact?('문의 '+C.contact):'문의 남겨주시면 답 드립니다')+'</div></section>');
-  h.push('  <footer class="kts-foot">'+(C.mark?('<b>'+esc(C.brand)+'</b><span>사진 '+C.photos.length+'장 → 상세페이지 1초 · KTS 더상세</span>'):('<b>'+esc(C.brand)+'</b>'))+'</footer>');
+  h.push('  <footer class="kts-foot">'+(C.mark?('<b>'+esc(C.brand)+'</b><span>사진 '+C.photos.length+'장 → 상세페이지 1초 · KTS 설명서 제작기</span>'):('<b>'+esc(C.brand)+'</b>'))+'</footer>');
   h.push('</article>');
   h.push('<style>');
   h.push(PRODUCT_CSS);
@@ -3049,7 +3073,9 @@ document.querySelector('.go').addEventListener('click',attemptGenerate);
 
 /* ---------------- 시작 ---------------- */
 loadDraft();
-if(S.mode==='estate') setMode('estate'); else setMode('product');
+/* 174: 부동산 모드 화면 제거 — 항상 상품 모드 · 한 장 요약(poster)은 상품 모드에서 쓰지 않음 */
+S.mode='product'; if(S.out==='poster') S.out='full';
+setMode('product');
 renderThumbs();
 updateCalcEcho();
 
