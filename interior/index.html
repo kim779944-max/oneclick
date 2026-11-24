@@ -55,6 +55,23 @@ button{font-family:inherit}
 .mh{display:flex;align-items:baseline;gap:6px;font-size:13.5px;font-weight:900;margin:12px 0 6px}
 .mh small{font-size:11px;color:var(--gray);font-weight:600;word-break:keep-all}
 .mt{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+/* 172: 한 줄 갈아 끼우기 선택 줄(48px 고정) + 펼침(최대 2줄) · 사진 46vh 이상 */
+.sel{display:flex;gap:6px;height:48px;align-items:stretch;margin:0 0 8px}
+.sel button{flex:1 1 0;min-width:0;border:1px solid var(--line2);border-radius:11px;background:var(--card2);color:var(--ink);font:inherit;font-size:14.5px;font-weight:800;cursor:pointer;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sel button.on{border-color:var(--or);background:rgba(255,107,0,.14);color:#fff}
+.sel button.bk{flex:0 0 48px}
+.sub3{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.sub3[hidden]{display:none}
+.sub3 button{flex:1 1 calc(33% - 6px);min-height:44px;border:1px solid var(--line2);border-radius:10px;background:var(--card2);color:var(--ink);font:inherit;font-size:13.5px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 6px}
+.sub3 button.on{border-color:var(--or);background:rgba(255,107,0,.14);color:#fff}
+.sub3 button i{width:22px;height:22px;border-radius:6px;background-size:cover;background-position:center;flex:0 0 22px}
+.sub3 .pick{flex:1 1 100%;justify-content:flex-start;border-style:dashed}
+.tone{font-size:11.5px;color:var(--ink2);margin:6px 0 0}
+#secSample .ba{height:max(46vh,260px)}
+#secSample .ba canvas{width:100%;height:100%;object-fit:cover}
+details.calcw>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:900}
+details.calcw>summary::-webkit-details-marker{display:none}
+details.calcw>summary b{margin-left:auto;color:var(--or)}
 .mt button{display:flex;align-items:center;gap:8px;min-height:48px;border:1px solid var(--line2);border-radius:11px;background:var(--card2);color:var(--ink);font-size:13.5px;font-weight:800;cursor:pointer;padding:5px 8px;text-align:left;line-height:1.25;font-family:inherit}
 .mt button.on{border-color:var(--or);background:rgba(255,107,0,.14);box-shadow:0 0 0 2px rgba(255,107,0,.25);color:#fff}
 .mt button:disabled{opacity:.42;cursor:not-allowed}
@@ -155,7 +172,7 @@ details.rates[open] summary:after{content:"▴"}
 
 <main class="wrap">
   <!-- ① 히어로 -->
-  <section class="hero">
+  <section class="hero" hidden>
     <b>인테리어, 바꾸기 전에 얼마인지 먼저</b>
     <span>벽·조명·가구를 하·중·상에서 고르고, 시공 전/후를 밀어 보세요.</span>
     <span>가로·세로만 넣으면 재료비와 인건비를 나눠 3가지 방식으로 비교합니다.</span>
@@ -164,13 +181,16 @@ details.rates[open] summary:after{content:"▴"}
 
   <!-- ② 샘플 게이지 바 -->
   <section class="card" id="secSample">
-    <h2><span class="n">1</span>시공 전 → 후, 밀어서 보기<em>무료</em></h2>
-    <ul class="lead">
+    <!-- 172: ① 선택 줄(항상 맨 위 · 48px) → ② 사진 → ③ 견적 → ④ [화면 저장] -->
+    <div class="sel" id="selLine" role="toolbar" aria-label="공간·부위 선택"></div>
+    <div class="sub3" id="selSub" hidden></div>
+    <div class="sub3" id="selSub2" hidden></div>
+    <ul class="lead" hidden>
       <li>같은 방도 벽 마감·조명 위치·가구 배치를 바꾸면 체감이 달라집니다.</li>
       <li>특히 조명은 가구를 옮길 때 함께 봐야 합니다. 콘센트·스위치 위치가 같이 바뀌기 때문입니다.</li>
       <li>그래서 이 화면은 '무엇을 바꾸면 얼마'를 먼저 보여 주고, 사진으로 확인하게 합니다.</li>
     </ul>
-    <div class="tabs" id="sceneTabs" role="tablist">
+    <div class="tabs" id="sceneTabs" role="tablist" hidden>
       <button class="tab on" data-s="living" role="tab" aria-selected="true">거실</button>
       <button class="tab" data-s="room" role="tab" aria-selected="false">원룸</button>
       <button class="tab" data-s="shop" role="tab" aria-selected="false">매장</button>
@@ -184,34 +204,21 @@ details.rates[open] summary:after{content:"▴"}
       <div class="err" id="sampleErr" hidden>사진을 불러오지 못했습니다<button class="mini" type="button" id="sampleRetry">다시 시도</button></div>
     </div>
     <div class="rng"><span>전</span><input type="range" min="0" max="100" value="50" id="rngSample" aria-label="전후 비교 위치"><span>후</span></div>
-    <p class="cap" id="sampleCap">손가락이나 마우스로 가운데 선을 좌우로 끌어 보세요. 키보드 ← → 도 됩니다.</p>
-    <div id="matBox">
+    <p class="cap" id="sampleCap">가운데 선을 좌우로 끌어 시공 전·후를 비교합니다.</p>
+    <p class="tone" id="toneNote" hidden>톤 차이 미리보기 · 실물 자재 사진은 준비 중</p>
+    <div id="matBox" hidden>
       <div class="mh">벽 자재 <small>고른 자재가 들어갈 벽만 바뀌고, 나머지는 원본 그대로</small></div>
       <div class="mt" id="matWall"></div>
       <div class="mh">바닥재 <small>벽 자재와 따로 고를 수 있습니다</small></div>
       <div class="mt" id="matFloor"></div>
       <p class="bundle" id="bundleTxt"></p>
       <p class="cap" id="matMsg">자재를 누르면 넣고, 다시 누르면 뺍니다. 자재 가격은 아래 3번 견적에서 하·중·상으로 봅니다.</p>
-      <div class="acts" style="grid-template-columns:1fr"><button class="btn" id="svSample" type="button">이 화면 저장</button></div>
     </div>
   </section>
 
-  <!-- ②-2 가구 배치 전/후 -->
-  <section class="card" id="secLayout">
-    <h2>가구 배치만 바꾸면<em>거실 예시</em></h2>
-    <div class="ba" id="baLayout" tabindex="0" role="slider" aria-label="가구 배치 전후 비교 분할선" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
-      <canvas class="bf" width="1200" height="900"></canvas>
-      <canvas class="af" width="1200" height="900"></canvas>
-      <span class="lb l s" id="layLbA">배치 전 · 소파 왼쪽</span><span class="lb r s" id="layLbB">배치 후 · 소파 오른쪽 + 식탁</span>
-      <i class="dv"></i><span class="kn" aria-hidden="true">◀ ▶</span>
-      <div class="err" id="layoutErr" hidden>사진을 불러오지 못했습니다<button class="mini" type="button" id="layoutRetry">다시 시도</button></div>
-    </div>
-    <div class="rng"><span>전</span><input type="range" min="0" max="100" value="50" id="rngLayout" aria-label="가구 배치 전후 비교 위치"><span>후</span></div>
-    <p class="cap">가구 위치만 바꾼 예시입니다. 구조(벽·창·문)는 바뀌지 않습니다.</p>
-  </section>
-
+  <!-- ②-2 가구 배치는 furniture.html 로 분리(172) -->
   <!-- ③ 선택 -->
-  <section class="card" id="secPick">
+  <section class="card" id="secPick" hidden>
     <h2><span class="n">2</span>어떻게 바꿀까요</h2>
     <p class="cap" style="margin:0 0 10px">여기서 고른 하·중·상은 3번 견적과 4번 '내 방 사진'에 쓰입니다. 위 예시 사진에는 1번에서 고른 자재만 얹습니다.</p>
     <div class="seg" id="layoutSeg">
@@ -248,8 +255,8 @@ details.rates[open] summary:after{content:"▴"}
   </section>
 
   <!-- ④ 견적기 -->
-  <section class="card" id="secCalc">
-    <h2><span class="n">3</span>얼마인가<em>참고 계산</em></h2>
+  <details class="card calcw" id="secCalcW" open><summary>③ 견적 <small style="font-weight:700;color:var(--ink2)">참고 계산</small><b id="calcSum"></b></summary>
+  <section id="secCalc">
     <div class="inrow" id="inM">
       가로 <input id="inW" type="number" inputmode="decimal" min="0" step="0.1" value="4.0" aria-label="가로(m)"> m ×
       세로 <input id="inH" type="number" inputmode="decimal" min="0" step="0.1" value="2.4" aria-label="세로(m)"> m
@@ -266,6 +273,8 @@ details.rates[open] summary:after{content:"▴"}
     </details>
     <p class="note">※ 참고 계산입니다. 실제 견적은 현장·업체에 따라 다릅니다. 공사기간은 1인 기준입니다.</p>
   </section>
+  </details>
+  <div class="acts" style="grid-template-columns:1fr 1fr;margin:0 0 12px"><button class="btn" id="svSample" type="button">④ 화면 저장(PNG)</button><button class="btn" id="svPdf" type="button">PDF로 저장</button></div>
 
   <!-- ⑤ 내 방 사진 -->
   <section class="card" id="secPhoto">
@@ -453,8 +462,8 @@ function calc(){
   if(!(area>0)){out.innerHTML='<div class="warn">가로·세로(또는 평수)를 0보다 크게 넣어 주세요. 면적이 0이면 계산하지 않습니다.</div>';LAST=null;return null;}
   var lines=[],mat=0,md=0,mdTxt=[];
   if(S.wall){
-    var wr=R.wall[S.wall], wm=Math.round(wr*area); mat+=wm;
-    lines.push(['재료비',NAMES.wall[S.wall]+' '+won(wr)+'원/㎡ × '+area.toLocaleString('ko-KR')+'㎡ = <b>'+won(wm)+'원</b>'+tagOf('wall.'+S.wall)]);
+    var mu=wallMult(), wr=Math.round(R.wall[S.wall]*mu), wm=Math.round(wr*area); mat+=wm;   /* 172: 세부 3종 단가 배수만(계산식 불변) */
+    lines.push(['재료비',NAMES.wall[S.wall]+(mu!==1?' ('+styleName()+' ×'+mu.toFixed(2)+')':'')+' '+won(wr)+'원/㎡ × '+area.toLocaleString('ko-KR')+'㎡ = <b>'+won(wm)+'원</b>'+tagOf('wall.'+S.wall)]);
     var wd=Math.ceil(area/10); md+=wd; mdTxt.push('벽 '+wd+'인·일');
   }
   if(S.light){
@@ -775,7 +784,7 @@ function Gauge(el,rng){
   this.set=set; this.pos=function(){return pos;};
   set(50);
 }
-var gS=new Gauge($('#baSample'),$('#rngSample')), gP=new Gauge($('#baPhoto'),$('#rngPhoto')), gL=new Gauge($('#baLayout'),$('#rngLayout'));
+var gS=new Gauge($('#baSample'),$('#rngSample')), gP=new Gauge($('#baPhoto'),$('#rngPhoto'));   /* 가구 배치 게이지는 furniture.html 로 이관(172) */
 
 /* ---------------- 예시 사진(실사) ---------------- */
 var drawSeq=0, sampleOk=false;
@@ -794,7 +803,7 @@ function drawSample(){
       applyMats(a,img,k,texs);
     }
     if(!left){go();return;}
-    ids.forEach(function(id){var m=matById(id);loadImg(m.img,function(t){if(t)texs[id]=t;else toast(m.nm+' 사진을 불러오지 못했습니다 · 다시 눌러 주세요');if(--left===0)go();});});
+    ids.forEach(function(id){var m=matById(id);loadImg(m.img,function(t){if(t)texs[id]=styledTex(id,t);else toast(m.nm+' 사진을 불러오지 못했습니다 · 다시 눌러 주세요');if(--left===0)go();});});
   });
 }
 $('#sampleRetry').addEventListener('click',drawSample);
@@ -828,23 +837,11 @@ function paintMats(){
     (extra.length?'고른 자재와 함께 바뀌는 항목: <b>'+picked.map(function(m){return m.nm;}).join(' + ')+' + '+extra.join(' + ')+'</b>':'고른 자재: <b>'+picked.map(function(m){return m.nm;}).join(' + ')+'</b> · 함께 바뀌는 항목 없음');
   $('#matMsg').textContent='자재를 누르면 넣고, 다시 누르면 뺍니다. 자재 가격은 아래 3번 견적에서 하·중·상으로 봅니다.';
 }
-/* 가구 배치 전/후(사진 2장 · 자재와 독립) */
-var layoutOk=false;
-function drawLayout(){
-  var lay=(REG&&REG.layout)||{before:{file:'img/living_setA.jpg'},after:{file:'img/living_setB.jpg'}}, el=$('#baLayout'), got={}, left=2;
-  if(lay.before.label) $('#layLbA').textContent=lay.before.label;
-  if(lay.after.label) $('#layLbB').textContent=lay.after.label;
-  [['bf',lay.before.file],['af',lay.after.file]].forEach(function(q){loadImg(q[1],function(img){got[q[0]]=img;if(--left) return;
-    layoutOk=!!(got.bf&&got.af); $('#layoutErr').hidden=layoutOk; if(!layoutOk) return;
-    ['bf','af'].forEach(function(c){var cv=$('canvas.'+c,el),x=cv.getContext('2d');x.clearRect(0,0,1200,900);x.drawImage(got[c],0,0,1200,900);});
-  });});
-}
-$('#layoutRetry').addEventListener('click',drawLayout);
 function loadRegions(){
-  fetch('regions.json?v=20261124a',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){
+  fetch('regions.json?v=20261124b',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){
     if(!j||!j.photos||!j.materials) throw 0;
     REG=j; REG_ST='ok';
-  }).catch(function(){REG=null;REG_ST='fail';}).then(function(){paintMats();drawSample();drawLayout();});
+  }).catch(function(){REG=null;REG_ST='fail';}).then(function(){if(MAT.wall)syncEstimate();paintMats();drawSample();update();});
 }
 
 /* ---------------- 내 방 사진 ---------------- */
@@ -923,10 +920,27 @@ $('#prPhoto').addEventListener('click',function(){
 });
 
 /* 예시 사진 저장 — 지금 슬라이더 위치 그대로 합성 */
+/* 172 ④ [화면 저장] = 선택 사진(전/후 합성) + 견적 요약 1장 PNG · 파일명 KTS_인테리어_<공간>_<자재>_<날짜>.png */
+function shotCanvas(){
+  var ph=composite($('#baSample'),gS.pos()), W=ph.width, est=LAST, rows=[];
+  rows.push(SCN[S.scene].nm+' · '+selText());
+  if(est){rows.push('① 직접 시공 '+won(est.c1)+'원   ② 분리·하청 '+won(est.c2)+'원   ③ 일괄 위임 '+won(est.c3)+'원');rows.push('면적 '+est.area.toLocaleString('ko-KR')+'㎡ · 공사기간 '+est.days+'일 · 참고 계산(현장·업체에 따라 다름)');}
+  else rows.push('견적: 가로·세로와 자재를 고르면 계산됩니다');
+  var fs=Math.round(W/34), pad=Math.round(W/40), H2=pad*2+rows.length*fs*1.7+fs;
+  var c=document.createElement('canvas'); c.width=W; c.height=ph.height+H2; var g=c.getContext('2d');
+  g.drawImage(ph,0,0); g.fillStyle='#0A1224'; g.fillRect(0,ph.height,W,H2);
+  g.fillStyle='#FFA24D'; g.font='900 '+Math.round(fs*1.1)+'px sans-serif'; g.textBaseline='top'; g.fillText('KTS 인테리어 견적',pad,ph.height+pad);
+  g.fillStyle='#F3F6FA'; g.font='700 '+fs+'px sans-serif';
+  rows.forEach(function(t,i){g.fillText(t,pad,ph.height+pad+fs*1.6+i*fs*1.7);});
+  return c;
+}
+function shotName(){var d=new Date(),p=function(n){return ('0'+n).slice(-2);};return 'KTS_인테리어_'+SCN[S.scene].nm+'_'+(selMatName()||'자재없음').replace(/\s+/g,'')+'_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'.png';}
 $('#svSample').addEventListener('click',function(){
   if(!sampleOk){toast('사진을 불러오지 못해 저장할 수 없습니다');return;}
-  dl(composite($('#baSample'),gS.pos()),'interior_sample_'+S.scene+'.jpg');
+  calc(); var c=shotCanvas();
+  c.toBlob(function(b){if(!b){toast('저장하지 못했습니다');return;}var u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=shotName();document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);a.remove();},800);toast('화면을 PNG로 저장했습니다');},'image/png');
 });
+$('#svPdf').addEventListener('click',function(){ if(!sampleOk){toast('사진을 불러오지 못해 저장할 수 없습니다');return;} printEst(sampleForPrint()); });
 /* A4 인쇄: 견적 인쇄(printEst)는 그대로 두고, 예시 사진(현재 자재 · 슬라이더 50%) 1장을 함께 넘긴다 */
 function sampleForPrint(){
   if(!sampleOk) return null;
@@ -938,12 +952,82 @@ $('#calcOut').addEventListener('click',function(e){
   e.stopPropagation(); printEst(sampleForPrint());
 },true);
 
+/* ---------------- 172: 한 줄 3단 갈아 끼우기 ---------------- */
+var SEL_KEY='kts_interior_v1';
+var SEL={lv:'space', part:'', open:'', st:{wall:0, floor:0}};   /* lv: space|part · open: 펼친 단계 */
+var LIGHT_NM=['그대로','다운라이트','라인조명','간접등'], LG=['','l','m','h'];
+function styles(id){return (REG&&REG.styles&&REG.styles[id])||[];}
+function curStyle(z){var id=MAT[z], st=styles(id), k=SEL.st[z]||1;return st.filter(function(x){return x.id===k;})[0]||st[0]||null;}
+function wallMult(){var s=curStyle('wall');return (MAT.wall&&REG&&REG.estimate_map&&REG.estimate_map[MAT.wall]&&s&&s.mult)?s.mult:1;}
+function styleName(){var s=curStyle('wall');return s?s.id+' '+s.nm:'';}
+function selMatName(){var m=matById(MAT.wall)||matById(MAT.floor);if(!m)return '';var s=curStyle(m.zone);return m.nm+(s?' '+s.id+s.nm:'');}
+function selText(){var t=[];['wall','floor'].forEach(function(z){var m=matById(MAT[z]),s=curStyle(z);if(m)t.push((z==='wall'?'벽 ':'바닥 ')+m.nm+(s?' '+s.id+' '+s.nm:''));});
+  t.push('조명 '+LG.indexOf(S.light)+'('+LIGHT_NM[LG.indexOf(S.light)]+')');return t.join(' · ');}
+var texCache={};
+function styledTex(id,img){
+  var z=(matById(id)||{}).zone, s=curStyle(z); if(!s||(s.filter==='none'&&!s.overlay)) return img;
+  var k=id+'#'+s.id; if(texCache[k]) return texCache[k];
+  var c=document.createElement('canvas'); c.width=img.naturalWidth||img.width; c.height=img.naturalHeight||img.height; var g=c.getContext('2d');
+  g.filter=s.filter||'none'; g.drawImage(img,0,0); g.filter='none';
+  if(s.overlay){g.fillStyle=s.overlay; g.fillRect(0,0,c.width,c.height);}
+  return (texCache[k]=c);
+}
+function saveSel(){lsSet(SEL_KEY,JSON.stringify({scene:S.scene,wall:MAT.wall,floor:MAT.floor,st:SEL.st,light:S.light,lv:SEL.lv}));}
+function loadSel(){try{var o=JSON.parse(ls(SEL_KEY)||'null');if(!o)return;
+  if(SCN[o.scene])S.scene=o.scene; MAT.wall=o.wall||''; MAT.floor=o.floor||''; if(o.st)SEL.st=o.st; if(LG.indexOf(o.light)>=0)S.light=o.light; if(o.lv==='part')SEL.lv='part';
+  }catch(e){}
+  /* furniture.html 에서 고른 가구 등급을 견적에 그대로 반영(가구 배치 화면 분리 · 172) */
+  var fg=ls('kts_interior_furn_v1'); if(fg&&GN[fg]){S.layout='move';S.furn=fg;} else {S.layout='keep';S.furn='';}
+}
+function syncEstimate(){ /* 같은 품목만 견적 등급에 연결: 덴바보드=템바보드(하) · 대리석=대리석 아트월(상) · 단가표에 없는 도배·타일·없음은 벽 항목을 뺀다 */
+  var mp=REG&&REG.estimate_map||{}; S.wall=(MAT.wall&&mp[MAT.wall])?mp[MAT.wall]:''; }
+function estNote(){var mp=REG&&REG.estimate_map||{}, m=matById(MAT.wall); return (m&&!mp[m.id])?m.nm+'는 단가표에 없어 견적의 벽 항목에서 뺐습니다 · ':'';}
+function btn(attrs,label,on,cls){return '<button type="button" '+attrs+' class="'+(on?'on ':'')+(cls||'')+'">'+label+'</button>';}
+function paintSel(){
+  var L=$('#selLine'), A=$('#selSub'), B=$('#selSub2'); if(!L) return;
+  if(SEL.lv==='space'){
+    L.innerHTML=['room','living','shop'].map(function(k){return btn('data-sp="'+k+'" aria-pressed="'+(S.scene===k)+'"',SCN[k].nm,S.scene===k);}).join('');
+  } else {
+    L.innerHTML=btn('data-bk="1" aria-label="공간으로 돌아가기"','←',false,'bk')+[['wall','벽'],['floor','바닥'],['light','조명'],['furn','가구']].map(function(q){return btn('data-pt="'+q[0]+'"',q[1],SEL.part===q[0]);}).join('');
+  }
+  var a='', b='';
+  if(SEL.lv==='part'&&(SEL.part==='wall'||SEL.part==='floor')&&REG_ST==='ok'){
+    var z=SEL.part, m=matById(MAT[z]), st=curStyle(z);
+    if(SEL.open==='mat'||!m) a=REG.materials.filter(function(x){return x.zone===z;}).map(function(x){return btn('data-mat="'+x.id+'"','<i style="background-image:url('+x.img+')"></i>'+x.nm,MAT[z]===x.id);}).join('')+btn('data-mat=""','없음',!MAT[z]);
+    else a=btn('data-reopen="mat"','<i style="background-image:url('+m.img+')"></i>'+m.nm+(st?' · '+st.id+' '+st.nm:'')+' ▾',true,'pick');
+    if(m&&SEL.open==='style') b=styles(m.id).map(function(x){return btn('data-st="'+x.id+'"',x.id+' '+x.nm,st&&st.id===x.id);}).join('');
+  } else if(SEL.lv==='part'&&SEL.part==='light'){
+    var li=LG.indexOf(S.light);
+    a=SEL.open==='light'?LG.map(function(g,i){return btn('data-lt="'+i+'"',i+' '+LIGHT_NM[i],li===i);}).join(''):btn('data-reopen="light"','조명 '+li+' · '+LIGHT_NM[li]+' ▾',true,'pick');
+  }
+  A.innerHTML=a; A.hidden=!a; B.innerHTML=b; B.hidden=!b;
+  $('#toneNote').hidden=!(MAT.wall||MAT.floor);
+  $('#toneNote').textContent=estNote()+'톤 차이 미리보기 · 실물 자재 사진은 준비 중'+(S.light?' · 조명은 견적에만 반영(사진 미리보기 없음)':'');
+  var ce=$('#calcSum'); if(ce) ce.textContent=LAST?won(LAST.c2)+'원~':'';
+}
+document.addEventListener('click',function(e){
+  var t=e.target.closest&&e.target.closest('#selLine button,#selSub button,#selSub2 button'); if(!t) return;
+  var d=t.dataset;
+  if(d.sp){ if(S.scene!==d.sp){S.scene=d.sp;paintMats();drawSample();if(PH.img)drawPhoto();} SEL.lv='part'; SEL.part=''; SEL.open=''; }
+  else if(d.bk){ SEL.lv='space'; SEL.part=''; SEL.open=''; }
+  else if(d.pt){
+    if(d.pt==='furn'){ saveSel(); location.href='furniture.html'; return; }
+    if(SEL.part===d.pt&&SEL.open){SEL.open='';} else {SEL.part=d.pt; SEL.open=d.pt==='light'?'light':'mat';}
+  }
+  else if(d.mat!=null){ var z=SEL.part; MAT[z]=d.mat; SEL.st[z]=1; texCache={}; SEL.open=d.mat?'style':''; if(z==='wall') syncEstimate(); paintMats(); drawSample(); update(); }
+  else if(d.st){ SEL.st[SEL.part]=+d.st; texCache={}; SEL.open=''; drawSample(); update(); }
+  else if(d.lt!=null){ S.light=LG[+d.lt]; SEL.open=''; update(); }
+  else if(d.reopen){ SEL.open=d.reopen; }
+  saveSel(); paintSel();
+});
+
 /* ---------------- 묶기 ---------------- */
-function update(){paintPick();calc();if(PH.img)drawPhoto();}
-buildRates(); update(); paintCnt(); paintMats(); loadRegions();
+function update(){paintPick();calc();if(PH.img)drawPhoto();if(typeof paintSel==='function')paintSel();}
+loadSel(); buildRates(); update(); paintCnt(); paintMats(); loadRegions();
+window.addEventListener('pageshow',function(e){if(e.persisted){loadSel();texCache={};paintMats();drawSample();update();}});
 /* 검수용 읽기 전용 훅 */
 window.__KTS_INTERIOR=function(){return {state:JSON.parse(JSON.stringify(S)),last:LAST,gauge:gS.pos(),photoGauge:gP.pos(),used:used(),unlocked:unlocked(),photo:!!PH.img,wm:PH.wm,
-  mat:JSON.parse(JSON.stringify(MAT)),regions:REG_ST,sampleOk:sampleOk,layoutGauge:gL.pos(),layoutOk:layoutOk,photoReady:PHOTO_READY};};
+  mat:JSON.parse(JSON.stringify(MAT)),regions:REG_ST,sampleOk:sampleOk,sel:JSON.parse(JSON.stringify(SEL)),photoReady:PHOTO_READY};};
 })();
 </script>
 <script src="../helper.js?v=20261122a"></script>

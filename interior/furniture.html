@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>가구 배치 — KTS 인테리어 견적</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A1224">
+<link rel="icon" href="../icon.png">
+<style>
+:root{--bg:#0A1224;--card:#0F1C38;--card2:#14254A;--line:#22375F;--line2:#2E4370;--ink:#F3F6FA;--ink2:#9FB0C8;--or:#FF6B00;--on:#0A1224}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all}
+.wrap{max-width:720px;margin:auto;padding:0 16px 32px}
+.hd{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.hd .wrap{display:flex;align-items:center;gap:10px;height:52px;padding-bottom:0}
+.hd a{display:inline-flex;align-items:center;min-height:44px;color:#FFA24D;font-weight:800;text-decoration:none;font-size:14px}
+.hd h1{font-size:16px;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.sel{display:flex;gap:6px;height:48px;margin:0 0 8px}
+.sel button{flex:1 1 0;border:1px solid var(--line2);border-radius:11px;background:var(--card2);color:var(--ink);font:inherit;font-size:14px;font-weight:800;cursor:pointer}
+.sel button.on{border-color:var(--or);background:rgba(255,107,0,.14)}
+.ba{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#16264A;touch-action:pan-y;user-select:none;cursor:ew-resize;height:max(46vh,260px)}
+.ba canvas{display:block;width:100%;height:100%;object-fit:cover}
+.ba canvas.af{position:absolute;left:0;top:0}
+.ba .lb{position:absolute;top:8px;font-size:11px;font-weight:900;padding:3px 8px;border-radius:10px;background:rgba(10,17,40,.78);color:#fff;max-width:46%;line-height:1.3;pointer-events:none}
+.ba .lb.l{left:8px}.ba .lb.r{right:8px;background:rgba(255,107,0,.9);color:var(--on)}
+.ba .dv{position:absolute;top:0;bottom:0;border-left:2px solid #fff;box-shadow:0 0 6px rgba(0,0,0,.6);pointer-events:none}
+.ba .err{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#16264A;font-weight:800}
+.rng{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--ink2)}.rng input{flex:1}
+.cap{font-size:12.5px;color:var(--ink2);margin:8px 0 0}
+.est{display:grid;gap:6px;font-size:14px}.est div{display:flex;justify-content:space-between;gap:8px}.est b{color:#FFA24D}
+.btn{min-height:44px;border:1px solid var(--line2);border-radius:11px;background:var(--card2);color:var(--ink);font:inherit;font-size:14px;font-weight:800;cursor:pointer;width:100%}
+.btn.or{background:var(--or);border-color:var(--or);color:var(--on)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111827;color:#fff;border:1px solid #ff8126;padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header class="hd"><div class="wrap"><a href="./" id="backA">← 인테리어로</a><h1>가구 배치만 바꾸면</h1></div></header>
+<main class="wrap">
+  <!-- 172: 가구 배치는 별도 화면 1개 — 4단 규칙(선택 줄 · 사진 · 견적 · 저장) -->
+  <section class="card">
+    <div class="sel" id="fSel" role="group" aria-label="가구 등급">
+      <button type="button" data-g="">0 그대로</button><button type="button" data-g="l">1 가성비</button><button type="button" data-g="m">2 원목·우드</button><button type="button" data-g="h">3 세라믹·스틸</button>
+    </div>
+    <div class="ba" id="baLayout" tabindex="0" role="slider" aria-label="가구 배치 전후 비교 분할선" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+      <canvas class="bf" width="1200" height="900"></canvas><canvas class="af" width="1200" height="900"></canvas>
+      <span class="lb l" id="layLbA">배치 전</span><span class="lb r" id="layLbB">배치 후</span><i class="dv"></i>
+      <div class="err" id="layoutErr" hidden>사진을 불러오지 못했습니다</div>
+    </div>
+    <div class="rng"><span>전</span><input type="range" min="0" max="100" value="50" id="rngLayout" aria-label="가구 배치 전후 비교 위치"><span>후</span></div>
+    <p class="cap">거실 예시 사진입니다. 가구 위치만 바꾼 예시이고 구조(벽·창·문)는 바뀌지 않습니다.</p>
+  </section>
+  <section class="card">
+    <div class="est" id="est"></div>
+    <p class="cap">가구 등급 단가는 인테리어 화면 [③ 견적]의 단가표(이 기기 저장값)를 그대로 씁니다. 옮기는 비용 0.5인·일 포함 · 참고 계산.</p>
+  </section>
+  <div class="acts"><button class="btn or" type="button" id="sv">화면 저장(PNG)</button><a class="btn" href="./" style="display:flex;align-items:center;justify-content:center;text-decoration:none">인테리어로 돌아가기</a></div>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s);};
+/* 단가: interior/index.html 의 DEF 와 같은 기본값 + 이 기기 저장값(kts_interior_rates_v1) */
+var R={furn:{l:250000,m:600000,h:1200000},daily:250000};
+try{var s=JSON.parse(localStorage.getItem('kts_interior_rates_v1')||'null');if(s){if(s.furn)['l','m','h'].forEach(function(g){if(s.furn[g]>=0)R.furn[g]=+s.furn[g];});if(s.daily>=0)R.daily=+s.daily;}}catch(e){}
+var NM={l:'가성비 세트',m:'원목·우드 세트',h:'세라믹·스틸 세트'}, KEY='kts_interior_furn_v1';
+var G=''; try{G=localStorage.getItem(KEY)||'';}catch(e){}
+function won(n){return Math.round(n).toLocaleString('ko-KR');}
+function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.remove('on');},2400);}
+function paint(){
+  Array.prototype.forEach.call(document.querySelectorAll('#fSel button'),function(b){b.classList.toggle('on',b.dataset.g===G);b.setAttribute('aria-pressed',String(b.dataset.g===G));});
+  var fm=G?R.furn[G]:0, labor=Math.round(0.5*R.daily);
+  $('#est').innerHTML=G?'<div><span>가구</span><span>'+NM[G]+' <b>'+won(fm)+'원</b></span></div><div><span>옮기기 인건비</span><span>0.5인·일 × '+won(R.daily)+'원 = <b>'+won(labor)+'원</b></span></div><div><span>합계(재료+인건)</span><span><b>'+won(fm+labor)+'원</b></span></div>'
+    :'<div><span>가구</span><span>지금 배치 그대로 · <b>0원</b></span></div>';
+}
+document.getElementById('fSel').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;G=b.dataset.g;try{localStorage.setItem(KEY,G);}catch(x){}paint();});
+/* 전/후 사진 + 분할선 */
+var el=$('#baLayout'), af=el.querySelector('canvas.af'), dv=el.querySelector('.dv'), rng=$('#rngLayout'), pos=50, drag=false;
+function set(p){pos=Math.max(0,Math.min(100,+p||0));af.style.clipPath='inset(0 0 0 '+pos+'%)';dv.style.left=pos+'%';rng.value=pos;el.setAttribute('aria-valuenow',Math.round(pos));}
+function fx(x){var r=el.getBoundingClientRect();set((x-r.left)/r.width*100);}
+el.addEventListener('pointerdown',function(e){drag=true;try{el.setPointerCapture(e.pointerId);}catch(x){}fx(e.clientX);});
+el.addEventListener('pointermove',function(e){if(drag)fx(e.clientX);});
+el.addEventListener('pointerup',function(){drag=false;});
+rng.addEventListener('input',function(){set(rng.value);});
+set(50);
+var ok=false;
+fetch('regions.json?v=20261124b').then(function(r){return r.json();}).catch(function(){return null;}).then(function(j){
+  var lay=(j&&j.layout)||{before:{file:'img/living_setA.jpg',label:'배치 전'},after:{file:'img/living_setB.jpg',label:'배치 후'}}, got={}, left=2;
+  $('#layLbA').textContent=lay.before.label||'배치 전'; $('#layLbB').textContent=lay.after.label||'배치 후';
+  [['bf',lay.before.file],['af',lay.after.file]].forEach(function(q){var im=new Image();im.onload=function(){got[q[0]]=im;done();};im.onerror=done;im.src=q[1];});
+  function done(){if(--left)return; ok=!!(got.bf&&got.af); $('#layoutErr').hidden=ok; if(!ok)return;
+    ['bf','af'].forEach(function(c){var cv=el.querySelector('canvas.'+c);cv.getContext('2d').drawImage(got[c],0,0,1200,900);});}
+});
+$('#sv').addEventListener('click',function(){
+  if(!ok){toast('사진을 불러오지 못해 저장할 수 없습니다');return;}
+  var bf=el.querySelector('canvas.bf'), W=1200, H=900, x=Math.round(W*pos/100), c=document.createElement('canvas'), fs=34; c.width=W; c.height=H+150; var g=c.getContext('2d');
+  g.drawImage(bf,0,0); g.drawImage(af,x,0,W-x,H,x,0,W-x,H); g.fillStyle='#fff'; g.fillRect(x-2,0,4,H);
+  g.fillStyle='#0A1224'; g.fillRect(0,H,W,150); g.fillStyle='#FFA24D'; g.font='900 38px sans-serif'; g.textBaseline='top'; g.fillText('KTS 인테리어 · 가구 배치',30,H+22);
+  g.fillStyle='#F3F6FA'; g.font='700 '+fs+'px sans-serif'; g.fillText(G?(NM[G]+' '+won(R.furn[G])+'원 + 옮기기 '+won(0.5*R.daily)+'원 (참고)'):'지금 배치 그대로 · 0원',30,H+80);
+  c.toBlob(function(b){var u=URL.createObjectURL(b),a=document.createElement('a'),d=new Date(),p=function(n){return ('0'+n).slice(-2);};a.href=u;a.download='KTS_인테리어_가구배치_'+(G?NM[G].replace(/\s/g,''):'그대로')+'_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'.png';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);a.remove();},800);toast('PNG로 저장했습니다');},'image/png');
+});
+paint();
+window.__KTS_FURN=function(){return {g:G,ok:ok,pos:pos};};
+})();
+</script>
+</body>
+</html>
