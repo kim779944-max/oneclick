@@ -56,7 +56,7 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
 <script src="../shared/kts-ui.js" defer></script>
 </head>
 <body>
-<div class="bar"><span class="brandicon" aria-hidden="true"><i></i><i></i><i></i></span><b>매물장 만들기</b><span class="sp"></span><a class="btn" href="./" style="min-height:44px;font-size:13px">매물장 보기</a><span class="k-theme2" role="group" aria-label="화면 색깔"><button type="button" data-kts-theme-set="dark" aria-pressed="true" title="색깔 1 — 어두운 남색 바탕에 주황" aria-label="색깔 1 — 어두운 남색 바탕에 주황">색깔1</button><button type="button" data-kts-theme-set="light" aria-pressed="false" title="색깔 2 — 흰 바탕에 남색" aria-label="색깔 2 — 흰 바탕에 남색">색깔2</button></span></div>
+<div class="bar"><span class="brandicon" aria-hidden="true"><i></i><i></i><i></i></span><b>매물장 만들기</b><span class="sp"></span><button class="btn or" type="button" id="toPoster" style="min-height:44px;font-size:13px">물건 포스터 만들기</button><a class="btn" href="./" style="min-height:44px;font-size:13px">매물장 보기</a><span class="k-theme2" role="group" aria-label="화면 색깔"><button type="button" data-kts-theme-set="dark" aria-pressed="true" title="색깔 1 — 어두운 남색 바탕에 주황" aria-label="색깔 1 — 어두운 남색 바탕에 주황">색깔1</button><button type="button" data-kts-theme-set="light" aria-pressed="false" title="색깔 2 — 흰 바탕에 남색" aria-label="색깔 2 — 흰 바탕에 남색">색깔2</button></span></div>
 <main class="lay">
   <div class="noprint">
     <div class="box">
@@ -231,6 +231,8 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
       });
     }).catch(function (e) { toast('저장하지 못했습니다 · ' + (e && e.message || e)); });
   });
+  /* 174: 같은 데이터로 물건 포스터(A4) */
+  document.getElementById('toPoster').addEventListener('click', function () { try { sessionStorage.setItem('kts_poster_in', JSON.stringify(read())); } catch (e) { toast('사진이 커서 넘기지 못했습니다 · 포스터에서 사진을 다시 넣어 주세요'); try { var l = read(); l.photos = []; sessionStorage.setItem('kts_poster_in', JSON.stringify(l)); } catch (e2) {} } location.href = 'poster.html'; });
   document.getElementById('print').addEventListener('click', function () { try { PV.contentWindow.focus(); PV.contentWindow.print(); } catch (e) { window.open('index.html?m=' + encodeURIComponent(read().id), '_blank', 'noopener'); } });
 
   fetch('data/listings.json').then(function (r) { return r.json(); }).then(function (d) {

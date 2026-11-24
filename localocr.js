@@ -478,7 +478,76 @@
     });
   }
 
+  /* 175: 격자 없는 목록·문서 사진 → 줄 단위 글자 (같은 기기 안 OCR · 서버 0)
+     반환 {text, lines:[{t, conf, y}]} — 글자 신뢰도 낮은 줄은 conf 로 구분해 화면에서 노란 칸 처리 */
+  /* 숫자 표 전용 영문 워커(같은 tessdata 도메인 · 새 도메인 0) */
+  var _digit = null;
+  function digitWorker() {
+    if (_digit) return _digit;
+    _digit = ensureWorker().then(function () {
+      return window.Tesseract.createWorker('eng', 1, { workerPath: OCR.workerPath, corePath: OCR.corePath, langPath: OCR.langPath, errorHandler: function () {} });
+    }).catch(function (e) { _digit = null; throw e; });
+    return _digit;
+  }
+  function binarize(cv) {
+    var g = cv.getContext('2d'), d = g.getImageData(0, 0, cv.width, cv.height), a = d.data;
+    var W = cv.width, H = cv.height, bw = new Uint8Array(W * H), i, x, y;
+    for (i = 0; i < a.length; i += 4) { var m = Math.min(a[i], a[i + 1], a[i + 2]); bw[i >> 2] = m < 150 ? 1 : 0; }
+    /* 표 괘선 지우기: 글자보다 훨씬 긴 가로·세로 검은 줄은 선으로 보고 흰색으로 */
+    var LH = Math.max(40, Math.round(W * 0.02)), LV = Math.max(30, Math.round(H * 0.012)), kill = new Uint8Array(W * H);
+    for (y = 0; y < H; y++) { var run = 0; for (x = 0; x <= W; x++) { var on = x < W && bw[y * W + x]; if (on) run++; else { if (run >= LH) for (var k = x - run; k < x; k++) { kill[y * W + k] = 1; if (y > 0) kill[(y - 1) * W + k] = 1; if (y < H - 1) kill[(y + 1) * W + k] = 1; } run = 0; } } }
+    for (x = 0; x < W; x++) { var rv = 0; for (y = 0; y <= H; y++) { var o2 = y < H && bw[y * W + x]; if (o2) rv++; else { if (rv >= LV) for (var k2 = y - rv; k2 < y; k2++) { kill[k2 * W + x] = 1; if (x > 0) kill[k2 * W + x - 1] = 1; if (x < W - 1) kill[k2 * W + x + 1] = 1; } rv = 0; } } }
+    for (i = 0; i < W * H; i++) { var v = bw[i] && !kill[i] ? 0 : 255; a[i * 4] = a[i * 4 + 1] = a[i * 4 + 2] = v; a[i * 4 + 3] = 255; }
+    g.putImageData(d, 0, 0);
+  }
+  function text(file, onStep, opt) {
+    onStep = onStep || function () {};
+    opt = opt || {};
+    return loadImage(file).then(function (im) {
+      var maxSide = opt.maxSide || 2600;
+      var sc = Math.min(maxSide / Math.max(im.width, im.height), opt.digits ? 3 : 2.2);
+      var cv = drawTo(im, Math.max(1, Math.round(im.width * sc)), Math.max(1, Math.round(im.height * sc)));
+      if (opt.digits) {
+        /* 기운 표 사진을 바로 세운 뒤(기존 skewAngle·straighten 재사용) 괘선 제거 */
+        try {
+          var G = grayOf(cv); G.lim = darkLimit(G.gray);
+          var deg = skewAngle(G.gray, G.W, G.H, G.lim);
+          if (Math.abs(deg) >= 0.2) {
+            var a1 = straighten(cv, -deg), b1 = straighten(cv, deg);
+            var s1 = projSharp(grayOf(a1).gray, a1.width, a1.height, G.lim, 0, 3).score, s2 = projSharp(grayOf(b1).gray, b1.width, b1.height, G.lim, 0, 3).score;
+            cv = s1 >= s2 ? a1 : b1;
+          }
+        } catch (e) {}
+        binarize(cv);
+      }
+      onStep('글자 인식 준비 중…', 6);
+      return (opt.digits ? digitWorker() : ensureWorker(onStep)).then(function (w) {
+        onStep('글자를 읽는 중…', 30);
+        var prm = { tessedit_pageseg_mode: opt.psm || '6' };
+        if (opt.digits) { prm.tessedit_char_whitelist = '0123456789.,BLA '; prm.preserve_interword_spaces = '1'; }
+        return w.setParameters(prm).then(function () {
+          return w.recognize(cv.toDataURL('image/png'), {}, { text: true, blocks: true });
+        }).then(function (out) {
+          if (!opt.digits) w.setParameters({ tessedit_pageseg_mode: '7' });
+          var d = (out && out.data) || {}, lines = [];
+          (d.blocks || []).forEach(function (b) {
+            (b.paragraphs || []).forEach(function (p) {
+              (p.lines || []).forEach(function (l) {
+                var t = String(l.text || '').replace(/\s+/g, ' ').trim();
+                if (t) lines.push({ t: t, conf: Math.round(l.confidence || 0), y: l.bbox ? l.bbox.y0 : 0 });
+              });
+            });
+          });
+          if (!lines.length) String(d.text || '').split(/\n/).forEach(function (t) { t = t.trim(); if (t) lines.push({ t: t, conf: 0, y: 0 }); });
+          onStep('읽기 완료', 100);
+          return { text: lines.map(function (l) { return l.t; }).join('\n'), lines: lines, scale: sc };
+        });
+      });
+    });
+  }
+
   window.KTSPHOTO = {
+    text: text,
     struct: struct,
     analyze: analyze,
     detectGrid: detectGrid,

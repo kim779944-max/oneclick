@@ -208,6 +208,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
   <span class="brandicon" aria-hidden="true"><i></i><i></i><i></i></span>
   <span class="who" id="barWho">매물장</span>
   <span class="sp"></span>
+  <button class="noprint" type="button" id="posterTop" style="min-height:44px;border:1px solid var(--accent);border-radius:999px;background:transparent;color:var(--accent);font:inherit;font-size:12.5px;font-weight:800;padding:0 12px;cursor:pointer;white-space:nowrap">물건 포스터</button>
   <button class="aibtn" type="button" id="aiTop" aria-label="AI 상담으로 이동">AI</button>
   <span class="k-theme2" role="group" aria-label="화면 색깔"><button type="button" data-kts-theme-set="dark" aria-pressed="true" title="색깔 1 — 어두운 남색 바탕에 주황" aria-label="색깔 1 — 어두운 남색 바탕에 주황">색깔1</button><button type="button" data-kts-theme-set="light" aria-pressed="false" title="색깔 2 — 흰 바탕에 남색" aria-label="색깔 2 — 흰 바탕에 남색">색깔2</button></span>
 </div>
@@ -545,6 +546,18 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
   else Promise.all([fetch('data/listings.json').then(function (r) { return r.json(); }), fetch('data/broker.json').then(function (r) { return r.json(); })])
     .then(function (a) { DB = { listings: a[0].listings || [], broker: a[1] || {} }; start(); })
     .catch(function () { document.getElementById('sheet').innerHTML = '<p class="loading">매물 정보를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.</p>'; });
+})();
+</script>
+<script>
+/* 174: 지금 매물 데이터로 물건 포스터(A4)로 넘어간다 · 저장된 단일 HTML(embedded)에서는 숨김 */
+(function () {
+  var b = document.getElementById('posterTop'); if (!b) return;
+  var emb = document.getElementById('embedded'); if (emb && emb.textContent.trim()) { b.hidden = true; b.style.display = 'none'; return; }
+  b.addEventListener('click', function () {
+    var l = window.KTS_LISTING && window.KTS_LISTING.current ? window.KTS_LISTING.current() : null;
+    try { if (l) sessionStorage.setItem('kts_poster_in', JSON.stringify(l)); } catch (e) {}
+    location.href = 'poster.html';
+  });
 })();
 </script>
 </body>
