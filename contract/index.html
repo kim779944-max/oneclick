@@ -41,9 +41,13 @@ main{padding:12px 14px 120px}
 .card h2{font-size:14px;font-weight:900;color:#fff;display:flex;align-items:center;gap:6px}
 .card h2 .n{width:18px;height:18px;border-radius:6px;background:var(--amber);color:var(--on-amber);font-size:10.5px;font-weight:900;display:grid;place-items:center;flex:0 0 auto}
 .sub{font-size:11.5px;color:var(--gray);margin-top:4px;line-height:1.5}
-.picks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
-.picks button{font-size:12px;font-weight:800;color:#DCE6F2;background:#0B1729;border:1px solid var(--line2);border-radius:10px;padding:10px 6px;line-height:1.3}
-.picks button.on{color:var(--on-amber);background:linear-gradient(135deg,var(--amber),var(--amber2));border-color:var(--amber)}
+.tfsel{position:relative;margin-top:4px}
+#ctSelBtn{width:100%;min-height:44px;display:flex;align-items:center;gap:8px;justify-content:flex-start}#ctSelBtn b{flex:1;text-align:left}
+.picks{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;max-height:62vh;overflow:auto;background:#0E1A33;border:1px solid rgba(255,107,0,.5);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.45);padding:4px}
+.picks[hidden]{display:none}
+.picks button{width:100%;min-height:48px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;border:0;background:transparent;color:#F3F6FA;text-align:left;padding:7px 10px 7px 30px;border-radius:8px;font-size:14px;font-weight:800;line-height:1.3;position:relative;cursor:pointer}
+.picks button small{font-size:11.5px;font-weight:600;color:#9FB0C8}
+.picks button.on{background:rgba(255,107,0,.12)}.picks button.on::before{content:'✓';position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#FFA24D}
 .mini{font-size:10.5px;font-weight:900;color:#0A1224;background:var(--amber2);border-radius:999px;padding:4px 9px;margin-left:auto}
 .thm{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .thm button{flex:1;min-width:68px;font-size:12px;font-weight:900;color:#DCE6F2;background:#0B1729;border:1px solid var(--line2);border-radius:10px;padding:9px 6px;display:flex;align-items:center;gap:6px;justify-content:center}
@@ -122,8 +126,9 @@ label.lb i{font-style:normal;color:#7C8DA6;font-weight:700;margin-left:4px;font-
 <section class="scr" id="s0">
  <div class="card">
   <h2><span class="n">★</span>표준계약서 고르기</h2>
-  <p class="sub">서식을 고르면 A4 원본 양식이 크게 뜹니다. [이 양식으로 작성하기]를 누르면 1단계 입력이 시작됩니다.</p>
-  <div class="picks" id="pickGrid"></div>
+  <!-- 177: 12종 나열 → [서식 선택 ▾] 1개 · 목록은 오버레이(아래 미리보기 위치 고정) -->
+  <div class="tfsel" id="ctSel"><button type="button" class="btn pri" id="ctSelBtn" aria-haspopup="listbox" aria-expanded="false">서식 선택 <b id="ctSelCur"></b><span aria-hidden="true">▾</span></button>
+   <div class="picks" id="pickGrid" role="listbox" hidden></div></div>
  </div>
  <div class="card">
   <h2><span class="n">A4</span><span id="pvTitle">원본 양식 미리보기</span></h2>
@@ -333,7 +338,9 @@ function fieldsHtml(list){
 
 /* ---------- 1 당사자 ---------- */
 function renderPick(){
-  $('#pickGrid').innerHTML = FORMS.map(f => `<button data-form="${escH(f.id)}" class="${f.id === S.form ? 'on' : ''}">${escH(f.name)}</button>`).join('');
+  $('#pickGrid').innerHTML = FORMS.map(f => { const n = (f.pages && f.pages.length) || 1, bl = f.fields.filter(x => x.type !== 'sign').length, sg = f.fields.filter(x => x.type === 'sign').length;
+    return `<button type="button" role="option" aria-selected="${f.id === S.form}" data-form="${escH(f.id)}" class="${f.id === S.form ? 'on' : ''}">${escH(f.name)}<small>A4 ${n}쪽 · 빈칸 ${bl} · 서명 ${sg}</small></button>`; }).join('');
+  $('#ctSelCur').textContent = curForm().name || '';
   $('#legalTop').textContent = curForm().legal || '';
 }
 function renderParty(){
@@ -687,7 +694,10 @@ document.addEventListener('click', e => {
   const c = e.target.closest('[data-sigclr]');
   if (c){ const id = c.dataset.sigclr; setV(id, ''); const f = byId(id); const cv = document.querySelector(`canvas[data-sig="${id}"]`);
     if (cv && f) bindSig(cv, f); if (S.step === 4) renderPreview(); return; }
+  if (e.target.closest('#ctSelBtn')){ const L = $('#pickGrid'); L.hidden = !L.hidden; $('#ctSelBtn').setAttribute('aria-expanded', String(!L.hidden)); return; }
+  if (!e.target.closest('#ctSel') && !$('#pickGrid').hidden){ $('#pickGrid').hidden = true; $('#ctSelBtn').setAttribute('aria-expanded', 'false'); }
   const fm = e.target.closest('[data-form]');
+  if (fm){ $('#pickGrid').hidden = true; $('#ctSelBtn').setAttribute('aria-expanded', 'false'); }
   if (fm){ setForm(fm.dataset.form); return; }
   const ph = e.target.closest('[data-photo]');
   if (ph){ PHOTO_G = ph.dataset.photo; $('#pIn').click(); return; }

@@ -97,6 +97,19 @@ main{padding:12px 14px 120px}
 .nfrow #nfNext{color:var(--on-amber);background:var(--amber2);border-color:var(--amber2)}
 .nfrow #nfPos{text-align:center;font-size:13px;font-weight:900;color:#FFC08A}
 #valList input,#valList textarea{scroll-margin-top:88px}
+/* 177: 서식 선택 드롭다운 */
+.tfsel{position:relative}
+#tfSelBtn{width:100%;min-height:44px;display:flex;align-items:center;gap:8px;justify-content:flex-start}#tfSelBtn b{flex:1;text-align:left}
+.tfselList{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;max-height:60vh;overflow:auto;background:#0E1A33;border:1px solid rgba(255,107,0,.5);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.45);padding:4px}
+.tfselList button{width:100%;min-height:44px;display:flex;align-items:center;gap:8px;border:0;background:transparent;color:#F3F6FA;text-align:left;padding:8px 10px;border-radius:8px;font:inherit;font-size:14px;cursor:pointer}
+.tfselList button:hover,.tfselList button[aria-selected="true"]{background:rgba(255,107,0,.12)}
+.tfselList button span{flex:1}.tfselList button em{font-style:normal;font-size:11.5px;color:#9FB0C8;white-space:nowrap}
+.tfselList button i{width:16px;font-style:normal;color:#FFA24D}
+.kvq summary{font-size:12px;color:#9FB0C8;min-height:32px;cursor:pointer;margin-top:6px}
+/* 169: 값을 넣은 칸은 테두리·배경을 숨기고 글자만 · 누르면(편집 중) 은은한 오렌지 테두리 */
+#valList input.filled:not(.edit),#valList textarea.filled:not(.edit){border-color:transparent!important;background:transparent!important;box-shadow:none!important;outline:0}
+#valList input.edit,#valList textarea.edit{border-color:rgba(255,107,0,.65)!important;box-shadow:0 0 0 1px rgba(255,107,0,.25)}
+@media print{#valList input.filled,#valList textarea.filled{border-color:transparent!important;background:transparent!important}}
 .microw{display:flex;gap:7px;margin-top:8px}.microw>*{flex:1}
 #voiceBtn.on{color:var(--on-amber);background:linear-gradient(145deg,var(--amber2),var(--amber));border-color:var(--amber)}
 #fillInfo{font-size:10.5px;color:var(--gray);margin-top:6px;line-height:1.55}
@@ -181,13 +194,11 @@ body.cv main,body.cv .bar,body.cv #steps,body.cv .ktsRsv,body.cv .kux-free,body.
  <div class="card">
   <h2><span class="n">★</span>표준 양식 바로 쓰기 <small style="font-size:10.5px;color:var(--gray);font-weight:700">빈칸 지정 끝 · 열쇠 필요 없음</small></h2>
   <p class="sub">버튼을 누르면 A4 원본 양식이 먼저 크게 뜹니다. [이 양식으로 작성하기]를 누르면 값 입력이 시작되고, 비워 둔 칸은 원본 그대로 빈칸으로 나옵니다.</p>
-  <div class="row"><button class="btn pri" id="psSale">📄 매매계약서</button></div>
-  <div class="row"><button class="btn pri" id="psPower">📄 등기위임장</button></div>
-  <div class="row"><button class="btn pri" id="psExchange">📄 교환계약서(당사자용)</button></div>
-  <div class="row"><button class="btn pri" id="psExbroker">📄 교환계약서(중개사용)</button></div>
-  <div class="row"><button class="btn pri" id="psLease">📄 부동산 임대차계약서</button></div>
-  <div class="row"><button class="btn pri" id="psConsult">📄 컨설팅 전속거래 약정서</button></div>
-  <p class="kv">매매 62칸(서명 6) · 위임장 12칸(서명 1) · 교환 당사자용 32칸(서명 2) · 교환 중개사용 35칸(서명 3) · 임대차 43칸(서명 3) · 약정서 41칸(서명 2·A4 2쪽) — 색감은 흑백·하늘색·연두색·회색 중에 고릅니다.</p>
+  <!-- 177: 매매·교환·임대 나열 → [서식 선택 ▾] 1개 (목록은 오버레이로 펼쳐 아래 레이아웃이 움직이지 않음) -->
+  <div class="tfsel" id="tfSel"><button type="button" class="btn pri" id="tfSelBtn" aria-haspopup="listbox" aria-expanded="false">서식 선택 <b id="tfSelCur">매매계약서</b><span aria-hidden="true">▾</span></button>
+   <div class="tfselList" id="tfSelList" role="listbox" hidden></div></div>
+  <details class="kvq"><summary>[?] 서식 안내</summary><p class="kv">매매 62칸(서명 6) · 위임장 12칸(서명 1) · 교환 당사자용 32칸(서명 2) · 교환 중개사용 35칸(서명 3) · 임대차 43칸(서명 3) · 약정서 41칸(서명 2·A4 2쪽) — 색감은 흑백·하늘색·연두색·회색 중에 고릅니다.</p></details>
+  <div hidden aria-hidden="true"><button id="psSale"></button><button id="psPower"></button><button id="psExchange"></button><button id="psExbroker"></button><button id="psLease"></button><button id="psConsult"></button></div>
  </div>
  <div class="card">
   <h2><span class="n">1</span>새 양식 사진 등록</h2>
@@ -213,7 +224,7 @@ body.cv main,body.cv .bar,body.cv #steps,body.cv .ktsRsv,body.cv .kux-free,body.
   <h2><span class="n">2</span>채울 자리 찍기</h2>
   <p class="sub" id="s2tip">미리보기 위 빈 곳을 누르면 칸이 생깁니다. 칸을 끌어 옮기고, 파란 점을 끌어 크기를 바꿉니다.</p>
   <div class="tools autow">
-   <button class="auto" id="autoF" type="button">⚡ 1클릭 자동 빈칸</button><button class="pl" id="addF" title="칸 추가">+</button><button class="pl txt" id="delF" title="칸 삭제">칸 삭제</button><button id="undoF">되돌리기</button><button id="redoF">다시</button>
+   <button class="auto" id="autoF" type="button">자동 빈칸 찾기</button><button class="pl txt" id="addF" title="칸 추가">+ 칸 추가</button><button class="pl txt" id="delF" title="칸 삭제">칸 삭제</button><button id="undoF">되돌리기</button><button id="redoF">다시</button>
   </div>
   <div class="tools"><button id="ezBtn" title="그림·로고·도장 자리를 지웁니다">🖼 그림·도장 지우기</button></div>
   <p class="kv" id="ezTip">그림·로고·도장이 있는 자리를 눌러 <b style="color:#FFC08A">흰색으로 지우고</b>, 그 자리에 글자를 넣고 싶으면 [글자 칸으로]를 누르세요.</p>
@@ -254,7 +265,7 @@ body.cv main,body.cv .bar,body.cv #steps,body.cv .ktsRsv,body.cv .kux-free,body.
   <input type="file" id="handIn" accept="image/*" hidden>
   <input type="file" id="photoIn2" accept="image/*" hidden>
   <div id="fillInfo">사진 자동 채우기: AI 열쇠가 있으면 정확하게, 없으면 기기 안 무료 글자 인식으로 읽습니다.</div>
-  <div class="nfrow" id="nfRow"><button type="button" id="nfPrev">◀ 이전 칸</button><div id="nfPos">- / -</div><button type="button" id="nfNext">다음 칸 ▶</button></div>
+  <div class="nfrow" id="nfRow"><button type="button" id="nfPrev">← 이전 칸</button><div id="nfPos">- / -</div><button type="button" id="nfNext">다음 칸 →</button></div>
   <div id="valList"></div>
   <div class="row"><button class="btn sec sm" id="clearVals">값 모두 지우기</button><button class="btn sec sm" id="sampleVals">예시 값 넣기</button></div>
  </div>
@@ -1846,7 +1857,10 @@ function renderList(){
   const item = (f, mineFlag) => `<div class="fi"><div><div class="nm">${escH(f.name)}<span class="bd${mineFlag ? ' my' : ''}">${mineFlag ? '내 양식' : '기본'}</span></div>
     <div class="ds">빈칸 ${f.fields.length}개${mineFlag && f.raw ? ' · 문서 틀 있음' : ''}</div></div>
     <div class="acts"><button class="go" data-open="${f.id}">열기</button><button data-dup="${f.id}">복제</button>${mineFlag ? `<button data-del="${f.id}">삭제</button>` : ''}</div></div>`;
-  $('#formList').innerHTML = mine.map(f => item(f, true)).join('') + BUILT.map(f => item(f, false)).join('');
+  /* 177: 기본 양식은 위 [서식 선택 ▾]로 고른다 — 여기서는 복제용으로 접어 둔다 */
+  $('#formList').innerHTML = (mine.length ? mine.map(f => item(f, true)).join('') : '<p class="sub">아직 내 양식이 없습니다. 위에서 사진으로 등록하거나 기본 양식을 복제하세요.</p>')
+    + '<details style="margin-top:8px"><summary class="sub" style="min-height:44px;display:flex;align-items:center;cursor:pointer">기본 양식 ' + BUILT.length + '종 복제하기 ▾</summary>' + BUILT.map(f => item(f, false)).join('') + '</details>';
+  renderSel();
 }
 const escH = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 async function openForm(id, step){
@@ -1915,6 +1929,20 @@ $('#psExchange').onclick = () => showPreview('p_exchange');
 $('#psExbroker').onclick = () => showPreview('p_exbroker');
 $('#psLease').onclick = () => showPreview('p_lease');
 $('#psConsult').onclick = () => showPreview('p_consult');
+/* 177: 서식 선택 드롭다운 — 고르면 지금과 똑같이 showPreview(id) */
+function renderSel(){
+  const box = $('#tfSelList'); if (!box) return;
+  let last = ''; try{ last = localStorage.getItem('tf_sel_last_v1') || ''; }catch(e){}
+  const order = PRESETS.map(p => p.id); const list = order.map(id => BUILT.find(f => f.id === id)).filter(Boolean).concat(BUILT.filter(f => order.indexOf(f.id) < 0));
+  const cur = list.find(f => f.id === last) || list[0];
+  if (cur) $('#tfSelCur').textContent = cur.name;
+  box.innerHTML = list.map(f => { const sg = f.fields.filter(x => x.type === 'sign').length, bl = f.fields.filter(x => x.type !== 'sign' && x.type !== 'erase').length;
+    return `<button type="button" role="option" data-sel="${escH(f.id)}" aria-selected="${cur && f.id === cur.id}"><i>${cur && f.id === cur.id ? '✓' : ''}</i><span>${escH(f.name)}</span><em>빈칸 ${bl} · 서명 ${sg}</em></button>`; }).join('');
+}
+function selOpen(on){ const L = $('#tfSelList'); L.hidden = !on; $('#tfSelBtn').setAttribute('aria-expanded', String(on)); }
+$('#tfSelBtn').onclick = e => { e.stopPropagation(); selOpen($('#tfSelList').hidden); };
+$('#tfSelList').onclick = e => { const b = e.target.closest('[data-sel]'); if (!b) return; try{ localStorage.setItem('tf_sel_last_v1', b.dataset.sel); }catch(x){} selOpen(false); renderSel(); showPreview(b.dataset.sel); };
+document.addEventListener('click', e => { if (!e.target.closest('#tfSel')) { const L = $('#tfSelList'); if (L && !L.hidden) selOpen(false); } });
 $('#formList').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.open){ const f = findForm(b.dataset.open); if (f && f.builtin) showPreview(b.dataset.open); else openForm(b.dataset.open, 3); }
@@ -2187,19 +2215,51 @@ function autoDetectFields(){
   const ms = Math.round(performance.now() - t0);
   return {fields:fin, ms, SW, SH, nH:HL.length, nV:VL.length, kinds:fin.reduce((o, f) => (o[f.k] = (o[f.k] || 0) + 1, o), {})};
 }
-function runAutoDetect(){
+/* 168: 재실행 = 자동 칸(_auto)을 먼저 모두 지우고 새로 찾기 · 손으로 찍은 칸은 보존 · 연타 방지 busy */
+let AUTO_BUSY = false, AUTO_T = null;
+function autoBusy(on, label){
+  AUTO_BUSY = on; clearInterval(AUTO_T);
+  ['#autoF', '#aiFind'].forEach(q => { const b = $(q); if (b) b.disabled = on; });
+  const b = $('#autoF');
+  if (on){ const t0 = Date.now(); const tick = () => { b.textContent = (label || '찾는 중…') + ' ' + Math.max(1, Math.round((Date.now() - t0) / 1000)) + '초'; }; tick(); AUTO_T = setInterval(tick, 500); }
+  else b.textContent = '자동 빈칸 찾기';
+}
+function confirmAutoReplace(){
+  const n = CUR ? CUR.fields.filter(f => f._auto).length : 0;
+  let skip = false; try{ skip = localStorage.getItem('tf_auto_noask_v1') === '1'; }catch(e){}
+  if (!n || skip) return Promise.resolve(true);
+  let seen = 0; try{ seen = +(localStorage.getItem('tf_auto_asked_v1') || 0); }catch(e){}
+  return new Promise(ok => {
+    const d = document.createElement('div'); d.setAttribute('role', 'dialog');
+    d.style.cssText = 'position:fixed;inset:0;z-index:300;background:rgba(5,9,22,.72);display:flex;align-items:flex-end;justify-content:center';
+    d.innerHTML = '<div style="width:100%;max-width:480px;background:#0E1A33;color:#F3F6FA;border-radius:16px 16px 0 0;padding:18px 16px 22px">'
+      + '<b style="font-size:15px">자동 칸 ' + n + '개를 지우고 새로 찾습니다</b><p style="font-size:12.5px;color:#9FB0C8;margin:6px 0 12px">손으로 찍은 칸은 그대로 둡니다.</p>'
+      + (seen ? '<label style="display:flex;align-items:center;gap:8px;min-height:44px;font-size:13px"><input type="checkbox" id="tfNoAsk" style="width:22px;height:22px">다시 묻지 않기</label>' : '')
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button type="button" data-a="0" class="btn sec">취소</button><button type="button" data-a="1" class="btn">계속</button></div></div>';
+    d.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b && e.target !== d) return;
+      const yes = !!b && b.dataset.a === '1'; const na = d.querySelector('#tfNoAsk');
+      try{ localStorage.setItem('tf_auto_asked_v1', String(seen + 1)); if (yes && na && na.checked) localStorage.setItem('tf_auto_noask_v1', '1'); }catch(x){}
+      d.remove(); ok(yes); });
+    document.body.appendChild(d);
+  });
+}
+async function runAutoDetect(){
+  if (AUTO_BUSY) return;
   if (!CUR) return toast('먼저 양식을 열어 주세요');
   if (ro()) return toast('기본 양식은 이미 빈칸이 잡혀 있습니다 · 내 양식에서 쓰세요');
   if (!BG || BG instanceof HTMLCanvasElement) return toast('사진으로 등록한 양식에서 씁니다');
-  const b = $('#autoF'); b.disabled = true; b.textContent = '자동으로 찾는 중…';
+  if (!(await confirmAutoReplace())) return;
+  const had = CUR.fields.some(f => f._auto);
+  if (had){ snap(); CUR.fields = CUR.fields.filter(f => !f._auto); }
+  autoBusy(true, '찾는 중…');
   setTimeout(() => {
     let r = null;
     try{ r = autoDetectFields(); }catch(e){ toast('자동으로 찾지 못했습니다'); }
-    b.disabled = false; b.textContent = '⚡ 1클릭 자동 빈칸';
-    if (!r) return;
+    autoBusy(false);
+    if (!r){ drawEditor(); return; }
     window.TF_AUTO_LAST = {ms:r.ms, n:r.fields.length, SW:r.SW, SH:r.SH, nH:r.nH, nV:r.nV, kinds:r.kinds};
     if (!r.fields.length){ drawEditor(); return toast('찾은 빈칸이 없습니다 · 빈 곳을 눌러 손으로 찍어 주세요'); }
-    snap();
+    if (!had) snap();
     let n = CUR.fields.filter(f => f.type !== 'erase').length;
     r.fields.forEach(f => CUR.fields.push({id:uid(), label:'칸' + (++n), type:'text', x:f.x, y:f.y, w:f.w, h:f.h, _auto:1}));
     SEL = -1; drawEditor();
@@ -2297,12 +2357,18 @@ function renderInputs(){
   }).join('');
   $('#valList').innerHTML = h;
   $$('#valList canvas[data-sig]').forEach(cv => bindSig(cv, CUR.fields[+cv.dataset.sig]));
+  $$('#valList [data-f]').forEach(markFilled);
   updNavPos(-1);
 }
+/* 169: 채운 칸 표시 */
+function markFilled(el){ if (el && el.classList) el.classList.toggle('filled', String(el.value || '').trim() !== ''); }
+$('#valList').addEventListener('focusin', e => { if (e.target.dataset && e.target.dataset.f != null){ $$('#valList .edit').forEach(x => x.classList.remove('edit')); e.target.classList.add('edit'); } });
+$('#valList').addEventListener('focusout', e => { if (e.target.dataset && e.target.dataset.f != null){ e.target.classList.remove('edit'); markFilled(e.target); } });
 $('#valList').addEventListener('focusin', e => { if (e.target.dataset.f != null) LAST_INPUT = e.target; });
 $('#valList').addEventListener('input', e => {
   const i = e.target.dataset.f; if (i == null) return; const f = CUR.fields[+i];
   VALS[f.label] = f.type === 'number' ? e.target.value.replace(/[^\d.-]/g, '') : e.target.value;
+  markFilled(e.target);
   runCalc(f.label); saveVals();
 });
 $('#valList').addEventListener('change', e => { const i = e.target.dataset.f; if (i == null) return; const f = CUR.fields[+i]; if (f.type === 'number') e.target.value = fmtNum(VALS[f.label]); });
@@ -2364,7 +2430,7 @@ function runCalc(changed){
     if (!isFinite(r)) return;
     VALS[k] = r ? String(Math.round(r)) : '';
     const fi = CUR.fields.findIndex(f => f.label === k), el = fi >= 0 ? $(`#valList input[data-f="${fi}"]`) : null;
-    if (el && el !== document.activeElement) el.value = fmtNum(VALS[k]);
+    if (el && el !== document.activeElement){ el.value = fmtNum(VALS[k]); markFilled(el); }
   });
 }
 function saveVals(){ if (CUR) lsSet(LS_VALS + CUR.id, VALS); }
@@ -2457,19 +2523,22 @@ const aiErr = e => e.message === 'NO_KEY' ? '오른쪽 위 [AI 열쇠]에 내 �
 const bgB64 = () => { const c = document.createElement('canvas'), s = Math.min(1, 1600 / Math.max(bgW(), bgH())); c.width = Math.round(bgW() * s); c.height = Math.round(bgH() * s);
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(BG, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.9).split(',')[1]; };
 $('#aiFind').onclick = async () => {
+  if (AUTO_BUSY) return;
   if (ro()) return toast('기본 양식은 이미 빈칸이 지정되어 있습니다');
   if (!myKey()) return toast(aiErr(new Error('NO_KEY')));
+  if (!(await confirmAutoReplace())) return;
+  autoBusy(true, 'AI가 찾는 중…');
   busyOn('AI가 빈칸을 찾는 중…');
   try{
     const b64 = bgB64();
     const o = await gemini('이미지는 빈 종이 양식입니다. 사람이 값을 적어 넣어야 하는 빈칸을 모두 찾아 JSON만 출력하세요. 형식: {"fields":[{"label":"이름표(양식에 인쇄된 항목 이름)","type":"text|number|date|sign","box":[왼쪽%,위%,너비%,높이%]}]} 좌표는 이미지 전체 너비·높이를 100으로 본 값. 금액·수량은 number, 날짜는 date, 서명·인 자리는 sign.', b64);
     const add = (o.fields || []).filter(f => f && Array.isArray(f.box) && f.box.length === 4).map(f => ({id:uid(), label:String(f.label || '칸').slice(0, 30), type:TYPE_NM[f.type] ? f.type : 'text',
-      x:+f.box[0] || 0, y:+f.box[1] || 0, w:Math.max(3, +f.box[2] || 20), h:Math.max(1.5, +f.box[3] || 3)}));
-    if (add.length){ snap(); CUR.fields = CUR.fields.concat(add); }
-    busyOn('AI가 한글·엑셀용 문서 틀을 읽는 중…');
-    try{ const raw = await gemini(PROMPT, b64); if (raw && Array.isArray(raw.blocks)) CUR.raw = raw; }catch(e){}
-    drawEditor(); toast(`빈칸 ${add.length}개를 찾았습니다` + (CUR.raw ? ' · 문서 틀도 읽었습니다' : ''));
+      x:+f.box[0] || 0, y:+f.box[1] || 0, w:Math.max(3, +f.box[2] || 20), h:Math.max(1.5, +f.box[3] || 3), _auto:1}));
+    if (add.length){ snap(); CUR.fields = CUR.fields.filter(f => !f._auto).concat(add); }
+    /* 168-2: 한글·엑셀용 문서 틀 읽기(2차 호출)는 [한글]/[엑셀] 내보내기 때로 미룬다 */
+    drawEditor(); toast(`빈칸 ${add.length}개를 찾았습니다`);
   }catch(e){ toast(aiErr(e)); }
+  autoBusy(false);
   busyOff();
 };
 $('#handBtn').onclick = () => { if (!myKey()) return toast(aiErr(new Error('NO_KEY'))); $('#handIn').click(); };
@@ -2754,6 +2823,11 @@ async function exportBlob(kind){
 function outBase(){ const d = new Date(), p = n => String(n).padStart(2, '0'); return ($('#outName').value.trim() || CUR.name || '양식').replace(/[\\/:*?"<>|]/g, '_'); }
 function download(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
 async function doExport(kind){
+  /* 168-2: 사진 양식이고 AI 열쇠가 있으면 이때 한 번만 문서 틀을 읽는다 */
+  if (CUR && !CUR.raw && !ro() && BG && !(BG instanceof HTMLCanvasElement) && myKey()){
+    busyOn('AI가 한글·엑셀용 문서 틀을 읽는 중…');
+    try{ const raw = await gemini(PROMPT, bgB64()); if (raw && Array.isArray(raw.blocks)) CUR.raw = raw; }catch(e){}
+  }
   busyOn(kind === 'hwpx' ? '한글 파일을 만드는 중…' : '엑셀 파일을 만드는 중…');
   try{ const b = await exportBlob(kind); const nm = outBase() + '.' + kind; download(b, nm); $('#exInfo').innerHTML = `<span class="dot"></span>${escH(nm)} 저장 (${Math.max(1, Math.round(b.size / 1024))}KB). 더뷰(<a href="../viewer.html">viewer.html</a>)로 열어 확인할 수 있습니다.`; toast('저장했습니다'); }
   catch(e){ toast('파일을 만들지 못했습니다: ' + (e.message || '')); }
