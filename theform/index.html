@@ -329,6 +329,7 @@ body.cv main,body.cv .bar,body.cv #steps,body.cv .ktsRsv,body.cv .kux-free,body.
 <div id="printArea"></div>
 <script src="../freekey.js" onerror="window.KTS_FREE=null"></script>
 <script src="../ai.js" onerror="window.KTS_AI={key:''}"></script>
+<script src="../shared/kts-sign.js?v=20261124a"></script>
 <script>
 /* ===== 아래 엔진은 oneclick/converter.html 에서 그대로 가져온 복사본입니다(수정 금지·동기화 대상) ===== */
 const XLET = /^[₩$]?[\d,]+(\.\d+)?$/;
@@ -2288,7 +2289,7 @@ function renderInputs(){
     if (f.type === 'erase') return '';
     const v = VALS[f.label] == null ? '' : VALS[f.label];
     const hd = f.sec ? `<div class="sechd">${escH(f.sec)}</div>` : '';
-    if (f.type === 'sign') return hd + `<label class="lb">${escH(f.label)}<em>서명</em></label><canvas class="sig" data-sig="${i}" width="680" height="220"></canvas><div class="ba"><button class="btn sec sm" data-sigclr="${i}">서명 지우기</button></div>`;
+    if (f.type === 'sign') return hd + `<label class="lb">${escH(f.label)}<em>서명</em></label><canvas class="sig" data-sig="${i}" width="680" height="220"></canvas><div class="ba"><button class="btn sec sm" data-myseal="${i}">내 도장</button><button class="btn sec sm" data-sigclr="${i}">서명 지우기</button></div>`;
     if (f.multi) return hd + `<label class="lb">${escH(f.label)}<em>${TYPE_NM[f.type]}</em></label><textarea data-f="${i}" rows="5" placeholder="여러 줄로 적으세요">${escH(v)}</textarea>`;
     const tp = f.type === 'date' ? 'date' : 'text', im = f.type === 'number' ? ' inputmode="decimal"' : '';
     const auto = CUR.calc && CUR.calc[f.label] ? '<em>자동 계산</em>' : '';
@@ -2305,7 +2306,11 @@ $('#valList').addEventListener('input', e => {
   runCalc(f.label); saveVals();
 });
 $('#valList').addEventListener('change', e => { const i = e.target.dataset.f; if (i == null) return; const f = CUR.fields[+i]; if (f.type === 'number') e.target.value = fmtNum(VALS[f.label]); });
-$('#valList').addEventListener('click', e => { const b = e.target.closest('[data-sigclr]'); if (!b) return; const f = CUR.fields[+b.dataset.sigclr]; delete VALS[f.label]; saveVals(); renderInputs(); });
+$('#valList').addEventListener('click', e => {
+  /* 167: 내 도장 — 더싸인·계약서와 같은 목록(shared/kts-sign.js) */
+  const ms = e.target.closest('[data-myseal]');
+  if (ms && window.KTSSIGN){ const f = CUR.fields[+ms.dataset.myseal]; window.KTSSIGN.pick({signUrl:'../sign/'}).then(s => { if (!s) return; VALS[f.label] = s.png; saveVals(); renderInputs(); toast('내 도장을 찍었습니다'); }); return; }
+  const b = e.target.closest('[data-sigclr]'); if (!b) return; const f = CUR.fields[+b.dataset.sigclr]; delete VALS[f.label]; saveVals(); renderInputs(); });
 /* ---------- 다음 칸 연속 입력 (적립 146번) — 배열 순서 · 지운 자리·서명·자동 계산 칸은 건너뜀 ---------- */
 function navIdx(){
   if (!CUR) return [];

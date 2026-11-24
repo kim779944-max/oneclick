@@ -236,6 +236,7 @@ input.tx:focus{border-color:rgba(255,107,0,.6)}
 </div>
 
 <script src="../slots.js?v=20261121k"></script>
+<script src="../shared/kts-sign.js?v=20261124a"></script>
 <script>
 /* =====================================================================
    KTS 더싸인 v1.0 — 사인 3택(직접·사인도장·도장사진) → 투명 PNG → 문서 날인 / 간인
@@ -579,15 +580,11 @@ $('#ganin').onclick=()=>{
 
 /* 간인: 쪽 i 아래 경계에 도장 위쪽 절반, 쪽 i+1 위 경계에 아래쪽 절반 — 오른쪽 여백에 */
 function ganinSeal(){ return sig; }
+/* 167: 간인 계산은 shared/kts-sign.js(KTSSIGN.seams)로 옮김 — 같은 값(폭 13%·x 84%)·같은 결과 */
 function seamsFor(i){
   const s=ganinSeal(); if(!s) return [];
-  const out=[], w=0.13, ar=s.height/s.width, pc=docs[i].c, pageAr=pc.height/pc.width;
-  const hh=w*ar;                                   // 도장 높이(쪽 너비 비율)
-  const half=(top)=>{ const c=document.createElement('canvas'); c.width=s.width; c.height=Math.ceil(s.height/2);
-    c.getContext('2d').drawImage(s,0,top?0:-Math.floor(s.height/2)); return c; };
-  if(i<docs.length-1){ const c=half(true); out.push({c, url:c.toDataURL('image/png'), x:0.84, y:pageAr-hh/2, w}); }
-  if(i>0){ const c=half(false); out.push({c, url:c.toDataURL('image/png'), x:0.84, y:0, w}); }
-  return out;
+  const pc=docs[i].c;
+  return window.KTSSIGN.seams(docs.length, s, {i, pageAr:pc.height/pc.width});
 }
 
 /* 날인본 만들기 */
@@ -685,8 +682,12 @@ if(window.KTSSlots){
 /* ② 에서 만든 사인을 바로 담는 길 — 확정 전에도 담을 수 있게 */
 (function(){ const b=document.createElement('button'); b.type='button'; b.className='btn ghost'; b.id='boxPut'; b.textContent='지금 사인을 도장함에 담기'; b.disabled=true;
   $('#pngDl').insertAdjacentElement('afterend',b);
-  b.onclick=()=>{ if(!sig||!stampBox) return; const url=sig.toDataURL('image/png'); stampBox.add({id:'st'+fnv(url).toString(16),kind:'stamp',data:url}); };
+  b.onclick=()=>{ if(!sig||!stampBox) return; const url=sig.toDataURL('image/png'); stampBox.add({id:'st'+fnv(url).toString(16),kind:'stamp',data:url}); try{ window.KTSSIGN.save('내 도장', url, mode==='draw'?'sign':'seal'); }catch(e){} };
   new MutationObserver(()=>{ b.disabled=$('#pngDl').disabled; }).observe($('#pngDl'),{attributes:true,attributeFilter:['disabled']});
+  /* 167: 계약서·더양식과 같은 '내 도장' 목록에서 불러오기 */
+  const ld=document.createElement('button'); ld.type='button'; ld.className='btn ghost'; ld.id='myLoad'; ld.textContent='내 도장 불러오기';
+  b.insertAdjacentElement('afterend',ld);
+  ld.onclick=()=>{ window.KTSSIGN.pick({signUrl:'./'}).then(s=>{ if(s) useStamp({data:s.png}); }); };
 })();
 
 /* ---------- 시작 ---------- */

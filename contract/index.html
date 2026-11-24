@@ -197,6 +197,7 @@ label.lb i{font-style:normal;color:#7C8DA6;font-weight:700;margin-left:4px;font-
 <div id="busy"><div id="busyT">처리 중…</div></div>
 <div id="toast"></div>
 <div id="printArea"></div>
+<script src="../shared/kts-sign.js?v=20261124a"></script>
 <script src="forms.js"></script>
 <script src="forms_consult.js"></script>
 <script>
@@ -411,9 +412,13 @@ function roleOf(g){ const f = curForm(); return g === 'a' ? f.roleA : (g === 'b'
 function renderSigns(){
   const f = curForm(), signs = f.fields.filter(x => x.type === 'sign');
   if (!signs.length){ $('#signBox').innerHTML = '<p class="sub">이 양식에는 서명 자리가 없습니다.</p>'; return; }
-  $('#signBox').innerHTML = signs.map(s => `<label class="lb">${escH(roleOf(s.grp))} ${escH(s.label || '서명')}<em>선택 · 안 하면 빈칸</em></label>`
+  /* 167: 내 도장 · 간인 (shared/kts-sign.js) */
+  const n2 = pageCount();
+  const top = '<div class="ba" style="margin-bottom:8px"><span class="sub" style="flex:1">더싸인에서 만든 도장·사인을 <b>[내 도장]</b>으로 서명칸에 바로 찍습니다.</span></div>'
+    + '<label class="lb" style="display:flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" id="ctGanin"' + (CT_GANIN ? ' checked' : '') + (n2 < 2 ? ' disabled' : '') + ' style="width:22px;height:22px"> 간인 — 쪽과 쪽 경계에 도장을 반씩<em>' + (n2 < 2 ? '2쪽 이상일 때 찍힙니다' : (CT_SEAL ? '고른 도장으로 찍습니다' : '켜면 도장을 고릅니다')) + '</em></label>';
+  $('#signBox').innerHTML = top + signs.map(s => `<label class="lb">${escH(roleOf(s.grp))} ${escH(s.label || '서명')}<em>선택 · 안 하면 빈칸</em></label>`
     + `<canvas class="sig" data-sig="${escH(s.id)}" width="680" height="200"></canvas>`
-    + `<div class="ba"><button type="button" class="btn sec sm" data-sigclr="${escH(s.id)}">서명 지우기</button></div>`).join('');
+    + `<div class="ba"><button type="button" class="btn sec sm" data-myseal="${escH(s.id)}">내 도장</button><button type="button" class="btn sec sm" data-sigclr="${escH(s.id)}">서명 지우기</button></div>`).join('');
   signs.forEach(s => { const cv = $(`canvas[data-sig="${s.id}"]`); if (cv) bindSig(cv, s); });
 }
 function bindSig(cv, f){
@@ -510,9 +515,11 @@ async function composite(maxW, pg){
   return cv;
 }
 let PVT = null;
+let CT_GANIN = false, CT_SEAL = null;   /* 167: 간인 켜짐 · 간인에 쓸 도장(내 도장) */
 async function compositeAll(maxW){
   const n = pageCount(), out = [];
   for (let p = 1; p <= n; p++) out.push(await composite(maxW, p));
+  if (CT_GANIN && CT_SEAL && out.length > 1 && window.KTSSIGN){ try{ await window.KTSSIGN.ganin(out, CT_SEAL.png); }catch(e){} }
   return out;
 }
 function stackCanvases(list, bg){ /* 쪽 그림을 세로로 붙여 한 장으로 */
@@ -565,6 +572,14 @@ function renderMiss(){
   box.innerHTML = `<b>비어 있는 칸 ${e.length}곳</b> — ` + e.slice(0, 8).map(f => escH(f.label)).join(', ') + (e.length > 8 ? ' …' : '') + '<br>그대로 인쇄하면 그 자리는 원본 빈칸으로 나갑니다.';
 }
 
+/* 167: 간인 켜기/끄기 — 켤 때 도장이 없으면 내 도장에서 고른다 */
+document.addEventListener('change', e => {
+  if (!e.target || e.target.id !== 'ctGanin') return;
+  const box = e.target;
+  const apply = () => { CT_GANIN = box.checked && !!CT_SEAL; box.checked = CT_GANIN; if (S.step === 4) renderPreview(); renderSigns(); };
+  if (box.checked && !CT_SEAL && window.KTSSIGN) window.KTSSIGN.pick({ signUrl: '../sign/' }).then(s => { if (s) CT_SEAL = s; apply(); });
+  else apply();
+});
 /* ---------- 출력 ---------- */
 async function doPrint(){
   const n = +S.cp || 1;
@@ -665,6 +680,10 @@ document.addEventListener('click', e => {
     toast('오늘 날짜를 넣었습니다'); if (S.step === 4) renderPreview();
     return;
   }
+  const ms = e.target.closest('[data-myseal]');
+  if (ms && window.KTSSIGN){ const id = ms.dataset.myseal; window.KTSSIGN.pick({ signUrl: '../sign/' }).then(seal => {
+      if (!seal) return; setV(id, seal.png); if (!CT_SEAL) CT_SEAL = seal; const f = byId(id); const cv = document.querySelector(`canvas[data-sig="${id}"]`);
+      if (cv && f) bindSig(cv, f); if (S.step === 4) renderPreview(); toast('내 도장을 찍었습니다'); }); return; }
   const c = e.target.closest('[data-sigclr]');
   if (c){ const id = c.dataset.sigclr; setV(id, ''); const f = byId(id); const cv = document.querySelector(`canvas[data-sig="${id}"]`);
     if (cv && f) bindSig(cv, f); if (S.step === 4) renderPreview(); return; }
