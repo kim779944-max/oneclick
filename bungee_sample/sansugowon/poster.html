@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>영업 포스터 — 번개알바 샘플 · 산수고원</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<style>
+body{margin:0;background:#0b1220;color:#f4f1ea;font:15px/1.5 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+.wrap{max-width:560px;margin:auto;padding:16px}
+canvas{width:100%;height:auto;display:block;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+button{min-height:48px;border:0;border-radius:12px;font:inherit;font-weight:800;cursor:pointer}
+#png{background:#ff7a1a;color:#160b02}#pr{background:#1d2c4d;color:#fff}
+p{font-size:12.5px;color:#b9b2a5}
+@media print{body{background:#fff}.acts,p{display:none}canvas{box-shadow:none;border-radius:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <canvas id="cv" width="1080" height="1350" aria-label="영업용 포스터 1080×1350"></canvas>
+  <div class="acts"><button id="png" type="button">PNG로 저장 (1080×1350)</button><button id="pr" type="button">인쇄</button></div>
+  <p>사장님 문자·카톡 첨부용 1장. 홈페이지는 무료 · 전화 AI 비서는 통화량 종량제(월 고정 아님). 사진은 한국관광공사 TourAPI 공공 사진(샘플용) — 납품 시 사장님 매장 사진으로 교체합니다.</p>
+</div>
+<script>
+(function(){
+'use strict';
+var cv=document.getElementById('cv'), g=cv.getContext('2d'), W=1080, H=1350;
+var F='"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+function load(src){return new Promise(function(ok){var i=new Image();i.onload=function(){ok(i);};i.onerror=function(){ok(null);};i.src=src;});}
+function cover(img,x,y,w,h,filter,top){
+  if(!img){g.fillStyle='#111a2b';g.fillRect(x,y,w,h);return;}
+  var s=Math.max(w/img.width,h/img.height), sw=w/s, sh=h/s;
+  g.save(); g.beginPath(); g.rect(x,y,w,h); g.clip(); if(filter) g.filter=filter;
+  g.drawImage(img,(img.width-sw)/2,top!=null?Math.max(0,Math.min(img.height-sh,img.height*top)):(img.height-sh)/2,sw,sh,x,y,w,h); g.restore();
+}
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function wrapText(t,x,y,maxW,lh){var line='',out=[];for(var i=0;i<t.length;i++){var c=t[i];if(g.measureText(line+c).width>maxW&&line){out.push(line);line=c;}else line+=c;}out.push(line);out.forEach(function(l,k){g.fillText(l,x,y+k*lh);});return y+out.length*lh;}
+Promise.all([load('img/sansu_1.jpg'),load('img/shot_home.png'),load('img/shot_ai.png')]).then(function(im){
+  g.fillStyle='#0b1220'; g.fillRect(0,0,W,H);
+  /* ① 위 60% 사진(단체룸) — 보정은 표시 단계에서만 */
+  var PH=Math.round(H*0.6);
+  cover(im[0],0,0,W,PH,'saturate(1.06) contrast(1.04) brightness(1.03)');
+  var gr=g.createLinearGradient(0,PH*0.35,0,PH); gr.addColorStop(0,'rgba(11,18,32,0)'); gr.addColorStop(1,'rgba(11,18,32,1)'); g.fillStyle=gr; g.fillRect(0,0,W,PH);
+  g.fillStyle='rgba(11,18,32,.72)'; rr(40,40,250,52,26); g.fill();
+  g.fillStyle='#f4f1ea'; g.font='800 26px '+F; g.textBaseline='middle'; g.fillText('KTS 번개알바',62,67);
+  /* ⑥ 아주 작게: 샘플 · 사진 출처(공공누리 제3유형 출처 표시) */
+  g.font='600 17px '+F; var cr='샘플: 산수고원 · 사진 출처: 한국관광공사 TourAPI · 확인 2025-09-12', cw=g.measureText(cr).width;
+  g.fillStyle='rgba(11,18,32,.66)'; rr(40,104,cw+28,34,17); g.fill(); g.fillStyle='#e8e2d6'; g.fillText(cr,54,121);
+  /* ② 제목 */
+  g.textBaseline='alphabetic'; g.fillStyle='#ffffff'; g.font='900 58px '+F;
+  var y=wrapText('사장님, 홈페이지 없어도 손님이 예약합니다',56,PH-90,W-112,72);
+  /* ③ 4단 체크 */
+  var L=['부재중 전화 → 손님에게 0초 문자 링크','홈페이지 무료 (사진·메뉴·지도·리뷰)','AI가 먼저 묻고 예약 요청까지','네이버 플레이스 [홈페이지] 칸에 1줄 연결 · 손님 헷갈림 없음'];
+  y=PH+40; g.font='700 30px '+F;
+  L.forEach(function(t,i){g.fillStyle='#ff7a1a';g.fillText((['①','②','③','④'])[i],56,y);g.fillStyle='#f4f1ea';g.fillText(t,104,y);y+=50;});
+  g.fillStyle='#b9b2a5'; g.font='600 22px '+F; g.fillText('※ 홈페이지는 무료 · 전화 AI 비서는 통화량 종량제(월 고정 아님)',56,y); y+=24;
+  /* ④ 실제 화면 썸네일 2장(산수고원 샘플 홈·비서) */
+  var tw=(W-112-24)/2, ty=y+14, thH=H-100-16-ty, tx1=56, tx2=56+tw+24;
+  [[im[1],tx1,'홈',0.45],[im[2],tx2,'AI 비서',0.42]].forEach(function(q){g.save();rr(q[1],ty,tw,thH,18);g.clip();cover(q[0],q[1],ty,tw,thH,null,q[3]);g.restore();
+    g.strokeStyle='rgba(244,241,234,.35)';g.lineWidth=2;rr(q[1],ty,tw,thH,18);g.stroke();
+    g.fillStyle='rgba(11,18,32,.8)';rr(q[1]+10,ty+10,q[2].length*22+30,38,19);g.fill();g.fillStyle='#fff';g.font='800 20px '+F;g.textBaseline='middle';g.fillText(q[2],q[1]+25,ty+29);g.textBaseline='alphabetic';});
+  /* ⑤ 맨 아래 문의 · ⑥ 아주 작게 샘플 · 사진 출처 */
+  g.fillStyle='#ff7a1a'; g.fillRect(0,H-100,W,100);
+  g.fillStyle='#160b02'; g.font='900 34px '+F; g.fillText('KTS 번개알바 · 샘플 문의 010-2002-2899',56,H-44);
+  window.__POSTER_READY=true;
+});
+document.getElementById('png').onclick=function(){cv.toBlob(function(b){var u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='KTS_번개알바_샘플포스터_산수고원_1080x1350.png';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);a.remove();},1500);},'image/png');};
+document.getElementById('pr').onclick=function(){window.print();};
+})();
+</script>
+</body>
+</html>
