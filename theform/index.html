@@ -3075,7 +3075,8 @@ function qkRun(){
   /* 주소만 들어갔으면 4대 공부를 조용히 찾아 채운다 */
   try{
     CUR.fields.forEach((f, i) => {
-      if (!isPropLabel(f.label)) return;
+      /* 물건 칸(대상물건·물건 표시·소재지)만 4대 공부로 채운다 — 사람 주소 칸은 그대로 둔다 */
+      if (!/대상물건|물건\s*표시|소재지|부동산의\s*표시|목적물/.test(String(f.label || ''))) return;
       const v = String(VALS[f.label] || '');
       if (v && !/공시지가/.test(v)) setTimeout(() => tfGb(i, true), 80);
     });
