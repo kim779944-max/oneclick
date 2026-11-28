@@ -2788,12 +2788,14 @@ function qkAmt(t, labels){
     while ((m = re.exec(t))){
       const end = m.index + m[0].length;
       if (!/[억만천원]/.test(m[1]) && /^\s*(월|일|년)(?![가-힣])/.test(t.slice(end, end + 3))) continue;
+      if (/^\d{2,4}\s*[.\-\/]\s*\d{1,2}\s*[.\-\/]\s*\d{1,2}$/.test(String(m[1]).trim())) continue;   /* '잔금 2026.12.20' 날짜는 금액이 아니다 */
       const v = qkMoney(m[1]);
       if (v >= 1000) return v;
     }
     re = new RegExp(QK_MR + '\\s*(?:에|으로|로)?\\s*(?:' + labels[i] + ')(?![가-힣])', 'gi');
     while ((m = re.exec(t))){
       if (!/[억만천원]/.test(m[1]) && !/\d{3}/.test(m[1])) continue;
+      if (/^\d{2,4}\s*[.\-\/]\s*\d{1,2}\s*[.\-\/]\s*\d{1,2}$/.test(String(m[1]).trim())) continue;
       const v = qkMoney(m[1]);
       if (v >= 1000) return v;
     }
@@ -3022,6 +3024,16 @@ function qkFill(A){
     if (/보증금/.test(L)){ putMoney(L, A.deposit); return; }
     if (/차임|월세/.test(L)){ putMoney(L, A.rent); return; }
     if (/융자|승계채무/.test(L)){ putMoney(L, A.debtA); return; }
+  });
+  /* 순가액 = 평가액 − 승계채무액 (갑·을 각각 — 계약서와 같은 값) */
+  ['갑', '을'].forEach(sd => {
+    const pick = re => { const f = CUR.fields.find(x => new RegExp('^' + sd + '\\s*' + re).test(String(x.label || ''))); return f ? parseKorAmount(VALS[f.label]) : NaN; };
+    const nf = CUR.fields.find(x => new RegExp('^' + sd + '\\s*순가액').test(String(x.label || '')));
+    if (!nf) return;
+    const ev = pick('평가액'), dt = pick('승계채무액');
+    if (!isFinite(ev) && !isFinite(dt)) return;
+    const v = Math.max(0, (isFinite(ev) ? ev : 0) - (isFinite(dt) ? dt : 0));
+    VALS[nf.label] = String(v); done.push(nf.label);
   });
   return done;
 }
