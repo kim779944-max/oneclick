@@ -2594,8 +2594,20 @@ function korAmount(num){
   }
   return out;
 }
+/* '9억3천'·'3억5'처럼 억·조 뒤에 만을 빼고 적은 금액은 만 단위로 읽는다 (9억3천 = 9억 3천만) */
+function korAmtFix(str){
+  let s = String(str == null ? '' : str);
+  if (!/[억조]/.test(s)) return s;
+  const i = Math.max(s.lastIndexOf('억'), s.lastIndexOf('조'));
+  const tail = s.slice(i + 1);
+  if (!tail || /만|원/.test(tail)) return s;
+  if (!/[0-9천백십]/.test(tail)) return s;
+  /* 한 자리 수는 천만 단위(3억5 = 3억5천만), 여러 자리는 만 단위(10억2000 = 10억2,000만) */
+  if (/^[0-9]$/.test(tail)) return s + '천만';
+  return s + '만';
+}
 function parseKorAmount(str){
-  const raw = String(str == null ? '' : str).replace(/[\s,]/g, '');
+  const raw = String(korAmtFix(str)).replace(/[\s,]/g, '');
   if (!raw) return NaN;
   if (/^\d+(\.\d+)?$/.test(raw)) return Number(raw);
   const s = raw.replace(/[^가-힣\d.]/g, '');
