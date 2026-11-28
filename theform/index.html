@@ -3281,7 +3281,7 @@ $('#valList').addEventListener('input', e => {
     if (/[억만천원]/.test(raw) || /[영일이삼사오육칠팔구십백조]/.test(raw)){
       VALS[f.label] = raw;
       e.target.classList.toggle('has', !!raw);
-      syncMoney(+i); saveVals(); updNavPos(+i); return;
+      syncMoney(+i); try{ tfExSync(); }catch(err){} saveVals(); updNavPos(+i); return;
     }
     VALS[f.label] = raw.replace(/[^\d.-]/g, '');
     e.target.classList.toggle('has', !!e.target.value);
@@ -3304,7 +3304,7 @@ $('#valList').addEventListener('change', e => {
       if (isFinite(n0) && n0 > 0) VALS[f.label] = String(n0);
     }
     e.target.value = f.type === 'number' ? fmtNum(VALS[f.label]) : (VALS[f.label] == null ? '' : VALS[f.label]);
-    syncMoney(+i);
+    syncMoney(+i); try{ tfExSync(); }catch(err){}
     return;
   }
   if (isKorMoney(f.label)){

@@ -176,8 +176,10 @@ async function zipFiles(files){
     const data = typeof files[name] === 'string' ? enc.encode(files[name]) : files[name];
     const crc = crc32(data);
     let payload = data, method = 0;
-    const d = await deflateRaw(data);
-    if (d && d.length < data.length){ payload = d; method = 8; }
+    if (!/(^|\/)mimetype$/.test(name)){
+      const d = await deflateRaw(data);
+      if (d && d.length < data.length){ payload = d; method = 8; }
+    }
     const lh = new Uint8Array(30 + nb.length), dv = new DataView(lh.buffer);
     dv.setUint32(0, 0x04034b50, true); dv.setUint16(4, 20, true); dv.setUint16(6, 0x0800, true);
     dv.setUint16(8, method, true); dv.setUint16(10, 0, true); dv.setUint16(12, 0x2100, true);
@@ -413,12 +415,12 @@ function renderHwpx(sh){
   }
   if (m.paras.length){
     h += '<div class="grp">본문 글자 — 고치거나 지우세요</div><div class="ptxt">';
-    m.paras.forEach(pa => {
+    m.paras.forEach((pa, pi) => {
       const key = sh.name + '!' + pa.id;
       const dv = MODEL.dirty[key];
       const val = dv === undefined ? pa.text : dv;
       const long = String(val).length > 40 || String(pa.text).length > 40;
-      h += `<label>글자 ${pa.id + 1}${dv !== undefined ? ' · 고침' : ''}</label>` +
+      h += `<label>글자 ${pi + 1}${dv !== undefined ? ' · 고침' : ''}</label>` +
         (long ? `<textarea data-ht="${pa.id}" rows="2">${esc(val)}</textarea>` : `<input data-ht="${pa.id}" value="${esc(val)}" autocomplete="off">`);
     });
     h += '</div>';
