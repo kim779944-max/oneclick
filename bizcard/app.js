@@ -765,10 +765,9 @@
     var o = splitOrg(me);
     var BASE = '#0A1725';
 
-    /* 본문(연락·소개)의 줄 수를 먼저 세어 카드 전체 높이를 잡는다 */
-    var lines = [];
-    if (me.strength) lines.push({ t: me.strength, c: '#efdfbd', s: 27, w: 700 });
-    var introLines = 0;
+    /* 본문(연락·소개)을 먼저 줄 단위로 재어 카드 전체 높이를 잡는다 — 글자가 잘리지 않게 */
+    var body = [];
+    if (me.strength) body.push({ h: 54, t: me.strength, c: '#efdfbd', s: 27, w: 700, one: 1 });
     if (me.intro) {
       x.font = font(28, 500);
       var words = text('“ ' + me.intro).split(/\s+/).filter(Boolean), ln = '', arr = [];
@@ -778,11 +777,14 @@
       }
       if (ln) arr.push(ln);
       arr = arr.slice(0, 3);
-      introLines = arr.length;
-      lines.push({ t: '__intro', c: '#b9c7db', s: 28, w: 500, arr: arr });
+      body.push({ h: arr.length * 40 + 16, c: '#b9c7db', s: 28, w: 500, arr: arr, intro: 1 });
     }
     var extra = [me.fax ? 'FAX ' + me.fax : '', me.email || ''].filter(Boolean).join('   ·   ');
-    var H = HERO + 96 + (lines.length * 52) + (extra ? 44 : 0) + (me.bizAddr ? 44 : 0) + 92;
+    var bodyH = 0;
+    body.forEach(function (L) { bodyH += L.h; });
+    if (extra) bodyH += 46;
+    if (me.bizAddr) bodyH += 46;
+    var H = HERO + 96 + bodyH + 78;
     c.width = W; c.height = H;
 
     function paint(img) {
@@ -865,25 +867,25 @@
       x.fillText(text(me.phone || ''), PAD + 48, y + 4);
 
       y += 62;
-      lines.forEach(function (L) {
-        if (L.t === '__intro') {
+      body.forEach(function (L) {
+        if (L.intro) {
           x.fillStyle = L.c; x.font = font(L.s, L.w);
           L.arr.forEach(function (s, i) { x.fillText(s, PAD, y + i * 40); });
-          y += L.arr.length * 40 + 12;
+          y += L.h;
         } else {
           x.fillStyle = L.c; x.font = font(L.s, L.w);
           x.fillText(L.t, PAD, y);
-          y += 52;
+          y += L.h;
         }
       });
       if (extra) {
         x.fillStyle = '#9fb0c8'; x.font = font(24, 700);
-        x.fillText(extra, PAD, y);
-        y += 44;
+        x.fillText(extra, PAD, y + 4);
+        y += 46;
       }
       if (me.bizAddr) {
         x.fillStyle = '#9fb0c8'; x.font = font(24, 700);
-        x.fillText(text(me.bizAddr), PAD, y);
+        x.fillText(text(me.bizAddr), PAD, y + 4);
       }
 
       /* 아래 한 줄 — KTS 원클릭 · 전자명함 */
