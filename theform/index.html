@@ -3306,7 +3306,9 @@ $('#valList').addEventListener('input', e => {
     const raw = String(e.target.value || '');
     /* '1억2천만'처럼 단위로 적는 중에는 글자를 건드리지 않는다 — 확정(blur) 때 숫자로 바꾼다 */
     if (/[억만천원]/.test(raw) || /[영일이삼사오육칠팔구십백조]/.test(raw)){
-      VALS[f.label] = raw;
+      /* 적는 중인 '9억3천'은 숫자로 바꿔 저장한다 — 다시 열었을 때 '93'으로 뭉개지지 않게 */
+      const pv0 = parseKorAmount(raw);
+      VALS[f.label] = (isFinite(pv0) && pv0 > 0) ? String(Math.round(pv0)) : raw;
       e.target.classList.toggle('has', !!raw);
       syncMoney(+i); try{ tfExSync(); }catch(err){} saveVals(); updNavPos(+i); return;
     }
