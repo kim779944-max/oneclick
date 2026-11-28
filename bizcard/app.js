@@ -246,12 +246,15 @@
     var o = splitOrg(me);
     var tel = (me.phone || '').replace(/[^0-9+]/g, '');
     var hasPhoto = !!me.photo;
-    /* 304번 — 그림(사진)을 명함의 주인공으로 크게. 도장은 빼고 QR만 코너 맨 구석에 */
+    /* 309번 — 한국부동산원 스타일. 사진이 명함의 절반 이상을 차지하고, 왼쪽·아래로
+       경계선 없이 딥네이비로 부드럽게 페이드된다. 그 위에 상호·직책·이름·슬로건.
+       명함에는 QR(바코드)을 싣지 않는다. */
     var h = '<div class="biz hasphoto' + (hasPhoto ? '' : ' nophoto') + (guest ? ' guest' : '') + '">';
-    h += '<button class="biz-qr" id="btnSeal" type="button" aria-label="QR 크게 보기"><canvas id="sealCv"></canvas></button>';
     h += '<div class="biz-hero">';
     if (hasPhoto) h += '<img class="hero-img" src="' + esc(me.photo) + '" alt="' + esc(me.name || '') + ' 사진">';
     else h += '<b class="hero-mono" aria-hidden="true">' + esc(String(me.name || '?').slice(0, 1)) + '</b>';
+    h += '<span class="hero-wash" aria-hidden="true"></span>';
+    h += '<span class="hero-mark" aria-hidden="true">KTS</span>';
     h += '<div class="hero-cap">';
     h += '<div class="co">' + esc(o.org || '전자명함') + '</div>';
     h += '<div class="nm">' + (o.title ? '<em>' + esc(o.title) + '</em> ' : '') + '<b>' + esc(me.name || '이름') + '</b></div>';
@@ -321,10 +324,8 @@
     $('#btnShare').addEventListener('click', shareCard);
     $('#btnImg').addEventListener('click', saveCardImage);
     $('#btnEdit').addEventListener('click', function () { go('#/setup'); });
-    $('#btnSeal').addEventListener('click', openSeal);
     var bk = $('#btnKakao');
     if (bk) bk.addEventListener('click', function (e) { e.preventDefault(); openKakao(); });
-    paintSeal($('#sealCv'), 76);
 
     LS.set(K.seen, Date.now());
     updateBadge();
