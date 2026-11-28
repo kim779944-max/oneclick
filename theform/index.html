@@ -2723,7 +2723,9 @@ async function tfGb(i, quiet){
 }
 /* 304 — 매물 글을 붙여넣으면 주소·4대 공부를 바로 찾아 넣는다 */
 function tfAutoFillProp(i, val){
-  const f = CUR && CUR.fields[i]; if (!f || !isPropLabel(f.label)) return false;
+  const f = CUR && CUR.fields[i];
+  /* 물건 칸(대상물건·물건 표시·소재지)만 — 갑·을 사람 주소 칸은 건드리지 않는다 */
+  if (!f || !/대상물건|물건\s*표시|소재지|부동산의\s*표시|목적물/.test(String(f.label || ''))) return false;
   const t = String(val || '').trim();
   if (t.length < 12 || !/(㎡|평|억|만원|매매|전세|월세|대지|임야)/.test(t)) return false;
   if (f._gbTry === t || !window.KTS_GB) return false;
