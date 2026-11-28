@@ -611,7 +611,8 @@ function setMoneyPair(f, n){
     const el = document.querySelector(`input[data-f="${ff.id}"]`);
     if (el) el.value = n ? (korF ? korNum(n) : comma(n)) : '';
     const kk = el && el.parentNode ? el.parentNode.querySelector('.kor') : null;
-    if (kk) kk.textContent = n ? (korF ? comma(n) + '원' : korWon(n)) : '';
+    /* 313 — 한글 금액 칸에는 숫자를 또 찍지 않는다(종이에는 '이십팔억 (2,800,000,000)' 한 번만) */
+    if (kk) kk.textContent = korF ? (/^[\d,]+$/.test(String(stored).trim()) && n ? comma(n) + '원' : '') : (n ? korWon(n) : '');
   };
   put(f);
   put(moneyTwinOf(f));
@@ -3090,7 +3091,7 @@ function autoBalance(){
   if (el){
     el.value = isKorMoneyField(balF) ? korNum(rest) : comma(rest);
     const kh = el.parentNode ? el.parentNode.querySelector('.kor') : null;
-    if (kh) kh.textContent = korWon(rest);
+    if (kh) kh.textContent = isKorMoneyField(balF) ? '' : korWon(rest);   /* 313 — 한글 칸에 숫자를 겹쳐 찍지 않는다 */
   }
   S.ab[fid] = rest;
   save();
