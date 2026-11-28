@@ -2783,8 +2783,9 @@ function qkMoney(v){
 /* '라벨 금액' / '금액 라벨' 둘 다 */
 const QK_MR = '([0-9][0-9,.]*(?:\\s*(?:억|천|만)\\s*[0-9,]*)*\\s*(?:원|만원|억원)?)';
 function qkAmt(t, labels){
+  /* ① 라벨 뒤에 오는 금액을 먼저 */
   for (let i = 0; i < labels.length; i++){
-    let re = new RegExp('(?:' + labels[i] + ')\\s*[:：]?\\s*' + QK_MR, 'gi'), m;
+    const re = new RegExp('(?:' + labels[i] + ')\\s*[:：]?\\s*' + QK_MR, 'gi'); let m;
     while ((m = re.exec(t))){
       const end = m.index + m[0].length;
       if (!/[억만천원]/.test(m[1]) && /^\s*(월|일|년)(?![가-힣])/.test(t.slice(end, end + 3))) continue;
@@ -2792,10 +2793,15 @@ function qkAmt(t, labels){
       const v = qkMoney(m[1]);
       if (v >= 1000) return v;
     }
-    re = new RegExp(QK_MR + '\\s*(?:에|으로|로)?\\s*(?:' + labels[i] + ')(?![가-힣])', 'gi');
+  }
+  /* ② '28억 교환대금'처럼 금액이 라벨 앞에 오는 표기 — 앞에 다른 금액 라벨이 있으면 그 금액은 앞 라벨 것이다 */
+  for (let i = 0; i < labels.length; i++){
+    const re = new RegExp(QK_MR + '\\s*(?:에|으로|로)?\\s*(?:' + labels[i] + ')(?![가-힣])', 'gi'); let m;
     while ((m = re.exec(t))){
       if (!/[억만천원]/.test(m[1]) && !/\d{3}/.test(m[1])) continue;
       if (/^\d{2,4}\s*[.\-\/]\s*\d{1,2}\s*[.\-\/]\s*\d{1,2}$/.test(String(m[1]).trim())) continue;
+      const before = t.slice(Math.max(0, m.index - 10), m.index);
+      if (/(계약금|중도금|잔금|교환대금|매매대금|보증금|평가액|승계채무)/.test(before)) continue;
       const v = qkMoney(m[1]);
       if (v >= 1000) return v;
     }
@@ -2963,6 +2969,11 @@ function qkParse(raw){
     A.propA = qkPropText(t); A.propB = '';
   }
   if (!A.evalA) A.evalA = A.price || 0;
+  /* 잔금 금액이 글에 없으면 교환대금 − 계약금 − 중도금 (계약서와 같은 셈) */
+  if (!A.balance && A.price && A.earnest){
+    const rest = A.price - A.earnest - (A.mid || 0);
+    if (rest > 0) A.balance = rest;
+  }
   if (A.price && !A.balance && A.earnest && A.mid){
     const rest = A.price - A.earnest - A.mid;
     if (rest > 0) A.balance = rest;
