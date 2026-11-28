@@ -1988,18 +1988,18 @@ function s5areas(t) {
     else if (!out.any) out.any = m2;
     if (m[2] === '평' && !out.py) out.py = v;
   }
-  /* 313 — 단위 없이 지목 첫자로 적은 면적: '대205 건266' = 대지 205㎡ · 건물 266㎡ */
+  /* 313 — 단위 없이 지목 첫자로 적은 면적: '대205 건266' = 대지 205평 · 건평 266평(중개사 매물 문자 관례) */
   const reNo = /(?:^|[\s\/,.(])(?:대지|대)\s*(\d{2,5}(?:\.\d+)?)/g;
   while ((m = reNo.exec(t))){
     const v = parseFloat(m[1]);
     const after = t.slice(m.index + m[0].length, m.index + m[0].length + 1);
     if (/[\u3131-\uD79D]/.test(after)) continue;              /* '대지'·'대로' 같은 낱말은 면적이 아니다 */
-    if (v > 0 && !out.land) out.land = v;
+    if (v > 0 && !out.land){ out.land = pyToM2(v); if (!out.py) out.py = v; }
   }
   const reBd = /(?:^|[\s\/,.(])건\s*(\d{2,5}(?:\.\d+)?)/g;
   while ((m = reBd.exec(t))){
     const v = parseFloat(m[1]);
-    if (v > 0 && !out.bldg) out.bldg = v;
+    if (v > 0 && !out.bldg) out.bldg = pyToM2(v);
   }
   return out;
 }
