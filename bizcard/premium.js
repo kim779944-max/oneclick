@@ -574,6 +574,8 @@
     }
     var st = fitStory(m.story || '', out.story.w - 58, out.story.h - 96);
     out.storySize = st.size; out.storyLH = st.lh; out.storyLines = st.lines;
+    /* 글 내용에 맞춰 상자를 줄인다 — 아래가 텅 비어 보이지 않게 */
+    out.story.h = Math.min(out.story.h, 92 + st.lines.length * st.lh + 30);
 
     /* 01 카드 — 제원을 두 칸으로 나눠 전부 앉힌다 */
     var specs = m.specs || [];
@@ -1168,8 +1170,8 @@
     (P.blocks || []).forEach(function (b) {
       var lbl = b.k === 'cad' ? '지적도' : '위성사진';
       var src = b.k === 'cad' ? (m.cad || '') : (m.map || '');
-      h += '<div class="pb-slot" data-slot="' + b.k + '" style="' + abs(b.x, b.y, b.w, b.h) + (land ? '' : 'border-radius:10px;') + 'overflow:hidden;background:#eef3f9">';
-      if (src) h += '<img src="' + esc(src) + '" alt="' + lbl + '" style="width:100%;height:100%;object-fit:cover;display:block">';
+      h += '<div class="pb-slot" data-slot="' + b.k + '" style="' + abs(b.x, b.y, b.w, b.h) + (land ? '' : 'border-radius:10px;') + 'overflow:hidden;background:#eef3f9;background-image:linear-gradient(#e3eaf4 1px,transparent 1px),linear-gradient(90deg,#e3eaf4 1px,transparent 1px);background-size:44px 44px">';
+      if (src) h += '<img src="' + esc(src) + '" alt="' + lbl + '" onerror="this.style.display=\'none\'" style="width:100%;height:100%;object-fit:cover;display:block">';
       else {
         h += '<div style="position:absolute;inset:0;display:grid;place-items:center;background:#eef3f9;color:#8296ad;font-size:24px;font-weight:800;text-align:center;line-height:1.5">'
           + '주소를 넣으면<br>' + lbl + '가 자동으로 붙습니다</div>';
@@ -1193,7 +1195,7 @@
     var cellW = nCell ? (T.w - T.gap * (nCell - 1)) / nCell : 0;
     for (var k = 0; k < nCell; k++) {
       var cell = cellsT[k];
-      h += '<div class="pb-slot" data-slot="' + (cell.k === 'photo' ? ('photo:' + cell.idx) : cell.k) + '" style="' + abs(T.x + k * (cellW + T.gap), T.y, cellW, T.h) + (land ? '' : 'border-radius:8px;') + 'overflow:hidden;background:' + (cell.k === 'photo' ? C.navy2 : '#eef3f9') + '">';
+      h += '<div class="pb-slot" data-slot="' + (cell.k === 'photo' ? ('photo:' + cell.idx) : cell.k) + '" style="' + abs(T.x + k * (cellW + T.gap), T.y, cellW, T.h) + (land ? '' : 'border-radius:8px;') + 'overflow:hidden;background:' + (cell.k === 'photo' ? C.navy2 : '#eef3f9') + (cell.k === 'photo' ? '' : ';background-image:linear-gradient(#e3eaf4 1px,transparent 1px),linear-gradient(90deg,#e3eaf4 1px,transparent 1px);background-size:34px 34px') + '">';
       if (cell.k === 'photo') {
         var srcP = m.photos[cell.idx] || '';
         if (srcP) h += '<img src="' + esc(srcP) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block">';
@@ -1201,7 +1203,7 @@
       } else {
         var srcL = cell.k === 'cad' ? (m.cad || '') : (m.map || '');
         var lblL = cell.k === 'cad' ? '지적도 · 참고용' : '위성 · 참고용';
-        if (srcL) h += '<img src="' + esc(srcL) + '" alt="' + lblL + '" style="width:100%;height:100%;object-fit:cover;display:block">';
+        if (srcL) h += '<img src="' + esc(srcL) + '" alt="' + lblL + '" onerror="this.style.display=\'none\'" style="width:100%;height:100%;object-fit:cover;display:block">';
         h += '<span style="position:absolute;left:8px;bottom:6px;font-size:16px;font-weight:900;color:#ffd9b3;background:rgba(11,21,38,.82);padding:3px 9px;border-radius:6px">' + lblL + '</span>';
       }
       h += '</div>';
