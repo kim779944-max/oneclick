@@ -699,55 +699,37 @@
   }
 
   var pngMode = 'download';
+  /* 309번 — 명함 이미지 한 장. 사진이 카드 절반 이상을 차지하고 좌·하단이 딥네이비로
+     페이드되는 화면 명함과 같은 그림. QR 띠는 없다. */
   function saveCardImage() {
     var me = S.me || {};
-    /* 사진형 QR은 사진을 먼저 읽어야 그려진다 — 한 번만 기다렸다 다시 */
-    if ((me.style === 'photo') && window.KTS && KTS.Seal && !KTS.Seal.photoReady(me.photo) && !saveCardImage._p) {
-      saveCardImage._p = 1;
-      KTS.Seal.primePhoto(me.photo).then(function () { saveCardImage._p = 0; saveCardImage(); });
-      return;
-    }
     /* 카톡 인앱에서는 내려받기가 막힌다 — 크롬으로 탈출해서 저장 */
     if (isKakao && !isIOS) {
       toast('카톡 안에서는 저장이 막힙니다 — 크롬에서 저장합니다', 2400);
       setTimeout(openChrome, 700);
       return;
     }
-    /* 위 594 = 명함 한 장 / 아래 306 = 직인 도장 QR 띠(흰 바탕 → 스캔 여백 확보) */
-    var W = 1080, H = 900, PAD = 62, right = W - PAD, CARDH = 594;
+    var W = 1080, PAD = 64, HERO = Math.round(W * 0.96), PADR = W - PAD;
     var c = document.createElement('canvas');
-    c.width = W; c.height = H;
     var x = c.getContext('2d');
     if (!x) { toast('이 기기에서는 이미지 저장이 어렵습니다'); return; }
 
     function font(size, weight) {
-      return (weight || 700) + ' ' + size + 'px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif';
+      return (weight || 700) + ' ' + Math.round(size) + 'px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif';
     }
-
-    /* 바탕 — 화면과 같은 딥네이비 그라데이션 + 금색 테두리 */
-    var g = x.createLinearGradient(0, 0, W, H);
-    g.addColorStop(0, '#26375a'); g.addColorStop(.44, '#1b2949'); g.addColorStop(1, '#121d36');
-    x.fillStyle = g; x.fillRect(0, 0, W, H);
-    var glow = x.createRadialGradient(W, 0, 0, W, 0, 640);
-    glow.addColorStop(0, 'rgba(201,160,99,.22)'); glow.addColorStop(1, 'rgba(201,160,99,0)');
-    x.fillStyle = glow; x.fillRect(0, 0, W, H);
-    x.strokeStyle = 'rgba(201,160,99,.55)'; x.lineWidth = 3; x.strokeRect(1.5, 1.5, W - 3, H - 3);
-    var tl = x.createLinearGradient(0, 0, W, 0);
-    tl.addColorStop(0, 'rgba(226,186,122,0)'); tl.addColorStop(.5, 'rgba(226,186,122,.9)'); tl.addColorStop(1, 'rgba(226,186,122,0)');
-    x.fillStyle = tl; x.fillRect(0, 0, W, 3);
-
     function text(str) { return String(str == null ? '' : str); }
-
+    function measure(t, ft) { x.font = ft; return x.measureText(text(t)).width; }
     function wrap(t, wx, wy, maxW, lh, maxLines) {
       var words = text(t).split(/\s+/).filter(Boolean), line = '', n = 0;
       for (var i = 0; i < words.length; i++) {
         var cand = line ? line + ' ' + words[i] : words[i];
         if (x.measureText(cand).width > maxW && line) {
           x.fillText(line, wx, wy + n * lh); n++; line = words[i];
-          if (n >= maxLines) return;
+          if (n >= maxLines) return n;
         } else line = cand;
       }
-      if (line && n < maxLines) x.fillText(line, wx, wy + n * lh);
+      if (line && n < maxLines) { x.fillText(line, wx, wy + n * lh); n++; }
+      return n;
     }
 
     function exportPng() {
@@ -780,136 +762,138 @@
       toast('명함 1장을 PNG로 저장했습니다 — 카톡·문자에 붙여 보내세요', 3600);
     }
 
+    var o = splitOrg(me);
+    var BASE = '#0A1725';
+
+    /* 본문(연락·소개)의 줄 수를 먼저 세어 카드 전체 높이를 잡는다 */
+    var lines = [];
+    if (me.strength) lines.push({ t: me.strength, c: '#efdfbd', s: 27, w: 700 });
+    var introLines = 0;
+    if (me.intro) {
+      x.font = font(28, 500);
+      var words = text('“ ' + me.intro).split(/\s+/).filter(Boolean), ln = '', arr = [];
+      for (var i = 0; i < words.length; i++) {
+        var cand = ln ? ln + ' ' + words[i] : words[i];
+        if (x.measureText(cand).width > W - PAD * 2 && ln) { arr.push(ln); ln = words[i]; } else ln = cand;
+      }
+      if (ln) arr.push(ln);
+      arr = arr.slice(0, 3);
+      introLines = arr.length;
+      lines.push({ t: '__intro', c: '#b9c7db', s: 28, w: 500, arr: arr });
+    }
+    var extra = [me.fax ? 'FAX ' + me.fax : '', me.email || ''].filter(Boolean).join('   ·   ');
+    var H = HERO + 96 + (lines.length * 52) + (extra ? 44 : 0) + (me.bizAddr ? 44 : 0) + 92;
+    c.width = W; c.height = H;
+
     function paint(img) {
-      var top = 118;
-      var tx = PAD, wText = W - PAD * 2;
+      /* 바탕 — 딥네이비 */
+      x.fillStyle = BASE; x.fillRect(0, 0, W, H);
 
-      /* KTS 마크 */
-      x.textAlign = 'right'; x.textBaseline = 'alphabetic';
-      x.fillStyle = '#e2ba7a'; x.font = font(26, 900);
-      try { x.letterSpacing = '7px' } catch (e) { }
-      x.fillText('KTS', right, PAD + 12);
-      try { x.letterSpacing = '0px' } catch (e) { }
-
-      /* 사진 — 있으면 금색 테두리 안에 4:5 로 채워 넣는다 */
+      /* 사진 — 카드 폭을 꽉 채우고 위쪽을 살린 크롭 */
       if (img) {
-        var pw = 196, ph = 245;
-        rr(x, PAD - 3, top - 3, pw + 6, ph + 6, 14);
-        x.fillStyle = 'rgba(226,186,122,.42)'; x.fill();
+        var iw = img.width, ih = img.height;
+        var sc = Math.max(W / iw, HERO / ih);
+        var dw = iw * sc, dh = ih * sc;
         x.save();
-        rr(x, PAD, top, pw, ph, 11); x.clip();
-        var s = Math.max(pw / img.width, ph / img.height);
-        var dw = img.width * s, dh = img.height * s;
-        x.drawImage(img, PAD + (pw - dw) / 2, top + (ph - dh) / 2, dw, dh);
+        x.beginPath(); x.rect(0, 0, W, HERO); x.clip();
+        x.drawImage(img, (W - dw) / 2, -(dh - HERO) * 0.26, dw, dh);
         x.restore();
-        tx = PAD + pw + 40;
-        wText = right - tx;
-      }
-
-      /* 265번 서열 — 상호(회사)가 가장 크고, 그 아래 「직책 이름」 */
-      var o = splitOrg(me);
-      var orgSize = img ? 44 : 50;
-      var orgY = top + (img ? 40 : 44);
-      x.textAlign = 'left'; x.fillStyle = '#ffffff'; x.font = font(orgSize, 900);
-      var orgTxt = text(o.org || '전자명함');
-      while (x.measureText(orgTxt).width > wText && orgTxt.length > 4) orgTxt = orgTxt.slice(0, -1);
-      x.fillText(orgTxt, tx, orgY, wText);
-
-      var nameY = orgY + (img ? 52 : 56);
-      x.fillStyle = '#e8eef8'; x.font = font(34, 800);
-      var idTxt = (o.title ? o.title + ' ' : '');
-      x.fillText(idTxt + text(me.name || '이름'), tx, nameY, wText);
-
-      /* 직책은 조금 흐리게, 이름은 흰색 굵게 — 앞부분을 다시 덧그린다 */
-      if (o.title) {
-        x.fillStyle = '#f2d8a8'; x.font = font(34, 800);
-        var tw2 = x.measureText(idTxt).width;
-        x.fillText(text(me.name || ''), tx + tw2, nameY, Math.max(40, wText - tw2));
-      }
-
-      /* 전문 분야 배지 + 핵심 장점 */
-      var y = nameY + 50;
-      var px = tx;
-      if (me.field) {
-        x.font = font(28, 900);
-        var fw = x.measureText(me.field).width + 40;
-        rr(x, px, y - 30, fw, 42, 21);
-        x.fillStyle = 'rgba(226,186,122,.15)'; x.fill();
-        x.strokeStyle = 'rgba(226,186,122,.6)'; x.lineWidth = 2; x.stroke();
-        x.fillStyle = '#f2d8a8'; x.fillText(me.field, px + 20, y);
-        px += fw + 16;
-      }
-      if (me.strength) {
-        x.font = font(28, 700); x.fillStyle = '#cbb68f';
-        x.fillText(me.strength, px, y, Math.max(40, right - px));
-      }
-
-      /* 인삿말 */
-      if (me.intro) {
-        y += 58;
-        x.font = font(30, 500); x.fillStyle = '#c1ccdd';
-        wrap('“ ' + me.intro, tx, y, wText, 42, 2);
-      }
-
-      /* 금색 구분선 */
-      var lg = x.createLinearGradient(tx, 0, right, 0);
-      lg.addColorStop(0, 'rgba(226,186,122,.55)'); lg.addColorStop(.45, 'rgba(255,255,255,.14)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
-      x.fillStyle = lg; x.fillRect(tx, 430, right - tx, 2);
-
-      /* 연락 알약 — 전화·문자·카톡 */
-      var py2 = 458, ph2 = 64, qx = tx;
-      function pill(label, fill, stroke, color) {
-        x.font = font(28, 900);
-        var w2 = x.measureText(label).width + 46;
-        rr(x, qx, py2, w2, ph2, 14);
-        x.fillStyle = fill; x.fill();
-        if (stroke) { x.strokeStyle = stroke; x.lineWidth = 2; x.stroke(); }
-        x.fillStyle = color; x.textAlign = 'center';
-        x.fillText(label, qx + w2 / 2, py2 + 42);
+      } else {
+        x.save();
+        var gr0 = x.createLinearGradient(0, 0, W, HERO);
+        gr0.addColorStop(0, '#17324c'); gr0.addColorStop(.5, '#102438'); gr0.addColorStop(1, BASE);
+        x.fillStyle = gr0; x.fillRect(0, 0, W, HERO);
+        x.restore();
+        x.fillStyle = 'rgba(226,186,122,.20)'; x.font = font(250, 900); x.textAlign = 'center';
+        x.fillText(text((me.name || '?').slice(0, 1)), W / 2, HERO * 0.52);
         x.textAlign = 'left';
-        qx += w2 + 12;
-      }
-      pill('전화' + (me.phone ? '  ' + me.phone : ''), 'rgba(34,197,94,.16)', 'rgba(34,197,94,.42)', '#8ff0b4');
-      pill('문자', 'rgba(96,165,250,.15)', 'rgba(96,165,250,.4)', '#a9ccff');
-      pill('카톡', '#fee500', null, '#2a2200');
-
-      /* 팩스·이메일·주소(265번) — 두 줄로 또박또박 */
-      x.textAlign = 'left'; x.font = font(23, 600); x.fillStyle = '#a9bcd4';
-      var l1 = [me.fax ? 'FAX ' + me.fax : '', me.email || ''].filter(Boolean).join('   ·   ');
-      if (l1) x.fillText(l1, tx, 540, wText);
-      if (me.bizAddr) {
-        x.fillStyle = '#93a7c0';
-        x.fillText(text(me.bizAddr), tx, 570, wText);
       }
 
-      /* ── 직인 도장 QR 띠 ── */
-      x.fillStyle = '#ffffff'; x.fillRect(0, CARDH, W, H - CARDH);
-      x.fillStyle = '#c9a063'; x.fillRect(0, CARDH, W, 3);
-      var sealSize = 268, sealX = 54, sealY = CARDH + 19;
-      try {
-        var sealCanvas = document.createElement('canvas');
-        KTS.Seal.paint(sealCanvas, sealSize, sealOpts());
-        var sh2 = sealSize * sealCanvas.height / Math.max(1, sealCanvas.width);
-        x.drawImage(sealCanvas, sealX, sealY, sealSize, sh2);
-      } catch (e) { }
+      /* 딥네이비 페이드 — 왼쪽·아래 두 겹(화면과 같은 값) */
+      var lg = x.createLinearGradient(0, 0, W * 0.68, 0);
+      lg.addColorStop(0, 'rgba(10,23,37,.95)'); lg.addColorStop(.16, 'rgba(10,23,37,.72)');
+      lg.addColorStop(.38, 'rgba(10,23,37,.30)'); lg.addColorStop(.55, 'rgba(10,23,37,.06)');
+      lg.addColorStop(1, 'rgba(10,23,37,0)');
+      x.fillStyle = lg; x.fillRect(0, 0, W, HERO);
+      var bg3 = x.createLinearGradient(0, HERO - HERO * 0.55, 0, HERO);
+      bg3.addColorStop(0, 'rgba(10,23,37,0)'); bg3.addColorStop(.45, 'rgba(10,23,37,.45)');
+      bg3.addColorStop(1, BASE);
+      x.fillStyle = bg3; x.fillRect(0, HERO - HERO * 0.55, W, HERO * 0.55);
 
-      var tx2 = sealX + sealSize + 40;
-      x.textAlign = 'left'; x.fillStyle = '#111111';
-      x.font = font(24, 900);
-      x.fillText('명함 QR', tx2, CARDH + 66);
-      x.font = font(40, 900);
-      x.fillText(text(me.name || '이름'), tx2, CARDH + 124, right - tx2);
-      x.font = font(24, 700); x.fillStyle = '#333333';
-      x.fillText(text([me.org, me.title].filter(Boolean).join(' · ') || 'KTS 원클릭'), tx2, CARDH + 162, right - tx2);
-      x.font = font(38, 900); x.fillStyle = '#000000';
-      x.fillText(text(me.phone || ''), tx2, CARDH + 218, right - tx2);
-      x.font = font(20, 700); x.fillStyle = '#444444';
-      x.fillText('휴대폰 카메라로 찍으면 전자명함이 열립니다', tx2, CARDH + 262, right - tx2);
-      x.textAlign = 'right'; x.font = font(18, 800); x.fillStyle = '#b01b22';
-      x.fillText('KTS', right, CARDH + 284);
+      /* KTS 표식 */
+      x.fillStyle = 'rgba(255,255,255,.78)'; x.font = font(24, 900);
+      try { x.letterSpacing = '6px'; } catch (e) { }
+      x.fillText('KTS', PAD, PAD + 18);
+      try { x.letterSpacing = '0px'; } catch (e) { }
+      var mg2 = x.createLinearGradient(PAD, 0, PAD + 70, 0);
+      mg2.addColorStop(0, 'rgba(226,186,122,.95)'); mg2.addColorStop(1, 'rgba(226,186,122,0)');
+      x.fillStyle = mg2; x.fillRect(PAD, PAD + 34, 70, 3);
+
+      /* 상호 · 직책 이름 · 슬로건 — 페이드 위 */
+      var orgY = HERO - 196;
+      x.textAlign = 'left'; x.fillStyle = '#ffffff'; x.font = font(58, 900);
+      var orgTxt = text(o.org || '전자명함');
+      while (x.measureText(orgTxt).width > W - PAD * 2 && orgTxt.length > 2) orgTxt = orgTxt.slice(0, -1);
+      x.fillText(orgTxt, PAD, orgY);
+
+      var nameY = orgY + 66;
+      var px = PAD;
+      if (o.title) {
+        x.fillStyle = '#f2d8a8'; x.font = font(38, 800);
+        x.fillText(text(o.title), px, nameY);
+        px += x.measureText(text(o.title)).width + 14;
+      }
+      x.fillStyle = '#ffffff'; x.font = font(46, 900);
+      x.fillText(text(me.name || '이름'), px, nameY);
+
+      if (me.field) {
+        x.font = font(30, 800);
+        var fw = x.measureText(text(me.field)).width + 48;
+        rr(x, PAD, nameY + 26, fw, 56, 28);
+        x.fillStyle = 'rgba(226,186,122,.16)'; x.fill();
+        x.strokeStyle = 'rgba(226,186,122,.52)'; x.lineWidth = 2; x.stroke();
+        x.fillStyle = '#ffe3b0'; x.font = font(30, 800);
+        x.fillText(text(me.field), PAD + 24, nameY + 64);
+      }
+
+      /* 본문 — 연락·소개 */
+      var y = HERO + 84;
       x.textAlign = 'left';
-      /* 테두리 다시 — 흰 띠 위에도 금선이 이어지게 */
-      x.strokeStyle = 'rgba(201,160,99,.55)'; x.lineWidth = 3; x.strokeRect(1.5, 1.5, W - 3, H - 3);
+      x.fillStyle = '#FF7A00'; x.font = font(34, 900);
+      x.fillText('☎', PAD, y);
+      x.fillStyle = '#ffffff'; x.font = font(58, 900);
+      x.fillText(text(me.phone || ''), PAD + 48, y + 4);
+
+      y += 62;
+      lines.forEach(function (L) {
+        if (L.t === '__intro') {
+          x.fillStyle = L.c; x.font = font(L.s, L.w);
+          L.arr.forEach(function (s, i) { x.fillText(s, PAD, y + i * 40); });
+          y += L.arr.length * 40 + 12;
+        } else {
+          x.fillStyle = L.c; x.font = font(L.s, L.w);
+          x.fillText(L.t, PAD, y);
+          y += 52;
+        }
+      });
+      if (extra) {
+        x.fillStyle = '#9fb0c8'; x.font = font(24, 700);
+        x.fillText(extra, PAD, y);
+        y += 44;
+      }
+      if (me.bizAddr) {
+        x.fillStyle = '#9fb0c8'; x.font = font(24, 700);
+        x.fillText(text(me.bizAddr), PAD, y);
+      }
+
+      /* 아래 한 줄 — KTS 원클릭 · 전자명함 */
+      x.fillStyle = '#7f93ab'; x.font = font(22, 700);
+      x.textAlign = 'left';
+      x.fillText('KTS 원클릭 · 전자명함 · 교환급매물.com', PAD, H - 40);
+
+      /* 테두리 */
+      x.strokeStyle = 'rgba(226,186,122,.24)'; x.lineWidth = 3;
+      x.strokeRect(1.5, 1.5, W - 3, H - 3);
 
       exportPng();
     }
@@ -1791,26 +1775,10 @@
     h += field('kakao', '카톡 ID나 오픈채팅 주소 (선택)', me.kakao, '예) open.kakao.com/o/abcd');
     h += '</div>';
 
-    /* 명함 QR — 테두리 없는 깔끔 QR(기본) · 관공서형 · 사진형 (304번: 도장은 뺐다) */
-    h += '<div class="seal-set"><div class="ss-h"><b>명함 QR</b><em>명함 위 QR은 테두리 없는 깔끔 QR — 인쇄·확대용 격은 여기서</em></div>';
-    h += '<div class="seal-styles" id="sealStyles">';
-    [['plain', '깔끔 QR', '테두리 없이'], ['gov', '관공서형', '굵은 틀·짧은 번호'], ['photo', '내 사진', '가운데 초점']].forEach(function (p2) {
-      var cur2 = (me.style === 'gov' || me.style === 'photo') ? me.style : 'plain';
-      h += '<button type="button" class="sl-btn' + (cur2 === p2[0] ? ' on' : '') + '" data-style="' + p2[0] + '">'
-        + '<i class="sl-ico ' + p2[0] + '"></i><b>' + p2[1] + '</b><em>' + p2[2] + '</em></button>';
-    });
-    h += '</div>';
-    h += '<div class="seal-shapes" id="sealShapes">';
-    [['circle', '원형'], ['square', '사각'], ['oval', '타원']].forEach(function (p) {
-      h += '<button type="button" class="ss-btn' + (sealShape() === p[0] ? ' on' : '') + '" data-shape="' + p[0] + '">'
-        + '<i class="ss-ico ' + p[0] + '"></i>' + p[1] + '</button>';
-    });
-    h += '</div>';
-    h += '<div class="seal-prev" id="sealPrev"></div>';
-    h += '<label class="seal-kind"><span>QR에 담을 것</span><select id="f-qr">'
-      + '<option value="url"' + ((me.qrKind || 'url') === 'url' ? ' selected' : '') + '>전자명함 주소(누구나 열림)</option>'
-      + '<option value="contact"' + (me.qrKind === 'contact' ? ' selected' : '') + '>연락처 — 찍으면 명함 저장</option>'
-      + '</select></label></div>';
+    /* 309번 — 명함 카드에서 QR(바코드)을 없앴으므로 QR 격·미리보기 칸도 함께 걷어냈다.
+       저장에 쓰는 격(style)·도장모양(stamp) 값은 그대로 남겨 둔다. */
+    var previewShape = sealShape();
+    var previewStyle = (me.style === 'gov' || me.style === 'photo') ? me.style : 'plain';
 
     h += '<button class="big" id="btnSaveMe">저장</button>';
     if (!S.me) h += '<button class="btn ghost wide2" id="btnDemoMe">예시로 채우고 둘러보기</button>';
@@ -1841,48 +1809,7 @@
       cur.photo = ''; paintPv(); toast('사진을 지웠습니다 — 이름 첫 글자로 표시됩니다');
     });
 
-    /* QR 미리보기 — 격·이름을 바꾸면 바로 다시 그린다 */
-    var previewShape = sealShape();
-    var previewStyle = (me.style === 'gov' || me.style === 'photo') ? me.style : 'plain';
-    function paintPreview() {
-      var box = $('#sealPrev'); if (!box) return;
-      box.innerHTML = '';
-      var cv = document.createElement('canvas');
-      box.appendChild(cv);
-      var nameV = ($('#f-name') && $('#f-name').value) || me.name || '';
-      var kind = ($('#f-qr') && $('#f-qr').value) || 'url';
-      var phoneV = ($('#f-phone') && $('#f-phone').value) || me.phone;
-      var orgV = ($('#f-org') && $('#f-org').value) || me.org;
-      try {
-        KTS.Seal.paint(cv, 150, { style: previewStyle, shape: previewShape, name: nameV,
-          photo: cur.photo || '', code: S.me && S.me.shortNo ? String(S.me.shortNo) : '',
-          onload: paintPreview,
-          value: KTS.Seal.payload({ name: nameV, phone: phoneV, org: orgV, qrKind: kind,
-            shortNo: S.me && S.me.shortNo, slug: S.me && S.me.slug, shortUrl: S.me && S.me.shortUrl }) });
-      } catch (e) { }
-      var shp = $('#sealShapes');
-      if (shp) shp.style.display = previewStyle === 'seal' ? '' : 'none';
-    }
-    $$('#sealStyles .sl-btn').forEach(function (b) {
-      b.addEventListener('click', function () {
-        previewStyle = b.getAttribute('data-style');
-        $$('#sealStyles .sl-btn').forEach(function (o) { o.classList.toggle('on', o === b) });
-        paintPreview();
-      });
-    });
-    $$('#sealShapes .ss-btn').forEach(function (b) {
-      b.addEventListener('click', function () {
-        previewShape = b.getAttribute('data-shape');
-        $$('#sealShapes .ss-btn').forEach(function (o) { o.classList.toggle('on', o === b) });
-        paintPreview();
-      });
-    });
-    ['#f-name', '#f-phone', '#f-org'].forEach(function (sel) {
-      var el2 = $(sel); if (el2) el2.addEventListener('input', paintPreview);
-    });
-    if ($('#f-qr')) $('#f-qr').addEventListener('change', paintPreview);
-    paintPreview();
-
+    /* QR 미리보기 — 309번에 명함 QR을 없애 함께 걷어냈다 */
     $('#btnSaveMe').addEventListener('click', function () {
       var name = ($('#f-name').value || '').trim();
       if (!name) { toast('이름을 넣어 주세요'); $('#f-name').focus(); return; }
@@ -1903,7 +1830,7 @@
         photo: cur.photo || '',
         stamp: previewShape,
         style: previewStyle,
-        qrKind: ($('#f-qr') && $('#f-qr').value) || 'url',
+        qrKind: 'url',
         shortNo: (S.me && S.me.shortNo) || 0,
         slug: (S.me && S.me.slug) || '',
         shortUrl: (S.me && S.me.shortUrl) || ''

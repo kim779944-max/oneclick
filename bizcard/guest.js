@@ -99,12 +99,14 @@
     var me = p.me || {};
     var o = splitOrg(me);
     var hasPhoto = !!me.photo;
-    /* 304번 — 그림(사진)을 명함의 주인공으로 크게. 도장은 빼고 QR만 코너 맨 구석에 */
+    /* 309번 — 사진이 명함 절반 이상, 좌·하단이 딥네이비로 경계 없이 페이드. 그 위에 상호·직책·이름·슬로건.
+       명함에는 QR(바코드)을 싣지 않는다. */
     var h = '<div class="biz guest hasphoto' + (hasPhoto ? '' : ' nophoto') + '">';
-    h += '<button class="biz-qr" id="btnSeal" type="button" aria-label="QR 크게 보기"><canvas id="sealCv"></canvas></button>';
     h += '<div class="biz-hero">';
     if (hasPhoto) h += '<img class="hero-img" src="' + esc(me.photo) + '" alt="' + esc(me.name || '') + ' 사진">';
     else h += '<b class="hero-mono" aria-hidden="true">' + esc(String(me.name || '?').slice(0, 1)) + '</b>';
+    h += '<span class="hero-wash" aria-hidden="true"></span>';
+    h += '<span class="hero-mark" aria-hidden="true">KTS</span>';
     h += '<div class="hero-cap">';
     h += '<div class="co">' + esc(o.org || '전자명함') + '</div>';
     h += '<div class="nm">' + (o.title ? '<em>' + esc(o.title) + '</em> ' : '') + '<b>' + esc(me.name || '이름') + '</b></div>';
@@ -151,41 +153,7 @@
   function bind(root, p, opts) {
     opts = opts || {};
     var me = (p && p.me) || {};
-    var cv = root.querySelector('#sealCv');
-    if (cv && g.KTS && KTS.Seal) {
-      var paint = function () {
-        try {
-          /* 304번 — 명함 위 QR은 테두리·도장 없이 깔끔하게(plain) */
-          KTS.Seal.paint(cv, opts.sealSize || 76, {
-            style: 'plain',
-            name: me.name || '',
-            photo: me.photo || '', code: me.code || (p && p.n ? String(p.n) : ''),
-            value: KTS.Seal.payload(me), onload: function () { paint(); }
-          });
-          cv.style.width = '100%';
-          cv.style.height = '100%';
-        } catch (e) { }
-      };
-      paint();
-    }
-    /* QR 크게 보기 — 명함 QR과 같은 깔끔 QR로 (도장·틀 없이, 304번) */
-    var qb = root.querySelector('#btnSeal');
-    if (qb) qb.addEventListener('click', function (e) {
-      var big = document.getElementById('sealBig') || document.getElementById('sealBox');
-      var stage = document.getElementById('sealStage');
-      if (!big || !stage) return;
-      e.preventDefault();
-      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-      var w = Math.min(330, Math.max(210, Math.round((window.innerWidth || 390) * 0.74)));
-      stage.innerHTML = '';
-      var c2 = document.createElement('canvas');
-      stage.appendChild(c2);
-      try {
-        KTS.Seal.paint(c2, w, { style: 'plain', code: me.code || (p && p.n ? String(p.n) : ''),
-          value: KTS.Seal.payload(me) });
-      } catch (err) { }
-      if (big.id === 'sealBig') big.classList.add('on'); else big.hidden = false;
-    });
+    /* 309번 — 명함 위 QR(바코드)을 없앴다. QR 관련 동작은 싣지 않는다. */
     var bs = root.querySelector('#btnSaveCard');
     if (bs) bs.addEventListener('click', function () { saveContact(me); });
     var sms = root.querySelector('#btnSms');

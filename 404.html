@@ -8,7 +8,7 @@
 <title>KTS 전자명함</title>
 <!-- 짧은 주소 — autooneclick.com/1, /2, /3 …  (404.html 이 번호를 읽어 손님 명함을 그린다) -->
 <link rel="icon" href="/icon.png">
-<link rel="stylesheet" href="/bizcard/app.css?v=20261128e">
+<link rel="stylesheet" href="/bizcard/app.css?v=20261129a">
 <style>
   html,body{margin:0;min-height:100%}
   body{background:#0B132B;color:#e8eef8;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
@@ -23,11 +23,6 @@
   .shortnone p{margin:0 0 14px;color:#a9bcd4;font-size:13.5px;line-height:1.65}
   .shortnone a{display:inline-block;margin:4px 4px 0;padding:11px 16px;border-radius:11px;background:rgba(255,122,0,.16);
     border:1px solid rgba(255,122,0,.55);color:#ffcf9e;font-weight:900;font-size:13.5px;text-decoration:none}
-  #sealBig{position:fixed;inset:0;background:rgba(6,11,22,.9);display:none;place-items:center;z-index:60;padding:20px}
-  #sealBig.on{display:grid}
-  #sealBig .in{background:#fff;border-radius:18px;padding:18px;text-align:center;max-width:340px}
-  #sealBig .in p{color:#333;font-size:12.5px;line-height:1.6;margin:10px 0 0}
-  #sealBig button{margin-top:12px;width:100%;height:42px;border:0;border-radius:11px;background:#10203a;color:#fff;font-weight:900;font-size:14px}
 </style>
 </head>
 <body>
@@ -35,13 +30,10 @@
   <div class="brandline"><img src="/bizcard/icon-192.png" alt="">KTS 원클릭 · 전자명함</div>
   <div class="shortload" id="load"><i></i><br>명함을 불러오는 중입니다</div>
 </div>
-<div id="sealBig"><div class="in"><div id="sealStage"></div><p>휴대폰 카메라로 찍으면 전자명함이 열립니다.</p><button type="button" id="sealX">닫기</button></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="/bizcard/vendor/qrcode.js?v=20261128e"></script>
-<script src="/bizcard/seal.js?v=20261128e"></script>
-<script src="/bizcard/guest.js?v=20261128e"></script>
-<script src="/bizcard/shorturl.js?v=20261128e"></script>
+<script src="/bizcard/guest.js?v=20261129a"></script>
+<script src="/bizcard/shorturl.js?v=20261129a"></script>
 <script>
 (function () {
   'use strict';
@@ -97,39 +89,19 @@
     }
     p.n = p.n || n;
     if (p.me) {
-      if (num) p.me.shortNo = n;                 /* QR은 이 짧은 주소를 담는다 */
+      if (num) p.me.shortNo = n;                 /* 짧은 번호 주소 */
       else p.me.slug = n;                        /* 이름 주소는 슬러그로 */
     }
     document.title = ((p.me && p.me.name) ? p.me.name + ' ' : '') + (p.me && p.me.org ? p.me.org + ' · ' : '') + 'KTS 전자명함';
     var base = location.origin + '/' + (num ? n : encodeURIComponent(n));
-    if (p.me) p.me.shortUrl = base;              /* 도장 QR·물건표 링크가 이 주소를 따른다 */
+    if (p.me) p.me.shortUrl = base;              /* 물건표 링크가 이 주소를 따른다 */
     root.innerHTML = '<div class="brandline"><img src="/bizcard/icon-192.png" alt="">KTS 원클릭 · 전자명함</div>'
       + KTS_GUEST.card(p, { posterBase: base });
     document.body.classList.add('guestmode');
     KTS_GUEST.bind(root, p, {});
-    /* QR 크게 보기 */
-    var big = document.getElementById('sealBig'), stage = document.getElementById('sealStage');
-    var cv = root.querySelector('#sealCv');
-    if (cv) cv.addEventListener('click', function () { openBig(); });
-    var btn = root.querySelector('#btnSeal');
-    if (btn) btn.addEventListener('click', function (e) { e.preventDefault(); openBig(); });
-    function openBig() {
-      var w = Math.min(330, Math.max(220, Math.round((window.innerWidth || 390) * 0.72)));
-      stage.innerHTML = '';
-      var c2 = document.createElement('canvas');
-      stage.appendChild(c2);
-      try {
-        KTS.Seal.paint(c2, w, { style: (p.me.style || 'seal'), shape: p.me.stamp || 'circle', name: p.me.name || '',
-          photo: p.me.photo || '', code: String(p.n || n), value: KTS.Seal.payload(p.me),
-          onload: function () { openBig(); } });
-      } catch (e) { }
-      big.classList.add('on');
-    }
-    document.getElementById('sealX').addEventListener('click', function () { big.classList.remove('on'); });
-    big.addEventListener('click', function (e) { if (e.target === big) big.classList.remove('on'); });
   });
 })();
 </script>
-<script src="/shared/visit.js?v=20261128e" defer></script>
+<script src="/shared/visit.js?v=20261129a" defer></script>
 </body>
 </html>
