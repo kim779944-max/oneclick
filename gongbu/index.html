@@ -1530,21 +1530,24 @@ function buildLawSheet(){
       try{ g.drawImage(mcv,mx+1,my+1,MW-2,MH-2) }catch(e){}
       /* ⑥⑦④ — 오른쪽 아래 */
       var ry=MY+mm(6)+MH+mm(3);
-      ry=tableSec(g,RX,ry,RW,mm,[0.26,0.74],'⑥ 토지이용계획',urows,mm(5.2),LIM,[{t:'구분',bold:1,a:'center'},{t:'지역·지구·구역',bold:1}]);
+      /* ⑥⑦ 은 하단 각주(mm 198.6) 위에서 끝나야 한다 — ⑥ 표가 길어도 ⑦ 표가 각주와 겹치지 않게
+         ⑦ 자리(제목 6 + 머리·3행 4×5.2 = 20.8mm)를 먼저 떼어 두고 ⑥ 을 그만큼에서 끊는다 */
+      var RBOT=mm(193), h7=mm(6)+mm(5.2)*4, hMore=mm(5.2);
+      ry=tableSec(g,RX,ry,RW,mm,[0.26,0.74],'⑥ 토지이용계획',urows,mm(5.2),RBOT-h7-mm(2.4)-hMore,[      {t:'구분',bold:1,a:'center'},{t:'지역·지구·구역',bold:1}]);
       ry+=mm(2.4);
       var prows=[
         [{t:'기준연도',bold:1},{t:p.stdrYear||'—'},{t:'공시일',bold:1},{t:p.pblntfDe||'—'}],
         [{t:'㎡당 단가',bold:1},{t:unit?(num(unit)+'원'):'—',bold:1},{t:'총액(참고)',bold:1},{t:(unit&&ar)?num(Math.round(unit*ar))+'원':'—'}],
         [{t:'토지이용상황',bold:1},{t:c.ladUseSittnNm||'—',span:3}]
       ];
-      var y2=tableSec(g,RX,ry,RW,mm,[0.24,0.34,0.18,0.24],'⑦ 개별공시지가',prows,mm(5.2),mm(200),
+      var y2=tableSec(g,RX,ry,RW,mm,[0.24,0.34,0.18,0.24],'⑦ 개별공시지가',prows,mm(5.2),RBOT,
         [{t:'항목',bold:1},{t:'내용',bold:1},{t:'항목',bold:1},{t:'내용',bold:1}]);
       var su=selUnit();
       if(su){
         var w2=unitWrap(su);
         var name=(su.dong?su.dong+'동 ':'')+(su.ho||'전체');
         var txt='④ 고른 호 — '+name+' · 전용 '+num(w2.excl,2)+'㎡ · 공용 '+num(w2.comm,2)+'㎡ · 대지지분율 '+num(w2.ratio,3)+'% · 대지지분 '+num(w2.share,2)+'㎡ (추정)';
-        if(y2+mm(8)<LIM){
+        if(y2+mm(9)<RBOT){
           sect(g,RX,y2+mm(6.4),'④ 고른 호수 · 대지지분',mm);
           g.strokeStyle='#111'; g.strokeRect(RX+.5,y2+mm(8.4)+.5,RW-1,mm(8)-1);
           ptxt(g,txt,RX,y2+mm(8.4),RW,mm(8),17,0,'left');

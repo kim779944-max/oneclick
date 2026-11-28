@@ -174,6 +174,13 @@ main{padding:10px 12px 0}
 .slopeLg .lb span{text-align:left;white-space:nowrap}
 .slopeLg .lb.lb5 span{grid-column:span 2}
 .slopeLg .lb.lb5 span:last-child{text-align:right}
+/* 308 — 색 띠 아래: 각 경사 구간이 담은 땅 전체 면적에서 차지하는 실제 비율(%) */
+.slopeLg .cap{font-size:9.5px;font-weight:800;color:#9FB2CC;margin-top:5px;letter-spacing:-.2px;line-height:1.2}
+.slopeLg .lbp{display:grid;grid-template-columns:repeat(6,1fr);margin-top:1px;font-size:11px;font-weight:900;
+ color:#F2F7FF;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.slopeLg .lbp span{text-align:center;white-space:nowrap}
+.slopeLg .lbp span:first-child{text-align:left}
+.slopeLg .lbp span:last-child{text-align:right}
 .totbar{display:flex;gap:8px;margin:10px 0 0}
 .totbar>div{flex:1;background:linear-gradient(135deg,rgba(255,107,0,.16),rgba(18,32,60,.9));border:1px solid rgba(255,107,0,.5);border-radius:13px;padding:9px 11px}
 .totbar span{display:block;font-size:10.5px;font-weight:900;color:#FFD9B8}
@@ -276,7 +283,9 @@ body:not(.has-items) .need-items{display:none!important}
       <div class="mapst" id="mapSt">주소를 넣으면 지도가 열립니다</div>
       <div class="slopeLg" id="slopeLg" aria-hidden="true">
         <div class="bar" id="slopeBar"></div>
-        <div class="lb lb5" id="slopeDeg"><span>0°(0%)</span><span>10°(18%)</span><span>20°(36%)</span><span>30°(58%)</span><span>45°(100%)</span></div>
+        <div class="lb lb5" id="slopeDeg"></div>
+        <div class="cap">각 구간이 담은 땅 전체 면적에서 차지하는 비율</div>
+        <div class="lbp" id="slopePct"></div>
       </div>
     </div>
     <div class="legend" id="legend">
@@ -550,12 +559,18 @@ var YD_MAIN=['제1종전용주거지역','제2종전용주거지역','제1종일
   '보전녹지지역','생산녹지지역','자연녹지지역','보전관리지역','생산관리지역','계획관리지역','농림지역','자연환경보전지역'];
 var YD_WIDE=['도시지역','관리지역'];
 var YD_ZONE=['개발제한구역','시가화조정구역','수산자원보호구역','입체복합구역'];
+function ydHas(list,k){
+  for(var i=0;i<list.length;i++){ if(k.indexOf(list[i])>=0) return true }
+  return false;
+}
 function ydRank(nm){
   var k=String(nm||'').replace(/\s+/g,'');
   if(!k) return -1;
-  if(YD_MAIN.indexOf(k)>=0) return 0;      /* 계획관리지역·자연녹지지역 같은 본 용도지역 */
-  if(YD_WIDE.indexOf(k)>=0) return 1;
-  if(YD_ZONE.indexOf(k)>=0) return 2;      /* 개발제한구역 같은 용도구역 */
+  /* 307 — 본 용도지역은 정확 일치뿐 아니라 '계획관리지역(주거용)'·'자연녹지지역 일부'처럼
+     괄호·부가어가 붙어 와도 잡는다. '관리지역'이 '계획관리지역'에 걸리지 않게 본 용도지역을 먼저 본다 */
+  if(YD_MAIN.indexOf(k)>=0||ydHas(YD_MAIN,k)) return 0;
+  if(YD_WIDE.indexOf(k)>=0||ydHas(YD_WIDE,k)) return 1;
+  if(YD_ZONE.indexOf(k)>=0||ydHas(YD_ZONE,k)) return 2;   /* 개발제한구역 같은 용도구역 */
   if(/지구$/.test(k)) return 3;
   if(/(지역|구역)$/.test(k)) return 4;     /* 공장설립제한지역·가축사육제한구역 등 */
   return 5;
@@ -569,6 +584,30 @@ function ydPick(list){
     if(!bk||r<bk[0]||(r===bk[0]&&(cn<bk[1]||(cn===bk[1]&&i<bk[2])))){ bk=[r,cn,i]; best=String(x.nm||x).trim() }
   }
   return best;
+}
+/* 307 — 토지특성(getLandCharacteristics)의 prposArea1Nm = 공부상 본 용도지역.
+   토지이용계획(getLandUseAttr)에 본 용도지역이 빠지고 '공장설립제한지역' 같은 제한지역만
+   오는 필지가 있어 이 값을 1순위로 함께 본다. 기준연도는 올해부터 3년 낮춰 가며 최신 1건 */
+function mainUse(pnu){
+  if(!pnu) return Promise.resolve('');
+  var y=new Date().getFullYear(), n=0;
+  function go(){
+    if(n>2) return Promise.resolve('');
+    var yr=y-n; n++;
+    var url=NED+'/getLandCharacteristics?key='+encodeURIComponent(S.key)+'&domain='+DOMAIN
+      +'&format=json&numOfRows=30&pageNo=1&pnu='+pnu+'&stdrYear='+yr;
+    return jsonp(url,12000).then(function(r){
+      var f=arr(r&&r.landCharacteristicss&&r.landCharacteristicss.field);
+      if(!f.length) return go();
+      f.sort(function(a,b){ return String(b.lastUpdtDt||'').localeCompare(String(a.lastUpdtDt||'')) });
+      for(var i=0;i<f.length;i++){
+        var v=String(f[i].prposArea1Nm||'').trim();
+        if(v&&ydRank(v)===0) return v;     /* 본 용도지역이 있으면 바로 쓴다 */
+      }
+      return String(f[0].prposArea1Nm||'').trim();
+    }).catch(function(){ return '' });
+  }
+  return go();
 }
 /* 용도지역·개별공시지가 — 조서 표의 '용도지역 / 공시지가' 열 */
 function infoPnu(pnu){
@@ -589,8 +628,16 @@ function infoPnu(pnu){
       f.sort(function(a,b){ var ya=String(a.stdrYear||''), yb=String(b.stdrYear||''); if(ya!==yb) return yb.localeCompare(ya);
         return String(b.pblntfDe||'').localeCompare(String(a.pblntfDe||'')) });
       o.unit=+(f[0].pblntfPclnd||0)||0; o.year=f[0].stdrYear||'';
-    }).catch(function(){})
-  ]).then(function(){ S.info[pnu]=o; return o });
+    }).catch(function(){}),
+    mainUse(pnu).then(function(v){ o.ydMain=v||'' }).catch(function(){})
+  ]).then(function(){
+    /* 등급이 같거나 더 나으면 토지특성의 본 용도지역을 쓴다(계획관리지역 > 공장설립제한지역) */
+    if(o.ydMain){
+      var a=ydRank(o.ydMain), b=o.yongdo?ydRank(o.yongdo):99;
+      if(a>=0&&a<=b) o.yongdo=o.ydMain;
+    }
+    S.info[pnu]=o; return o
+  });
 }
 
 /* ---------- 지도 그리기 ---------- */
@@ -1431,7 +1478,7 @@ function sheetLayout(d){
   var rows=d.ins;
   var mapX=M+20, mapW=innerW-40;
   var topY=M+126, rh=50, hh=50, totalH=50, gap=22, footH=64;
-  var lgH=d.legend?74:0;               /* 경사도를 켰을 때만 지도 바로 아래 색 범례(각도·%) 두 줄 */
+  var lgH=d.legend?122:0;               /* 경사도를 켰을 때만 지도 바로 아래 색 띠 + 각도 눈금 + 면적 비율 줄 */
   var minH=Math.round(mapW*0.40), maxH=Math.round(mapW*0.80);
   var maxRows=Math.floor(((H-M-20)-(topY+minH+gap+lgH)-hh-totalH-footH)/rh);
   var lim=Math.max(1,Math.min(rows.length,maxRows,20));
@@ -1449,7 +1496,7 @@ function buildAreaSheet(){
 }
 function drawSheetSlopeLegend(g,x,y,w,h){
   if(!w||!h) return;
-  var n=SLOPE10.length, cw=w/n, bh=Math.max(14,Math.round(h*0.44));
+  var n=SLOPE10.length, cw=w/n, bh=Math.max(16,Math.round(h*0.23));
   g.save();
   g.textBaseline='alphabetic';
   for(var i=0;i<n;i++){
@@ -1459,14 +1506,30 @@ function drawSheetSlopeLegend(g,x,y,w,h){
     g.fillRect(cx,y,cw2,bh);
   }
   g.strokeStyle='#111'; g.lineWidth=1; g.strokeRect(x+.5,y+.5,w-1,bh-1);
-  /* 각도와 %를 한 칸에 붙여 크게 — 20°(36%), 25°(47%)처럼 한 눈에 */
-  g.fillStyle='#111'; g.textAlign='center';
+  /* 색 띠 아래 각도 눈금 — tan 기울기 %는 쓰지 않는다 */
+  var dfs=Math.min(18,Math.max(12,Math.round(cw/6)));
+  g.fillStyle='#111'; g.textAlign='center'; g.font='900 '+dfs+'px '+SHEETF;
   for(var j=0;j<n;j++){
-    var lab=slopeLabel(j,n);
-    var fs=Math.min(22,Math.max(13,Math.round(cw/5.4)));
-    g.font='900 '+fs+'px '+SHEETF;
-    while(fs>11&&g.measureText(lab).width>cw-6){ fs-=1; g.font='900 '+fs+'px '+SHEETF }
-    g.fillText(lab,x+cw*j+cw/2,y+bh+fs+4);
+    var lab=(j===n-1?(SLOPE10[j].lo+'°~'):(SLOPE10[j].lo+'°'));
+    g.fillText(lab,x+cw*j+cw/2,y+bh+dfs+4);
+  }
+  /* 308 — 각 구간이 담은 땅 전체 면적에서 차지하는 실제 비율(%) — 합 100% */
+  var cy=y+bh+dfs+20;
+  g.textAlign='left'; g.fillStyle='#555'; g.font='700 15px '+SHEETF;
+  g.fillText('각 구간이 담은 땅 전체 면적에서 차지하는 비율(%) · 6구간 합 100%',x,cy);
+  var sh=SL.share&&SL.share.pct?SL.share.pct:null;
+  var sy=cy+30, sfs=24;
+  g.font='900 '+sfs+'px '+SHEETF; g.fillStyle='#111';
+  for(var k=0;k<SL_GRP_NM.length;k++){
+    var lo=SL_GRP[k][0], hi=SL_GRP[k][1];
+    var mcx=x+cw*(lo+hi+1)/2;
+    var t=SL_GRP_NM[k]+' '+(sh?sh[k]:'—')+'%';
+    var tw=g.measureText(t).width, avail=cw*(hi-lo+1)-10;
+    var fsz=sfs;
+    while(fsz>13&&tw>avail){ fsz-=1; g.font='900 '+fsz+'px '+SHEETF; tw=g.measureText(t).width }
+    g.textAlign='center';
+    g.fillText(t,Math.max(x+cw/2,Math.min(x+w-cw/2,mcx)),sy);
+    g.font='900 '+sfs+'px '+SHEETF;
   }
   g.restore();
 }
@@ -1731,7 +1794,7 @@ var SLOPE10=[
   {lo:30,hi:35,rgb:[244,67,54]},{lo:35,hi:40,rgb:[211,47,47]},{lo:40,hi:45,rgb:[183,28,28]},
   {lo:45,hi:1e9,rgb:[127,0,0]}
 ];
-var SL={on:false,img:null,z:0,cols:0,rows:0,tx0:0,ty0:0,slope:null,avg:null,busy:false,gen:0};
+var SL={on:false,img:null,z:0,cols:0,rows:0,tx0:0,ty0:0,slope:null,avg:null,share:null,busy:false,gen:0};
 var demCache={};
 function demTile(z,x,y){
   var k='d'+z+'/'+x+'/'+y;
@@ -1777,7 +1840,7 @@ function selectedBox(){
 }
 function buildSlope(){
   var b=selectedBox();
-  if(!b){ SL.img=null; SL.avg=null; SL.slope=null; paintList(); render(); return }
+  if(!b){ SL.img=null; SL.avg=null; SL.slope=null; SL.share=null; paintSlopeLegend(); paintList(); render(); return }
   if(SL.busy){ return }
   SL.busy=true;
   var gen=++SL.gen;
@@ -1807,7 +1870,7 @@ function buildSlope(){
   Promise.all(jobs).then(function(){
     if(gen!==SL.gen){ SL.busy=false; return }
     if(fails>Math.floor(jobs.length/2)){
-      SL.busy=false; SL.img=null; SL.avg=null;
+      SL.busy=false; SL.img=null; SL.avg=null; SL.share=null;
       $('#mapSt').textContent='지형 타일을 받지 못했습니다 · 잠시 뒤 다시';
       paintList(); render(); return;
     }
@@ -1844,8 +1907,10 @@ function buildSlope(){
       if(av!=null){ totS+=av*Math.max(1,Math.round((it.official||it.area||0))); totN+=Math.max(1,Math.round((it.official||it.area||0))) }
     }
     SL.avg=totN?totS/totN:null;
+    SL.share=slopeAreaShare();
     SL.busy=false;
     $('#mapSt').textContent=((S.F.items||[]).length?((S.F.items||[]).length+'필지 표시 중 · '):'')+'경사도 겹침';
+    paintSlopeLegend();
     paintList(); render();
   });
 }
@@ -1864,6 +1929,48 @@ function slopeOfRings(rings){
     sum+=sv; n++;
   }
   return n?sum/n:null;
+}
+/* 308 — 담은 필지(합집합) 안쪽 픽셀의 경사도 분포. 각 구간이 전체 땅 면적에서 차지하는 비율(%)을
+   실제 픽셀 수로 세고, 반올림 뒤 합이 정확히 100이 되게 나머지를 소수부 큰 구간부터 채운다.
+   6구간 = 0~5 · 5~10 · 10~15 · 15~20 · 20~25 · 25°+ (10개 색 구간을 이 6개로 묶는다) */
+var SL_GRP=[[0,0],[1,1],[2,2],[3,3],[4,4],[5,9]];
+var SL_GRP_NM=['0~5°','5~10°','10~15°','15~20°','20~25°','25°+'];
+function slopeAreaShare(){
+  if(!SL.slope) return null;
+  var cols=SL.cols, rows=SL.rows, all=[], any=false;
+  var x0=cols, x1=0, y0=rows, y1=0;
+  for(var i=0;i<S.order.length;i++){
+    var it=S.sel[S.order[i]]; if(!it||it.state!=='in') continue;
+    any=true;
+    for(var q=0;q<it.rings.length;q++) all.push(it.rings[q]);
+    var bb=it.bb||bboxOf(it.rings); if(!bb) continue;
+    x0=Math.min(x0,Math.floor(lon2x(bb.minx,SL.z)-SL.tx0*256));
+    x1=Math.max(x1,Math.ceil(lon2x(bb.maxx,SL.z)-SL.tx0*256));
+    y0=Math.min(y0,Math.floor(lat2y(bb.maxy,SL.z)-SL.ty0*256));
+    y1=Math.max(y1,Math.ceil(lat2y(bb.miny,SL.z)-SL.ty0*256));
+  }
+  if(!any||!all.length) return null;
+  x0=Math.max(0,x0); y0=Math.max(0,y0); x1=Math.min(cols,x1); y1=Math.min(rows,y1);
+  if(x1<=x0||y1<=y0) return null;
+  var box=(x1-x0)*(y1-y0), step=box>900000?3:(box>250000?2:1);
+  var cnt=[0,0,0,0,0,0,0,0,0,0], tot=0;
+  for(var y=y0;y<y1;y+=step) for(var x=x0;x<x1;x+=step){
+    var lon=x2lon(SL.tx0*256+x,SL.z), lat=y2lat(SL.ty0*256+y,SL.z);
+    if(!inRings(all,lon,lat)) continue;
+    var sv=SL.slope[y*cols+x]; if(!isFinite(sv)) continue;
+    cnt[slopeBand(sv)]++; tot++;
+  }
+  if(!tot) return null;
+  var raw=[];
+  for(var a2=0;a2<SL_GRP.length;a2++){
+    var s=0; for(var b2=SL_GRP[a2][0];b2<=SL_GRP[a2][1];b2++) s+=cnt[b2];
+    raw.push(s*100/tot);
+  }
+  var pct=raw.map(function(v){ return Math.floor(v) });
+  var rem=100-pct.reduce(function(p,c){ return p+c },0);
+  var ord=raw.map(function(v,ix){ return {i:ix,f:v-Math.floor(v)} }).sort(function(p,q){ return q.f-p.f });
+  for(var k2=0;k2<rem&&ord.length;k2++) pct[ord[k2%ord.length].i]++;
+  return {pct:pct,tot:tot,step:step};
 }
 /* paint() 안에서 호출 — 담은 필지 빨간 외곽선 안쪽만 클립해서 겹친다 */
 function drawSlopeOverlay(g,W,H,t,vz){
@@ -1890,12 +1997,15 @@ function drawSlopeOverlay(g,W,H,t,vz){
   try{ g.drawImage(SL.img,X0,Y0,SL.cols*f,SL.rows*f) }catch(e){}
   g.restore();
 }
-function pctOfDeg(deg){ return Math.round(Math.tan(deg*Math.PI/180)*100) }
-/* '20°(36%)' 한 덩어리로 — 각도와 %를 한 줄에서 바로 읽게 */
-function slopeLabel(j,n){
-  var lo=SLOPE10[j].lo;
-  return (j===n-1)?('45°('+pctOfDeg(lo)+'%)'):(lo+'°('+pctOfDeg(lo)+'%)');
+/* 308 — tan 기울기 %('20°(36%)')는 걷어냈다. 각도만 적고, %는 실제 면적 비율 줄로 내린다 */
+function pctRows(){
+  var s=SL.share;
+  if(!s||!s.pct) return '<span>—</span><span>—</span><span>—</span><span>—</span><span>—</span><span>—</span>';
+  var h='';
+  for(var i=0;i<SL_GRP_NM.length;i++) h+='<span>'+SL_GRP_NM[i]+' '+s.pct[i]+'%</span>';
+  return h;
 }
+function slopeLabel(j,n){ return SLOPE10[j].lo+'°'+(j===n-1?'~':''); }
 function paintSlopeLegend(){
   var bar=$('#slopeBar');
   if(bar&&!bar.childNodes.length){
@@ -1909,6 +2019,8 @@ function paintSlopeLegend(){
     for(var k=0;k<pick.length;k++) p+='<span>'+slopeLabel(pick[k],SLOPE10.length)+'</span>';
     deg.innerHTML=p;
   }
+  var pct=$('#slopePct');
+  if(pct) pct.innerHTML=pctRows();
 }
 function setSlope(on){
   SL.on=!!on;

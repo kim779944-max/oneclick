@@ -514,12 +514,18 @@ var YD_MAIN=['제1종전용주거지역','제2종전용주거지역','제1종일
   '보전녹지지역','생산녹지지역','자연녹지지역','보전관리지역','생산관리지역','계획관리지역','농림지역','자연환경보전지역'];
 var YD_WIDE=['도시지역','관리지역'];
 var YD_ZONE=['개발제한구역','시가화조정구역','수산자원보호구역','입체복합구역'];
+function ydHas(list,k){
+  for(var i=0;i<list.length;i++){ if(k.indexOf(list[i])>=0) return true }
+  return false;
+}
 function ydRank(nm){
   var k=String(nm||'').replace(/\s+/g,'');
   if(!k) return -1;
-  if(YD_MAIN.indexOf(k)>=0) return 0;
-  if(YD_WIDE.indexOf(k)>=0) return 1;
-  if(YD_ZONE.indexOf(k)>=0) return 2;
+  /* 307 — 본 용도지역은 정확 일치뿐 아니라 '계획관리지역(주거용)'처럼 괄호·부가어가 붙어 와도 잡는다.
+     '관리지역'이 '계획관리지역'에 걸리지 않게 본 용도지역을 먼저 본다 */
+  if(YD_MAIN.indexOf(k)>=0||ydHas(YD_MAIN,k)) return 0;
+  if(YD_WIDE.indexOf(k)>=0||ydHas(YD_WIDE,k)) return 1;
+  if(YD_ZONE.indexOf(k)>=0||ydHas(YD_ZONE,k)) return 2;
   if(/지구$/.test(k)) return 3;
   if(/(지역|구역)$/.test(k)) return 4;
   return 5;
@@ -532,6 +538,29 @@ function ydPick(list){
     if(!bk||r<bk[0]||(r===bk[0]&&(cn<bk[1]||(cn===bk[1]&&i<bk[2])))){ bk=[r,cn,i]; best=String(x.nm||x).trim() }
   }
   return best;
+}
+/* 307 — 토지특성(getLandCharacteristics)의 prposArea1Nm = 공부상 본 용도지역.
+   토지이용계획 응답에 본 용도지역이 빠지고 제한지역만 오는 필지를 위해 함께 본다 */
+function mainUse(pnu){
+  if(!pnu) return Promise.resolve('');
+  var y=new Date().getFullYear(), n=0;
+  function go(){
+    if(n>2) return Promise.resolve('');
+    var yr=y-n; n++;
+    var url=NED+'/getLandCharacteristics?key='+encodeURIComponent(S.key)+'&domain='+DOMAIN
+      +'&format=json&numOfRows=30&pageNo=1&pnu='+pnu+'&stdrYear='+yr;
+    return jsonp(url,12000).then(function(r){
+      var f=arr(r&&r.landCharacteristicss&&r.landCharacteristicss.field);
+      if(!f.length) return go();
+      f.sort(function(a,b){ return String(b.lastUpdtDt||'').localeCompare(String(a.lastUpdtDt||'')) });
+      for(var i=0;i<f.length;i++){
+        var v=String(f[i].prposArea1Nm||'').trim();
+        if(v&&ydRank(v)===0) return v;
+      }
+      return String(f[0].prposArea1Nm||'').trim();
+    }).catch(function(){ return '' });
+  }
+  return go();
 }
 /* 용도지역·개별공시지가 — 조서 표의 '용도지역 / 공시지가' 열 */
 function infoPnu(pnu){
@@ -552,8 +581,16 @@ function infoPnu(pnu){
       f.sort(function(a,b){ var ya=String(a.stdrYear||''), yb=String(b.stdrYear||''); if(ya!==yb) return yb.localeCompare(ya);
         return String(b.pblntfDe||'').localeCompare(String(a.pblntfDe||'')) });
       o.unit=+(f[0].pblntfPclnd||0)||0; o.year=f[0].stdrYear||'';
-    }).catch(function(){})
-  ]).then(function(){ S.info[pnu]=o; return o });
+    }).catch(function(){}),
+    mainUse(pnu).then(function(v){ o.ydMain=v||'' }).catch(function(){})
+  ]).then(function(){
+    /* 등급이 같거나 더 나으면 토지특성의 본 용도지역을 쓴다(계획관리지역 > 공장설립제한지역) */
+    if(o.ydMain){
+      var a=ydRank(o.ydMain), b=o.yongdo?ydRank(o.yongdo):99;
+      if(a>=0&&a<=b) o.yongdo=o.ydMain;
+    }
+    S.info[pnu]=o; return o
+  });
 }
 
 /* ---------- 지도 그리기 ---------- */
