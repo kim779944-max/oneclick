@@ -70,7 +70,10 @@ table.ed th.gutter{position:sticky;left:0;z-index:2}
 .ptxt input,.ptxt textarea{font:inherit;font-size:13px;background:#0B1729;border:1px solid var(--line2);border-radius:8px;padding:8px 9px;color:#F3F6FA;width:100%}
 @media print{
   body{background:#fff;color:#000}
-  header.top,.bar,#toast,#busy,.card.no-print,.tools,#sheetTabs,.note{display:none!important}
+  header.top,.bar,#toast,#busy,.card.no-print,.tools,#sheetTabs,.note,#fmeta{display:none!important}
+  .card h2{color:#000}
+  .card h2 .n{display:none}
+  table.ed th.gutter,table.ed td.gutter{display:none!important}
   #app{max-width:none;background:#fff}
   main{padding:0}
   .card{border:0;background:#fff;margin:0;padding:0}
@@ -507,6 +510,7 @@ async function openFile(file){
     else { kind = 'hwpx'; sheets = parseHwpx(files); }
     if (!sheets.length) throw new Error('안을 읽지 못했습니다');
     MODEL = { kind: kind, name: file.name, files: files, sheets: sheets, dirty: {}, hist: [] };
+    try{ document.title = file.name + ' — 표·글자 고치기'; }catch(e){}
     SHEET_I = 0;
     $('#fname').textContent = file.name;
     $('#fmeta').textContent = (kind === 'xlsx' ? '엑셀 통합문서' : '한글 문서') + ' · ' + (sheets.length > 1 ? sheets.length + '쪽/시트' : '1장') +
