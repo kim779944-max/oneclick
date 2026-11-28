@@ -797,7 +797,7 @@
     /* 사진은 왼쪽 41% 폭 × 800px = 카드 면적의 약 16% (화면 명함과 같은 비율) */
     var HEAD = 800, PX = 0, PW = Math.round(W * 0.41);
     var CX = PW + 56, CW = W - CX - PAD;
-    var picSrc = me.photo || '';
+    var picSrc = me.photo || DEFAULT_PHOTO;   /* 사진이 없으면 세련된 건물 그림(309번) */
 
     /* 본문(연락·강점·인사말)을 먼저 재어 카드 전체 높이를 잡는다 — 글자가 잘리지 않게 */
     var PH_TOP = HEAD + 46;                      /* 본문 시작 y */
