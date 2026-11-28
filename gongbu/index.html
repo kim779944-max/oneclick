@@ -1394,8 +1394,11 @@ function tableSec(g,x,y,w,mm,fr,title,rows,rh,limit,head){
   sect(g,x,y+mm(4),title,mm);
   var ty=y+mm(6), xs=colsAt(x,w,fr);
   lrow(g,x,ty,w,xs,rh,head,'#EFEFEF'); ty+=rh;
-  var maxRows=Math.floor((limit-ty)/rh);
-  var n=Math.min(rows.length,Math.max(0,maxRows));
+  /* limit 을 넘긴 줄은 그리지 않는다 — 넘친 줄이 하단 각주 밑으로 숨어 버리던 것(307 잔여 여백).
+     '외 N건' 줄까지 limit 안에 들어가게 미리 한 줄을 떼어 둔다 */
+  var fit=Math.max(0,Math.floor((limit-ty)/rh));
+  var n=Math.min(rows.length,fit);
+  if(n<rows.length) n=Math.max(0,Math.min(n,fit-1));
   for(var i=0;i<n;i++){ lrow(g,x,ty,w,xs,rh,rows[i]); ty+=rh }
   if(n<rows.length){ lrow(g,x,ty,w,xs,rh,[{t:'외 '+(rows.length-n)+'건',span:fr.length,a:'center',color:'#666'}],'#FAFAFA'); ty+=rh }
   return ty;
@@ -1481,7 +1484,7 @@ function buildLawSheet(){
     return [{t:x.flrNoNm||x.flrNo||'—',a:'center'},{t:x.strctCdNm||'—'},{t:(x.mainPurpsCdNm||'—')+(x.etcPurps&&String(x.etcPurps).trim()?'·'+String(x.etcPurps).trim():'')},{t:num(x.area,2),a:'right'}];
   });
   if(!frows.length) frows=[[{t:'층별 개요 자료가 없습니다',span:4,a:'center',color:'#666'}]];
-  y=tableSec(g,LX,y,LW,mm,[0.20,0.28,0.34,0.18],'③ 층별 현황',frows,mm(5.2),LIM,
+  y=tableSec(g,LX,y,LW,mm,[0.20,0.28,0.34,0.18],'③ 층별 현황',frows,(frows.length>7?mm(4.8):mm(5.2)),mm(193),
     [{t:'층',bold:1,a:'center'},{t:'구조',bold:1},{t:'용도',bold:1},{t:'면적(㎡)',bold:1,a:'right'}]);
   /* ⑧ 용도지역 기준 (참고) — 남는 자리에 채운다 */
   var YL={'제1종전용주거':[50,100],'제2종전용주거':[50,100],'제1종일반주거':[60,150],'제2종일반주거':[60,250],'제3종일반주거':[50,300],'준주거':[70,500],
@@ -1555,10 +1558,10 @@ function buildLawSheet(){
       }
       /* 꼬리말 */
       g.textAlign='left'; g.font='700 '+mm(2.6)+'px '+SHEETF; g.fillStyle='#666';
-      g.fillText('자료 · 토지임야정보·토지특성·개별공시지가·토지이용계획·연속지적도 © Vworld(브이월드) · 건축물대장 © 국토교통부 건축HUB / 공공데이터포털 · 상권 © 소상공인시장진흥공단',mm(12),mm(198.6));
-      g.fillText('이 조서는 참고용이며 법적 효력이 없습니다. 공부 원본(법적 효력)은 정부24·세움터·토지이음에서 발급받아 확인하세요. 소유자 성명·주민번호는 공개 API에 없어 원본에서 확인해야 합니다.',mm(12),mm(201.6));
+      g.fillText('자료 · 토지임야정보·토지특성·개별공시지가·토지이용계획·연속지적도 © Vworld(브이월드) · 건축물대장 © 국토교통부 건축HUB / 공공데이터포털 · 상권 © 소상공인시장진흥공단',mm(12),mm(197.6));
+      g.fillText('이 조서는 참고용이며 법적 효력이 없습니다. 공부 원본(법적 효력)은 정부24·세움터·토지이음에서 발급받아 확인하세요. 소유자 성명·주민번호는 공개 API에 없어 원본에서 확인해야 합니다.',mm(12),mm(200.6));
       g.textAlign='right'; g.fillStyle='#999';
-      g.fillText('autooneclick.com/gongbu/',W-mm(12),mm(198.6));
+      g.fillText('autooneclick.com/gongbu/',W-mm(12),mm(197.6));
       res(cv);
     });
   });
