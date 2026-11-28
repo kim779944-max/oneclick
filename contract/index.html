@@ -1095,11 +1095,27 @@ function paperPrep(g, cv, form){
     g.fillStyle = '#fff';
     g.fillRect(r[0] / 100 * cv.width, r[1] / 100 * cv.height, r[2] / 100 * cv.width, r[3] / 100 * cv.height);
   });
+  /* 305 — 세 칸(평가액·승계채무액·순가액)을 한 칸으로: 안쪽 가로·세로 구분선을 흰색으로 완전히 덮고
+     이 칸의 테두리만 다시 그어 오른쪽 끝까지 트인 단일 넓은 칸으로 만든다. */
+  const lw = Math.max(1, cv.width * 1.15 / 1489);
+  (pp.merge || []).forEach(m => {
+    const x = m.x / 100 * cv.width, y = m.y / 100 * cv.height, w = m.w / 100 * cv.width, h = m.h / 100 * cv.height;
+    g.save();
+    g.fillStyle = '#fff';
+    g.fillRect(x - lw / 2, y - lw / 2, w + lw, h + lw);
+    g.strokeStyle = '#141414'; g.lineWidth = lw; g.lineCap = 'butt';
+    g.strokeRect(x + lw / 2, y + lw / 2, w - lw, h - lw);
+    if (m.div != null){
+      const dx = m.div / 100 * cv.width;
+      g.beginPath(); g.moveTo(dx, y + lw); g.lineTo(dx, y + h - lw); g.stroke();
+    }
+    g.restore();
+  });
   const fam = (pf.fam === 'serif') ? FONT_SERIF : FONT_SANS;
   const K = cv.width / 1489;
   (pp.label || []).forEach(t => {
     g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = '400 ' + ((t.fs || 24) * K).toFixed(1) + 'px ' + fam;
+    g.font = '400 ' + ((t.fs || 24) * K).toFixed(1) + 'px ' + fam;   /* 305 — 라벨도 일반 굵기 */
     g.fillText(t.t, (t.x + t.w / 2) / 100 * cv.width, (t.y + t.h / 2) / 100 * cv.height);
   });
 }
@@ -1111,6 +1127,46 @@ function comboWithValue(f, t){
   if (!ev && !dt) return t;
   const line = '평가액 ' + (ev ? comma(ev) + '원' : '—') + ' · 승계채무액 ' + (dt ? comma(dt) + '원' : '—') + ' · 순가액 ' + comma(Math.max(0, ev - dt)) + '원';
   return t ? (t + '\n' + line) : line;
+}
+/* 305 — 대상물건 줄(소재지)과 아래 넓은 '내 용' 칸(4대 공부·가액)에 나눠 앉힌다 */
+function drawSplitCell(g, cv, t, geo, fs0, font){
+  const W = cv.width, H = cv.height;
+  const R = a => ({ x: a[0] / 100 * W, y: a[1] / 100 * H, w: a[2] / 100 * W, h: a[3] / 100 * H });
+  const hb = R(geo.head), bb = R(geo.body);
+  const lines = String(t == null ? '' : t).split('\n');
+  const segs = String(lines[0] || '').split(/\s*[·ㆍ|]\s*/).filter(Boolean);
+  const head = segs.shift() || '';
+  const det = ([segs.join(' · ')].concat(lines.slice(1))).map(s => String(s || '').trim()).filter(Boolean).join('\n');
+  const pad = Math.max(1.5, fs0 * 0.16);
+  /* 소재지 — 한 줄, 칸 폭에 안 들어가면 글자를 줄인다 */
+  if (head){
+    g.save();
+    g.beginPath(); g.rect(hb.x + 1, hb.y + 1, Math.max(2, hb.w - 2), Math.max(2, hb.h - 2)); g.clip();
+    const avail = hb.w - pad * 2;
+    let f1 = Math.max(7, fs0);
+    g.font = '400 ' + f1.toFixed(1) + 'px ' + font;
+    while (f1 > 6.5 && g.measureText(head).width > avail){ f1 -= .5; g.font = '400 ' + f1.toFixed(1) + 'px ' + font; }
+    g.fillStyle = '#000'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.fillText(head, hb.x + pad, hb.y + hb.h / 2 + f1 * 0.36);
+    g.restore();
+  }
+  if (!det) return;
+  /* 4대 공부·가액 — 넓은 칸 안에 여러 줄, 칸 높이에 맞춰 크기를 줄인다 */
+  g.save();
+  g.beginPath(); g.rect(bb.x + 1, bb.y + 1, Math.max(2, bb.w - 2), Math.max(2, bb.h - 2)); g.clip();
+  const avail = bb.w - pad * 2;
+  let f2 = Math.max(6.5, fs0 * 0.92), ls = [];
+  for (let k = 0; k < 90; k++){
+    g.font = '400 ' + f2.toFixed(1) + 'px ' + font;
+    ls = wrapText(g, det, avail);
+    if (ls.length * f2 * 1.26 <= bb.h - pad * 0.8 || f2 <= 6.2) break;
+    f2 = Math.max(6.2, f2 - .4);
+  }
+  const lh = f2 * 1.26, tot = ls.length * lh;
+  let y = bb.y + Math.max(1, (bb.h - tot) / 2) + f2 * 0.92;
+  g.fillStyle = '#000'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  ls.forEach(l => { if (y < bb.y + bb.h + 2) g.fillText(l, bb.x + pad, y); y += lh; });
+  g.restore();
 }
 function wrapText(g, text, maxW){
   const out = [];
@@ -1316,7 +1372,9 @@ async function composite(maxW, pg){
     g.font = FWB + ' ' + fs + 'px ' + FONT_P;
     /* 303 — 대상물건 같은 넓은 한 칸: 첫 줄 소재지, 아래 줄 4대 공부(작게)로 칸 안에 앉힌다 */
     if (f.stack){
-      drawStacked(g, comboWithValue(f, t), x, y, w, h, fs, FONT_P, pad);
+      const pp = curForm().paper || {}, geo = pp.split && pp.split[f.grp], body = comboWithValue(f, t);
+      if (geo) drawSplitCell(g, cv, body, geo, fs, FONT_P);   /* 305 — 소재지는 대상물건 줄, 4대 공부·가액은 넓은 '내 용' 칸 */
+      else drawStacked(g, body, x, y, w, h, fs, FONT_P, pad);
       continue;
     }
     if (para){

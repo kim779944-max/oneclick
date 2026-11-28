@@ -76,6 +76,11 @@ main{padding:12px 14px 120px}
 .btn.sm{padding:9px 10px;font-size:12.5px;border-radius:10px}
 .btn[disabled]{opacity:.45}
 .row{display:flex;gap:7px;margin-top:8px}.row>*{flex:1}
+/* 305-② 문자·사진·말하기로 한 번에 채우기 — 5초 계약서와 같은 카드 */
+.s5q{border-color:rgba(255,107,0,.45)}
+.s5q textarea{min-height:78px;font-size:14px;line-height:1.45}
+.qksum{margin-top:8px;background:#0B1729;border:1px solid var(--line2);border-radius:10px;padding:9px 10px;font-size:12px;line-height:1.55;color:var(--ink2);white-space:pre-line}
+.qksum b{color:var(--amber2)}
 .flist{margin-top:8px;display:flex;flex-direction:column;gap:7px}
 .fi{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px;background:#0B1729}
 .fi .nm{font-size:13.5px;font-weight:900;color:#fff}
@@ -366,6 +371,15 @@ body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.
 
 <!-- ③ 값 입력 -->
 <section class="scr" id="s3">
+ <div class="card s5q" id="quickCard">
+  <h2><span class="n">⚡</span>문자·사진·말하기로 한 번에 채우기</h2>
+  <p class="sub">매물 문자·카톡을 그대로 붙여넣거나, 사진을 찍거나, 말로 한 번만 넣으세요 — 주소·4대 공부·금액·날짜·갑·을이 아래 칸에 자동으로 들어갑니다. 남은 칸만 고쳐서 출력하면 됩니다.</p>
+  <textarea id="qk1txt" rows="3" placeholder="예) 경기 가평군 조종면 신하리 162-9 전 360㎡ · 자연보전권역 · 공시지가 47,300원/㎡ · 평가액 8억 · 승계채무 5.2억 · 교환대금 28억 · 계약금 2.8억 · 잔금 2026.12.20 · 갑 김태수 010-2002-2899"></textarea>
+  <div class="row"><button type="button" class="btn pri" id="qk1go">⚡ 한 번에 채우기</button></div>
+  <div class="row"><button type="button" class="btn sec sm" id="qk1pic">📷 사진으로</button><button type="button" class="btn sec sm" id="qk1mic">🎤 말하기로</button></div>
+  <div id="qk1sum" class="qksum" hidden></div>
+  <input type="file" id="qk1in" accept="image/*" hidden>
+ </div>
  <div class="card">
   <h2><span class="n">3</span><span id="s3name">값 입력</span></h2>
   <p class="sub">값을 넣을 칸을 누르면 칸 옆에 <b style="color:#FFC08A">🎤</b> 하나가 붙습니다 — 말하면 그 칸에 들어가고, 아래 <b style="color:#FFC08A">[▶]</b>로 다음 칸으로 넘어갑니다. 옆의 <b style="color:#FFC08A">[?]</b> 도우미가 넣을 칸을 가리킵니다.</p>
@@ -1755,11 +1769,14 @@ const PRESETS = [
   {id:'p_sale',  name:'부동산 매매계약서', builtin:true, bgUrl:'tpl_sale.png',  fields:PRESET_SALE_FIELDS},
   {id:'p_power', name:'등기 위임장',       builtin:true, bgUrl:'tpl_power.png', fields:PRESET_POWER_FIELDS},
   {id:'p_exchange', name:'부동산 교환계약서(당사자용)', builtin:true, bgUrl:'tpl_exchange.png', fields:PRESET_EXCHANGE_FIELDS,
-   paper:{patch:[[15.175,11.876,9.067,7.412],[24.513,11.876,70.248,7.412],[15.175,19.477,9.067,7.364],[24.513,19.477,70.248,7.364]],
-          label:[{t:'내  용',x:15.043,w:9.335,y:11.781,h:7.601,fs:26},{t:'내  용',x:15.043,w:9.335,y:19.382,h:7.554,fs:26}], fam:'serif'}},
+   /* 305 — 평가액·승계채무액·순가액 세 칸을 흰색으로 완전히 덮어 오른쪽 끝까지 트인 '내 용' 한 칸으로 (계약서와 같은 값) */
+   paper:{merge:[{x:15.04,y:14.30,w:79.86,h:5.08,div:24.38},{x:15.04,y:21.90,w:79.86,h:5.04,div:24.38}],
+          label:[{t:'내  용',x:15.10,w:9.20,y:14.30,h:5.08,fs:24},{t:'내  용',x:15.10,w:9.20,y:21.90,h:5.04,fs:24}],
+          split:{a:{head:[24.60,11.83,70.00,2.42],body:[24.62,14.36,69.96,4.96]},
+                 b:{head:[24.60,19.42,70.00,2.42],body:[24.62,21.96,69.96,4.92]}}, fam:'serif'}},
   {id:'p_exbroker', name:'부동산 교환계약서(중개사용)', builtin:true, bgUrl:'tpl_exbroker.png', themes:['mono','sky','green','gray'], theme:'sky', fields:PRESET_EXBROKER_FIELDS,
-   paper:{patch:[[18.000,15.487,9.670,3.371],[18.000,19.050,9.670,3.371]],
-          label:[{t:'내  용',x:17.797,w:10.074,y:15.392,h:3.563,fs:22},{t:'내  용',x:17.797,w:10.074,y:18.955,h:3.563,fs:22}]}},
+   paper:{merge:[{x:17.80,y:15.39,w:74.41,h:3.56,div:27.87},{x:17.80,y:18.95,w:74.41,h:3.56,div:27.87}],
+          label:[{t:'내  용',x:17.86,w:9.95,y:15.39,h:3.56,fs:22},{t:'내  용',x:17.86,w:9.95,y:18.95,h:3.56,fs:22}]}},
   {id:'p_lease', name:'부동산 임대차계약서', builtin:true, bgUrl:'tpl_lease.png', themes:['mono','sky','green','gray'], theme:'sky', fields:PRESET_LEASE_FIELDS},
   {id:'p_consult', name:'부동산 컨설팅 전속 거래 약정서', builtin:true, bgUrls:['tpl_consult_p1.png','tpl_consult_p2.png'], themes:['mono','sky','green','gray'], theme:'sky', fields:PRESET_CONSULT_FIELDS}
 ];
@@ -1775,6 +1792,8 @@ function wrapText(g, text, maxW){
   return out;
 }
 const FONT = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+/* 305 — 교환계약서(사진 원본이 명조) — 계약서(contract/)와 같은 명조 계열로 찍는다 */
+const SERIF = '"KTSMyeongjo","Batang","바탕","Nanum Myeongjo","NanumMyeongjo","Noto Serif KR","Noto Serif CJK KR","AppleMyungjo",serif';
 function layoutPage(form, g){
   /* g 가 있으면 그리고, 없으면 좌표만 계산 */
   const cw = PW - MG * 2; let y = MG;
@@ -2718,6 +2737,372 @@ function syncValBar(){
   const any = Object.keys(VALS).some(k => String(VALS[k] == null ? '' : VALS[k]).trim());
   b.hidden = !any;
 }
+
+/* ============================================================================
+   305-② 문자·사진·말하기로 한 번에 채우기 — 계약서(contract/)의 '5초 계약서'와 같은 동작
+   · 매물 문자·카톡 글 → 주소·4대 공부·금액·날짜·갑·을 → 지금 연 양식의 칸에 자동 입력
+   · 사진은 기기 안 글자 인식으로 읽어 같은 길로 넣는다 (AI 열쇠 없이도 동작)
+   · 말하기는 브라우저 음성 인식으로 받아 글자로 만든 뒤 같은 길로 넣는다
+   ========================================================================== */
+const QK_PY = 3.305785;
+const QK_SIDO = /^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주|경기도|강원도|충청북도|충청남도|전라북도|전라남도|경상북도|경상남도|제주도)$/;
+const QK_JIMOK = ['대지', '임야', '잡종지', '도로', '하천', '구거', '유지', '공장용지', '학교용지', '주차장', '창고용지', '목장용지', '광천지', '염전', '양어장', '수도용지', '체육용지', '유원지', '종교용지', '사적지', '묘지', '과수원', '답', '전', '대'];
+const QK_TYPO = [['메매가', '매매가'], ['메매', '매매'], ['매메', '매매'], ['맴매', '매매'], ['전새', '전세'], ['월새', '월세'],
+  ['보증그미', '보증금'], ['게약금', '계약금'], ['계야금', '계약금'], ['중도그미', '중도금'], ['중두금', '중도금'],
+  ['잔그미', '잔금'], ['잔그마', '잔금'], ['융쟈', '융자'], ['융짜', '융자'], ['매도자', '매도인'], ['매수자', '매수인'],
+  ['임대자', '임대인'], ['임차자', '임차인'], ['대저', '대지'], ['임아', '임야'], ['답아', '답'], ['평수', '평']];
+function qkFix(raw){
+  let s = String(raw || '');
+  s = s.replace(/[\u00a0\u200b-\u200d\ufeff]/g, ' ');
+  s = s.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  s = s.replace(/[．]/g, '.').replace(/[，]/g, ',').replace(/[：]/g, ':').replace(/[～]/g, '~');
+  s = s.replace(/\r/g, '\n').replace(/[ \t]+/g, ' ');
+  QK_TYPO.forEach(p => { if (p[0] !== p[1] && s.indexOf(p[0]) >= 0) s = s.split(p[0]).join(p[1]); });
+  s = s.replace(/(\d)\s*(?:평방미터|제곱미터|m2|m²|M2)/g, '$1㎡');
+  s = s.replace(/\b(01\d)[-.\s]?(\d{3,4})[-.\s]?(\d{4})\b/g, '$1-$2-$3');
+  return s;
+}
+/* 금액 — 3억5천 / 3억 5,000만원 / 5,000(만원 생략) 모두 같은 값으로 */
+function qkMoney(v){
+  if (v == null || v === '') return 0;
+  let s = String(v).replace(/[,\s원₩]/g, '');
+  let total = 0, used = false, m;
+  if ((m = s.match(/(\d+(?:\.\d+)?)억/))){ total += parseFloat(m[1]) * 1e8; used = true; s = s.replace(m[0], ''); }
+  if ((m = s.match(/(\d+(?:\.\d+)?)천/))){ total += parseFloat(m[1]) * 1e7; used = true; s = s.replace(m[0], ''); }
+  if ((m = s.match(/(\d+(?:\.\d+)?)만/))){ total += parseFloat(m[1]) * 1e4; used = true; s = s.replace(m[0], ''); }
+  if (!used){
+    const n0 = s.match(/\d+(?:\.\d+)?/);
+    if (!n0) return 0;
+    const n = parseFloat(n0[0]);
+    return Math.round(n >= 100 && n < 1000000 ? n * 1e4 : n);
+  }
+  const tail = s.match(/^(\d{1,2})$/);
+  if (tail && !/천|만/.test(String(v).replace(/[,\s]/g, ''))) total += parseFloat(tail[1]) * 1e7;
+  return Math.round(total);
+}
+/* '라벨 금액' / '금액 라벨' 둘 다 */
+const QK_MR = '([0-9][0-9,.]*(?:\\s*(?:억|천|만)\\s*[0-9,]*)*\\s*(?:원|만원|억원)?)';
+function qkAmt(t, labels){
+  for (let i = 0; i < labels.length; i++){
+    let re = new RegExp('(?:' + labels[i] + ')\\s*[:：]?\\s*' + QK_MR, 'gi'), m;
+    while ((m = re.exec(t))){
+      const end = m.index + m[0].length;
+      if (!/[억만천원]/.test(m[1]) && /^\s*(월|일|년)(?![가-힣])/.test(t.slice(end, end + 3))) continue;
+      const v = qkMoney(m[1]);
+      if (v >= 1000) return v;
+    }
+    re = new RegExp(QK_MR + '\\s*(?:에|으로|로)?\\s*(?:' + labels[i] + ')(?![가-힣])', 'gi');
+    while ((m = re.exec(t))){
+      if (!/[억만천원]/.test(m[1]) && !/\d{3}/.test(m[1])) continue;
+      const v = qkMoney(m[1]);
+      if (v >= 1000) return v;
+    }
+  }
+  return 0;
+}
+/* 주소 — 시·도 … 시·군·구 … 동·읍·면·리 … 번지 */
+function qkAddr(t){
+  const toks = String(t).split(/\s+/);
+  let best = '';
+  for (let i = 0; i < toks.length; i++){
+    if (!/(시|군|구|도)$/.test(toks[i])) continue;
+    const parts = [];
+    if (i > 0 && QK_SIDO.test(toks[i - 1])) parts.push(toks[i - 1]);
+    parts.push(toks[i]);
+    for (let j = i + 1; j < Math.min(toks.length, i + 7); j++){
+      const tk = toks[j].replace(/^[,.([]+|[,.)\]]+$/g, '');
+      let mm;
+      if ((mm = tk.match(/^(\d+(?:-\d+)?)(?:번지|필지)?$/))){ parts.push(mm[1]); break; }
+      if (/(동|읍|면|리|가|로|길|구|군|시)\d*$/.test(tk)) parts.push(tk);
+      else break;
+    }
+    const cand = parts.join(' ');
+    if (/\d/.test(cand) && cand.length > best.length) best = cand;
+  }
+  if (!best){
+    for (let i = 0; i < toks.length; i++){
+      const tk = toks[i].replace(/^[,.()[\]\[]+|[,.()[\]\]]+$/g, '');
+      if (!/(읍|면|동|리)\d*(가)?$/.test(tk)) continue;
+      const nx = (toks[i + 1] || '').replace(/^[,.()[\]\[]+|[,.()[\]\]]+$/g, '');
+      const mm2 = nx.match(/^(\d+(?:-\d+)?)(?:번지|필지)?$/);
+      if (!mm2) continue;
+      const pv = (toks[i - 1] || '').replace(/^[,.()[\]\[]+|[,.()[\]\]]+$/g, '');
+      best = (pv && !/\d/.test(pv) && pv.length <= 6 && !/^(평|대지|매매|전세|월세|보증금|계약|잔금)$/.test(pv) ? pv + ' ' : '') + tk + ' ' + mm2[1];
+      break;
+    }
+  }
+  return best;
+}
+/* 면적 — 대지/건물 구분, 평 환산 */
+function qkArea(t){
+  const out = { land: 0, bldg: 0, any: 0, py: 0 };
+  const re = /(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(㎡|평)/g; let m;
+  while ((m = re.exec(t))){
+    const v = parseFloat(String(m[1]).replace(/,/g, ''));
+    const m2 = m[2] === '㎡' ? v : v * QK_PY;
+    const pre = t.slice(Math.max(0, m.index - 14), m.index);
+    if (/(건물|전용|공급|계약면적|아파트|상가|오피스텔|주택|빌라)/.test(pre)){ if (!out.bldg) out.bldg = m2; }
+    else if (/(대지|토지|임야|답|지목|필지|전\s)/.test(pre)){ if (!out.land) out.land = m2; }
+    else if (!out.any) out.any = m2;
+    if (m[2] === '평' && !out.py) out.py = v;
+  }
+  return out;
+}
+function qkJimok(t){
+  const m1 = t.match(/지목\s*[:：]?\s*([가-힣]{1,6})/);
+  if (m1) return m1[1].replace(/(\d|㎡|평).*$/, '');
+  for (let i = 0; i < QK_JIMOK.length; i++){
+    const w = QK_JIMOK[i];
+    if (new RegExp('(?:^|[\\s·,(])' + w + '(?=\\s|\\d|·|,|$|㎡|평)').test(t)) return w;
+  }
+  return '';
+}
+/* 용도지역 — '자연보전권역/계획관리지역' 같은 묶음 */
+function qkUse(t){
+  const m = t.match(/((?:[가-힣]{2,10}(?:지역|권역|지구|구역))\s*(?:[\/·,]\s*[가-힣]{2,10}(?:지역|권역|지구|구역))\s*(?:[\/·,]\s*[가-힣]{2,10}(?:지역|권역|지구|구역))?)/);
+  if (m) return m[1].replace(/\s*[·,]\s*/g, '/').replace(/\s*\/\s*/g, '/');
+  const one = t.match(/([가-힣]{2,10}(?:지역|권역))/);
+  return one ? one[1] : '';
+}
+function qkGongsi(t){
+  const m = t.match(/공시지가\s*[:：]?\s*([\d,]+)\s*원\s*\/?\s*㎡?/) || t.match(/공시지가\s*[:：]?\s*([\d,]+)/);
+  return m ? m[1].replace(/,/g, '') : '';
+}
+function qkDateStr(d){ return d ? (d.y + '.' + String(+d.m).padStart(2, '0') + '.' + String(+d.d).padStart(2, '0')) : ''; }
+function qkDates(t){
+  const out = {}, now = new Date(), list = [];
+  const re = /(\d{2,4})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})\s*일?/g; let m;
+  while ((m = re.exec(t))){
+    let y = +m[1]; if (y < 100) y += (y > 50 ? 1900 : 2000);
+    list.push({ at: m.index, y: y, m: +m[2], d: +m[3] });
+  }
+  const re2 = /(\d{1,2})\s*월\s*(\d{1,2})\s*일/g;
+  while ((m = re2.exec(t))){
+    if (/(\d{2,4})\s*[.\-\/년]\s*$/.test(t.slice(Math.max(0, m.index - 6), m.index))) continue;
+    list.push({ at: m.index, y: now.getFullYear(), m: +m[1], d: +m[2] });
+  }
+  list.sort((a, b) => a.at - b.at);
+  const near = (i, w) => w.some(x => new RegExp(x).test(t.slice(Math.max(0, i - 16), i)));
+  list.forEach(d => {
+    if (!(d.m >= 1 && d.m <= 12 && d.d >= 1 && d.d <= 31)) return;
+    if (near(d.at, ['잔금'])) out.balance = out.balance || d;
+    else if (near(d.at, ['중도금'])) out.mid = out.mid || d;
+    else if (near(d.at, ['계약일', '작성일', '교부일', '인도일', '계약'])) out.deal = out.deal || d;
+    else out.deal = out.deal || d;
+  });
+  return out;
+}
+/* 당사자 — 역할어 뒤 이름·전화·주민번호 */
+function qkParties(t){
+  const out = { a: {}, b: {} }, roleAt = [];
+  [['a', /(매도인|매도자|소유자|임대인|집주인|교환인\s*갑|갑\s*[:：])/g],
+   ['b', /(매수인|매수자|임차인|세입자|교환인\s*을|을\s*[:：])/g]].forEach(r => {
+    let m; r[1].lastIndex = 0;
+    while ((m = r[1].exec(t))) roleAt.push({ g: r[0], at: m.index, len: m[0].length });
+  });
+  roleAt.sort((x, y) => x.at - y.at);
+  const near = pos => { let r = null; roleAt.forEach(x => { if (x.at <= pos + 2) r = x; }); return r; };
+  const BAD = /^(연락|전화|주소|소재|매매|전세|월세|계약|보증|잔금|중도|평|대지|건물|아파트|단독|오피스텔|상가|충남|충북|전남|전북|경남|경북|경기|강원|제주|서울|부산|대구|인천|광주|대전|울산|세종|갑|을|물건|매물)/;
+  roleAt.forEach(x => {
+    let seg = t.slice(x.at + x.len, x.at + x.len + 22);
+    seg = seg.replace(/^[\s:：,]+/, '').replace(/^(은|는|이|가|께서)\s+/, '');
+    const m = seg.match(/^([가-힣]{2,10})/);
+    if (!m || out[x.g].name) return;
+    let nm = m[1].replace(/(입니다|입니다만|이고|이며|님|씨|은|는)$/, '');
+    if (nm.length > 4) nm = nm.slice(0, 4);
+    if (nm.length >= 2 && !BAD.test(nm)) out[x.g].name = nm;
+  });
+  const tel = /01\d[-.\s]?\d{3,4}[-.\s]?\d{4}/g; let pm;
+  while ((pm = tel.exec(t))){
+    const r = near(pm.index);
+    const v = pm[0].replace(/\D/g, '').replace(/(\d{3})(\d{3,4})(\d{4})/, '$1-$2-$3');
+    if (r && !out[r.g].tel) out[r.g].tel = v;
+  }
+  const rr = /(\d{6})\s*[-–]\s*(\d{7})/g; let rm;
+  while ((rm = rr.exec(t))){ const r = near(rm.index); if (r && !out[r.g].rrn) out[r.g].rrn = rm[1] + '-' + rm[2]; }
+  return out;
+}
+/* 물건 글 — 주소 + 4대 공부(지목·면적·용도지역·공시지가) 한 덩어리 */
+function qkPropText(seg){
+  const addr = qkAddr(seg);
+  const a = qkArea(seg), jm = qkJimok(seg), use = qkUse(seg), gs = qkGongsi(seg);
+  const bits = [];
+  if (addr) bits.push(addr);
+  const m2 = a.land || a.any || a.bldg;
+  if (m2 || jm){
+    let s = (jm ? jm + ' ' : '');
+    if (m2) s += (Math.round(m2 * 100) / 100) + '㎡ (' + (Math.round(m2 / QK_PY * 100) / 100) + '평)';
+    if (s.trim()) bits.push(s.trim());
+  }
+  if (use) bits.push(use);
+  if (gs) bits.push('공시지가 ' + Number(gs).toLocaleString('ko-KR') + '원/㎡ (' + new Date().getFullYear() + '년)');
+  return bits.join(' · ');
+}
+function qkParse(raw){
+  const t = qkFix(raw);
+  const A = { text: t, parties: qkParties(t), addr: qkAddr(t), dates: qkDates(t) };
+  A.evalA = qkAmt(t, ['평가액', '평가']);
+  A.debtA = qkAmt(t, ['승계채무액', '승계채무', '융자금', '융자', '근저당']);
+  A.price = qkAmt(t, ['교환대금', '매매대금', '매매가', '매매금액']);
+  A.earnest = qkAmt(t, ['계약금']);
+  A.mid = qkAmt(t, ['중도금']);
+  A.balance = qkAmt(t, ['잔금']);
+  A.deposit = qkAmt(t, ['보증금', '전세금']);
+  A.rent = qkAmt(t, ['월세', '차임']);
+  /* 교환은 갑·을 물건이 따로 — '을' 앞뒤로 나눠 각각 읽는다 */
+  const mi = t.search(/(교환인\s*을|[^가-힣]을\s*[:：])/);
+  const segA = mi > 0 ? t.slice(0, mi) : t;
+  const segB = mi > 0 ? t.slice(mi) : '';
+  if (mi > 0){
+    A.propA = qkPropText(segA); A.propB = qkPropText(segB);
+    A.evalB = qkAmt(segB, ['평가액', '평가']);
+    A.debtB = qkAmt(segB, ['승계채무액', '승계채무', '융자금', '융자']);
+  } else {
+    A.propA = qkPropText(t); A.propB = '';
+  }
+  if (!A.evalA) A.evalA = A.price || 0;
+  if (A.price && !A.balance && A.earnest && A.mid){
+    const rest = A.price - A.earnest - A.mid;
+    if (rest > 0) A.balance = rest;
+  }
+  return A;
+}
+/* 채운 값 → 지금 연 양식의 칸 (이름표로 찾는다) */
+function qkFill(A){
+  const done = [], cnt = {};
+  const put = (lab, v) => { if (v == null || String(v).trim() === '') return; VALS[lab] = String(v); done.push(lab); };
+  const korM = lab => /\(한글\)/.test(lab);
+  const putMoney = (lab, n) => { n = Math.round(+n || 0); if (!n) return; put(lab, korM(lab) ? korAmount(n) : String(n)); };
+  CUR.fields.forEach(f => {
+    if (f.type === 'sign' || f.type === 'erase') return;
+    const L = String(f.label || '');
+    if (/특약|비고/.test(L)) return;
+    const side = /^을/.test(L) ? 'b' : 'a';
+    /* 날짜 — 년·월·일 칸 */
+    const dp = datePart(L);
+    if (dp && dp.part){
+      const d = /잔금/.test(L) ? (A.dates.balance || A.dates.deal) : (/중도금/.test(L) ? (A.dates.mid || A.dates.deal) : A.dates.deal);
+      if (d) put(L, String(d[dp.part]));
+      return;
+    }
+    if (/기간\s*(시작|끝)|입주일|만기일/.test(L)) return;
+    /* 물건 — 대상물건·물건 표시·소재지 */
+    if (/대상물건|물건\s*표시/.test(L)){ put(L, side === 'b' ? A.propB : A.propA); return; }
+    if (/소재지/.test(L)){ put(L, A.addr || A.propA); return; }
+    if (/지목/.test(L)){ const jm = qkJimok(A.text); if (jm) put(L, jm); return; }
+    if (/면적/.test(L)){
+      const a = qkArea(A.text), m2 = a.land || a.any || a.bldg;
+      if (m2) put(L, (Math.round(m2 * 100) / 100) + '');
+      return;
+    }
+    if (/구조|용도/.test(L)){ const u = qkUse(A.text); if (u) put(L, u); return; }
+    /* 가액 */
+    if (/평가액/.test(L)){ putMoney(L, side === 'b' ? A.evalB : A.evalA); return; }
+    if (/승계채무/.test(L)){ putMoney(L, side === 'b' ? A.debtB : A.debtA); return; }
+    if (/순가액/.test(L)) return;
+    /* 당사자 */
+    if (/^[갑을]\s*주소/.test(L)){ const P = A.parties[side] || {}; put(L, P.addr || (A.addr && side === 'a' ? A.addr : '')); return; }
+    if (/^[갑을]\s*성명|^[갑을]\s*이름/.test(L)){ const P = A.parties[side] || {}; put(L, P.name); return; }
+    if (/^[갑을]\s*주민등록번호/.test(L)){ const P = A.parties[side] || {}; put(L, P.rrn); return; }
+    if (/^[갑을]\s*전화/.test(L)){ const P = A.parties[side] || {}; put(L, P.tel); return; }
+    /* 이름표에 갑·을이 없는 양식(매매 등): 같은 이름표가 두 번 나오면 첫째 갑·둘째 을 */
+    if (/^(주소|성명|전화|주민등록번호)$/.test(L)){
+      const k = (cnt[L] = (cnt[L] || 0) + 1), P = A.parties[k === 1 ? 'a' : 'b'] || {};
+      if (L === '주소') put(L, P.addr || (k === 1 && A.addr ? A.addr : ''));
+      else if (L === '성명') put(L, P.name);
+      else if (L === '전화') put(L, P.tel);
+      else put(L, P.rrn);
+      return;
+    }
+    /* 금액 */
+    if (/교환대금|매매대금/.test(L)){ putMoney(L, A.price); return; }
+    if (/계약금/.test(L)){ putMoney(L, A.earnest); return; }
+    if (/중도금/.test(L)){ putMoney(L, A.mid); return; }
+    if (/잔금/.test(L)){ putMoney(L, A.balance); return; }
+    if (/보증금/.test(L)){ putMoney(L, A.deposit); return; }
+    if (/차임|월세/.test(L)){ putMoney(L, A.rent); return; }
+    if (/융자|승계채무/.test(L)){ putMoney(L, A.debtA); return; }
+  });
+  return done;
+}
+function qkSummary(A, done){
+  const L = [];
+  L.push('<b>' + escH(CUR.name || '양식') + '</b>에 ' + done.length + '칸을 채웠습니다.');
+  if (A.propA) L.push('갑 물건 · ' + escH(A.propA));
+  if (A.propB) L.push('을 물건 · ' + escH(A.propB));
+  if (A.price) L.push('교환·매매대금 · ' + A.price.toLocaleString('ko-KR') + '원');
+  if (A.evalA) L.push('평가액 · ' + A.evalA.toLocaleString('ko-KR') + '원' + (A.debtA ? ' / 승계채무 ' + A.debtA.toLocaleString('ko-KR') + '원' : ''));
+  if (A.earnest) L.push('계약금 · ' + A.earnest.toLocaleString('ko-KR') + '원');
+  if (A.balance) L.push('잔금 · ' + A.balance.toLocaleString('ko-KR') + '원');
+  if (A.dates.deal) L.push('작성일 · ' + qkDateStr(A.dates.deal));
+  if (A.parties.a.name) L.push('갑 · ' + escH(A.parties.a.name) + (A.parties.a.tel ? ' ' + escH(A.parties.a.tel) : ''));
+  if (A.parties.b.name) L.push('을 · ' + escH(A.parties.b.name));
+  if (done.length === 0) L.push('맞는 칸을 찾지 못했습니다 — 양식을 연 뒤 다시 눌러 주세요.');
+  return L.join('\n');
+}
+function qkRun(){
+  if (!CUR) return toast('먼저 양식을 열어 주세요');
+  const raw = ($('#qk1txt') && $('#qk1txt').value || '').trim();
+  if (!raw) return toast('매물 문자·카톡 내용을 붙여넣어 주세요');
+  const A = qkParse(raw);
+  const done = qkFill(A);
+  saveVals(); renderInputs();
+  const sum = $('#qk1sum');
+  if (sum){ sum.hidden = false; sum.innerHTML = qkSummary(A, done); }
+  /* 주소만 들어갔으면 4대 공부를 조용히 찾아 채운다 */
+  try{
+    CUR.fields.forEach((f, i) => {
+      if (!isPropLabel(f.label)) return;
+      const v = String(VALS[f.label] || '');
+      if (v && !/공시지가/.test(v)) setTimeout(() => tfGb(i, true), 80);
+    });
+  }catch(e){}
+  if (done.length) toast('한 번에 ' + done.length + '칸을 채웠습니다 · 남은 칸만 고치세요');
+}
+function qkSpeak(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return toast('이 브라우저는 음성 입력을 지원하지 않습니다 · 글자를 붙여넣어 주세요');
+  if (QK_REC) return toast('앞서 말한 내용을 받고 있습니다');
+  const ta = $('#qk1txt'), btn = $('#qk1mic');
+  const r = new SR(); r.lang = 'ko-KR'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+  QK_REC = r;
+  const base = (ta.value || '').trim();
+  if (btn){ btn.classList.add('on'); btn.textContent = '● 듣는 중…'; }
+  r.onresult = e => {
+    let s = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) s += e.results[i][0].transcript;
+    ta.value = (base ? base + ' ' : '') + s;
+  };
+  r.onerror = ev => { QK_REC = null; if (btn){ btn.classList.remove('on'); btn.textContent = '🎤 말하기로'; }
+    toast(ev.error === 'not-allowed' ? '마이크 권한을 허용해 주세요' : '음성을 알아듣지 못했습니다'); };
+  r.onend = () => {
+    QK_REC = null;
+    if (btn){ btn.classList.remove('on'); btn.textContent = '🎤 말하기로'; }
+    if ((ta.value || '').trim()) qkRun();
+  };
+  try{ r.start(); toast('매물 내용을 말씀하세요 — 다 말하면 자동으로 채웁니다'); }
+  catch(err){ QK_REC = null; if (btn){ btn.classList.remove('on'); btn.textContent = '🎤 말하기로'; } toast('음성 입력을 시작하지 못했습니다'); }
+}
+let QK_REC = null;
+function qkPhoto(file){
+  if (!file) return;
+  busyOn('사진에서 글자를 읽는 중… (처음 1회는 준비에 시간이 걸립니다)');
+  localText(file)
+    .then(txt => {
+      busyOff();
+      const t = String(txt || '').replace(/\n{2,}/g, '\n').trim();
+      if (!t){ toast('사진에서 글자를 읽지 못했습니다 — 밝은 곳에서 다시 찍어 주세요'); return; }
+      $('#qk1txt').value = t;
+      toast('사진에서 글자를 읽었습니다 · 칸에 넣는 중…');
+      qkRun();
+    })
+    .catch(() => { busyOff(); toast('기기 글자 인식을 불러오지 못했습니다 · 인터넷을 확인하거나 글자를 붙여넣어 주세요'); });
+}
+if ($('#qk1go')) $('#qk1go').onclick = qkRun;
+if ($('#qk1mic')) $('#qk1mic').onclick = qkSpeak;
+if ($('#qk1pic')) $('#qk1pic').onclick = () => { const inp = $('#qk1in'); if (inp) inp.click(); };
+if ($('#qk1in')) $('#qk1in').onchange = e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; qkPhoto(f); };
+
 $('#valList').addEventListener('focusin', e => { if (e.target.dataset.f != null || e.target.dataset.nav != null) LAST_INPUT = e.target; });
 $('#valList').addEventListener('input', e => {
   const dg = e.target.dataset.dg; if (dg){ return; }              /* 달력은 change 에서 */
@@ -3373,9 +3758,22 @@ function tfPaperPrep(g, cv, form){
     g.fillStyle = '#fff';
     g.fillRect(r[0] / 100 * cv.width, r[1] / 100 * cv.height, r[2] / 100 * cv.width, r[3] / 100 * cv.height);
   });
-  const fam = (pp.fam === 'serif')
-    ? '"Batang","바탕","Nanum Myeongjo","NanumMyeongjo","Noto Serif KR","Noto Serif CJK KR","AppleMyungjo","Gungsuh",serif'
-    : FONT;
+  /* 305 — 세 칸을 한 칸으로: 안쪽 선을 흰색으로 완전히 덮고 테두리만 다시 그어 오른쪽 끝까지 트인 넓은 칸 */
+  const lw = Math.max(1, cv.width * 1.15 / 1489);
+  (pp.merge || []).forEach(m => {
+    const x = m.x / 100 * cv.width, y = m.y / 100 * cv.height, w = m.w / 100 * cv.width, h = m.h / 100 * cv.height;
+    g.save();
+    g.fillStyle = '#fff';
+    g.fillRect(x - lw / 2, y - lw / 2, w + lw, h + lw);
+    g.strokeStyle = '#141414'; g.lineWidth = lw; g.lineCap = 'butt';
+    g.strokeRect(x + lw / 2, y + lw / 2, w - lw, h - lw);
+    if (m.div != null){
+      const dx = m.div / 100 * cv.width;
+      g.beginPath(); g.moveTo(dx, y + lw); g.lineTo(dx, y + h - lw); g.stroke();
+    }
+    g.restore();
+  });
+  const fam = (pp.fam === 'serif') ? SERIF : FONT;   /* 305 — 계약서와 같은 명조 */
   const K = cv.width / 1489;
   (pp.label || []).forEach(t => {
     g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -3412,6 +3810,53 @@ function tfStack(g, t, x, y, w, h, fs0, font, pad){
   setFs(f1); g.fillText(head, x + pad, top + f1 * 0.82);
   if (dl.length){ setFs(f2); dl.forEach((ln, i) => g.fillText(ln, x + pad, top + lh1 + (i + 1) * lh2 - lh2 * 0.22)); }
   g.restore();
+}
+/* 305 — 대상물건 줄(소재지)과 아래 넓은 '내 용' 칸(4대 공부·가액)에 나눠 앉힌다 (계약서와 같은 그리기) */
+function tfSplit(g, cv, t, geo, fs0, font){
+  const W = cv.width, H = cv.height;
+  const R = a => ({ x: a[0] / 100 * W, y: a[1] / 100 * H, w: a[2] / 100 * W, h: a[3] / 100 * H });
+  const hb = R(geo.head), bb = R(geo.body);
+  const lines = String(t == null ? '' : t).split('\n');
+  const segs = String(lines[0] || '').split(/\s*[·ㆍ|]\s*/).filter(Boolean);
+  const head = segs.shift() || '';
+  const det = ([segs.join(' · ')].concat(lines.slice(1))).map(s => String(s || '').trim()).filter(Boolean).join('\n');
+  const pad = Math.max(1.5, fs0 * 0.16);
+  if (head){
+    g.save();
+    g.beginPath(); g.rect(hb.x + 1, hb.y + 1, Math.max(2, hb.w - 2), Math.max(2, hb.h - 2)); g.clip();
+    const avail = hb.w - pad * 2;
+    let f1 = Math.max(7, fs0);
+    g.font = '400 ' + f1.toFixed(1) + 'px ' + font;
+    while (f1 > 6.5 && g.measureText(head).width > avail){ f1 -= .5; g.font = '400 ' + f1.toFixed(1) + 'px ' + font; }
+    g.fillStyle = '#000'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.fillText(head, hb.x + pad, hb.y + hb.h / 2 + f1 * 0.36);
+    g.restore();
+  }
+  if (!det) return;
+  g.save();
+  g.beginPath(); g.rect(bb.x + 1, bb.y + 1, Math.max(2, bb.w - 2), Math.max(2, bb.h - 2)); g.clip();
+  const avail = bb.w - pad * 2;
+  let f2 = Math.max(6.5, fs0 * 0.92), ls = [];
+  for (let k = 0; k < 90; k++){
+    g.font = '400 ' + f2.toFixed(1) + 'px ' + font;
+    ls = wrapText(g, det, avail);
+    if (ls.length * f2 * 1.26 <= bb.h - pad * 0.8 || f2 <= 6.2) break;
+    f2 = Math.max(6.2, f2 - .4);
+  }
+  const lh = f2 * 1.26, tot = ls.length * lh;
+  let y = bb.y + Math.max(1, (bb.h - tot) / 2) + f2 * 0.92;
+  g.fillStyle = '#000'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  ls.forEach(l => { if (y < bb.y + bb.h + 2) g.fillText(l, bb.x + pad, y); y += lh; });
+  g.restore();
+}
+/* 303/305 — 한글 금액 뒤에 숫자를 붙인다: 이십팔억 (2,800,000,000) — 계약서와 같은 규칙 */
+function korAmtWithNum(raw){
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s) return '';
+  if (/\(\s*[₩]?\s*[\d,]{4,}\s*원?\s*\)/.test(s)) return s;
+  const n = parseKorAmount(s);
+  if (!isFinite(n) || !n || n < 1000) return '';
+  return korAmount(n) + ' (' + fmtNum(n) + ')';
 }
 /* 304 — '내 용'에 가액(평가액·승계채무액·순가액)까지 함께 적는다 */
 function tfCombo(f, t){
@@ -3504,7 +3949,7 @@ async function composite(maxW, pg){
     g.fillStyle = '#fff'; g.fillRect(x, y, w, h);
   }
   /* 269 — 표준계약서(contract/)와 같은 글꼴로 통일 (원본 종이에 찍힌 라벨도 고딕) */
-  const OVF = FONT;
+  const OVF = (CUR.paper && CUR.paper.fam === 'serif') ? SERIF : FONT;   /* 305 — 명조 양식(교환계약서)은 계약서와 같은 명조로 */
   const IMLINES = tfInkLines(IM, (CUR.id || 'x') + '|' + (CUR._theme || '') + '|' + pg);
   /* 글자 크기: 종이에 인쇄된 같은 줄의 글씨 크기를 재서 맞춘다 (못 재면 칸 높이 기준) */
   const hs = CUR.fields.filter(f => f.type !== 'erase').map(f => f.h / 100 * cv.height).sort((a, b) => a - b);
@@ -3519,17 +3964,22 @@ async function composite(maxW, pg){
       const im = await new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = v; }); if (!im) continue;
       const r = Math.min(w / im.width, h / im.height); g.drawImage(im, x + (w - im.width * r) / 2, y + (h - im.height * r) / 2, im.width * r, im.height * r); continue;
     }
-    const t = shown(f);
-    /* 304 — 교환 '내 용' 넓은 칸: 소재지 + 4대 공부 + 가액을 칸 안에 앉힌다 */
+    const t0 = shown(f);
+    /* 305 — 한글 금액 칸은 종이에도 한글 + (숫자): 이십팔억 (2,800,000,000) · 숫자 칸이 따로 있으면 그 칸이 받는다 */
+    const t = (isKorMoney(f.label) && moneyTwinIdx(f.label) < 0) ? (korAmtWithNum(VALS[f.label]) || t0) : t0;
+    /* 305 — 교환 '내 용': 소재지는 대상물건 줄, 4대 공부와 가액은 아래 넓은 칸 */
     if (f.stack){
-      tfStack(g, tfCombo(f, t), x, y, w, h, 26 * (cv.width / 1489), OVF, Math.max(2, 4 * cv.width / 1489));
+      const geo = CUR.paper && CUR.paper.split && CUR.paper.split[f.grp];
+      const bt = tfCombo(f, t);
+      if (geo) tfSplit(g, cv, bt, geo, 26 * (cv.width / 1489), OVF);
+      else tfStack(g, bt, x, y, w, h, 26 * (cv.width / 1489), OVF, Math.max(2, 4 * cv.width / 1489));
       continue;
     }
     const ink = tfInkFor(IMLINES, f, cv.height);
     const medH = (IMLINES.med || 0.02) * cv.height;
     const fsz = f.fs ? f.fs * 1.25 * (cv.width / 1489) : 0;
     let fs = fsz || (ink ? ink.h / 0.735 : (medH ? medH / 0.735 : Math.min(h * 0.78, FS0)));
-    const fw = 700;
+    const fw = 400;                        /* 305 — 종이 본문처럼 진하지 않게(굵게 금지) */
     const pad = Math.max(2, Math.min(fs * 0.24, w * 0.05));
     const innerW = Math.max(6, w - pad * 2);
     /* 좁은 칸이라도 읽을 수 있는 밑까지만 줄이고, 넘치면 줄을 바꾸고 칸 밖으로는 넘기지 않는다 */
