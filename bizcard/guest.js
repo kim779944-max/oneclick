@@ -93,21 +93,43 @@
     return h;
   }
 
+  /* 별표 매물 — 명함 **안** 하단 썸네일 (세로형·PNG에도 빠지지 않게) */
+  function inCardStrip(p, opts) {
+    var items = (p.items || []);
+    if (!items.length) return '';
+    var base = (opts && opts.posterBase) || '';
+    var h = '<div class="biz-star">';
+    h += '<div class="bs-h"><b><i>★</i> 보내 드리는 물건</b><span>' + items.length + '건</span></div>';
+    h += '<div class="bs-row">';
+    items.slice(0, 3).forEach(function (it, i) {
+      var line1 = regionOf(it) + (it.areaP ? ' ' + num(it.areaP) + '평' : (it.areaM2 ? ' ' + num(it.areaM2) + '㎡' : ''));
+      var href = base ? (base + (base.indexOf('?') >= 0 ? '&' : '?') + 'i=' + i) : '#';
+      h += '<a class="bs-c" href="' + esc(href) + '" data-i="' + i + '">'
+        + '<span class="bs-th">' + thumb(it) + (it.demo ? '<i class="dm">예시</i>' : '') + '</span>'
+        + '<b>' + esc(line1) + '</b>'
+        + '<em>' + esc(price(it)) + '</em>'
+        + '</a>';
+    });
+    h += '</div></div>';
+    return h;
+  }
+
   function card(p, opts) {
     opts = opts || {};
     p = p || {};
     var me = p.me || {};
     var o = splitOrg(me);
-    var hasPhoto = !!me.photo;
-    /* 309번 — 사진이 명함 절반 이상, 좌·하단이 딥네이비로 경계 없이 페이드. 그 위에 상호·직책·이름·슬로건.
-       명함에는 QR(바코드)을 싣지 않는다. */
-    var h = '<div class="biz guest hasphoto' + (hasPhoto ? '' : ' nophoto') + '">';
-    h += '<div class="biz-hero">';
-    if (hasPhoto) h += '<img class="hero-img" src="' + esc(me.photo) + '" alt="' + esc(me.name || '') + ' 사진">';
-    else h += '<b class="hero-mono" aria-hidden="true">' + esc(String(me.name || '?').slice(0, 1)) + '</b>';
-    h += '<span class="hero-wash" aria-hidden="true"></span>';
-    h += '<span class="hero-mark" aria-hidden="true">KTS</span>';
-    h += '<div class="hero-cap">';
+    var pic = me.photo || 'img/bldg.jpg';
+    /* 309번(2차) — 왼쪽 아담한 사진(명함 면적 15~20%), 오른쪽·아래로 경계 없이 딥네이비 페이드.
+       사진이 없으면 세련된 건물 그림. QR 없음. 하단에 ★ 대표 매물 썸네일. */
+    var h = '<div class="biz guest">';
+    h += '<div class="biz-head">';
+    h += '<div class="biz-pic">'
+      + '<img class="pic-img" src="' + esc(pic) + '" alt="' + esc(me.name || '') + ' 사진">'
+      + '<span class="pic-wash" aria-hidden="true"></span>'
+      + '<span class="pic-mark" aria-hidden="true">KTS</span>'
+      + '</div>';
+    h += '<div class="biz-cap">';
     h += '<div class="co">' + esc(o.org || '전자명함') + '</div>';
     h += '<div class="nm">' + (o.title ? '<em>' + esc(o.title) + '</em> ' : '') + '<b>' + esc(me.name || '이름') + '</b></div>';
     if (me.field) h += '<span class="role">' + esc(me.field) + '</span>';
@@ -123,10 +145,9 @@
 
     if (me.strength) h += '<div class="edge-line">' + ICON.spark + '<span>' + esc(me.strength) + '</span></div>';
     if (me.intro) h += '<p class="intro"><em>“</em>' + esc(me.intro) + '</p>';
+    h += inCardStrip(p, opts);
     h += '</div>';
     h += '</div>';
-
-    h += strip(p, opts);
 
     h += '<p class="tiny">KTS 원클릭 전자명함 · 문의는 전화·문자·카톡으로</p>';
     h += '<div class="gbar" role="group" aria-label="연락">'

@@ -9,7 +9,7 @@
    · 302 — 캐시 이름을 날짜판으로 올리면(예: kts-pwa-20261128c) 폰 브라우저가 새 판을
      곧바로 설치하고, 예전 판 캐시는 activate 에서 지운다.
    ========================================================================== */
-var CACHE = 'kts-pwa-20261129a';
+var CACHE = 'kts-pwa-20261129f';
 var MAX = 120;
 var OK_TYPE = /(text\/html|text\/css|javascript|application\/json|manifest\+json|image\/(png|jpeg|webp|svg\+xml|gif)|font\/(woff2?|ttf))/i;
 

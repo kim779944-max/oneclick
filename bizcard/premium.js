@@ -391,7 +391,7 @@
       titleAccent: it.titleAccent || '',
       point: it.point || (it.tags || []).slice(0, 2).join(' · ') || (zone || '핵심 조건 자동 정리'),
       addr: it.addr || '',
-      photos: (it.photos || []).filter(Boolean).slice(0, 4),
+      photos: (it.photos || []).filter(Boolean).slice(0, 5),
       map: it.map || '',
       cad: it.cad || '',
       polygon: it.polygon || null,
@@ -479,7 +479,7 @@
     var gap = 12, thH = o.thH || 112;
     var nPh = (m.photos || []).length;
     var hasSat = !!m.map && !o.noSat, hasCad = !!m.cad;
-    var out = { photo: null, thumbs: null, blocks: [] };
+    var out = { photo: null, thumbs: null, blocks: [], inset: null };
     function place(k, x, y, w, h) { return { k: k, x: x, y: y, w: w, h: h }; }
     if (!nPh) {
       var kinds = [];
@@ -491,8 +491,15 @@
       return out;
     }
     if (nPh === 1) { out.photo = { x: box.x, y: box.y, w: box.w, h: box.h, idx: 0 }; return out; }
+    /* 2장 — 큰 메인 사진 모서리에 두 번째 사진(사진 속 사진). 썸네일 줄을 만들지 않는다 */
+    if (nPh === 2) {
+      out.photo = { x: box.x, y: box.y, w: box.w, h: box.h, idx: 0 };
+      var iw2 = Math.round(box.w * 0.34), ih2 = Math.round(iw2 * 0.74);
+      out.inset = { x: box.x + box.w - 22 - iw2, y: box.y + box.h - 22 - ih2, w: iw2, h: ih2, idx: 1 };
+      return out;
+    }
     var cells = [];
-    for (var j = 1; j < nPh && cells.length < 3; j++) cells.push({ k: 'photo', idx: j });
+    for (var j = 1; j < nPh && cells.length < 4; j++) cells.push({ k: 'photo', idx: j });
     if (o.cadInRow && hasCad && cells.length < 4) cells.push({ k: 'cad', idx: -1 });
     var blockH = 0;
     if (!o.cadInRow && hasCad && box.h > 520) blockH = Math.max(210, Math.round(box.h * 0.30));
@@ -507,41 +514,83 @@
     return out;
   }
 
-  /* 가로 16:9 — 왼쪽: 큰 그림 + 썸네일 줄 + 지적도 / 오른쪽: 01·02·03 */
+  /* 감동의 글 — 자리에 맞춰 글씨를 줄여 **끝까지** 넣는다(잘라내지 않는다) */
+  function fitStory(text, maxW, maxH) {
+    var sizes = [25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14];
+    var best = null;
+    for (var i = 0; i < sizes.length; i++) {
+      var lh = Math.round(sizes[i] * 1.5);
+      var lines = wrap(text, f(sizes[i], 500), maxW, 0);
+      best = { size: sizes[i], lh: lh, lines: lines };
+      if (lines.length * lh <= maxH) return best;
+    }
+    /* 그래도 넘치면 마지막 크기에서 자리만큼만 (실제로는 거의 오지 않는다) */
+    var maxN = Math.max(1, Math.floor(maxH / best.lh));
+    best.lines = best.lines.slice(0, maxN);
+    return best;
+  }
+
+  /* 가로 16:9 — 왼쪽: 제목·주소·감동의 글 / 오른쪽: 큰 사진 + (썸네일·인셋) / 아래: 01·02·03 */
   function planLand(m, o) {
     o = o || {};
     var W = LAND.W, H = LAND.H, PAD = 44;
-    var headH = 104, footH = 100;
-    var top = headH, bottom = H - footH;
-    var LW = 884, LX = PAD, RX = PAD + LW + 20, RW = W - PAD - RX;
-    var MP = mediaPlan(m, { x: LX, y: top, w: LW, h: bottom - top }, { thH: 112, cadInRow: false, noSat: o.noSat });
-    var cardsX = RX, cardsW = RW;
-    if (!MP.photo && !MP.blocks.length) {
-      /* 사진도 위치도도 없을 때 — 빈 네이비 박스를 두지 않고 3단이 종이를 꽉 채운다 */
-      cardsX = PAD; cardsW = W - PAD * 2;
-    }
-    var F = fit(m, bottom - top, cardsW, true);
-    var usedL = F.c1 + F.c2 + F.c3 + F.gap * 2, exL = Math.max(0, (bottom - top) - usedL);
-    F.c1 += exL * 0.18; F.c2 += exL * 0.64; F.c3 += exL * 0.18;
-    var y = top, cards = [];
-    cards.push({ k: 'c1', num: '01', t: '물건 개요', x: cardsX, y: y, w: cardsW, h: F.c1 });
-    y += F.c1 + F.gap;
-    cards.push({ k: 'c2', num: '02', t: '핵심 포인트', x: cardsX, y: y, w: cardsW, h: F.c2 });
-    y += F.c2 + F.gap;
-    cards.push({ k: 'c3', num: '03', t: '투자 조건', x: cardsX, y: y, w: cardsW, h: F.c3 });
-    return {
+    var headH = 236, footH = 88;
+    var cardsY = 704, cardsH = H - footH - cardsY - 14;      /* 274 */
+    var nPh = (m.photos || []).length;
+    var hasSat = !!m.map && !o.noSat, hasCad = !!m.cad;
+    var LW = 672, MX = PAD + LW + 56, MW = W - MX;
+    var mediaBottom = cardsY - 18;
+    var out = {
       W: W, H: H, orient: 'land', pad: PAD,
       head: { x: 0, y: 0, w: W, h: headH },
-      foot: { x: 0, y: bottom, w: W, h: footH },
-      photo: MP.photo,
-      thumbs: MP.thumbs || { x: LX, y: 0, w: LW, h: 0, gap: 10, cells: [] },
-      blocks: MP.blocks,
-      map: MP.blocks.length ? MP.blocks[0] : null,
-      cards: cards,
-      rowH: F.rowH, ptH: F.ptH, specSize: F.specSize, pointSize: F.pointSize,
-      storySize: F.storySize, storyLH: F.storyLH,
-      storyLines: F.storyLines, moneyH: F.moneyH
+      foot: { x: 0, y: H - footH, w: W, h: footH },
+      story: { x: PAD, y: headH + 8, w: LW, h: mediaBottom - headH - 8 },
+      photo: null, inset: null,
+      thumbs: { x: MX, y: 0, w: MW, h: 0, gap: 10, cells: [] },
+      blocks: [], cards: []
     };
+    if (nPh === 1) {
+      out.photo = { x: MX, y: 0, w: MW, h: mediaBottom, idx: 0 };
+    } else if (nPh === 2) {
+      out.photo = { x: MX, y: 0, w: MW, h: mediaBottom, idx: 0 };
+      var iw = Math.round(MW * 0.31), ih = Math.round(iw * 0.72);
+      out.inset = { x: MX + MW - 24 - iw, y: mediaBottom - 22 - ih, w: iw, h: ih, idx: 1 };
+    } else if (nPh >= 3) {
+      var thH = 128;
+      out.photo = { x: MX, y: 0, w: MW, h: mediaBottom - 16 - thH, idx: 0 };
+      out.thumbs = { x: MX, y: out.photo.h + 16, w: MW, h: thH, gap: 10, cells: [] };
+      for (var i = 1; i < nPh && out.thumbs.cells.length < 4; i++) out.thumbs.cells.push({ k: 'photo', idx: i });
+      if (hasCad && out.thumbs.cells.length < 4) out.thumbs.cells.push({ k: 'cad', idx: -1 });
+    } else {
+      var kinds = [];
+      if (hasSat) kinds.push('sat');
+      if (hasCad) kinds.push('cad');
+      if (kinds.length === 1) out.blocks.push({ k: kinds[0], x: MX, y: 0, w: MW, h: mediaBottom });
+      else if (kinds.length === 2) {
+        var w1 = (MW - 12) / 2;
+        out.blocks.push({ k: 'sat', x: MX, y: 0, w: w1, h: mediaBottom });
+        out.blocks.push({ k: 'cad', x: MX + w1 + 12, y: 0, w: w1, h: mediaBottom });
+      }
+    }
+    var st = fitStory(m.story || '', out.story.w - 58, out.story.h - 96);
+    out.storySize = st.size; out.storyLH = st.lh; out.storyLines = st.lines;
+
+    /* 01 카드 — 제원을 두 칸으로 나눠 전부 앉힌다 */
+    var specs = m.specs || [];
+    var half = Math.ceil(specs.length / 2);
+    out.specCols = [specs.slice(0, half), specs.slice(half)];
+    var rows = Math.max(out.specCols[0].length, out.specCols[1].length, 1);
+    var sfs = 20, rowH = Math.round((cardsH - 72) / rows);
+    if (rowH > 34) rowH = 34;
+    if (rowH < sfs + 8) sfs = Math.max(13, rowH - 8);
+    out.specSize = sfs; out.rowH = rowH;
+    out.pointSize = 23; out.ptH = 38;
+
+    var gapC = 16, c1w = 740, c2w = Math.round((W - PAD * 2 - c1w - gapC * 2) / 2), cy = cardsY;
+    out.cards.push({ k: 'c1', num: '01', t: '물건 개요', x: PAD, y: cy, w: c1w, h: cardsH });
+    out.cards.push({ k: 'c2', num: '02', t: '핵심 포인트', x: PAD + c1w + gapC, y: cy, w: c2w, h: cardsH });
+    out.cards.push({ k: 'c3', num: '03', t: '실투자 잔가', x: PAD + c1w + gapC + c2w + gapC, y: cy, w: c2w, h: cardsH });
+    return out;
   }
 
   /* 세로 9:16 — 위에서부터 큰 그림 · 썸네일 줄(지적도 포함) · 01·02·03 */
@@ -603,6 +652,7 @@
       head: { x: 0, y: 0, w: W, h: headH },
       foot: { x: 0, y: bottom, w: W, h: footH },
       photo: MP.photo,
+      inset: MP.inset || null,
       thumbs: MP.thumbs || { x: PAD, y: 0, w: cw, h: 0, gap: 10, cells: [] },
       blocks: MP.blocks,
       map: MP.blocks.length ? MP.blocks[0] : null,
@@ -656,6 +706,23 @@
   }
 
   /* ============================ 캔버스 ============================ */
+  /* 제원 값 — 한 줄에 안 들어가면 두 줄로 접고, 그래도 넘치면 글씨를 줄인다(잘라내지 않는다) */
+  function fitSpec(maxW, rowH, val) {
+    for (var fs = 18; fs >= 12; fs--) {
+      var lh = Math.round(fs * 1.32);
+      var lines = wrap(val, f(fs, 700), maxW, 2);
+      if (lines.length * lh <= rowH + 2) return { fs: fs, lh: lh, lines: lines };
+    }
+    return { fs: 12, lh: 16, lines: wrap(val, f(12, 700), maxW, 2) };
+  }
+
+  /* 한 줄에 맞춰 글씨를 줄여 그린다 — 주소·제목이 잘리지 않게 */
+  function fitLine(t, maxW, size, minSize, weight) {
+    var s2 = size;
+    while (s2 > minSize && measure(t, f(s2, weight || 900)) > maxW) s2 -= 1;
+    return s2;
+  }
+
   function draw(ctx, m, orient, imgs, opts) {
     opts = opts || {};
     var P = plan(m, orient, opts);
@@ -668,28 +735,39 @@
     x.fillStyle = C.navy; x.fillRect(0, 0, P.W, P.H);
 
     /* ---------- 머리 ---------- */
-    var headTitleSize = land ? 46 : 52;
-    var tw = P.head.w - P.pad * 2 - (land ? 520 : 0);
-    var tFont = f(headTitleSize, 900);
-    var title = clip(m.title, tFont, m.titleAccent ? tw * 0.72 : tw);
-    var ty = land ? 66 : 100;
-    x.fillStyle = C.white; x.font = tFont;
-    x.fillText(title, P.pad, ty);
-    if (m.titleAccent) {
-      var tW = measure(title, tFont);
-      x.fillStyle = C.org;
-      x.fillText(clip(' ' + m.titleAccent, tFont, tw - tW), P.pad + tW, ty);
-    }
     if (land) {
-      x.textAlign = 'right';
-      x.fillStyle = '#ffcf9e'; x.font = f(23, 800);
-      x.fillText(clip(m.point, f(22, 800), 500), P.head.w - P.pad, 52);
-      x.fillStyle = '#9fb2ca'; x.font = f(18, 600);
-      x.fillText(clip(m.addr, f(17, 600), 500), P.head.w - P.pad, 82);
-      x.textAlign = 'left';
-      x.fillStyle = 'rgba(255,255,255,.16)'; x.fillRect(P.head.w - P.pad - 508, 26, 1.5, 56);
-      x.fillStyle = C.org; x.fillRect(P.pad, P.head.h - 5, P.W - P.pad * 2, 5);
+      /* 제목 — 두 줄까지, 줄여서라도 끝까지 (주소·핵심조건은 머리 아래쪽에 고정) */
+      var full = m.title + (m.titleAccent ? ' ' + m.titleAccent : '');
+      var titleTop = 26, maxTitleH = P.head.h - 26 - 92;
+      var tsz = 56, tH2 = Math.round(tsz * 1.2), tl = wrap(full, f(tsz, 900), P.story.w * 0.94, 2);
+      while (tsz > 30 && (tl.length > 2 || tl.length * tH2 > maxTitleH)) {
+        tsz -= 2; tH2 = Math.round(tsz * 1.2); tl = wrap(full, f(tsz, 900), P.story.w * 0.94, 2);
+      }
+      x.fillStyle = C.white; x.font = f(tsz, 900);
+      tl.forEach(function (ln, i) { x.fillText(ln, P.pad, titleTop + tsz * 0.86 + i * tH2); });
+      /* 주소 — 풀주소를 줄여서라도 한 줄에 다 넣는다 */
+      var asz = fitLine('📍 ' + m.addr, P.story.w, 26, 14, 600);
+      x.fillStyle = '#b9c8dc'; x.font = f(asz, 600);
+      x.fillText('📍 ' + m.addr, P.pad, P.head.h - 62);
+      /* 핵심 조건 한 줄 */
+      var psz = fitLine(m.point, P.story.w, 23, 14, 800);
+      x.fillStyle = C.gold; x.font = f(psz, 800);
+      x.fillText(m.point, P.pad, P.head.h - 26);
+      x.fillStyle = 'rgba(226,186,122,.45)';
+      x.fillRect(P.pad, P.head.h - 8, P.story.w, 1.5);
     } else {
+      var headTitleSize = 52;
+      var tw = P.head.w - P.pad * 2;
+      var tFont = f(headTitleSize, 900);
+      var titleP = clip(m.title, tFont, m.titleAccent ? tw * 0.72 : tw);
+      var ty = 100;
+      x.fillStyle = C.white; x.font = tFont;
+      x.fillText(titleP, P.pad, ty);
+      if (m.titleAccent) {
+        var tWp = measure(titleP, tFont);
+        x.fillStyle = C.org;
+        x.fillText(clip(' ' + m.titleAccent, tFont, tw - tWp), P.pad + tWp, ty);
+      }
       x.fillStyle = '#b9c8dc'; x.font = f(24, 600);
       x.fillText(clip('📍 ' + m.addr, f(24, 600), P.W - P.pad * 2), P.pad, ty + 54);
       var pw = Math.min(P.W - P.pad * 2, measure(m.point, f(24, 800)) + 44);
@@ -699,27 +777,61 @@
       x.fillStyle = C.org; x.fillRect(0, P.head.h - 5, P.W, 5);
     }
 
-    /* ---------- 대표 사진 (사진이 있을 때만) ---------- */
+    /* ---------- 감동의 글 (가로형은 왼쪽 기둥) ---------- */
+    if (land && P.story) {
+      var S0 = P.story;
+      x.fillStyle = 'rgba(255,255,255,.03)';
+      rr(x, S0.x, S0.y, S0.w, S0.h, 16); x.fill();
+      x.strokeStyle = 'rgba(226,186,122,.30)'; x.lineWidth = 2;
+      rr(x, S0.x, S0.y, S0.w, S0.h, 16); x.stroke();
+      x.fillStyle = 'rgba(226,186,122,.9)'; x.font = f(52, 900);
+      x.fillText('“', S0.x + 22, S0.y + 62);
+      x.fillStyle = C.gold; x.font = f(18, 900);
+      try { x.letterSpacing = '2px'; } catch (e) { }
+      x.fillText('감동의 글', S0.x + 74, S0.y + 42);
+      try { x.letterSpacing = '0px'; } catch (e) { }
+      x.fillStyle = '#dfe7f3'; x.font = f(P.storySize, 500);
+      var sTop = S0.y + 92 + Math.max(0, (S0.h - 92 - P.storyLines.length * P.storyLH) / 2 - 10);
+      P.storyLines.forEach(function (ln, i) {
+        x.fillText(ln, S0.x + 28, sTop + i * P.storyLH);
+      });
+    }
+
+    /* ---------- 대표 사진 ---------- */
     if (P.photo) {
       var ph = P.photo;
-      x.fillStyle = C.navy2; rr(x, ph.x, ph.y, ph.w, ph.h, 10); x.fill();
-      var drew = cover(x, imgs.main, ph.x, ph.y, ph.w, ph.h, 10);
+      x.save();
+      if (land) { x.beginPath(); x.rect(ph.x, ph.y, ph.w, ph.h); x.clip(); }
+      else { rr(x, ph.x, ph.y, ph.w, ph.h, 10); x.clip(); }
+      x.fillStyle = C.navy2; x.fillRect(ph.x, ph.y, ph.w, ph.h);
+      var drew = cover(x, imgs.main, ph.x, ph.y, ph.w, ph.h, 0);
       if (!drew) {
-        x.fillStyle = 'rgba(255,255,255,.06)'; rr(x, ph.x, ph.y, ph.w, ph.h, 10); x.fill();
+        x.fillStyle = 'rgba(255,255,255,.06)'; x.fillRect(ph.x, ph.y, ph.w, ph.h);
         x.fillStyle = '#7d90aa'; x.font = f(land ? 26 : 30, 800); x.textAlign = 'center';
         x.fillText('현장 사진 준비 중', ph.x + ph.w / 2, ph.y + ph.h / 2);
         x.textAlign = 'left';
       }
       if (m.polygon && m.polygon.photo === 0) polygon(x, m.polygon.points, ph.x, ph.y, ph.w, ph.h);
+      if (land) {
+        /* 왼쪽·아래로 딥네이비 페이드 — 글 기둥과 경계선 없이 이어진다 */
+        var lg = x.createLinearGradient(ph.x, 0, ph.x + ph.w * 0.34, 0);
+        lg.addColorStop(0, 'rgba(11,21,38,1)'); lg.addColorStop(.35, 'rgba(11,21,38,.55)');
+        lg.addColorStop(.7, 'rgba(11,21,38,.14)'); lg.addColorStop(1, 'rgba(11,21,38,0)');
+        x.fillStyle = lg; x.fillRect(ph.x, ph.y, ph.w * 0.34, ph.h);
+        var bg0 = x.createLinearGradient(0, ph.y + ph.h * 0.72, 0, ph.y + ph.h);
+        bg0.addColorStop(0, 'rgba(11,21,38,0)'); bg0.addColorStop(1, 'rgba(11,21,38,.92)');
+        x.fillStyle = bg0; x.fillRect(ph.x, ph.y + ph.h * 0.72, ph.w, ph.h * 0.28);
+      }
+      x.restore();
     }
 
-    /* ---------- 큰 위치 칸 (사진이 없을 때는 위성·지적도가 이 자리를 쓴다) ---------- */
+    /* ---------- 큰 위치 칸 (사진 0장) ---------- */
     function locLabel(b) { return b.k === 'cad' ? '지적도' : '위성사진'; }
     function locImg(b) { return b.k === 'cad' ? imgs.cad : imgs.map; }
     function drawLoc(b) {
       x.save();
-      x.fillStyle = '#fff'; rr(x, b.x, b.y, b.w, b.h, 10); x.fill();
-      rr(x, b.x, b.y, b.w, b.h, 10); x.clip();
+      x.fillStyle = '#fff'; rr(x, b.x, b.y, b.w, b.h, land ? 0 : 10); x.fill();
+      rr(x, b.x, b.y, b.w, b.h, land ? 0 : 10); x.clip();
       x.fillStyle = '#eef3f9'; x.fillRect(b.x, b.y, b.w, b.h);
       var im = locImg(b);
       if (im) cover(x, im, b.x, b.y, b.w, b.h, 0);
@@ -737,7 +849,6 @@
       }
       if (m.polygon && m.polygon.photo === -1 && b.k === 'cad') polygon(x, m.polygon.points, b.x, b.y, b.w, b.h);
       x.restore();
-      /* 라벨 — 위성이냐 지적도냐를 분명히. 왼쪽 아래에 두면 브이월드 워터마크도 가려진다 */
       var lbl = locLabel(b), lbW = measure(lbl, f(18, 800)) + 26;
       x.fillStyle = b.k === 'cad' ? 'rgba(11,21,38,.84)' : 'rgba(11,21,38,.78)';
       rr(x, b.x + 12, b.y + b.h - 46, lbW, 34, 8); x.fill();
@@ -746,6 +857,20 @@
     }
     (P.blocks || []).forEach(drawLoc);
 
+    /* ---------- 인셋(2장) — 큰 사진 모서리 안 작은 사진 ---------- */
+    if (P.inset) {
+      var is = P.inset;
+      x.save();
+      x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 26; x.shadowOffsetY = 8;
+      x.fillStyle = '#fff'; rr(x, is.x - 6, is.y - 6, is.w + 12, is.h + 12, 14); x.fill();
+      x.restore();
+      x.save();
+      rr(x, is.x, is.y, is.w, is.h, 10); x.clip();
+      x.fillStyle = C.navy2; x.fillRect(is.x, is.y, is.w, is.h);
+      if (imgs.subs && imgs.subs[0]) cover(x, imgs.subs[0].img, is.x, is.y, is.w, is.h, 0);
+      x.restore();
+    }
+
     /* ---------- 썸네일 줄(보조 사진 + 지적도) ---------- */
     var subs = imgs.subs || [];
     var T = P.thumbs, cellsT = (T && T.cells) || [], nCell = cellsT.length;
@@ -753,8 +878,8 @@
     for (var k = 0; k < nCell; k++) {
       var cx = T.x + k * (cellW + T.gap), cy = T.y, cell = cellsT[k];
       x.save();
-      x.fillStyle = '#fff'; rr(x, cx, cy, cellW, T.h, 8); x.fill();
-      rr(x, cx, cy, cellW, T.h, 8); x.clip();
+      x.fillStyle = '#fff'; rr(x, cx, cy, cellW, T.h, land ? 0 : 8); x.fill();
+      rr(x, cx, cy, cellW, T.h, land ? 0 : 8); x.clip();
       if (cell.k === 'photo') {
         var sub = null;
         for (var s2 = 0; s2 < subs.length; s2++) if (subs[s2].idx === cell.idx) sub = subs[s2];
@@ -770,7 +895,7 @@
       }
       x.restore();
       if (cell.k !== 'photo') {
-        var cl = cell.k === 'cad' ? '지적도' : '위성사진';
+        var cl = cell.k === 'cad' ? '지적도 · 참고용' : '위성 · 참고용';
         x.fillStyle = 'rgba(11,21,38,.82)'; rr(x, cx + 8, cy + T.h - 34, measure(cl, f(16, 800)) + 20, 26, 6); x.fill();
         x.fillStyle = '#ffd9b3'; x.font = f(16, 900); x.fillText(cl, cx + 18, cy + T.h - 15);
       }
@@ -800,66 +925,121 @@
 
     var pfs = P.pointSize || (land ? 24 : 25);
     if (cd.k === 'c1') {
-      var lx = cd.x + pad + 8, labW = 0;
-      var sfs = P.specSize || (land ? 20 : 21);
-      m.specs.forEach(function (s) { labW = Math.max(labW, measure(s[0], f(sfs, 800))); });
-      var vx = cd.x + pad + 8 + Math.min(land ? 116 : 122, labW + 16);
-      var top0 = cd.y + 58 + Math.max(0, (cd.h - 58 - m.specs.length * P.rowH - 8) / 2);
-      m.specs.forEach(function (sp, i) {
-        var ry = top0 + i * P.rowH;
-        if (ry + P.rowH > cd.y + cd.h - 4) return;
-        if (i) { x.strokeStyle = '#eef2f7'; x.lineWidth = 1; x.beginPath(); x.moveTo(cd.x + pad, ry); x.lineTo(cd.x + cd.w - pad, ry); x.stroke(); }
-        x.fillStyle = C.ink3; x.font = f(sfs, 800);
-        x.fillText(sp[0], lx, ry + P.rowH - 11);
-        x.fillStyle = C.ink; x.font = f(sfs + 2, 700);
-        x.fillText(clip(sp[1], f(sfs + 2, 700), cd.x + cd.w - pad - vx), vx, ry + P.rowH - 10);
-      });
-    } else if (cd.k === 'c2') {
-      /* 302수리C — 포인트와 감동의 글을 한 덩어리로 보고 카드 안에서 세로 가운데에 둔다(가운데 빈 구멍 방지) */
-      var exH = m.extras.length ? 32 : 0;
-      var sh0 = P.storyLines.length * P.storyLH + 20;
-      var groupH = m.points.length * P.ptH + exH + 14 + sh0;
-      var iy = cd.y + 58 + Math.max(0, (cd.h - 58 - groupH - 8) / 2);
-      m.points.forEach(function (p) {
-        x.fillStyle = C.org; x.beginPath(); x.arc(cd.x + pad + 12, iy + 12, 12, 0, Math.PI * 2); x.fill();
-        x.strokeStyle = '#fff'; x.lineWidth = 2.6; x.lineCap = 'round';
-        x.beginPath(); x.moveTo(cd.x + pad + 6, iy + 12); x.lineTo(cd.x + pad + 10.5, iy + 17); x.lineTo(cd.x + pad + 18.5, iy + 7); x.stroke();
-        x.fillStyle = C.ink; x.font = f(pfs, 700);
-        x.fillText(clip(p, f(pfs, 700), cd.w - pad * 2 - 46), cd.x + pad + 36, iy + Math.min(20, pfs));
-        iy += P.ptH;
-      });
-      if (m.extras.length) {
-        x.fillStyle = '#eef2f8'; rr(x, cd.x + pad, iy + 2, cd.w - pad * 2, 26, 6); x.fill();
-        x.fillStyle = C.ink2; x.font = f(land ? 17 : 18, 800);
-        var ex0 = m.extras.map(function (e) { return e.t + ' ' + (e.lines[0] || ''); }).join('  ·  ');
-        x.fillText(clip(ex0, f(land ? 17 : 18, 800), cd.w - pad * 2 - 16), cd.x + pad + 8, iy + 20);
-        iy += 32;
+      if (land) {
+        /* 01 — 제원을 두 칸으로. 값은 칸 폭에 맞춰 글씨만 줄여 **끝까지** 앉힌다 */
+        var cols = P.specCols || [m.specs];
+        var gapC = 20, colW = (cd.w - pad * 2 - gapC) / 2;
+        var rows = Math.max(cols[0].length, cols[1].length, 1);
+        var rowH = Math.min(34, Math.round((cd.h - 64) / rows));
+        cols.forEach(function (list, ci) {
+          var lx = cd.x + pad + (ci ? colW + gapC : 0);
+          var labW = 0;
+          list.forEach(function (sp) { labW = Math.max(labW, measure(sp[0], f(17, 800))); });
+          labW = Math.min(labW, 84);
+          list.forEach(function (sp, i) {
+            var ry = cd.y + 62 + i * rowH;
+            if (ry + rowH > cd.y + cd.h - 4) return;
+            if (i) { x.strokeStyle = '#eef2f7'; x.lineWidth = 1; x.beginPath(); x.moveTo(lx, ry); x.lineTo(lx + colW, ry); x.stroke(); }
+            x.fillStyle = C.ink3; x.font = f(17, 800);
+            var vw = colW - labW - 8;
+            var box = fitSpec(vw, rowH, sp[1]);
+            x.fillText(sp[0], lx, ry + rowH / 2 - (box.lines.length - 1) * box.lh / 2 + box.fs * 0.35);
+            x.fillStyle = C.ink; x.font = f(box.fs, 700);
+            box.lines.forEach(function (ln, li) {
+              x.fillText(ln, lx + labW + 8, ry + rowH / 2 - (box.lines.length - 1) * box.lh / 2 + box.fs * 0.35 + li * box.lh);
+            });
+          });
+        });
+      } else {
+        var lx = cd.x + pad + 8, labW = 0;
+        var sfs = P.specSize || (land ? 20 : 21);
+        m.specs.forEach(function (s) { labW = Math.max(labW, measure(s[0], f(sfs, 800))); });
+        var vx = cd.x + pad + 8 + Math.min(land ? 116 : 122, labW + 16);
+        var top0 = cd.y + 58 + Math.max(0, (cd.h - 58 - m.specs.length * P.rowH - 8) / 2);
+        m.specs.forEach(function (sp, i) {
+          var ry = top0 + i * P.rowH;
+          if (ry + P.rowH > cd.y + cd.h - 4) return;
+          if (i) { x.strokeStyle = '#eef2f7'; x.lineWidth = 1; x.beginPath(); x.moveTo(cd.x + pad, ry); x.lineTo(cd.x + cd.w - pad, ry); x.stroke(); }
+          x.fillStyle = C.ink3; x.font = f(sfs, 800);
+          x.fillText(sp[0], lx, ry + P.rowH - 11);
+          x.fillStyle = C.ink; x.font = f(sfs + 2, 700);
+          x.fillText(clip(sp[1], f(sfs + 2, 700), cd.x + cd.w - pad - vx), vx, ry + P.rowH - 10);
+        });
       }
-      var sy = iy + 10;
-      var sLines = P.storyLines;
-      var sh = sLines.length * P.storyLH + 20;
-      x.fillStyle = '#f2f6fc'; rr(x, cd.x + pad, sy, cd.w - pad * 2, sh, 8); x.fill();
-      x.fillStyle = C.org; x.fillRect(cd.x + pad, sy + 5, 3, sh - 10);
-      x.fillStyle = C.ink2; x.font = f(P.storySize, 500);
-      sLines.forEach(function (ln, i) {
-        x.fillText(ln, cd.x + pad + 16, sy + 24 + i * P.storyLH);
-      });
+    } else if (cd.k === 'c2') {
+      if (land) {
+        /* 02 — 핵심 포인트 (감동의 글은 왼쪽 기둥에 있다). 긴 문장은 두 줄로 접는다 */
+        var pw2 = cd.w - pad * 2 - 48;
+        var plist = m.points.map(function (p) {
+          var fs2 = 22, ln2 = wrap(p, f(fs2, 700), pw2, 2);
+          while (fs2 > 15 && (ln2.length > 2 || ln2.length * fs2 * 1.35 > 62)) { fs2 -= 1; ln2 = wrap(p, f(fs2, 700), pw2, 2); }
+          return { fs: fs2, lines: ln2, h: Math.max(34, ln2.length * Math.round(fs2 * 1.32) + 8) };
+        });
+        var exH0 = m.extras.length ? 40 : 0;
+        var groupH = plist.reduce(function (a, b) { return a + b.h; }, 0) + exH0 + 8;
+        var iy = cd.y + 62 + Math.max(0, (cd.h - 62 - groupH - 8) / 2);
+        plist.forEach(function (pp) {
+          x.fillStyle = C.org; x.beginPath(); x.arc(cd.x + pad + 12, iy + 12, 12, 0, Math.PI * 2); x.fill();
+          x.strokeStyle = '#fff'; x.lineWidth = 2.6; x.lineCap = 'round';
+          x.beginPath(); x.moveTo(cd.x + pad + 6, iy + 12); x.lineTo(cd.x + pad + 10.5, iy + 17); x.lineTo(cd.x + pad + 18.5, iy + 7); x.stroke();
+          x.fillStyle = C.ink; x.font = f(pp.fs, 700);
+          pp.lines.forEach(function (ln3, li) { x.fillText(ln3, cd.x + pad + 36, iy + pp.fs + li * Math.round(pp.fs * 1.32)); });
+          iy += pp.h;
+        });
+        if (m.extras.length) {
+          x.fillStyle = '#eef2f8'; rr(x, cd.x + pad, iy + 2, cd.w - pad * 2, 30, 6); x.fill();
+          x.fillStyle = C.ink2; x.font = f(17, 800);
+          var ex0 = m.extras.map(function (e) { return e.t + ' ' + (e.lines[0] || ''); }).join('  ·  ');
+          x.fillText(clip(ex0, f(17, 800), cd.w - pad * 2 - 16), cd.x + pad + 8, iy + 22);
+        }
+      } else {
+        var exH = m.extras.length ? 32 : 0;
+        var sh0 = P.storyLines.length * P.storyLH + 20;
+        var groupH2 = m.points.length * P.ptH + exH + 14 + sh0;
+        var iy2 = cd.y + 58 + Math.max(0, (cd.h - 58 - groupH2 - 8) / 2);
+        m.points.forEach(function (p) {
+          x.fillStyle = C.org; x.beginPath(); x.arc(cd.x + pad + 12, iy2 + 12, 12, 0, Math.PI * 2); x.fill();
+          x.strokeStyle = '#fff'; x.lineWidth = 2.6; x.lineCap = 'round';
+          x.beginPath(); x.moveTo(cd.x + pad + 6, iy2 + 12); x.lineTo(cd.x + pad + 10.5, iy2 + 17); x.lineTo(cd.x + pad + 18.5, iy2 + 7); x.stroke();
+          x.fillStyle = C.ink; x.font = f(pfs, 700);
+          x.fillText(clip(p, f(pfs, 700), cd.w - pad * 2 - 46), cd.x + pad + 36, iy2 + Math.min(20, pfs));
+          iy2 += P.ptH;
+        });
+        if (m.extras.length) {
+          x.fillStyle = '#eef2f8'; rr(x, cd.x + pad, iy2 + 2, cd.w - pad * 2, 26, 6); x.fill();
+          x.fillStyle = C.ink2; x.font = f(17, 800);
+          var ex1 = m.extras.map(function (e) { return e.t + ' ' + (e.lines[0] || ''); }).join('  ·  ');
+          x.fillText(clip(ex1, f(17, 800), cd.w - pad * 2 - 16), cd.x + pad + 8, iy2 + 20);
+          iy2 += 32;
+        }
+        var sy = iy2 + 10;
+        var sLines = P.storyLines;
+        var sh = sLines.length * P.storyLH + 20;
+        x.fillStyle = '#f2f6fc'; rr(x, cd.x + pad, sy, cd.w - pad * 2, sh, 8); x.fill();
+        x.fillStyle = C.org; x.fillRect(cd.x + pad, sy + 5, 3, sh - 10);
+        x.fillStyle = C.ink2; x.font = f(P.storySize, 500);
+        sLines.forEach(function (ln, i) {
+          x.fillText(ln, cd.x + pad + 16, sy + 24 + i * P.storyLH);
+        });
+      }
     } else if (cd.k === 'c3') {
-      x.fillStyle = C.ink3; x.font = f(land ? 24 : 26, 800);
-      x.fillText(m.money.label, cd.x + pad + 4, cd.y + 88);
-      x.fillStyle = C.ink3; x.font = f(land ? 18 : 19, 700);
-      x.fillText(clip(m.money.note, f(land ? 18 : 19, 700), cd.w - pad * 2 - 40), cd.x + pad + 12 + measure(m.money.label, f(land ? 24 : 26, 800)) + 8, cd.y + 87);
-      var bigS = land ? 84 : 92;
+      var labY = cd.y + (land ? 78 : 88);
+      x.fillStyle = C.ink3; x.font = f(land ? 24 : 24, 800);
+      x.fillText(m.money.label, cd.x + pad + 4, labY);
+      x.fillStyle = C.ink3; x.font = f(land ? 17 : 18, 700);
+      x.fillText(clip(m.money.note, f(land ? 17 : 18, 700), cd.w - pad * 2 - 40), cd.x + pad + 12 + measure(m.money.label, f(24, 800)) + 8, labY - 2);
+      var bigS = land ? 86 : 92;
       var big = m.money.value || '—';
       var maxW = cd.w - pad * 2 - 8;
       while (measure(big, f(bigS, 900)) > maxW && bigS > 40) bigS -= 4;
       x.fillStyle = C.org; x.font = f(bigS, 900);
-      x.fillText(big, cd.x + pad + 4, cd.y + 92 + bigS * 0.80);
+      var bigY = cd.y + (land ? 176 : 92 + bigS * 0.80);
+      x.fillText(big, cd.x + pad + 4, bigY);
       if (m.money.sub) {
         x.fillStyle = C.ink3; x.font = f(land ? 17 : 18, 700);
-        x.fillText(clip(m.money.sub, f(land ? 17 : 18, 700), cd.w - pad * 2), cd.x + pad + 6, cd.y + 92 + bigS * 1.10 + 16);
+        x.fillText(clip(m.money.sub, f(land ? 17 : 18, 700), cd.w - pad * 2), cd.x + pad + 6, bigY + (land ? 30 : 26));
       }
-      var by = cd.y + 92 + Math.round(bigS * 1.10) + 34;
+      var by = land ? (cd.y + cd.h - 52) : (cd.y + 92 + Math.round(bigS * 1.10) + 34);
       if (by + (land ? 36 : 40) > cd.y + cd.h - 8) by = cd.y + cd.h - (land ? 46 : 52);
       x.fillStyle = C.org; rr(x, cd.x + pad, by, land ? 92 : 100, land ? 36 : 40, 5); x.fill();
       x.fillStyle = '#fff'; x.font = f(land ? 17 : 18, 900); x.textAlign = 'center';
@@ -933,38 +1113,62 @@
     var P = plan(m, orient), land = orient !== 'port';
     var h = '';
     h += '<div class="pb-page" style="width:' + P.W + 'px;height:' + P.H + 'px;background:' + C.navy + '">';
-    var headTitleSize = land ? 46 : 52;
-    h += '<div style="' + abs(P.pad, land ? 24 : 40, P.W - P.pad * 2, P.head.h - 30) + '">';
-    h += '<div style="font-size:' + headTitleSize + 'px;line-height:' + Math.round(headTitleSize * 1.12) + 'px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden">'
-      + '<span class="edt"' + ed('title') + '>' + esc(m.title) + '</span>'
-      + (m.titleAccent ? '<span class="edt" style="color:' + C.org + '"' + ed('titleAccent') + '> ' + esc(m.titleAccent) + '</span>' : '')
-      + '</div>';
+
+    /* ---------- 머리 ---------- */
     if (land) {
-      h += '<div style="position:absolute;right:0;top:0;width:490px;text-align:right;border-left:1.5px solid rgba(255,255,255,.16);padding-left:18px">'
-        + '<div class="edt" style="font-size:22px;line-height:52px;font-weight:800;color:#ffcf9e;white-space:nowrap;overflow:hidden"' + ed('point') + '>' + esc(m.point) + '</div>'
-        + '<div class="edt" style="font-size:17px;line-height:28px;font-weight:600;color:#9fb2ca;white-space:nowrap;overflow:hidden"' + ed('addr') + '>' + esc(m.addr) + '</div>'
+      var fullT = m.title + (m.titleAccent ? ' ' + m.titleAccent : '');
+      var titleTop = 26, maxTitleH = P.head.h - 26 - 92;
+      var tsz = 56, tH = Math.round(tsz * 1.2), tl = wrap(fullT, f(tsz, 900), P.story.w * 0.94, 2);
+      while (tsz > 30 && (tl.length > 2 || tl.length * tH > maxTitleH)) {
+        tsz -= 2; tH = Math.round(tsz * 1.2); tl = wrap(fullT, f(tsz, 900), P.story.w * 0.94, 2);
+      }
+      h += '<div style="' + abs(P.pad, titleTop, P.story.w, tl.length * tH + 8) + 'font-size:' + tsz + 'px;line-height:' + tH + 'px;font-weight:900;color:#fff;overflow:hidden">'
+        + '<span class="edt"' + ed('title') + '>' + tl.map(esc).join('<br>') + '</span>'
         + '</div>';
+      var asz = fitLine('📍 ' + m.addr, P.story.w, 26, 14, 600);
+      h += '<div class="edt" style="' + abs(P.pad, P.head.h - 62 - 22, P.story.w, 30) + 'font-size:' + asz + 'px;line-height:30px;font-weight:600;color:#b9c8dc;white-space:nowrap;overflow:hidden"' + ed('addr') + '>📍 ' + esc(m.addr) + '</div>';
+      var psz = fitLine(m.point, P.story.w, 23, 14, 800);
+      h += '<div class="edt" style="' + abs(P.pad, P.head.h - 26 - 20, P.story.w, 26) + 'font-size:' + psz + 'px;line-height:26px;font-weight:800;color:' + C.gold + ';white-space:nowrap;overflow:hidden"' + ed('point') + '>' + esc(m.point) + '</div>';
+      h += '<div style="' + abs(P.pad, P.head.h - 8, P.story.w, 2) + 'background:rgba(226,186,122,.45)"></div>';
+      /* 감동의 글 */
+      var S0 = P.story;
+      h += '<div style="' + abs(S0.x, S0.y, S0.w, S0.h) + 'border-radius:16px;border:1px solid rgba(226,186,122,.30);background:rgba(255,255,255,.03)"></div>';
+      h += '<div style="' + abs(S0.x + 22, S0.y + 16, 60, 60) + 'font-size:52px;line-height:60px;font-weight:900;color:rgba(226,186,122,.9)">“</div>';
+      h += '<div style="' + abs(S0.x + 74, S0.y + 26, 240, 24) + 'font-size:18px;font-weight:900;letter-spacing:2px;color:' + C.gold + '">감동의 글</div>';
+      var sTopD = S0.y + 92 + Math.max(0, (S0.h - 92 - P.storyLines.length * P.storyLH) / 2 - 10);
+      P.storyLines.forEach(function (ln, i) {
+        h += '<div style="' + abs(S0.x + 28, sTopD - P.storySize * 0.82 + i * P.storyLH, S0.w - 56, P.storyLH) + 'font-size:' + P.storySize + 'px;line-height:' + P.storyLH + 'px;font-weight:500;color:#dfe7f3;white-space:nowrap">' + esc(ln) + '</div>';
+      });
     } else {
+      var headTitleSize = 52;
+      h += '<div style="' + abs(P.pad, 40, P.W - P.pad * 2, P.head.h - 46) + '">';
+      h += '<div style="font-size:' + headTitleSize + 'px;line-height:' + Math.round(headTitleSize * 1.12) + 'px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden">'
+        + '<span class="edt"' + ed('title') + '>' + esc(m.title) + '</span>'
+        + (m.titleAccent ? '<span class="edt" style="color:' + C.org + '"' + ed('titleAccent') + '> ' + esc(m.titleAccent) + '</span>' : '')
+        + '</div>';
       h += '<div class="edt" style="margin-top:10px;font-size:24px;line-height:34px;font-weight:600;color:#b9c8dc;white-space:nowrap;overflow:hidden"' + ed('addr') + '>📍 ' + esc(m.addr) + '</div>'
         + '<div class="edt" style="display:inline-block;margin-top:8px;padding:6px 20px;border-radius:24px;background:rgba(255,122,0,.18);color:#ffcf9e;font-size:24px;line-height:36px;font-weight:800;max-width:100%;overflow:hidden;white-space:nowrap"' + ed('point') + '>' + esc(m.point) + '</div>';
+      h += '</div>';
+      h += '<div style="' + abs(0, P.head.h - 5, P.W, 5) + 'background:' + C.org + '"></div>';
     }
-    h += '</div>';
-    h += '<div style="' + abs(land ? P.pad : 0, P.head.h - 5, land ? P.W - P.pad * 2 : P.W, 5) + 'background:' + C.org + '"></div>';
 
-    /* 사진 (사진이 있을 때만 — 없으면 빈 네이비 박스를 두지 않는다) */
+    /* ---------- 대표 사진 ---------- */
     if (P.photo) {
-      h += '<div class="pb-slot" data-slot="photo:0" style="' + abs(P.photo.x, P.photo.y, P.photo.w, P.photo.h) + 'border-radius:10px;overflow:hidden;background:' + C.navy2 + '">';
+      var ph = P.photo;
+      h += '<div class="pb-slot" data-slot="photo:0" style="' + abs(ph.x, ph.y, ph.w, ph.h) + (land ? '' : 'border-radius:10px;') + 'overflow:hidden;background:' + C.navy2 + '">';
       if (m.photos[0]) h += '<img src="' + esc(m.photos[0]) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block">';
       else h += '<div style="display:grid;place-items:center;height:100%;color:#7d90aa;font-size:26px;font-weight:800">현장 사진 준비 중</div>';
       if (m.polygon && m.polygon.photo === 0) h += polySvg(m.polygon.points);
+      if (land) h += '<div style="position:absolute;left:0;top:0;width:' + Math.round(ph.w * 0.34) + 'px;height:100%;background:linear-gradient(90deg,rgba(11,21,38,1) 0%,rgba(11,21,38,.55) 35%,rgba(11,21,38,.14) 70%,rgba(11,21,38,0) 100%)"></div>'
+        + '<div style="position:absolute;left:0;bottom:0;width:100%;height:' + Math.round(ph.h * 0.28) + 'px;background:linear-gradient(0deg,rgba(11,21,38,.92),rgba(11,21,38,0))"></div>';
       h += '</div>';
     }
 
-    /* 큰 위치 칸 — 위성사진 / 지적도 (사진 0장일 때는 이 칸이 대표) */
+    /* ---------- 큰 위치 칸 — 사진 0장일 때 ---------- */
     (P.blocks || []).forEach(function (b) {
       var lbl = b.k === 'cad' ? '지적도' : '위성사진';
       var src = b.k === 'cad' ? (m.cad || '') : (m.map || '');
-      h += '<div class="pb-slot" data-slot="' + b.k + '" style="' + abs(b.x, b.y, b.w, b.h) + 'border-radius:10px;overflow:hidden;background:#eef3f9">';
+      h += '<div class="pb-slot" data-slot="' + b.k + '" style="' + abs(b.x, b.y, b.w, b.h) + (land ? '' : 'border-radius:10px;') + 'overflow:hidden;background:#eef3f9">';
       if (src) h += '<img src="' + esc(src) + '" alt="' + lbl + '" style="width:100%;height:100%;object-fit:cover;display:block">';
       else {
         h += '<div style="position:absolute;inset:0;display:grid;place-items:center;background:#eef3f9;color:#8296ad;font-size:24px;font-weight:800;text-align:center;line-height:1.5">'
@@ -975,21 +1179,28 @@
       h += '</div>';
     });
 
-    /* 썸네일 줄 — 보조 사진 + (세로는) 지적도 */
-    var subs = [];
-    for (var s = 1; s < m.photos.length && subs.length < 3; s++) subs.push({ src: m.photos[s], idx: s });
+    /* ---------- 인셋(2장) ---------- */
+    if (P.inset) {
+      var is = P.inset;
+      h += '<div class="pb-slot" data-slot="photo:1" style="' + abs(is.x, is.y, is.w, is.h) + 'border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 14px 30px rgba(0,0,0,.55)">';
+      if (m.photos[1]) h += '<img src="' + esc(m.photos[1]) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block">';
+      if (m.polygon && m.polygon.photo === 1) h += polySvg(m.polygon.points);
+      h += '</div>';
+    }
+
+    /* ---------- 썸네일 줄 ---------- */
     var T = P.thumbs, cellsT = (T && T.cells) || [], nCell = cellsT.length;
     var cellW = nCell ? (T.w - T.gap * (nCell - 1)) / nCell : 0;
     for (var k = 0; k < nCell; k++) {
       var cell = cellsT[k];
-      h += '<div class="pb-slot" data-slot="' + (cell.k === 'photo' ? ('photo:' + cell.idx) : cell.k) + '" style="' + abs(T.x + k * (cellW + T.gap), T.y, cellW, T.h) + 'border-radius:8px;overflow:hidden;background:' + (cell.k === 'photo' ? C.navy2 : '#eef3f9') + '">';
+      h += '<div class="pb-slot" data-slot="' + (cell.k === 'photo' ? ('photo:' + cell.idx) : cell.k) + '" style="' + abs(T.x + k * (cellW + T.gap), T.y, cellW, T.h) + (land ? '' : 'border-radius:8px;') + 'overflow:hidden;background:' + (cell.k === 'photo' ? C.navy2 : '#eef3f9') + '">';
       if (cell.k === 'photo') {
         var srcP = m.photos[cell.idx] || '';
         if (srcP) h += '<img src="' + esc(srcP) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block">';
         if (m.polygon && m.polygon.photo === cell.idx) h += polySvg(m.polygon.points);
       } else {
         var srcL = cell.k === 'cad' ? (m.cad || '') : (m.map || '');
-        var lblL = cell.k === 'cad' ? '지적도' : '위성사진';
+        var lblL = cell.k === 'cad' ? '지적도 · 참고용' : '위성 · 참고용';
         if (srcL) h += '<img src="' + esc(srcL) + '" alt="' + lblL + '" style="width:100%;height:100%;object-fit:cover;display:block">';
         h += '<span style="position:absolute;left:8px;bottom:6px;font-size:16px;font-weight:900;color:#ffd9b3;background:rgba(11,21,38,.82);padding:3px 9px;border-radius:6px">' + lblL + '</span>';
       }
@@ -998,7 +1209,7 @@
 
     P.cards.forEach(function (cd) { h += domCard(m, P, cd, land); });
 
-    /* 발 */
+    /* ---------- 발 ---------- */
     var F = P.foot, b = m.broker, sealS = land ? 86 : 104;
     h += '<div style="' + abs(0, F.y, P.W, F.h) + 'background:' + C.navy + ';border-top:3px solid ' + C.org + '">';
     if (land) {
@@ -1032,50 +1243,99 @@
     h += '<div style="' + abs(ruleLeft, 36, cd.w - pad - ruleLeft, 2) + 'background:#d7dfea"></div>';
 
     if (cd.k === 'c1') {
-      var pfsD = P.pointSize || (land ? 24 : 25);
-      var sfsD = P.specSize || (land ? 20 : 21);
-      var lx = pad + 8, labW = 0;
-      m.specs.forEach(function (s) { labW = Math.max(labW, measure(s[0], f(sfsD, 800))); });
-      var vx = pad + 8 + Math.min(land ? 116 : 122, labW + 16);
-      var top0 = 58 + Math.max(0, (cd.h - 58 - m.specs.length * P.rowH - 8) / 2);
-      m.specs.forEach(function (sp, i) {
-        var ry = top0 + i * P.rowH;
-        if (ry + P.rowH > cd.h - 4) return;
-        if (i) h += '<div style="' + abs(pad, ry, cd.w - pad * 2, 1) + 'background:#eef2f7"></div>';
-        h += '<div style="' + abs(lx, ry + P.rowH - 11 - sfsD, 110, sfsD) + 'font-size:' + sfsD + 'px;line-height:' + sfsD + 'px;font-weight:800;color:' + C.ink3 + ';white-space:nowrap">' + esc(sp[0]) + '</div>';
-        h += '<div class="edt" style="' + abs(vx, ry + P.rowH - 10 - (sfsD + 2), cd.w - pad - vx, sfsD + 2) + 'font-size:' + (sfsD + 2) + 'px;line-height:' + (sfsD + 2) + 'px;font-weight:700;color:' + C.ink + ';white-space:nowrap;overflow:hidden"' + ed('spec:' + i) + '>' + esc(sp[1]) + '</div>';
-      });
-    } else if (cd.k === 'c2') {
-      var exH2 = m.extras.length ? 32 : 0;
-      var sh02 = P.storyLines.length * P.storyLH + 20;
-      var grp2 = m.points.length * P.ptH + exH2 + 14 + sh02;
-      var iy = 58 + Math.max(0, (cd.h - 58 - grp2 - 8) / 2);
-      m.points.forEach(function (p, i) {
-        h += '<div style="' + abs(pad, iy, 24, 24) + 'border-radius:50%;background:' + C.org + ';color:#fff;font-size:14px;line-height:24px;font-weight:900;text-align:center">✓</div>';
-        h += '<div class="edt" style="' + abs(pad + 36, iy - 2, cd.w - pad * 2 - 46, pfsD + 2) + 'font-size:' + pfsD + 'px;line-height:' + (pfsD + 2) + 'px;font-weight:700;color:' + C.ink + ';white-space:nowrap;overflow:hidden"' + ed('point:' + i) + '>' + esc(p) + '</div>';
-        iy += P.ptH;
-      });
-      if (m.extras.length) {
-        h += '<div style="' + abs(pad, iy + 2, cd.w - pad * 2, 26) + 'background:#eef2f8;border-radius:6px;font-size:' + (land ? 17 : 18) + 'px;line-height:26px;font-weight:800;color:' + C.ink2 + ';padding:0 8px;white-space:nowrap;overflow:hidden">' + esc(m.extras.map(function (e) { return e.t + ' ' + (e.lines[0] || ''); }).join('  ·  ')) + '</div>';
-        iy += 32;
+      if (land) {
+        var cols = P.specCols || [m.specs];
+        var gapC = 20, colW = (cd.w - pad * 2 - gapC) / 2;
+        var rowsL = Math.max(cols[0].length, cols[1].length, 1);
+        var rowHL = Math.min(34, Math.round((cd.h - 64) / rowsL));
+        cols.forEach(function (list, ci) {
+          var lx = pad + (ci ? colW + gapC : 0);
+          var labW = 0;
+          list.forEach(function (sp) { labW = Math.max(labW, measure(sp[0], f(17, 800))); });
+          labW = Math.min(labW, 84);
+          list.forEach(function (sp, i) {
+            var ry = 62 + i * rowHL;
+            if (ry + rowHL > cd.h - 4) return;
+            if (i) h += '<div style="' + abs(lx, ry, colW, 1) + 'background:#eef2f7"></div>';
+            var vwL = colW - labW - 8;
+            var bx = fitSpec(vwL, rowHL, sp[1]);
+            h += '<div style="' + abs(lx, ry + rowHL / 2 - (bx.lines.length - 1) * bx.lh / 2 - 8, labW, 20) + 'font-size:17px;line-height:20px;font-weight:800;color:' + C.ink3 + ';white-space:nowrap">' + esc(sp[0]) + '</div>';
+            bx.lines.forEach(function (lnv, li) {
+              h += '<div class="edt" style="' + abs(lx + labW + 8, ry + rowHL / 2 - (bx.lines.length - 1) * bx.lh / 2 - bx.fs * 0.72 + li * bx.lh, vwL, bx.lh) + 'font-size:' + bx.fs + 'px;line-height:' + bx.lh + 'px;font-weight:700;color:' + C.ink + ';white-space:nowrap;overflow:hidden"' + (li ? '' : ed('spec:' + (ci * 100 + i))) + '>' + esc(lnv) + '</div>';
+            });
+          });
+        });
+      } else {
+        var pfsD = P.pointSize || 25;
+        var sfsD = P.specSize || 21;
+        var lx = pad + 8, labW = 0;
+        m.specs.forEach(function (s) { labW = Math.max(labW, measure(s[0], f(sfsD, 800))); });
+        var vx = pad + 8 + Math.min(122, labW + 16);
+        var top0 = 58 + Math.max(0, (cd.h - 58 - m.specs.length * P.rowH - 8) / 2);
+        m.specs.forEach(function (sp, i) {
+          var ry = top0 + i * P.rowH;
+          if (ry + P.rowH > cd.h - 4) return;
+          if (i) h += '<div style="' + abs(pad, ry, cd.w - pad * 2, 1) + 'background:#eef2f7"></div>';
+          h += '<div style="' + abs(lx, ry + P.rowH - 11 - sfsD, 110, sfsD) + 'font-size:' + sfsD + 'px;line-height:' + sfsD + 'px;font-weight:800;color:' + C.ink3 + ';white-space:nowrap">' + esc(sp[0]) + '</div>';
+          h += '<div class="edt" style="' + abs(vx, ry + P.rowH - 10 - (sfsD + 2), cd.w - pad - vx, sfsD + 2) + 'font-size:' + (sfsD + 2) + 'px;line-height:' + (sfsD + 2) + 'px;font-weight:700;color:' + C.ink + ';white-space:nowrap;overflow:hidden"' + ed('spec:' + i) + '>' + esc(sp[1]) + '</div>';
+        });
       }
-      var sy = iy + 10;
-      var sLines = P.storyLines;
-      var sh = sLines.length * P.storyLH + 20;
-      h += '<div style="' + abs(pad, sy, cd.w - pad * 2, sh) + 'background:#f2f6fc;border-radius:8px">';
-      h += '<div style="' + abs(0, 5, 3, sh - 10) + 'background:' + C.org + '"></div>';
-      sLines.forEach(function (ln, i) {
-        h += '<div style="' + abs(16, 24 + i * P.storyLH - P.storySize, cd.w - pad * 2 - 26, P.storySize) + 'font-size:' + P.storySize + 'px;line-height:' + P.storySize + 'px;font-weight:500;color:' + C.ink2 + ';white-space:nowrap">' + esc(ln) + '</div>';
-      });
-      h += '</div>';
+    } else if (cd.k === 'c2') {
+      var pfsD2 = P.pointSize || 23;
+      if (land) {
+        var pw4 = cd.w - pad * 2 - 48;
+        var plist4 = m.points.map(function (p) {
+          var fs4 = 22, ln4 = wrap(p, f(fs4, 700), pw4, 2);
+          while (fs4 > 15 && (ln4.length > 2 || ln4.length * fs4 * 1.35 > 62)) { fs4 -= 1; ln4 = wrap(p, f(fs4, 700), pw4, 2); }
+          return { fs: fs4, lines: ln4, h: Math.max(34, ln4.length * Math.round(fs4 * 1.32) + 8) };
+        });
+        var exH4 = m.extras.length ? 40 : 0;
+        var grp4 = plist4.reduce(function (a, b) { return a + b.h; }, 0) + exH4 + 8;
+        var iy = 62 + Math.max(0, (cd.h - 62 - grp4 - 8) / 2);
+        plist4.forEach(function (pp, i) {
+          h += '<div style="' + abs(pad, iy, 24, 24) + 'border-radius:50%;background:' + C.org + ';color:#fff;font-size:14px;line-height:24px;font-weight:900;text-align:center">✓</div>';
+          pp.lines.forEach(function (ln5, li) {
+            h += '<div class="edt" style="' + abs(pad + 36, iy + (li ? Math.round(pp.fs * 1.32) : 0), pw4, pp.fs + 3) + 'font-size:' + pp.fs + 'px;line-height:' + Math.round(pp.fs * 1.32) + 'px;font-weight:700;color:' + C.ink + ';white-space:nowrap;overflow:hidden"' + (li ? '' : ed('point:' + i)) + '>' + esc(ln5) + '</div>';
+          });
+          iy += pp.h;
+        });
+        if (m.extras.length) {
+          h += '<div style="' + abs(pad, iy + 2, cd.w - pad * 2, 30) + 'background:#eef2f8;border-radius:6px;font-size:17px;line-height:30px;font-weight:800;color:' + C.ink2 + ';padding:0 8px;white-space:nowrap;overflow:hidden">' + esc(m.extras.map(function (e) { return e.t + ' ' + (e.lines[0] || ''); }).join('  ·  ')) + '</div>';
+        }
+      } else {
+        var exH2 = m.extras.length ? 32 : 0;
+        var sh02 = P.storyLines.length * P.storyLH + 20;
+        var grp2 = m.points.length * P.ptH + exH2 + 14 + sh02;
+        var iy = 58 + Math.max(0, (cd.h - 58 - grp2 - 8) / 2);
+        m.points.forEach(function (p, i) {
+          h += '<div style="' + abs(pad, iy, 24, 24) + 'border-radius:50%;background:' + C.org + ';color:#fff;font-size:14px;line-height:24px;font-weight:900;text-align:center">✓</div>';
+          h += '<div class="edt" style="' + abs(pad + 36, iy - 2, cd.w - pad * 2 - 46, pfsD2 + 2) + 'font-size:' + pfsD2 + 'px;line-height:' + (pfsD2 + 2) + 'px;font-weight:700;color:' + C.ink + ';white-space:nowrap;overflow:hidden"' + ed('point:' + i) + '>' + esc(p) + '</div>';
+          iy += P.ptH;
+        });
+        if (m.extras.length) {
+          h += '<div style="' + abs(pad, iy + 2, cd.w - pad * 2, 26) + 'background:#eef2f8;border-radius:6px;font-size:18px;line-height:26px;font-weight:800;color:' + C.ink2 + ';padding:0 8px;white-space:nowrap;overflow:hidden">' + esc(m.extras.map(function (e) { return e.t + ' ' + (e.lines[0] || ''); }).join('  ·  ')) + '</div>';
+          iy += 32;
+        }
+        var sy = iy + 10;
+        var sLines = P.storyLines;
+        var sh = sLines.length * P.storyLH + 20;
+        h += '<div style="' + abs(pad, sy, cd.w - pad * 2, sh) + 'background:#f2f6fc;border-radius:8px">';
+        h += '<div style="' + abs(0, 5, 3, sh - 10) + 'background:' + C.org + '"></div>';
+        sLines.forEach(function (ln, i) {
+          h += '<div style="' + abs(16, 24 + i * P.storyLH - P.storySize, cd.w - pad * 2 - 26, P.storySize) + 'font-size:' + P.storySize + 'px;line-height:' + P.storySize + 'px;font-weight:500;color:' + C.ink2 + ';white-space:nowrap">' + esc(ln) + '</div>';
+        });
+        h += '</div>';
+      }
     } else if (cd.k === 'c3') {
-      h += '<div style="' + abs(pad + 4, 88 - (land ? 24 : 26), 300, land ? 24 : 26) + 'font-size:' + (land ? 24 : 26) + 'px;line-height:' + (land ? 24 : 26) + 'px;font-weight:800;color:' + C.ink3 + ';white-space:nowrap">' + esc(m.money.label) + '</div>';
-      h += '<div style="' + abs(pad + 12 + measure(m.money.label, f(land ? 24 : 26, 800)) + 8, 87 - (land ? 18 : 19), 320, land ? 18 : 19) + 'font-size:' + (land ? 18 : 19) + 'px;line-height:' + (land ? 18 : 19) + 'px;font-weight:700;color:' + C.ink3 + ';white-space:nowrap">' + esc(m.money.note) + '</div>';
-      var bigS = land ? 84 : 92, maxW = cd.w - pad * 2 - 8;
+      var labY = land ? 78 : 88;
+      h += '<div style="' + abs(pad + 4, labY - 24, 300, 24) + 'font-size:24px;line-height:24px;font-weight:800;color:' + C.ink3 + ';white-space:nowrap">' + esc(m.money.label) + '</div>';
+      h += '<div style="' + abs(pad + 12 + measure(m.money.label, f(24, 800)) + 8, labY - 20, 320, 18) + 'font-size:17px;line-height:18px;font-weight:700;color:' + C.ink3 + ';white-space:nowrap">' + esc(m.money.note) + '</div>';
+      var bigS = land ? 86 : 92, maxW = cd.w - pad * 2 - 8;
       while (measure(m.money.value || '—', f(bigS, 900)) > maxW && bigS > 40) bigS -= 4;
-      h += '<div class="edt" style="' + abs(pad + 4, 92, cd.w - pad * 2 - 8, bigS) + 'font-size:' + bigS + 'px;line-height:' + bigS + 'px;font-weight:900;color:' + C.org + ';white-space:nowrap"' + ed('price') + '>' + esc(m.money.value || '—') + '</div>';
-      if (m.money.sub) h += '<div style="' + abs(pad + 6, 92 + Math.round(bigS * 1.10) + 6, cd.w - pad * 2, land ? 18 : 19) + 'font-size:' + (land ? 17 : 18) + 'px;line-height:' + (land ? 18 : 19) + 'px;font-weight:700;color:' + C.ink3 + ';white-space:nowrap">' + esc(m.money.sub) + '</div>';
-      var by = 92 + Math.round(bigS * 1.10) + 34;
+      var bigTop = land ? (176 - Math.round(bigS * 0.78)) : 92;
+      h += '<div class="edt" style="' + abs(pad + 4, bigTop, cd.w - pad * 2 - 8, bigS) + 'font-size:' + bigS + 'px;line-height:' + bigS + 'px;font-weight:900;color:' + C.org + ';white-space:nowrap"' + ed('price') + '>' + esc(m.money.value || '—') + '</div>';
+      if (m.money.sub) h += '<div style="' + abs(pad + 6, land ? (bigTop + bigS + 8) : (92 + Math.round(bigS * 1.10) + 6), cd.w - pad * 2, 18) + 'font-size:17px;line-height:18px;font-weight:700;color:' + C.ink3 + ';white-space:nowrap">' + esc(m.money.sub) + '</div>';
+      var by = land ? (cd.h - 52) : (92 + Math.round(bigS * 1.10) + 34);
       if (by + (land ? 36 : 40) > cd.h - 8) by = cd.h - (land ? 46 : 52);
       h += '<div style="' + abs(pad, by, land ? 92 : 100, land ? 36 : 40) + 'border-radius:5px;background:' + C.org + ';color:#fff;font-size:' + (land ? 17 : 18) + 'px;line-height:' + (land ? 36 : 40) + 'px;font-weight:900;text-align:center">추천 용도</div>';
       h += '<div class="edt" style="' + abs(pad + (land ? 100 : 108), by, cd.w - pad * 2 - (land ? 100 : 108), land ? 36 : 40) + 'border-radius:5px;background:rgba(255,122,0,.10);font-size:' + (land ? 19 : 20) + 'px;line-height:' + (land ? 36 : 40) + 'px;font-weight:900;color:#7a3b00;padding:0 14px;white-space:nowrap;overflow:hidden"' + ed('use') + '>' + esc(m.use) + '</div>';

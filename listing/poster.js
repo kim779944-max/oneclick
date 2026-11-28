@@ -857,6 +857,9 @@
     var code = qs('m'), itemId = qs('item'), listId = qs('id');
     var pno = qs('p'), pi = parseInt(qs('i') || '0', 10) || 0;
     if (qs('g') === '1') guest = true;
+    /* 310번 — 주소에 실린 방향(?o=land / ?o=port)을 그대로 따른다 */
+    if (qs('o') === 'port') orient = 'port';
+    else if (qs('o') === 'land') orient = 'land';
     /* 짧은 주소가 실어 온 물건 — /1?i=2 같은 주소가 여기로 넘어온다 */
     if (pno && window.KTS_SHORT && !shortP) {
       var hint0 = $('#hint'); if (hint0) hint0.textContent = '물건표를 불러오는 중입니다';
