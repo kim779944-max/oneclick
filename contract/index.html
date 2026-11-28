@@ -485,7 +485,7 @@ body.micOn #micBub{z-index:420}   /* 302 — 미리보기(300) 위에서도 듣�
  <div class="body" id="pvmBody"></div>
  <div class="ft"><button class="btn pri" id="pvmPdf">PDF 저장 · 인쇄</button><button class="btn sec" id="pvmPng">이미지(PNG) 저장</button><button class="btn pri" id="pvmStart" hidden>이 양식으로 시작</button></div>
 </div></div>
-<script src="forms.js?v=20261129b"></script>
+<script src="forms.js?v=20261129c"></script>
 <script src="forms_consult.js"></script>
 <script>
 /* ===================== 표준계약서 (표준계약서 원본 사진식) ===================== */
@@ -1796,6 +1796,7 @@ function s5amtAll(t, labels) {
     while ((m = re.exec(t))) {
       const end = m.index + m[0].length;
       if (!/[억만천원]/.test(m[1]) && /^\s*(월|일|년)(?![가-힣])/.test(t.slice(end, end + 3))) continue;   /* '잔금 12월 20일' 같은 날짜는 금액이 아니다 */
+      if (/^\d{2,4}\s*[.\-\/]\s*\d{1,2}\s*[.\-\/]\s*\d{1,2}$/.test(String(m[1]).trim())) continue;   /* 305 — '잔금 2026.12.20' 날짜를 금액으로 읽지 않는다 */
       const v = s5won(m[1]);
       if (v >= 1000) out.push({ raw: m[1].trim(), v: v, at: m.index });
     }
@@ -1815,6 +1816,7 @@ function s5amtPre(t, labels) {
     let m;
     while ((m = re.exec(t))) {
       if (!/[억만천원]/.test(m[1]) && !/[\d]{3}/.test(m[1])) continue;
+      if (/^\d{2,4}\s*[.\-\/]\s*\d{1,2}\s*[.\-\/]\s*\d{1,2}$/.test(String(m[1]).trim())) continue;
       const v = s5won(m[1]);
       if (v >= 1000) return { raw: m[1].trim(), pre: true, v: v };
     }
@@ -2111,7 +2113,7 @@ function s5fill(A, formId, opts) {
     if (f.grp === 'a' || f.grp === 'b' || f.grp === 'c') {
       if (/대상물건/.test(L)) { put(f, (f.grp === 'b' ? (A.propB || A.addr) : (A.propA || A.addr))); return; }
       if (/평가액/.test(L)) { const el = A.evalList || []; const v2 = f.grp === 'b' ? (el[1] || el[0]) : el[0]; putMoney(f, v2 && v2.v); return; }
-      if (/승계채무/.test(L)) { putMoney(f, f.grp === 'b' ? A.loanB : A.loanA); return; }
+      if (/승계채무/.test(L)) { const o = f.grp === 'b' ? A.loanB : A.loanA; putMoney(f, o && o.v); return; }
       if (/순가액/.test(L)) return;
       if (/공동명의|대리인|사무소|등록번호|소속/.test(L)) return;
       const P = A.parties[f.grp] || {};
