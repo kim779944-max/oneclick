@@ -3180,7 +3180,10 @@ function qkFill(A){
     const v = Math.max(0, (isFinite(ev) ? ev : 0) - (isFinite(dt) ? dt : 0));
     VALS[nf.label] = String(v); done.push(nf.label);
   });
-  CUR.fields.forEach(f => { if (f.type !== 'sign' && f.type !== 'erase') cleanMoney(f.label); });
+  /* 금액 칸만 — 물건 글·사람 주소 같은 글자 칸은 건드리지 않는다 */
+  const MONEY_L = /\(한글\)|금액|총액|대금|계약금|중도금|잔금|보증금|융자|차임|월세|매매가|평가액|승계채무|순가액|교환대금/;
+  CUR.fields.forEach(f => { if (f.type === 'sign' || f.type === 'erase') return;
+    if (f.type === 'number' || MONEY_L.test(String(f.label || ''))) cleanMoney(f.label); });
   try{ const ex2 = tfExSync(); ex2.forEach(l => { if (done.indexOf(l) < 0) done.push(l); }); }catch(e){}
   return done;
 }
