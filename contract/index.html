@@ -2568,7 +2568,9 @@ document.addEventListener('change', e => {
   /* 248 — 주소 한 줄만 넣어도 4대 공부(지목·면적·소재지)를 바로 찾아 채운다 */
   if (el && el.dataset && el.dataset.f && !PCL_WRITE){
     const f0 = byId(el.dataset.f);
-    if (f0 && isPropField(f0) && /소재지|대상물건|물건\s*표시|부동산의\s*표시|목적물|물건지/.test(LBL(f0))){
+    /* 중개사무소 소재지는 계약 물건이 아니다 — 4대 공부로 덮어쓰지 않는다 */
+    const isBrokerAddr = f0 && (f0.grp === 'c' || /중개사무소|사무소\s*소재지/.test(LBL(f0)));
+    if (f0 && !isBrokerAddr && isPropField(f0) && /소재지|대상물건|물건\s*표시|부동산의\s*표시|목적물|물건지/.test(LBL(f0))){
       /* 303 — 대상물건 칸에는 '소재지 · 4대 공부'가 함께 들어 있으니, 주소 부분만으로 다시 찾는다 */
       const v = String(el.value || '').trim().split(/\s*[·ㆍ]\s*/)[0];
       if (v.length >= 4 && v !== f0._enriched){
