@@ -2564,6 +2564,8 @@ function parseKorAmount(str){
 }
 /* 종이의 '금 ___ 원정' 자리에 들어가는 한글 금액 칸 / 숫자 칸 */
 const isKorMoney = l => /\(한글\)/.test(l) || (/^(계약금|융자금|중도금\d*|잔금|임대보증금|교환대금)/.test(l) && /금액|총액|\(한글\)/.test(l));
+/* 305 — '金 ___ 원정' 좁은 한 칸에 들어가는 금액(계약금·중도금·잔금의 금액 칸) */
+function isGoldRow(f){ return !!f && /^(계약금|중도금\d*|잔금)\s*(\(금액\)|금액)$/.test(String(f.label || '').trim()); }
 const isNumMoney = f => f.type === 'number' || /\(숫자\)/.test(f.label || '');
 const MONEY_PAIR = {'매매대금(한글)':'매매대금(숫자)', '매매대금(숫자)':'매매대금(한글)',
   '융자금(한글)':'융자금(숫자)', '융자금(숫자)':'융자금(한글)'};
@@ -4026,7 +4028,19 @@ async function composite(maxW, pg){
     }
     const t0 = shown(f);
     /* 305 — 한글 금액 칸은 종이에도 한글 + (숫자): 이십팔억 (2,800,000,000) · 숫자 칸이 따로 있으면 그 칸이 받는다 */
-    const t = (isKorMoney(f.label) && moneyTwinIdx(f.label) < 0) ? (korAmtWithNum(VALS[f.label]) || t0) : t0;
+    /* 305 — 金 자리(계약금·중도금·잔금)의 좁은 한 칸은 한글로 — 계약서(contract/)와 같은 규칙(들어갈 때만 숫자 병기) */
+    let t = t0;
+    if (isGoldRow(f)){
+      const n = parseKorAmount(VALS[f.label]);
+      if (isFinite(n) && n > 0){
+        const kor = korAmount(n), both = kor + ' (' + fmtNum(n) + ')';
+        const fsx = 10 * cv.width / 1489;
+        g.font = '400 ' + fsx.toFixed(1) + 'px ' + OVF;
+        t = (g.measureText(both).width <= w - Math.max(2, fsx * 0.36)) ? both : kor;
+      }
+    } else if (isKorMoney(f.label) && moneyTwinIdx(f.label) < 0){
+      t = korAmtWithNum(VALS[f.label]) || t0;
+    }
     /* 305 — 교환 '내 용': 소재지는 대상물건 줄, 4대 공부와 가액은 아래 넓은 칸 */
     if (f.stack){
       const side = /^을/.test(String(f.label || '')) ? 'b' : 'a';

@@ -485,7 +485,7 @@ body.micOn #micBub{z-index:420}   /* 302 — 미리보기(300) 위에서도 듣�
  <div class="body" id="pvmBody"></div>
  <div class="ft"><button class="btn pri" id="pvmPdf">PDF 저장 · 인쇄</button><button class="btn sec" id="pvmPng">이미지(PNG) 저장</button><button class="btn pri" id="pvmStart" hidden>이 양식으로 시작</button></div>
 </div></div>
-<script src="forms.js?v=20261129d"></script>
+<script src="forms.js?v=20261129e"></script>
 <script src="forms_consult.js"></script>
 <script>
 /* ===================== 표준계약서 (표준계약서 원본 사진식) ===================== */
@@ -578,6 +578,8 @@ function moneyValue(raw){
 }
 /* 금액 칸의 짝 — '매매대금(한글)' ↔ '매매대금(숫자)' 같은 이름의 다른 칸 */
 function moneyBaseName(label){ return String(label || '').replace(/\s*\((?:한글|숫자|금액|원)\)\s*/g, '').replace(/\s+/g, ' ').trim(); }
+/* 305 — '金 ___ 원정'처럼 金 뒤 좁은 한 칸에 들어가는 금액(계약금·중도금·잔금의 금액 칸) */
+function isGoldRow(f){ return !!f && !!f.money && /^(계약금|중도금\d*|잔금)\s*(\(금액\)|금액)$/.test(String(f.label || '').trim()); }
 function isKorMoneyField(f){ return !!f && /\((한글)\)/.test(String(f.label || '')); }
 function moneyTwinOf(f){
   if (!f) return null;
@@ -1395,6 +1397,17 @@ async function composite(maxW, pg){
     let t = f.money ? (/^\d+$/.test(String(v)) ? comma(v) : String(v)) : String(v);
     /* 303 — 한글 금액 뒤에 숫자를 함께: '이십팔억 (2,800,000,000)' */
     if (isKorMoneyField(f) && !moneyTwinOf(f)) t = korAmtWithNum(v) || t;
+    /* 305 — 金 자리(계약금·중도금·잔금)의 좁은 한 칸도 한글로. 숫자를 같이 넣어도 칸에 들어갈 때만 병기 */
+    if (!isKorMoneyField(f) && isGoldRow(f)){
+      const n = moneyValue(v);
+      if (n){
+        const kor = korNum(n), both = kor + ' (' + comma(n) + ')';
+        const padW = Math.max(1.5, 10 * cv.width / 1489);
+        const availW = w - padW * 2;
+        g.font = '400 ' + (10 * cv.width / 1489).toFixed(1) + 'px ' + FONT_P;
+        t = (g.measureText(both).width <= availW) ? both : kor;
+      }
+    }
     const ink = inkFor(lines, f, cv.height);
     const para = !!(f.top || f.multi);
     const FWB = '400';
