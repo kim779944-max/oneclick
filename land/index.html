@@ -20,7 +20,11 @@ body{background:#070D1E;color:var(--ink);font-family:-apple-system,BlinkMacSyste
 button{font-family:inherit}
 header{position:sticky;top:0;z-index:30;background:rgba(10,17,40,.95);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
  border-bottom:1px solid var(--line);padding:9px 12px;display:flex;align-items:center;gap:7px}
-header a.back{font-size:12px;font-weight:900;color:var(--amber2);text-decoration:none;border:1px solid rgba(255,107,0,.4);background:rgba(255,107,0,.1);border-radius:999px;padding:5px 9px;white-space:nowrap}
+header .back{font-size:12px;font-weight:900;color:var(--amber2);text-decoration:none;border:1px solid rgba(255,107,0,.4);background:rgba(255,107,0,.1);border-radius:999px;padding:5px 9px;white-space:nowrap}
+header button.back{font-family:inherit;line-height:1.15;cursor:pointer;background:linear-gradient(135deg,var(--amber),var(--amber2));border-color:transparent;color:var(--on)}
+header button.back:active{transform:translateY(1px)}
+header .back.home{color:var(--ink2);border:1px solid var(--line2);background:#0D1830}
+@media (max-width:359px){header .back.home{display:none}}
 .brand{font-weight:900;font-size:14.5px;color:#fff;letter-spacing:-.4px;white-space:nowrap}.brand i{font-style:normal;color:var(--amber2)}
 .hicon{width:20px;height:20px;border-radius:6px;display:block;flex:0 0 auto;box-shadow:0 0 0 1px rgba(255,255,255,.14)}
 header .sp{flex:1}
@@ -218,7 +222,8 @@ body:not(.has-items) .need-items{display:none!important}
 <body>
 <div id="app">
 <header>
-  <a class="back" href="https://autooneclick.com/">← 원클릭</a>
+  <button class="back gb" type="button" id="goBack" aria-label="뒤로 가기" onclick="if(history.length>1){history.back()}else{location.href='/'}">← 뒤로</button>
+  <a class="back home" href="/">원클릭</a>
   <img class="hicon" src="/land/icon-192.png" alt="" width="20" height="20">
   <span class="brand">KTS <i>1호 통합</i></span>
   <span class="sp"></span>
@@ -317,11 +322,11 @@ body:not(.has-items) .need-items{display:none!important}
   <section class="card">
     <h2><i>3</i>담은 필지<small id="sumTag">자동 합산</small></h2>
     <div class="list" id="list"></div>
-    <p class="note">면적은 <b>토지대장 공부면적</b> 우선, 없으면 <b>연속지적도 도면면적</b>입니다. 경사도는 공개 수치표고(SRTM 계열)를 5m 격자로 다시 계산한 <b>참고값</b>입니다.</p>
+    <p class="note">면적은 <b>토지대장 공부면적</b> 우선, 없으면 <b>지적도 도면면적</b>입니다. 경사도는 표고 자료를 5m 격자로 다시 계산한 <b>참고값</b>입니다.</p>
   </section>
 
   <p class="foot">낱개 앱: <a href="/area/" style="color:#FFA24D">면적 그리기</a> · <a href="/slope/" style="color:#FFA24D">경사도</a> · <a href="/gongbu/" style="color:#FFA24D">4대 공부</a><br>
-  경계·지번은 <b>브이월드 연속지적도(참고용)</b>, 면적은 토지임야정보(토지대장 요약), 지형은 공개 수치표고입니다. 법적 면적·경계는 지적공부 원본과 담당 관청 확인이 기준입니다.<br>autooneclick.com/land/</p>
+  경계·지번은 <b>지적도(참고용)</b>, 면적은 토지대장 요약, 지형은 표고 자료입니다. <b>본 자료는 참고용이며 법적 효력이 없습니다.</b> 법적 면적·경계는 지적공부 원본과 담당 관청 확인이 기준입니다.<br>autooneclick.com/land/</p>
 </main>
 </div>
 <div class="toast" id="toast"></div>
@@ -439,7 +444,7 @@ function geocode(q){
     });
   });
 }
-/* '호평동 24-35' 처럼 시·군을 빼고 동·리+번지만 넣은 주소 — 브이월드 장소검색으로 법정동이 속한 시·도를 찾아 붙여 다시 조회 */
+/* '호평동 24-35' 처럼 시·군을 빼고 동·리+번지만 넣은 주소 — 장소검색으로 법정동이 속한 시·도를 찾아 붙여 다시 조회 */
 function shortDongJibun(t){
   var m=String(t||'').replace(/\s+/g,' ').trim().match(/^([가-힣]{1,10}(?:동|리|가))\s*(\d+(?:-\d+)?)$/);
   return m?{tok:m[1],no:m[2]}:null;
@@ -506,7 +511,7 @@ function featToItem(ft,latC){
   return {pnu:pr.pnu||('x'+bb.minx.toFixed(6)+'_'+bb.miny.toFixed(6)),jibun:jp.no,jm:jp.jm,jmokHint:jp.jmokHint||'',
     addr:pr.addr||'',rings:rings,area:ringAreaAbs(rings,latC||(bb.miny+bb.maxy)/2),bb:bb};
 }
-/* 연속지적도는 임야 지번을 '산 102임'처럼 산 표시·지목 한 글자를 붙여 준다 — 지번과 지목을 떼어 낸다 */
+/* 지적도는 임야 지번을 '산 102임'처럼 산 표시·지목 한 글자를 붙여 준다 — 지번과 지목을 떼어 낸다 */
 var JIBOK_HINT={대:'대지',전:'전',답:'답',과:'과수원',목:'목장용지',임:'임야',광:'광천지',염:'염전',장:'장',창:'창고용지',
   철:'철도용지',구:'구거',유:'유지',무:'무',잡:'잡종지',체:'체육용지',수:'수도용지',공:'공원',원:'원',등:'등',락:'락',천:'천',
   사:'사적지',묘:'묘지',도:'도로',제:'제방',차:'차'};
@@ -867,7 +872,7 @@ function paint(g,W,H,sc,my){
     g.textAlign='right'; g.textBaseline='alphabetic';
     g.font='800 '+Math.round(17*k)+'px '+MAPFONT;
     g.fillStyle=dark?'rgba(255,255,255,.8)':'rgba(26,39,69,.8)';
-    g.fillText('연속지적도 © Vworld · 참고용',W-10*k,H-9*k);
+    g.fillText('참고용',W-10*k,H-9*k);
     g.textAlign='left';
   });
 }
@@ -1651,7 +1656,7 @@ function drawAreaSheet(d,mp,L){
   yy+=totalH;
   g.strokeStyle='#111'; g.lineWidth=1.2; g.strokeRect(mapX+.5,ty+.5,mapW-1,(yy-ty)-1);
   /* 꼬리말 */
-  var footLines=wrapLines(g,'자료 · 브이월드 연속지적도(참고용) · 토지임야정보(토지대장 요약) · 개별공시지가·토지이용계획 · 지형은 공개 수치표고(SRTM 계열)를 5m 격자로 재계산한 참고값. 면적은 토지대장 공부면적 우선, 없으면 연속지적도 도면면적입니다. 이 조서는 참고용이며 법적 효력이 없습니다. 법적 면적·경계는 지적공부 원본(정부24)과 담당 관청 확인이 기준입니다.',mapW-8,13,0);
+  var footLines=wrapLines(g,'자료 · 지적도(참고용) · 토지대장 요약 · 개별공시지가·토지이용계획 · 지형은 표고 자료를 5m 격자로 재계산한 참고값. 면적은 토지대장 공부면적 우선, 없으면 지적도 도면면적입니다. 이 조서는 참고용이며 법적 효력이 없습니다. 법적 면적·경계는 지적공부 원본과 담당 관청 확인이 기준입니다.',mapW-8,13,0);
   sf(g,13,0,'#333'); g.textAlign='left';
   footLines.forEach(function(ln,i){ g.fillText(ln,mapX+2,yy+24+i*19) });
   var footBottom=yy+24+footLines.length*19;

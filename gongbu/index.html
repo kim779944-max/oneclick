@@ -19,7 +19,11 @@ body{background:#070D1E;color:var(--ink);font-family:-apple-system,BlinkMacSyste
 button{font-family:inherit}
 header{position:sticky;top:0;z-index:30;background:rgba(10,17,40,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
  border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:8px}
-header a.back{font-size:12px;font-weight:900;color:var(--amber2);text-decoration:none;border:1px solid rgba(255,107,0,.4);background:rgba(255,107,0,.1);border-radius:999px;padding:5px 10px;white-space:nowrap}
+header .back{font-size:12px;font-weight:900;color:var(--amber2);text-decoration:none;border:1px solid rgba(255,107,0,.4);background:rgba(255,107,0,.1);border-radius:999px;padding:5px 9px;white-space:nowrap}
+header button.back{font-family:inherit;line-height:1.15;cursor:pointer;background:linear-gradient(135deg,var(--amber),var(--amber2));border-color:transparent;color:var(--on)}
+header button.back:active{transform:translateY(1px)}
+header .back.home{color:var(--ink2);border:1px solid var(--line2);background:#0D1830}
+@media (max-width:359px){header .back.home{display:none}}
 .brand{font-weight:900;font-size:14.5px;color:#fff;letter-spacing:-.4px;white-space:nowrap}.brand i{font-style:normal;color:var(--amber2)}
 .hicon{width:20px;height:20px;border-radius:6px;display:block;flex:0 0 auto;box-shadow:0 0 0 1px rgba(255,255,255,.14)}
 header .sp{flex:1}
@@ -96,7 +100,7 @@ canvas.map{width:100%;height:auto;display:block;border-radius:12px;background:#0
  background:rgba(255,107,0,.12);color:#FFC894;font-size:12px;font-weight:900;padding:0 10px;cursor:pointer;text-align:center;letter-spacing:-.3px}
 .onebtn:active{transform:translateY(1px)}
 .btnrow .onebtn.w{flex:1 1 100%}
-/* ── 정부24 서식 표(종이) ── */
+/* ── 법정 서식 표(종이) ── */
 .paper{background:#fff;border-radius:10px;padding:10px 9px;margin-top:9px;color:#000;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .paper .ph{display:flex;align-items:baseline;gap:6px;border-bottom:2px solid #000;padding-bottom:4px;margin-bottom:6px}
 .paper .ph b{font-size:13px;font-weight:900;color:#000;letter-spacing:-.4px}
@@ -223,7 +227,8 @@ body.has-p .empty-hint{display:none!important}
 </style>
 <link rel="manifest" href="/shared/pwa/gongbu.webmanifest"></head><body><div id="app">
 <header>
-  <a class="back" href="../">← 원클릭</a>
+  <button class="back gb" type="button" id="goBack" aria-label="뒤로 가기" onclick="if(history.length>1){history.back()}else{location.href='/'}">← 뒤로</button>
+  <a class="back home" href="/">원클릭</a>
   <img class="hicon" src="/gongbu/icon-192.png" alt="" width="20" height="20">
   <span class="brand">KTS <i>4대 공부</i></span>
   <span class="sp"></span>
@@ -277,7 +282,7 @@ body.has-p .empty-hint{display:none!important}
         <button type="button" data-m="line">지적도만</button>
       </div>
       <canvas class="map" id="map" width="760" height="520" aria-label="지적도"></canvas>
-      <p class="note">경계는 브이월드 연속지적도(참고용)입니다. 법적 경계·면적은 지적공부 원본과 담당 관청 확인이 기준입니다.</p>
+      <p class="note">경계는 지적도(참고용)입니다. 법적 경계·면적은 지적공부 원본과 담당 관청 확인이 기준입니다.</p>
     </div>
   </section>
 
@@ -310,7 +315,7 @@ body.has-p .empty-hint{display:none!important}
   </section>
 
   <details class="advbox" id="advSang">
-    <summary>상권 권리분석 — 소상공인 상권정보</summary>
+    <summary>상권 권리분석 — 상가(상권)정보</summary>
     <div class="card" id="cSang">
       <div class="rows" id="sangHead"><div class="row"><div class="k">주소</div><div class="v">주소를 넣으면 이 자리 기준으로 열립니다</div></div></div>
       <div class="btnrow need-p">
@@ -354,7 +359,7 @@ body.has-p .empty-hint{display:none!important}
       </details>
       <div class="btnrow">
         <button class="btn" id="bNice" type="button">나이스비즈맵 열기</button>
-        <button class="btn" id="bSbiz" type="button">소상공인365 열기</button>
+        <button class="btn" id="bSbiz" type="button">상권정보 열기</button>
       </div>
     </div>
   </details>
@@ -364,20 +369,20 @@ body.has-p .empty-hint{display:none!important}
     <div class="card" id="cKey">
       <div id="keyState"></div>
       <div class="keybox">
-        <input id="dgk" type="text" placeholder="내 공공데이터포털 인증키로 바꾸기(선택)" aria-label="공공데이터포털 인증키" autocomplete="off" spellcheck="false">
+        <input id="dgk" type="text" placeholder="내 인증키로 바꾸기(선택)" aria-label="건축물대장 인증키" autocomplete="off" spellcheck="false">
         <button id="dgSave" type="button">저장</button>
       </div>
       <div class="keybox">
         <input id="sbizk" type="text" placeholder="상권정보 인증키(선택) — 활용신청 후" aria-label="상권정보 인증키" autocomplete="off" spellcheck="false">
         <button id="sbizSave" type="button">저장</button>
       </div>
-      <p class="note">② 건축물대장과 상권정보(소상공인 상가정보)는 <b>연결된 인증키로 바로 조회</b>됩니다. 다른 키가 있으면 아래에 넣어 바꿀 수 있습니다(무료).</p>
+      <p class="note">② 건축물대장과 상권정보(상가정보)는 <b>연결된 인증키로 바로 조회</b>됩니다. 다른 키가 있으면 아래에 넣어 바꿀 수 있습니다(무료).</p>
       <p class="note" id="vkNote"></p>
     </div>
   </details>
 
-  <p class="foot">자료 · 토지임야정보·토지특성·개별공시지가·토지이용계획·연속지적도 © <a href="https://www.vworld.kr/" target="_blank" rel="noopener">브이월드(Vworld)</a> · 건축물대장 © <a href="https://www.data.go.kr/" target="_blank" rel="noopener">공공데이터포털</a> / 국토교통부 건축HUB · 상권 © 소상공인시장진흥공단<br>
-  이 화면은 <b>참고용 요약</b>입니다. 공부 원본(법적 효력)은 정부24·세움터·토지이음에서 발급받아 확인하세요.</p>
+  <p class="foot">자료 · 토지대장 요약·토지특성·개별공시지가·토지이용계획·지적도 · 건축물대장 · 상가(상권)정보<br>
+  이 화면은 <b>참고용 요약</b>입니다. <b>본 자료는 참고용이며 법적 효력이 없습니다.</b> 공부 원본(법적 효력)은 담당 관청에서 발급받아 확인하세요.</p>
 </main>
 </div>
 <div class="toast" id="toast"></div>
@@ -400,17 +405,17 @@ body.has-p .empty-hint{display:none!important}
 'use strict';
 /* =====================================================================
    KTS 4대 공부 — 주소 1회 입력 → 토지대장·건축물대장·지적도·토지이용계획
-   · ①③④는 브이월드 오픈API 로 동작(서비스 도메인 전용 키)
+   · ①③④는 연결 인증키로 동작(서비스 도메인 전용 키)
      - api.vworld.kr 은 CORS 헤더를 주지 않는다 → JSONP(callback=)로 받는다
      - WMTS 타일은 crossOrigin 을 걸면 캔버스가 오염되지 않는다 → PNG 저장 가능
-   · ② 건축물대장은 공공데이터포털 인증키가 있어야 한다(무료·자동승인)
+   · ② 건축물대장은 인증키가 있어야 한다(무료·자동승인)
      - apis.data.go.kr 은 CORS 를 허용한다 → 키만 있으면 브라우저에서 바로 호출
    ===================================================================== */
 var $=function(s){return document.querySelector(s)};
 var LS={get:function(k,d){try{var v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}},
         set:function(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-var VW_DEF='0C4AD93D-75D2-447B-B533-C5ADDD4A5B2F';       /* 브이월드 인증키(서비스 URL https://autooneclick.com) */
-var DG_DEF='0d89734b150bc7aa2fea54bfb25c64a1e5119fc2345dab1f047c39b84b810a3c'; /* 공공데이터포털 일반 인증키(건축물대장·상권정보) */
+var VW_DEF='0C4AD93D-75D2-447B-B533-C5ADDD4A5B2F';       /* 지도·토지 인증키(서비스 URL https://autooneclick.com) */
+var DG_DEF='0d89734b150bc7aa2fea54bfb25c64a1e5119fc2345dab1f047c39b84b810a3c'; /* 건축물대장·상권정보 인증키 */
 var DOMAIN='autooneclick.com';
 var VW='https://api.vworld.kr', DATA=VW+'/req/data', NED=VW+'/ned/data', API=VW+'/req/address',
     WMTS=VW+'/req/wmts/1.0.0', DG='https://apis.data.go.kr/1613000/BldRgstHubService';
@@ -443,7 +448,7 @@ function jsonp(url,ms){
   });
 }
 function vwErr(r){ return !r||r.__err||!r.response?({st:'error'}):({st:String(r.response.status||'')}) }
-/* 브이월드 응답은 결과가 1건이면 배열이 아니라 객체로 온다 — 항상 배열로 만든다 */
+/* 검색 응답은 결과가 1건이면 배열이 아니라 객체로 온다 — 항상 배열로 만든다 */
 function arr(x){ return Array.isArray(x)?x:(x&&typeof x==='object'?[x]:[]) }
 
 /* ---------- 상태 표시 ---------- */
@@ -482,7 +487,7 @@ function gcPick(r,type,q){
   var ref=(r.response.refined&&r.response.refined.text)||q;
   return {lat:+rs.point.y,lon:+rs.point.x,text:ref,type:type};
 }
-/* 브이월드 검색 — '방배동 936-9'처럼 동·번지만 넣은 주소도 후보를 준다 */
+/* 지번 검색 — '방배동 936-9'처럼 동·번지만 넣은 주소도 후보를 준다 */
 function vwSearch(q){
   var su=VW+'/req/search?service=search&request=search&version=2.0&crs=EPSG:4326&size=8&page=1'
     +'&query='+encodeURIComponent(q)+'&type=address&category=parcel&format=json&errorformat=json'
@@ -494,7 +499,7 @@ function vwSearch(q){
     }).filter(function(x){return isFinite(x.lat)&&isFinite(x.lon)});
   });
 }
-/* 275 — '신하리 162-9' 같은 짧은 주소는 브이월드 검색(지번)에서 19자리 PNU를 먼저 확정한다 */
+/* 275 — '신하리 162-9' 같은 짧은 주소는 지번 검색에서 19자리 PNU를 먼저 확정한다 */
 function isShortAddr(t){
   return /^\s*[가-힣]{1,10}(리|동|가)\s*\d/.test(t) || String(t).split(' ').length<=2;
 }
@@ -534,7 +539,7 @@ function geocode(q){
   }
   return chain();
 }
-/* '호평동 24-35' 처럼 시·군을 빼고 동·리+번지만 넣은 주소 — 브이월드 장소검색으로 법정동이 속한 시·도를 찾아 붙여 다시 조회 */
+/* '호평동 24-35' 처럼 시·군을 빼고 동·리+번지만 넣은 주소 — 장소검색으로 법정동이 속한 시·도를 찾아 붙여 다시 조회 */
 function shortDongJibun(t){
   var m=String(t||'').replace(/\s+/g,' ').trim().match(/^([가-힣]{1,10}(?:동|리|가))\s*(\d+(?:-\d+)?)$/);
   return m?{tok:m[1],no:m[2]}:null;
@@ -594,7 +599,7 @@ function ringAreaAbs(rings,latC){
   }
   return Math.abs(s/2);
 }
-/* 연속지적도는 임야 지번을 '산 102임'처럼 산 표시·지목 한 글자를 붙여 준다 — 지번과 지목을 떼어 낸다 */
+/* 지적도는 임야 지번을 '산 102임'처럼 산 표시·지목 한 글자를 붙여 준다 — 지번과 지목을 떼어 낸다 */
 var JIBOK_HINT={대:'대지',전:'전',답:'답',과:'과수원',목:'목장용지',임:'임야',광:'광천지',염:'염전',장:'장',창:'창고용지',
   철:'철도용지',구:'구거',유:'유지',무:'무',잡:'잡종지',체:'체육용지',수:'수도용지',공:'공원',원:'원',등:'등',락:'락',천:'천',
   사:'사적지',묘:'묘지',도:'도로',제:'제방',차:'차'};
@@ -634,7 +639,7 @@ function parcelRange(b){
 }
 
 /* ---------- 3) NED (토지임야·토지특성·공시지가·토지이용계획) ---------- */
-function nedLand(pnu){                 /* 토지임야정보 = 토지대장/임야대장 요약 */
+function nedLand(pnu){                 /* 토지대장/임야대장 요약 */
   return jsonp(NED+'/ladfrlList?key='+encodeURIComponent(S.key)+'&domain='+DOMAIN+'&format=json&pnu='+pnu+'&numOfRows=3&pageNo=1')
     .then(function(r){
       if(!r||r.__err||!r.ladfrlVOList) return null;
@@ -720,7 +725,7 @@ function nedUse(pnu){                  /* 토지이용계획 — 용도지역·�
     });
 }
 
-/* ---------- 4) 건축물대장 (공공데이터포털 키 필요) ---------- */
+/* ---------- 4) 건축물대장 (인증키 필요) ---------- */
 function bldKeyParam(k){
   /* data.go.kr 인증키는 'Encoding' 키에 %가 들어 있다 — 그대로 쓰고, 아니면 인코딩한다 */
   return (k.indexOf('%')>=0)?k:encodeURIComponent(k);
@@ -775,11 +780,11 @@ function dgUrl(path,pnu,rows,page,extra){
   return DG+path+'?serviceKey='+bldKeyParam(S.dgk)+'&sigunguCd='+sg+'&bjdongCd='+bd+'&platGbCd='+pg
     +'&bun='+bun+'&ji='+ji+'&_type=json&numOfRows='+(rows||20)+'&pageNo='+(page||1)+(extra||'');
 }
-/* 건축HUB 호출 공통 — 건당 1회 + 자동 재시도 2회(0.7s·1.6s) */
+/* 건축물대장 호출 공통 — 건당 1회 + 자동 재시도 2회(0.7s·1.6s) */
 function dgTry(url){
   var waits=[0,700,1600], n=0;
   function attempt(){
-    if(n>0) bldNote('공공데이터포털 응답 지연 — 자동 재시도 '+n+'/2…');
+    if(n>0) bldNote('건축물대장 응답 지연 — 자동 재시도 '+n+'/2…');
     return fetch(url,{headers:{'Accept':'application/json'},cache:'no-store'}).then(function(r){
       return r.text().then(function(t){ return {http:r.status,txt:t} });
     }).then(bldParse).catch(function(e){
@@ -919,10 +924,10 @@ function paintToji(){
   var unit=+(p.pblntfPclnd||c.pblntfPclnd||0), ar=+(t.lndpclAr||S.area||0);
   if(unit&&ar) row('공시지가 총액', num(Math.round(unit*ar))+'원', '면적 × ㎡당 공시지가(참고)');
   row('지형', [c.tpgrphHgCodeNm,c.tpgrphFrmCodeNm].filter(Boolean).join(' · '), (c.roadSideCodeNm?('도로 '+c.roadSideCodeNm):''));
-  row('갱신', t.lastUpdtDt||'', '브이월드 토지임야정보');
+  row('갱신', t.lastUpdtDt||'', '토지대장');
   h.push('</div>');
-  h.push('<p class="note">소유자 개인정보(성명·주민번호)는 공개 API에 없습니다. 소유자 확인은 토지대장 원본(정부24) 또는 <b>인터넷등기소</b>에서 하세요.</p>');
-  h.push('<div class="btnrow"><button class="onebtn" type="button" data-one="toji">정부24 토지대장 발급 — 주소 복사하고 열기</button></div>');
+  h.push('<p class="note">소유자 개인정보(성명·주민번호)는 공개 자료에 없습니다. 소유자 확인은 토지대장 원본 또는 <b>등기사항전부증명서</b>에서 하세요.</p>');
+  h.push('<div class="btnrow"><button class="onebtn" type="button" data-one="toji">토지대장 원본 발급 — 주소 복사하고 열기</button></div>');
   el.innerHTML=h.join('');
 }
 
@@ -930,24 +935,24 @@ function paintBld(){
   var el=$('#bldBody'), b=S.bld;
   if(!b){ el.innerHTML=state('','주소를 넣으면 여기에 표시됩니다'); return }
   if(b.st==='NOKEY'){
-    el.innerHTML=state('err','공공데이터포털 인증키가 없어 건축물대장만 조회하지 못했습니다.')
+    el.innerHTML=state('err','인증키가 없어 건축물대장만 조회하지 못했습니다.')
       +'<p class="note">아래 <b>연결 설정</b>에 인증키를 넣으면 이 화면에서 바로 조회됩니다. (무료·자동승인 · 하루 1만 회)</p>'
-      +'<div class="btnrow"><a class="btn main" href="https://www.data.go.kr/data/15134735/openapi.do" target="_blank" rel="noopener">건축물대장 API 활용신청</a></div>'
+      +'<div class="btnrow"><a class="btn main" href="https://www.data.go.kr/data/15134735/openapi.do" target="_blank" rel="noopener">건축물대장 인증키 활용신청</a></div>'
       +'<p class="note">신청 화면에서 <b>활용신청</b> → 승인 후 <b>일반 인증키(Encoding)</b>를 복사해 붙여 넣으세요.</p>';
     return;
   }
   if(b.st==='TIMEOUT'){
-    el.innerHTML=state('err','공공데이터포털 서버 응답이 지연되고 있습니다 (다시 조회 버튼으로 재시도)')
+    el.innerHTML=state('err','건축물대장 서버 응답이 지연되고 있습니다 (다시 조회 버튼으로 재시도)')
       +'<div class="btnrow"><button class="btn main" id="bldAgain" type="button">다시 조회</button>'
       +'<button class="btn" id="bldAll" type="button">주소부터 다시</button></div>'
-      +'<p class="note">인증키는 정상입니다. 국토교통부 건축HUB 쪽이 잠깐 붐빌 때 나오는 응답이라 <b>다시 조회</b>를 한두 번 누르면 들어옵니다. 다른 3종(토지대장·지적도·토지이용계획)은 이미 받았습니다.</p>';
+      +'<p class="note">인증키는 정상입니다. 건축물대장 쪽이 잠깐 붐빌 때 나오는 응답이라 <b>다시 조회</b>를 한두 번 누르면 들어옵니다. 다른 3종(토지대장·지적도·토지이용계획)은 이미 받았습니다.</p>';
     var g1=$('#bldAgain'), g2=$('#bldAll');
     if(g1) g1.addEventListener('click',bldReload);
     if(g2) g2.addEventListener('click',function(){ run() });
     return;
   }
   if(b.st==='LIMIT'){
-    el.innerHTML=state('err','공공데이터포털 <b>하루 조회 한도</b>를 넘었습니다 — 내일 다시 조회하거나 내 인증키를 넣어 주세요.')
+    el.innerHTML=state('err','건축물대장 <b>하루 조회 한도</b>를 넘었습니다 — 내일 다시 조회하거나 내 인증키를 넣어 주세요.')
       +'<div class="btnrow"><button class="btn" id="bldAgain" type="button">다시 조회</button></div>';
     var g3=$('#bldAgain'); if(g3) g3.addEventListener('click',bldReload);
     return;
@@ -962,7 +967,7 @@ function paintBld(){
   }
   if(b.st==='EMPTY'||!b.items||!b.items.length){
     el.innerHTML=state('ok','이 필지에 <b>건축물대장이 없습니다</b> (건물 미등재 — 나대지·임야 등)')
-      +'<p class="note">건물이 있는데도 안 나오면 지번(산 여부·부번)을 확인하거나 정부24에서 원본을 보세요.</p>';
+      +'<p class="note">건물이 있는데도 안 나오면 지번(산 여부·부번)을 확인하거나 담당 관청 원본을 보세요.</p>';
     return;
   }
   var it=(b.items&&b.items[0])||{};
@@ -974,8 +979,8 @@ function paintBld(){
   h.push(bldDetailTable(it));
   h.push(bldFloorFold());
   h.push(bldUnitFold());
-  h.push('<div class="btnrow"><button class="onebtn" type="button" data-one="bld">정부24 건축물대장 발급 — 주소 복사하고 열기</button></div>');
-  h.push('<p class="note">표제부·층별개요·전유부는 <b>국토교통부 건축HUB</b> 자료입니다. 소유자 성명·주민번호는 공개 API에 없어 <b>정부24 원본</b>에서 확인해야 합니다.</p>');
+  h.push('<div class="btnrow"><button class="onebtn" type="button" data-one="bld">건축물대장 원본 발급 — 주소 복사하고 열기</button></div>');
+  h.push('<p class="note">표제부·층별개요·전유부는 <b>건축물대장</b> 자료입니다. 소유자 성명·주민번호는 공개 자료에 없어 <b>담당 관청 원본</b>에서 확인해야 합니다.</p>');
   el.innerHTML=h.join('');
   wireBld();
 }
@@ -1076,12 +1081,12 @@ function paintPrice(){
   h.push(r('지형·도로', [c.tpgrphHgCodeNm,c.tpgrphFrmCodeNm,c.roadSideCodeNm?('도로 '+c.roadSideCodeNm):''].filter(Boolean).join(' · ')||'—'));
   h.push(r('PNU', S.pnu||'—'));
   h.push('</tbody></table>');
-  h.push('<p class="note">공시지가는 <b>단가 × 면적</b>로 곱한 참고 총액입니다. 세금·담보 기준은 개별공시지가 열람(정부24·토지이음) 원본으로 확인하세요.</p>');
-  h.push('<div class="btnrow"><button class="onebtn" type="button" data-one="eum">토지이음 확인원 — 주소 복사하고 열기</button></div>');
+  h.push('<p class="note">공시지가는 <b>단가 × 면적</b>로 곱한 참고 총액입니다. 세금·담보 기준은 개별공시지가 열람 원본으로 확인하세요.</p>');
+  h.push('<div class="btnrow"><button class="onebtn" type="button" data-one="eum">토지이용계획 확인원 — 주소 복사하고 열기</button></div>');
   el.innerHTML=h.join('');
 }
 
-/* ---------- 정부24 서식 표 + 호수 지정 (259) ---------- */
+/* ---------- 법정 서식 표 + 호수 지정 (259) ---------- */
 function selUnit(){
   if(S.hoSel===''||S.hoSel==null) return null;
   var u=(S.units||[])[+S.hoSel];
@@ -1149,7 +1154,7 @@ function bldReload(){                        /* 다시 조회 — 주소 다시 
 function paintUse(){
   var el=$('#useBody'), u=S.use;
   if(!u){ el.innerHTML=state('err','토지이용계획을 받지 못했습니다.'); return }
-  if(!u.length){ el.innerHTML=state('ok','토지이용계획 자료가 없습니다 · 토지이음에서 확인하세요.'); return }
+  if(!u.length){ el.innerHTML=state('ok','토지이용계획 자료가 없습니다 · 확인원에서 확인하세요.'); return }
   var order={'저촉':1,'포함':2,'접함':3};
   u.sort(function(a,b){ return (order[a.cnflc]||9)-(order[b.cnflc]||9) });
   var h=[];
@@ -1169,8 +1174,8 @@ function paintUse(){
   if(area.length){ h.push('<p class="grp">용도지역 · 지역</p><div>'+area.map(chip).join('')+'</div>') }
   if(dist.length){ h.push('<p class="grp">용도지구</p><div>'+dist.map(chip).join('')+'</div>') }
   if(etc.length){ h.push('<p class="grp">구역 · 권역 · 제한</p><div>'+etc.map(chip).join('')+'</div>') }
-  h.push('<p class="note"><b>저촉</b>은 그 구역 안에 들어 있다는 뜻(건축·행위 제한), <b>포함</b>·<b>접함</b>은 경계·일부 해당입니다. 최종 판단은 토지이음 확인원과 담당 관청 몫입니다.</p>');
-  h.push('<div class="btnrow"><button class="onebtn" type="button" data-one="eum">토지이음 확인원 — 주소 복사하고 열기</button></div>');
+  h.push('<p class="note"><b>저촉</b>은 그 구역 안에 들어 있다는 뜻(건축·행위 제한), <b>포함</b>·<b>접함</b>은 경계·일부 해당입니다. 최종 판단은 확인원과 담당 관청 몫입니다.</p>');
+  h.push('<div class="btnrow"><button class="onebtn" type="button" data-one="eum">토지이용계획 확인원 — 주소 복사하고 열기</button></div>');
   el.innerHTML=h.join('');
 }
 
@@ -1190,7 +1195,7 @@ function tileUrl(mode,z,x,y){
   return WMTS+'/'+encodeURIComponent(S.key)+'/Satellite/'+z+'/'+y+'/'+x+'.jpeg';
 }
 /* 화면에 맞는 줌 고르기 — 필지 bbox 가 캔버스의 62% 를 채우는 줌(소수 허용)
-   브이월드 WMTS 는 19까지만 타일이 있다 → 그 위는 19 타일을 늘려 그리는 디지털 확대(경사도 지도와 같은 방식) */
+   지도 타일은 19까지만 있다 → 그 위는 19 타일을 늘려 그리는 디지털 확대(경사도 지도와 같은 방식) */
 var TILE_MAXZ=19;
 function pickZoom(b,W,H){
   W=W||760; H=H||520;
@@ -1295,7 +1300,7 @@ function drawMap(cv,MW,MH){
     ctx.textAlign='right';
     ctx.font='700 9.5px system-ui,sans-serif';
     ctx.fillStyle=dark?'rgba(255,255,255,.62)':'rgba(26,39,69,.65)';
-    ctx.fillText('연속지적도 © Vworld · 참고용',W-10,H-10);
+    ctx.fillText('참고용',W-10,H-10);
     return true;
   });
 }
@@ -1351,7 +1356,7 @@ function saveCanvasPdf(cv,base,land){
 }
 
 /* =====================================================================
-   272 — 저장·인쇄는 A4 가로(297×210mm) 정부24 법정 서식표
+   272 — 저장·인쇄는 A4 가로(297×210mm) 법정 서식표
    · 캔버스 한 장으로 만들어 확대 미리보기 → PDF · 이미지(PNG) 저장
    ===================================================================== */
 var SHEETF='"Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",-apple-system,system-ui,"Apple SD Gothic Neo",sans-serif';
@@ -1426,7 +1431,7 @@ function buildLawSheet(){
   g.font='800 '+mm(3.4)+'px '+SHEETF; g.fillStyle='#222';
   g.fillText(todayStr()+' · KTS 원클릭',W-mm(12),mm(15.5));
   g.font='700 '+mm(2.9)+'px '+SHEETF; g.fillStyle='#777';
-  g.fillText('참고용 · 법적 효력 없음 (공부 원본은 정부24)',W-mm(12),mm(20.5));
+  g.fillText('참고용 · 법적 효력 없음',W-mm(12),mm(20.5));
   g.textAlign='left';
   g.font='800 '+mm(3.7)+'px '+SHEETF; g.fillStyle='#111';
   var a0=String(S.addr||'').replace(/\s+/g,' ').trim();
@@ -1468,7 +1473,7 @@ function buildLawSheet(){
       [{t:'사용승인일',bold:1},{t:it.useAprDay||'—'},{t:'위반건축물',bold:1},{t:it.violBldGbCdNm||'—'}]
     ];
   }else{
-    brows=[[{t:'건축물대장',bold:1},{t:(S.bld&&S.bld.st==='EMPTY')?'이 필지에 건축물대장이 없습니다(나대지·임야 등)':'건축물대장을 받지 못했습니다 — 정부24 원본 확인',span:3}]];
+    brows=[[{t:'건축물대장',bold:1},{t:(S.bld&&S.bld.st==='EMPTY')?'이 필지에 건축물대장이 없습니다(나대지·임야 등)':'건축물대장을 받지 못했습니다 — 담당 관청 원본 확인',span:3}]];
   }
   y=tableSec(g,LX,y,LW,mm,[0.20,0.34,0.18,0.28],'② 건축물대장 (표제부)',brows,mm(5.4),LIM,
     [{t:'항목',bold:1},{t:'내용',bold:1},{t:'항목',bold:1},{t:'내용',bold:1}]);
@@ -1558,8 +1563,8 @@ function buildLawSheet(){
       }
       /* 꼬리말 */
       g.textAlign='left'; g.font='700 '+mm(2.6)+'px '+SHEETF; g.fillStyle='#666';
-      g.fillText('자료 · 토지임야정보·토지특성·개별공시지가·토지이용계획·연속지적도 © Vworld(브이월드) · 건축물대장 © 국토교통부 건축HUB / 공공데이터포털 · 상권 © 소상공인시장진흥공단',mm(12),mm(197.6));
-      g.fillText('이 조서는 참고용이며 법적 효력이 없습니다. 공부 원본(법적 효력)은 정부24·세움터·토지이음에서 발급받아 확인하세요. 소유자 성명·주민번호는 공개 API에 없어 원본에서 확인해야 합니다.',mm(12),mm(200.6));
+      g.fillText('자료 · 토지대장 요약·토지특성·개별공시지가·토지이용계획·지적도 · 건축물대장 · 상가(상권)정보',mm(12),mm(197.6));
+      g.fillText('이 조서는 참고용이며 법적 효력이 없습니다. 공부 원본(법적 효력)은 담당 관청에서 발급받아 확인하세요. 소유자 성명·주민번호는 공개 자료에 없어 원본에서 확인해야 합니다.',mm(12),mm(200.6));
       g.textAlign='right'; g.fillStyle='#999';
       g.fillText('autooneclick.com/gongbu/',W-mm(12),mm(197.6));
       res(cv);
@@ -1657,7 +1662,7 @@ function run(){
     paintCands();
   });
 }
-/* 찾지 못했을 때 — 브이월드 검색 후보를 한 번에 띄워 한 번만 눌러 고르게 */
+/* 찾지 못했을 때 — 검색 후보를 한 번에 띄워 한 번만 눌러 고르게 */
 function paintCands(){
   var el=$('#cands'); if(!el) return;
   var list=S.cands||[];
@@ -1781,7 +1786,7 @@ function sangRv(){
   out.innerHTML='월 추정 매출 <b>'+num(Math.round(won1))+'원</b> ('+num(Math.round(won1/10000))+'만원 · 30일)'
     +(oc?'':' <span style="color:#FFB3AC;font-weight:900">· 가동률을 넣어 주세요</span>');
 }
-/* 소상공인시장진흥공단 상가(상권)정보 직접 연동 */
+/* 상가(상권)정보 직접 연동 */
 var SBIZ='https://apis.data.go.kr/B553077/api/open/sdsc2';
 function sbizKey(){
   var v=null; try{ v=localStorage.getItem('kts_sbiz_key') }catch(e){}
@@ -1794,7 +1799,7 @@ function sbizParse(res){
     var h0=j.OpenAPI_ServiceResponse.cmmMsgHeader||{};
     return {st:'ERR',msg:h0.returnAuthMsg||h0.errMsg||'',code:String(h0.returnReasonCode||'')};
   }
-  /* 소상공인 상권정보는 {header:{resultCode}, body:{items:[...]}} 모양이다(resultCode 00 정상·03 자료없음) */
+  /* 상권정보는 {header:{resultCode}, body:{items:[...]}} 모양이다(resultCode 00 정상·03 자료없음) */
   var h=j.header||{}, b=j.body||((j.response&&j.response.body)||{});
   var rc=String(h.resultCode!=null?h.resultCode:((j.response&&j.response.header&&j.response.header.resultCode)||''));
   var it=b.items||[];
@@ -1811,7 +1816,7 @@ function sbizCall(path,extra,tries){
   return fetch(url,{cache:'no-store'}).then(function(r){ return r.text().then(function(t){ return {http:r.status,txt:t} }) })
     .catch(function(e){ return {http:0,txt:String(e&&e.message||e)} })
     .then(function(res){
-      /* 포털 일시 장애(429·5xx·연결 실패)는 같은 요청을 조금 쉬었다 다시 한 번만 더 */
+      /* 일시 장애(429·5xx·연결 실패)는 같은 요청을 조금 쉬었다 다시 한 번만 더 */
       var tmp=(res.http===0||res.http===429||res.http>=500);
       if(tmp&&tries>1){ return new Promise(function(r){ setTimeout(r,900) }).then(function(){ return sbizCall(path,extra,tries-1) }) }
       return res;
@@ -1820,7 +1825,7 @@ function sbizCall(path,extra,tries){
 function sbizErrBox(msg){
   return state('err',esc(msg||'상권정보를 받지 못했습니다'))
     +'<div class="btnrow"><a class="btn main" href="https://www.data.go.kr/data/15012005/openapi.do" target="_blank" rel="noopener">상권정보 활용신청</a></div>'
-    +'<p class="note">공공데이터포털에서 <b>소상공인시장진흥공단_상가(상권)정보</b>를 활용신청하면 같은 인증키로 바로 조회됩니다(무료). 승인키는 아래 <b>연결 설정</b>에 넣어 두세요.</p>';
+    +'<p class="note"><b>상가(상권)정보</b>를 활용신청하면 같은 인증키로 바로 조회됩니다(무료). 승인키는 아래 <b>연결 설정</b>에 넣어 두세요.</p>';
 }
 function sbizRun(){
   if(!S.lat||!S.lon){ toast('먼저 주소로 필지를 찾아 주세요'); return }
@@ -1845,7 +1850,7 @@ function sbizRun(){
     var zones=(z.st==='OK'?z.items:[]).slice(0,3).map(function(x){ return (x.mainTrarNm||x.trarNm||x.zoneNm||'')+(x.signguNm?(' · '+x.signguNm):'') }).filter(Boolean);
     var tot=(a.total||a.items.length), capped=tot>a.items.length;
     var h=[];
-    h.push('<div class="rows" style="margin-top:8px"><div class="row"><div class="k">점포 수</div><div class="v"><em>'+num(tot)+'</em>곳 <small>반경 500m · 소상공인 상권정보'+(a.stdrYm?(' · '+a.stdrYm.slice(0,4)+'.'+a.stdrYm.slice(4)):'')+'</small></div></div>'
+    h.push('<div class="rows" style="margin-top:8px"><div class="row"><div class="k">점포 수</div><div class="v"><em>'+num(tot)+'</em>곳 <small>반경 500m · 상권정보'+(a.stdrYm?(' · '+a.stdrYm.slice(0,4)+'.'+a.stdrYm.slice(4)):'')+'</small></div></div>'
       +(zones.length?('<div class="row"><div class="k">상권</div><div class="v">'+esc(zones.join(' / '))+'</div></div>'):'')
       +'</div>');
     h.push('<table class="dt"><thead><tr><th>업종(대분류)</th><th style="text-align:right">점포</th><th>주요 중분류</th></tr></thead><tbody>');
@@ -1854,7 +1859,7 @@ function sbizRun(){
       h.push('<tr><th>'+esc(k)+'</th><td>'+num(g[k].n)+'</td><td class="l">'+esc(ms||'—')+'</td></tr>');
     });
     h.push('</tbody></table>');
-    h.push('<p class="note">'+(capped?('업종별 구성은 가까운 <b>'+num(a.items.length)+'곳</b> 표본입니다. '):'')+'점포 수는 <b>소상공인시장진흥공단 상가(상권)정보</b> 자료입니다. 업종별 <b>추정 매출</b>은 카드 승인 기반이라 공개 API에 없으니, 아래 ①·② 칸에 나이스/제출 자료로 나눠 적어 비교하세요.</p>');
+    h.push('<p class="note">'+(capped?('업종별 구성은 가까운 <b>'+num(a.items.length)+'곳</b> 표본입니다. '):'')+'점포 수는 <b>상가(상권)정보</b> 자료입니다. 업종별 <b>추정 매출</b>은 카드 승인 기반이라 공개 자료에 없으니, 아래 ①·② 칸에 나이스/제출 자료로 나눠 적어 비교하세요.</p>');
     out.innerHTML=h.join('');
   });
 }
@@ -1932,7 +1937,7 @@ function paintKeyState(){
   if(S.dgk===DG_DEF){ el.innerHTML=state('ok','건축물대장·상권정보 인증키 <b>연결됨</b> · 4종 모두 조회됩니다'); return }
   el.innerHTML=state('ok','내 인증키 <b>사용 중</b> · '+esc(S.dgk.slice(0,6))+'…'+esc(S.dgk.slice(-4)));
 }
-$('#vkNote').innerHTML='지도·토지 자료는 브이월드 키로 연결됩니다 · 서비스 주소 '+DOMAIN+' 전용 키를 씁니다.';
+$('#vkNote').innerHTML='지도·토지 자료는 연결된 인증키로 조회됩니다 · 서비스 주소 '+DOMAIN+' 전용 키를 씁니다.';
 
 /* 시작 */
 buildChips(); paintKeyState(); wireSang(); sangPaint(); updateNav();
