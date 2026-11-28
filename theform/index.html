@@ -1698,7 +1698,7 @@ const PRESET_EXBROKER_FIELDS = [
     {id:'p29', label:'을 전화', type:'text', x:52.787, y:87.838, w:15.715, h:2.138},
     {id:'p30', label:'을 성명', type:'text', fit:1, x:74.815, y:87.838, w:5.641, h:2.138},
     {id:'p31', label:'을 자필서명', type:'sign', x:81.061, y:87.648, w:7.790, h:2.565},
-    {id:'c_addr', sec:'7. 중개업자', label:'중개 중개사무소 소재지', type:'text', x:27.670, y:90.350, w:66.958, h:2.050},
+    {id:'c_addr', sec:'7. 중개업자', label:'중개 사무소', type:'text', x:27.670, y:90.350, w:66.958, h:2.050},
     {id:'c_permit', label:'중개 허가번호', type:'text', x:27.670, y:92.680, w:19.275, h:2.050},
     {id:'c_tel', label:'중개 전화', type:'text', x:52.787, y:92.680, w:15.715, h:2.050},
     {id:'c_rep', label:'중개 대표', type:'text', fit:1, x:74.700, y:92.680, w:8.300, h:2.050},
@@ -2986,6 +2986,8 @@ function qkParties(t){
     if (!m || out[x.g].name) return;
     let nm = m[1].replace(/(입니다|입니다만|이고|이며|님|씨|은|는)$/, '');
     if (nm.length > 4) nm = nm.slice(0, 4);
+    /* 313 — '남양주시'·'가평군' 같은 지명을 사람 이름으로 잡지 않는다 */
+    if (/(시|군|구|동|리|읍|면|도)$/.test(nm)) return;
     if (nm.length >= 2 && !BAD.test(nm)) out[x.g].name = nm;
   });
   const tel = /01\d[-.\s]?\d{3,4}[-.\s]?\d{4}/g; let pm;
@@ -3057,12 +3059,20 @@ function qkParse(raw){
   const segB = mi > 0 ? t.slice(mi) : '';
   if (mi > 0){
     A.propA = qkPropText(segA); A.propB = qkPropText(segB);
-    A.evalB = qkAmt(segB, ['평가액', '평가']);
+    A.addrA = qkAddr(segA); A.addrB = qkAddr(segB);
+    /* 313 — 갑 금액은 갑 구간에서만: '갑 … 매23억 / 을 … 평가 5억'이 섞이지 않게 */
+    A.evalA = qkAmt(segA, ['평가액', '평가']) || 0;
+    A.debtA = qkAmt(segA, ['승계채무액', '승계채무', '융자금', '융자', '근저당']) || A.debtA;
+    A.priceA = qkAmt(segA, ['교환대금', '매매대금', '매매가', '매매금액']) || qkShortPrice(segA);
+    A.evalB = qkAmt(segB, ['평가액', '평가']) || 0;
     A.debtB = qkAmt(segB, ['승계채무액', '승계채무', '융자금', '융자']);
+    A.addr = A.addrA || A.addr;
   } else {
     A.propA = qkPropText(t); A.propB = '';
+    A.addrA = A.addr; A.addrB = '';
   }
-  if (!A.evalA) A.evalA = A.price || 0;
+  if (!A.evalA) A.evalA = A.priceA || A.price || 0;
+  if (!A.price) A.price = A.priceA || 0;
   /* 잔금 금액이 글에 없으면 교환대금 − 계약금 − 중도금 (계약서와 같은 셈) */
   if (!A.balance && A.price && A.earnest){
     const rest = A.price - A.earnest - (A.mid || 0);
@@ -3155,7 +3165,12 @@ function qkFill(A){
     if (/승계채무/.test(L)){ putMoney(L, side === 'b' ? A.debtB : A.debtA); return; }
     if (/순가액/.test(L)) return;
     /* 당사자 */
-    if (/^[갑을]\s*주소/.test(L)){ const P = A.parties[side] || {}; put(L, P.addr || (A.addr && side === 'a' ? A.addr : '')); return; }
+    if (/^[갑을]\s*주소/.test(L)){
+      const P = A.parties[side] || {};
+      const pa = side === 'b' ? A.addrB : A.addrA;
+      put(L, P.addr || pa || (A.addr && side === 'a' ? A.addr : ''));
+      return;
+    }
     if (/^[갑을]\s*성명|^[갑을]\s*이름/.test(L)){ const P = A.parties[side] || {}; put(L, P.name); return; }
     if (/^[갑을]\s*주민등록번호/.test(L)){ const P = A.parties[side] || {}; put(L, P.rrn); return; }
     if (/^[갑을]\s*전화/.test(L)){ const P = A.parties[side] || {}; put(L, P.tel); return; }
