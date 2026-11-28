@@ -485,7 +485,7 @@ body.micOn #micBub{z-index:420}   /* 302 — 미리보기(300) 위에서도 듣�
  <div class="body" id="pvmBody"></div>
  <div class="ft"><button class="btn pri" id="pvmPdf">PDF 저장 · 인쇄</button><button class="btn sec" id="pvmPng">이미지(PNG) 저장</button><button class="btn pri" id="pvmStart" hidden>이 양식으로 시작</button></div>
 </div></div>
-<script src="forms.js?v=20261129c"></script>
+<script src="forms.js?v=20261129d"></script>
 <script src="forms_consult.js"></script>
 <script>
 /* ===================== 표준계약서 (표준계약서 원본 사진식) ===================== */
@@ -1087,6 +1087,23 @@ const FONT = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
 /* 303 — 종이 본문 글꼴. 스캔한 원본(교환계약서 당사자용)은 명조, 저희가 그린 서식은 돋보기(고딕) */
 const FONT_SERIF = '"Batang","바탕","Nanum Myeongjo","NanumMyeongjo","Noto Serif KR","Noto Serif CJK KR","AppleMyungjo","Gungsuh","HYMyeongJo",serif';
 const FONT_SANS = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","NanumGothic",sans-serif';
+/* 305 — 칸 안쪽 바탕색(색감 테마·미색 종이)을 그림에서 읽어 그 색으로 덮는다 */
+function cellFillColor(g, x, y, w, h){
+  try{
+    const pts = [[0.15, 0.2], [0.5, 0.2], [0.85, 0.2], [0.15, 0.55], [0.5, 0.55], [0.85, 0.55], [0.15, 0.85], [0.5, 0.85], [0.85, 0.85]];
+    const cnt = {}; let best = '255,255,255', n = 0;
+    pts.forEach(pt => {
+      const px = Math.min(g.canvas.width - 1, Math.max(0, Math.round(x + w * pt[0])));
+      const py = Math.min(g.canvas.height - 1, Math.max(0, Math.round(y + h * pt[1])));
+      const d = g.getImageData(px, py, 1, 1).data;
+      const k = d[0] + ',' + d[1] + ',' + d[2];
+      cnt[k] = (cnt[k] || 0) + 1;
+      if (cnt[k] > n){ n = cnt[k]; best = k; }
+    });
+    const c = best.split(',');
+    return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
+  }catch(e){ return '#fff'; }
+}
 /* 304 — 교환계약서 갑·을의 세 칸(평가액·승계채무액·순가액)을 흰색으로 덮어 지우고
    그 자리에 '내  용' 한 칸을 그린다. 선은 칸 안쪽만 덮어 외곽 테두리는 그대로 둔다. */
 function paperPrep(g, cv, form){
@@ -1100,15 +1117,18 @@ function paperPrep(g, cv, form){
   const lw = Math.max(1, cv.width * 1.15 / 1489);
   (pp.merge || []).forEach(m => {
     const x = m.x / 100 * cv.width, y = m.y / 100 * cv.height, w = m.w / 100 * cv.width, h = m.h / 100 * cv.height;
+    const dx = (m.div != null) ? m.div / 100 * cv.width : null;
     g.save();
-    g.fillStyle = '#fff';
-    g.fillRect(x - lw / 2, y - lw / 2, w + lw, h + lw);
+    /* 305 — 칸 바탕색은 그 종이에서 직접 읽어 쓴다(색감 테마·미색 종이가 지워지지 않게) */
+    g.fillStyle = cellFillColor(g, x, y, dx ? dx - x : w, h);
+    g.fillRect(x - lw / 2, y - lw / 2, (dx ? dx - x : w) + lw, h + lw);
+    if (dx){
+      g.fillStyle = cellFillColor(g, dx, y, x + w - dx, h);
+      g.fillRect(dx, y - lw / 2, (x + w - dx) + lw / 2, h + lw);
+    }
     g.strokeStyle = '#141414'; g.lineWidth = lw; g.lineCap = 'butt';
     g.strokeRect(x + lw / 2, y + lw / 2, w - lw, h - lw);
-    if (m.div != null){
-      const dx = m.div / 100 * cv.width;
-      g.beginPath(); g.moveTo(dx, y + lw); g.lineTo(dx, y + h - lw); g.stroke();
-    }
+    if (dx){ g.beginPath(); g.moveTo(dx, y + lw); g.lineTo(dx, y + h - lw); g.stroke(); }
     g.restore();
   });
   const fam = (pf.fam === 'serif') ? FONT_SERIF : FONT_SANS;
