@@ -1104,15 +1104,11 @@ function cellFillColor(g, x, y, w, h){
     return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
   }catch(e){ return '#fff'; }
 }
-/* 304 — 교환계약서 갑·을의 세 칸(평가액·승계채무액·순가액)을 흰색으로 덮어 지우고
-   그 자리에 '내  용' 한 칸을 그린다. 선은 칸 안쪽만 덮어 외곽 테두리는 그대로 둔다. */
+/* 305 — 교환계약서 갑·을의 아래 칸(평가액·승계채무액·순가액)을 종이 색으로 완전히 덮어 지우고
+   오른쪽 끝까지 트인 '내  용' 한 칸을 그린다. 바깥 테두리만 다시 긋는다. */
 function paperPrep(g, cv, form){
   const pf = form || curForm(), pp = pf && pf.paper; if (!pp) return;
-  (pp.patch || []).forEach(r => {
-    g.fillStyle = '#fff';
-    g.fillRect(r[0] / 100 * cv.width, r[1] / 100 * cv.height, r[2] / 100 * cv.width, r[3] / 100 * cv.height);
-  });
-  /* 305 — 세 칸(평가액·승계채무액·순가액)을 한 칸으로: 안쪽 가로·세로 구분선을 흰색으로 완전히 덮고
+  /* 305 — 세 칸(평가액·승계채무액·순가액)을 한 칸으로: 안쪽 가로·세로 구분선을 종이 색으로 완전히 덮고
      이 칸의 테두리만 다시 그어 오른쪽 끝까지 트인 단일 넓은 칸으로 만든다. */
   const lw = Math.max(1, cv.width * 1.15 / 1489);
   (pp.merge || []).forEach(m => {
@@ -1139,7 +1135,7 @@ function paperPrep(g, cv, form){
     g.fillText(t.t, (t.x + t.w / 2) / 100 * cv.width, (t.y + t.h / 2) / 100 * cv.height);
   });
 }
-/* 304 — '내 용' 한 칸에 소재지·4대 공부와 함께 가액(평가액·승계채무액·순가액)을 적는다 */
+/* 305 — '내 용' 한 칸에 4대 공부와 함께 가액(평가액·승계채무액·순가액)을 적는다 */
 function comboWithValue(f, t){
   const pool = curForm().fields.filter(x => x.grp === f.grp && x.type !== 'sign');
   const amt = re => { const x = pool.find(q => re.test(LBL(q).trim())); return x ? (moneyValue(getV(x.id)) || 0) : 0; };
@@ -1380,12 +1376,12 @@ async function composite(maxW, pg){
   g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
   if (IM) g.drawImage(IM, 0, 0, cv.width, cv.height);
   const FONT_P = (curForm().fam === 'serif') ? FONT_SERIF : FONT_SANS;
-  paperPrep(g, cv);            /* 304 — 세 칸을 지우고 '내  용' 한 칸을 그린다 */
+  paperPrep(g, cv);            /* 305 — 세 칸을 한 칸으로, '내  용' 넓은 칸 */
   const lines = pageInkLines(IM, curForm().id + '|' + bgSrcFor(pg));
   const BODY_H = (lines.body || lines.med || 0.02);   /* 종이 본문 글씨 높이(비율) */
   for (const f of curForm().fields){
     if (f.page && f.page !== pg) continue;
-    if (f.nop) continue;                  /* 304 — 값만 받고 종이에는 안 찍는 칸(가액 3칸) */
+    if (f.nop) continue;                  /* 값만 받고 종이에는 안 찍는 칸(가액 3칸 — '내 용' 줄에 함께 찍힘) */
     let v = getV(f.id); if (v == null || v === '') continue;
     if (v === '0' && !f.money) continue;   /* 면적·지목 등에 남은 0 쓰레기 값은 빈칸 */
     const x = f.x / 100 * cv.width, y = f.y / 100 * cv.height, w = f.w / 100 * cv.width, h = f.h / 100 * cv.height;

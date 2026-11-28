@@ -1606,7 +1606,7 @@ const PRESET_POWER_FIELDS = [
     {id:'p11', label:'위임인 서명·날인', type:'sign', x:67.159, y:67.696, w:21.827, h:8.314}
   ];
 const PRESET_EXCHANGE_FIELDS = [
-    /* 304 — 갑·을 세 칸(평가액·승계채무액·순가액)을 넓은 '내 용' 한 칸으로 묶었다 */
+    /* 305 — 갑·을 세 칸(평가액·승계채무액·순가액)을 넓은 '내 용' 한 칸으로 묶고, 소재지는 대상물건 줄·4대 공부와 가액은 그 칸에 */
     {id:'p0', sec:'1. 부동산의 표시', label:'갑 대상물건', type:'text', x:24.514, y:11.876, w:70.248, h:7.412, stack:1},
     {id:'p1', label:'갑 평가액', type:'number', nop:1, x:24.513, y:14.394, w:29.617, h:2.328},
     {id:'p2', label:'갑 승계채무액', type:'number', nop:1, x:65.212, y:14.394, w:29.416, h:2.328},
@@ -3792,14 +3792,11 @@ function cellFillColor(g, x, y, w, h){
     return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
   }catch(e){ return '#fff'; }
 }
-/* 304 — 교환계약서 갑·을의 세 칸(평가액·승계채무액·순가액)을 지우고 '내  용' 한 칸을 그린다 */
+/* 305 — 교환계약서 갑·을의 아래 칸(평가액·승계채무액·순가액)을 종이 색으로 덮어 지우고
+   오른쪽 끝까지 트인 '내  용' 한 칸을 그린다 (계약서와 같은 그리기) */
 function tfPaperPrep(g, cv, form){
   const pp = (form || CUR) && (form || CUR).paper; if (!pp) return;
-  (pp.patch || []).forEach(r => {
-    g.fillStyle = '#fff';
-    g.fillRect(r[0] / 100 * cv.width, r[1] / 100 * cv.height, r[2] / 100 * cv.width, r[3] / 100 * cv.height);
-  });
-  /* 305 — 세 칸을 한 칸으로: 안쪽 선을 흰색으로 완전히 덮고 테두리만 다시 그어 오른쪽 끝까지 트인 넓은 칸 */
+  /* 305 — 세 칸을 한 칸으로: 안쪽 선을 종이 색으로 완전히 덮고 테두리만 다시 그어 오른쪽 끝까지 트인 넓은 칸 */
   const lw = Math.max(1, cv.width * 1.15 / 1489);
   (pp.merge || []).forEach(m => {
     const x = m.x / 100 * cv.width, y = m.y / 100 * cv.height, w = m.w / 100 * cv.width, h = m.h / 100 * cv.height;
@@ -3919,7 +3916,7 @@ function korAmtWithNum(raw){
   if (!isFinite(n) || !n || n < 1000) return '';
   return korAmount(n) + ' (' + fmtNum(n) + ')';
 }
-/* 304 — '내 용'에 가액(평가액·승계채무액·순가액)까지 함께 적는다 */
+/* 305 — '내 용'에 가액(평가액·승계채무액·순가액)까지 함께 적는다 */
 function tfCombo(f, t){
   const pre = /^갑/.test(f.label || '') ? '갑 ' : (/^을/.test(f.label || '') ? '을 ' : '');
   if (!pre) return t;
@@ -4001,7 +3998,7 @@ async function composite(maxW, pg){
   const W = IM ? (IM.naturalWidth || IM.width) : bgW(), H = IM ? (IM.naturalHeight || IM.height) : bgH(), s = maxW ? Math.min(2, maxW / W) : Math.max(1, 1588 / W);
   const cv = document.createElement('canvas'); cv.width = Math.round(W * s); cv.height = Math.round(H * s);
   const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); if (IM) g.drawImage(IM, 0, 0, cv.width, cv.height);
-  try{ tfPaperPrep(g, cv); }catch(e){}         /* 304 — 세 칸을 지우고 '내  용' 한 칸 */
+  try{ tfPaperPrep(g, cv); }catch(e){}         /* 305 — 세 칸을 한 칸으로, '내  용' 넓은 칸 */
   /* 그림·로고·도장 지운 자리 — 종이 배경부터 깨끗하게 지우고 그 위에 값을 올린다 */
   for (const f of CUR.fields){
     if (f.page && f.page !== pg) continue;
@@ -4017,7 +4014,7 @@ async function composite(maxW, pg){
   const FS0 = Math.min((hs[hs.length >> 1] || 40) * 0.78, cv.width * 0.046);
   for (const f of CUR.fields){
     if (f.type === 'erase') continue;
-    if (f.nop) continue;                      /* 304 — 값만 받고 종이에는 안 찍는 칸(가액 3칸) */
+    if (f.nop) continue;                      /* 값만 받고 종이에는 안 찍는 칸(가액 3칸 — '내 용' 줄에 함께 찍힘) */
     if (f.page && f.page !== pg) continue;
     const x = f.x / 100 * cv.width, y = f.y / 100 * cv.height, w = f.w / 100 * cv.width, h = f.h / 100 * cv.height;
     const v = VALS[f.label]; if (v == null || v === '') continue;
