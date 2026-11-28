@@ -1128,6 +1128,28 @@ function comboWithValue(f, t){
   const line = '평가액 ' + (ev ? comma(ev) + '원' : '—') + ' · 승계채무액 ' + (dt ? comma(dt) + '원' : '—') + ' · 순가액 ' + comma(Math.max(0, ev - dt)) + '원';
   return t ? (t + '\n' + line) : line;
 }
+/* 305 — 낱말 단위로 줄을 바꾼다(괄호·연도가 중간에서 끊기지 않게). 낱말 하나가 칸보다 길 때만 글자로 끊는다 */
+function wrapWords(g, text, maxW){
+  const out = [];
+  const hard = s => { let cur = ''; for (const ch of s){ if (cur && g.measureText(cur + ch).width > maxW){ out.push(cur); cur = ch; } else cur += ch; } return cur; };
+  String(text).split('\n').forEach(par => {
+    let line = '';
+    String(par).split(/(\s+)/).forEach(tok => {
+      if (!tok) return;
+      if (!line.trim()){
+        if (g.measureText(tok).width > maxW) line = hard(tok.replace(/^\s+/, ''));
+        else line = tok.replace(/^\s+/, '');
+        return;
+      }
+      if (g.measureText(line + tok).width <= maxW){ line += tok; return; }
+      out.push(line.replace(/\s+$/, ''));
+      line = tok.replace(/^\s+/, '');
+      if (g.measureText(line).width > maxW) line = hard(line);
+    });
+    out.push(line.replace(/\s+$/, ''));
+  });
+  return out;
+}
 /* 305 — 대상물건 줄(소재지)과 아래 넓은 '내 용' 칸(4대 공부·가액)에 나눠 앉힌다 */
 function drawSplitCell(g, cv, t, geo, fs0, font){
   const W = cv.width, H = cv.height;
@@ -1158,7 +1180,7 @@ function drawSplitCell(g, cv, t, geo, fs0, font){
   let f2 = Math.max(6.5, fs0 * 0.92), ls = [];
   for (let k = 0; k < 90; k++){
     g.font = '400 ' + f2.toFixed(1) + 'px ' + font;
-    ls = wrapText(g, det, avail);
+    ls = wrapWords(g, det, avail);
     if (ls.length * f2 * 1.26 <= bb.h - pad * 0.8 || f2 <= 6.2) break;
     f2 = Math.max(6.2, f2 - .4);
   }
@@ -1976,6 +1998,10 @@ function s5parse(raw) {
     A.propB = tb ? (s5addr(tb) || '') : '';
     A.areasA = s5areas(ta);
     A.areasB = tb ? s5areas(tb) : { land: 0, bldg: 0, any: 0, py: 0 };
+    /* 305 — 갑·을 승계채무액을 따로 읽는다(가액 줄에 그대로 찍히게) */
+    A.loanA = s5amt(ta, S5_LAB.loan) || (mi > 0 ? null : A.loan);
+    A.loanB = tb ? s5amt(tb, S5_LAB.loan) : null;
+    A.evalA2 = s5amt(ta, S5_LAB.evalA); A.evalB2 = tb ? s5amt(tb, S5_LAB.evalA) : null;
   }
   return A;
 }
@@ -2114,7 +2140,7 @@ function s5fill(A, formId, opts) {
     if (/임대보증금/.test(L)) { putMoney(f, A.deposit && A.deposit.v); return; }
     /* 304 — '융자금 승계내용'처럼 금액이 아닌 설명칸에는 금액을 넣지 않는다(같은 금액 2번 찍힘 수리) */
     if (/승계\s*내용|승계\s*방법|승계\s*조건/.test(L)) return;
-    if (/융자|승계채무/.test(L)) { putMoney(f, A.loan && A.loan.v); return; }
+    if (/융자|승계채무/.test(L)) { putMoney(f, f.grp === 'b' ? (A.loanB && A.loanB.v) : ((A.loanA && A.loanA.v) || (A.loan && A.loan.v))); return; }
   });
   return done;
 }

@@ -3811,6 +3811,24 @@ function tfStack(g, t, x, y, w, h, fs0, font, pad){
   if (dl.length){ setFs(f2); dl.forEach((ln, i) => g.fillText(ln, x + pad, top + lh1 + (i + 1) * lh2 - lh2 * 0.22)); }
   g.restore();
 }
+/* 305 — 낱말 단위 줄바꿈(괄호·연도가 중간에서 끊기지 않게) — 계약서와 같은 규칙 */
+function wrapWords(g, text, maxW){
+  const out = [];
+  const hard = s => { let cur = ''; for (const ch of s){ if (cur && g.measureText(cur + ch).width > maxW){ out.push(cur); cur = ch; } else cur += ch; } return cur; };
+  String(text).split('\n').forEach(par => {
+    let line = '';
+    String(par).split(/(\s+)/).forEach(tok => {
+      if (!tok) return;
+      if (!line.trim()){ line = g.measureText(tok).width > maxW ? hard(tok.replace(/^\s+/, '')) : tok.replace(/^\s+/, ''); return; }
+      if (g.measureText(line + tok).width <= maxW){ line += tok; return; }
+      out.push(line.replace(/\s+$/, ''));
+      line = tok.replace(/^\s+/, '');
+      if (g.measureText(line).width > maxW) line = hard(line);
+    });
+    out.push(line.replace(/\s+$/, ''));
+  });
+  return out;
+}
 /* 305 — 대상물건 줄(소재지)과 아래 넓은 '내 용' 칸(4대 공부·가액)에 나눠 앉힌다 (계약서와 같은 그리기) */
 function tfSplit(g, cv, t, geo, fs0, font){
   const W = cv.width, H = cv.height;
@@ -3839,7 +3857,7 @@ function tfSplit(g, cv, t, geo, fs0, font){
   let f2 = Math.max(6.5, fs0 * 0.92), ls = [];
   for (let k = 0; k < 90; k++){
     g.font = '400 ' + f2.toFixed(1) + 'px ' + font;
-    ls = wrapText(g, det, avail);
+    ls = wrapWords(g, det, avail);
     if (ls.length * f2 * 1.26 <= bb.h - pad * 0.8 || f2 <= 6.2) break;
     f2 = Math.max(6.2, f2 - .4);
   }
