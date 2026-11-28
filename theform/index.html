@@ -28,6 +28,7 @@ header.top{position:sticky;top:0;z-index:40;background:rgba(10,17,40,.95);border
 .sp{flex:1}
 .keyb{font-size:10px;font-weight:800;color:var(--amber2);border:1px solid rgba(255,107,0,.45);border-radius:999px;padding:5px 8px;white-space:nowrap;flex:0 0 auto}
 @media (max-width:420px){ .brand small{display:none} }
+.bk{flex:0 0 auto;width:34px;height:34px;border-radius:10px;border:1px solid var(--line2);background:#101E3A;color:#F3F6FA;font-size:16px;font-weight:900;display:grid;place-items:center;line-height:1}
 /* 계약서와 같은 카드 틀 (288-⑨ 통일) */
 .wsec{background:linear-gradient(180deg,#12203C 0%,#0F1B33 100%);border:1px solid var(--line);border-radius:14px;padding:9px 10px;margin-top:8px}
 .wsec>h3{font-size:13.5px;font-weight:900;color:#fff;display:flex;align-items:center;gap:6px;line-height:1.3}
@@ -103,7 +104,6 @@ main{padding:12px 14px 120px}
 .fld.sel .hd2{display:block}
 .fld.ez{border-color:#EF4444;border-style:dashed;background:rgba(255,255,255,.92)}
 .fld.ez span{color:#B91C1C;font-weight:900}
-#ezBtn.on{color:var(--on-amber);background:linear-gradient(145deg,var(--amber2),var(--amber));border-color:var(--amber)}
 .tools{display:flex;gap:6px;margin-top:8px}
 .tools button{flex:1;font-size:12.5px;font-weight:900;border-radius:10px;padding:10px 4px;background:#12203C;border:1px solid var(--line2);color:#E6EDF7}
 .tools button.pl{font-size:12.5px;color:#E6EDF7}
@@ -255,6 +255,20 @@ body.fill #kts-helper-btn .kh-tip{display:none!important}
 .ftabs button b{display:block;font-size:10px;font-weight:800;color:#7C8DA6;margin-top:2px}
 .ftabs button.on{background:linear-gradient(180deg,#FF8A2B,#FF6B00);border-color:#FF6B00;color:#0A1224}
 .ftabs button.on b{color:#3A1A00}
+/* 320 — 첫 화면 두 갈래(내 사진·PDF / 기본 서식) + 작성 중 상단 양식 바꾸기 */
+.twopick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px}
+.pick2{display:flex;flex-direction:column;gap:3px;align-items:flex-start;text-align:left;border-radius:14px;padding:13px 12px;min-height:76px;border:1px solid var(--line2);background:#0F1B33}
+.pick2 b{font-size:14.5px;font-weight:900;color:#fff;letter-spacing:-.4px;line-height:1.25}
+.pick2 em{font-style:normal;font-size:10.5px;font-weight:800;color:#9FB0C7;line-height:1.3}
+.pick2.pri{background:linear-gradient(150deg,#FFA24D,#FF6B00);border-color:#FF6B00}
+.pick2.pri b,.pick2.pri em{color:#0A1224}
+.pick2.pri em{color:#3A1A00}
+@media (max-width:340px){ .twopick{grid-template-columns:1fr} }
+.nowbar{display:flex;gap:6px;align-items:center;padding:0 14px 8px}
+.nowbar button{display:flex;align-items:center;gap:5px;min-height:36px;border:1px solid var(--line2);background:#101E3A;border-radius:999px;padding:0 11px;font-size:11.5px;font-weight:900;color:#DCE6F2}
+.nowbar button b{font-size:12px;font-weight:900;color:#FFC08A;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nowbar .up{margin-left:auto;color:#0A1224;background:var(--amber2);border-color:var(--amber)}
+body.step2 .ftabs,body.step3 .ftabs,body.step4 .ftabs{display:none}
 #cvPane{display:none}
 body.cv #cvPane{display:block}
 body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.cv .kux-free,body.cv .kux-flow,body.cv .kuxguide,body.cv .kux-morebar{display:none!important}
@@ -287,6 +301,7 @@ body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.
 <div id="app">
 <header class="top">
  <div class="hd">
+  <button type="button" class="bk" id="headBack" aria-label="뒤로">←</button>
   <div class="brand"><span class="mark">양</span>양식만들기 <small>KTS 원클릭</small></div>
   <span class="sp"></span>
   <a href="https://autooneclick.com/" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;font-size:11px;font-weight:800;color:#FFA24D;text-decoration:none;border:1px solid rgba(255,107,0,.45);border-radius:999px;padding:5px 9px;white-space:nowrap;flex:0 0 auto;letter-spacing:-.2px;">← 원클릭 쇼룸</a>
@@ -296,6 +311,10 @@ body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.
   <button type="button" data-tab="form" aria-pressed="true">① 종이 양식 채우기<b>사진 위 빈칸 → 한글·엑셀·PDF</b></button>
   <button type="button" data-tab="convert" aria-pressed="false">② 표 사진 → 한글·엑셀<b>구 문서변환기 · 원본 서식 유지</b></button>
  </nav>
+ <div class="nowbar" id="nowBar" hidden>
+  <button type="button" id="switchBtn" title="다른 양식으로 바꾸기"><span>양식 바꾸기</span><b id="curFormName">양식</b> ⌄</button>
+  <button type="button" class="up" id="uploadBtn2" title="새 사진·PDF 올리기">📷 사진·PDF</button>
+ </div>
  <div class="prog"><div class="track"><div class="fill" id="tfill"></div></div>
   <div class="lbls" id="steps"><button data-s="1">양식</button><button data-s="3">작성</button><button data-s="4">출력</button></div></div>
 </header>
@@ -305,10 +324,12 @@ body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.
 <!-- ① 등록 — 대문: 사진 올리기 · 표준 양식 바로 쓰기 (2026-11-25 개편) -->
 <section class="scr" id="s1">
  <div class="card start">
-  <div class="row"><button class="btn pri big" id="pickBtn">📷 사진으로 양식 올리기</button></div>
-  <p class="kv sm">종이 양식을 찍으면 기울기를 바로잡고 빈칸을 자동으로 잡아 내 양식으로 저장합니다.</p>
-  <div class="row" style="margin-top:2px"><button class="btn sec sm" id="storeBtn">📚 서식 창고 — 표준계약서 · 확인설명서 · 영수증</button></div>
-  <div class="stdttl">📄 표준 양식 바로 쓰기 <em>누르면 바로 값 입력</em></div>
+  <div class="twopick">
+   <button type="button" class="pick2 pri" id="pickBtn"><b>📷 내 사진·PDF 올리기</b><em>찍거나 PDF로 올리면 빈칸을 잡아 줍니다</em></button>
+   <button type="button" class="pick2" id="storeBtn"><b>📄 기본 서식</b><em>매매 · 임대 · 교환 · 위임 …</em></button>
+  </div>
+  <p class="kv sm">사진은 기울기를 바로잡아 내 양식으로 담고, PDF는 첫 쪽을 그대로 양식으로 씁니다.</p>
+  <div class="stdttl">📄 자주 쓰는 기본 서식 <em>누르면 바로 값 입력</em></div>
   <div class="stdgrid" id="stdGrid">
    <button type="button" data-std="p_sale">부동산 매매계약서</button>
    <button type="button" data-std="p_lease">부동산 임대차계약서</button>
@@ -318,7 +339,8 @@ body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.
    <button type="button" data-std="p_consult">컨설팅 전속약정서</button>
   </div>
   <p class="kv sm">비워 둔 칸은 원본 빈칸 그대로 나옵니다 · 표준 양식은 열쇠 없이 무료</p>
-  <input type="file" id="photoIn" accept="image/*" hidden>
+  <p class="kv sm" style="margin-top:8px">이미 가진 엑셀·한글 파일의 표·글자를 고치려면 → <a href="../viewer/edit.html" style="font-weight:900">표·글자 고치기</a></p>
+  <input type="file" id="photoIn" accept="image/*,application/pdf" hidden>
   <div id="regBox" style="display:none">
    <div class="stage" id="regStage"><canvas id="regCv"></canvas></div>
    <div class="seg" id="regSeg"><button data-v="fix" class="on">보정 후</button><button data-v="raw">보정 전</button></div>
@@ -340,12 +362,10 @@ body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.
   <div class="tools autow">
    <button class="auto" id="autoF" type="button">자동 박스 다시 찾기</button><button class="pl" id="keepBtn" type="button">👆 지울 박스만 톡</button><button class="pl" id="addF" title="칸 추가">+ 칸 추가</button><button class="pl txt" id="delF" title="칸 삭제">칸 삭제</button><button id="undoF">되돌리기</button><button id="redoF">다시</button>
   </div>
-  <div class="tools"><button id="ezBtn" title="그림·로고·도장 자리를 지웁니다">🖼 그림·도장 지우기</button></div>
-  <p class="kv" id="ezTip">그림·로고·도장이 있는 자리를 눌러 <b style="color:#FFC08A">흰색으로 지우고</b>, 그 자리에 글자를 넣고 싶으면 [글자 칸으로]를 누르세요.</p>
+  <p class="kv" id="fixHint">기존 글자·도장을 지우고 고쳐야 하는 문서는 위 <b style="color:#FFC08A">② 표 사진 → 한글·엑셀</b>로 바꾼 뒤 그 파일에서 고치세요.</p>
   <div class="stage" id="edStage"></div>
   <div id="autoBar"><span>자동으로 <b id="autoN">0</b>칸을 찾았습니다 · 지울 박스만 톡 누르세요</span><button type="button" id="keepDone">이대로 남기기</button><button type="button" id="autoClr">모두 지우기</button></div>
   <div id="fEdit" style="display:none">
-   <div class="row" id="ezConvRow" style="display:none;margin-top:0"><button class="btn pri sm" id="ezConv">🅰 이 자리에 글자 칸 만들기</button></div>
    <label class="lb">이름표<em>예: 성명 · 금액 · 날짜</em></label>
    <input id="fLabel" maxlength="30">
    <label class="lb">성격</label>
@@ -385,6 +405,7 @@ body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.
   <p class="sub">값을 넣을 칸을 누르면 칸 옆에 <b style="color:#FFC08A">🎤</b> 하나가 붙습니다 — 말하면 그 칸에 들어가고, 아래 <b style="color:#FFC08A">[▶]</b>로 다음 칸으로 넘어갑니다. 옆의 <b style="color:#FFC08A">[?]</b> 도우미가 넣을 칸을 가리킵니다.</p>
   <div class="row" style="margin-top:6px"><button class="btn sec sm" id="clearVals">값 모두 지우기</button></div>
   <div id="fillInfo">사진 자동 채우기: AI 열쇠가 있으면 정확하게, 없으면 기기 안 무료 글자 인식으로 읽습니다.</div>
+  <p class="kv sm" id="gbNote">4대 공부 자동 기입은 <b style="color:#FFC08A">참고용</b>입니다 · 계약 전 등기부등본·토지대장으로 한 번 더 확인하세요.</p>
   <div id="valList"></div>
  </div>
 </section>
@@ -433,7 +454,7 @@ body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.
    <button class="btn sec" id="exPrint">인쇄 · PDF 저장</button>
    <button class="btn sec" id="goSign">🖊️ 도장 찍으러 가기 (더싸인)</button>
   </div>
-  <p class="kv" id="exInfo">저장한 파일은 더뷰(<a href="../viewer.html">viewer.html</a>)로 바로 열어 확인할 수 있습니다.</p>
+  <p class="kv" id="exInfo">저장한 파일은 더뷰(<a href="../viewer.html">viewer.html</a>)로 바로 열어 확인할 수 있습니다 · 고칠 곳이 있으면 <a href="../viewer/edit.html" style="font-weight:900">표·글자 고치기</a></p>
   <p class="kv">[도장 찍으러 가기]를 누르면 방금 작성한 계약서가 더싸인에 그대로 올라갑니다. 사인·도장을 찍어 내려받으세요. (파일은 이 기기 안에서만 넘어갑니다)</p>
  </div></section>
 
@@ -481,7 +502,10 @@ body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.
 <div id="storeSheet">
  <div class="pane">
   <div class="hd"><b>📚 서식 창고</b><button type="button" id="ssClose">닫기</button></div>
-  <p class="kv sm" style="margin-top:4px">내 종이 양식이 기본입니다. 필요한 서식만 여기서 골라 부르세요 — 모두 열쇠 없이 무료입니다.</p>
+  <p class="kv sm" style="margin-top:4px">쓰던 양식을 그대로 이어 쓰거나, 다른 서식으로 갈아 끼우세요 — 모두 열쇠 없이 무료입니다.</p>
+  <div class="grid" style="margin-top:8px"><button type="button" class="wide" id="ssUpload" style="background:linear-gradient(150deg,#FFA24D,#FF6B00);color:#0A1224;border-color:#FF6B00;font-weight:900">📷 내 사진·PDF 올리기 (새 양식)</button></div>
+  <div class="grp" id="ssMineGrp" hidden>⓪ 내 양식 — 이어서 쓰기</div>
+  <div class="grid" id="ssMine"></div>
   <div class="grp">① 표준계약서 — 빈칸만 채워 서명·인쇄</div>
   <div class="grid">
    <button type="button" data-cf="sale">부동산 매매계약서</button>
@@ -1641,41 +1665,45 @@ const PRESET_EXCHANGE_FIELDS = [
     {id:'p31', label:'을 자필서명', type:'sign', x:81.061, y:91.924, w:7.790, h:2.565}
 ];
 const PRESET_EXBROKER_FIELDS = [
-    {"id":"pa_thing","label":"갑 물건 표시","type":"text","stack":1,"x":27.938,"y":15.451,"w":64.271,"h":3.515},
-    {"id":"pb_thing","label":"을 물건 표시","type":"text","stack":1,"x":27.938,"y":19.014,"w":64.271,"h":3.515},
-    {"id":"diff","label":"교환차액","type":"number","x":28.475,"y":25,"w":55.136,"h":1.425},
-    {"id":"earnest","label":"계약금","type":"number","x":28.543,"y":26.606,"w":12.76,"h":1.283},
-    {"id":"e_y","label":"계약금 년","type":"text","x":45.467,"y":26.606,"w":3.761,"h":1.283},
-    {"id":"e_m","label":"계약금 월","type":"text","x":51.108,"y":26.606,"w":2.821,"h":1.283},
-    {"id":"e_d","label":"계약금 일","type":"text","x":55.809,"y":26.606,"w":2.821,"h":1.283},
-    {"id":"middle","label":"중도금","type":"number","x":28.543,"y":28.078,"w":12.76,"h":1.283},
-    {"id":"m_y","label":"중도금 년","type":"text","x":45.467,"y":28.078,"w":3.761,"h":1.283},
-    {"id":"m_m","label":"중도금 월","type":"text","x":51.108,"y":28.078,"w":2.821,"h":1.283},
-    {"id":"m_d","label":"중도금 일","type":"text","x":55.809,"y":28.078,"w":2.821,"h":1.283},
-    {"id":"balance","label":"잔금","type":"number","x":28.543,"y":29.551,"w":12.76,"h":1.283},
-    {"id":"b_y","label":"잔금 년","type":"text","x":45.467,"y":29.551,"w":3.761,"h":1.283},
-    {"id":"b_m","label":"잔금 월","type":"text","x":51.108,"y":29.551,"w":2.821,"h":1.283},
-    {"id":"b_d","label":"잔금 일","type":"text","x":55.809,"y":29.551,"w":2.821,"h":1.283},
-    {"id":"special","label":"특약사항","type":"text","x":7.723,"y":48.652,"w":84.553,"h":13.872},
-    {"id":"date_y","label":"작성일 년","type":"text","x":71.592,"y":82.372,"w":5.776,"h":1.283},
-    {"id":"date_m","label":"작성일 월","type":"text","x":80.054,"y":82.372,"w":3.761,"h":1.283},
-    {"id":"date_d","label":"작성일 일","type":"text","x":86.501,"y":82.372,"w":3.761,"h":1.283},
-    {"id":"a_addr","label":"갑 주소","type":"text","x":23.774,"y":84.296,"w":63.067,"h":1.425},
-    {"id":"a_sign","label":"갑 (인)","type":"sign","x":86.908,"y":85.033,"w":5.44,"h":1.425},
-    {"id":"a_rrn","label":"갑 주민등록번호","type":"text","x":23.774,"y":85.769,"w":25.453,"h":1.425},
-    {"id":"a_tel","label":"갑 전화","type":"text","x":57.354,"y":85.769,"w":12.021,"h":1.425},
-    {"id":"a_name","label":"갑 성명","type":"text","x":76.83,"y":85.769,"w":10.011,"h":1.425},
-    {"id":"b_addr","label":"을 주소","type":"text","x":23.774,"y":87.242,"w":63.067,"h":1.425},
-    {"id":"b_sign","label":"을 (인)","type":"sign","x":86.908,"y":87.978,"w":5.44,"h":1.425},
-    {"id":"b_rrn","label":"을 주민등록번호","type":"text","x":23.774,"y":88.714,"w":25.453,"h":1.425},
-    {"id":"b_tel","label":"을 전화","type":"text","x":57.354,"y":88.714,"w":12.021,"h":1.425},
-    {"id":"b_name","label":"을 성명","type":"text","x":76.83,"y":88.714,"w":10.011,"h":1.425},
-    {"id":"c_office_addr","label":"중개 중개사무소 소재지","type":"text","x":23.774,"y":90.468,"w":63.067,"h":1.425},
-    {"id":"c_sign","label":"중개 중개업자 (인)","type":"sign","x":86.908,"y":90.187,"w":5.44,"h":6.06},
-    {"id":"c_permit","label":"중개 허가번호","type":"text","x":23.774,"y":92.504,"w":25.453,"h":1.425},
-    {"id":"c_tel","label":"중개 전화","type":"text","x":57.354,"y":92.504,"w":12.021,"h":1.425},
-    {"id":"c_rep","label":"중개 대표","type":"text","x":76.83,"y":92.504,"w":10.011,"h":1.425},
-    {"id":"c_office","label":"중개 상호","type":"text","x":23.774,"y":94.54,"w":63.067,"h":1.425}
+    /* 311 — 상단(부동산의 표시·대금·특약·교환인)은 당사자용과 똑같이, 맨 아래에만 중개업자란 */
+    {id:'p0', sec:'1. 부동산의 표시', label:'갑 대상물건', type:'text', x:24.514, y:11.876, w:70.248, h:7.412, stack:1},
+    {id:'p1', label:'갑 평가액', type:'number', nop:1, x:24.513, y:14.394, w:29.617, h:2.328},
+    {id:'p2', label:'갑 승계채무액', type:'number', nop:1, x:65.212, y:14.394, w:29.416, h:2.328},
+    {id:'p3', label:'갑 순가액', type:'number', nop:1, x:24.513, y:16.912, w:70.181, h:2.328},
+    {id:'p4', label:'을 대상물건', type:'text', x:24.514, y:19.477, w:70.248, h:7.364, stack:1},
+    {id:'p5', label:'을 평가액', type:'number', nop:1, x:24.513, y:21.995, w:29.617, h:2.328},
+    {id:'p6', label:'을 승계채무액', type:'number', nop:1, x:65.212, y:21.995, w:29.416, h:2.328},
+    {id:'p7', label:'을 순가액', type:'number', nop:1, x:24.513, y:24.513, w:70.181, h:2.328},
+    {id:'p8', sec:'2. 교환대금 · 지급', label:'교환대금(한글)', type:'text', x:19.208, y:30.831, w:29.147, h:2.280},
+    {id:'p9', label:'계약금(한글)', type:'text', x:19.208, y:33.302, w:29.147, h:2.328},
+    {id:'p10', label:'중도금(한글)', type:'text', x:19.208, y:35.819, w:29.147, h:2.328},
+    {id:'p11', label:'중도금 년', type:'text', x:53.727, y:35.819, w:8.731, h:2.328},
+    {id:'p12', label:'중도금 월', type:'text', x:64.674, y:35.819, w:5.373, h:2.328},
+    {id:'p13', label:'중도금 일', type:'text', x:72.398, y:35.819, w:5.238, h:2.328},
+    {id:'p14', label:'잔금(한글)', type:'text', x:19.208, y:38.385, w:29.147, h:2.280},
+    {id:'p15', label:'잔금 년', type:'text', x:53.727, y:38.385, w:8.731, h:2.280},
+    {id:'p16', label:'잔금 월', type:'text', x:64.674, y:38.385, w:5.373, h:2.280},
+    {id:'p17', label:'잔금 일', type:'text', x:72.398, y:38.385, w:5.238, h:2.280},
+    {id:'p18', sec:'3. 특약사항', label:'특약사항', type:'text', x:15.581, y:57.672, w:79.113, h:17.900, multi:1, top:1, fs:23},
+    {id:'p19', sec:'4. 작성일', label:'작성일 년', type:'text', x:70.517, y:77.434, w:8.731, h:2.090},
+    {id:'p20', label:'작성일 월', type:'text', x:81.263, y:77.434, w:4.433, h:2.090},
+    {id:'p21', label:'작성일 일', type:'text', x:87.576, y:77.434, w:4.164, h:2.090},
+    {id:'p22', sec:'5. 교환인 (갑)', label:'갑 주소', type:'text', x:27.670, y:80.237, w:66.958, h:2.280},
+    {id:'p23', label:'갑 주민등록번호', type:'text', x:27.670, y:82.802, w:19.275, h:2.233},
+    {id:'p24', label:'갑 전화', type:'text', x:52.787, y:82.802, w:15.715, h:2.233},
+    {id:'p25', label:'갑 성명', type:'text', fit:1, x:74.815, y:82.802, w:5.641, h:2.233},
+    {id:'p26', label:'갑 자필서명', type:'sign', x:81.061, y:82.660, w:7.790, h:2.565},
+    {id:'p27', sec:'6. 교환인 (을)', label:'을 주소', type:'text', x:27.670, y:85.320, w:66.958, h:2.233},
+    {id:'p28', label:'을 주민등록번호', type:'text', x:27.670, y:87.838, w:19.275, h:2.138},
+    {id:'p29', label:'을 전화', type:'text', x:52.787, y:87.838, w:15.715, h:2.138},
+    {id:'p30', label:'을 성명', type:'text', fit:1, x:74.815, y:87.838, w:5.641, h:2.138},
+    {id:'p31', label:'을 자필서명', type:'sign', x:81.061, y:87.648, w:7.790, h:2.565},
+    {id:'c_addr', sec:'7. 중개업자', label:'중개 중개사무소 소재지', type:'text', x:27.670, y:90.350, w:66.958, h:2.050},
+    {id:'c_permit', label:'중개 허가번호', type:'text', x:27.670, y:92.680, w:19.275, h:2.050},
+    {id:'c_tel', label:'중개 전화', type:'text', x:52.787, y:92.680, w:15.715, h:2.050},
+    {id:'c_rep', label:'중개 대표', type:'text', fit:1, x:74.700, y:92.680, w:8.300, h:2.050},
+    {id:'c_office', label:'중개 상호', type:'text', x:27.670, y:95.060, w:55.600, h:2.050},
+    {id:'c_sign', label:'중개 중개업자 (인)', type:'sign', x:83.420, y:92.680, w:11.300, h:4.520}
 ];
 const PRESET_LEASE_FIELDS = [
     {"id":"prop_addr","label":"소재지","type":"text","x":17.864,"y":16.56,"w":74.345,"h":2.09},
@@ -1774,9 +1802,12 @@ const PRESETS = [
           label:[{t:'내  용',x:15.10,w:9.20,y:14.30,h:5.08,fs:24},{t:'내  용',x:15.10,w:9.20,y:21.90,h:5.04,fs:24}],
           split:{a:{head:[24.60,11.83,70.00,2.42],body:[24.62,14.36,69.96,4.96]},
                  b:{head:[24.60,19.42,70.00,2.42],body:[24.62,21.96,69.96,4.92]}}, fam:'serif'}},
-  {id:'p_exbroker', name:'부동산 교환계약서(중개사용)', builtin:true, bgUrl:'tpl_exbroker.png', themes:['mono','sky','green','gray'], theme:'sky', fields:PRESET_EXBROKER_FIELDS,
-   paper:{merge:[{x:17.80,y:15.39,w:74.41,h:3.56,div:27.87},{x:17.80,y:18.95,w:74.41,h:3.56,div:27.87}],
-          label:[{t:'내  용',x:17.86,w:9.95,y:15.39,h:3.56,fs:22},{t:'내  용',x:17.86,w:9.95,y:18.95,h:3.56,fs:22}]}},
+  {id:'p_exbroker', name:'부동산 교환계약서(중개사용)', builtin:true, bgUrl:'tpl_exbroker.png', fields:PRESET_EXBROKER_FIELDS,
+   /* 311 — 상단은 당사자용과 같은 종이(같은 '내 용' 칸·같은 자리), 맨 아래에만 중개업자란을 붙인 종이를 쓴다 */
+   paper:{merge:[{x:15.04,y:14.30,w:79.86,h:5.08,div:24.38},{x:15.04,y:21.90,w:79.86,h:5.04,div:24.38}],
+          label:[{t:'내  용',x:15.10,w:9.20,y:14.30,h:5.08,fs:24},{t:'내  용',x:15.10,w:9.20,y:21.90,h:5.04,fs:24}],
+          split:{a:{head:[24.60,11.83,70.00,2.42],body:[24.62,14.36,69.96,4.96]},
+                 b:{head:[24.60,19.42,70.00,2.42],body:[24.62,21.96,69.96,4.92]}}, fam:'serif'}},
   {id:'p_lease', name:'부동산 임대차계약서', builtin:true, bgUrl:'tpl_lease.png', themes:['mono','sky','green','gray'], theme:'sky', fields:PRESET_LEASE_FIELDS},
   {id:'p_consult', name:'부동산 컨설팅 전속 거래 약정서', builtin:true, bgUrls:['tpl_consult_p1.png','tpl_consult_p2.png'], themes:['mono','sky','green','gray'], theme:'sky', fields:PRESET_CONSULT_FIELDS}
 ];
@@ -1867,7 +1898,6 @@ let CUR = null;          /* 지금 다루는 양식 */
 let BG = null;           /* 배경 이미지(Image 또는 Canvas) */
 let VALS = {};           /* 값 */
 let SEL = -1;            /* 선택한 칸 */
-let EZMODE = false;      /* 그림·도장 지우기 모드 */
 let UNDO = [], REDO = [];
 let REG = null;          /* 등록 중 사진 {raw: canvas, fix: canvas} */
 
@@ -1987,6 +2017,45 @@ function warp(cv, pts){
   let acc = 0, tot = q.length / 16; for (let v = 255; v >= 0; v--){ acc += hs[v]; if (acc > tot * 0.25){ mx = v; break; } }
   if (mx > 120 && mx < 250){ const f = 250 / mx; for (let i = 0; i < q.length; i += 4){ q[i] = Math.min(255, q[i] * f); q[i + 1] = Math.min(255, q[i + 1] * f); q[i + 2] = Math.min(255, q[i + 2] * f); } og.putImageData(d2, 0, 0); }
   return out;
+}
+/* 320 — PDF를 올려도 첫 쪽을 양식 종이로 쓴다 (설치 없이 브라우저 안에서만) */
+function isPdfFile(f){ return !!f && (/pdf/i.test(f.type || '') || /\.pdf$/i.test(f.name || '')); }
+async function loadPdfJs(){
+  if (window.pdfjsLib) return window.pdfjsLib;
+  await new Promise((res, rej) => { const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+  if (!window.pdfjsLib) throw new Error('PDF를 읽는 도구를 불러오지 못했습니다');
+  try{ window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; }catch(e){}
+  return window.pdfjsLib;
+}
+async function pdfFirstPage(file){
+  const lib = await loadPdfJs();
+  const buf = await file.arrayBuffer();
+  const pdf = await lib.getDocument({ data: buf }).promise;
+  const page = await pdf.getPage(1);
+  const v0 = page.getViewport({ scale: 1 });
+  const scale = Math.min(3, Math.max(1.5, 2000 / Math.max(v0.width, v0.height)));
+  const vp = page.getViewport({ scale: scale });
+  const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+  await page.render({ canvasContext: g, viewport: vp }).promise;
+  const pages = pdf.numPages || 1;
+  try{ pdf.destroy(); }catch(e){}
+  return { cv: cv, pages: pages };
+}
+async function onPaperFile(file){
+  if (!file) return;
+  if (!isPdfFile(file)) return onPhoto(file);
+  busyOn('PDF 첫 쪽을 양식으로 여는 중…');
+  try{
+    const r = await pdfFirstPage(file);
+    const blob = await new Promise(res => r.cv.toBlob(res, 'image/jpeg', 0.92));
+    busyOff();
+    if (!blob) return toast('PDF를 그림으로 바꾸지 못했습니다');
+    await onPhoto(new File([blob], 'pdf_page1.jpg', { type: 'image/jpeg' }));
+    if (r.pages > 1) toast('PDF ' + r.pages + '쪽 중 첫 쪽을 양식으로 썼습니다');
+  }catch(e){ busyOff(); toast(e.message || 'PDF를 열지 못했습니다 — 사진으로 찍어 올려 주세요'); }
 }
 async function onPhoto(file){
   if (!file) return;
@@ -2121,7 +2190,7 @@ function undo(){ if (!UNDO.length) return toast('되돌릴 것이 없습니다')
 function redo(){ if (!REDO.length) return toast('다시 할 것이 없습니다'); UNDO.push(JSON.stringify(CUR.fields)); CUR.fields = JSON.parse(REDO.pop()); drawEditor(); }
 const ro = () => !!(CUR && CUR.builtin);
 function addField(x, y){
-  if (ro()) return toast('기본 양식은 [복제] 후 고칠 수 있습니다 · 그림은 [🖼 그림·도장 지우기]로 지울 수 있습니다');
+  if (ro()) return toast('기본 양식은 [복제] 후 고칠 수 있습니다');
   snap();
   const n = CUR.fields.filter(f => f.type !== 'erase').length + 1, w = 26, h = 3.6;
   CUR.fields.push({id:uid(), label:'칸' + n, type:'text', x:Math.max(0, Math.min(100 - w, x - w / 2)), y:Math.max(0, Math.min(100 - h, y - h / 2)), w, h});
@@ -2133,14 +2202,6 @@ function saveAddF(){
   if (!CUR) return;
   const add = (CUR.fields || []).filter(f => f._add);
   try{ if (add.length) localStorage.setItem('tf_addf_' + CUR.id, JSON.stringify(add)); else localStorage.removeItem('tf_addf_' + CUR.id); }catch(e){}
-}
-function addErase(x, y){
-  if (!CUR) return toast('먼저 양식을 열어 주세요');
-  snap();
-  const w = 20, h = 5;
-  CUR.fields.push({id:uid(), label:'지운 자리', type:'erase', x:Math.max(0, Math.min(100 - w, x - w / 2)), y:Math.max(0, Math.min(100 - h, y - h / 2)), w, h, _add:1});
-  SEL = CUR.fields.length - 1; saveAddF(); drawEditor();
-  toast('그림 자리를 지웠습니다 · [🅰 이 자리에 글자 칸 만들기]를 누르면 그 자리에 글을 넣습니다');
 }
 function delField(){
   const f = CUR.fields[SEL];
@@ -2182,11 +2243,10 @@ function drawEditor(){
   }
   const f = CUR.fields[SEL];
   $('#fEdit').style.display = f ? 'block' : 'none';
-  $('#ezConvRow').style.display = (f && f.type === 'erase') ? 'flex' : 'none';
   if (f){ $('#fLabel').value = f.label; $$('#fType button').forEach(b => b.classList.toggle('on', b.dataset.v === (f.type === 'sign' ? 'sign' : 'text'))); $('#fLabel').disabled = ro() && !f._add; }
-  $('#fCount').textContent = `빈칸 ${CUR.fields.filter(x => x.type !== 'erase').length}개 · 지운 자리 ${CUR.fields.filter(x => x.type === 'erase').length}곳 · 되돌리기 ${UNDO.length}단계 저장됨` + (CUR.fields.some(x => x._auto) ? ` · 자동 ${CUR.fields.filter(x => x._auto).length}칸` : '') + ` · 프리셋 ${myPresets().length}개` + (ro() ? ' · 기본 양식은 보기 전용' : '');
+  $('#fCount').textContent = `빈칸 ${CUR.fields.filter(x => x.type !== 'erase').length}개 · 되돌리기 ${UNDO.length}단계 저장됨` + (CUR.fields.some(x => x._auto) ? ` · 자동 ${CUR.fields.filter(x => x._auto).length}칸` : '') + ` · 프리셋 ${myPresets().length}개` + (ro() ? ' · 기본 양식은 보기 전용' : '');
   updAutoBar(); renderPresets();
-  $('#s2tip').textContent = ro() ? '기본 양식입니다. 칸 위치를 바꾸려면 목록에서 [복제]한 뒤 고치세요. 그림·도장은 [🖼 그림·도장 지우기]로 바로 지울 수 있습니다.'
+  $('#s2tip').textContent = ro() ? '기본 양식입니다. 칸 위치를 바꾸려면 목록에서 [복제]한 뒤 고치세요.'
     : '빈 곳을 누르면 칸이 생깁니다. 자동으로 잡힌 박스는 톡 한 번 누르면 지워집니다(남길 것만 남기기). 칸을 끌어 옮기고, 아래 파란 점을 끌면 크기가 바뀝니다.';
   $('#formName').value = CUR.name || '';
   $('#formName').disabled = ro();
@@ -2210,7 +2270,7 @@ const TYPE_NM = {text:'일반 글자', sign:'서명', number:'일반 글자', da
     }
     const fd = e.target.closest('.fld');
     const [px, py] = pct(e);
-    if (!fd){ if (EZMODE){ addErase(px, py); return; } addField(px, py); return; }
+    if (!fd){ addField(px, py); return; }
     /* 249 — 남길 것만 남기기: 지울 박스를 톡 한 번 누르면 바로 지운다 */
     if (KEEPONLY && !ro() && CUR.fields[+fd.dataset.i] && CUR.fields[+fd.dataset.i]._auto){
       const ki = +fd.dataset.i; e.preventDefault(); snap(); CUR.fields.splice(ki, 1); SEL = -1; drawEditor();
@@ -2234,19 +2294,6 @@ const TYPE_NM = {text:'일반 글자', sign:'서명', number:'일반 글자', da
   st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
 })();
 $('#addF').onclick = () => addField(50, 50);
-$('#ezBtn').onclick = () => {
-  if (!CUR) return toast('먼저 양식을 열어 주세요');
-  EZMODE = !EZMODE; $('#ezBtn').classList.toggle('on', EZMODE);
-  toast(EZMODE ? '지울 그림·도장 자리를 누르세요' : '그림 지우기를 껐습니다');
-};
-$('#ezConv').onclick = () => {
-  const f = CUR.fields[SEL]; if (!f || f.type !== 'erase') return;
-  snap(); f.type = 'text'; f.erase = 1;   /* 지운 상태는 그대로 두고 그 위에 글자를 쓴다 */
-  f.label = '칸' + (CUR.fields.filter(x => x.type === 'text' && x !== f).length + 1);
-  saveAddF(); drawEditor();
-  setTimeout(() => { const i = $('#fLabel'); if (i){ i.focus(); i.select(); } }, 30);
-  toast('이 자리에 글자 칸을 만들었습니다 · 이름표를 적고 값을 넣으세요');
-};
 $('#delF').onclick = delField;
 $('#undoF').onclick = undo;
 $('#redoF').onclick = redo;
@@ -2764,6 +2811,9 @@ function qkFix(raw){
   QK_TYPO.forEach(p => { if (p[0] !== p[1] && s.indexOf(p[0]) >= 0) s = s.split(p[0]).join(p[1]); });
   s = s.replace(/(\d)\s*(?:평방미터|제곱미터|m2|m²|M2)/g, '$1㎡');
   s = s.replace(/\b(01\d)[-.\s]?(\d{3,4})[-.\s]?(\d{4})\b/g, '$1-$2-$3');
+  /* 313 — '호평동23-46'처럼 행정동·리에 지번이 공백 없이 붙어도 지번으로 떼어 낸다 */
+  s = s.replace(/([가-힣]{1,}(?:동|리|읍|면|가))\s*(산?\d{1,5}(?:-\d{1,5})?)(?![\d-])/g,
+    function (m, a, b){ return (/(매매|매물|대지|건물|평형|호수|번지)$/.test(a) ? m : a + ' ' + b); });
   return s;
 }
 /* 금액 — 3억5천 / 3억 5,000만원 / 5,000(만원 생략) 모두 같은 값으로 */
@@ -2813,6 +2863,7 @@ function qkAmt(t, labels){
   return 0;
 }
 /* 주소 — 시·도 … 시·군·구 … 동·읍·면·리 … 번지 */
+const QK_AREA_ABBR = /^(?:대|건|보|월|층|매|호)\s*\d/;
 function qkAddr(t){
   const toks = String(t).split(/\s+/);
   let best = '';
@@ -2824,6 +2875,7 @@ function qkAddr(t){
     for (let j = i + 1; j < Math.min(toks.length, i + 7); j++){
       const tk = toks[j].replace(/^[,.([]+|[,.)\]]+$/g, '');
       let mm;
+      if (QK_AREA_ABBR.test(tk)) break;                     /* 313 — '대205'·'건266'은 주소가 아니다 */
       if ((mm = tk.match(/^(\d+(?:-\d+)?)(?:번지|필지)?$/))){ parts.push(mm[1]); break; }
       if (/(동|읍|면|리|가|로|길|구|군|시)\d*$/.test(tk)) parts.push(tk);
       else break;
@@ -2865,7 +2917,7 @@ function qkJimok(t){
   if (m1) return m1[1].replace(/(\d|㎡|평).*$/, '');
   for (let i = 0; i < QK_JIMOK.length; i++){
     const w = QK_JIMOK[i];
-    if (new RegExp('(?:^|[\\s·,(])' + w + '(?=\\s|\\d|·|,|$|㎡|평)').test(t)) return w;
+    if (new RegExp('(?:^|[\\s·,(])' + w + '(?=\\s|·|,|$|㎡|평)').test(t)) return w;
   }
   return '';
 }
@@ -2938,10 +2990,12 @@ function qkParties(t){
 function qkPropText(seg){
   const addr = qkAddr(seg);
   const a = qkArea(seg), jm = qkJimok(seg), use = qkUse(seg), gs = qkGongsi(seg);
+  const ab = qkAreaAbbr(seg);
   const bits = [];
   if (addr) bits.push(addr);
+  if (ab) bits.push(ab);
   const m2 = a.land || a.any || a.bldg;
-  if (m2 || jm){
+  if (!ab && (m2 || jm)){
     let s = (jm ? jm + ' ' : '');
     if (m2) s += (Math.round(m2 * 100) / 100) + '㎡ (' + (Math.round(m2 / QK_PY * 100) / 100) + '평)';
     if (s.trim()) bits.push(s.trim());
@@ -2950,12 +3004,36 @@ function qkPropText(seg){
   if (gs) bits.push('공시지가 ' + Number(gs).toLocaleString('ko-KR') + '원/㎡ (' + new Date().getFullYear() + '년)');
   return bits.join(' · ');
 }
+/* 313 — '매23억'·'=매23억'·'매가23억' 같은 축약 매매가 */
+function qkShortPrice(t){
+  const re = /(?:^|[\s=·,/])(?:매가|매매가|매)\s*[:：]?\s*([0-9][0-9,.]*(?:\s*(?:억|천|만)\s*[0-9,]*)*\s*(?:원|만원|억원)?)/g;
+  let m;
+  while ((m = re.exec(t))){
+    const pre = t.slice(Math.max(0, m.index - 2), m.index + 1);
+    if (/[가-힣]매$/.test(pre)) continue;                    /* '매매'·'매도' 안의 매는 건너뛴다 */
+    const v = qkMoney(m[1]);
+    if (v >= 1000) return v;
+  }
+  return 0;
+}
+/* 313 — '대205 건266(5층)' 같은 면적 약어를 물건 글에 그대로 살린다 */
+function qkAreaAbbr(t){
+  const out = [];
+  let m;
+  const land = t.match(/(?:^|[\s,/])(?:대지|대)\s*(\d{1,4}(?:\.\d+)?)(?![\d.억만천원])/);
+  if (land) out.push('대지 ' + land[1] + '평');
+  const bld = t.match(/(?:^|[\s,/])(?:건물|건)\s*(\d{1,4}(?:\.\d+)?)(?![\d.억만천원])/);
+  if (bld) out.push('건물 ' + bld[1] + '평');
+  const fl = t.match(/\((\d{1,3})\s*층\)/) || t.match(/\s(\d{1,3})\s*층/);
+  if (fl && out.length) out[out.length - 1] += '(' + fl[1] + '층)';
+  return out.join(' ');
+}
 function qkParse(raw){
   const t = qkFix(raw);
   const A = { text: t, parties: qkParties(t), addr: qkAddr(t), dates: qkDates(t) };
   A.evalA = qkAmt(t, ['평가액', '평가']);
   A.debtA = qkAmt(t, ['승계채무액', '승계채무', '융자금', '융자', '근저당']);
-  A.price = qkAmt(t, ['교환대금', '매매대금', '매매가', '매매금액']);
+  A.price = qkAmt(t, ['교환대금', '매매대금', '매매가', '매매금액']) || qkShortPrice(t);
   A.earnest = qkAmt(t, ['계약금']);
   A.mid = qkAmt(t, ['중도금']);
   A.balance = qkAmt(t, ['잔금']);
@@ -2984,12 +3062,59 @@ function qkParse(raw){
   }
   return A;
 }
+/* 315 — 교환은 매가를 적는 것이 아니라 두 물건의 순가액 차액만 교환대금으로 적는다
+   갑 순가액 = 갑 평가액 − 갑 승계채무액,  을 순가액 = 을 평가액 − 을 승계채무액,
+   교환대금 = |갑 순가액 − 을 순가액|,  잔금 = 교환대금 − 계약금 − 중도금 */
+function tfExSync(){
+  const set = [];
+  if (!CUR || !CUR.fields) return set;
+  const byLab = l => CUR.fields.find(f => f.label === l);
+  if (!byLab('갑 순가액') || !byLab('교환대금(한글)')) return set;
+  const val = l => { const f = byLab(l); return f ? parseKorAmount(VALS[l]) : NaN; };
+  const put = (l, n) => {
+    const f = byLab(l); if (!f || !isFinite(n)) return;
+    const kor = /\(한글\)/.test(l);
+    const v = kor ? korAmount(n) : String(Math.round(n));
+    if (String(VALS[l] || '') === v) return;
+    VALS[l] = v;
+    const i = CUR.fields.indexOf(f), el = $(`#valList input[data-f="${i}"]`);
+    if (el && el !== document.activeElement) el.value = kor ? v : fmtNum(v);
+    set.push(l);
+  };
+  const ga = val('갑 평가액'), gd = val('갑 승계채무액'), ba = val('을 평가액'), bd = val('을 승계채무액');
+  let gnet = NaN, bnet = NaN;
+  if (isFinite(ga)){ gnet = Math.max(0, gnet0(ga, gd)); put('갑 순가액', gnet); }
+  if (isFinite(ba)){ bnet = Math.max(0, gnet0(ba, bd)); put('을 순가액', bnet); }
+  function gnet0(a, d){ return a - (isFinite(d) ? d : 0); }
+  if (isFinite(gnet) && isFinite(bnet)){
+    const diff = Math.abs(gnet - bnet);
+    const curPrice = val('교환대금(한글)');
+    const auto = CUR._exAuto;
+    if (diff > 0 && (!isFinite(curPrice) || curPrice === auto)){ put('교환대금(한글)', diff); CUR._exAuto = diff; }
+    if (diff > 0){
+      const e = val('계약금(한글)'), m = val('중도금(한글)');
+      const rest = diff - (isFinite(e) ? e : 0) - (isFinite(m) ? m : 0);
+      const curBal = val('잔금(한글)');
+      if (rest > 0 && (!isFinite(curBal) || curBal === CUR._exBal)){ put('잔금(한글)', rest); CUR._exBal = rest; }
+    }
+  }
+  if (set.length){ saveVals(); }
+  return set;
+}
 /* 채운 값 → 지금 연 양식의 칸 (이름표로 찾는다) */
 function qkFill(A){
   const done = [], cnt = {};
   const put = (lab, v) => { if (v == null || String(v).trim() === '') return; VALS[lab] = String(v); done.push(lab); };
   const korM = lab => /\(한글\)/.test(lab);
+  const lab0 = lab => String(lab || '');
   const putMoney = (lab, n) => { n = Math.round(+n || 0); if (!n) return; put(lab, korM(lab) ? korAmount(n) : String(n)); };
+  /* 313 — 금액 칸에 '한글(숫자)'가 겹쳐 들어가지 않게: 한글 칸은 한글만, 숫자 칸은 숫자만 */
+  function cleanMoney(lab){
+    const cur = String(VALS[lab] == null ? '' : VALS[lab]).trim();
+    if (!cur) return;
+    if (korM(lab)){ const k = parseKorAmount(cur); if (isFinite(k) && k > 0) VALS[lab] = korAmount(k); }
+    else if (/[가-힣]/.test(cur)){ const k = parseKorAmount(cur); if (isFinite(k) && k > 0) VALS[lab] = String(Math.round(k)); }
+  }
   CUR.fields.forEach(f => {
     if (f.type === 'sign' || f.type === 'erase') return;
     const L = String(f.label || '');
@@ -3032,7 +3157,12 @@ function qkFill(A){
       return;
     }
     /* 금액 */
-    if (/교환대금|매매대금/.test(L)){ putMoney(L, A.price); return; }
+    if (/교환대금/.test(L)){
+      /* 315 — 교환대금은 매가가 아니라 두 순가액의 차액(tfExSync가 계산) */
+      if (!CUR.fields.some(x => x.label === '갑 순가액')) putMoney(L, A.price);
+      return;
+    }
+    if (/매매대금/.test(lab0(L))){ putMoney(L, A.price); return; }
     if (/계약금/.test(L)){ putMoney(L, A.earnest); return; }
     if (/중도금/.test(L)){ putMoney(L, A.mid); return; }
     if (/잔금/.test(L)){ putMoney(L, A.balance); return; }
@@ -3050,6 +3180,8 @@ function qkFill(A){
     const v = Math.max(0, (isFinite(ev) ? ev : 0) - (isFinite(dt) ? dt : 0));
     VALS[nf.label] = String(v); done.push(nf.label);
   });
+  CUR.fields.forEach(f => { if (f.type !== 'sign' && f.type !== 'erase') cleanMoney(f.label); });
+  try{ const ex2 = tfExSync(); ex2.forEach(l => { if (done.indexOf(l) < 0) done.push(l); }); }catch(e){}
   return done;
 }
 function qkSummary(A, done){
@@ -3099,7 +3231,11 @@ function qkSpeak(){
   r.onresult = e => {
     let s = '';
     for (let i = e.resultIndex; i < e.results.length; i++) s += e.results[i][0].transcript;
-    ta.value = (base ? base + ' ' : '') + s;
+    /* 316 — 같은 확정 문구가 연달아 두 번 오면 한 번만 */
+    const v = (base ? base + ' ' : '') + s;
+    if (QK_LAST.ok && QK_LAST.v === s && Date.now() - QK_LAST.at < 2500) return;
+    QK_LAST = { v: s, at: Date.now(), ok: true };
+    ta.value = v;
   };
   r.onerror = ev => { QK_REC = null; if (btn){ btn.classList.remove('on'); btn.textContent = '🎤 말하기로'; }
     toast(ev.error === 'not-allowed' ? '마이크 권한을 허용해 주세요' : '음성을 알아듣지 못했습니다'); };
@@ -3111,7 +3247,7 @@ function qkSpeak(){
   try{ r.start(); toast('매물 내용을 말씀하세요 — 다 말하면 자동으로 채웁니다'); }
   catch(err){ QK_REC = null; if (btn){ btn.classList.remove('on'); btn.textContent = '🎤 말하기로'; } toast('음성 입력을 시작하지 못했습니다'); }
 }
-let QK_REC = null;
+let QK_REC = null, QK_LAST = { v: '', at: 0, ok: false };
 function qkPhoto(file){
   if (!file) return;
   busyOn('사진에서 글자를 읽는 중… (처음 1회는 준비에 시간이 걸립니다)');
@@ -3146,12 +3282,12 @@ $('#valList').addEventListener('input', e => {
     }
     VALS[f.label] = raw.replace(/[^\d.-]/g, '');
     e.target.classList.toggle('has', !!e.target.value);
-    syncMoney(+i); runCalc(f.label); saveVals(); updNavPos(+i); return;
+    syncMoney(+i); runCalc(f.label); try{ tfExSync(); }catch(err){} saveVals(); updNavPos(+i); return;
   }
   VALS[f.label] = e.target.value;
   e.target.classList.toggle('has', !!e.target.value);
   if (isKorMoney(f.label)) updMoneyHint(+i);
-  runCalc(f.label); saveVals(); updNavPos(+i);
+  runCalc(f.label); try{ tfExSync(); }catch(err){} saveVals(); updNavPos(+i);
 });
 $('#valList').addEventListener('change', e => {
   const dg = e.target.dataset.dg; if (dg){ setDateGroup(dg, e.target.value); return; }
@@ -3446,7 +3582,7 @@ function tfMicStart(i){
   const tgt = navEl(i); if (!tgt) return toast('이 칸은 달력에서 골라 주세요');
   if (tgt.dataset && tgt.dataset.dg) return toast('"' + tgt.dataset.dg + '" 는 달력에서 골라 주세요');
   if (TMIC.on) tfMicStop();
-  TMIC.on = true; TMIC.want = true; TMIC.ends = 0; TMIC.idx = i; TMIC.pend = ''; TMIC.pendEl = null;
+  TMIC.on = true; TMIC.want = true; TMIC.ends = 0; TMIC.idx = i; TMIC.pend = ''; TMIC.pendEl = null; TMIC.lastTxt = ''; TMIC.lastAt = 0;
   tfMicShow(true); tfMicAnim(true);
   const w = $('#tfMicWhere'); if (w) w.textContent = '받아 적는 칸 · ' + navLabel(i) + ' (' + (i + 1) + ')';
   tfMicSay('말씀하세요…', false);
@@ -3468,7 +3604,12 @@ function tfMicStart(i){
         const res = ev.results[k], t = (res[0] && res[0].transcript) || '';
         if (res.isFinal) fn += t; else it += t;
       }
-      if (fn.trim()) voiceSetValue(TMIC.idx, fn.trim());
+      if (fn.trim()){
+        /* 316 — 안드로이드 크롬이 같은 확정 문구를 두 번 보내는 것 막기 */
+        const fv = fn.trim(), now = Date.now();
+        if (!(TMIC.lastTxt === fv && now - (TMIC.lastAt || 0) < 2500)) voiceSetValue(TMIC.idx, fv);
+        TMIC.lastTxt = fv; TMIC.lastAt = now;
+      }
       TMIC.pend = it.trim();
       if (TMIC.pend){ TMIC.pendEl = TMIC.idx; tfMicSay(TMIC.pend, false); tfMicEnergy(Math.min(1, .38 + TMIC.pend.length * .05)); }
     };
@@ -4320,6 +4461,12 @@ function go(n, noPush){
   $('#backBtn').style.display = n === 1 ? 'none' : '';
   $('#nextBtn').textContent = (n === 1) ? '빈칸 지정으로' : (n === 2 ? (ro() ? '값 입력으로' : '내 양식으로 저장') : (n === 3 ? '미리보기' : '처음으로'));
   document.body.classList.toggle('fill', n === 3);
+  document.body.classList.toggle('step2', n === 2);
+  document.body.classList.toggle('step3', n === 3);
+  document.body.classList.toggle('step4', n === 4);
+  const nb = $('#nowBar');
+  if (nb){ nb.hidden = !(n >= 2 && CUR); const cn = $('#curFormName');
+    if (cn && CUR) cn.textContent = (CUR.name || '내 양식'); }
   if (n !== 3) GUIDE_I = -1;
   if (n === 2){ drawEditor(); autoRunForKeep(); }
   if (n === 3) renderInputs();
@@ -4348,8 +4495,23 @@ $('#nextBtn').onclick = async () => {
 $('#backBtn').onclick = () => { if (STEP <= 1) return; if (history.state && history.state.tf > 1) { try{ history.back(); return; }catch(e){} } go(STEP - 1); };
 $('#steps').onclick = e => { const b = e.target.closest('button'); if (b) go(+b.dataset.s); };
 $('#pickBtn').onclick = () => $('#photoIn').click();
+$('#headBack').onclick = () => {
+  if (STEP > 1){ if (history.state && history.state.tf > 1){ try{ history.back(); return; }catch(e){} } go(STEP - 1); return; }
+  location.href = 'https://autooneclick.com/';
+};
+$('#switchBtn').onclick = openStoreSheet;
+$('#uploadBtn2').onclick = () => $('#photoIn').click();
 /* 248 — 서식 창고(내 종이 양식이 기본 · 표준계약서·확인설명서·영수증은 여기서 부른다) */
-$('#storeBtn').onclick = () => $('#storeSheet').classList.add('on');
+function openStoreSheet(){
+  const box = $('#ssMine'), grp = $('#ssMineGrp');
+  const mine = myForms();
+  if (box){
+    box.innerHTML = mine.map(f => `<button type="button" data-open="${f.id}">${escH(f.name)}</button>`).join('');
+    if (grp) grp.hidden = !mine.length;
+  }
+  $('#storeSheet').classList.add('on');
+}
+$('#storeBtn').onclick = openStoreSheet;
 $('#ssClose').onclick = () => $('#storeSheet').classList.remove('on');
 $('#storeSheet').addEventListener('click', async e => {
   if (e.target && e.target.id === 'storeSheet'){ $('#storeSheet').classList.remove('on'); return; }
@@ -4357,10 +4519,15 @@ $('#storeSheet').addEventListener('click', async e => {
   if (cf){ location.href = '/contract/?form=' + encodeURIComponent(cf.dataset.cf); return; }
   const dc = e.target.closest('[data-doc]');
   if (dc){ location.href = '/contract/?doc=' + encodeURIComponent(dc.dataset.doc); return; }
+  const up = e.target.closest('#ssUpload');
+  if (up){ $('#storeSheet').classList.remove('on'); $('#photoIn').click(); return; }
+  const op = e.target.closest('[data-open]');
+  if (op){ $('#storeSheet').classList.remove('on'); busyOn('양식을 여는 중…');
+    try{ await openForm(op.dataset.open, 3); }catch(err){ toast('양식을 열지 못했습니다'); } busyOff(); return; }
   const st = e.target.closest('[data-std2]');
   if (st){ $('#storeSheet').classList.remove('on'); busyOn('양식을 여는 중…'); try{ await openForm(st.dataset.std2, 3); }catch(err){ toast('양식을 열지 못했습니다'); } busyOff(); }
 });
-$('#photoIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; onPhoto(f); };
+$('#photoIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; onPaperFile(f); };
 $('#regSeg').onclick = e => { const b = e.target.closest('button'); if (b) showReg(b.dataset.v); };
 
 /* ============================================================================
@@ -4581,7 +4748,7 @@ $('#exPng').onclick = async function(){
 sealBoxPaint();
 
 /* 시험·설명서용 손잡이 */
-window.TF = {go, openForm, dupForm, delForm, exportBlob, exportRaw, composite, onPhoto, addField, addErase, undo, redo, saveCurrent, myForms, BUILT, mapRecord, personFamily, fieldKind, personOptions,
+window.TF = {go, openForm, dupForm, delForm, exportBlob, exportRaw, composite, onPhoto, addField, undo, redo, saveCurrent, myForms, BUILT, mapRecord, personFamily, fieldKind, personOptions,
   get CUR(){ return CUR; }, get VALS(){ return VALS; }, set VALS(v){ VALS = v; }, get SEL(){ return SEL; }, set SEL(v){ SEL = v; }, get UNDO(){ return UNDO; }, drawEditor, runCalc, saveVals, renderInputs,
   autoDetectFields, runAutoDetect, nextField, prevField, navIdx, savePreset, loadPreset, myPresets, get BG(){ return BG; }, set BG(v){ BG = v; }, set CUR(v){ CUR = v; }, sealBoxPaint, inkSeal,
   get SEAL(){ return SEAL; }};
