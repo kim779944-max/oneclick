@@ -147,10 +147,11 @@
   function fitVals() {
     if (!S.root) return;
     S.root.querySelectorAll('.kpage').forEach(function (pg) {
-      var h = pg.clientHeight || 1;
+      var h = pg.clientHeight || 1, pw = pg.clientWidth || 390;
+      var body = pw * 0.0158;            /* 종이 본문 9pt에 맞춘 기준 크기 */
       pg.querySelectorAll('.kv[data-h]').forEach(function (sp) {
         var bh = h * (+sp.dataset.h) / 100;
-        var fs = Math.max(5, Math.min(bh * 0.62, 26));
+        var fs = Math.max(4.5, Math.min(bh * 0.62, body));
         sp.style.fontSize = fs + 'px';
         var i = sp.querySelector('i');
         if (i && i.scrollWidth > sp.clientWidth + 1) {
@@ -311,7 +312,7 @@
         var bh = fd.box[3] / 100 * 297, bw = fd.box[2] / 100 * 210;
         meas.font = '700 100px ' + FONT;
         var w100 = meas.measureText(v).width || 1;
-        var fs = Math.min(bh * 0.66, 4.2, (bw - 1.0) * 100 / w100);
+        var fs = Math.min(bh * 0.66, 3.3, (bw - 1.0) * 100 / w100);
         fs = Math.max(1.5, fs);
         var left = fd.box[0] / 100 * 210, top = fd.box[1] / 100 * 297;
         var st = 'left:' + left.toFixed(2) + 'mm;top:' + top.toFixed(2) + 'mm;width:' + bw.toFixed(2) + 'mm;height:' + bh.toFixed(2) + 'mm;font-size:' + fs.toFixed(2) + 'mm;'
