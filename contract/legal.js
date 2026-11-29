@@ -149,7 +149,7 @@
       var h = pg.clientHeight || 1;
       pg.querySelectorAll('.kv[data-h]').forEach(function (sp) {
         var bh = h * (+sp.dataset.h) / 100;
-        var fs = Math.max(6, Math.min(bh * 0.62, 30));
+        var fs = Math.max(5, Math.min(bh * 0.62, 26));
         sp.style.fontSize = fs + 'px';
         var i = sp.querySelector('i');
         if (i && i.scrollWidth > sp.clientWidth + 1) {
@@ -310,7 +310,7 @@
         var bh = fd.box[3] / 100 * 297, bw = fd.box[2] / 100 * 210;
         meas.font = '700 100px ' + FONT;
         var w100 = meas.measureText(v).width || 1;
-        var fs = Math.min(bh * 0.66, (bw - 1.0) * 100 / w100);
+        var fs = Math.min(bh * 0.66, 4.2, (bw - 1.0) * 100 / w100);
         fs = Math.max(1.5, fs);
         var left = fd.box[0] / 100 * 210, top = fd.box[1] / 100 * 297;
         var st = 'left:' + left.toFixed(2) + 'mm;top:' + top.toFixed(2) + 'mm;width:' + bw.toFixed(2) + 'mm;height:' + bh.toFixed(2) + 'mm;font-size:' + fs.toFixed(2) + 'mm;'
@@ -319,7 +319,7 @@
       });
       pg.marks.forEach(function (mk) {
         if (!S.vals[mk.key]) return;
-        var w = mk.box[2] / 100 * 210 * 1.7;
+        var w = mk.box[2] / 100 * 210 * 1.25;
         inner += '<span class="kpm" style="left:' + (mk.box[0] / 100 * 210 - w / 3).toFixed(2) + 'mm;top:' + (mk.box[1] / 100 * 297 - w / 2).toFixed(2) + 'mm;width:' + w.toFixed(2) + 'mm;height:' + w.toFixed(2) + 'mm">'
           + '<svg viewBox="0 0 10 10" preserveAspectRatio="xMidYMid meet"><text x="5" y="8.2" text-anchor="middle" font-size="10" font-weight="900" fill="#0B3D91">✓</text></svg></span>';
       });
