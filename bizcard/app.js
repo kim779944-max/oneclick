@@ -2012,7 +2012,8 @@
   function updateBadge() {
     var unread = unreadCount();
     var seen = LS.get(K.seen, 0) || 0;
-    var fresh = S.items.filter(function (x) { return x.createdAt > seen }).length;
+    /* 손님 폰(처음 여는 사람)은 매물장이 비어 있다 — S.items 가 null 이라도 배지에서 터지지 않게 */
+    var fresh = (S.items || []).filter(function (x) { return x.createdAt > seen }).length;
     var n = Math.max(unread, fresh);
     try {
       if ('setAppBadge' in navigator) {
