@@ -2891,8 +2891,19 @@ function tfLegalPack(){
   const addr = gv(/대상물건|물건\s*표시|소재지|부동산의\s*표시|목적물/) || String(($('#tfPropA') || {}).value || '').trim();
   const priceRaw = gv(/매매대금|교환대금|보증금|임대보증금/);
   const price = String(priceRaw).replace(/[^\d]/g, '');
+  const area = gv(/면적/), jimok = gv(/지목/), struct = gv(/구조/);
+  const debtParts = [];
+  const loan = String(gv(/승계채무|융자/)).replace(/[^\d]/g, '');
+  if (loan) debtParts.push('융자 ' + (+loan).toLocaleString('ko-KR') + '원');
+  const dep = String(gv(/보증금/)).replace(/[^\d]/g, '');
+  if (dep) debtParts.push('보증금 ' + (+dep).toLocaleString('ko-KR') + '원');
+  const rent = String(gv(/월세|차임/)).replace(/[^\d]/g, '');
+  if (rent) debtParts.push('월 ' + (+rent).toLocaleString('ko-KR') + '원');
   const pack = {
-    'addr': addr, 'land': gv(/면적/), 'jimok': gv(/지목/), 'struct': gv(/구조/),
+    'addr': addr, 'land': area, 'jimok': jimok, 'struct': struct,
+    'land.addr': addr, 'land.area': area, 'land.jimok': jimok,
+    'bld.addr': addr, 'bld.area': area, 'bld.struct': struct,
+    'debt': debtParts.join(' / '),
     'date.y': String(now.getFullYear()), 'date.m': String(now.getMonth() + 1), 'date.d': String(now.getDate()),
     'valid.y': String(vd.getFullYear()), 'valid.m': String(vd.getMonth() + 1), 'valid.d': String(vd.getDate()),
     'a.name': gs('갑', '성명') || gv(/^성명$/), 'a.addr': gs('갑', '주소') || gv(/^주소$/), 'a.tel': gs('갑', '전화'),
