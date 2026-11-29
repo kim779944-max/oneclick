@@ -67,6 +67,9 @@ main{padding:12px 14px 120px}
 .hero h1 b{color:var(--amber2)}
 .hero p{font-size:12.5px;color:var(--ink2);line-height:1.5}
 .card{background:linear-gradient(180deg,#12203C 0%,#0F1B33 100%);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
+.prow{display:flex;gap:6px;align-items:stretch;margin:4px 0 2px}
+.prow input{flex:1;min-width:0}
+.prow .pbtn{flex:none;font-size:12.5px;font-weight:900;border-radius:10px;padding:0 12px;background:var(--amber2);border:1px solid var(--amber);color:var(--on-amber)}
 .card h2{font-size:14px;font-weight:900;color:#fff;display:flex;align-items:center;gap:6px}
 .card h2 .n{width:18px;height:18px;border-radius:6px;background:var(--amber);color:var(--on-amber);font-size:10.5px;font-weight:900;display:grid;place-items:center}
 .sub{font-size:11.5px;color:var(--gray);margin-top:4px;line-height:1.5}
@@ -391,6 +394,17 @@ body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.
 
 <!-- ③ 값 입력 -->
 <section class="scr" id="s3">
+ <div class="card" id="prop2Card">
+  <h2><span class="n">물</span>매물칸 — 갑 · 을<small style="font-size:10.5px;font-weight:800;color:var(--gray);margin-left:4px">교환은 두 칸</small></h2>
+  <p class="sub">동·지번만 넣어도 4대 공부(지목·면적·용도지역·공시지가)를 찾아 그 자리에 앉힙니다. 교환계약서는 갑·을 두 칸을 각각 채우세요.</p>
+  <label class="lb">갑 물건<em>매도인·임대인 쪽</em></label>
+  <div class="prow"><input id="tfPropA" placeholder="예) 경기 가평군 청평면 신하리 162-9 / 남양주 호평동23-46 대205 건266"><button type="button" class="pbtn" data-tfgb="a">4대 공부</button></div>
+  <label class="lb">을 물건<em>매수인·임차인 쪽 — 교환일 때</em></label>
+  <div class="prow"><input id="tfPropB" placeholder="예) 경기 남양주시 호평동 23-46"><button type="button" class="pbtn" data-tfgb="b">4대 공부</button></div>
+  <p class="kv" id="tfPropSt"></p>
+  <div class="row"><button type="button" class="btn sec sm" id="tfLegalBtn" style="width:100%;justify-content:center">📜 법정서식 호출 — 별지 제14·15·20호</button></div>
+  <p class="kv" style="font-size:11px">평소에는 안 보이다가 누를 때만 열립니다. 지금 적은 4대 공부·계약 내용이 빈칸에 자동으로 앉고, A4 인쇄·PDF까지 됩니다.</p>
+ </div>
  <div class="card s5q" id="quickCard">
   <h2><span class="n">⚡</span>문자·사진·말하기로 한 번에 채우기</h2>
   <p class="sub">매물 문자·카톡을 그대로 붙여넣거나, 사진을 찍거나, 말로 한 번만 넣으세요 — 주소·4대 공부·금액·날짜·갑·을이 아래 칸에 자동으로 들어갑니다. 남은 칸만 고쳐서 출력하면 됩니다.</p>
@@ -541,6 +555,7 @@ body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.
 <script src="../shared/kts-handoff.js?v=20261124b"></script>
 <script src="../shared/kts-seal.js?v=20261124b"></script>
 <script src="../contract/prop.js?v=20261128d"></script>
+<script src="../contract/legal.js?v=20261130a" onerror="window.KTS_LEGAL=null"></script>
 <script>
 /* ===== 아래 엔진은 oneclick/converter.html 에서 그대로 가져온 복사본입니다(수정 금지·동기화 대상) ===== */
 const XLET = /^[₩$]?[\d,]+(\.\d+)?$/;
@@ -2699,13 +2714,14 @@ function renderInputs(){
   /* 년·월·일 묶음을 먼저 모은다 */
   CUR.fields.forEach((x, k) => { const p = datePart(x.label); if (!p) return;
     (DATE_GROUPS[p.base] = DATE_GROUPS[p.base] || {})[p.part] = { i: k, lab: x.label }; });
-  const done = {};
+  const done = {}, signs = [];
   const h = CUR.fields.map((f, i) => {
     if (f.type === 'erase') return '';
     if (/인도일/.test(f.label || '')) return '';      /* 288-④ 인도일 칸은 화면에서 뺀다(잔금일이 자동) */
     const v = VALS[f.label] == null ? '' : VALS[f.label];
     const hd = f.sec ? `<div class="sechd">${escH(f.sec)}</div>` : '';
-    if (f.type === 'sign') return hd + `<label class="lb">${escH(f.label)}<em>서명</em></label><canvas class="sig" data-sig="${i}" width="680" height="220"></canvas><div class="ba"><button class="btn sec sm" data-sigclr="${i}">서명 지우기</button></div>`;
+    /* 324 — 서명란은 값 칸 사이에 펼쳐 두지 않는다. 아래 [사인·도장 넣기]를 눌렀 때만 펼친다 */
+    if (f.type === 'sign'){ signs.push({ i: i, f: f }); return ''; }
     /* 날짜 묶음 — '년·월·일' 세 칸이 함께 있을 때만 달력 하나로 (한 칸짜리 '작성일'은 그대로) */
     const dp = datePart(f.label);
     if (dp && !/인도일/.test(dp.base) && DATE_GROUPS[dp.base] && DATE_GROUPS[dp.base].y && (DATE_GROUPS[dp.base].m || DATE_GROUPS[dp.base].d)){
@@ -2740,7 +2756,21 @@ function renderInputs(){
     return '</div></div><div class="wsec"><h3><span class="n">§</span>' + t + '</h3><div class="wgrid one">';
   });
   hh = '<div class="wsec"><h3><span class="n">값</span>' + escH(CUR.name || '양식') + ' · 값 입력</h3><div class="wgrid one">' + hh + '</div></div>';
+  /* 324 — 사인·도장: 평소에는 접어 두고 버튼을 누를 때만 펼친다 (계약서와 같은 규칙) */
+  if (signs.length){
+    hh += '<div class="wsec"><h3><span class="n">✍</span>사인 · 도장<small style="font-size:10.5px;font-weight:800;color:#DCE6F2;margin-left:4px">선택 · 필요할 때만</small></h3><div class="wgrid one">'
+      + '<div class="row"><button type="button" class="btn sec sm" id="signOpen" style="width:100%;justify-content:center">✍️ 사인·도장 넣기 (선택)</button></div>'
+      + '<div id="signBox2" hidden>' + signs.map(x => `<label class="lb">${escH(x.f.label || '서명')}<em>서명</em></label><canvas class="sig" data-sig="${x.i}" width="680" height="220"></canvas><div class="ba"><button class="btn sec sm" data-sigclr="${x.i}">서명 지우기</button><button class="btn sec sm" data-sealgo="${x.i}">도장으로 찍기</button></div>`).join('') + '</div>'
+      + '</div></div>';
+  }
   $('#valList').innerHTML = hh;
+  const so = $('#signOpen');
+  if (so) so.onclick = () => {
+    const b = $('#signBox2'); if (!b) return;
+    b.hidden = !b.hidden;
+    so.textContent = b.hidden ? '✍️ 사인·도장 넣기 (선택)' : '✍️ 사인·도장 접기';
+    if (!b.hidden) setTimeout(() => { b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 40);
+  };
   /* 넘길 칸 지도 — 달력 묶음은 data-nav 자리에 한 칸으로 */
   NAV_MAP = {};
   $$('#valList [data-f]').forEach(el => { const k = +el.dataset.f; if (!isNaN(k)) NAV_MAP[k] = el; });
@@ -2754,7 +2784,7 @@ function renderInputs(){
 }
 /* 278 — 값이 하나도 없을 때는 [값 모두 지우기]를 숨김 */
 /* 304 — 물건 주소가 들어가는 칸인가 */
-const PROP_LBL_RE = /소재지|대상물건|물건\s*표시|부동산의\s*표시|목적물|물건지|^주소$|^갑\s*주소$|^을\s*주소$/;
+const PROP_LBL_RE = /소재지|대상물건|물건\s*표시|부동산의\s*표시|목적물|물건지/;
 function isPropLabel(l){ return PROP_LBL_RE.test(String(l || '').replace(/\s+/g, ' ').trim()); }
 /* 304 — 주소(또는 매물 글) → 4대 공부까지 찾아 그 칸에 넣는다 */
 async function tfGb(i, quiet){
@@ -2794,6 +2824,114 @@ function tfAutoFillProp(i, val){
   setTimeout(() => { tfGb(i, true); }, 60);
   return true;
 }
+
+/* ============================================================================
+   323 (2026-11-30) 갑·을 매물칸 — 주소(또는 매물 글) 하나로 그 쪽 물건 칸을 4대 공부로 채운다
+   ========================================================================== */
+function tfSided(f){ const s = String(f.label || ''); if (/^을/.test(s)) return 'b'; if (/^갑/.test(s)) return 'a'; return ''; }
+async function tfGbSide(side){
+  const inp = side === 'b' ? $('#tfPropB') : $('#tfPropA');
+  const raw = String((inp && inp.value) || '').trim();
+  const st = $('#tfPropSt');
+  if (!raw) return toast('주소나 매물 글을 먼저 넣어 주세요');
+  if (!window.KTS_GB) return toast('4대 공부를 불러오지 못했습니다');
+  const q = window.KTS_GB.addrOf(raw) || raw;
+  if (st) st.textContent = '4대 공부 찾는 중…';
+  busyOn('4대 공부 확인 중…');
+  try{
+    const r = await window.KTS_GB.fill(q);
+    busyOff();
+    if (!r || r.st !== 'OK'){ if (st) st.textContent = '못 찾았습니다 — 주소를 확인해 주세요'; return toast('4대 공부에서 찾지 못했습니다'); }
+    const g = r.data || {};
+    if (inp) inp.value = g.addr || raw;
+    const txt = r.text || g.addr || raw;
+    let n = 0;
+    CUR.fields.forEach(f => {
+      if (f.type === 'sign' || f.type === 'erase') return;
+      const sd = tfSided(f);
+      if (sd && sd !== side) return;
+      if (!sd && side !== 'a') return;      /* 갑·을 표시가 없는 양식은 갑 칸에만 */
+      const L = String(f.label || '');
+      const put = v => { if (v == null || String(v).trim() === '') return; VALS[f.label] = String(v); n++; };
+      if (/대상물건|물건\s*표시|소재지|부동산의\s*표시|목적물/.test(L)) return put(txt);
+      if (/지목/.test(L) && !/공부/.test(L)) return put(g.jimok);
+      if (/면적/.test(L)) return put(g.bldg && /전용|건물/.test(L) ? g.bldg : g.land);
+      if (/구조|용도/.test(L) && !/용도지역/.test(L)) return put(g.struct);
+      if (/공시지가/.test(L)) return put(g.jiga);
+    });
+    saveVals(); renderInputs();
+    if (st) st.textContent = (g.addr || raw) + ' · ' + n + '칸을 4대 공부로 채웠습니다';
+    toast(n ? ('4대 공부로 ' + n + '칸을 채웠습니다') : '이미 다 채워져 있습니다');
+  }catch(e){ busyOff(); if (st) st.textContent = ''; toast('4대 공부를 불러오지 못했습니다'); }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-tfgb]');
+  if (b){ e.preventDefault(); tfGbSide(b.dataset.tfgb); }
+});
+/* 324 — 서명 칸에 고른 도장을 찍는다 */
+document.addEventListener('click', e => {
+  const sg = e.target.closest('[data-sealgo]');
+  if (!sg) return;
+  const f = CUR.fields[+sg.dataset.sealgo]; if (!f) return;
+  const items = window.KTSSeal ? KTSSeal.box() : [];
+  const it = (window.SEAL && SEAL.cur && SEAL.cur.id) ? items.find(x => x.id === SEAL.cur.id) : items[0];
+  if (!it) return toast('먼저 도장을 만들거나 골라 주세요 — [사인·도장 넣기]를 펼쳐 주세요');
+  VALS[f.label] = it.src; saveVals(); renderInputs();
+  const sb = $('#signOpen');
+  if (sb) setTimeout(() => { const bx = $('#signBox2'); if (bx && bx.hidden) sb.click(); }, 20);
+  toast('도장을 찍었습니다');
+});
+/* 334 — 양식에서도 법정서식 호출: 지금 적은 4대 공부·계약 내용을 빈칸에 앉힌다 */
+function tfLegalPack(){
+  const V = f => String(VALS[f.label] == null ? '' : VALS[f.label]).trim();
+  const one = re => CUR.fields.find(x => x.type !== 'sign' && re.test(String(x.label || '')));
+  const gv = re => { const f = one(re); return f ? V(f) : ''; };
+  const gs = (s, re) => { const f = CUR.fields.find(x => x.type !== 'sign' && new RegExp('^' + s + '\\s*' + re).test(String(x.label || ''))); return f ? V(f) : ''; };
+  const now = new Date(), vd = new Date(now.getFullYear(), now.getMonth() + 3, now.getDate());
+  const addr = gv(/대상물건|물건\s*표시|소재지|부동산의\s*표시|목적물/) || String(($('#tfPropA') || {}).value || '').trim();
+  const priceRaw = gv(/매매대금|교환대금|보증금|임대보증금/);
+  const price = String(priceRaw).replace(/[^\d]/g, '');
+  const pack = {
+    'addr': addr, 'land': gv(/면적/), 'jimok': gv(/지목/), 'struct': gv(/구조/),
+    'date.y': String(now.getFullYear()), 'date.m': String(now.getMonth() + 1), 'date.d': String(now.getDate()),
+    'valid.y': String(vd.getFullYear()), 'valid.m': String(vd.getMonth() + 1), 'valid.d': String(vd.getDate()),
+    'a.name': gs('갑', '성명') || gv(/^성명$/), 'a.addr': gs('갑', '주소') || gv(/^주소$/), 'a.tel': gs('갑', '전화'),
+    'b.name': gs('을', '성명'), 'b.addr': gs('을', '주소'), 'b.tel': gs('을', '전화'),
+    'c.office': gv(/사무소\s*명칭|상호/), 'c.addr': gv(/사무소\s*소재지/), 'c.reg': gv(/등록번호/), 'c.tel': gv(/^전화번호$/),
+    'ask.price': price, 'dealPrice': price,
+    'owner.name': gs('갑', '성명') || gv(/^성명$/), 'owner.addr': gs('갑', '주소') || gv(/^주소$/)
+  };
+  const nm = String(CUR.name || '');
+  if (/매매/.test(nm)){ pack['chk.sell'] = 1; pack['chk.deal'] = 1; }
+  else if (/교환/.test(nm)){ pack['chk.deal'] = 1; }
+  else if (/임대/.test(nm)){ pack['chk.lease'] = 1; }
+  return pack;
+}
+async function tfLegalEnrich(addr){
+  if (!addr || !window.KTS_GB || !window.KTS_LEGAL) return;
+  try{
+    const r = await window.KTS_GB.lookup(addr);
+    if (!r || r.st !== 'OK') return;
+    const toji = r.toji || {}, ch = r.char || {}, b = (r.bld && r.bld.st === 'OK' && r.bld.items && r.bld.items[0]) || null;
+    const use = (r.use || []).filter(u => /포함|접함/.test(u.cnflc || '')).map(u => u.nm).filter(Boolean);
+    const jimok = ch.lndcgrCodeNm || toji.lndcgrCodeNm || '';
+    const land = toji.lndpclAr ? +toji.lndpclAr : (ch.lndpclAr ? +ch.lndpclAr : 0);
+    const cut = n => (+n ? String(Math.round(+n * 100) / 100) : '');
+    window.KTS_LEGAL.update({
+      'addr': r.addr || addr, 'jimok': jimok, 'jimokBook': jimok, 'land': cut(land),
+      'bldgArea': cut(b && b.totArea), 'struct': b ? [b.strctCdNm, b.mainPurpsCdNm].filter(Boolean).join(' ') : '',
+      'zone': use[0] || '', 'zone2': use[1] || '',
+      'land.addr': r.addr || addr, 'land.area': cut(land), 'land.jimok': jimok, 'land.zone': use[0] || '',
+      'bld.addr': r.addr || addr, 'bld.area': cut(b && b.totArea), 'bld.struct': b ? [b.strctCdNm, b.mainPurpsCdNm].filter(Boolean).join(' ') : ''
+    });
+  }catch(e){}
+}
+if ($('#tfLegalBtn')) $('#tfLegalBtn').onclick = () => {
+  if (!window.KTS_LEGAL) return toast('법정서식을 불러오지 못했습니다 — 새로 고침한 뒤 다시 눌러 주세요');
+  const pack = tfLegalPack();
+  window.KTS_LEGAL.open({ data: pack });
+  tfLegalEnrich(pack['addr']);
+};
 
 function syncValBar(){
   const b = $('#clearVals'); if (!b) return;
@@ -3164,11 +3302,10 @@ function qkFill(A){
     if (/평가액/.test(L)){ putMoney(L, side === 'b' ? A.evalB : A.evalA); return; }
     if (/승계채무/.test(L)){ putMoney(L, side === 'b' ? A.debtB : A.debtA); return; }
     if (/순가액/.test(L)) return;
-    /* 당사자 */
+    /* 당사자 — 사람 주소에는 물건 주소를 절대 넣지 않는다(322) */
     if (/^[갑을]\s*주소/.test(L)){
       const P = A.parties[side] || {};
-      const pa = side === 'b' ? A.addrB : A.addrA;
-      put(L, P.addr || pa || (A.addr && side === 'a' ? A.addr : ''));
+      put(L, P.addr || '');
       return;
     }
     if (/^[갑을]\s*성명|^[갑을]\s*이름/.test(L)){ const P = A.parties[side] || {}; put(L, P.name); return; }
@@ -3177,7 +3314,7 @@ function qkFill(A){
     /* 이름표에 갑·을이 없는 양식(매매 등): 같은 이름표가 두 번 나오면 첫째 갑·둘째 을 */
     if (/^(주소|성명|전화|주민등록번호)$/.test(L)){
       const k = (cnt[L] = (cnt[L] || 0) + 1), P = A.parties[k === 1 ? 'a' : 'b'] || {};
-      if (L === '주소') put(L, P.addr || (k === 1 && A.addr ? A.addr : ''));
+      if (L === '주소') put(L, P.addr || '');
       else if (L === '성명') put(L, P.name);
       else if (L === '전화') put(L, P.tel);
       else put(L, P.rrn);
