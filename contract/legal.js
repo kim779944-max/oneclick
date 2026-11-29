@@ -53,7 +53,7 @@
   function build() {
     var d = el('div', 'ktsl');
     d.innerHTML =
-      '<div class="ktsl-hd"><b>법정서식</b><em>공인중개사법 시행규칙 별지 · 원본 그대로 A4</em><button type="button" class="ktsl-x" data-ktsl-x="1" aria-label="닫기">✕</button></div>'
+      '<div class="ktsl-hd"><b>법정서식</b><em>공인중개사법 시행규칙 별지</em><button type="button" class="ktsl-zoom" data-ktsl-zoom="1">확대</button><button type="button" class="ktsl-x" data-ktsl-x="1" aria-label="닫기">✕</button></div>'
       + '<div class="ktsl-tabs" id="ktslTabs"></div>'
       + '<div class="ktsl-body" id="ktslBody"></div>'
       + '<div class="ktsl-ft">'
@@ -89,7 +89,9 @@
       '.kv i{font-style:normal;display:block;width:100%;overflow:hidden;text-overflow:clip}',
       '.kv.tap{outline:1px dashed rgba(255,107,0,.75);background:rgba(255,107,0,.06)}',
       '.km{position:absolute;font-weight:900;color:#0B3D91;display:flex;align-items:center;justify-content:center}',
-      '.kpg{position:absolute;left:0;top:0;background:rgba(10,17,40,.55);color:#fff;font-size:10px;font-weight:800;padding:2px 6px;border-radius:0 0 6px 0}',
+      '.kpg{position:absolute;right:0;top:0;background:rgba(10,17,40,.52);color:#fff;font-size:9px;font-weight:800;padding:2px 6px;border-radius:0 0 0 6px}',
+      '.ktsl-body.zz .kpage{max-width:none;width:780px}',
+      '.ktsl-zoom{margin-left:auto;font-size:11px;font-weight:900;color:#FFC08A;border:1px solid #2E4370;background:#0F1B33;border-radius:8px;padding:6px 9px}',
       '.ktsl-ft{position:absolute;left:0;right:0;bottom:0;display:flex;gap:6px;padding:9px 10px;background:rgba(10,17,40,.98);border-top:1px solid #26375F}',
       '.ktsl-ft button{flex:1;font-size:12.5px;font-weight:900;border-radius:10px;padding:12px 4px;border:1px solid #2E4370;background:#0F1B33;color:#F3F6FA}',
       '.ktsl-ft .k2{background:#FF6B00;border-color:#FF6B00;color:#0A1224;flex:1.3}',
@@ -210,6 +212,11 @@
     var t = e.target.closest('button, [data-ktsl-x]');
     if (!t) return;
     if (t.dataset.ktslX) return close();
+    if (t.dataset.ktslZoom) {
+      var bd = $('#ktslBody', S.root); bd.classList.toggle('zz');
+      t.textContent = bd.classList.contains('zz') ? '화면 폭' : '확대';
+      setTimeout(fitVals, 30); return;
+    }
     if (t.dataset.ktslForm != null) { S.form = +t.dataset.ktslForm; renderTabs(); renderPages(); return; }
     if (t.dataset.ktslFill) { var f = $('#ktslFill', S.root); var on = f.hidden; f.hidden = !on; $('#ktslEdit', S.root).hidden = true; if (on) renderFill(); return; }
     if (t.dataset.ktslFx) { $('#ktslFill', S.root).hidden = true; return; }
