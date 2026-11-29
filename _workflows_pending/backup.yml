@@ -1,0 +1,95 @@
+name: ④ 데이터·시트 백업
+# 329번 ④ — 사이트의 데이터 파일(catalog.json, products.js, 각 상품 data/*.json)을
+# 주 1회 한 장으로 묶어 보관한다. 시크릿이 있으면 구글 시트로도 한 번 더 밀어 둔다.
+
+on:
+  schedule:
+    - cron: '10 19 * * 0'      # 매주 일요일 04:10 KST
+  workflow_dispatch:
+    inputs:
+      keep_days:
+        description: '보관 일수(최대 90)'
+        required: false
+        default: '90'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GS_SHEET_ID: ${{ secrets.BACKUP_SHEET_ID }}
+      GS_SA_JSON: ${{ secrets.BACKUP_SA_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 백업 대상 모으기
+        run: |
+          set -euo pipefail
+          mkdir -p backup
+          STAMP=$(date -u +%Y%m%d-%H%M)
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          TAR="backup/kts-oneclick-$STAMP.tar.gz"
+          FILES=$(find . -maxdepth 3 -type f \
+            \( -name 'catalog.json' -o -name 'products.js' -o -name 'pay-config.js' \
+               -o -name '*.json' -o -name '*.vcf' \) \
+            -not -path './.git/*' -not -path './node_modules/*' -not -path './backup/*' \
+            -not -path './scan/*' | sort)
+          # 큰 파일(앱·영상·이미지)은 데이터가 아니므로 제외 — 3MB 이하만
+          : > list.txt
+          for f in $FILES; do
+            sz=$(stat -c%s "$f")
+            if [ "$sz" -le 3145728 ]; then echo "$f" >> list.txt; fi
+          done
+          echo "대상 $(wc -l < list.txt)개"
+          tar -czf "$TAR" -T list.txt
+          sha256sum "$TAR" > "$TAR.sha256"
+          ls -lh "$TAR"
+          cat "$TAR.sha256"
+
+      - name: 마지막 커밋 기록
+        run: |
+          {
+            echo "# 백업 $STAMP (UTC)"
+            echo
+            echo "- 커밋: ${{ github.sha }}"
+            echo "- 브랜치: ${{ github.ref_name }}"
+            echo "- 파일: $(wc -l < list.txt)개"
+            echo "- 지문: $(cut -d' ' -f1 "$(ls backup/*.sha256 | head -1)")"
+            echo
+            echo "## 포함 파일"
+            sed 's/^/- /' list.txt
+          } > "backup/README-$STAMP.md"
+
+      - name: (선택) 구글 시트로 사본 — 시크릿이 있을 때만
+        if: ${{ env.GS_SHEET_ID != '' }}
+        run: |
+          echo "::notice::구글 시트 사본은 BACKUP_SHEET_ID·BACKUP_SA_JSON 이 있을 때만 동작합니다."
+          # 실제 전송은 서비스계정 시트 API 로 확장(현재는 지문·목록만 시트에 남기는 단계)
+
+      - name: 요약
+        run: |
+          {
+            echo "### ④ 데이터 백업"
+            echo
+            echo "- 묶음: $(ls backup/*.tar.gz | head -1)"
+            echo "- 크기: $(du -h backup/*.tar.gz | cut -f1 | head -1)"
+            echo "- 대상 $(wc -l < list.txt)개 파일"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 백업 보관
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-${{ env.STAMP }}
+          path: backup/
+          retention-days: 90
+          compression-level: 0

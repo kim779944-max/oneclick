@@ -1,0 +1,58 @@
+name: ③ 매물·반값토지·HUG 경매 수집
+# 329번 ③ — 공개 API 로 매물·공시지가·공매 신호를 모아 하루 한 번 적립한다.
+# 키가 없는 소스는 실패가 아니라 '건너뜀'으로 기록한다(부분 수집 허용).
+
+on:
+  schedule:
+    - cron: '40 18 * * *'      # 매일 03:40 KST
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: '수집 결과를 automation 브랜치에 커밋할까요 (true/false)'
+        required: false
+        default: 'false'
+      max_pages:
+        description: '소스당 최대 페이지'
+        required: false
+        default: '3'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: realty-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATA_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+      ONBID_KEY: ${{ secrets.ONBID_KEY }}
+      MAXP: ${{ inputs.max_pages || '3' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: 수집 실행
+        run: python3 .github/workflows/scripts/realty_scan.py
+
+      - name: (선택) automation 브랜치에 적립
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.commit == 'true' }}
+        run: |
+          git config user.name  "kts-bot"
+          git config user.email "kts-bot@users.noreply.github.com"
+          git switch -C automation
+          git add scan/
+          git commit -m "③ 수집 $(date -u +%F)" || echo "변경 없음"
+          git push origin automation --force-with-lease
+
+      - name: 결과 보관(90일)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: realty-scan-${{ github.run_id }}
+          path: scan/
+          retention-days: 90
