@@ -2892,8 +2892,9 @@ function tfLegalPack(){
   const gA = (window.__tfGB && window.__tfGB.a) || null;
   const rawProp = gv(/대상물건|물건\s*표시|소재지|부동산의\s*표시|목적물/) || String(($('#tfPropA') || {}).value || '').trim();
   const addr = (gA && gA.addr) || String(rawProp).split(' · ')[0].trim();
-  const priceRaw = gv(/매매대금|교환대금|보증금|임대보증금/);
-  const price = String(priceRaw).replace(/[^\d]/g, '');
+  const priceRaw = gv(/평가액/) || gv(/매매대금|교환대금|보증금|임대보증금/);
+  let price = String(priceRaw).replace(/[^\d]/g, '');
+  if (!price){ try{ const k = parseKorAmount ? parseKorAmount(String(priceRaw)) : 0; if (k) price = String(Math.round(k)); }catch(e){} }
   const area = (gA && gA.land) ? String(Math.round(gA.land * 100) / 100) : gv(/면적/);
   const jimok = (gA && gA.jimok) || gv(/지목/);
   const struct = (gA && gA.struct) || gv(/구조/);
