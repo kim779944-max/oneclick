@@ -1025,7 +1025,8 @@
         });
       }
     } else if (cd.k === 'c3') {
-      var labY = cd.y + (land ? 78 : 88);
+      /* 321번 — 「03 실투자 잔가」 제목과 그 아래 「실인수 잔가」가 맞닿던 것: 아래로 넉넉히 띄운다 */
+      var labY = cd.y + (land ? 102 : 88);
       x.fillStyle = C.ink3; x.font = f(land ? 24 : 24, 800);
       x.fillText(m.money.label, cd.x + pad + 4, labY);
       x.fillStyle = C.ink3; x.font = f(land ? 17 : 18, 700);
@@ -1035,7 +1036,7 @@
       var maxW = cd.w - pad * 2 - 8;
       while (measure(big, f(bigS, 900)) > maxW && bigS > 40) bigS -= 4;
       x.fillStyle = C.org; x.font = f(bigS, 900);
-      var bigY = cd.y + (land ? 176 : 92 + bigS * 0.80);
+      var bigY = cd.y + (land ? 182 : 92 + bigS * 0.80);
       x.fillText(big, cd.x + pad + 4, bigY);
       if (m.money.sub) {
         x.fillStyle = C.ink3; x.font = f(land ? 17 : 18, 700);
@@ -1329,14 +1330,15 @@
         h += '</div>';
       }
     } else if (cd.k === 'c3') {
-      var labY = land ? 78 : 88;
+      /* 321번 — 제목과 「실인수 잔가」 사이 여백 */
+      var labY = land ? 96 : 88;
       h += '<div style="' + abs(pad + 4, labY - 24, 300, 24) + 'font-size:24px;line-height:24px;font-weight:800;color:' + C.ink3 + ';white-space:nowrap">' + esc(m.money.label) + '</div>';
       h += '<div style="' + abs(pad + 12 + measure(m.money.label, f(24, 800)) + 8, labY - 20, 320, 18) + 'font-size:17px;line-height:18px;font-weight:700;color:' + C.ink3 + ';white-space:nowrap">' + esc(m.money.note) + '</div>';
       var bigS = land ? 86 : 92, maxW = cd.w - pad * 2 - 8;
       while (measure(m.money.value || '—', f(bigS, 900)) > maxW && bigS > 40) bigS -= 4;
-      var bigTop = land ? (176 - Math.round(bigS * 0.78)) : 92;
+      var bigTop = land ? (182 - Math.round(bigS * 0.78)) : 92;
       h += '<div class="edt" style="' + abs(pad + 4, bigTop, cd.w - pad * 2 - 8, bigS) + 'font-size:' + bigS + 'px;line-height:' + bigS + 'px;font-weight:900;color:' + C.org + ';white-space:nowrap"' + ed('price') + '>' + esc(m.money.value || '—') + '</div>';
-      if (m.money.sub) h += '<div style="' + abs(pad + 6, land ? (bigTop + bigS + 8) : (92 + Math.round(bigS * 1.10) + 6), cd.w - pad * 2, 18) + 'font-size:17px;line-height:18px;font-weight:700;color:' + C.ink3 + ';white-space:nowrap">' + esc(m.money.sub) + '</div>';
+      if (m.money.sub) h += '<div style="' + abs(pad + 6, land ? (bigTop + bigS + 6) : (92 + Math.round(bigS * 1.10) + 6), cd.w - pad * 2, 18) + 'font-size:17px;line-height:18px;font-weight:700;color:' + C.ink3 + ';white-space:nowrap">' + esc(m.money.sub) + '</div>';
       var by = land ? (cd.h - 52) : (92 + Math.round(bigS * 1.10) + 34);
       if (by + (land ? 36 : 40) > cd.h - 8) by = cd.h - (land ? 46 : 52);
       h += '<div style="' + abs(pad, by, land ? 92 : 100, land ? 36 : 40) + 'border-radius:5px;background:' + C.org + ';color:#fff;font-size:' + (land ? 17 : 18) + 'px;line-height:' + (land ? 36 : 40) + 'px;font-weight:900;text-align:center">추천 용도</div>';

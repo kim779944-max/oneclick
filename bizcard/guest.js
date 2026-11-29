@@ -120,22 +120,15 @@
     var me = p.me || {};
     var o = splitOrg(me);
     var pic = me.photo || 'img/bldg.jpg';
-    /* 309번(2차) — 왼쪽 아담한 사진(명함 면적 15~20%), 오른쪽·아래로 경계 없이 딥네이비 페이드.
-       사진이 없으면 세련된 건물 그림. QR 없음. 하단에 ★ 대표 매물 썸네일. */
+    /* 333번 — 손님 명함도 무조건 가로형(일반 명함 비율). 오른쪽 15~20% 아담한 사진이
+       딥네이비로 페이드, 명함 종이 바로 아래 ★ 대표 매물 썸네일. QR 없음. */
     var h = '<div class="biz guest">';
-    h += '<div class="biz-head">';
-    h += '<div class="biz-pic">'
-      + '<img class="pic-img" src="' + esc(pic) + '" alt="' + esc(me.name || '') + ' 사진">'
-      + '<span class="pic-wash" aria-hidden="true"></span>'
-      + '<span class="pic-mark" aria-hidden="true">KTS</span>'
-      + '</div>';
-    h += '<div class="biz-cap">';
+    h += '<div class="biz-paper">';
+    h += '<div class="bp-in">';
     h += '<div class="co">' + esc(o.org || '전자명함') + '</div>';
     h += '<div class="nm">' + (o.title ? '<em>' + esc(o.title) + '</em> ' : '') + '<b>' + esc(me.name || '이름') + '</b></div>';
     if (me.field) h += '<span class="role">' + esc(me.field) + '</span>';
-    h += '</div></div>';
 
-    h += '<div class="biz-body">';
     h += '<div class="clines">';
     h += '<a class="cline tel" href="tel:' + esc(tel(me)) + '">' + ICON.phone + '<b>' + (me.phone ? esc(me.phone) : '전화번호') + '</b></a>';
     if (me.fax) h += '<div class="cline">' + ICON.fax + '<span>' + esc(me.fax) + '</span><i>FAX</i></div>';
@@ -144,9 +137,15 @@
     h += '</div>';
 
     if (me.strength) h += '<div class="edge-line">' + ICON.spark + '<span>' + esc(me.strength) + '</span></div>';
-    if (me.intro) h += '<p class="intro"><em>“</em>' + esc(me.intro) + '</p>';
-    h += inCardStrip(p, opts);
     h += '</div>';
+    h += '<div class="biz-pic">'
+      + '<img class="pic-img" src="' + esc(pic) + '" alt="' + esc(me.name || '') + ' 사진">'
+      + '<span class="pic-wash" aria-hidden="true"></span>'
+      + '</div>';
+    h += '</div>';
+
+    h += inCardStrip(p, opts);
+    if (me.intro) h += '<p class="biz-intro">' + esc(me.intro) + '</p>';
     h += '</div>';
 
     h += '<p class="tiny">KTS 원클릭 전자명함 · 문의는 전화·문자·카톡으로</p>';
