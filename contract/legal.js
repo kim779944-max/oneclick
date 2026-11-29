@@ -139,7 +139,7 @@
   function valHtml(fd) {
     var v = show(fd.key);
     var al = fd.al === 'r' ? 'flex-end' : 'flex-start';
-    return '<span class="kv' + (v ? ' tap' : '') + '" data-k="' + fd.key + '" data-h="' + fd.box[3] + '" style="left:' + fd.box[0] + '%;top:' + fd.box[1] + '%;width:' + fd.box[2] + '%;height:' + fd.box[3] + '%;justify-content:' + al + '">'
+    return '<span class="kv' + (v ? ' tap' : '') + '" data-k="' + fd.key + '" data-h="' + fd.box[3] + '" style="left:' + fd.box[0] + '%;top:' + fd.box[1] + '%;width:' + fd.box[2] + '%;height:' + fd.box[3] + '%;justify-content:' + al + ';' + (fd.al === 'r' ? 'align-items:center;' : '') + '">'
       + '<i>' + esc(v) + '</i></span>';
   }
   /* 글자 크기는 종이 폭에 맞춰 — 화면 폭이 바뀌어도 칸 안에 앉게 */

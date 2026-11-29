@@ -2859,6 +2859,7 @@ async function tfGbSide(side){
       if (/구조|용도/.test(L) && !/용도지역/.test(L)) return put(g.struct);
       if (/공시지가/.test(L)) return put(g.jiga);
     });
+    try{ (window.__tfGB = window.__tfGB || {})[side] = { addr: g.addr || raw, jimok: g.jimok || '', land: g.land || 0, bldg: g.bldg || 0, struct: g.struct || '', use: g.use || [], jiga: g.jiga || 0 }; }catch(e){}
     saveVals(); renderInputs();
     if (st) st.textContent = (g.addr || raw) + ' · ' + n + '칸을 4대 공부로 채웠습니다';
     toast(n ? ('4대 공부로 ' + n + '칸을 채웠습니다') : '이미 다 채워져 있습니다');
@@ -2888,10 +2889,15 @@ function tfLegalPack(){
   const gv = re => { const f = one(re); return f ? V(f) : ''; };
   const gs = (s, re) => { const f = CUR.fields.find(x => x.type !== 'sign' && new RegExp('^' + s + '\\s*' + re).test(String(x.label || ''))); return f ? V(f) : ''; };
   const now = new Date(), vd = new Date(now.getFullYear(), now.getMonth() + 3, now.getDate());
-  const addr = gv(/대상물건|물건\s*표시|소재지|부동산의\s*표시|목적물/) || String(($('#tfPropA') || {}).value || '').trim();
+  const gA = (window.__tfGB && window.__tfGB.a) || null;
+  const rawProp = gv(/대상물건|물건\s*표시|소재지|부동산의\s*표시|목적물/) || String(($('#tfPropA') || {}).value || '').trim();
+  const addr = (gA && gA.addr) || String(rawProp).split(' · ')[0].trim();
   const priceRaw = gv(/매매대금|교환대금|보증금|임대보증금/);
   const price = String(priceRaw).replace(/[^\d]/g, '');
-  const area = gv(/면적/), jimok = gv(/지목/), struct = gv(/구조/);
+  const area = (gA && gA.land) ? String(Math.round(gA.land * 100) / 100) : gv(/면적/);
+  const jimok = (gA && gA.jimok) || gv(/지목/);
+  const struct = (gA && gA.struct) || gv(/구조/);
+  const zoneA = (gA && gA.use && gA.use[0]) || '';
   const debtParts = [];
   const loan = String(gv(/승계채무|융자/)).replace(/[^\d]/g, '');
   if (loan) debtParts.push('융자 ' + (+loan).toLocaleString('ko-KR') + '원');
@@ -2902,7 +2908,8 @@ function tfLegalPack(){
   const pack = {
     'addr': addr, 'land': area, 'jimok': jimok, 'struct': struct,
     'land.addr': addr, 'land.area': area, 'land.jimok': jimok,
-    'bld.addr': addr, 'bld.area': area, 'bld.struct': struct,
+    'bld.addr': addr, 'bld.area': (gA && gA.bldg) ? String(Math.round(gA.bldg * 100) / 100) : area, 'bld.struct': struct,
+    'zone': zoneA, 'zone2': (gA && gA.use || []).filter(u => /지구$/.test(u))[0] || '', 'zone3': (gA && gA.use || []).filter(u => /구역$/.test(u))[0] || '',
     'debt': debtParts.join(' / '),
     'date.y': String(now.getFullYear()), 'date.m': String(now.getMonth() + 1), 'date.d': String(now.getDate()),
     'valid.y': String(vd.getFullYear()), 'valid.m': String(vd.getMonth() + 1), 'valid.d': String(vd.getDate()),
@@ -2931,7 +2938,7 @@ async function tfLegalEnrich(addr){
     window.KTS_LEGAL.update({
       'addr': r.addr || addr, 'jimok': jimok, 'jimokBook': jimok, 'land': cut(land),
       'bldgArea': cut(b && b.totArea), 'struct': b ? [b.strctCdNm, b.mainPurpsCdNm].filter(Boolean).join(' ') : '',
-      'zone': use[0] || '', 'zone2': use[1] || '',
+      'zone': use[0] || '', 'zone2': use.filter(u => /지구$/.test(u))[0] || '', 'zone3': use.filter(u => /구역$/.test(u))[0] || '',
       'land.addr': r.addr || addr, 'land.area': cut(land), 'land.jimok': jimok, 'land.zone': use[0] || '',
       'bld.addr': r.addr || addr, 'bld.area': cut(b && b.totArea), 'bld.struct': b ? [b.strctCdNm, b.mainPurpsCdNm].filter(Boolean).join(' ') : ''
     });
