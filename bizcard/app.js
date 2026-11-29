@@ -242,11 +242,11 @@
     }
     return { org: org, title: title };
   }
-  /* 309번(2차) — 대표님 확정 구도.
-     ① 사진은 명함 면적의 15~20%만 — 왼쪽에 아담하게 놓고 오른쪽·아래로 경계 없이 딥네이비에 페이드
+  /* 309번 3차 · 333번 — 전자명함은 무조건 **가로형**(일반 명함 90:50 비율).
+     ① 오른쪽 15~20%에 아담한 사진이 딥네이비로 스르륵 페이드(경계선 없음)
      ② 사진이 없는 사람에게는 세련된 건물 그림을 기본으로
      ③ 명함 안 QR(바코드) 없음
-     ④ 세로형(폰 손님 화면·PNG 저장)에도 하단 ★ 대표 매물 썸네일 목록 */
+     ④ 명함 종이 바로 아래에 ★ 대표 매물 썸네일이 붙는다 */
   var DEFAULT_PHOTO = 'img/bldg.jpg';
   function starRow(items, guest) {
     if (!items || !items.length) return '';
@@ -269,21 +269,15 @@
     var tel = (me.phone || '').replace(/[^0-9+]/g, '');
     var pic = me.photo || DEFAULT_PHOTO;
     var h = '<div class="biz' + (guest ? ' guest' : '') + '">';
-    /* 머리 — 왼쪽 아담한 사진(면적 15~20%) + 오른쪽 상호·직책·이름 */
-    h += '<div class="biz-head">';
-    h += '<div class="biz-pic">'
-      + '<img class="pic-img" src="' + esc(pic) + '" alt="' + esc(me.name || '') + ' 사진">'
-      + '<span class="pic-wash" aria-hidden="true"></span>'
-      + '<span class="pic-mark" aria-hidden="true">KTS</span>'
-      + '</div>';
-    h += '<div class="biz-cap">';
+
+    /* 명함 종이 — 가로 1.78:1 */
+    h += '<div class="biz-paper">';
+    h += '<div class="bp-in">';
     h += '<div class="co">' + esc(o.org || '전자명함') + '</div>';
     h += '<div class="nm">' + (o.title ? '<em>' + esc(o.title) + '</em> ' : '') + '<b>' + esc(me.name || '이름') + '</b></div>';
     if (me.field) h += '<span class="role">' + esc(me.field) + '</span>';
-    h += '</div></div>';
 
     /* 연락 — 전화는 바로 누를 수 있게 가장 크게, 팩스·메일·주소는 한 줄씩 */
-    h += '<div class="biz-body">';
     h += '<div class="clines">';
     h += '<a class="cline tel" href="tel:' + esc(tel) + '">' + IC.phone + '<b>' + (me.phone ? esc(me.phone) : '전화번호를 넣어 주세요') + '</b></a>';
     if (me.fax) h += '<div class="cline">' + IC.fax + '<span>' + esc(me.fax) + '</span><i>FAX</i></div>';
@@ -292,10 +286,17 @@
     h += '</div>';
 
     if (me.strength) h += '<div class="edge-line">' + IC.spark + '<span>' + esc(me.strength) + '</span></div>';
-    if (me.intro) h += '<p class="intro"><em>“</em>' + esc(me.intro) + '</p>';
+    h += '</div>';
+    /* 오른쪽 아담한 사진 — 왼쪽·아래로 딥네이비에 페이드 */
+    h += '<div class="biz-pic">'
+      + '<img class="pic-img" src="' + esc(pic) + '" alt="' + esc(me.name || '') + ' 사진">'
+      + '<span class="pic-wash" aria-hidden="true"></span>'
+      + '</div>';
+    h += '</div>';
 
-    /* 명함 하단 — ★ 대표 매물 썸네일 (세로형에서도 빠지지 않게) */
+    /* 명함 종이 하단 — ★ 대표 매물 썸네일 */
     h += starRow(stars, guest);
+    if (me.intro) h += '<p class="biz-intro">' + esc(me.intro) + '</p>';
 
     /* 265번 — 주인과 손님 화면 완전 분리 */
     h += '<div class="biz-acts">';
@@ -666,19 +667,32 @@
         else toast(r.url);
       });
       out.querySelector('[data-ex="send"]').addEventListener('click', function () {
-        if (navigator.share) navigator.share({ title: (S.me.name || 'KTS') + ' 전자명함', text: text, url: r.url }).catch(function () { });
-        else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('복사했습니다 — 카톡에 붙여넣으세요'); });
+        if (shareOnce((S.me.name || 'KTS') + ' 전자명함', text, r.url)) return;
+        if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('복사했습니다 — 카톡에 붙여넣으세요'); });
       });
       out.querySelector('[data-ex="long"]').addEventListener('click', longShare);
     });
   }
 
+  /* 321번 — 카톡·문자로 보낼 때 주소가 두 줄로 찍히던 것.
+     안드로이드는 {text, url}을 함께 넘기면 「본문\n주소」로 붙여 준다. 그래서 본문에 이미
+     주소가 있으면 url 칸을 비우고, 없으면 본문 끝에 한 번만 붙인다 — 주소는 언제나 1줄. */
+  function shareOnce(title, body, url) {
+    if (!navigator.share) return false;
+    var t = String(body == null ? '' : body).replace(/\s+$/, '');
+    var u = String(url || '');
+    if (u && t.indexOf(u) < 0) t = t ? t + '\n' + u : u;
+    try { navigator.share({ title: title || 'KTS 전자명함', text: t }).catch(function () { }); }
+    catch (e) { return false; }
+    return true;
+  }
+
   function longShare() {
     var me = S.me || {};
     var url = guestLink();
-    var text = (me.name || '') + (me.org ? ' · ' + me.org : '') + ' 전자명함\n' + url;
-    if (navigator.share) navigator.share({ title: (me.name || 'KTS') + ' 전자명함', text: text, url: url }).catch(function () { });
-    else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('손님용 명함 주소를 복사했습니다'); });
+    var text = (me.name || '') + (me.org ? ' · ' + me.org : '') + ' 전자명함';
+    if (shareOnce((me.name || 'KTS') + ' 전자명함', text, url)) return;
+    if (navigator.clipboard) navigator.clipboard.writeText(text + '\n' + url).then(function () { toast('손님용 명함 주소를 복사했습니다'); });
     else toast(url);
   }
 
@@ -794,175 +808,155 @@
     var stars = S.items.filter(function (v) { return v.starred })
       .sort(function (a, b) { return b.createdAt - a.createdAt }).slice(0, 3);
 
-    /* 사진은 왼쪽 41% 폭 × 800px = 카드 면적의 약 16% (화면 명함과 같은 비율) */
-    var HEAD = 800, PX = 0, PW = Math.round(W * 0.41);
-    var CX = PW + 56, CW = W - CX - PAD;
-    var picSrc = me.photo || DEFAULT_PHOTO;   /* 사진이 없으면 세련된 건물 그림(309번) */
+    /* 333번 — PNG도 화면과 **같은 가로 명함**(일반 명함 1080×607 = 1.78:1).
+       사진은 오른쪽 20%에 얇게, 왼쪽으로 딥네이비 페이드. 그 아래 ★ 띠와 인삿말. */
+    var CARDH = 607;
+    var PW = Math.round(W * 0.20), PX = W - PW;
+    var TX = 66, TW = PX - TX - 46;
+    var picSrc = me.photo || DEFAULT_PHOTO;
 
-    /* 본문(연락·강점·인사말)을 먼저 재어 카드 전체 높이를 잡는다 — 글자가 잘리지 않게 */
-    var PH_TOP = HEAD + 46;                      /* 본문 시작 y */
-    var BODY = [];
-    var telH = 92;
     var extra = [];
     if (me.fax) extra.push({ k: 'fax', v: me.fax });
     if (me.email) extra.push({ k: 'mail', v: me.email });
     if (me.bizAddr) extra.push({ k: 'addr', v: me.bizAddr });
 
-    x.font = font(32, 500);
-    var introArr = [];
-    if (me.intro) {
-      var words = text(me.intro).split(/\s+/).filter(Boolean), ln = '';
-      for (var i2 = 0; i2 < words.length; i2++) {
-        var cand = ln ? ln + ' ' + words[i2] : words[i2];
-        if (x.measureText(cand).width > W - PAD * 2 && ln) { introArr.push(ln); ln = words[i2]; } else ln = cand;
-      }
-      if (ln) introArr.push(ln);
-      introArr = introArr.slice(0, 3);
+    /* ★ 띠 — 사진은 왼쪽, 글은 오른쪽(가로 띠). 통째로 가로형이 되게 낮게 잡는다 */
+    var BAND_Y = CARDH + 18;
+    var BAND_H = 0, BAND_X = 56, BAND_W = W - BAND_X * 2;
+    var TH = 108, CELL = 0;
+    if (stars.length) {
+      CELL = Math.round((BAND_W - 40 - 18 * (stars.length - 1)) / stars.length);
+      BAND_H = 48 + TH + 16;
     }
-    var introH = introArr.length ? introArr.length * 46 + 30 : 0;
-    var strengthH = me.strength ? 62 : 0;
-    var extraH = extra.length * 46;
-    var starH = stars.length ? 350 : 0;
-    var footH = 74;
-    var H = PH_TOP + telH + extraH + strengthH + introH + starH + footH;
+    var H = (stars.length ? BAND_Y + BAND_H + 14 : CARDH) + 14;
     c.width = W; c.height = H;
 
     function paint(img) {
-      /* 바탕 — 딥네이비 */
+      /* 바탕 */
       x.fillStyle = BASE; x.fillRect(0, 0, W, H);
 
-      /* 사진 — 왼쪽 위. 오른쪽·아래로 경계 없이 딥네이비로 페이드 */
+      /* 명함 종이 */
+      var cg = x.createLinearGradient(0, 0, W, CARDH);
+      cg.addColorStop(0, '#102138'); cg.addColorStop(.55, '#0B1929'); cg.addColorStop(1, '#0A1725');
+      x.fillStyle = cg; x.fillRect(0, 0, W, CARDH);
+
+      /* 사진 — 오른쪽 20%, 왼쪽·아래로 딥네이비 페이드 */
+      x.save();
+      x.beginPath(); x.rect(PX, 0, PW, CARDH); x.clip();
+      x.fillStyle = '#0C1A2B'; x.fillRect(PX, 0, PW, CARDH);
       if (img && img.width) {
         var iw = img.width, ih = img.height;
-        var sc = Math.max(PW / iw, HEAD / ih);
+        var sc = Math.max(PW / iw, CARDH / ih);
         var dw = iw * sc, dh = ih * sc;
-        x.save();
-        x.beginPath(); x.rect(0, 0, PW, HEAD); x.clip();
-        x.drawImage(img, (PW - dw) / 2, -(dh - HEAD) * 0.22, dw, dh);
-        x.restore();
-      } else {
-        x.fillStyle = '#17324c'; x.fillRect(0, 0, PW, HEAD);
+        x.drawImage(img, PX + (PW - dw) / 2, -(dh - CARDH) * 0.16, dw, dh);
       }
-      /* 오른쪽 페이드 */
-      var rg = x.createLinearGradient(0, 0, PW, 0);
-      rg.addColorStop(0, 'rgba(10,23,37,0)'); rg.addColorStop(.42, 'rgba(10,23,37,0)');
-      rg.addColorStop(.62, 'rgba(10,23,37,.20)'); rg.addColorStop(.82, 'rgba(10,23,37,.62)');
-      rg.addColorStop(.96, 'rgba(10,23,37,.94)'); rg.addColorStop(1, BASE);
-      x.fillStyle = rg; x.fillRect(0, 0, PW, HEAD);
-      /* 아래 페이드 */
-      var bg = x.createLinearGradient(0, HEAD * 0.34, 0, HEAD);
-      bg.addColorStop(0, 'rgba(10,23,37,0)'); bg.addColorStop(.42, 'rgba(10,23,37,.28)');
-      bg.addColorStop(.74, 'rgba(10,23,37,.70)'); bg.addColorStop(.88, 'rgba(10,23,37,.97)');
-      bg.addColorStop(1, BASE);
-      x.fillStyle = bg; x.fillRect(0, HEAD * 0.34, PW, HEAD * 0.66);
+      var rg = x.createLinearGradient(PX, 0, W, 0);
+      rg.addColorStop(0, 'rgba(10,23,37,1)'); rg.addColorStop(.09, 'rgba(10,23,37,.95)');
+      rg.addColorStop(.30, 'rgba(10,23,37,.66)'); rg.addColorStop(.56, 'rgba(10,23,37,.24)');
+      rg.addColorStop(.80, 'rgba(10,23,37,.04)'); rg.addColorStop(1, 'rgba(10,23,37,0)');
+      x.fillStyle = rg; x.fillRect(PX, 0, PW, CARDH);
+      var bg2 = x.createLinearGradient(0, CARDH - 130, 0, CARDH);
+      bg2.addColorStop(0, 'rgba(10,23,37,0)'); bg2.addColorStop(1, 'rgba(10,23,37,.85)');
+      x.fillStyle = bg2; x.fillRect(PX, CARDH - 130, PW, 130);
+      var tg = x.createLinearGradient(0, 0, 0, 70);
+      tg.addColorStop(0, 'rgba(10,23,37,.55)'); tg.addColorStop(1, 'rgba(10,23,37,0)');
+      x.fillStyle = tg; x.fillRect(PX, 0, PW, 70);
+      x.restore();
 
-      /* KTS 표식 */
-      x.fillStyle = 'rgba(255,255,255,.82)'; x.font = font(22, 900);
-      try { x.letterSpacing = '5px'; } catch (e) { }
-      x.fillText('KTS', 36, 56);
-      try { x.letterSpacing = '0px'; } catch (e) { }
-      var mg2 = x.createLinearGradient(36, 0, 100, 0);
-      mg2.addColorStop(0, 'rgba(226,186,122,.95)'); mg2.addColorStop(1, 'rgba(226,186,122,0)');
-      x.fillStyle = mg2; x.fillRect(36, 70, 64, 3);
-
-      /* 상호 · 직책 이름 · 전문분야 — 사진 오른쪽, 머리 안에서 세로 가운데 */
+      /* 글 — 상호 · 직책 이름 · 전문분야 · 연락 · 강점 */
       x.textAlign = 'left';
-      var capBlock = (o.org ? 2 : 0) * 74 + 96 + (me.field ? 68 : 0);
-      var cy = Math.max(120, (HEAD - capBlock) / 2);
-      x.fillStyle = '#ffffff'; x.font = font(54, 900);
-      var orgLines = wrapWords(text(o.org || '전자명함'), font(54, 900), CW, 2);
-      orgLines.forEach(function (ln, i) { x.fillText(ln, CX, cy + 54 + i * 74); });
-      var ny = cy + orgLines.length * 74 + 20;
-      var tx = CX;
+      var orgLines = wrapWords(text(o.org || '전자명함'), font(48, 900), TW, 2);
+      var hasBadge = !!me.field;
+      var blockH = orgLines.length * 60 + 58 + (hasBadge ? 52 : 0) + 62 + extra.length * 40 + (me.strength ? 40 : 0);
+      var cy = Math.max(46, Math.round((CARDH - blockH) / 2));
+      x.fillStyle = '#ffffff'; x.font = font(48, 900);
+      orgLines.forEach(function (ln, i) { x.fillText(ln, TX, cy + 48 + i * 60); });
+      var ny = cy + orgLines.length * 60 + 12;
+      var tx2 = TX;
       if (o.title) {
-        x.fillStyle = '#f2d8a8'; x.font = font(34, 800);
-        x.fillText(text(o.title), tx, ny + 48);
-        tx += x.measureText(text(o.title)).width + 14;
+        x.fillStyle = '#f2d8a8'; x.font = font(31, 800);
+        x.fillText(text(o.title), tx2, ny + 46);
+        tx2 += x.measureText(text(o.title)).width + 14;
       }
-      x.fillStyle = '#ffffff'; x.font = font(62, 900);
-      x.fillText(text(me.name || '이름'), tx, ny + 48);
-      if (me.field) {
-        x.font = font(28, 800);
-        var fw = x.measureText(text(me.field)).width + 44;
-        rr(x, CX, ny + 72, fw, 52, 26);
-        x.fillStyle = 'rgba(226,186,122,.15)'; x.fill();
-        x.strokeStyle = 'rgba(226,186,122,.5)'; x.lineWidth = 2; x.stroke();
-        x.fillStyle = '#ffe3b0'; x.font = font(28, 800);
-        x.fillText(text(me.field), CX + 22, ny + 108);
+      x.fillStyle = '#ffffff'; x.font = font(56, 900);
+      x.fillText(clipText(me.name || '이름', font(56, 900), TX + TW - tx2), tx2, ny + 46);
+      var by = ny + 58;
+      if (hasBadge) {
+        x.font = font(27, 800);
+        var fw = Math.min(TW, x.measureText(text(me.field)).width + 46);
+        rr(x, TX, by + 4, fw, 44, 22);
+        x.fillStyle = 'rgba(226,186,122,.14)'; x.fill();
+        x.strokeStyle = 'rgba(226,186,122,.46)'; x.lineWidth = 2; x.stroke();
+        x.fillStyle = '#ffe3b0'; x.font = font(27, 800);
+        x.fillText(clipText(me.field, font(27, 800), fw - 40), TX + 20, by + 34);
+        by += 52;
       }
-
-      /* 본문 — 연락 */
-      var y = PH_TOP;
-      x.fillStyle = '#FF7A00'; x.font = font(44, 900);
-      x.fillText('☎', PAD, y + 62);
-      x.fillStyle = '#ffffff'; x.font = font(72, 900);
-      x.fillText(text(me.phone || ''), PAD + 62, y + 64);
-      y += telH;
-
+      /* 전화 — 가장 크게. 라벨은 글자로만(기기마다 다른 그림문자 금지) */
+      by += 8;
+      x.fillStyle = '#c9a063'; x.font = font(24, 900);
+      x.fillText('TEL', TX, by + 44);
+      x.fillStyle = '#ffffff'; x.font = font(56, 900);
+      x.fillText(text(me.phone || ''), TX + 78, by + 46);
+      by += 62;
       extra.forEach(function (e) {
-        x.fillStyle = '#9fb0c8'; x.font = font(30, 700);
-        var lab = e.k === 'fax' ? 'FAX  ' : (e.k === 'mail' ? '✉  ' : '⌂  ');
-        x.fillText(lab + clipText(e.v, font(30, 700), W - PAD * 2 - 60), PAD + 6, y + 32);
-        y += 46;
+        var lab = e.k === 'fax' ? 'FAX' : (e.k === 'mail' ? 'MAIL' : 'ADDR');
+        x.fillStyle = '#c9a063'; x.font = font(23, 900);
+        x.fillText(lab, TX, by + 26);
+        x.fillStyle = '#9fb0c8'; x.font = font(29, 700);
+        x.fillText(clipText(e.v, font(29, 700), TW - 86), TX + 78, by + 26);
+        by += 40;
       });
-
       if (me.strength) {
-        x.fillStyle = '#efdfbd'; x.font = font(32, 700);
-        x.fillText('✦  ' + clipText(me.strength, font(32, 700), W - PAD * 2 - 60), PAD + 6, y + 30);
-        y += strengthH;
-      }
-      if (introArr.length) {
-        x.fillStyle = '#b9c7db'; x.font = font(32, 500);
-        introArr.forEach(function (s2, i3) { x.fillText((i3 ? '   ' : '“ ') + s2, PAD, y + 30 + i3 * 46); });
-        y += introH;
+        x.fillStyle = '#e2ba7a'; x.font = font(24, 900);
+        x.fillText('POINT', TX, by + 30);
+        x.fillStyle = '#efdfbd'; x.font = font(29, 700);
+        x.fillText(clipText(me.strength, font(29, 700), TW - 96), TX + 78, by + 30);
       }
 
-      /* 하단 ★ 대표 매물 썸네일 — 세로형·PNG에도 빠지지 않는다 */
+      /* 테두리 — 종이 */
+      x.strokeStyle = 'rgba(226,186,122,.26)'; x.lineWidth = 3;
+      rr(x, 1.5, 1.5, W - 3, CARDH - 3, 26); x.stroke();
+
+      /* ★ 대표 매물 띠 — 명함 종이 바로 아래. 사진 왼쪽 · 글 오른쪽 */
       if (stars.length) {
-        var sy = y + 8, sh = 300;
         x.fillStyle = 'rgba(255,255,255,.035)';
-        rr(x, PAD - 14, sy, W - (PAD - 14) * 2, sh, 20); x.fill();
-        x.strokeStyle = 'rgba(255,255,255,.07)'; x.lineWidth = 2;
-        rr(x, PAD - 14, sy, W - (PAD - 14) * 2, sh, 20); x.stroke();
-        x.fillStyle = '#ffc53d'; x.font = font(26, 900);
-        x.fillText('★', PAD + 4, sy + 42);
-        x.fillStyle = '#f3e8d3'; x.font = font(28, 900);
-        x.fillText('보내 드리는 물건', PAD + 40, sy + 42);
-        x.fillStyle = '#8fa2b8'; x.font = font(24, 800);
-        x.textAlign = 'right'; x.fillText(stars.length + '건', W - PAD - 8, sy + 42); x.textAlign = 'left';
-        var gapC = 12, nC = stars.length;
-        var cellW = (W - (PAD - 14) * 2 - 28 - gapC * (nC - 1)) / nC;
+        rr(x, 24, BAND_Y, W - 48, BAND_H, 22); x.fill();
+        x.strokeStyle = 'rgba(255,255,255,.08)'; x.lineWidth = 2;
+        rr(x, 24, BAND_Y, W - 48, BAND_H, 22); x.stroke();
+        x.fillStyle = '#ffc53d'; x.font = font(25, 900);
+        x.fillText('★', BAND_X, BAND_Y + 36);
+        x.fillStyle = '#f3e8d3'; x.font = font(26, 900);
+        x.fillText('보내 드리는 물건', BAND_X + 34, BAND_Y + 36);
+        x.fillStyle = '#8fa2b8'; x.font = font(23, 800);
+        x.textAlign = 'right'; x.fillText(stars.length + '건', W - BAND_X, BAND_Y + 36); x.textAlign = 'left';
+
         stars.forEach(function (it, i4) {
-          var bx = PAD + 0 + i4 * (cellW + gapC);
-          var thH = 128;
+          var bx = BAND_X + 14 + i4 * (CELL + 18);
+          var ty = BAND_Y + 48;
           x.save();
-          rr(x, bx, sy + 60, cellW, thH, 12); x.clip();
-          x.fillStyle = '#152038'; x.fillRect(bx, sy + 60, cellW, thH);
-          if (imgs_by_idx[i4]) cover(x, imgs_by_idx[i4], bx, sy + 60, cellW, thH, 0);
+          rr(x, bx, ty, TH, TH, 12); x.clip();
+          x.fillStyle = '#152038'; x.fillRect(bx, ty, TH, TH);
+          if (imgs_by_idx[i4]) cover(x, imgs_by_idx[i4], bx, ty, TH, TH);
           else {
-            x.fillStyle = '#18233f'; x.fillRect(bx, sy + 60, cellW, thH);
-            x.fillStyle = '#71829b'; x.font = font(26, 900); x.textAlign = 'center';
-            x.fillText(text(it.kind || '매물').slice(0, 2), bx + cellW / 2, sy + 60 + thH / 2 + 9);
+            x.fillStyle = '#18233f'; x.fillRect(bx, ty, TH, TH);
+            x.fillStyle = '#71829b'; x.font = font(24, 900); x.textAlign = 'center';
+            x.fillText(text(it.kind || '매물').slice(0, 2), bx + TH / 2, ty + TH / 2 + 9);
             x.textAlign = 'left';
           }
           x.restore();
-          var p1 = regionOf(it) + (it.areaP ? ' ' + num(it.areaP) + '평' : '');
+          var txw = CELL - TH - 14;
+          var p1 = regionOf(it) + (it.areaP ? ' ' + num(it.areaP) + '평' : (it.areaM2 ? ' ' + num(it.areaM2) + '㎡' : ''));
           x.fillStyle = '#eef3fb'; x.font = font(24, 900);
-          x.fillText(clipText(p1, font(24, 900), cellW), bx, sy + 60 + thH + 34);
+          x.fillText(clipText(p1, font(24, 900), txw), bx + TH + 12, ty + 46);
           var pv = (it.dealType !== '매매' && it.deposit) ? '보증 ' + money(it.deposit) : money(it.residual || it.price);
           x.fillStyle = '#ffb877'; x.font = font(26, 900);
-          x.fillText(clipText(pv, font(26, 900), cellW), bx, sy + 60 + thH + 68);
+          x.fillText(clipText(pv, font(26, 900), txw), bx + TH + 12, ty + 80);
+          if (it.demo) {
+            x.fillStyle = 'rgba(11,19,43,.84)'; rr(x, bx + 6, ty + 6, 52, 28, 7); x.fill();
+            x.fillStyle = '#ffd7a4'; x.font = font(18, 900); x.fillText('예시', bx + 14, ty + 26);
+          }
         });
       }
-
-      /* 아래 한 줄 — KTS 원클릭 · 전자명함 */
-      x.fillStyle = '#7f93ab'; x.font = font(22, 700);
-      x.textAlign = 'left';
-      x.fillText('KTS 원클릭 · 전자명함 · 교환급매물.com', PAD, H - 34);
-
-      /* 테두리 */
-      x.strokeStyle = 'rgba(226,186,122,.24)'; x.lineWidth = 3;
-      x.strokeRect(1.5, 1.5, W - 3, H - 3);
 
       exportPng();
     }
@@ -1799,9 +1793,9 @@
       var code = posterModelCode(it);
       url = code ? (location.origin + '/listing/poster.html?m=' + code + '&g=1') : posterUrl(it.id, true);
     }
-    var text = (it.title || '') + ' · ' + pr.label + ' ' + pr.text + '\n' + (it.addr || '') + '\n' + url;
-    if (navigator.share) navigator.share({ title: it.title, text: text, url: url }).catch(function () { });
-    else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('매물 주소를 복사했습니다'); });
+    var text = (it.title || '') + ' · ' + pr.label + ' ' + pr.text + '\n' + (it.addr || '');
+    if (shareOnce(it.title, text, url)) return;
+    if (navigator.clipboard) navigator.clipboard.writeText(text + '\n' + url).then(function () { toast('매물 주소를 복사했습니다'); });
   }
 
   /* ---------------- 사진 ---------------- */
