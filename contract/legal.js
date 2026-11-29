@@ -37,6 +37,7 @@
   var S = { form: 0, vals: {}, root: null, editing: '' };
 
   function $(s, r) { return (r || document).querySelector(s); }
+  function toast(m) { try { if (typeof window.toast === 'function') return window.toast(m); } catch (e) {} }
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function money(v) { var n = +String(v == null ? '' : v).replace(/[^\d]/g, ''); return n ? n.toLocaleString('ko-KR') : ''; }
@@ -276,22 +277,63 @@
     for (var i = 0; i < f.pages.length; i++) { var c = await canvasOf(f.pages[i], scale); if (c) out.push(c); }
     return out;
   }
-  async function doPrint() {
-    var cvs = await canvases(Math.min(2, 2480 / 1654));
-    if (!cvs.length) return;
+  function ensurePrintCss(){
+    var st = document.getElementById('ktslPrintCss');
+    if (st) return;
+    st = document.createElement('style'); st.id = 'ktslPrintCss';
+    st.textContent = [
+      '#printArea{display:none}',
+      '@media print{',
+      '@page{size:A4;margin:0}',
+      'body>*:not(#printArea){display:none!important}',
+      '#printArea{display:block!important}',
+      '#printArea .kpp{position:relative;width:210mm;height:297mm;overflow:hidden;break-after:page;page-break-after:always;background:#fff}',
+      '#printArea .kpp:last-child{break-after:auto;page-break-after:auto}',
+      '#printArea .kpb{position:absolute!important;left:0!important;top:0!important;width:210mm!important;height:297mm!important;display:block;break-after:auto!important;page-break-after:auto!important}',
+      '#printArea .kpt{position:absolute;font-weight:700;color:#0B1A3A;white-space:nowrap;line-height:1;display:flex;align-items:center;overflow:hidden}',
+      '#printArea .kpt i{font-style:normal;white-space:nowrap;display:block}',
+      '#printArea .kpm{position:absolute;display:flex;align-items:center;justify-content:center}',
+      '#printArea .kpm svg{width:100%;height:100%}',
+      '}'
+    ].join('');
+    document.head.appendChild(st);
+  }
+  /* A4 인쇄 — 종이 그림 위에 글자를 얹은 DOM 쪽으로 만든다(글자가 진짜 글자라 인쇄가 선명하다) */
+  function doPrint() {
+    var f = form();
+    var meas = document.createElement('canvas').getContext('2d');
+    var FONT = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+    var pages = f.pages.map(function (pg) {
+      var inner = '<img class="kpb" src="' + BASE + 'legal/' + pg.img + '" alt="">';
+      pg.fields.forEach(function (fd) {
+        var v = show(fd.key); if (!v) return;
+        var bh = fd.box[3] / 100 * 297, bw = fd.box[2] / 100 * 210;
+        meas.font = '700 100px ' + FONT;
+        var w100 = meas.measureText(v).width || 1;
+        var fs = Math.min(bh * 0.66, (bw - 1.0) * 100 / w100);
+        fs = Math.max(1.5, fs);
+        var left = fd.box[0] / 100 * 210, top = fd.box[1] / 100 * 297;
+        var st = 'left:' + left.toFixed(2) + 'mm;top:' + top.toFixed(2) + 'mm;width:' + bw.toFixed(2) + 'mm;height:' + bh.toFixed(2) + 'mm;font-size:' + fs.toFixed(2) + 'mm;'
+          + (fd.al === 'r' ? 'justify-content:flex-end;' : '');
+        inner += '<span class="kpt" style="' + st + '"><i>' + esc(v) + '</i></span>';
+      });
+      pg.marks.forEach(function (mk) {
+        if (!S.vals[mk.key]) return;
+        var w = mk.box[2] / 100 * 210 * 1.7;
+        inner += '<span class="kpm" style="left:' + (mk.box[0] / 100 * 210 - w / 3).toFixed(2) + 'mm;top:' + (mk.box[1] / 100 * 297 - w / 2).toFixed(2) + 'mm;width:' + w.toFixed(2) + 'mm;height:' + w.toFixed(2) + 'mm">'
+          + '<svg viewBox="0 0 10 10" preserveAspectRatio="xMidYMid meet"><text x="5" y="8.2" text-anchor="middle" font-size="10" font-weight="900" fill="#0B3D91">✓</text></svg></span>';
+      });
+      return '<div class="kpp">' + inner + '</div>';
+    }).join('');
     var area = document.getElementById('printArea');
     if (!area) { area = document.createElement('div'); area.id = 'printArea'; document.body.appendChild(area); }
-    area.innerHTML = cvs.map(function (c) { return '<img src="' + c.toDataURL('image/jpeg', 0.95) + '" alt="">'; }).join('');
-    var st = document.getElementById('ktslPrintCss');
-    if (!st) {
-      st = document.createElement('style'); st.id = 'ktslPrintCss';
-      st.textContent = '#printArea{display:none}@media print{body>*:not(#printArea){display:none!important}#printArea{display:block!important}#printArea img{width:100%;display:block;break-after:page;page-break-after:always}#printArea img:last-child{break-after:auto;page-break-after:auto}@page{size:A4;margin:0}}';
-      document.head.appendChild(st);
-    }
-    setTimeout(function () { window.print(); }, 200);
+    area.innerHTML = pages;
+    ensurePrintCss();
+    setTimeout(function () { window.print(); }, 350);
   }
   async function doPng() {
-    var f = form(), cvs = await canvases(2);
+    var f = form(), cvs;
+    try { cvs = await canvases(2); } catch (e) { toast('사진 저장은 이 화면에서 막혔습니다 — [A4 인쇄·PDF]로 저장해 주세요'); return; }
     cvs.forEach(function (c, i) {
       var a = document.createElement('a');
       a.href = c.toDataURL('image/png');
