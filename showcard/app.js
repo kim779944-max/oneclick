@@ -83,6 +83,19 @@
     t._timer = setTimeout(function () { t.classList.remove('show'); }, ms || 2400);
   }
   function digits(s) { return String(s == null ? '' : s).replace(/\D/g, ''); }
+
+  /* 숫자 전용 인식 결과 → 가격 ("1 800"·"11.700"·"14 000" 같은 끊김을 이어 붙임) */
+  function priceFromDigits(t) {
+    let s = String(t || '').replace(/\n/g, ' ');
+    s = s.replace(/(\d{1,3})[.,]?\s+(\d{3})(?!\d)/g, '$1$2');
+    const ms = s.match(/\d{1,3}(?:[.,]\d{3})+|\d{2,7}/g);
+    if (!ms) return '';
+    const vals = ms.map(function (m) { return parseInt(m.replace(/[.,]/g, ''), 10); })
+      .filter(function (v) { return v >= 50 && v <= 9999999; });
+    if (!vals.length) return '';
+    vals.sort(function (a, b) { return b - a; });
+    return String(vals[0]);
+  }
   function fmtPrice(s) {
     const d = digits(s);
     if (!d) return '';
@@ -649,8 +662,9 @@
   }
 
   /* ── 라벨 사진 인식 ──────────────────────────────────────── */
-  let importRows = [];       // [{file, thumb, barcode, name, price, event, period, ok, cell}]
+  let importRows = [];       // [{file, thumb, barcode, name, price, event, period, ok, cell, tag}]
   let sheetData = null;      // {values:[...]}
+  let multiInfo = null;      // 여러 칸 사진 분할 결과 요약 {files, cells, barcodes}
 
   /* A4 4×9 용지 사진인지 (세로로 긴 흰 종이가 화면을 크게 차지) */
   function looksLikeSheet(img) {
@@ -674,6 +688,7 @@
     if (!files || !files.length) return;
     importRows = [];
     sheetData = null;
+    multiInfo = null;
     $('#sheetResult').classList.add('hidden');
     $('#recList').textContent = '';
     $('#modalImport').classList.remove('hidden');
@@ -687,11 +702,66 @@
 
     for (let i = 0; i < list.length; i++) {
       const f = list[i];
-      $('#importStatus').textContent = (i + 1) + '/' + list.length + ' · 바코드 읽는 중…';
+      const stem = (i + 1) + '/' + list.length;
+      $('#importStatus').textContent = stem + ' · 여러 칸인지 확인하는 중…';
       $('#importProgress').firstElementChild.style.width = Math.round((i / list.length) * 100) + '%';
       let img;
       try { img = await loadImageFromBlob(f); } catch (e) { continue; }
 
+      // 0) 한 사진에 여러 칸이 찍혔는지 먼저 확인 → 칸별로 자동 분할
+      let multi = null;
+      try {
+        multi = await window.ShowCardBarcode.findBarcodes(img, {
+          onStep: function (txt) { $('#importStatus').textContent = stem + ' · ' + txt; }
+        });
+      } catch (e) { multi = null; }
+
+      if (multi && multi.multi && multi.items && multi.items.length >= 2) {
+        const tot = multi.items.length;
+        const okB = multi.items.filter(function (v) { return v.value; }).length;
+        if (!multiInfo) multiInfo = { files: 0, cells: 0, barcodes: 0 };
+        multiInfo.files++;
+        multiInfo.cells += tot;
+        multiInfo.barcodes += okB;
+
+        for (let j = 0; j < tot; j++) {
+          const it = multi.items[j];
+          const row = {
+            thumb: it.label ? it.label.toDataURL('image/jpeg', 0.72) : '',
+            barcode: it.value || '', name: '', price: '', event: '', period: '',
+            ok: !!it.value, sheet: false, tag: '칸 ' + (j + 1) + '/' + tot
+          };
+          if (useOCR) {
+            $('#importStatus').textContent = stem + ' · 칸 ' + (j + 1) + '/' + tot + ' 상품명·가격 읽는 중…';
+            try {
+              const p = window.ShowCardOCR.parse(
+                await (window.ShowCardOCR.readOnce ? window.ShowCardOCR.readOnce(it.topCrop, { psm: '4', scale: 1.6 }) : window.ShowCardOCR.read(it.topCrop)),
+                { barcode: row.barcode }
+              );
+              if (p) {
+                row.name = p.name || '';
+                row.price = p.price || '';
+                row.event = p.event || '';
+                row.period = p.period || '';
+              }
+            } catch (e) { ocrNote = true; }
+            // 가격은 큰 숫자 줄만 따로 떼서 숫자 전용으로 한 번 더 (작은 글씨 오독 방지)
+            if (it.priceBand && window.ShowCardOCR.readDigits) {
+              try {
+                const pv = priceFromDigits(await window.ShowCardOCR.readDigits(it.priceBand));
+                if (pv) row.price = pv;
+              } catch (e) { /* 무시 */ }
+            }
+            if (row.name || row.price || row.barcode) row.ok = true;
+          }
+          importRows.push(row);
+          renderRecList();
+        }
+        $('#importProgress').firstElementChild.style.width = Math.round(((i + 1) / list.length) * 100) + '%';
+        continue;
+      }
+
+      $('#importStatus').textContent = stem + ' · 바코드 읽는 중…';
       const row = {
         thumb: fullImageDataURL(img, 300), barcode: '', name: '', price: '', event: '', period: '',
         ok: false, sheet: false
@@ -771,10 +841,16 @@
           : '36칸 용지 사진으로 보이지만 바코드를 읽지 못했습니다. 칸마다 더 가까이 찍어 올려 주세요.')
       : (importRows.length ? importRows.length + '장을 읽었습니다. 빨간 칸은 손으로 고쳐 주세요.' : '읽을 수 있는 사진이 없습니다.');
     if (ocrNote) $('#importStatus').textContent += ' (OCR을 불러오지 못해 바코드만 채웠습니다)';
+    if (multiInfo) {
+      $('#importStatus').textContent = '한 사진의 여러 칸을 자동으로 나눴습니다 — '
+        + (multiInfo.files > 1 ? multiInfo.files + '장·' : '')
+        + '모두 ' + multiInfo.cells + '칸, 바코드 ' + multiInfo.barcodes + '/' + multiInfo.cells + '칸 인식'
+        + (ocrNote ? ' (OCR을 불러오지 못해 바코드만 채웠습니다)' : '. 빨간 칸은 직접 고쳐 주세요.');
+    }
     $('#btnApplyImport').disabled = !(importRows.length || sheetHits > 0);
     $('#importHint').textContent = ocrNote
       ? 'OCR을 쓸 수 없어 상품명·가격은 직접 입력합니다.'
-      : '빨간 칸은 못 읽은 값입니다. 그 자리에서 고쳐 주세요.';
+      : (multiInfo ? '칸 순서대로 왼쪽 위 칸부터 채웁니다. 빨간 칸은 못 읽은 값입니다.' : '빨간 칸은 못 읽은 값입니다. 그 자리에서 고쳐 주세요.');
   }
 
   function renderRecList() {
@@ -796,7 +872,7 @@
       const flag = document.createElement('div');
       flag.className = 'rec-flag' + (r.ok ? ' ok' : '');
       flag.style.gridColumn = '1 / -1';
-      flag.textContent = r.ok ? '읽음 — 확인해 주세요' : '못 읽음 — 직접 입력하세요';
+      flag.textContent = (r.tag ? r.tag + ' · ' : '') + (r.ok ? '읽음 — 확인해 주세요' : '못 읽음 — 직접 입력하세요');
       f.appendChild(flag);
 
       f.appendChild(field('바코드', 'barcode', r.barcode, '번호', 'mono'));
@@ -827,7 +903,7 @@
       importRows[idx].ok = !!(importRows[idx].barcode || importRows[idx].name || importRows[idx].price);
       const it = inp.closest('.rec-item');
       it.classList.toggle('bad', !importRows[idx].ok);
-      it.querySelector('.rec-flag').textContent = importRows[idx].ok ? '읽음 — 확인해 주세요' : '못 읽음 — 직접 입력하세요';
+      it.querySelector('.rec-flag').textContent = (importRows[idx].tag ? importRows[idx].tag + ' · ' : '') + (importRows[idx].ok ? '읽음 — 확인해 주세요' : '못 읽음 — 직접 입력하세요');
       it.querySelector('.rec-flag').classList.toggle('ok', importRows[idx].ok);
     });
     d.appendChild(l);

@@ -62,6 +62,45 @@
     return out;
   }
 
+  /* 한 번만 읽기 — 여러 칸 사진처럼 반복 호출할 때(속도) */
+  function upscale(canvas, f) {
+    if (!f || f === 1) return canvas;
+    const d = document.createElement('canvas');
+    d.width = Math.round(canvas.width * f);
+    d.height = Math.round(canvas.height * f);
+    const x = d.getContext('2d');
+    x.imageSmoothingEnabled = true;
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(canvas, 0, 0, d.width, d.height);
+    return d;
+  }
+
+  async function readOnce(canvas, opts) {
+    opts = opts || {};
+    if (disabled) throw new Error('OCR 사용 불가');
+    const w = await getWorker();
+    const c = upscale(canvas, opts.scale || 1);
+    try { if (w.setParameters) await w.setParameters({ tessedit_pageseg_mode: opts.psm || '4' }); } catch (e) { /* 무시 */ }
+    const res = await w.recognize(c);
+    const data = res && res.data ? res.data : res;
+    return (data && data.text) ? data.text : '';
+  }
+
+  /* 숫자만 읽기 — 가격 띠 전용(한 줄, 숫자·쉼표·마침표만) */
+  async function readDigits(canvas) {
+    if (disabled) throw new Error('OCR 사용 불가');
+    const w = await getWorker();
+    try {
+      if (w.setParameters) await w.setParameters({ tessedit_pageseg_mode: '7', tessedit_char_whitelist: '0123456789,.' });
+    } catch (e) { /* 무시 */ }
+    const res = await w.recognize(canvas);
+    const data = res && res.data ? res.data : res;
+    try {
+      if (w.setParameters) await w.setParameters({ tessedit_char_whitelist: '' });
+    } catch (e) { /* 무시 */ }
+    return (data && data.text) ? data.text : '';
+  }
+
   /* OCR 문자열 → {name, price, event, period} */
   function parse(raw, opts) {
     const bc = (opts && opts.barcode) ? String(opts.barcode) : '';
@@ -88,11 +127,13 @@
     }
 
     // 가격: 쉼표/마침표 3자리 또는 3~7자리 숫자, '원' 동반 우선
+    // OCR이 "1,800"을 "1 800"·"11. 700"처럼 끊어 읽는 경우를 이어 붙인다
     const cands = [];
     lines.forEach(function (l, idx) {
       if (/행사\s*기간/.test(l)) return;
       if (out.period && l.indexOf(out.period.slice(0, 4)) >= 0 && /\d\.\d{1,2}\s*[~\-]/.test(l)) return;
-      const ms = l.match(/\d{1,3}(?:[.,]\d{3})+|\d{3,7}/g);
+      const lp = l.replace(/(\d{1,3})[.,]?\s+(\d{3})(?!\d)/g, '$1$2');
+      const ms = lp.match(/\d{1,3}(?:[.,]\d{3})+|\d{3,7}/g);
       if (!ms) return;
       ms.forEach(function (s) {
         const v = parseInt(s.replace(/[.,]/g, ''), 10);
@@ -133,5 +174,5 @@
     return out;
   }
 
-  global.ShowCardOCR = { read: read, parse: parse, isDisabled: function () { return disabled; } };
+  global.ShowCardOCR = { read: read, readOnce: readOnce, readDigits: readDigits, parse: parse, isDisabled: function () { return disabled; } };
 })(window);
