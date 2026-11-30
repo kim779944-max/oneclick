@@ -106,6 +106,13 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   .tab{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 2px;border-radius:10px;color:var(--ink3);font-size:9.5px;font-weight:700}
   .tab svg{width:19px;height:19px}
   .tab.on{color:var(--orange2);background:rgba(255,107,0,.08)}
+  @media(min-width:820px){
+    body{padding-bottom:calc(86px + var(--sb))}
+    .tabs{left:50%;right:auto;transform:translateX(-50%);width:min(620px,92vw);bottom:14px;
+      border:1px solid var(--line);border-radius:16px;padding:5px 6px;box-shadow:0 18px 40px -22px #000}
+    .tab{font-size:11px}
+    .toast{bottom:calc(96px + var(--sb))}
+  }
   .page{display:none}
   .page.on{display:block}
 
@@ -1015,6 +1022,24 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     $('#repBox').innerHTML = '';
   };
 
+  /* 예시 3건 (처음 둘러볼 때만 — 지우기 버튼으로 삭제 가능) */
+  function seedDemo(){
+    var t = nowIso();
+    DB.properties.push(
+      {id:uid('p'), title:'(예시) 신하리 3번 필지', region:'가평 청평', type:'토지', price:32000, area:'845㎡',
+       expireAt:'', urgent:false, note:'도로 접면 · 전원 인입 · 경사 완만', createdAt:t},
+      {id:uid('p'), title:'(예시) 청평 다세대 2층', region:'가평 청평', type:'빌라·다세대', price:21000, area:'59㎡',
+       expireAt: new Date(Date.now()+5*86400000).toISOString().slice(0,10), urgent:true, note:'주차 1대 · 즉시 입주', createdAt:t}
+    );
+    DB.customers.push(
+      {id:uid('c'), name:'(예시) 김철수', phone:'010-3221-8899', kind:'매수', region:'가평', type:'토지',
+       budget:350000000, area:'200평 이상', memo:'전원주택 지을 땅, 도로 접면 중요', raw:'', picks:[],
+       log:[{at:t, ch:'카톡', text:'신하리 쪽 땅 보내주신 것 보고 연락드렸습니다. 이번 주말 임장 가능할까요?'}],
+       createdAt:t, updatedAt:t}
+    );
+    save(); renderAll(); toast('예시 3건을 넣었습니다 — 지우기로 삭제할 수 있습니다.');
+  }
+
   /* ══════════════ 검색 ══════════════ */
   function normPhone(s){ return String(s||'').replace(/\D/g,''); }
   function searchAll(q){
@@ -1081,7 +1106,9 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     });
     $('#todaySub').textContent = items.length ? items.length + '건' : '';
     if (!items.length){
-      box.innerHTML = '<div class="empty">오늘 급한 일이 없습니다. 통화 메모를 하나 붙여넣어 보세요.</div>';
+      box.innerHTML = '<div class="empty">오늘 급한 일이 없습니다. 통화 메모를 하나 붙여넣어 보세요.</div>' +
+        (DB.customers.length || DB.properties.length ? '' : '<button class="btn gho sm" id="seedBtn" style="margin-top:8px">처음이면 — 예시 3건 넣어 보기</button>');
+      var sb = $('#seedBtn'); if (sb) sb.onclick = seedDemo;
       return;
     }
     items.slice(0,8).forEach(function(x){
