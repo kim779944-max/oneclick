@@ -125,6 +125,9 @@ body.fsOn #mapCard>.seg,body.fsOn #mapCard>.opts,body.fsOn #mapCard>.legend,body
 body.fsOn #mapCard>.mapwrap{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;background:#0B1729}
 body.fsOn #map{width:100%;height:auto;max-height:100%}
 body.fsOn #mapCard .mapst{font-size:11px}
+body.fsOn #gbPanel{position:fixed;left:0;right:0;bottom:0;z-index:85;margin:0;max-height:56vh;overflow:auto;
+ border-radius:14px 14px 0 0;border:0;border-top:1px solid rgba(255,107,0,.5);background:linear-gradient(180deg,#12203C,#0B1729);
+ box-shadow:0 -10px 26px rgba(0,0,0,.5);padding-bottom:calc(10px + env(safe-area-inset-bottom))}
 @media (max-width:359px){body.fsOn #mapCard>.opts{overflow-x:auto}}
 .legend{display:flex;gap:10px;align-items:center;margin-top:7px;font-size:10.5px;font-weight:800;color:var(--ink2);flex-wrap:wrap}
 .legend i{display:inline-block;width:13px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
@@ -973,6 +976,7 @@ function syncRange(force){
       document.body.classList.toggle('has-items', list.length>0);
       $('#mapSt').textContent=list.length+'필지 표시 중'+(S.F.full?' · 확대하면 더 정확':'');
       render();
+      if(SL.on) scheduleSlope();
     }).catch(function(){ S.F.busy=false; $('#mapSt').textContent='필지 자료를 받지 못했습니다'; });
   },force?0:420);
 }
@@ -1163,7 +1167,7 @@ function inRings(rings,lon,lat){
     var p={x:drag.x,y:drag.y,sc:drag.sc};
     drag=null;
     if(wasTap) tap(p);
-    else syncRange(false);
+    else{ syncRange(false); if(SL.on) scheduleSlope(); }
   }
   function tap(p){
     var ll=toLonLat(p);
@@ -1191,7 +1195,7 @@ function inRings(rings,lon,lat){
   }
   window.__AREA_Z=zoomTo;
 })();
-function zoomBy(d){ S.V.z=Math.max(14,Math.min(20,S.V.z+d)); render(); clearTimeout(fetchT); fetchT=setTimeout(function(){syncRange(false)},600) }
+function zoomBy(d){ S.V.z=Math.max(14,Math.min(20,S.V.z+d)); render(); if(SL.on) scheduleSlope(); clearTimeout(fetchT); fetchT=setTimeout(function(){syncRange(false)},600) }
 
 /* ---------- 주소 담기 ---------- */
 function splitTokens(q){
