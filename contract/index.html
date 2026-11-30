@@ -5,7 +5,7 @@
 <script src="../shared/kts-seal.js?v=20261124b"></script>
 <script src="../shared/profile-sync.js?v=20261128b"></script>
 <script src="prop.js?v=20261128d" onerror="window.KTS_GB=null"></script>
-<script src="legal.js?v=20261130f" onerror="window.KTS_LEGAL=null"></script>
+<script src="legal.js?v=20261130g" onerror="window.KTS_LEGAL=null"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>KTS 표준계약서 — 원본 계약서 그대로, 빈칸만 채워 서명까지</title>
 <meta name="description" content="부동산 매매·교환·임대차·등기위임장·근로·차용·용역·동업 계약서를 원본 양식 그대로 띄우고 빈칸만 채워 인쇄·PDF로 뽑습니다. 마지막 (인) 자리에 손가락 서명. 모든 처리는 이 기기 안에서만.">
@@ -2808,12 +2808,13 @@ function legalDuoPack(){
   const f = curForm();
   if (['exchange', 'exbroker'].indexOf(f.id) < 0) return null;
   const g = window.__gbSide || {};
-  const pick = (k, sel) => {
-    const x = g[k], v = String(($(sel) || {}).value || '').trim();
+  const fld = grp => { const x = f.fields.find(q => q.grp === grp && q.stack); return x ? String(getV(x.id) || '').trim() : ''; };
+  const pick = (k, sel, grp) => {
+    const x = g[k], v = String(($(sel) || {}).value || '').trim() || fld(grp);
     if (!x) return v;
     return [x.addr || v, x.jimok || '', x.land ? legalCut(x.land) + '㎡' : '', (x.use || [])[0] || '', x.jiga ? comma(x.jiga) + '원/㎡' : ''].filter(Boolean).join(' · ');
   };
-  const a = pick('a', '#exAddrA'), b = pick('b', '#exAddrB');
+  const a = pick('a', '#exAddrA', 'a'), b = pick('b', '#exAddrB', 'b');
   if (!a && !b) return null;
   return [{ label: '갑 물건', text: a || '—' }, { label: '을 물건', text: b || '—' }];
 }
