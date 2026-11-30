@@ -505,10 +505,10 @@
       const padL = parseFloat(cs.paddingLeft), padR = parseFloat(cs.paddingRight);
       const gap = parseFloat(cs.columnGap || '0');
       const avail = cell.clientWidth - padL - padR - 15.6 * MMPX - gap;
-      let size = 6.2;
+      let size = 6.1;
       el.style.fontSize = size + 'mm';
       let guard = 0;
-      while (el.scrollWidth > avail - 7 && size > 3.9 && guard++ < 30) {
+      while (el.scrollWidth > avail - 11 && size > 3.9 && guard++ < 30) {
         size -= 0.15;
         el.style.fontSize = size.toFixed(2) + 'mm';
         const won = el.querySelector('.won');
