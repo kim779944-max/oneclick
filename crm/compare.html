@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>후보 물건 비교 — KTS</title>
+<meta name="theme-color" content="#070d1d">
+<style>
+  :root{--navy:#070d1d;--navy2:#0b1428;--card:#0f1b33;--line:#1c2a46;--line2:#26385c;
+    --orange:#FF6B00;--orange2:#FF8A33;--ink:#EAF0FA;--ink2:#A6B4CC;--ink3:#6F82A2;
+    --green:#22C55E;--sb:env(safe-area-inset-bottom,0px)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--navy);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+    -webkit-font-smoothing:antialiased;word-break:keep-all}
+  body{padding:0 0 calc(96px + var(--sb))}
+  button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  .top{position:sticky;top:0;z-index:20;background:rgba(7,13,29,.94);backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);padding:12px 15px}
+  .top .b{font-size:14.5px;font-weight:800;letter-spacing:-.3px}
+  .top .b .k{color:var(--orange)}
+  .top .s{font-size:10.5px;color:var(--ink3);margin-top:3px}
+  main{max-width:720px;margin:0 auto;padding:14px 15px 0}
+  .hello{font-size:12.5px;color:var(--ink2);line-height:1.6;margin:0 0 12px}
+  .hello b{color:#fff}
+  .pcard{border:1px solid var(--line2);border-radius:15px;background:linear-gradient(180deg,#0e1a33,#0a1427);
+    margin-bottom:11px;overflow:hidden}
+  .pcard .img{height:104px;background:linear-gradient(135deg,#16233f,#0b1529);position:relative;
+    display:flex;align-items:center;justify-content:center}
+  .pcard .img .ic{font-size:26px;opacity:.75}
+  .pcard .img .ty{position:absolute;left:11px;top:11px;font-size:10px;font-weight:800;color:#FFCFAE;
+    background:rgba(255,107,0,.16);border:1px solid rgba(255,107,0,.45);border-radius:999px;padding:3px 9px}
+  .pcard .bd{padding:11px 12px 12px}
+  .pcard .t{font-size:14px;font-weight:800;letter-spacing:-.3px;line-height:1.35}
+  .pcard .meta{font-size:11px;color:var(--ink2);margin-top:6px;line-height:1.5}
+  .pcard .note{font-size:10.5px;color:var(--ink3);margin-top:5px;line-height:1.5}
+  .pick{display:flex;gap:8px;margin-top:11px}
+  .pick button{flex:1;border:1px solid var(--line2);border-radius:11px;padding:11px;font-size:12.5px;font-weight:800;
+    background:#0c1730;transition:background .15s,border-color .15s,transform .1s}
+  .pick button:active{transform:scale(.98)}
+  .pick .like.on{background:rgba(34,197,94,.16);border-color:var(--green);color:#A9F0C4}
+  .pick .pass.on{background:rgba(166,180,204,.14);border-color:#8fa2bf;color:#DCE6F7}
+  .bar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(9,16,32,.97);backdrop-filter:blur(12px);
+    border-top:1px solid var(--line);padding:10px 15px calc(12px + var(--sb))}
+  .bar .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:10px}
+  .bar .c{font-size:11px;color:var(--ink2);line-height:1.4}
+  .bar .c b{color:#fff}
+  .btn{margin-left:auto;background:var(--orange);color:#1a0a00;font-weight:800;font-size:12.5px;
+    border-radius:11px;padding:12px 16px;white-space:nowrap}
+  .btn.gho{background:#132244;color:var(--ink);border:1px solid var(--line2)}
+  .out{margin-top:6px;font-size:11px;color:var(--ink2);line-height:1.55}
+  textarea{width:100%;min-height:96px;background:#0a1529;border:1px solid var(--line2);border-radius:11px;
+    padding:10px;color:var(--ink);font-size:12px;line-height:1.5;outline:none}
+  textarea:focus{border-color:var(--orange)}
+  .sheet{position:fixed;inset:0;z-index:60;display:none}
+  .sheet.on{display:block}
+  .scrim{position:absolute;inset:0;background:rgba(3,6,14,.72)}
+  .panel2{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,#0d1830,#0a1327);
+    border-top:1px solid var(--line2);border-radius:20px 20px 0 0;padding:15px 15px calc(20px + var(--sb));
+    max-height:88vh;overflow:auto}
+  @media(min-width:760px){.panel2{max-width:600px;left:auto;right:24px;bottom:24px;border-radius:18px;border:1px solid var(--line2)}}
+  .panel2 h3{margin:0 0 4px;font-size:15px;letter-spacing:-.3px}
+  .panel2 p{margin:0 0 10px;font-size:11.5px;color:var(--ink2);line-height:1.6}
+  .toast{position:fixed;left:50%;bottom:calc(96px + var(--sb));transform:translate(-50%,12px);z-index:99;
+    background:#122240;border:1px solid rgba(255,107,0,.5);color:#F4F8FF;font-size:12px;font-weight:700;
+    padding:10px 15px;border-radius:12px;opacity:0;pointer-events:none;transition:.22s;max-width:88vw;text-align:center}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .empty{font-size:12px;color:var(--ink2);line-height:1.6}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="b"><span class="k">KTS</span> 후보 물건 비교</div>
+  <div class="s" id="sub">보시던 후보를 정리했습니다</div>
+</div>
+<main>
+  <p class="hello" id="hello">불러오는 중…</p>
+  <div id="list"></div>
+</main>
+<div class="bar">
+  <div class="in">
+    <div class="c">♥ 찜 <b id="nLike">0</b> · 패스 <b id="nPass">0</b></div>
+    <button class="btn" id="send">선택 결과 보내기</button>
+  </div>
+</div>
+
+<div class="sheet" id="sheet" aria-hidden="true">
+  <div class="scrim" id="scrim"></div>
+  <div class="panel2">
+    <h3>선택 결과 보내기</h3>
+    <p>아래 코드를 복사해 담당자에게 카톡으로 보내 주세요. 담당자 화면에 그대로 들어갑니다.</p>
+    <textarea id="code" readonly></textarea>
+    <div style="display:flex;gap:8px;margin-top:9px">
+      <button class="btn gho" id="copy" style="margin-left:0;flex:1">복사</button>
+      <button class="btn" id="share" style="margin-left:0;flex:1">카톡·문자로</button>
+    </div>
+    <div class="out" id="out"></div>
+    <button class="btn gho" id="close" style="margin-left:0;width:100%;margin-top:12px">닫기</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(s){ return document.querySelector(s); };
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
+  function toast(m){ var t = $('#toast'); t.textContent = m; t.classList.add('on');
+    clearTimeout(toast._t); toast._t = setTimeout(function(){ t.classList.remove('on'); },2200); }
+  function unb64url(s){
+    try{
+      s = s.replace(/-/g,'+').replace(/_/g,'/');
+      while (s.length % 4) s += '=';
+      return decodeURIComponent(escape(atob(s)));
+    }catch(e){ return null; }
+  }
+  function b64url(str){
+    var b = btoa(unescape(encodeURIComponent(str)));
+    return b.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  }
+
+  var params = new URLSearchParams(location.hash.replace(/^#/,''));
+  var code = params.get('d') || '';
+  var data = null;
+  if (code){ try{ data = JSON.parse(unb64url(code) || 'null'); }catch(e){ data = null; } }
+
+  var items = [];
+  if (data && Array.isArray(data.c) && data.c.length){
+    items = data.c.map(function(x, i){
+      return {i:i, t:x.t||'후보 물건', p:x.p||'', r:x.r||'', a:x.a||'', n:x.n||'', v:''};
+    });
+  } else if (!code){
+    /* 링크 없이 열었을 때 안내용 예시 */
+    items = [
+      {i:0, t:'(예시) 신하리 3번 필지', p:'3억 2,000만', r:'가평 청평', a:'845㎡', n:'도로 접면 · 전원 인입', v:''},
+      {i:1, t:'(예시) 청평 다세대 2층', p:'2억 1,000만', r:'가평 청평', a:'59㎡', n:'주차 1대', v:''}
+    ];
+    $('#hello').innerHTML = '지금은 <b>링크 없이</b> 열린 화면이라 예시가 보입니다. 담당자가 보낸 링크로 열면 실제 후보가 나옵니다.';
+    $('#sub').textContent = '예시 화면';
+  }
+
+  var HELLO = data && data.n
+    ? '<b>' + esc(data.n) + '</b>님, 보시던 후보 ' + items.length + '건을 정리했습니다. 마음에 드는 곳은 <b>♥ 찜</b>, 아니면 <b>패스</b>를 눌러 주세요.'
+    : '';
+
+  function storeKey(){ return 'kts_cmp_' + (code || 'demo').slice(-24); }
+  function readSel(){
+    try{ return JSON.parse(localStorage.getItem(storeKey()) || '{}') || {}; }catch(e){ return {}; }
+  }
+  function writeSel(o){ try{ localStorage.setItem(storeKey(), JSON.stringify(o)); }catch(e){} }
+
+  function draw(){
+    var sel = readSel();
+    var list = $('#list'); list.innerHTML = '';
+    items.forEach(function(it){
+      var el = document.createElement('div'); el.className = 'pcard';
+      el.innerHTML =
+        '<div class="img"><span class="ic">' + (it.t.indexOf('필지')>=0||it.t.indexOf('토지')>=0||it.t.indexOf('임야')>=0 ? '🌄' : '🏠') + '</span>' +
+        (it.r ? '<span class="ty">' + esc(it.r) + '</span>' : '') + '</div>' +
+        '<div class="bd"><div class="t">' + esc(it.t) + '</div>' +
+        '<div class="meta">' + esc([it.p, it.a].filter(Boolean).join(' · ') || '가격 문의') + '</div>' +
+        (it.n ? '<div class="note">' + esc(it.n) + '</div>' : '') +
+        '<div class="pick"><button class="like' + (sel[it.i]==='찜'?' on':'') + '" data-i="' + it.i + '" data-v="찜">♥ 찜</button>' +
+        '<button class="pass' + (sel[it.i]==='패스'?' on':'') + '" data-i="' + it.i + '" data-v="패스">패스</button></div></div>';
+      list.appendChild(el);
+    });
+    var likes = 0, passes = 0;
+    Object.keys(sel).forEach(function(k){ if (sel[k]==='찜') likes++; else if (sel[k]==='패스') passes++; });
+    $('#nLike').textContent = likes; $('#nPass').textContent = passes;
+    document.querySelectorAll('.like,.pass').forEach(function(b){
+      b.onclick = function(){
+        var i = b.getAttribute('data-i'), v = b.getAttribute('data-v');
+        var s = readSel();
+        if (s[i] === v) delete s[i]; else s[i] = v;
+        writeSel(s); draw();
+      };
+    });
+  }
+
+  $('#send').onclick = function(){
+    var sel = readSel();
+    var out = [];
+    Object.keys(sel).forEach(function(k){
+      var it = items[Number(k)];
+      if (it) out.push({t:it.t, p:it.p, r:it.r, v:sel[k]});
+    });
+    if (!out.length){ toast('먼저 찜이나 패스를 눌러 주세요.'); return; }
+    var payload = {n:(data&&data.n)||'', s:out, t:Date.now()};
+    var c = b64url(JSON.stringify(payload));
+    $('#code').value = c;
+    var txt = '찜 ' + out.filter(function(o){return o.v==='찜';}).map(function(o){return o.t;}).join(', ') +
+      '\n패스 ' + out.filter(function(o){return o.v==='패스';}).map(function(o){return o.t;}).join(', ');
+    $('#out').innerHTML = txt.replace(/\n/g,'<br>');
+    $('#sheet').classList.add('on'); $('#sheet').setAttribute('aria-hidden','false');
+  };
+  $('#copy').onclick = function(){
+    var v = $('#code').value;
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(v).then(function(){ toast('복사했습니다.'); })
+        .catch(function(){ fallback(v); });
+    } else fallback(v);
+  };
+  function fallback(v){
+    try{
+      var ta = $('#code'); ta.focus(); ta.select(); document.execCommand('copy'); toast('복사했습니다.');
+    }catch(e){ toast('길게 눌러 직접 복사해 주세요.'); }
+  }
+  $('#share').onclick = function(){
+    var v = $('#code').value;
+    var msg = '후보 선택 결과입니다.\n' + v;
+    if (navigator.share) navigator.share({title:'후보 선택', text:msg}).catch(function(){});
+    else { $('#copy').click(); }
+  };
+  $('#close').onclick = function(){ $('#sheet').classList.remove('on'); $('#sheet').setAttribute('aria-hidden','true'); };
+  $('#scrim').onclick = $('#close').onclick;
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape'){ $('#sheet').classList.remove('on'); } });
+
+  if (HELLO) $('#hello').innerHTML = HELLO;
+  else if (!code) { /* 안내문 유지 */ }
+  else { $('#hello').innerHTML = '후보를 불러오지 못했습니다. 담당자에게 링크를 다시 받아 주세요.'; }
+  if (data && data.k) $('#sub').textContent = '보시는 조건 · ' + data.k;
+  draw();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>손님관리 — KTS</title>
+<meta name="theme-color" content="#070d1d">
+<meta name="description" content="중개사·손님 손님관리 — 조건 3초 저장, 후보 비교 링크, 임장 요약, 만기·급매 리마인드, 통화 자동 분류.">
+<script src="../master.js?v=20261130t3"></script>
+<style>
+  :root{
+    --navy:#070d1d; --navy2:#0b1428; --card:#0f1b33; --card2:#0b1529;
+    --line:#1c2a46; --line2:#26385c;
+    --orange:#FF6B00; --orange2:#FF8A33;
+    --ink:#EAF0FA; --ink2:#A6B4CC; --ink3:#6F82A2;
+    --green:#22C55E; --blue:#4C8DFF; --amber:#F5A524; --red:#FF6B6B;
+    --sb: env(safe-area-inset-bottom, 0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--navy);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+    -webkit-font-smoothing:antialiased;word-break:keep-all}
+  body{padding-bottom:calc(74px + var(--sb))}
+  a{color:inherit;text-decoration:none}
+  button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+  button{background:none;border:0;padding:0;cursor:pointer}
+  b{font-weight:800}
+  .top{position:sticky;top:0;z-index:30;background:rgba(7,13,29,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+  .top .in{max-width:1080px;margin:0 auto;display:flex;align-items:center;gap:9px;padding:10px 13px}
+  .logo{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;
+    background:linear-gradient(155deg,#16233f,#0d1830);border:1px solid var(--line2)}
+  .brand{font-size:14px;font-weight:800;letter-spacing:-.3px;line-height:1.2}
+  .brand .k{color:var(--orange)}
+  .brand small{display:block;font-size:10px;color:var(--ink3);font-weight:600;margin-top:2px}
+  .grow{flex:1}
+  .tbtn{font-size:11px;color:var(--ink2);border:1px solid var(--line2);border-radius:999px;padding:6px 10px;white-space:nowrap}
+  .tbtn:hover{background:#12203a}
+
+  main{max-width:1080px;margin:0 auto;padding:12px 13px 0}
+  .card{background:linear-gradient(180deg,#0d1830,#0a1327);border:1px solid var(--line);border-radius:16px;margin-bottom:12px;overflow:hidden}
+  .ph{display:flex;align-items:center;gap:8px;padding:12px 13px 9px;font-size:12.5px;font-weight:800;letter-spacing:-.2px}
+  .ph .sub{font-weight:600;font-size:10px;color:var(--ink3);margin-left:auto;letter-spacing:0;text-align:right}
+  .bd{padding:0 13px 13px}
+  .empty{font-size:11px;color:var(--ink3);line-height:1.55;padding:2px 0 4px}
+
+  .led{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
+  .led.g{background:var(--green);box-shadow:0 0 0 3px rgba(34,197,94,.15)}
+  .led.b{background:var(--blue);box-shadow:0 0 0 3px rgba(76,141,255,.15)}
+  .led.a{background:var(--amber);box-shadow:0 0 0 3px rgba(245,165,36,.15)}
+  .led.o{background:var(--orange);box-shadow:0 0 0 3px rgba(255,107,0,.18)}
+  .led.r{background:var(--red);box-shadow:0 0 0 3px rgba(255,107,107,.15)}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;padding:9px 13px;
+    font-size:12px;font-weight:800;background:#132244;border:1px solid var(--line2);color:var(--ink)}
+  .btn:active{transform:scale(.98)}
+  .btn.pri{background:var(--orange);border-color:var(--orange);color:#1a0a00}
+  .btn.gho{background:transparent}
+  .btn.sm{padding:6px 10px;font-size:11px;border-radius:8px}
+  .btn.wide{width:100%}
+  .row{display:flex;gap:7px;flex-wrap:wrap}
+
+  label.f{display:block;font-size:10.5px;color:var(--ink3);font-weight:700;margin:0 0 4px}
+  input.i,textarea.t,select.s{width:100%;background:#0a1529;border:1px solid var(--line2);border-radius:10px;
+    padding:10px 11px;font-size:13px;color:var(--ink);outline:none}
+  input.i:focus,textarea.t:focus,select.s:focus{border-color:var(--orange)}
+  textarea.t{resize:vertical;min-height:64px;line-height:1.5}
+  .fgrid{display:grid;gap:9px;grid-template-columns:1fr 1fr}
+  .fgrid .full{grid-column:1/-1}
+  @media(max-width:420px){.fgrid{grid-template-columns:1fr}}
+
+  .chip{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;border-radius:999px;
+    padding:3px 9px;background:#132244;border:1px solid var(--line2);color:#CDD9EC;max-width:100%}
+  .chip.o{background:rgba(255,107,0,.13);border-color:rgba(255,107,0,.45);color:#FFCFAE}
+  .chip.g{background:rgba(34,197,94,.12);border-color:rgba(34,197,94,.4);color:#A9F0C4}
+  .chip.b{background:rgba(76,141,255,.12);border-color:rgba(76,141,255,.4);color:#BBD3FF}
+  .chip.a{background:rgba(245,165,36,.12);border-color:rgba(245,165,36,.4);color:#FFDCA0}
+
+  .cbtn{border:1px solid var(--line);background:#0b1529;border-radius:12px;padding:10px 11px;text-align:left;width:100%;
+    display:block;margin-bottom:8px;transition:border-color .15s,background .15s}
+  .cbtn:hover{border-color:rgba(255,107,0,.45)}
+  .cbtn .l1{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;letter-spacing:-.2px}
+  .cbtn .l1 .tel{margin-left:auto;font-size:10.5px;color:var(--ink3);font-weight:600}
+  .cbtn .l2{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+  .cbtn .l3{font-size:10.5px;color:var(--ink3);margin-top:6px;line-height:1.45;
+    overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+
+  .sum{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:12px}
+  .sum .s{background:#0b1529;border:1px solid var(--line);border-radius:12px;padding:9px 9px}
+  .sum .n{font-size:18px;font-weight:800;letter-spacing:-.4px;line-height:1.15}
+  .sum .l{font-size:9.5px;color:var(--ink3);margin-top:2px;white-space:nowrap}
+
+  .item{border:1px solid var(--line);background:#0b1529;border-radius:12px;padding:10px 11px;margin-bottom:8px}
+  .item .t{font-size:12.5px;font-weight:800;line-height:1.4;display:flex;gap:6px;align-items:center}
+  .item .d{font-size:10.5px;color:var(--ink2);line-height:1.5;margin-top:4px}
+  .item .m{font-size:10px;color:var(--ink3);margin-top:5px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(8,14,29,.96);backdrop-filter:blur(12px);
+    border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 4px calc(6px + var(--sb))}
+  .tab{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 2px;border-radius:10px;color:var(--ink3);font-size:9.5px;font-weight:700}
+  .tab svg{width:19px;height:19px}
+  .tab.on{color:var(--orange2);background:rgba(255,107,0,.08)}
+  .page{display:none}
+  .page.on{display:block}
+
+  .sheet{position:fixed;inset:0;z-index:80;display:none}
+  .sheet.on{display:block}
+  .scrim{position:absolute;inset:0;background:rgba(3,6,14,.72);backdrop-filter:blur(3px)}
+  .panel{position:absolute;left:0;right:0;bottom:0;max-height:90vh;overflow:auto;background:linear-gradient(180deg,#0d1830,#0a1327);
+    border-top:1px solid var(--line2);border-radius:20px 20px 0 0;padding:14px 14px calc(20px + var(--sb))}
+  @media(min-width:820px){.panel{max-width:620px;left:auto;right:24px;bottom:24px;border-radius:18px;border:1px solid var(--line2)}}
+  .panel .hd{display:flex;align-items:center;gap:8px;padding-bottom:10px;border-bottom:1px solid rgba(28,42,70,.7);margin-bottom:11px}
+  .panel .hd .nm{font-size:15px;font-weight:800;letter-spacing:-.3px}
+  .panel .hd .x{margin-left:auto;width:30px;height:30px;border-radius:9px;border:1px solid var(--line2);display:grid;place-items:center;font-size:13px;color:var(--ink2)}
+
+  .toast{position:fixed;left:50%;bottom:calc(84px + var(--sb));transform:translate(-50%,14px);z-index:99;
+    background:#122240;border:1px solid rgba(255,107,0,.5);color:#F4F8FF;font-size:12px;font-weight:700;
+    padding:10px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .22s,transform .22s;
+    box-shadow:0 18px 40px -18px #000;max-width:90vw;text-align:center;line-height:1.4}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+
+  .search{display:flex;gap:7px;align-items:center;background:#0a1529;border:1px solid var(--line2);border-radius:11px;padding:8px 11px;margin-bottom:10px}
+  .search input{flex:1;background:none;border:0;outline:none;font-size:13px}
+  .search svg{width:15px;height:15px;color:var(--ink3);flex:none}
+
+  .kv{display:grid;grid-template-columns:64px 1fr;gap:5px 8px;font-size:11.5px;line-height:1.5}
+  .kv .k{color:var(--ink3);font-weight:700}
+  pre.out{white-space:pre-wrap;word-break:break-word;background:#08111f;border:1px solid var(--line2);border-radius:11px;
+    padding:11px;font-size:11.5px;line-height:1.65;color:#DCE6F7;font-family:ui-monospace,Menlo,Consolas,"Malgun Gothic",monospace;margin:9px 0 0;max-height:280px;overflow:auto}
+  .badge{font-size:9.5px;font-weight:800;border-radius:6px;padding:2px 6px}
+  .badge.cust{background:rgba(76,141,255,.18);color:#BBD3FF;border:1px solid rgba(76,141,255,.45)}
+  .badge.vend{background:rgba(245,165,36,.16);color:#FFDCA0;border:1px solid rgba(245,165,36,.45)}
+  .badge.done{background:rgba(34,197,94,.16);color:#A9F0C4;border:1px solid rgba(34,197,94,.45)}
+  .bar{height:6px;border-radius:4px;background:#132244;overflow:hidden;margin-top:6px}
+  .bar i{display:block;height:100%;background:var(--orange);border-radius:4px}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="in">
+    <div class="logo" aria-hidden="true">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#FF8A33" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H8l-4 3V5z"/><path d="M8 9h8M8 12h5"/></svg>
+    </div>
+    <div class="brand"><span class="k">손님관리</span> <small>중개사·손님 · KTS</small></div>
+    <div class="grow"></div>
+    <a class="tbtn" href="../ops/">상황판</a>
+    <a class="tbtn" href="../">쇼룸</a>
+  </div>
+</header>
+
+<main>
+  <!-- 검색 -->
+  <div class="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>
+    <input id="q" type="search" placeholder="이름 · 번호 · 조건으로 찾기 (예: 0103221, 5억, 김해)" autocomplete="off" aria-label="통합 검색">
+    <button class="btn sm gho" id="qClear" style="display:none">지움</button>
+  </div>
+  <div id="qres"></div>
+
+  <!-- ① 홈 -->
+  <section class="page on" id="page-home">
+    <div class="sum">
+      <div class="s"><div class="n" id="nCust">0</div><div class="l">손님</div></div>
+      <div class="s"><div class="n" id="nProp">0</div><div class="l">매물</div></div>
+      <div class="s"><div class="n" id="nVend">0</div><div class="l">업자</div></div>
+      <div class="s"><div class="n" id="nCall">0</div><div class="l">통화기록</div></div>
+    </div>
+
+    <div class="card">
+      <div class="ph"><span class="led o"></span>오늘 먼저 할 일 <span class="sub" id="todaySub"></span></div>
+      <div class="bd" id="todayBox"></div>
+    </div>
+
+    <div class="card">
+      <div class="ph"><span class="led b"></span>새 매물 ↔ 손님 매칭 <span class="sub">등록된 조건으로 자동 계산</span></div>
+      <div class="bd" id="matchBox"></div>
+    </div>
+  </section>
+
+  <!-- ② 손님 -->
+  <section class="page" id="page-cust">
+    <div class="card">
+      <div class="ph"><span class="led b"></span>조건 3초 저장 <span class="sub">카톡·통화 메모를 붙여넣으면 자동으로 나눕니다</span></div>
+      <div class="bd">
+        <textarea class="t" id="rawText" placeholder="예) 김해시 내외동 010-3221-8899 김철수 사장님 / 아파트 5억까지 매수 희망, 24평 이상, 학군 좋은 곳 / 다음 주 화요일에 다시 연락 요청" aria-label="손님 메모 붙여넣기"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button class="btn pri" id="parseBtn">3초 저장 — 조건 뽑기</button>
+          <button class="btn gho" id="clearRaw">비우기</button>
+        </div>
+        <div id="parseBox" style="margin-top:11px"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ph"><span class="led g"></span>손님 목록 <span class="sub" id="custSub"></span></div>
+      <div class="bd" id="custList"></div>
+    </div>
+  </section>
+
+  <!-- ③ 매물·매칭 -->
+  <section class="page" id="page-prop">
+    <div class="card">
+      <div class="ph"><span class="led o"></span>매물 등록 <span class="sub">만기·급매 표시는 리마인드로 올라갑니다</span></div>
+      <div class="bd">
+        <div class="fgrid">
+          <div class="full"><label class="f" for="pTitle">매물명</label><input class="i" id="pTitle" placeholder="예) 신하리 15필지 중 3번 필지"></div>
+          <div><label class="f" for="pRegion">지역</label><input class="i" id="pRegion" placeholder="가평군 신하리"></div>
+          <div><label class="f" for="pType">유형</label>
+            <select class="s" id="pType"><option>토지</option><option>임야</option><option>아파트</option><option>빌라·다세대</option><option>상가</option><option>건물</option><option>전원주택</option><option>오피스텔</option><option>공장·창고</option></select>
+          </div>
+          <div><label class="f" for="pPrice">가격(만원)</label><input class="i" id="pPrice" inputmode="numeric" placeholder="32000"></div>
+          <div><label class="f" for="pArea">면적</label><input class="i" id="pArea" placeholder="845㎡ / 255평"></div>
+          <div><label class="f" for="pExp">만기일</label><input class="i" id="pExp" type="date"></div>
+          <div><label class="f" for="pUrg">급매</label>
+            <select class="s" id="pUrg"><option value="">보통</option><option value="1">급매</option></select>
+          </div>
+          <div class="full"><label class="f" for="pNote">메모</label><input class="i" id="pNote" placeholder="도로 접면·전원·경사 등"></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn pri" id="pAdd">매물 저장</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ph"><span class="led a"></span>만기 · 급매 리마인드 <span class="sub" id="remSub"></span></div>
+      <div class="bd" id="remBox"></div>
+    </div>
+    <div class="card">
+      <div class="ph"><span class="led g"></span>매물 목록 <span class="sub" id="propSub"></span></div>
+      <div class="bd" id="propList"></div>
+    </div>
+  </section>
+
+  <!-- ④ 통화 분류 -->
+  <section class="page" id="page-call">
+    <div class="card">
+      <div class="ph"><span class="led o"></span>통화 분류 <span class="sub">손님 vs 업자 — 이름·번호·조건까지 뽑습니다</span></div>
+      <div class="bd">
+        <div class="row" style="margin-bottom:9px">
+          <label class="btn sm gho" style="cursor:pointer">🎙 녹음 파일 선택<input id="recFile" type="file" accept="audio/*" style="display:none"></label>
+          <button class="btn sm gho" id="micBtn">5초 메모 받아쓰기</button>
+        </div>
+        <div id="recInfo" class="empty" style="display:none"></div>
+        <textarea class="t" id="callText" placeholder="통화 직후 5초 메모 또는 받아쓴 내용을 붙여넣으세요.
+예) 공동중개 문의, 남양주 소장님, 매물번호 24-118, 수수료 0.5% 가능한지. 010-8899-1122" aria-label="통화 메모"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button class="btn pri" id="callBtn">분류하기</button>
+          <button class="btn gho" id="callClear">비우기</button>
+        </div>
+        <div id="callBox" style="margin-top:11px"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ph"><span class="led b"></span>최근 분류 기록 <span class="sub" id="callSub"></span></div>
+      <div class="bd" id="callList"></div>
+    </div>
+  </section>
+
+  <!-- ⑤ 임장 리포트 -->
+  <section class="page" id="page-field">
+    <div class="card">
+      <div class="ph"><span class="led g"></span>임장 요약 리포트 <span class="sub">체크만 하면 1초에 문장이 됩니다</span></div>
+      <div class="bd">
+        <div class="fgrid">
+          <div><label class="f" for="fName">물건</label><input class="i" id="fName" placeholder="신하리 3번 필지"></div>
+          <div><label class="f" for="fDate">임장일</label><input class="i" id="fDate" type="date"></div>
+          <div class="full"><label class="f" for="fAddr">주소</label><input class="i" id="fAddr" placeholder="가평군 청평면 신하리 123-4"></div>
+          <div><label class="f" for="fArea">면적</label><input class="i" id="fArea" placeholder="845㎡ / 255평"></div>
+          <div><label class="f" for="fPrice">가격</label><input class="i" id="fPrice" placeholder="3억 2천 (평당 125만)"></div>
+          <div class="full"><label class="f">현장 체크</label>
+            <div class="row" id="fChecks">
+              <label class="chip"><input type="checkbox" value="도로 접면 양호"> 도로 접면 양호</label>
+              <label class="chip"><input type="checkbox" value="맹지 아님"> 맹지 아님</label>
+              <label class="chip"><input type="checkbox" value="전기·수도 인입"> 전기·수도 인입</label>
+              <label class="chip"><input type="checkbox" value="경사 심함"> 경사 심함</label>
+              <label class="chip"><input type="checkbox" value="배수 양호"> 배수 양호</label>
+              <label class="chip"><input type="checkbox" value="건폐율 40% 이하"> 건폐율 40% 이하</label>
+              <label class="chip"><input type="checkbox" value="주변 시세 대비 저렴"> 주변 시세 대비 저렴</label>
+              <label class="chip"><input type="checkbox" value="소음·혐오시설 인접"> 소음·혐오시설 인접</label>
+            </div>
+          </div>
+          <div class="full"><label class="f" for="fMemo">한 줄 메모</label><input class="i" id="fMemo" placeholder="손님이 좋아할 판 — 조망과 진입로"></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn pri" id="repBtn">1초 리포트 만들기</button>
+          <button class="btn gho" id="repReset">비우기</button>
+        </div>
+        <div id="repBox"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs" role="tablist">
+  <button class="tab on" data-page="home" role="tab" aria-selected="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9z"/></svg>홈
+  </button>
+  <button class="tab" data-page="cust" role="tab" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.4 6-5.4s6 2.1 6 5.4"/><path d="M16 5.5a3 3 0 0 1 0 5"/><path d="M18 20c0-2.4-.7-4-2-5"/></svg>손님
+  </button>
+  <button class="tab" data-page="prop" role="tab" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V9.5l9-5 9 5V20"/><path d="M9 20v-6h6v6"/></svg>매물
+  </button>
+  <button class="tab" data-page="call" role="tab" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.5 5.7 2 2 0 0 1 6.5 3.5z"/></svg>통화
+  </button>
+  <button class="tab" data-page="field" role="tab" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h9l5 5V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/><path d="M14 3.5V9h5"/><path d="M8 13h7M8 16.5h4"/></svg>임장
+  </button>
+</nav>
+
+<!-- 상세 시트 -->
+<div class="sheet" id="sheet" aria-hidden="true">
+  <div class="scrim" id="scrim"></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="sTitle">
+    <div class="hd"><div class="nm" id="sTitle">—</div><button class="x" id="sClose" aria-label="닫기">✕</button></div>
+    <div id="sBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(s,r){ return (r||document).querySelector(s); };
+  var $$ = function(s,r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
+  var KEY = 'kts_crm_v1';
+
+  /* ══════════════ 저장소 ══════════════ */
+  function blank(){ return {ver:1, customers:[], vendors:[], properties:[], calls:[], field:[], seq:1}; }
+  var DB = load();
+  function load(){
+    try{
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return blank();
+      var d = JSON.parse(raw);
+      if (!d || typeof d !== 'object') return blank();
+      ['customers','vendors','properties','calls','field'].forEach(function(k){ if (!Array.isArray(d[k])) d[k]=[]; });
+      if (!d.seq) d.seq = 1;
+      return d;
+    }catch(e){ return blank(); }
+  }
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify(DB)); }
+    catch(e){ toast('저장 공간이 가득 찼습니다. 오래된 기록을 지워 주세요.'); }
+  }
+  function uid(p){ DB.seq = (DB.seq||1)+1; return (p||'x') + Date.now().toString(36) + DB.seq.toString(36); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
+  function won(v){ /* 만원 단위 숫자 → 보기 좋게 */
+    var n = Number(v); if (!isFinite(n) || !n) return '';
+    if (n >= 10000) { var eok = Math.floor(n/10000), rest = n%10000;
+      return eok + '억' + (rest ? ' ' + rest.toLocaleString() : ''); }
+    return n.toLocaleString() + '만';
+  }
+  function wonText(v){
+    var n = Number(v); if (!isFinite(n) || !n) return '';
+    if (n >= 100000000) { var e = n/100000000; return (Math.round(e*10)/10) + '억'; }
+    if (n >= 10000) return Math.round(n/10000) + '만원';
+    return n.toLocaleString() + '원';
+  }
+  function dday(iso){
+    if (!iso) return null;
+    var t = new Date(iso + 'T00:00:00').getTime();
+    if (isNaN(t)) return null;
+    var d = Math.round((t - new Date(new Date().toDateString()).getTime())/86400000);
+    return d;
+  }
+  function today(){ var d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  function nowIso(){ return new Date().toISOString(); }
+  function shortTime(iso){
+    var d = new Date(iso); if (isNaN(d)) return '';
+    return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  }
+  function toast(msg){
+    var t = $('#toast'); t.textContent = msg; t.classList.add('on');
+    clearTimeout(toast._t); toast._t = setTimeout(function(){ t.classList.remove('on'); }, 2400);
+  }
+  function copy(text){
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      return navigator.clipboard.writeText(text).then(function(){ toast('복사했습니다.'); return true; })
+        .catch(function(){ return legacyCopy(text); });
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+  function legacyCopy(text){
+    try{
+      var ta = document.createElement('textarea'); ta.value = text;
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+      toast('복사했습니다.'); return true;
+    }catch(e){ toast('복사가 막혔습니다. 길게 눌러 직접 복사해 주세요.'); return false; }
+  }
+
+  /* ══════════════ 문장 분석 ══════════════ */
+  var TYPES = ['아파트','빌라','다세대','오피스텔','토지','임야','대지','상가','건물','전원주택','공장','창고','펜션','숙박'];
+  var INTENTS = ['매수','매도','임차','임대','전세','월세','분양'];
+
+  function parseMoney(text){
+    /* 억/천만/백만/만 + 숫자 조합을 원 단위로 */
+    var best = 0, m;
+    var re = /([0-9]+(?:\.[0-9]+)?)\s*억|([0-9]+(?:\.[0-9]+)?)\s*천만|([0-9]+(?:\.[0-9]+)?)\s*백만|([0-9]+(?:\.[0-9]+)?)\s*만/g;
+    var total = 0, hit = false;
+    while ((m = re.exec(text))){
+      hit = true;
+      if (m[1]) total += parseFloat(m[1]) * 100000000;
+      else if (m[2]) total += parseFloat(m[2]) * 10000000;
+      else if (m[3]) total += parseFloat(m[3]) * 1000000;
+      else if (m[4]) total += parseFloat(m[4]) * 10000;
+    }
+    if (hit && total) best = Math.round(total);
+    if (!best){
+      var mm = text.match(/([0-9][0-9,\.]{2,})\s*(?:원|만원)?/);
+      if (mm){
+        var n = Number(mm[1].replace(/[,\.]/g,''));
+        if (n >= 1000 && n < 1000000) best = n * 10000;  /* 32000 → 3억2천 */
+        else if (n >= 1000000) best = n;
+      }
+    }
+    return best;
+  }
+  function findPhone(text){
+    var m = text.match(/0\d{1,2}[-\s\.]?\d{3,4}[-\s\.]?\d{4}/);
+    if (!m) return '';
+    var digits = m[0].replace(/\D/g,'');
+    if (digits.length === 11) return digits.slice(0,3)+'-'+digits.slice(3,7)+'-'+digits.slice(7);
+    if (digits.length === 10) return digits.slice(0,3)+'-'+digits.slice(3,6)+'-'+digits.slice(6);
+    return digits;
+  }
+  function findName(text){
+    var m = text.match(/([가-힣]{2,4})\s*(?:님|사장님|대표님|소장님|고객님|매수인|임차인)/);
+    if (m) return m[1];
+    m = text.match(/(?:성함|이름)\s*[:：]?\s*([가-힣]{2,4})/);
+    if (m) return m[1];
+    m = text.match(/([가-힣])\s*(?:○○|oo|OO)/i);
+    if (m) return m[1];
+    return '';
+  }
+  function findRegion(text){
+    var m = text.match(/([가-힣]{2,6}(?:특별시|광역시|시|군|구))(?:\s*([가-힣0-9]{1,6}(?:읍|면|동|리)))?/);
+    if (!m) return '';
+    return (m[1] + (m[2] ? ' ' + m[2] : '')).trim();
+  }
+  function findType(text){
+    for (var i=0;i<TYPES.length;i++) if (text.indexOf(TYPES[i]) >= 0) return TYPES[i];
+    return '';
+  }
+  function findIntent(text){
+    for (var i=0;i<INTENTS.length;i++) if (text.indexOf(INTENTS[i]) >= 0) return INTENTS[i];
+    return '';
+  }
+  function findArea(text){
+    var m = text.match(/(\d+(?:\.\d+)?)\s*평/);
+    if (m) return m[1] + '평';
+    m = text.match(/(\d+(?:\.\d+)?)\s*(?:㎡|m2|제곱미터)/);
+    if (m) return m[1] + '㎡';
+    return '';
+  }
+  function parseCond(text){
+    return {
+      name: findName(text), phone: findPhone(text), region: findRegion(text),
+      type: findType(text), intent: findIntent(text), budget: parseMoney(text), area: findArea(text)
+    };
+  }
+
+  /* 손님/업자 분류 */
+  var CUST_WORDS = [
+    ['매수',3],['매입',3],['임차',3],['전세',3],['월세',2],['보증금',2],['예산',3],['찾고',3],['찾습니다',3],
+    ['알아보',2],['이사',2],['학군',2],['아이',1],['부모님',1],['은퇴',2],['전원생활',2],['땅',1],['집',1],
+    ['보러',2],['임장',2],['대출',1],['상담',1],['문의',1],['가능한가요',1],['궁금',1],['싶어',1],['원해',2]
+  ];
+  var VEND_WORDS = [
+    ['공동중개',5],['공동 중개',5],['소장',4],['중개사',4],['중개소',4],['부동산',2],['대표님 저희',3],['우리 물건',4],
+    ['매물번호',3],['매물 번호',3],['수수료',3],['광고',2],['배너',2],['인테리어',2],['시공',2],['분양대행',3],
+    ['법인',2],['주식',1],['양도양수',3],['소개비',3],['제안',2],['협업',2],['네고',2],['매도인',2],['집주인',2],
+    ['터무니',1],['담당',1],['저희 매물',4],['등록',1],['요청드립니다',2],['보내드',2],['연락드',2]
+  ];
+  function score(text, words){
+    var s = 0, hits = [];
+    for (var i=0;i<words.length;i++){
+      if (text.indexOf(words[i][0]) >= 0){ s += words[i][1]; hits.push(words[i][0]); }
+    }
+    return {s:s, hits:hits};
+  }
+  function classify(text){
+    var c = score(text, CUST_WORDS), v = score(text, VEND_WORDS);
+    var kind = c.s >= v.s ? '손님' : '업자';
+    var total = c.s + v.s;
+    var conf = total ? Math.round(Math.max(c.s, v.s) / total * 100) : 50;
+    return {kind:kind, conf:conf, cust:c, vend:v, parsed:parseCond(text)};
+  }
+
+  /* ══════════════ 탭 ══════════════ */
+  function go(page){
+    $$('.page').forEach(function(p){ p.classList.toggle('on', p.id === 'page-' + page); });
+    $$('.tab').forEach(function(t){
+      var on = t.getAttribute('data-page') === page;
+      t.classList.toggle('on', on); t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    window.scrollTo({top:0, behavior:'smooth'});
+  }
+  $$('.tab').forEach(function(t){ t.onclick = function(){ go(t.getAttribute('data-page')); }; });
+
+  /* ══════════════ ① 손님 ══════════════ */
+  function customerCard(c){
+    var el = document.createElement('button');
+    el.type = 'button'; el.className = 'cbtn';
+    var chips = [];
+    if (c.kind) chips.push('<span class="chip o">' + esc(c.kind) + '</span>');
+    if (c.type) chips.push('<span class="chip">' + esc(c.type) + '</span>');
+    if (c.region) chips.push('<span class="chip">' + esc(c.region) + '</span>');
+    if (c.budget) chips.push('<span class="chip b">' + esc(wonText(c.budget)) + '</span>');
+    if (c.area) chips.push('<span class="chip">' + esc(c.area) + '</span>');
+    el.innerHTML =
+      '<div class="l1"><span class="led ' + (c.log && c.log.length ? 'g' : 'a') + '"></span>' + esc(c.name || '이름 없음') +
+      '<span class="tel">' + esc(c.phone || '번호 없음') + '</span></div>' +
+      '<div class="l2">' + (chips.join('') || '<span class="chip">조건 없음</span>') + '</div>' +
+      (c.memo ? '<div class="l3">' + esc(c.memo) + '</div>' : '') +
+      '<div class="m" style="font-size:9.5px;color:#6F82A2;margin-top:6px">연락 ' + ((c.log||[]).length) + '회 · ' +
+      (c.picks ? ('찜 ' + c.picks.filter(function(p){return p.kind==='찜';}).length + ' · 패스 ' + c.picks.filter(function(p){return p.kind==='패스';}).length) : '찜 0 · 패스 0') + '</div>';
+    el.onclick = function(){ openCustomer(c.id); };
+    return el;
+  }
+  function drawCustomers(){
+    var box = $('#custList'); box.innerHTML = '';
+    var arr = DB.customers.slice().sort(function(a,b){ return (b.updatedAt||'').localeCompare(a.updatedAt||''); });
+    $('#custSub').textContent = arr.length + '명';
+    if (!arr.length){
+      box.innerHTML = '<div class="empty">아직 손님이 없습니다. 위에 카톡·통화 메모를 붙여넣고 <b>3초 저장</b>을 눌러 보세요.</div>';
+      return;
+    }
+    arr.forEach(function(c){ box.appendChild(customerCard(c)); });
+  }
+
+  /* 조건 붙여넣기 → 저장 폼 */
+  $('#parseBtn').onclick = function(){
+    var text = ($('#rawText').value || '').trim();
+    if (!text){ toast('붙여넣을 메모가 비어 있습니다.'); return; }
+    var p = parseCond(text);
+    var box = $('#parseBox');
+    box.innerHTML =
+      '<div class="item"><div class="t">뽑아낸 조건 <span class="badge cust">' + (p.intent ? esc(p.intent) : '확인 필요') + '</span></div>' +
+      '<div class="fgrid" style="margin-top:8px">' +
+        '<div><label class="f">이름</label><input class="i" id="npName" value="' + esc(p.name) + '"></div>' +
+        '<div><label class="f">번호</label><input class="i" id="npPhone" inputmode="tel" value="' + esc(p.phone) + '"></div>' +
+        '<div><label class="f">지역</label><input class="i" id="npRegion" value="' + esc(p.region) + '"></div>' +
+        '<div><label class="f">유형</label><input class="i" id="npType" value="' + esc(p.type) + '"></div>' +
+        '<div><label class="f">예산(만원)</label><input class="i" id="npBudget" inputmode="numeric" value="' + (p.budget ? Math.round(p.budget/10000) : '') + '"></div>' +
+        '<div><label class="f">면적</label><input class="i" id="npArea" value="' + esc(p.area) + '"></div>' +
+        '<div><label class="f">구분</label><select class="s" id="npKind">' +
+          ['매수','임차','임대','매도','기타'].map(function(k){ return '<option' + (p.intent===k||(p.intent==='전세'&&k==='임차')||(p.intent==='월세'&&k==='임차')?' selected':'') + '>' + k + '</option>'; }).join('') +
+        '</select></div>' +
+        '<div><label class="f">메모</label><input class="i" id="npMemo" value="' + esc(text.slice(0,80)) + '"></div>' +
+      '</div>' +
+      '<div class="row" style="margin-top:10px"><button class="btn pri" id="npSave">손님으로 저장</button>' +
+      '<button class="btn gho" id="npVendor">업자로 저장</button></div></div>';
+    $('#npSave').onclick = function(){
+      var c = {
+        id: uid('c'), name: $('#npName').value.trim(), phone: $('#npPhone').value.trim(),
+        kind: $('#npKind').value, region: $('#npRegion').value.trim(), type: $('#npType').value.trim(),
+        budget: Number($('#npBudget').value || 0) * 10000, area: $('#npArea').value.trim(),
+        memo: $('#npMemo').value.trim(), raw:text, log:[], picks:[], createdAt: nowIso(), updatedAt: nowIso()
+      };
+      DB.customers.push(c); save(); renderAll();
+      $('#parseBox').innerHTML = ''; $('#rawText').value = '';
+      toast((c.name||'손님') + ' 저장 완료 — 손님 탭에서 열립니다.');
+      go('cust');
+    };
+    $('#npVendor').onclick = function(){
+      DB.vendors.push({id:uid('v'), name:$('#npName').value.trim(), phone:$('#npPhone').value.trim(),
+        company:'', memo:$('#npMemo').value.trim(), createdAt:nowIso()});
+      save(); renderAll(); $('#parseBox').innerHTML=''; $('#rawText').value='';
+      toast('업자로 저장했습니다.'); go('home');
+    };
+  };
+  $('#clearRaw').onclick = function(){ $('#rawText').value = ''; $('#parseBox').innerHTML = ''; };
+
+  /* 손님 상세 */
+  function openCustomer(id){
+    var c = DB.customers.filter(function(x){ return x.id === id; })[0];
+    if (!c) return;
+    $('#sTitle').textContent = (c.name || '손님') + ' · ' + (c.kind || '조건');
+    var b = $('#sBody'); b.innerHTML = '';
+    var info = document.createElement('div');
+    info.innerHTML =
+      '<div class="kv">' +
+        '<div class="k">번호</div><div>' + esc(c.phone || '—') + ' <button class="btn sm gho" id="cvCall">통화</button> <button class="btn sm gho" id="cvSms">문자</button></div>' +
+        '<div class="k">조건</div><div>' + esc([c.kind, c.type, c.region, c.budget?wonText(c.budget):'', c.area].filter(Boolean).join(' · ') || '—') + '</div>' +
+        '<div class="k">메모</div><div>' + esc(c.memo || '—') + '</div>' +
+      '</div>';
+    b.appendChild(info);
+    $('#cvCall').onclick = function(){ if (c.phone) location.href = 'tel:' + c.phone.replace(/[^\d+]/g,''); else toast('번호가 없습니다.'); };
+    $('#cvSms').onclick = function(){ if (c.phone) location.href = 'sms:' + c.phone.replace(/[^\d+]/g,''); else toast('번호가 없습니다.'); };
+
+    /* 발송 이력 */
+    var logBox = document.createElement('div');
+    logBox.style.marginTop = '13px';
+    logBox.innerHTML = '<div class="ph" style="padding:0 0 7px"><span class="led b"></span>발송·연락 이력 <span class="sub">' + (c.log||[]).length + '건</span></div>';
+    (c.log||[]).slice().reverse().forEach(function(l){
+      var it = document.createElement('div'); it.className = 'item';
+      it.innerHTML = '<div class="t"><span class="chip">' + esc(l.ch) + '</span>' + esc(shortTime(l.at)) + '</div>' +
+        '<div class="d" style="white-space:pre-wrap">' + esc(l.text) + '</div>';
+      logBox.appendChild(it);
+    });
+    if (!(c.log||[]).length) logBox.innerHTML += '<div class="empty">아직 이력이 없습니다.</div>';
+    var addRow = document.createElement('div');
+    addRow.innerHTML = '<textarea class="t" id="logText" placeholder="보낸 카톡·통화 내용을 붙여넣으세요" style="margin-top:6px"></textarea>' +
+      '<div class="row" style="margin-top:6px"><select class="s" id="logCh" style="max-width:110px"><option>카톡</option><option>통화</option><option>문자</option><option>대면</option></select>' +
+      '<button class="btn sm" id="logAdd">이력 추가</button></div>';
+    logBox.appendChild(addRow);
+    b.appendChild(logBox);
+    $('#logAdd').onclick = function(){
+      var t = $('#logText').value.trim(); if (!t){ toast('내용을 적어 주세요.'); return; }
+      c.log = c.log || []; c.log.push({at: nowIso(), ch: $('#logCh').value, text:t});
+      c.updatedAt = nowIso(); save(); openCustomer(id); toast('이력에 넣었습니다.');
+    };
+
+    /* 찜/패스 */
+    var pickBox = document.createElement('div');
+    pickBox.style.marginTop = '13px';
+    var picks = c.picks || [];
+    pickBox.innerHTML = '<div class="ph" style="padding:0 0 7px"><span class="led o"></span>손님이 고른 후보 <span class="sub">찜 ' +
+      picks.filter(function(p){return p.kind==='찜';}).length + ' · 패스 ' + picks.filter(function(p){return p.kind==='패스';}).length + '</span></div>';
+    picks.forEach(function(p){
+      var it = document.createElement('div'); it.className='item';
+      it.innerHTML = '<div class="t"><span class="chip ' + (p.kind==='찜'?'g':'') + '">' + (p.kind==='찜'?'♥ 찜':'패스') + '</span>' + esc(p.title) + '</div>' +
+        (p.price ? '<div class="m">' + esc(p.price) + '</div>' : '');
+      pickBox.appendChild(it);
+    });
+    if (!picks.length) pickBox.innerHTML += '<div class="empty">아직 손님이 고른 후보가 없습니다. 아래 <b>비교 링크</b>를 보내면 찜/패스가 이리로 옵니다.</div>';
+    pickBox.innerHTML +=
+      '<div class="row" style="margin-top:8px">' +
+        '<button class="btn pri sm" id="mkLink">후보 비교 링크 만들기</button>' +
+        '<button class="btn gho sm" id="impPick">손님 결과 붙여넣기</button>' +
+      '</div>' +
+      '<div id="linkOut" style="margin-top:8px"></div>';
+    b.appendChild(pickBox);
+    $('#mkLink').onclick = function(){ openLinkMaker(c.id); };
+    $('#impPick').onclick = function(){
+      var box = $('#linkOut');
+      box.innerHTML = '<textarea class="t" id="impText" placeholder="손님이 보내온 선택 코드(또는 링크)를 붙여넣으세요"></textarea>' +
+        '<button class="btn sm" id="impGo" style="margin-top:6px">불러오기</button>';
+      $('#impGo').onclick = function(){
+        var raw = $('#impText').value.trim();
+        var m = raw.match(/#d=([A-Za-z0-9\-_]+)/);
+        var code = m ? m[1] : raw;
+        var data = decodePayload(code);
+        if (!data){ toast('코드를 알아보지 못했습니다.'); return; }
+        var picks2 = [];
+        (data.c||[]).forEach(function(it){
+          if (it.v === '찜' || it.v === '패스') picks2.push({kind:it.v, title:it.t, price:it.p||''});
+        });
+        c.picks = picks2; c.updatedAt = nowIso(); save(); openCustomer(c.id);
+        toast(picks2.length ? ('손님 선택 ' + picks2.length + '건을 받았습니다.') : '선택된 후보가 없습니다.');
+      };
+    };
+
+    /* 이 손님에게 맞는 매물 */
+    var mm = document.createElement('div');
+    mm.style.marginTop = '13px';
+    var scored = matchFor(c);
+    mm.innerHTML = '<div class="ph" style="padding:0 0 7px"><span class="led g"></span>맞는 매물 <span class="sub">' + scored.length + '건</span></div>';
+    if (!scored.length) mm.innerHTML += '<div class="empty">조건에 맞는 매물이 아직 없습니다. 매물 탭에서 등록해 주세요.</div>';
+    scored.slice(0,5).forEach(function(s){
+      var it = document.createElement('div'); it.className='item';
+      it.innerHTML = '<div class="t">' + esc(s.p.title) + ' <span class="chip g">' + s.score + '점</span></div>' +
+        '<div class="d">' + esc([s.p.region, s.p.type, s.p.price?won(s.p.price)+'만':'', s.p.area].filter(Boolean).join(' · ')) + '</div>' +
+        '<div class="m">' + s.why.join(' · ') + '</div>';
+      mm.appendChild(it);
+    });
+    b.appendChild(mm);
+
+    var del = document.createElement('div');
+    del.style.marginTop = '14px';
+    del.innerHTML = '<button class="btn gho sm" id="cDel">이 손님 지우기</button>';
+    b.appendChild(del);
+    $('#cDel').onclick = function(){
+      if (!confirm((c.name||'이 손님') + ' 기록을 지울까요?')) return;
+      DB.customers = DB.customers.filter(function(x){ return x.id !== id; });
+      save(); closeSheet(); renderAll(); toast('지웠습니다.');
+    };
+    openSheet();
+  }
+
+  /* 매칭 점수 */
+  function matchFor(c){
+    var out = [];
+    (DB.properties||[]).forEach(function(p){
+      var score = 0, why = [];
+      if (c.region && p.region && (p.region.indexOf(c.region) >= 0 || c.region.indexOf(p.region) >= 0)){ score += 40; why.push('지역 일치'); }
+      if (c.type && p.type && c.type === p.type){ score += 30; why.push('유형 일치'); }
+      if (c.budget && p.price){
+        if (p.price <= c.budget){ score += 25; why.push('예산 이내'); }
+        else if (p.price <= c.budget * 1.1){ score += 12; why.push('예산 10% 이내'); }
+      }
+      if (p.urgent){ score += 5; why.push('급매'); }
+      if (score >= 35) out.push({p:p, score:score + (p.urgent?5:0), why:why});
+    });
+    return out.sort(function(a,b){ return b.score - a.score; });
+  }
+
+  /* ══════════════ ② 비교 링크 ══════════════ */
+  function b64url(str){
+    var b = btoa(unescape(encodeURIComponent(str)));
+    return b.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  }
+  function unb64url(s){
+    try{
+      s = s.replace(/-/g,'+').replace(/_/g,'/');
+      while (s.length % 4) s += '=';
+      return decodeURIComponent(escape(atob(s)));
+    }catch(e){ return null; }
+  }
+  function encodePayload(obj){ return b64url(JSON.stringify(obj)); }
+  function decodePayload(code){
+    var s = unb64url(code); if (!s) return null;
+    try{ var o = JSON.parse(s); return (o && typeof o === 'object') ? o : null; }catch(e){ return null; }
+  }
+
+  function openLinkMaker(cid){
+    var c = DB.customers.filter(function(x){ return x.id === cid; })[0];
+    if (!c) return;
+    $('#sTitle').textContent = (c.name || '손님') + ' · 후보 비교 링크';
+    var b = $('#sBody'); b.innerHTML = '';
+    var props = DB.properties || [];
+    b.innerHTML =
+      '<div class="empty">보낼 후보를 고르세요. 손님 화면에서 <b>♥ 찜 / 패스</b>를 누르면 결과가 코드로 돌아옵니다.</div>' +
+      '<div id="pickList"></div>' +
+      '<div class="fgrid" style="margin-top:8px">' +
+        '<div class="full"><label class="f">후보 직접 추가 (제목 / 가격)</label><input class="i" id="adHoc" placeholder="예) 청평 12번 필지 · 2억 8천"></div>' +
+      '</div>' +
+      '<div class="row" style="margin-top:9px"><button class="btn gho sm" id="adAdd">직접 추가</button>' +
+      '<button class="btn pri" id="mk">링크 만들기</button></div>' +
+      '<div id="mkOut" style="margin-top:10px"></div>';
+    var list = $('#pickList');
+    if (!props.length) list.innerHTML = '<div class="empty">등록된 매물이 없습니다. 매물 탭에서 먼저 등록하거나 직접 추가하세요.</div>';
+    var extra = [];
+    props.forEach(function(p, i){
+      var l = document.createElement('label');
+      l.className = 'item'; l.style.display = 'block'; l.style.cursor = 'pointer';
+      l.innerHTML = '<div class="t"><input type="checkbox" class="pk" value="' + i + '" style="margin-right:6px">' + esc(p.title) + '</div>' +
+        '<div class="m">' + esc([p.region, p.type, p.price?won(p.price)+'만':'', p.area].filter(Boolean).join(' · ')) + '</div>';
+      list.appendChild(l);
+    });
+    $('#adAdd').click2 = null;
+    $('#adAdd').onclick = function(){
+      var v = $('#adHoc').value.trim(); if (!v){ toast('추가할 후보를 적어 주세요.'); return; }
+      extra.push({t: v, p: '', r:'', a:''});
+      var d = document.createElement('div'); d.className='item';
+      d.innerHTML = '<div class="t">직접 추가 · ' + esc(v) + '</div>';
+      list.appendChild(d);
+      $('#adHoc').value = '';
+    };
+    $('#mk').onclick = function(){
+      var picked = [];
+      $$('.pk').forEach(function(cb){
+        if (!cb.checked) return;
+        var p = props[Number(cb.value)];
+        if (p) picked.push({t:p.title, p: p.price ? won(p.price)+'만' : '', r:p.region||'', a:p.area||'', n:p.note||''});
+      });
+      picked = picked.concat(extra);
+      if (!picked.length){ toast('후보를 하나 이상 고르세요.'); return; }
+      var payload = {n: c.name || '손님', k: c.kind || '', c: picked, t: Date.now()};
+      var code = encodePayload(payload);
+      var url = location.href.replace(/index\.html.*$/, '').replace(/\/$/, '/') + 'compare.html#d=' + code;
+      var out = $('#mkOut');
+      out.innerHTML = '<label class="f">손님에게 보낼 링크</label>' +
+        '<input class="i" id="lnk" readonly value="' + esc(url) + '">' +
+        '<div class="row" style="margin-top:7px"><button class="btn pri sm" id="cpL">링크 복사</button>' +
+        '<button class="btn sm" id="shL">카톡·문자로 보내기</button>' +
+        '<button class="btn gho sm" id="cpC">코드만 복사</button></div>' +
+        '<div class="empty" style="margin-top:6px">후보 ' + picked.length + '건 · 손님은 링크만 열면 됩니다(설치·로그인 없음)</div>';
+      $('#cpL').onclick = function(){ copy(url); };
+      $('#cpC').onclick = function(){ copy(code); };
+      $('#shL').onclick = function(){
+        var msg = (c.name||'손님') + '님, 보시던 후보 정리해 두었습니다.\n' + url;
+        if (navigator.share){ navigator.share({title:'후보 비교', text:msg}).catch(function(){}); }
+        else { copy(msg); toast('보낼 문장을 복사했습니다 — 카톡에 붙여넣으세요.'); }
+      };
+    };
+  }
+
+  /* ══════════════ ③ 매물 ══════════════ */
+  $('#pAdd').onclick = function(){
+    var t = $('#pTitle').value.trim();
+    if (!t){ toast('매물명을 적어 주세요.'); return; }
+    DB.properties.push({
+      id: uid('p'), title:t, region: $('#pRegion').value.trim(), type: $('#pType').value,
+      price: Number($('#pPrice').value || 0), area: $('#pArea').value.trim(),
+      expireAt: $('#pExp').value || '', urgent: !!$('#pUrg').value, note: $('#pNote').value.trim(),
+      createdAt: nowIso()
+    });
+    save(); renderAll();
+    $('#pTitle').value=''; $('#pRegion').value=''; $('#pPrice').value=''; $('#pArea').value='';
+    $('#pExp').value=''; $('#pUrg').value=''; $('#pNote').value='';
+    toast('매물을 등록했습니다.');
+  };
+  function drawProps(){
+    var box = $('#propList'); box.innerHTML = '';
+    var arr = DB.properties.slice().reverse();
+    $('#propSub').textContent = arr.length + '건';
+    if (!arr.length){ box.innerHTML = '<div class="empty">등록된 매물이 없습니다.</div>'; return; }
+    arr.forEach(function(p){
+      var it = document.createElement('div'); it.className='item';
+      var d = dday(p.expireAt);
+      it.innerHTML = '<div class="t">' + esc(p.title) +
+        (p.urgent ? ' <span class="chip a">급매</span>' : '') +
+        (d !== null ? ' <span class="chip ' + (d <= 3 ? 'o' : '') + '">만기 ' + (d === 0 ? 'D-day' : (d > 0 ? 'D-' + d : 'D+' + (-d))) + '</span>' : '') + '</div>' +
+        '<div class="d">' + esc([p.region, p.type, p.price?won(p.price)+'만':'', p.area].filter(Boolean).join(' · ') || '—') + '</div>' +
+        (p.note ? '<div class="m">' + esc(p.note) + '</div>' : '') +
+        '<div class="row" style="margin-top:7px"><button class="btn sm gho" data-cmp="' + p.id + '">비교 링크</button>' +
+        '<button class="btn sm gho" data-del="' + p.id + '">지우기</button></div>';
+      box.appendChild(it);
+    });
+    $$('[data-cmp]', box).forEach(function(b){
+      b.onclick = function(){
+        var pid = b.getAttribute('data-cmp');
+        var p = DB.properties.filter(function(x){ return x.id === pid; })[0];
+        if (!p) return;
+        if (!DB.customers.length){ toast('먼저 손님을 등록해 주세요.'); go('cust'); return; }
+        goCustPicker(p);
+      };
+    });
+    $$('[data-del]', box).forEach(function(b){
+      b.onclick = function(){
+        if (!confirm('이 매물을 지울까요?')) return;
+        DB.properties = DB.properties.filter(function(x){ return x.id !== b.getAttribute('data-del'); });
+        save(); renderAll();
+      };
+    });
+  }
+  function goCustPicker(p){
+    $('#sTitle').textContent = '어느 손님께 보낼까요';
+    var b = $('#sBody'); b.innerHTML = '';
+    DB.customers.forEach(function(c){
+      var el = document.createElement('button'); el.type='button'; el.className='cbtn';
+      el.innerHTML = '<div class="l1"><span class="led b"></span>' + esc(c.name||'손님') + '<span class="tel">' + esc(c.phone||'') + '</span></div>' +
+        '<div class="l2"><span class="chip">' + esc([c.kind,c.type,c.region].filter(Boolean).join(' · ')||'조건 없음') + '</span></div>';
+      el.onclick = function(){ openLinkMaker(c.id); };
+      b.appendChild(el);
+    });
+    openSheet();
+  }
+
+  /* 만기·급매 리마인드 */
+  function drawReminders(){
+    var box = $('#remBox'); box.innerHTML = '';
+    var list = [];
+    (DB.properties||[]).forEach(function(p){
+      var d = dday(p.expireAt);
+      if (d !== null && d <= 14) list.push({p:p, d:d});
+      else if (p.urgent) list.push({p:p, d:null});
+    });
+    list.sort(function(a,b){ return (a.d===null?999:a.d) - (b.d===null?999:b.d); });
+    $('#remSub').textContent = list.length ? list.length + '건' : '없음';
+    if (!list.length){ box.innerHTML = '<div class="empty">2주 안에 만기가 오는 매물이나 급매가 없습니다.</div>'; return; }
+    list.forEach(function(x){
+      var it = document.createElement('div'); it.className='item';
+      var badge = x.d === null ? '<span class="chip a">급매</span>'
+        : '<span class="chip ' + (x.d <= 3 ? 'o' : 'a') + '">' + (x.d < 0 ? ('만기 ' + (-x.d) + '일 지남') : x.d === 0 ? '오늘 만기' : ('만기 D-' + x.d)) + '</span>';
+      it.innerHTML = '<div class="t">' + badge + esc(x.p.title) + '</div>' +
+        '<div class="d">' + esc([x.p.region, x.p.price?won(x.p.price)+'만':''].filter(Boolean).join(' · ')) + '</div>' +
+        '<div class="row" style="margin-top:7px"><button class="btn sm gho" data-close="' + x.p.id + '">오늘 처리</button></div>';
+      box.appendChild(it);
+    });
+    $$('[data-close]', box).forEach(function(b){
+      b.onclick = function(){
+        var pid = b.getAttribute('data-close');
+        var p = DB.properties.filter(function(x){ return x.id === pid; })[0];
+        if (p){ p.urgent = false; p.expireAt = ''; save(); renderAll(); toast('리마인드에서 내렸습니다.'); }
+      };
+    });
+  }
+
+  /* ══════════════ ④ 통화 분류 ══════════════ */
+  var recName = '';
+  $('#recFile').onchange = function(e){
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    recName = f.name;
+    var info = $('#recInfo');
+    info.style.display = 'block';
+    info.innerHTML = '🎙 <b>' + esc(f.name) + '</b> · ' + Math.round(f.size/1024) + 'KB · 통화 요점을 5초 메모로 남기면 분류합니다.' +
+      '<div class="row" style="margin-top:6px"><button class="btn sm gho" id="recPlay">녹음 재생</button></div>';
+    var url = URL.createObjectURL(f);
+    $('#recPlay').onclick = function(){ var a = new Audio(url); a.play().catch(function(){ toast('재생할 수 없습니다.'); }); };
+    toast('녹음 파일을 붙였습니다. 내용을 메모해 주세요.');
+  };
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  $('#micBtn').onclick = function(){
+    if (!SR){ toast('이 브라우저는 받아쓰기를 지원하지 않습니다. 직접 입력해 주세요.'); return; }
+    var r = new SR(); r.lang = 'ko-KR'; r.interimResults = false; r.maxAlternatives = 1;
+    var btn = $('#micBtn'); btn.textContent = '듣는 중…';
+    r.onresult = function(ev){
+      var t = ev.results[0][0].transcript;
+      var ta = $('#callText'); ta.value = (ta.value ? ta.value + ' ' : '') + t;
+      toast('받아썼습니다.');
+    };
+    r.onerror = function(){ toast('받아쓰기가 되지 않았습니다. 직접 입력해 주세요.'); };
+    r.onend = function(){ btn.textContent = '5초 메모 받아쓰기'; };
+    try{ r.start(); }catch(e){ btn.textContent = '5초 메모 받아쓰기'; toast('마이크를 켤 수 없습니다.'); }
+  };
+  $('#callClear').onclick = function(){ $('#callText').value=''; $('#callBox').innerHTML=''; recName=''; $('#recInfo').style.display='none'; };
+
+  $('#callBtn').onclick = function(){
+    var text = ($('#callText').value || '').trim();
+    if (!text && recName){ text = recName; }
+    if (!text){ toast('통화 메모를 적어 주세요.'); return; }
+    var res = classify(text), p = res.parsed;
+    var box = $('#callBox');
+    var cls = res.kind === '손님' ? 'cust' : 'vend';
+    box.innerHTML =
+      '<div class="item">' +
+        '<div class="t">' + esc(res.kind) + ' <span class="badge ' + cls + '">' + (res.kind === '손님' ? '매수·임차' : '공동중개·소장') + '</span>' +
+        ' <span class="chip">확신 ' + res.conf + '%</span></div>' +
+        '<div class="bar"><i style="width:' + res.conf + '%"></i></div>' +
+        '<div class="kv" style="margin-top:9px">' +
+          '<div class="k">이름</div><div>' + esc(p.name || '—') + '</div>' +
+          '<div class="k">번호</div><div>' + esc(p.phone || '—') + '</div>' +
+          '<div class="k">지역</div><div>' + esc(p.region || '—') + '</div>' +
+          '<div class="k">유형·의향</div><div>' + esc([p.type, p.intent].filter(Boolean).join(' · ') || '—') + '</div>' +
+          '<div class="k">예산</div><div>' + esc(p.budget ? wonText(p.budget) : '—') + '</div>' +
+        '</div>' +
+        '<div class="m">근거: ' + esc((res.kind === '손님' ? res.cust.hits : res.vend.hits).slice(0,6).join(', ') || '단서 없음') + '</div>' +
+        '<div class="row" style="margin-top:9px">' +
+          '<button class="btn pri sm" id="saveCust">손님으로 저장</button>' +
+          '<button class="btn sm" id="saveVend">업자로 저장</button>' +
+          '<button class="btn gho sm" id="saveCall">분류만 기록</button>' +
+        '</div>' +
+      '</div>';
+    var entry = {id: uid('k'), at: nowIso(), file: recName, memo: text, kind: res.kind, conf: res.conf,
+      name: p.name, phone: p.phone, region: p.region, budget: p.budget};
+    $('#saveCust').onclick = function(){
+      if (!p.name && !p.phone){ toast('이름·번호를 찾지 못했습니다. 손님 탭에서 3초 저장을 써 주세요.'); return; }
+      DB.customers.push({id:uid('c'), name:p.name, phone:p.phone, kind:'매수', region:p.region,
+        type:p.type, budget:p.budget, area:p.area, memo:text.slice(0,120), raw:text, log:[{at:nowIso(), ch:'통화', text:text}], picks:[],
+        createdAt:nowIso(), updatedAt:nowIso()});
+      DB.calls.push(entry); save(); renderAll(); toast('손님으로 저장했습니다.');
+      $('#callBox').innerHTML=''; $('#callText').value='';
+    };
+    $('#saveVend').onclick = function(){
+      DB.vendors.push({id:uid('v'), name:p.name, phone:p.phone, company:p.region, memo:text.slice(0,120), createdAt:nowIso()});
+      DB.calls.push(entry); save(); renderAll(); toast('업자로 저장했습니다.');
+      $('#callBox').innerHTML=''; $('#callText').value='';
+    };
+    $('#saveCall').onclick = function(){ DB.calls.push(entry); save(); renderAll(); toast('분류 기록에 넣었습니다.'); };
+  };
+
+  function drawCalls(){
+    var box = $('#callList'); box.innerHTML = '';
+    var arr = (DB.calls||[]).slice().reverse().slice(0,8);
+    $('#callSub').textContent = (DB.calls||[]).length + '건';
+    if (!arr.length){ box.innerHTML = '<div class="empty">아직 분류 기록이 없습니다.</div>'; return; }
+    arr.forEach(function(k){
+      var it = document.createElement('div'); it.className='item';
+      it.innerHTML = '<div class="t"><span class="badge ' + (k.kind==='손님'?'cust':'vend') + '">' + esc(k.kind) + '</span>' +
+        esc(k.name || '이름 미상') + '<span class="chip" style="margin-left:auto">' + esc(shortTime(k.at)) + '</span></div>' +
+        '<div class="d" style="white-space:pre-wrap;max-height:44px;overflow:hidden">' + esc(k.memo) + '</div>' +
+        '<div class="m">' + esc([k.phone, k.region, k.budget?wonText(k.budget):''].filter(Boolean).join(' · ')) + '</div>';
+      box.appendChild(it);
+    });
+  }
+
+  /* ══════════════ ⑤ 임장 리포트 ══════════════ */
+  $('#repBtn').onclick = function(){
+    var name = $('#fName').value.trim() || '임장 물건';
+    var checks = $$('#fChecks input:checked').map(function(i){ return i.value; });
+    var memo = $('#fMemo').value.trim();
+    var lines = [];
+    lines.push('[' + name + ' 임장 요약]');
+    var d = $('#fDate').value || today();
+    lines.push('· 일시: ' + d);
+    if ($('#fAddr').value.trim()) lines.push('· 주소: ' + $('#fAddr').value.trim());
+    if ($('#fArea').value.trim()) lines.push('· 면적: ' + $('#fArea').value.trim());
+    if ($('#fPrice').value.trim()) lines.push('· 가격: ' + $('#fPrice').value.trim());
+    if (checks.length) lines.push('· 현장: ' + checks.join(', '));
+    else lines.push('· 현장: 특이사항 없음');
+    if (memo) lines.push('· 판단: ' + memo);
+    lines.push('');
+    lines.push('* 사진·등기 확인 후 다시 연락드리겠습니다.');
+    var text = lines.join('\n');
+    $('#repBox').innerHTML = '<pre class="out" id="repOut">' + esc(text) + '</pre>' +
+      '<div class="row" style="margin-top:8px"><button class="btn pri sm" id="repCopy">복사</button>' +
+      '<button class="btn sm" id="repToCust">손님 기록에 넣기</button>' +
+      '<button class="btn gho sm" id="repSave">임장 목록에 저장</button></div>';
+    $('#repCopy').onclick = function(){ copy(text); };
+    $('#repSave').onclick = function(){
+      DB.field.push({id:uid('f'), at:nowIso(), name:name, text:text, checks:checks});
+      save(); toast('임장 목록에 저장했습니다.');
+    };
+    $('#repToCust').onclick = function(){
+      if (!DB.customers.length){ toast('손님이 없습니다. 먼저 손님을 등록해 주세요.'); return; }
+      $('#sTitle').textContent = '어느 손님 기록에 넣을까요';
+      var b = $('#sBody'); b.innerHTML = '';
+      DB.customers.forEach(function(c){
+        var el = document.createElement('button'); el.type='button'; el.className='cbtn';
+        el.innerHTML = '<div class="l1"><span class="led b"></span>' + esc(c.name||'손님') + '<span class="tel">' + esc(c.phone||'') + '</span></div>';
+        el.onclick = function(){
+          c.log = c.log || []; c.log.push({at:nowIso(), ch:'임장', text:text}); c.updatedAt = nowIso();
+          save(); closeSheet(); toast('손님 기록에 넣었습니다.'); renderAll();
+        };
+        b.appendChild(el);
+      });
+      openSheet();
+    };
+  };
+  $('#repReset').onclick = function(){
+    ['fName','fAddr','fArea','fPrice','fMemo','fDate'].forEach(function(id){ $('#'+id).value=''; });
+    $$('#fChecks input').forEach(function(i){ i.checked=false; });
+    $('#repBox').innerHTML = '';
+  };
+
+  /* ══════════════ 검색 ══════════════ */
+  function normPhone(s){ return String(s||'').replace(/\D/g,''); }
+  function searchAll(q){
+    var t = q.trim(); if (!t) return [];
+    var digits = normPhone(t);
+    var out = [];
+    DB.customers.forEach(function(c){
+      var hay = [c.name, c.phone, c.region, c.type, c.kind, c.memo, c.raw].join(' ');
+      var hit = hay.indexOf(t) >= 0;
+      if (!hit && digits.length >= 3 && normPhone(c.phone).indexOf(digits) >= 0) hit = true;
+      if (!hit && c.budget && t.match(/\d/) && wonText(c.budget).indexOf(t) >= 0) hit = true;
+      if (hit) out.push({kind:'손님', label:c.name||'손님', sub:[c.phone,c.region,c.type,c.budget?wonText(c.budget):''].filter(Boolean).join(' · '), go:function(){ openCustomer(c.id); }});
+    });
+    DB.vendors.forEach(function(v){
+      var hay = [v.name, v.phone, v.company, v.memo].join(' ');
+      var hit = hay.indexOf(t) >= 0 || (digits.length >= 3 && normPhone(v.phone).indexOf(digits) >= 0);
+      if (hit) out.push({kind:'업자', label:v.name||'업자', sub:[v.phone,v.company].filter(Boolean).join(' · '), go:function(){ toast((v.name||'업자') + ' · ' + (v.phone||'번호 없음') + ' · ' + (v.memo||'')); }});
+    });
+    DB.properties.forEach(function(p){
+      var hay = [p.title, p.region, p.type, p.note].join(' ');
+      if (hay.indexOf(t) >= 0) out.push({kind:'매물', label:p.title, sub:[p.region,p.type,p.price?won(p.price)+'만':''].filter(Boolean).join(' · '), go:function(){ go('prop'); }});
+    });
+    (DB.calls||[]).forEach(function(k){
+      if ((k.memo||'').indexOf(t) >= 0) out.push({kind:'통화', label:k.name||'통화 기록', sub:(k.memo||'').slice(0,40), go:function(){ go('call'); }});
+    });
+    return out.slice(0, 20);
+  }
+  function drawSearch(){
+    var q = $('#q').value;
+    var box = $('#qres');
+    $('#qClear').style.display = q ? 'inline-flex' : 'none';
+    if (!q.trim()){ box.innerHTML = ''; return; }
+    var res = searchAll(q);
+    if (!res.length){ box.innerHTML = '<div class="card"><div class="bd"><div class="empty">찾은 것이 없습니다.</div></div></div>'; return; }
+    box.innerHTML = '<div class="card"><div class="ph"><span class="led o"></span>“' + esc(q) + '” 검색 <span class="sub">' + res.length + '건</span></div><div class="bd" id="qlist"></div></div>';
+    var list = $('#qlist');
+    res.forEach(function(r){
+      var b = document.createElement('button'); b.type='button'; b.className='cbtn';
+      b.innerHTML = '<div class="l1"><span class="chip">' + esc(r.kind) + '</span>' + esc(r.label) + '</div>' +
+        '<div class="l3">' + esc(r.sub) + '</div>';
+      b.onclick = function(){ r.go(); };
+      list.appendChild(b);
+    });
+  }
+  $('#q').addEventListener('input', drawSearch);
+  $('#qClear').onclick = function(){ $('#q').value=''; drawSearch(); };
+
+  /* ══════════════ 오늘 할 일 ══════════════ */
+  function drawToday(){
+    var box = $('#todayBox'); box.innerHTML = '';
+    var items = [];
+    (DB.properties||[]).forEach(function(p){
+      var d = dday(p.expireAt);
+      if (d !== null && d <= 3) items.push({t:'만기 임박 — ' + p.title, d: d < 0 ? ('만기 ' + (-d) + '일 지남') : (d === 0 ? '오늘 만기' : 'D-' + d), lv:'o'});
+      else if (p.urgent) items.push({t:'급매 — ' + p.title, d:'급매 처리 확인', lv:'a'});
+    });
+    DB.customers.forEach(function(c){
+      var last = (c.log||[])[(c.log||[]).length-1];
+      var days = last ? Math.floor((Date.now() - new Date(last.at).getTime())/86400000) : 999;
+      if (days >= 7) items.push({t:'연락 끊긴 손님 — ' + (c.name||'손님'), d: last ? (days + '일 전 마지막 연락') : '연락 기록 없음', lv:'b'});
+    });
+    (DB.calls||[]).slice(-3).forEach(function(k){
+      items.push({t:'통화 분류 — ' + (k.name||'이름 미상') + ' (' + k.kind + ')', d: shortTime(k.at), lv:'g'});
+    });
+    $('#todaySub').textContent = items.length ? items.length + '건' : '';
+    if (!items.length){
+      box.innerHTML = '<div class="empty">오늘 급한 일이 없습니다. 통화 메모를 하나 붙여넣어 보세요.</div>';
+      return;
+    }
+    items.slice(0,8).forEach(function(x){
+      var it = document.createElement('div'); it.className='item';
+      it.innerHTML = '<div class="t"><span class="led ' + x.lv.charAt(0) + '"></span>' + esc(x.t) + '</div><div class="m">' + esc(x.d) + '</div>';
+      box.appendChild(it);
+    });
+  }
+
+  /* 매칭 요약 */
+  function drawMatch(){
+    var box = $('#matchBox'); box.innerHTML = '';
+    var rows = [];
+    DB.customers.forEach(function(c){
+      var m = matchFor(c);
+      if (m.length) rows.push({c:c, m:m});
+    });
+    rows.sort(function(a,b){ return b.m[0].score - a.m[0].score; });
+    if (!rows.length){
+      box.innerHTML = '<div class="empty">손님 조건과 매물이 아직 맞지 않습니다. 양쪽을 조금씩 등록해 보세요.</div>';
+      return;
+    }
+    rows.slice(0,5).forEach(function(r){
+      var it = document.createElement('div'); it.className='item';
+      it.innerHTML = '<div class="t">' + esc(r.c.name||'손님') + ' <span class="chip g">' + r.m.length + '건 맞음</span></div>' +
+        '<div class="d">' + r.m.slice(0,3).map(function(x){ return esc(x.p.title) + ' (' + x.score + '점)'; }).join(' · ') + '</div>' +
+        '<div class="row" style="margin-top:7px"><button class="btn sm gho" data-mk="' + r.c.id + '">비교 링크 만들기</button></div>';
+      box.appendChild(it);
+    });
+    $$('[data-mk]', box).forEach(function(b){
+      b.onclick = function(){ openLinkMaker(b.getAttribute('data-mk')); };
+    });
+  }
+
+  /* ══════════════ 시트/시작 ══════════════ */
+  function openSheet(){ $('#sheet').classList.add('on'); $('#sheet').setAttribute('aria-hidden','false'); }
+  function closeSheet(){ $('#sheet').classList.remove('on'); $('#sheet').setAttribute('aria-hidden','true'); }
+  $('#sClose').onclick = closeSheet;
+  $('#scrim').onclick = closeSheet;
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeSheet(); });
+
+  function counts(){
+    $('#nCust').textContent = DB.customers.length;
+    $('#nProp').textContent = DB.properties.length;
+    $('#nVend').textContent = DB.vendors.length;
+    $('#nCall').textContent = (DB.calls||[]).length;
+  }
+  function renderAll(){ counts(); drawCustomers(); drawProps(); drawReminders(); drawCalls(); drawToday(); drawMatch(); drawSearch(); }
+
+  $('#fDate').value = today();
+  renderAll();
+
+  /* 대표님 확인용 샘플 (처음 한 번만) */
+  if (!localStorage.getItem(KEY + '_seed')){
+    localStorage.setItem(KEY + '_seed', '1');
+  }
+})();
+</script>
+<script src="/shared/back.js?v=20261129a" defer></script>
+</body>
+</html>
