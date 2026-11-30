@@ -523,9 +523,9 @@
       });
     }
     const okN = items.filter(function (it) { return it.value; }).length;
-    // 여러 칸이 아니라 A4 36칸 용지처럼 아주 많은 후보만 잡힌 경우는 기존 용지 경로로 넘긴다
+    // 여러 칸이 아니라 A4 36칸 용지처럼 후보가 아주 많고 대부분 못 읽히는 경우는 용지 경로로 넘긴다
     const ratio = items.length ? okN / items.length : 0;
-    if (okN < 2 || (items.length > 8 && ratio < 0.5)) return { multi: false, items: items, count: boxes.length };
+    if (okN < 2 || (items.length >= 20 && ratio < 0.5)) return { multi: false, items: items, count: boxes.length };
 
     // 같은 바코드를 중복으로 잡은 후보는 하나만 남긴다
     const uniq = [];
