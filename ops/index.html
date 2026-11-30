@@ -765,12 +765,21 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   function confirmReport(key, title){
     ACK[key] = Date.now(); ackSave();
     render();
-    toast('결재 완료 — ' + title + ' · 지니가 자리로 돌아갑니다');
+    var left = pendingReports().length;
+    toast('결재 완료 — ' + title + (left ? ' · 아직 ' + left + '건 남았습니다' : ' · 지니가 자리로 돌아갑니다'));
   }
   function undoReport(key, title){
     delete ACK[key]; ackSave();
     render();
     toast('결재 되돌림 — ' + title);
+  }
+  /* 완료 보고 전체 확인 */
+  function ackAllReports(){
+    var pend = pendingReports();
+    if (!pend.length){ toast('확인할 완료 보고가 없습니다.'); return; }
+    pend.forEach(function(r){ ACK[r.key] = Date.now(); });
+    ackSave(); render();
+    toast('완료 보고 ' + pend.length + '건 모두 확인 — 지니가 자리로 돌아갑니다');
   }
 
   /* ── 알림 ── */
@@ -963,6 +972,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     setTimeout(function(){ $('#reloadTxt').textContent = '새로고침'; }, 900);
   };
   $('#toCrm').onclick = function(){ location.href = '../crm/'; };
+  $('#apAll').onclick = function(){ ackAllReports(); };
 
   /* ── 시작 ── */
   ackLoad();
