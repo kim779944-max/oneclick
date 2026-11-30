@@ -60,6 +60,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   /* ───── 공통 틀 ───── */
   main{max-width:1220px;margin:0 auto;padding:14px 14px 0}
   .grid{display:grid;gap:14px}
+  .stack{display:grid;gap:14px;min-width:0}
   @media(min-width:940px){ .grid{grid-template-columns:minmax(0,1.6fr) minmax(300px,.9fr);align-items:start} }
   .side{display:grid;gap:14px}
   .card{background:linear-gradient(180deg,#0d1830,#0a1327);border:1px solid var(--line);border-radius:16px}
@@ -110,7 +111,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   .dot.chair .num{background:rgba(255,107,0,.14);border-color:rgba(255,138,51,.85);color:#FFD6B8}
   .dot.chair .nm{opacity:.9;color:#FFD6B8}
 
-  .bub{position:absolute;transform:translate(-50%,-100%);z-index:5;max-width:26cqi;min-width:9cqi;
+  .bub{position:absolute;transform:translate(-50%,-100%);z-index:5;max-width:24cqi;min-width:8cqi;
     background:rgba(8,14,29,.86);border:1px solid rgba(255,107,0,.45);border-radius:10px;
     padding:5px 8px;font-size:clamp(8.5px,1.02cqw,11.5px);line-height:1.35;color:#E9EFFB;
     text-align:left;backdrop-filter:blur(5px);box-shadow:0 8px 22px -12px #000;pointer-events:none}
@@ -118,6 +119,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     background:rgba(8,14,29,.86);border-right:1px solid rgba(255,107,0,.45);
     border-bottom:1px solid rgba(255,107,0,.45);transform:rotate(45deg)}
   .bub .tt{display:block;color:#FFB27A;font-weight:800;margin-bottom:2px}
+  .bub .tx{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .bub .doing{display:inline-flex;gap:3px;margin-left:3px;vertical-align:middle}
   .bub .doing i{width:3px;height:3px;border-radius:50%;background:var(--orange2);animation:blink 1.2s infinite}
   .bub .doing i:nth-child(2){animation-delay:.2s}
@@ -131,8 +133,8 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   .chairline .who small{display:block;font-weight:600;font-size:10.5px;color:var(--ink3);margin-top:2px;letter-spacing:0}
   .chairline .tag{margin-left:auto;font-size:10.5px;color:#FFD6B8;border:1px solid rgba(255,107,0,.45);
     background:rgba(255,107,0,.1);border-radius:999px;padding:4px 9px;white-space:nowrap}
-  .plates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-  @media(min-width:700px){.plates{grid-template-columns:repeat(6,minmax(0,1fr))}}
+  .plates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  @media(min-width:520px){.plates{grid-template-columns:repeat(3,minmax(0,1fr))}}
   .plate{position:relative;text-align:left;border-radius:11px;padding:7px 8px 8px;
     background:#0c1730;border:1px solid var(--line2);transition:border-color .16s,background .16s,transform .12s;overflow:hidden}
   .plate:hover{border-color:rgba(255,107,0,.6);background:#12203c}
@@ -338,7 +340,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
 <main>
   <div class="grid">
     <!-- 왼쪽: 회의실 -->
-    <div class="grid" style="gap:14px">
+    <div class="stack">
       <section class="roomcard">
         <div class="stagewrap" id="stagewrap">
           <button class="zoomout" id="zoomOut">✕ 닫기</button>
@@ -554,7 +556,8 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     c.onclick = function(){ toast('대표님 · 최종 결재는 오른쪽 「결재 대기」에서 하십니다.'); };
     dots.appendChild(c);
 
-    SEATS.forEach(function(seat){
+    var bubCount = 0;
+    SEATS.filter(function(s2){ return s2.id === 'jini'; }).concat(SEATS.filter(function(s2){ return s2.id !== 'jini'; })).forEach(function(seat){
       var st = seatState(seat), pose = seatPose(seat, st);
       var d = document.createElement('button');
       d.type = 'button';
@@ -566,12 +569,12 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
       d.onclick = function(){ openSeat(seat); };
       dots.appendChild(d);
 
-      if (st.task && SCENE !== 'idle'){
+      if (st.task && SCENE !== 'idle' && bubCount < 3){ bubCount++;
         var b = document.createElement('div');
         b.className = 'bub';
         var bx = (seat.id === 'jini' && SCENE === 'report' && seat.rep) ? seat.rep : seat.dot;
         b.style.left = bx[0]+'%'; b.style.top = (bx[1]-8.5)+'%';
-        b.innerHTML = '<span class="tt">'+esc(seat.name)+' <span class="doing"><i></i><i></i><i></i></span></span>' + esc(st.task);
+        b.innerHTML = '<span class="tt">'+esc(seat.name)+' <span class="doing"><i></i><i></i><i></i></span></span><span class="tx">' + esc(st.task) + '</span>';
         bubs.appendChild(b);
       }
     });
