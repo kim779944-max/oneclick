@@ -1,5 +1,5 @@
 /* 쇼카드 프린터 서비스워커 — 설치형 앱으로 바로 열리게 캐시 */
-const CACHE = 'showcard-v1';
+const CACHE = 'showcard-v2';
 const ASSETS = [
   './',
   './index.html',
