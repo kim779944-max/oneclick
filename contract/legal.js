@@ -124,8 +124,10 @@
     var t = $('#ktslTabs', S.root);
     t.innerHTML = FORMS.map(function (f, i) { return '<button type="button" data-ktsl-form="' + i + '" class="' + (i === S.form ? 'on' : '') + '">' + esc(f.name) + '</button>'; }).join('');
     /* 344 — 좁은 화면에서도 지금 열린 서식 탭이 보이게 */
-    var on = t.querySelector('button.on');
-    if (on && on.scrollIntoView) { try { on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {} }
+    setTimeout(function () {
+      var on = t.querySelector('button.on');
+      if (on && t.scrollWidth > t.clientWidth) t.scrollLeft = Math.max(0, on.offsetLeft - 12);
+    }, 30);
   }
 
   /* 344 — 교환은 갑·을 물건을 모달 위에 함께 보여 준다 */

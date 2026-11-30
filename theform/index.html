@@ -571,7 +571,7 @@ body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.
 <script src="../shared/kts-handoff.js?v=20261124b"></script>
 <script src="../shared/kts-seal.js?v=20261124b"></script>
 <script src="../contract/prop.js?v=20261128d"></script>
-<script src="../contract/legal.js?v=20261130i" onerror="window.KTS_LEGAL=null"></script>
+<script src="../contract/legal.js?v=20261130j" onerror="window.KTS_LEGAL=null"></script>
 <script>
 /* ===== 아래 엔진은 oneclick/converter.html 에서 그대로 가져온 복사본입니다(수정 금지·동기화 대상) ===== */
 const XLET = /^[₩$]?[\d,]+(\.\d+)?$/;
@@ -3008,14 +3008,22 @@ function tfUseIsHouse(){
 function tfLegalDuo(){
   if (!/교환/.test(String((CUR && CUR.name) || ''))) return null;
   const g = window.__tfGB || {};
-  const fv = re => { const f = (CUR.fields || []).find(x => x.type !== 'sign' && re.test(String(x.label || ''))); return f ? String(VALS[f.label] == null ? '' : VALS[f.label]).trim() : ''; };
+  /* 갑·을 대상물건 칸의 지금 값(4대 공부를 안 돌려도 적혀 있는 글) */
+  const fv = grp => {
+    const list = (CUR.fields || []).filter(x => x.type !== 'sign');
+    const f = list.find(x => x.grp === grp && /대상물건|물건\s*표시|소재지/.test(String(x.label || '')))
+      || list.find(x => new RegExp('^' + grp + '\\s*(대상물건|물건)').test(String(x.label || '')))
+      || (grp === 'a' ? list.find(x => /대상물건|물건\s*표시/.test(String(x.label || ''))) : null);
+    return f ? String(VALS[f.label] == null ? '' : VALS[f.label]).trim() : '';
+  };
+  const cut = s => String(s || '').split(' · ').slice(0, 2).join(' · ');
   const nf = n => (+n).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
   const fmt = (x, sel) => {
     const v = String(($(sel) || {}).value || '').trim();
     if (!x) return v;
     return [x.addr || v, x.jimok || '', x.land ? nf(x.land) + '㎡' : '', (x.use || [])[0] || '', x.jiga ? (+x.jiga).toLocaleString('ko-KR') + '원/㎡' : ''].filter(Boolean).join(' · ');
   };
-  const a = fmt(g.a, '#tfPropA') || fv(/^갑\s*대상물건/), b = fmt(g.b, '#tfPropB') || fv(/^을\s*대상물건/);
+  const a = fmt(g.a, '#tfPropA') || cut(fv('a')), b = fmt(g.b, '#tfPropB') || cut(fv('b'));
   if (!a && !b) return null;
   return [{ label: '갑 물건', text: a || '—' }, { label: '을 물건', text: b || '—' }];
 }
