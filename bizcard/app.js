@@ -852,9 +852,9 @@
        사진은 40%까지 왼쪽으로 넓게, 그 위에 명함 색 반투명 백판을 얹고 글자를 앉힌다. */
     var CARDH = 607;
     var PW = Math.round(W * 0.40), PX = W - PW;
-    /* 백판(자막 판) — 화면 .bp-in 과 같은 비율: 왼 3.4%, 오른쪽 76%까지 */
+    /* 백판(자막 판) — 화면 .bp-in 과 같은 비율: 왼 3.4%, 오른쪽 72%까지(끝은 사진에 스르륵) */
     var PLX = Math.round(W * 0.034), PLY = 22;
-    var PLW = Math.round(W * 0.760) - PLX, PLH = CARDH - PLY * 2;
+    var PLW = Math.round(W * 0.720) - PLX, PLH = CARDH - PLY * 2;
     var TX = PLX + 26, TW = PLX + PLW - 26 - TX;
     var picSrc = me.photo || DEFAULT_PHOTO;
 
@@ -891,7 +891,8 @@
         var iw = img.width, ih = img.height;
         var sc = Math.max(PW / iw, CARDH / ih);
         var dw = iw * sc, dh = ih * sc;
-        x.drawImage(img, PX + (PW - dw) / 2, -(dh - CARDH) * 0.12, dw, dh);
+        /* 얼굴이 백판에 가리지 않게 사진을 살짝 오른쪽으로 */
+        x.drawImage(img, PX + (PW - dw) * 0.42, -(dh - CARDH) * 0.10, dw, dh);
       }
       var rg = x.createLinearGradient(PX, 0, PX + PW * 0.14, 0);
       rg.addColorStop(0, 'rgba(10,23,37,.40)'); rg.addColorStop(1, 'rgba(10,23,37,0)');
@@ -901,10 +902,10 @@
       x.fillStyle = bg2; x.fillRect(PX, CARDH - 90, PW, 90);
       x.restore();
 
-      /* 자막 백판 — 명함 색(딥네이비) 반투명 판. 사진 위로 16%쯤 자연스럽게 겹친다 */
+      /* 자막 백판 — 명함 색(딥네이비) 반투명 판. 오른쪽 끝은 사진으로 스르륵 사라진다 */
       var pg = x.createLinearGradient(PLX, 0, PLX + PLW, 0);
-      pg.addColorStop(0, 'rgba(8,18,31,.92)'); pg.addColorStop(.58, 'rgba(8,18,31,.82)');
-      pg.addColorStop(1, 'rgba(8,18,31,.56)');
+      pg.addColorStop(0, 'rgba(8,18,31,.93)'); pg.addColorStop(.58, 'rgba(8,18,31,.86)');
+      pg.addColorStop(.86, 'rgba(8,18,31,.70)'); pg.addColorStop(1, 'rgba(8,18,31,0)');
       x.save();
       x.shadowColor = 'rgba(0,0,0,.30)'; x.shadowBlur = 26; x.shadowOffsetY = 8;
       rr(x, PLX, PLY, PLW, PLH, 26); x.fillStyle = pg; x.fill();
