@@ -5,7 +5,7 @@
 <script src="../shared/kts-seal.js?v=20261124b"></script>
 <script src="../shared/profile-sync.js?v=20261128b"></script>
 <script src="prop.js?v=20261128d" onerror="window.KTS_GB=null"></script>
-<script src="legal.js?v=20261130e" onerror="window.KTS_LEGAL=null"></script>
+<script src="legal.js?v=20261130f" onerror="window.KTS_LEGAL=null"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>KTS 표준계약서 — 원본 계약서 그대로, 빈칸만 채워 서명까지</title>
 <meta name="description" content="부동산 매매·교환·임대차·등기위임장·근로·차용·용역·동업 계약서를 원본 양식 그대로 띄우고 빈칸만 채워 인쇄·PDF로 뽑습니다. 마지막 (인) 자리에 손가락 서명. 모든 처리는 이 기기 안에서만.">
@@ -3565,12 +3565,21 @@ async function propEnrichForce(scope, addr){
 }
 
 /* 304 — 교환계약서는 물건이 둘(갑·을)이다 — 그때만 두 칸을 보여 준다 */
+/* 343 — 아직 조회하지 않은 쪽도 칸으로 남겨 둔다(둘 자리가 보이게) */
+function gbSlot(scope){
+  const box = scope === 'a' ? $('#gbCardA') : $('#gbCardB'); if (!box) return;
+  if (String(box.innerHTML || '').trim()) return;
+  const tag = scope === 'a' ? '<b>갑</b>갑 물건 · 4대 공부' : '<b>을</b>을 물건 · 4대 공부';
+  box.hidden = false;
+  box.innerHTML = '<div class="gbc"><div class="gbh">' + tag + '</div><div class="pnu">주소를 넣고 [4대 공부]를 누르면 이 칸에 따로 모입니다.</div></div>';
+}
 function syncExProp(){
   const on = ['exchange', 'exbroker'].indexOf(curForm().id) >= 0;
   const box = $('#exProp'), row = $('#pclRow1'), tip = $('#pclTip'), list = $('#pclList'), tot = $('#pclTot');
   const dual = $('#gbDual'), single = $('#gbCard');
   if (box) box.hidden = !on;
   if (dual) dual.hidden = !on;
+  if (on){ gbSlot('a'); gbSlot('b'); }
   if (single){ if (on) single.hidden = true; else single.hidden = !String(single.innerHTML || '').trim(); }
   if (row) row.style.display = on ? 'none' : '';
   if (tip) tip.style.display = on ? 'none' : '';
