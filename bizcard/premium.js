@@ -1067,18 +1067,18 @@
     if (land) {
       x.fillStyle = C.gold; x.font = f(27, 900);
       var org = clip(b.org, f(27, 900), 300);
-      x.fillText(org, tx, F.y + 42);
+      x.fillText(org, tx, F.y + 40);
       x.fillStyle = '#c9d6e8'; x.font = f(25, 800);
-      x.fillText('· ' + clip(((b.title ? b.title + ' ' : '') + b.name), f(25, 800), 210), tx + measure(org, f(27, 900)) + 12, F.y + 42);
+      x.fillText('· ' + clip(((b.title ? b.title + ' ' : '') + b.name), f(25, 800), 210), tx + measure(org, f(27, 900)) + 12, F.y + 40);
       x.fillStyle = C.org; x.font = f(17, 900);
-      x.fillText('☎', tx, F.y + 78);
+      x.fillText('☎', tx, F.y + 74);
       x.fillStyle = '#fff'; x.font = f(32, 900);
-      x.fillText(b.phone || '', tx + 27, F.y + 80);
+      x.fillText(b.phone || '', tx + 27, F.y + 74);
       x.textAlign = 'right';
       x.fillStyle = '#8fa2bb'; x.font = f(16, 600);
-      x.fillText(clip(m.tagline || '', f(16, 600), 600), F.x + F.w - pad, F.y + 56);
+      x.fillText(clip(m.tagline || '', f(16, 600), 600), F.x + F.w - pad, F.y + 44);
       var extra = [b.fax ? 'FAX ' + b.fax : '', b.email || ''].filter(Boolean).join('  ·  ');
-      if (extra) x.fillText(clip(extra, f(16, 600), 600), F.x + F.w - pad, F.y + 80);
+      if (extra) x.fillText(clip(extra, f(16, 600), 600), F.x + F.w - pad, F.y + 72);
       x.textAlign = 'left';
     } else {
       x.fillStyle = C.gold; x.font = f(26, 900);
@@ -1216,13 +1216,13 @@
     var F = P.foot, b = m.broker;
     h += '<div style="' + abs(0, F.y, P.W, F.h) + 'background:' + C.navy + ';border-top:3px solid ' + C.org + '">';
     if (land) {
-      h += '<div style="position:absolute;left:' + P.pad + 'px;top:18px;display:flex;align-items:baseline;gap:12px">'
+      h += '<div style="position:absolute;left:' + P.pad + 'px;top:14px;display:flex;align-items:baseline;gap:12px">'
         + '<span class="edt" style="font-size:27px;line-height:32px;font-weight:900;color:' + C.gold + '"' + ed('org') + '>' + esc(b.org) + '</span>'
         + '<span style="font-size:25px;line-height:32px;font-weight:800;color:#c9d6e8">· <span class="edt"' + ed('who') + '>' + esc(((b.title ? b.title + ' ' : '') + b.name)) + '</span></span></div>'
-        + '<div style="position:absolute;left:' + P.pad + 'px;top:56px;display:flex;align-items:center;gap:6px">'
+        + '<div style="position:absolute;left:' + P.pad + 'px;top:48px;display:flex;align-items:center;gap:6px">'
         + '<span style="color:' + C.org + ';font-size:18px;font-weight:900">☎</span>'
-        + '<span class="edt" style="font-size:32px;line-height:38px;font-weight:900;color:#fff;letter-spacing:.5px"' + ed('phone') + '>' + esc(b.phone) + '</span></div>';
-      h += '<div style="position:absolute;right:' + P.pad + 'px;top:22px;text-align:right;max-width:' + Math.round(P.W * 0.34) + 'px">'
+        + '<span class="edt" style="font-size:32px;line-height:36px;font-weight:900;color:#fff;letter-spacing:.5px"' + ed('phone') + '>' + esc(b.phone) + '</span></div>';
+      h += '<div style="position:absolute;right:' + P.pad + 'px;top:16px;text-align:right;max-width:' + Math.round(P.W * 0.34) + 'px">'
         + '<div style="font-size:17px;line-height:24px;font-weight:700;color:#8fa2bb;white-space:nowrap;overflow:hidden">' + esc(m.tagline || '') + '</div>'
         + (b.email || b.fax ? '<div style="margin-top:4px;font-size:16px;line-height:22px;font-weight:600;color:#8fa2bb;white-space:nowrap;overflow:hidden">' + esc([b.fax ? 'FAX ' + b.fax : '', b.email || ''].filter(Boolean).join('  ·  ')) + '</div>' : '')
         + '</div>';
