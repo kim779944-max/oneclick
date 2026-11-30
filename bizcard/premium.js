@@ -1235,6 +1235,7 @@
     return h;
   }
 
+  function domCard(m, P, cd, land) {
     var pad = 20, h = '';
     h += '<div style="' + abs(cd.x, cd.y, cd.w, cd.h) + 'background:#fff;border-radius:10px;overflow:hidden">';
     h += '<div style="' + abs(pad, 16, land ? 52 : 54, land ? 40 : 42) + 'border-radius:7px;background:' + C.navy + ';color:#fff;font-size:' + (land ? 26 : 27) + 'px;line-height:' + (land ? 40 : 42) + 'px;font-weight:900;text-align:center">' + cd.num + '</div>';

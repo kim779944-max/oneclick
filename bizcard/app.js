@@ -910,7 +910,11 @@
       x.shadowColor = 'rgba(0,0,0,.30)'; x.shadowBlur = 26; x.shadowOffsetY = 8;
       rr(x, PLX, PLY, PLW, PLH, 26); x.fillStyle = pg; x.fill();
       x.restore();
-      x.strokeStyle = 'rgba(255,255,255,.10)'; x.lineWidth = 2;
+      /* 테두리도 오른쪽 끝에서 사라지게(사진 위에 직선이 남지 않도록) */
+      var stg = x.createLinearGradient(PLX, 0, PLX + PLW, 0);
+      stg.addColorStop(0, 'rgba(255,255,255,.10)'); stg.addColorStop(.78, 'rgba(255,255,255,.05)');
+      stg.addColorStop(1, 'rgba(255,255,255,0)');
+      x.strokeStyle = stg; x.lineWidth = 2;
       rr(x, PLX, PLY, PLW, PLH, 26); x.stroke();
 
       /* 글 — 상호 · 직책 이름 · 전문분야 · 연락 · 강점 */
