@@ -80,7 +80,7 @@
     if (disabled) throw new Error('OCR 사용 불가');
     const w = await getWorker();
     const c = upscale(canvas, opts.scale || 1);
-    try { if (w.setParameters) await w.setParameters({ tessedit_pageseg_mode: opts.psm || '4' }); } catch (e) { /* 무시 */ }
+    try { if (w.setParameters) await w.setParameters({ tessedit_pageseg_mode: opts.psm || '4', tessedit_char_whitelist: '' }); } catch (e) { /* 무시 */ }
     const res = await w.recognize(c);
     const data = res && res.data ? res.data : res;
     return (data && data.text) ? data.text : '';
