@@ -82,6 +82,20 @@
   }
 
   /* ---------------- 모델 만들기 ---------------- */
+  /* 336번 — 전자명함(bizcard)에서 넘어온 사진 주소는 bizcard 폴더 기준이다.
+     물건표(/listing/)에서 그대로 쓰면 404로 깨지므로 이 페이지만 주소를 바로잡는다. */
+  function fixSrc(s) {
+    if (!s || typeof s !== 'string') return s;
+    if (/^(https?:|data:|blob:|\/)/i.test(s)) return s;
+    if (/^img\/(sample_|bldg\.)/i.test(s)) return '../bizcard/' + s;
+    return s;
+  }
+  function fixModelSrc(m) {
+    if (!m) return m;
+    if (Array.isArray(m.photos)) m.photos = m.photos.map(fixSrc);
+    m.map = fixSrc(m.map); m.cad = fixSrc(m.cad);
+    return m;
+  }
   function fromStore(id) {
     var items = LS('kts_bc_items', []) || [];
     var me = (window.KTSProfile && KTSProfile.me()) || LS('kts_bc_me', {}) || {};
@@ -94,7 +108,7 @@
     m.lat = it.lat; m.lon = it.lon;
     m.itemId = it.id;
     m.polygon = it.polygon || null;
-    return m;
+    return fixModelSrc(m);
   }
 
   function numTxt(v) { return (Math.round(+v * 10) / 10).toLocaleString('ko-KR'); }
@@ -204,8 +218,10 @@
      ========================================================================== */
   function photoList(m) { return ((m && m.photos) || []).filter(Boolean); }
 
-  /* 인셋에 넣을 그림 — 그림 2장이면 두 번째 그림, 1장이면 지적도(없으면 위성) */
+  /* 인셋에 넣을 그림 — 세로형에서만: 그림 2장이면 두 번째 그림, 1장이면 지적도(없으면 위성)
+     336번 — 가로형은 오른쪽 기둥에 사진이 위아래로 다 들어가므로 인셋을 얹지 않는다 */
   function insetInfo() {
+    if (orient !== 'port') return null;
     var ph = photoList(M);
     if (ph.length === 2) return { src: ph[1], slot: 'photo:1' };
     if (ph.length === 1) {
@@ -219,7 +235,7 @@
   function renderModel() {
     var ph = photoList(M);
     var c = Object.assign({}, M);
-    if (ph.length === 2) c.photos = [ph[0]];
+    if (ph.length === 2 && orient === 'port') c.photos = [ph[0]];
     if (insetInfo()) { c.cad = ''; c.map = ''; c.lat = null; c.lon = null; }
     return c;
   }
@@ -907,6 +923,7 @@
     if (!M) M = demo();
     /* 휴대폰에서는 세로(9:16)가 먼저 보이게 — 한 번 고르면 그 선택을 기억한다 */
     if (!itemId && !code && !listId && !LS(STATE, null) && !st_qs_orient() && (window.innerWidth || 390) < 620) orient = 'port';
+    M = fixModelSrc(M);
     if (!M.sections) M.sections = { right: 0, tx: 1, appraisal: 0 };
     rebuildExtras();
     ensureGeo(M);

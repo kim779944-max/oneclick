@@ -1161,7 +1161,7 @@
     if (P.photo) {
       var ph = P.photo;
       h += '<div class="pb-slot" data-slot="photo:0" style="' + abs(ph.x, ph.y, ph.w, ph.h) + 'border-radius:16px;overflow:hidden;background:' + C.navy2 + '">';
-      if (m.photos[0]) h += '<img src="' + esc(m.photos[0]) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block">';
+      if (m.photos[0]) h += '<img src="' + esc(m.photos[0]) + '" alt="" onerror="this.style.display=\'none\'" style="width:100%;height:100%;object-fit:cover;display:block">';
       else h += '<div style="display:grid;place-items:center;height:100%;color:#7d90aa;font-size:26px;font-weight:800">현장 사진 준비 중</div>';
       if (m.polygon && m.polygon.photo === 0) h += polySvg(m.polygon.points);
       h += '</div>';
@@ -1199,7 +1199,7 @@
       h += '<div class="pb-slot" data-slot="' + (cell.k === 'photo' ? ('photo:' + cell.idx) : cell.k) + '" style="' + abs(T.x + k * (cellW + T.gap), T.y, cellW, T.h) + 'border-radius:' + (land ? 14 : 8) + 'px;' + 'overflow:hidden;background:' + (cell.k === 'photo' ? C.navy2 : '#eef3f9') + (cell.k === 'photo' ? '' : ';background-image:linear-gradient(#e3eaf4 1px,transparent 1px),linear-gradient(90deg,#e3eaf4 1px,transparent 1px);background-size:34px 34px') + '">';
       if (cell.k === 'photo') {
         var srcP = m.photos[cell.idx] || '';
-        if (srcP) h += '<img src="' + esc(srcP) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block">';
+        if (srcP) h += '<img src="' + esc(srcP) + '" alt="" onerror="this.style.display=\'none\'" style="width:100%;height:100%;object-fit:cover;display:block">';
         if (m.polygon && m.polygon.photo === cell.idx) h += polySvg(m.polygon.points);
       } else {
         var srcL = cell.k === 'cad' ? (m.cad || '') : (m.map || '');
