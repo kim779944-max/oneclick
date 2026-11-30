@@ -83,6 +83,8 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     background:rgba(7,13,29,.72);border:1px solid rgba(38,56,92,.9);border-radius:999px;
     padding:5px 10px;font-size:clamp(9px,1.05cqw,11.5px);font-weight:700;color:#DCE6F7;backdrop-filter:blur(6px)}
   .stagetag b{color:var(--orange2)}
+  .stagetag .sep{opacity:.5}
+  .stagetag .lead{max-width:34cqi;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#C9D6EA}
   .btn-expand{position:absolute;right:10px;top:10px;z-index:5;display:inline-flex;align-items:center;gap:5px;
     background:rgba(7,13,29,.72);border:1px solid rgba(38,56,92,.9);border-radius:999px;
     padding:5px 10px;font-size:clamp(9px,1.05cqw,11.5px);font-weight:700;color:#DCE6F7;backdrop-filter:blur(6px)}
@@ -539,7 +541,9 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   function drawStage(){
     $$('.shot').forEach(function(el){ el.classList.toggle('on', el.getAttribute('data-pose') === SCENE); });
     var tag = {idle:['g','회의실 · 대기'], work:['o','회의실 · 가동 중'], report:['a','회의실 · 지니 보고 중']}[SCENE];
-    $('#stageTag').innerHTML = '<span class="led '+tag[0]+(SCENE==='work'?' live':'')+'"></span><span>'+tag[1]+'</span>';
+    var lead = (DATA && DATA.chief && (DATA.chief.doing||[])[0]) ? DATA.chief.doing[0].t : '';
+    $('#stageTag').innerHTML = '<span class="led '+tag[0]+(SCENE==='work'?' live':'')+'"></span><span>'+tag[1]+'</span>' +
+      (lead ? '<span class="sep">·</span><span class="lead">지니 '+esc(lead)+'</span>' : '');
     var tagTxt = SCENE === 'report' ? '지니가 결재판을 들고 대표님 앞에 섰습니다'
       : SCENE === 'work' ? '팀장 6명 · 실무진이 작업 중입니다' : '모두 자리에서 대기하고 있습니다';
     $('#stageTag').setAttribute('title', tagTxt);
@@ -569,11 +573,11 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
       d.onclick = function(){ openSeat(seat); };
       dots.appendChild(d);
 
-      if (st.task && SCENE !== 'idle' && bubCount < 3){ bubCount++;
+      if (st.task && SCENE !== 'idle' && SCENE !== 'report' && bubCount < 1){ bubCount++;
         var b = document.createElement('div');
         b.className = 'bub';
         var bx = (seat.id === 'jini' && SCENE === 'report' && seat.rep) ? seat.rep : seat.dot;
-        b.style.left = bx[0]+'%'; b.style.top = (bx[1]-8.5)+'%';
+        b.style.left = Math.max(13, Math.min(87, bx[0]))+'%'; b.style.top = (bx[1]-8.5)+'%';
         b.innerHTML = '<span class="tt">'+esc(seat.name)+' <span class="doing"><i></i><i></i><i></i></span></span><span class="tx">' + esc(st.task) + '</span>';
         bubs.appendChild(b);
       }
