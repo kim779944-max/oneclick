@@ -440,19 +440,39 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     if (digits.length === 10) return digits.slice(0,3)+'-'+digits.slice(3,6)+'-'+digits.slice(6);
     return digits;
   }
+  var NAME_STOP = ',사장,대표,소장,고객,손님,부동산,중개,중개사,담당,매니저,실장,팀장,과장,부장,차장,원장,선생,기사,주무관,계장,사모,어머니,아버지,아들,딸,';
+  var PLACES = ',가평,청평,남양주,김해,양평,포천,의정부,세종,천안,서산,당진,홍천,춘천,인제,양양,고양,파주,하남,여주,이천,안성,평택,화성,용인,남양,성남,의왕,군포,안산,시흥,부천,김포,구리,수원,오산,논산,공주,부여,보령,아산,음성,진천,충주,제천,원주,강릉,속초,동해,삼척,경주,포항,김천,구미,안동,창원,진주,사천,통영,거제,순천,여수,목포,나주,광양,전주,군산,익산,정읍,남원,김제,완주,진안,무주,장수,임실,순창,고창,부안,해남,완도,진도,영암,강진,장흥,보성,고흥,곡성,구례,화순,담양,함평,영광,신안,무안,제주,서귀포,양구,화천,철원,연천,동두천,과천,광명,안양,';
+  function isStopName(s){ return !s || NAME_STOP.indexOf(',' + s + ',') >= 0; }
+  function looksPlace(s){
+    if (!s || s.length < 2) return false;
+    if (/(시|군|구|읍|면|동|리)$/.test(s)) return true;
+    return PLACES.indexOf(',' + s + ',') >= 0;
+  }
   function findName(text){
-    var m = text.match(/([가-힣]{2,4})\s*(?:님|사장님|대표님|소장님|고객님|매수인|임차인)/);
-    if (m) return m[1];
-    m = text.match(/(?:성함|이름)\s*[:：]?\s*([가-힣]{2,4})/);
-    if (m) return m[1];
-    m = text.match(/([가-힣])\s*(?:○○|oo|OO)/i);
-    if (m) return m[1];
+    var re = /([가-힣]{2,4})\s*(?:님|사장님|대표님|소장님|고객님|실장님|팀장님)/g, m;
+    while ((m = re.exec(text))){
+      var c = m[1];
+      if (isStopName(c) || looksPlace(c)) continue;
+      return c;
+    }
+    re = /(?:성함|이름)\s*(?:은|는|이|가)?\s*[:：]?\s*([가-힣]{2,4})/g;
+    while ((m = re.exec(text))){
+      var c2 = m[1];
+      if (isStopName(c2) || looksPlace(c2)) continue;
+      return c2;
+    }
     return '';
   }
   function findRegion(text){
     var m = text.match(/([가-힣]{2,6}(?:특별시|광역시|시|군|구))(?:\s*([가-힣0-9]{1,6}(?:읍|면|동|리)))?/);
-    if (!m) return '';
-    return (m[1] + (m[2] ? ' ' + m[2] : '')).trim();
+    if (m) return (m[1] + (m[2] ? ' ' + m[2] : '')).trim();
+    m = text.match(/([가-힣]{2,4})\s*(읍|면|동|리)/);
+    if (m) return (m[1] + m[2]).trim();
+    var toks = text.split(/[^가-힣]+/);
+    for (var i=0;i<toks.length;i++){
+      if (toks[i].length >= 2 && PLACES.indexOf(',' + toks[i] + ',') >= 0) return toks[i];
+    }
+    return '';
   }
   function findType(text){
     for (var i=0;i<TYPES.length;i++) if (text.indexOf(TYPES[i]) >= 0) return TYPES[i];
