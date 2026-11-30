@@ -2,6 +2,12 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<script>/* 화면 이상 감지(진단용): 콘솔 에러를 모아 둔다 */
+window.__ktsErr=[];
+addEventListener("error",function(e){try{var t=e.target;if(t&&t!==window&&(t.src||t.href)){window.__ktsErr.push("resource:"+(t.src||t.href));}else{window.__ktsErr.push((e.message||"")+" @"+(e.filename||"")+":"+(e.lineno||""));}}catch(_){}},true);
+addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("promise:"+((e.reason&&e.reason.message)||e.reason));}catch(_){}});
+</script>
+
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title>임원 회의실 상황판 — KTS</title>
@@ -84,7 +90,7 @@
   .dots{position:absolute;inset:0;z-index:4}
   .dot{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;
     gap:0;padding:0;background:none}
-  .dot .num{width:clamp(17px,2.05cqw,27px);;
+  .dot .num{width:clamp(17px,2.05cqw,27px);
     height:clamp(17px,2.05cqw,27px);border-radius:50%;display:grid;place-items:center;
     font-size:clamp(9px,1.05cqw,12.5px);font-weight:800;color:#EAEFF9;
     background:rgba(9,16,32,.62);border:1.5px solid rgba(255,255,255,.42);
@@ -577,7 +583,6 @@
     var pend = pendingReports();
     SEATS.forEach(function(seat){
       var st = seatState(seat);
-      var isRep = seat.id === (pend[0] && pend[0].who === seat.role ? seat.id : (seat.id==='jini' && pend.length ? 'jini' : '__'));
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'plate' + (seat.id === 'jini' && pend.length ? ' rep' : '');
