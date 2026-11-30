@@ -1,0 +1,1221 @@
+/* ═════════ 쇼카드 프린터 · 앱 로직 ═════════
+   36칸(4×9) A4 쇼카드: 상품 정보·행사 배지·누끼 사진·바코드·행사기간 → 인쇄 */
+(function () {
+  'use strict';
+
+  const CELLN = 36;
+  const MM = 96 / 25.4;
+  const LS_KEY = 'showcard.v1';
+
+  const $ = function (s, r) { return (r || document).querySelector(s); };
+  const $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  /* ── 상태 ─────────────────────────────────────────────────── */
+  function emptyCell() {
+    return { name: '', price: '', barcode: '', event: 'none', custom: '', color: '#E8322B', img: null, useOrig: false, period: '', usePeriod: false };
+  }
+  let state = {
+    cells: Array.from({ length: CELLN }, emptyCell),
+    images: {},          // id -> {o:원본 dataURL, c:누끼 dataURL}
+    sel: [0],
+    settings: { guides: true, offX: 0, offY: 0, priceBlack: false, cutout: true, ocr: true }
+  };
+  let imgSeq = 0;
+  let saveTimer = null;
+  let renderTimer = null;
+  let lastFocusCell = 0;
+
+  /* ── 저장/불러오기 ─────────────────────────────────────────── */
+  function load() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (d && Array.isArray(d.cells)) {
+        state.cells = d.cells.map(function (c) { return Object.assign(emptyCell(), c || {}); });
+        while (state.cells.length < CELLN) state.cells.push(emptyCell());
+        state.cells.length = CELLN;
+      }
+      if (d && d.images) state.images = d.images;
+      if (d && d.settings) state.settings = Object.assign(state.settings, d.settings);
+      Object.keys(state.images).forEach(function (k) {
+        const n = parseInt(k.replace(/\D/g, ''), 10) || 0;
+        if (n > imgSeq) imgSeq = n;
+      });
+    } catch (e) { /* 손상된 저장은 무시 */ }
+  }
+
+  function save(now) {
+    if (saveTimer) clearTimeout(saveTimer);
+    const doIt = function () {
+      saveTimer = null;
+      setSaveState(true);
+      try {
+        localStorage.setItem(LS_KEY, JSON.stringify({ cells: state.cells, images: state.images, settings: state.settings }));
+        setSaveState(false);
+      } catch (e) {
+        // 용량 초과: 사진 제외하고 저장
+        try {
+          localStorage.setItem(LS_KEY, JSON.stringify({ cells: state.cells, images: {}, settings: state.settings }));
+          setSaveState(false);
+          toast('저장 공간이 부족해 사진은 이번 작업에만 남습니다');
+        } catch (e2) {
+          setSaveState(false);
+        }
+      }
+    };
+    if (now) doIt(); else saveTimer = setTimeout(doIt, 450);
+  }
+
+  function setSaveState(busy) {
+    const el = $('#saveState');
+    if (!el) return;
+    el.classList.toggle('busy', !!busy);
+    $('#saveText').textContent = busy ? '저장 중…' : '자동 저장됨';
+  }
+
+  /* ── 유틸 ─────────────────────────────────────────────────── */
+  function toast(msg, ms) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(function () { t.classList.remove('show'); }, ms || 2400);
+  }
+  function digits(s) { return String(s == null ? '' : s).replace(/\D/g, ''); }
+  function fmtPrice(s) {
+    const d = digits(s);
+    if (!d) return '';
+    return d.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  function firstSel() {
+    const arr = state.sel.slice().sort(function (a, b) { return a - b; });
+    return arr.length ? arr[0] : 0;
+  }
+  function selCells() { return state.sel.map(function (i) { return state.cells[i]; }); }
+
+  function isFilled(c) {
+    return !!(c && (c.name || c.price || c.barcode || c.img));
+  }
+
+  /* ── 바코드 ───────────────────────────────────────────────── */
+  function pickFormat(v) {
+    const d = digits(v);
+    if (/^\d{13}$/.test(d)) return 'EAN13';
+    if (/^\d{12}$/.test(d)) return 'UPC';
+    if (/^\d{8}$/.test(d)) return 'EAN8';
+    return 'CODE128';
+  }
+
+  function makeBarcodeSVG(value) {
+    const v = String(value || '').trim();
+    if (!v) return null;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const tries = [pickFormat(v), 'CODE128'];
+    for (let i = 0; i < tries.length; i++) {
+      try {
+        window.JsBarcode(svg, v, {
+          format: tries[i], displayValue: false, margin: 0,
+          width: 2, height: 44, background: '#ffffff', lineColor: '#000000'
+        });
+        const w = parseFloat(svg.getAttribute('width') || '0');
+        const h = parseFloat(svg.getAttribute('height') || '0');
+        if (!w || !h) continue;
+        svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+        svg.setAttribute('preserveAspectRatio', 'none');
+        svg.removeAttribute('width');
+        svg.removeAttribute('height');
+        svg.setAttribute('shape-rendering', 'crispEdges');
+        return svg;
+      } catch (e) { /* 다음 포맷 */ }
+    }
+    return null;
+  }
+
+  /* ── 누끼(배경 제거) ──────────────────────────────────────── */
+  function toCanvas(img, maxSide) {
+    const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+    const s = Math.min(1, (maxSide || 900) / Math.max(W, H));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(W * s));
+    c.height = Math.max(1, Math.round(H * s));
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  }
+
+  function borderColor(data, w, h) {
+    let r = 0, g = 0, b = 0, n = 0;
+    const push = function (x, y) {
+      const i = (y * w + x) * 4;
+      r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
+    };
+    for (let x = 0; x < w; x += 2) { push(x, 0); push(x, h - 1); }
+    for (let y = 0; y < h; y += 2) { push(0, y); push(w - 1, y); }
+    return { r: r / n, g: g / n, b: b / n };
+  }
+
+  function removeBackground(src) {
+    const c = toCanvas(src, 820);
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    const w = c.width, h = c.height;
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const p = imgData.data;
+
+    // 이미 투명한 PNG면 테두리만 정리
+    let transparent = 0;
+    for (let i = 3; i < p.length; i += 4) if (p[i] < 250) transparent++;
+    if (transparent > (p.length / 4) * 0.02) return trim(c, ctx, imgData);
+
+    const mm = Math.min(w, h);
+    const bw = Math.max(2, Math.round(mm * 0.045));
+
+    // 테두리 띠의 색 분포(배경 색 모델) — 나뭇결·무늬도 잡아낸다
+    const bins = new Set();
+    const counts = new Map();
+    let sr = 0, sg = 0, sb = 0, sn = 0;
+    const addPx = function (x, y) {
+      const i = (y * w + x) * 4;
+      const r = p[i], g = p[i + 1], b = p[i + 2];
+      sr += r; sg += g; sb += b; sn++;
+      const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+      counts.set(key, (counts.get(key) || 0) + 1);
+    };
+    for (let x = 0; x < w; x++) { for (let d = 0; d < bw; d++) { addPx(x, d); addPx(x, h - 1 - d); } }
+    for (let y = 0; y < h; y++) { for (let d = 0; d < bw; d++) { addPx(d, y); addPx(w - 1 - d, y); } }
+    counts.forEach(function (v, k) { if (v >= 3) bins.add(k); });
+    const bgR = sr / sn, bgG = sg / sn, bgB = sb / sn;
+
+    const isBg = function (i) {
+      const r = p[i], g = p[i + 1], b = p[i + 2];
+      const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+      if (bins.has(key)) return true;
+      const dr = r - bgR, dg = g - bgG, db = b - bgB;
+      return Math.sqrt(dr * dr + dg * dg + db * db) <= 30;
+    };
+
+    // 테두리에서 안쪽으로 번지는 채우기
+    const seen = new Uint8Array(w * h);
+    const stack = new Int32Array(w * h);
+    let sp = 0;
+    const seed = function (x, y) {
+      const idx = y * w + x;
+      if (seen[idx]) return;
+      if (isBg(idx * 4)) { seen[idx] = 1; stack[sp++] = idx; }
+    };
+    for (let x = 0; x < w; x++) { seed(x, 0); seed(x, h - 1); }
+    for (let y = 0; y < h; y++) { seed(0, y); seed(w - 1, y); }
+    let removed = 0;
+    while (sp) {
+      const idx = stack[--sp];
+      removed++;
+      const x = idx % w, y = (idx / w) | 0;
+      for (let k = 0; k < 4; k++) {
+        const nx = x + (k === 0 ? 1 : k === 1 ? -1 : 0);
+        const ny = y + (k === 2 ? 1 : k === 3 ? -1 : 0);
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const nIdx = ny * w + nx;
+        if (seen[nIdx]) continue;
+        if (isBg(nIdx * 4)) { seen[nIdx] = 1; stack[sp++] = nIdx; }
+      }
+    }
+
+    // 테두리가 아직 남아 있으면 배경 제거 실패로 보고 영역 자르기로 넘어간다
+    let borderTotal = 0, borderLeft = 0;
+    const scanBorder = function (x, y) {
+      borderTotal++;
+      if (!seen[y * w + x]) borderLeft++;
+    };
+    for (let x = 0; x < w; x++) { for (let d = 0; d < 3; d++) { scanBorder(x, d); scanBorder(x, h - 1 - d); } }
+    for (let y = 0; y < h; y++) { for (let d = 0; d < 3; d++) { scanBorder(d, y); scanBorder(w - 1 - d, y); } }
+    const ratio = removed / (w * h);
+    if (ratio > 0.93 || ratio < 0.004 || borderLeft / borderTotal > 0.18) {
+      return regionCut(c, ctx, imgData);
+    }
+
+    // 알파 적용 + 경계 부드럽게
+    for (let idx = 0, i = 0; idx < w * h; idx++, i += 4) {
+      if (seen[idx]) { p[i + 3] = 0; continue; }
+      const x = idx % w, y = (idx / w) | 0;
+      let near = false;
+      for (let k = 0; k < 4; k++) {
+        const nx = x + (k === 0 ? 1 : k === 1 ? -1 : 0);
+        const ny = y + (k === 2 ? 1 : k === 3 ? -1 : 0);
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        if (seen[ny * w + nx]) { near = true; break; }
+      }
+      if (near) {
+        const dr = p[i] - bgR, dg = p[i + 1] - bgG, db = p[i + 2] - bgB;
+        const d = Math.sqrt(dr * dr + dg * dg + db * db) / 80;
+        p[i + 3] = Math.round(255 * clamp(d, 0.15, 1));
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+    return trim(c, ctx, imgData);
+  }
+
+  /* 배경이 복잡할 때: 가장 큰 밝은 사각 영역(라벨/제품)만 남기고 바깥을 투명하게 */
+  function regionCut(c, ctx, imgData) {
+    const w = c.width, h = c.height;
+    const p = imgData.data;
+    const small = 300;
+    const s = Math.min(1, small / Math.max(w, h));
+    const sw = Math.max(8, Math.round(w * s)), sh = Math.max(8, Math.round(h * s));
+    const gray = new Float32Array(sw * sh);
+    for (let y = 0; y < sh; y++) {
+      for (let x = 0; x < sw; x++) {
+        const sx = Math.min(w - 1, Math.round(x / s)), sy = Math.min(h - 1, Math.round(y / s));
+        const i = (sy * w + sx) * 4;
+        gray[y * sw + x] = p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114;
+      }
+    }
+    let sum = 0;
+    for (let i = 0; i < gray.length; i++) sum += gray[i];
+    const mean = sum / gray.length;
+    let vs = 0;
+    for (let i = 0; i < gray.length; i++) { const d = gray[i] - mean; vs += d * d; }
+    const sd = Math.sqrt(vs / gray.length);
+    const th = Math.max(mean + sd * 0.55, mean + 10);
+
+    const mask = new Uint8Array(sw * sh);
+    for (let i = 0; i < gray.length; i++) mask[i] = gray[i] > th ? 1 : 0;
+    const seen = new Uint8Array(sw * sh);
+    const stack = new Int32Array(sw * sh);
+    let best = null;
+    for (let st = 0; st < mask.length; st++) {
+      if (!mask[st] || seen[st]) continue;
+      let sp = 0; stack[sp++] = st; seen[st] = 1;
+      let mnx = sw, mxx = 0, mny = sh, mxy = 0, area = 0;
+      while (sp) {
+        const q = stack[--sp];
+        const qx = q % sw, qy = (q / sw) | 0;
+        area++;
+        if (qx < mnx) mnx = qx; if (qx > mxx) mxx = qx;
+        if (qy < mny) mny = qy; if (qy > mxy) mxy = qy;
+        for (let k = 0; k < 4; k++) {
+          const nx = qx + (k === 0 ? 1 : k === 1 ? -1 : 0);
+          const ny = qy + (k === 2 ? 1 : k === 3 ? -1 : 0);
+          if (nx < 0 || ny < 0 || nx >= sw || ny >= sh) continue;
+          const nq = ny * sw + nx;
+          if (mask[nq] && !seen[nq]) { seen[nq] = 1; stack[sp++] = nq; }
+        }
+      }
+      const bw = mxx - mnx + 1, bh = mxy - mny + 1;
+      const areaR = area / (sw * sh), fill = area / (bw * bh);
+      if (areaR < 0.06 || areaR > 0.92 || fill < 0.45) continue;
+      if (!best || areaR > best.areaR) best = { x: mnx, y: mny, w: bw, h: bh, areaR: areaR };
+    }
+    if (!best) return null;
+    const padX = Math.round(best.w * 0.02 * (w / sw));
+    const padY = Math.round(best.h * 0.02 * (h / sh));
+    const x0 = Math.max(0, Math.round(best.x * w / sw) - padX);
+    const y0 = Math.max(0, Math.round(best.y * h / sh) - padY);
+    const x1 = Math.min(w, Math.round((best.x + best.w) * w / sw) + padX);
+    const y1 = Math.min(h, Math.round((best.y + best.h) * h / sh) + padY);
+    const feather = 2;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const dx = Math.min(x - x0, x1 - 1 - x);
+        const dy = Math.min(y - y0, y1 - 1 - y);
+        const d = Math.min(dx, dy);
+        if (d < -feather) { p[i + 3] = 0; }
+        else if (d < feather) { p[i + 3] = Math.round(255 * clamp((d + feather) / (feather * 2), 0, 1)); }
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+    const out = document.createElement('canvas');
+    out.width = Math.max(1, x1 - x0); out.height = Math.max(1, y1 - y0);
+    out.getContext('2d').drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+    return out;
+  }
+
+  function trim(c, ctx, imgData) {
+    const w = c.width, h = c.height, p = ctx.getImageData(0, 0, w, h).data;
+    let minX = w, minY = h, maxX = -1, maxY = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (p[(y * w + x) * 4 + 3] > 12) {
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < 0) return c;
+    const pad = Math.round(Math.max(2, Math.min(maxX - minX, maxY - minY) * 0.03));
+    const x0 = Math.max(0, minX - pad), y0 = Math.max(0, minY - pad);
+    const x1 = Math.min(w, maxX + pad + 1), y1 = Math.min(h, maxY + pad + 1);
+    const out = document.createElement('canvas');
+    out.width = x1 - x0; out.height = y1 - y0;
+    out.getContext('2d').drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+    return out;
+  }
+
+  /* ── 사진 투입 ────────────────────────────────────────────── */
+  function loadImageFromBlob(blob) {
+    return new Promise(function (resolve, reject) {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('사진을 열 수 없습니다')); };
+      img.src = url;
+    });
+  }
+
+  async function putPhoto(blob) {
+    if (!state.sel.length) { toast('먼저 칸을 고르세요'); return; }
+    let img;
+    try { img = await loadImageFromBlob(blob); } catch (e) { toast('사진을 열 수 없습니다'); return; }
+    const orig = toCanvas(img, 760);
+    const id = 'i' + (++imgSeq);
+    let cut = null;
+    if (state.settings.cutout) {
+      try { cut = removeBackground(img); } catch (e) { cut = null; }
+    }
+    state.images[id] = { o: orig.toDataURL('image/jpeg', 0.86), c: cut ? cut.toDataURL('image/png') : null };
+    state.sel.forEach(function (i) { state.cells[i].img = id; state.cells[i].useOrig = false; });
+    scheduleRender(); syncPanel(); save();
+    toast(cut ? '사진 넣고 배경을 지웠습니다' : '사진을 넣었습니다');
+  }
+
+  async function recutSelected() {
+    const c = state.cells[firstSel()];
+    if (!c || !c.img || !state.images[c.img]) { toast('먼저 사진을 넣으세요'); return; }
+    const entry = state.images[c.img];
+    const img = await loadImageFromBlob(await (await fetch(entry.o)).blob());
+    const cut = removeBackground(img);
+    if (!cut) { toast('배경을 찾지 못했습니다 — 원본을 그대로 씁니다'); return; }
+    entry.c = cut.toDataURL('image/png');
+    state.sel.forEach(function (i) { state.cells[i].useOrig = false; });
+    scheduleRender(); syncPanel(); save();
+    toast('누끼를 다시 땄습니다');
+  }
+
+  /* ── 렌더 ─────────────────────────────────────────────────── */
+  function scheduleRender() {
+    if (renderTimer) clearTimeout(renderTimer);
+    renderTimer = setTimeout(function () { renderTimer = null; renderSheet(); }, 70);
+  }
+
+  function renderSheet() {
+    const grid = $('#grid');
+    if (!grid) return;
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < CELLN; i++) {
+      frag.appendChild(renderCell(state.cells[i], i));
+    }
+    grid.textContent = '';
+    grid.appendChild(frag);
+    fitAllPrices();
+    renderCellPick();
+  }
+
+  function renderCell(c, i) {
+    const el = document.createElement('div');
+    const noPic = !(c.img && state.images[c.img]);
+    const noBadge = c.event === 'none';
+    el.className = 'cell' + (isFilled(c) ? '' : ' empty') + (state.settings.priceBlack ? ' price-black' : '')
+      + (noPic ? ' nopic' : '') + (noPic && noBadge ? ' nobadge' : '');
+    el.dataset.i = i;
+    if (state.sel.indexOf(i) >= 0) el.classList.add('sel');
+    if (!isFilled(c)) return el;
+
+    // 행사 배지
+    if (c.event !== 'none') {
+      const label = c.event === 'custom' ? (c.custom || '행사') : c.event;
+      if (label) {
+        const b = document.createElement('div');
+        b.className = 'badge';
+        b.textContent = label;
+        b.style.background = c.color || '#E8322B';
+        if (isLight(c.color)) b.dataset.ink = 'dark';
+        el.appendChild(b);
+      }
+    }
+
+    // 사진
+    if (c.img && state.images[c.img]) {
+      const entry = state.images[c.img];
+      const src = (!c.useOrig && entry.c) ? entry.c : entry.o;
+      if (src) {
+        const pic = document.createElement('div');
+        pic.className = 'pic';
+        const im = document.createElement('img');
+        im.src = src;
+        im.alt = '';
+        pic.appendChild(im);
+        el.appendChild(pic);
+      }
+    }
+
+    // 이름 + 기간 + 가격
+    if (c.name) {
+      const n = document.createElement('div');
+      n.className = 'name';
+      n.textContent = c.name;
+      el.appendChild(n);
+    }
+    if (c.usePeriod && c.period) {
+      const pd = document.createElement('div');
+      pd.className = 'period';
+      pd.textContent = c.period;
+      el.appendChild(pd);
+    }
+    if (c.price) {
+      const pr = document.createElement('div');
+      pr.className = 'price';
+      pr.appendChild(document.createTextNode(fmtPrice(c.price)));
+      const w = document.createElement('span');
+      w.className = 'won';
+      w.textContent = '원';
+      pr.appendChild(w);
+      el.appendChild(pr);
+    }
+
+    // 바코드
+    if (c.barcode) {
+      const code = document.createElement('div');
+      code.className = 'code';
+      const svg = makeBarcodeSVG(c.barcode);
+      if (svg) code.appendChild(svg);
+      const num = document.createElement('div');
+      num.className = 'num';
+      num.textContent = c.barcode;
+      code.appendChild(num);
+      el.appendChild(code);
+    }
+    return el;
+  }
+
+  function isLight(hex) {
+    const h = String(hex || '').replace('#', '');
+    if (h.length !== 6) return false;
+    const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 165;
+  }
+
+  /* 가격/배지 글자가 칸을 넘치면 자동으로 줄임 */
+  function fitAllPrices() {
+    const MMPX = 96 / 25.4;
+    $$('.cell .price').forEach(function (el) {
+      const cell = el.closest('.cell');
+      const cs = getComputedStyle(cell);
+      const padL = parseFloat(cs.paddingLeft), padR = parseFloat(cs.paddingRight);
+      const gap = parseFloat(cs.columnGap || '0');
+      const avail = cell.clientWidth - padL - padR - 15.6 * MMPX - gap;
+      let size = 6.2;
+      el.style.fontSize = size + 'mm';
+      let guard = 0;
+      while (el.scrollWidth > avail - 7 && size > 3.9 && guard++ < 30) {
+        size -= 0.15;
+        el.style.fontSize = size.toFixed(2) + 'mm';
+        const won = el.querySelector('.won');
+        if (won) won.style.fontSize = Math.max(2.2, size * 0.47).toFixed(2) + 'mm';
+      }
+    });
+    $$('.cell .badge').forEach(function (el) {
+      let size = 4.9;
+      el.style.fontSize = size + 'mm';
+      let guard = 0;
+      while (el.scrollWidth > el.parentElement.clientWidth * 0.42 && size > 3.2 && guard++ < 24) {
+        size -= 0.2;
+        el.style.fontSize = size.toFixed(2) + 'mm';
+      }
+    });
+  }
+
+  function renderCellPick() {
+    const wrap = $('#cellPick');
+    if (!wrap) return;
+    wrap.textContent = '';
+    for (let i = 0; i < CELLN; i++) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = String(i + 1);
+      if (isFilled(state.cells[i])) b.classList.add('filled');
+      if (state.sel.indexOf(i) >= 0) b.setAttribute('aria-pressed', 'true');
+      b.dataset.i = i;
+      wrap.appendChild(b);
+    }
+    const n = state.sel.length;
+    const label = n === 0 ? '없음' : n === 1 ? (firstSel() + 1) + '번' : n + '칸';
+    $('#selCount').textContent = label;
+  }
+
+  /* ── 패널 ↔ 상태 ──────────────────────────────────────────── */
+  function syncPanel() {
+    const c = state.cells[firstSel()] || emptyCell();
+    $('#fName').value = c.name || '';
+    $('#fPrice').value = c.price ? fmtPrice(c.price) : '';
+    $('#fBarcode').value = c.barcode || '';
+    $('#fEventCustom').value = c.custom || '';
+    $('#fPeriod').value = c.period || '';
+    $('#fPeriodOn').checked = !!c.usePeriod;
+    $('#periodWrap').classList.toggle('hidden', !c.usePeriod);
+    $('#fColor').value = c.color || '#E8322B';
+
+    $$('#segEvent button').forEach(function (b) {
+      b.setAttribute('aria-pressed', String((c.event || 'none') === b.dataset.v));
+    });
+    const isCustom = c.event === 'custom';
+    $('#customEventWrap').classList.toggle('hidden', !isCustom);
+    $$('#swatches .sw').forEach(function (s) {
+      s.setAttribute('aria-pressed', String((s.dataset.c || '').toUpperCase() === String(c.color || '').toUpperCase()));
+    });
+
+    // 사진 썸네일
+    const th = $('#photoThumbs');
+    th.textContent = '';
+    const seen = {};
+    state.sel.forEach(function (i) {
+      const cc = state.cells[i];
+      if (!cc.img || !state.images[cc.img] || seen[cc.img]) return;
+      seen[cc.img] = 1;
+      const entry = state.images[cc.img];
+      const d = document.createElement('div');
+      d.className = 'thumb';
+      const im = document.createElement('img');
+      im.src = (!cc.useOrig && entry.c) ? entry.c : entry.o;
+      d.appendChild(im);
+      const x = document.createElement('button');
+      x.className = 'x';
+      x.type = 'button';
+      x.textContent = '×';
+      x.title = '사진 지우기';
+      x.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        state.sel.forEach(function (k) { state.cells[k].img = null; state.cells[k].useOrig = false; });
+        scheduleRender(); syncPanel(); save();
+      });
+      d.appendChild(x);
+      th.appendChild(d);
+    });
+    $('#cutTools').classList.toggle('hidden', !state.sel.some(function (i) { return state.cells[i].img; }));
+  }
+
+  function updateSelected(mutator) {
+    if (!state.sel.length) { toast('먼저 칸을 고르세요'); return; }
+    state.sel.forEach(function (i) { mutator(state.cells[i], i); });
+    scheduleRender(); save();
+  }
+
+  /* ── 선택 ─────────────────────────────────────────────────── */
+  function setSelection(list) {
+    state.sel = list.slice().sort(function (a, b) { return a - b; });
+    renderCellPick();
+    syncPanel();
+    if (state.sel.length) lastFocusCell = firstSel();
+  }
+
+  function toggleSel(i, additive) {
+    if (additive) {
+      const k = state.sel.indexOf(i);
+      if (k >= 0) state.sel.splice(k, 1); else state.sel.push(i);
+    } else {
+      state.sel = [i];
+    }
+    if (!state.sel.length) state.sel = [i];
+    renderCellPick(); syncPanel();
+  }
+
+  /* ── 미리보기 배율 ────────────────────────────────────────── */
+  let zoomMode = 'fit';
+  let zoomMul = 1;
+
+  function applyZoom() {
+    const wrap = $('#paperWrap');
+    const scaleEl = $('#paperScale');
+    const box = $('#paperBox');
+    if (!wrap || !scaleEl) return;
+    const stageEl = $('#stage');
+    const toolsEl = $('.stage-tools');
+    const availW = (stageEl.clientWidth || wrap.clientWidth) - 44;
+    const availH = (stageEl.clientHeight || wrap.clientHeight) - ((toolsEl ? toolsEl.offsetHeight : 0)) - 44;
+    const pageW = 210 * MM, pageH = 297 * MM;
+    const fit = Math.min(availW / pageW, availH / pageH, 1.6);
+    const s = zoomMode === 'fit' ? clamp(fit, 0.12, 1.6) : clamp(fit * zoomMul, 0.12, 3);
+    scaleEl.style.transform = 'scale(' + s + ')';
+    if (box) {
+      box.style.width = (pageW * s) + 'px';
+      box.style.height = (pageH * s) + 'px';
+    }
+    const zv = $('#zoomVal');
+    if (zv) zv.textContent = zoomMode === 'fit' ? '맞춤' : Math.round(s * 100 / (96 / 25.4) * 25.4 / 25.4 * 100) / 100 + '%';
+    if (zv && zoomMode !== 'fit') zv.textContent = Math.round(zoomMul * 100) + '%';
+  }
+
+  /* ── 라벨 사진 인식 ──────────────────────────────────────── */
+  let importRows = [];       // [{file, thumb, barcode, name, price, event, period, ok, cell}]
+  let sheetData = null;      // {values:[...]}
+
+  /* A4 4×9 용지 사진인지 (세로로 긴 흰 종이가 화면을 크게 차지) */
+  function looksLikeSheet(img) {
+    const w = img.naturalWidth, h = img.naturalHeight;
+    const ar = w / h;
+    if (ar < 0.58 || ar > 0.86) return false;
+    const base = window.ShowCardBarcode.drawScaled(img, 1200);
+    const paper = window.ShowCardBarcode.findPaper ? window.ShowCardBarcode.findPaper(base) : null;
+    if (!paper) return false;
+    const area = (paper.w * paper.h) / (base.width * base.height);
+    const par = paper.w / paper.h;
+    return area > 0.35 && par > 0.56 && par < 0.86;
+  }
+
+  function fullImageDataURL(img, maxSide) {
+    const c = toCanvas(img, maxSide || 300);
+    return c.toDataURL('image/jpeg', 0.7);
+  }
+
+  async function importLabelFiles(files) {
+    if (!files || !files.length) return;
+    importRows = [];
+    sheetData = null;
+    $('#sheetResult').classList.add('hidden');
+    $('#recList').textContent = '';
+    $('#modalImport').classList.remove('hidden');
+    $('#importProgress').firstElementChild.style.width = '0%';
+    $('#importStatus').textContent = '사진을 준비하는 중…';
+    $('#btnApplyImport').disabled = true;
+
+    const useOCR = $('#fOcr').checked;
+    const list = Array.prototype.slice.call(files);
+    let ocrNote = false;
+
+    for (let i = 0; i < list.length; i++) {
+      const f = list[i];
+      $('#importStatus').textContent = (i + 1) + '/' + list.length + ' · 바코드 읽는 중…';
+      $('#importProgress').firstElementChild.style.width = Math.round((i / list.length) * 100) + '%';
+      let img;
+      try { img = await loadImageFromBlob(f); } catch (e) { continue; }
+
+      const row = {
+        thumb: fullImageDataURL(img, 300), barcode: '', name: '', price: '', event: '', period: '',
+        ok: false, sheet: false
+      };
+
+      // 1) 바코드
+      let res = null;
+      try {
+        res = await window.ShowCardBarcode.readBarcode(img, {
+          onStep: function (name, n, total) {
+            $('#importStatus').textContent = (i + 1) + '/' + list.length + ' · 바코드 ' + Math.min(n, total) + '/' + total;
+          }
+        });
+      } catch (e) { res = null; }
+
+      if (res && res.value) {
+        row.barcode = res.value;
+        row.ok = true;
+      } else if (looksLikeSheet(img)) {
+        // 2) 36칸 용지 사진: 칸별로 나눠 읽기
+        $('#importStatus').textContent = (i + 1) + '/' + list.length + ' · 36칸 용지로 나눠 읽는 중…';
+        let cells = null;
+        try {
+          cells = await window.ShowCardBarcode.readSheetCells(img, function (idx, val) {
+            $('#importStatus').textContent = (i + 1) + '/' + list.length + ' · 칸 ' + (idx + 1) + '/36';
+          });
+        } catch (e) { cells = null; }
+        const hits = cells ? cells.filter(Boolean).length : 0;
+        sheetData = { values: cells || new Array(36).fill(null), thumb: row.thumb };
+        renderSheetResult(sheetData.values);
+        $('#sheetSummary').textContent = hits
+          ? '36칸 중 ' + hits + '칸의 바코드를 읽었습니다. 못 읽은 칸은 빨간색입니다.'
+          : '이 사진은 36칸 용지로 보이지만 바코드가 작아 읽지 못했습니다. 칸마다 더 가까이 찍어 올리거나, 칸을 눌러 직접 입력해 주세요.';
+        continue;
+      }
+
+      // 3) OCR — 상품명·가격 (바코드 위치 크롭 → 안 되면 라벨 영역 크롭)
+      if (useOCR) {
+        $('#importStatus').textContent = (i + 1) + '/' + list.length + ' · 상품명·가격 읽는 중…';
+        try {
+          const score = function (p) {
+            if (!p) return -1;
+            let sc = 0;
+            if (p.price) sc += 3;
+            if (p.name) sc += Math.min(5, (p.name.match(/[가-힣]/g) || []).length / 3);
+            if (p.event) sc += 1;
+            if (p.period) sc += 1;
+            return sc;
+          };
+          let best = null;
+          if (res && res.label) best = window.ShowCardOCR.parse(await window.ShowCardOCR.read(res.label), { barcode: row.barcode });
+          if (!best || !best.price || !best.name) {
+            const alt = window.ShowCardOCR.parse(await window.ShowCardOCR.read(window.ShowCardBarcode.labelCrop(img, 1600)), { barcode: row.barcode });
+            if (score(alt) > score(best)) best = alt;
+          }
+          if (best) {
+            row.name = best.name || '';
+            row.price = best.price || '';
+            row.event = best.event || '';
+            row.period = best.period || '';
+            if (row.name || row.price) row.ok = true;
+          }
+        } catch (e) {
+          ocrNote = true;
+        }
+      }
+
+      importRows.push(row);
+      renderRecList();
+    }
+
+    $('#importProgress').firstElementChild.style.width = '100%';
+    const sheetHits = sheetData ? (sheetData.values || []).filter(Boolean).length : 0;
+    $('#importStatus').textContent = sheetData
+      ? (sheetHits
+          ? '36칸 용지 사진에서 ' + sheetHits + '칸을 읽었습니다. 빨간 칸은 직접 고쳐 주세요.'
+          : '36칸 용지 사진으로 보이지만 바코드를 읽지 못했습니다. 칸마다 더 가까이 찍어 올려 주세요.')
+      : (importRows.length ? importRows.length + '장을 읽었습니다. 빨간 칸은 손으로 고쳐 주세요.' : '읽을 수 있는 사진이 없습니다.');
+    if (ocrNote) $('#importStatus').textContent += ' (OCR을 불러오지 못해 바코드만 채웠습니다)';
+    $('#btnApplyImport').disabled = !(importRows.length || sheetHits > 0);
+    $('#importHint').textContent = ocrNote
+      ? 'OCR을 쓸 수 없어 상품명·가격은 직접 입력합니다.'
+      : '빨간 칸은 못 읽은 값입니다. 그 자리에서 고쳐 주세요.';
+  }
+
+  function renderRecList() {
+    const wrap = $('#recList');
+    wrap.textContent = '';
+    importRows.forEach(function (r, idx) {
+      const item = document.createElement('div');
+      item.className = 'rec-item' + (r.ok ? '' : ' bad');
+      item.dataset.idx = idx;
+
+      const im = document.createElement('img');
+      im.src = r.thumb;
+      im.alt = '';
+      item.appendChild(im);
+
+      const f = document.createElement('div');
+      f.className = 'f';
+
+      const flag = document.createElement('div');
+      flag.className = 'rec-flag' + (r.ok ? ' ok' : '');
+      flag.style.gridColumn = '1 / -1';
+      flag.textContent = r.ok ? '읽음 — 확인해 주세요' : '못 읽음 — 직접 입력하세요';
+      f.appendChild(flag);
+
+      f.appendChild(field('바코드', 'barcode', r.barcode, '번호', 'mono'));
+      f.appendChild(field('금액', 'price', r.price, '원', 'mono'));
+      f.appendChild(field('상품명', 'name', r.name, '상품명', 'wide'));
+      f.appendChild(field('행사', 'event', r.event, '1+1', 'tight'));
+      f.appendChild(field('기간', 'period', r.period, '10.1~10.31', 'tight'));
+
+      item.appendChild(f);
+      wrap.appendChild(item);
+    });
+  }
+
+  function field(label, key, value, ph, cls) {
+    const d = document.createElement('div');
+    d.className = 'field' + (cls === 'wide' ? ' wide' : '');
+    const l = document.createElement('label');
+    l.textContent = label;
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.value = value || '';
+    inp.placeholder = ph || '';
+    inp.dataset.k = key;
+    if (cls === 'mono') inp.classList.add('mono');
+    inp.addEventListener('input', function () {
+      const idx = parseInt(inp.closest('.rec-item').dataset.idx, 10);
+      importRows[idx][key] = inp.value;
+      importRows[idx].ok = !!(importRows[idx].barcode || importRows[idx].name || importRows[idx].price);
+      const it = inp.closest('.rec-item');
+      it.classList.toggle('bad', !importRows[idx].ok);
+      it.querySelector('.rec-flag').textContent = importRows[idx].ok ? '읽음 — 확인해 주세요' : '못 읽음 — 직접 입력하세요';
+      it.querySelector('.rec-flag').classList.toggle('ok', importRows[idx].ok);
+    });
+    d.appendChild(l);
+    d.appendChild(inp);
+    return d;
+  }
+
+  function renderSheetResult(values) {
+    $('#sheetResult').classList.remove('hidden');
+    const hit = values.filter(Boolean).length;
+    $('#sheetSummary').textContent = '36칸 중 ' + hit + '칸의 바코드를 읽었습니다. 못 읽은 칸은 빨간색이니 그 자리에서 고쳐 주세요.';
+    const wrap = $('#sheetCells');
+    wrap.textContent = '';
+    for (let i = 0; i < 36; i++) {
+      const d = document.createElement('div');
+      d.className = values[i] ? 'ok' : 'bad';
+      const b = document.createElement('b');
+      b.textContent = (i + 1) + '번';
+      d.appendChild(b);
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.inputMode = 'numeric';
+      inp.className = 'mono';
+      inp.value = values[i] || '';
+      inp.placeholder = '못 읽음';
+      inp.style.cssText = 'width:100%;padding:4px 5px;font-size:11px;border-radius:6px;background:#0c1626;border:1px solid #32465f;color:#eaf1fb;margin-top:2px';
+      inp.addEventListener('input', function () {
+        const v = digits(inp.value);
+        inp.value = v;
+        if (sheetData && sheetData.values) sheetData.values[i] = v || null;
+        d.className = v ? 'ok' : 'bad';
+        const any = sheetData.values.some(Boolean);
+        $('#btnApplyImport').disabled = !any;
+      });
+      d.appendChild(inp);
+      wrap.appendChild(d);
+    }
+  }
+
+  function applyImport() {
+    let target = firstSel();
+    // 빈 칸부터 차례로
+    const empties = [];
+    for (let i = 0; i < CELLN; i++) if (!isFilled(state.cells[i])) empties.push(i);
+    let ei = 0;
+
+    if (sheetData && sheetData.values) {
+      let count = 0;
+      for (let i = 0; i < 36; i++) {
+        const v = sheetData.values[i];
+        if (!v) continue;
+        state.cells[i].barcode = String(v);
+        count++;
+      }
+      setSelection([0]);
+      scheduleRender(); syncPanel(); save();
+      closeModal('modalImport');
+      toast(count + '칸에 바코드를 넣었습니다');
+      return;
+    }
+
+    importRows.forEach(function (r) {
+      if (!(r.barcode || r.name || r.price)) return;
+      const idx = empties.length ? empties[ei++] : (target + ei++) % CELLN;
+      if (idx === undefined) return;
+      const c = state.cells[idx];
+      if (r.barcode) c.barcode = digits(r.barcode);
+      if (r.name) c.name = r.name;
+      if (r.price) c.price = digits(r.price);
+      if (r.event) { c.event = r.event; }
+      if (r.period) { c.period = r.period; c.usePeriod = true; }
+    });
+    const n = importRows.filter(function (r) { return r.barcode || r.name || r.price; }).length;
+    scheduleRender(); syncPanel(); save();
+    closeModal('modalImport');
+    toast(n + '칸을 채웠습니다');
+  }
+
+  /* ── 모달 ─────────────────────────────────────────────────── */
+  function openModal(id) { $('#' + id).classList.remove('hidden'); }
+  function closeModal(id) { $('#' + id).classList.add('hidden'); }
+
+  /* ── 이벤트 연결 ──────────────────────────────────────────── */
+  function bind() {
+    // 칸 선택
+    $('#cellPick').addEventListener('click', function (e) {
+      const b = e.target.closest('button[data-i]');
+      if (!b) return;
+      toggleSel(parseInt(b.dataset.i, 10), e.ctrlKey || e.metaKey || e.shiftKey);
+      save();
+    });
+    $('#btnSelAll').addEventListener('click', function () { setSelection(Array.from({ length: 36 }, function (_, i) { return i; })); save(); });
+    $('#btnSelEmpty').addEventListener('click', function () {
+      setSelection(Array.from({ length: 36 }, function (_, i) { return i; }).filter(function (i) { return !isFilled(state.cells[i]); }));
+      save();
+    });
+    $('#btnSelNone').addEventListener('click', function () { setSelection([firstSel()]); save(); });
+
+    // 미리보기 칸 클릭
+    $('#grid').addEventListener('click', function (e) {
+      const el = e.target.closest('.cell');
+      if (!el) return;
+      toggleSel(parseInt(el.dataset.i, 10), e.ctrlKey || e.metaKey || e.shiftKey);
+      $$('.cell').forEach(function (c) { c.classList.remove('sel'); });
+      state.sel.forEach(function (i) { const n = $('.cell[data-i="' + i + '"]'); if (n) n.classList.add('sel'); });
+      save();
+    });
+
+    // 텍스트 필드
+    $('#fName').addEventListener('input', function (e) {
+      const v = e.target.value;
+      updateSelected(function (c) { c.name = v; });
+    });
+    $('#fPrice').addEventListener('input', function (e) {
+      const v = digits(e.target.value);
+      e.target.value = fmtPrice(v);
+      updateSelected(function (c) { c.price = v; });
+    });
+    $('#fBarcode').addEventListener('input', function (e) {
+      const v = digits(e.target.value);
+      e.target.value = v;
+      updateSelected(function (c) { c.barcode = v; });
+    });
+    $('#fEventCustom').addEventListener('input', function (e) {
+      const v = e.target.value;
+      updateSelected(function (c) { c.custom = v; if (c.event === 'custom') c.eventLabel = v; });
+    });
+    $('#fPeriod').addEventListener('input', function (e) {
+      const v = e.target.value;
+      updateSelected(function (c) { c.period = v; });
+    });
+    $('#fPeriodOn').addEventListener('change', function (e) {
+      const on = e.target.checked;
+      $('#periodWrap').classList.toggle('hidden', !on);
+      updateSelected(function (c) { c.usePeriod = on; });
+    });
+
+    // 행사 세그먼트
+    $('#segEvent').addEventListener('click', function (e) {
+      const b = e.target.closest('button[data-v]');
+      if (!b) return;
+      const v = b.dataset.v;
+      $$('#segEvent button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      $('#customEventWrap').classList.toggle('hidden', v !== 'custom');
+      updateSelected(function (c) { c.event = v; });
+    });
+
+    // 배지 색
+    $('#swatches').addEventListener('click', function (e) {
+      const s = e.target.closest('.sw');
+      if (!s) return;
+      const col = s.dataset.c;
+      $$('#swatches .sw').forEach(function (x) { x.setAttribute('aria-pressed', String(x === s)); });
+      $('#fColor').value = col;
+      updateSelected(function (c) { c.color = col; });
+    });
+    $('#fColor').addEventListener('input', function (e) {
+      const col = e.target.value;
+      $$('#swatches .sw').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+      updateSelected(function (c) { c.color = col; });
+    });
+
+    // 사진
+    const drop = $('#dropPhoto');
+    drop.addEventListener('click', function () { $('#filePhoto').click(); });
+    drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', function () { drop.classList.remove('over'); });
+    drop.addEventListener('drop', function (e) {
+      e.preventDefault(); drop.classList.remove('over');
+      const f = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) putPhoto(f);
+    });
+    $('#filePhoto').addEventListener('change', function (e) {
+      const f = e.target.files && e.target.files[0];
+      if (f) putPhoto(f);
+      e.target.value = '';
+    });
+    $('#btnCamera').addEventListener('click', function () { $('#filePhotoCam').click(); });
+    $('#filePhotoCam').addEventListener('change', function (e) {
+      const f = e.target.files && e.target.files[0];
+      if (f) putPhoto(f);
+      e.target.value = '';
+    });
+    $('#btnPaste').addEventListener('click', async function () {
+      try {
+        const items = await navigator.clipboard.read();
+        for (const it of items) {
+          const type = it.types.find(function (t) { return t.indexOf('image') === 0; });
+          if (type) { putPhoto(await it.getType(type)); return; }
+        }
+        toast('클립보드에 사진이 없습니다 — Ctrl+V로 붙여넣어 보세요');
+      } catch (e) {
+        toast('브라우저가 붙여넣기를 막았습니다 — Ctrl+V를 눌러 주세요');
+      }
+    });
+    document.addEventListener('paste', function (e) {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (const it of items) {
+        if (it.type && it.type.indexOf('image') === 0) {
+          const f = it.getAsFile();
+          if (f) { putPhoto(f); e.preventDefault(); return; }
+        }
+      }
+    });
+    $('#fCutout').addEventListener('change', function (e) {
+      state.settings.cutout = e.target.checked; save();
+    });
+    $('#btnRecut').addEventListener('click', recutSelected);
+    $('#btnOriginal').addEventListener('click', function () {
+      updateSelected(function (c) { if (c.img) c.useOrig = true; });
+      syncPanel();
+      toast('원본 사진을 그대로 씁니다');
+    });
+
+    // 바코드 사진 읽기 (한 칸)
+    $('#btnScanBarcode').addEventListener('click', function () {
+      const inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = 'image/*';
+      inp.addEventListener('change', async function () {
+        const f = inp.files && inp.files[0];
+        if (!f) return;
+        toast('바코드를 읽는 중…', 6000);
+        const img = await loadImageFromBlob(f);
+        const r = await window.ShowCardBarcode.readBarcode(img, {});
+        if (r && r.value) {
+          updateSelected(function (c) { c.barcode = digits(r.value); });
+          $('#fBarcode').value = digits(r.value);
+          toast('바코드 ' + r.value + ' 를 읽었습니다');
+        } else {
+          toast('바코드를 못 읽었습니다 — 번호를 직접 입력해 주세요');
+        }
+      });
+      inp.click();
+    });
+    $('#btnClearItem').addEventListener('click', function () {
+      updateSelected(function (c, i) { state.cells[i] = emptyCell(); });
+      syncPanel();
+    });
+
+    // 라벨 사진
+    $('#btnImportLabels').addEventListener('click', function () { $('#fileLabels').click(); });
+    $('#fileLabels').addEventListener('change', function (e) {
+      if (e.target.files && e.target.files.length) importLabelFiles(e.target.files);
+      e.target.value = '';
+    });
+    $('#btnImportCamera').addEventListener('click', function () { $('#fileLabelsCam').click(); });
+    $('#fileLabelsCam').addEventListener('change', function (e) {
+      if (e.target.files && e.target.files.length) importLabelFiles(e.target.files);
+      e.target.value = '';
+    });
+    $('#fOcr').addEventListener('change', function (e) { state.settings.ocr = e.target.checked; save(); });
+    $('#btnApplyImport').addEventListener('click', applyImport);
+
+    // 출력 설정
+    $('#fGuides').addEventListener('change', function (e) {
+      state.settings.guides = e.target.checked;
+      $('#sheet').classList.toggle('guides', e.target.checked);
+      save();
+    });
+    $('#chipGuides').addEventListener('click', function () {
+      const on = !$('#sheet').classList.contains('guides');
+      state.settings.guides = on;
+      $('#fGuides').checked = on;
+      $('#sheet').classList.toggle('guides', on);
+      save();
+    });
+    $$('[data-off]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        const d = parseFloat(b.dataset.d);
+        const axis = b.dataset.off;
+        if (axis === 'x') {
+          state.settings.offX = clamp((state.settings.offX || 0) + d, -15, 15);
+          $('#fOffX').value = state.settings.offX;
+        } else {
+          state.settings.offY = clamp((state.settings.offY || 0) + d, -20, 20);
+          $('#fOffY').value = state.settings.offY;
+        }
+        applyOffset(); save();
+      });
+    });
+    $('#fOffX').addEventListener('change', function (e) {
+      state.settings.offX = clamp(parseFloat(e.target.value) || 0, -15, 15);
+      e.target.value = state.settings.offX;
+      applyOffset(); save();
+    });
+    $('#fOffY').addEventListener('change', function (e) {
+      state.settings.offY = clamp(parseFloat(e.target.value) || 0, -20, 20);
+      e.target.value = state.settings.offY;
+      applyOffset(); save();
+    });
+    $('#fPriceBlack').addEventListener('change', function (e) {
+      state.settings.priceBlack = e.target.checked;
+      scheduleRender(); save();
+    });
+    $('#btnResetAll').addEventListener('click', function () {
+      if (!confirm('36칸과 사진을 모두 지웁니다. 계속할까요?')) return;
+      state.cells = Array.from({ length: CELLN }, emptyCell);
+      state.images = {};
+      setSelection([0]);
+      renderSheet(); syncPanel(); save(true);
+      toast('초기화했습니다');
+    });
+
+    // 채우기/인쇄
+    $('#btnFillAll').addEventListener('click', function () {
+      const src = state.cells[firstSel()];
+      if (!isFilled(src)) { toast('먼저 칸 하나를 채우세요'); return; }
+      for (let i = 0; i < CELLN; i++) state.cells[i] = Object.assign(emptyCell(), src);
+      setSelection(Array.from({ length: 36 }, function (_, i) { return i; }));
+      renderSheet(); syncPanel(); save();
+      toast('36칸을 채웠습니다');
+    });
+    $('#btnPrint').addEventListener('click', function () {
+      if (!state.cells.some(isFilled)) { toast('인쇄할 칸이 없습니다'); return; }
+      window.print();
+    });
+
+    // 도움말
+    $('#btnHelp').addEventListener('click', function () { openModal('modalHelp'); });
+    $$('[data-close]').forEach(function (b) {
+      b.addEventListener('click', function () { closeModal(b.dataset.close); });
+    });
+    $$('.modal').forEach(function (m) {
+      m.addEventListener('click', function (e) { if (e.target === m) m.classList.add('hidden'); });
+    });
+
+    // 확대/축소
+    $('#zoomIn').addEventListener('click', function () { zoomMode = 'num'; zoomMul = clamp(zoomMul + 0.1, 0.4, 2.4); applyZoom(); });
+    $('#zoomOut').addEventListener('click', function () { zoomMode = 'num'; zoomMul = clamp(zoomMul - 0.1, 0.4, 2.4); applyZoom(); });
+    $('#zoomFit').addEventListener('click', function () { zoomMode = 'fit'; zoomMul = 1; applyZoom(); });
+
+    window.addEventListener('resize', function () { requestAnimationFrame(applyZoom); });
+    if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(applyZoom); }).observe($('#stage'));
+
+    // 단축키
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') { /* 브라우저 인쇄 유지 */ }
+    });
+  }
+
+  function applyOffset() {
+    const g = $('#grid');
+    g.style.setProperty('--offx', (state.settings.offX || 0) + 'mm');
+    g.style.setProperty('--offy', (state.settings.offY || 0) + 'mm');
+  }
+
+  /* ── PWA ──────────────────────────────────────────────────── */
+  let deferredPrompt = null;
+  function bindPWA() {
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      deferredPrompt = e;
+      $('#btnInstall').classList.remove('hidden');
+    });
+    $('#btnInstall').addEventListener('click', async function () {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      try { await deferredPrompt.userChoice; } catch (e) { }
+      deferredPrompt = null;
+      $('#btnInstall').classList.add('hidden');
+    });
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function () { /* 오프라인 캐시는 없어도 동작 */ });
+      });
+    }
+  }
+
+  /* ── 시작 ─────────────────────────────────────────────────── */
+  function init() {
+    load();
+    bind();
+    bindPWA();
+    renderSheet();
+    syncPanel();
+    applyOffset();
+    applyZoom();
+    $('#fGuides').checked = state.settings.guides;
+    $('#sheet').classList.toggle('guides', state.settings.guides);
+    $('#fPriceBlack').checked = state.settings.priceBlack;
+    $('#fCutout').checked = state.settings.cutout;
+    $('#fOcr').checked = state.settings.ocr;
+    $('#fOffX').value = state.settings.offX || 0;
+    $('#fOffY').value = state.settings.offY || 0;
+    setSaveState(false);
+    setTimeout(applyZoom, 60);
+    setTimeout(applyZoom, 300);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
