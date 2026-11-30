@@ -764,6 +764,7 @@
     } else {
       var headTitleSize = 52;
       var tw = P.head.w - P.pad * 2;
+      while (headTitleSize > 28 && measure(m.title + (m.titleAccent ? ' ' + m.titleAccent : ''), f(headTitleSize, 900)) > tw - 6) headTitleSize -= 2;
       var tFont = f(headTitleSize, 900);
       var titleP = clip(m.title, tFont, m.titleAccent ? tw * 0.72 : tw);
       var ty = 100;
@@ -1141,7 +1142,11 @@
       });
     } else {
       var headTitleSize = 52;
-      h += '<div style="' + abs(P.pad, 40, P.W - P.pad * 2, P.head.h - 46) + '">';
+      /* 336번 — 세로형에서도 제목이 종이 밖으로 잘리지 않게: 폭에 맞춰 글씨를 줄인다 */
+      var fullT = m.title + (m.titleAccent ? ' ' + m.titleAccent : '');
+      var twP = P.W - P.pad * 2;
+      while (headTitleSize > 28 && measure(fullT, f(headTitleSize, 900)) > twP - 6) headTitleSize -= 2;
+      h += '<div style="' + abs(P.pad, 40, twP, P.head.h - 46) + '">';
       h += '<div style="font-size:' + headTitleSize + 'px;line-height:' + Math.round(headTitleSize * 1.12) + 'px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden">'
         + '<span class="edt"' + ed('title') + '>' + esc(m.title) + '</span>'
         + (m.titleAccent ? '<span class="edt" style="color:' + C.org + '"' + ed('titleAccent') + '> ' + esc(m.titleAccent) + '</span>' : '')
