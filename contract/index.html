@@ -2760,8 +2760,12 @@ function legalPack(){
   /* 322와 같은 원칙 — 법정서식 '소재지'에는 물건 주소만. 4대 공부를 뭉친 긴 글은 주소만 떼어 낸다.
      344 — 교환은 갑 물건이 기준이고, 필지 목록은 다른 계약의 값이 남아 있을 수 있으니 먼저 쓰지 않는다 */
   const addr = String(ex ? exAddr : (D.addr || p0.addr || '')).split(' · ')[0].trim();
-  const landV = ex ? (gA.land || D.land || 0) : (D.land || p0.area);
-  const jimokV = ex ? (gA.jimok || D.jimok || '') : (D.jimok || p0.jimok || '');
+  /* 교환: 필지 목록(pclList)은 다른 계약 것이 남아 있을 수 있어 쓰지 않는다. 갑 4대 공부 → 갑 대상물건 글에서 읽는다 */
+  const comboA = String(D.addr || '').split(' · ');
+  const segA = comboA.length > 1 ? comboA[1].trim() : '';
+  const mArea = segA.match(/([\d,]+(?:\.\d+)?)\s*㎡/);
+  const landV = ex ? (gA.land || (mArea ? +mArea[1].replace(/,/g, '') : 0)) : (D.land || p0.area);
+  const jimokV = ex ? (gA.jimok || (segA ? segA.split(/\s+/)[0] : '') || D.jimok) : (D.jimok || p0.jimok || '');
   const structV = ex ? (gA.struct || D.struct || '') : (D.struct || p0.struct || '');
   const amtOf = re => { const x = f.fields.find(q => q.type !== 'sign' && re.test(LBL(q))); return x ? num(getV(x.id)) : 0; };
   const askPrice = amtOf(/평가액/) || amtOf(/매매대금/) || amtOf(/교환대금/) || D.total;
