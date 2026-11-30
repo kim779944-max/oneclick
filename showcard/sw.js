@@ -1,6 +1,6 @@
 /* 쇼카드 프린터 서비스워커 — 341번: **network-first**
    새로고침 없이도 항상 최신판이 뜨게 한다. 인터넷이 끊겼을 때만 캐시로 대신한다. */
-const CACHE = 'showcard-v5';
+const CACHE = 'showcard-v6';
 const ASSETS = [
   './',
   './index.html',

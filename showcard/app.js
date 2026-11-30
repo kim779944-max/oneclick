@@ -171,6 +171,12 @@
   }
 
   let cutStrength = 1;
+
+  /* ── 누끼 2패스 ────────────────────────────────────────────
+     1패스: 테두리 색 모델(배경색)로 배경 제거 — 테두리에서 안쪽으로 번지는 채우기
+     2패스: 남은 그림자·번진 테두리를 한 겹 더 파고들어 지우고,
+            작은 얼룩 제거 + 가장자리 1px 정리
+     이미 투명한 PNG는 배경 제거를 건너뛰고 투명 여백만 잘라 고정 크기로 맞춘다. */
   function removeBackground(src) {
     const c = toCanvas(src, 820);
     const ctx = c.getContext('2d', { willReadFrequently: true });
@@ -178,15 +184,26 @@
     const imgData = ctx.getImageData(0, 0, w, h);
     const p = imgData.data;
 
-    // 이미 투명한 PNG면 테두리만 정리
+    // 0) 이미 투명한 PNG(휴대폰 자체 누끼 등): 배경 제거 없이 Tight Crop → 고정 크기
     let transparent = 0;
     for (let i = 3; i < p.length; i += 4) if (p[i] < 250) transparent++;
-    if (transparent > (p.length / 4) * 0.02) return trim(c, ctx, imgData);
+    if (transparent > (p.length / 4) * 0.02) return fixedBox(trim(c, ctx));
 
+    const bg = bgModel(p, w, h);
+
+    // 1패스
+    const first = pass1(c, ctx, imgData, bg);
+    if (!first) return regionCut(c, ctx, imgData);
+
+    // 2패스
+    const second = pass2(first, bg);
+    return trim(second, second.getContext('2d', { willReadFrequently: true }));
+  }
+
+  /* 테두리 띠의 색 분포(배경 색 모델) — 나뭇결·무늬도 잡아낸다 */
+  function bgModel(p, w, h) {
     const mm = Math.min(w, h);
     const bw = Math.max(2, Math.round(mm * 0.045));
-
-    // 테두리 띠의 색 분포(배경 색 모델) — 나뭇결·무늬도 잡아낸다
     const bins = new Set();
     const counts = new Map();
     let sr = 0, sg = 0, sb = 0, sn = 0;
@@ -200,7 +217,17 @@
     for (let x = 0; x < w; x++) { for (let d = 0; d < bw; d++) { addPx(x, d); addPx(x, h - 1 - d); } }
     for (let y = 0; y < h; y++) { for (let d = 0; d < bw; d++) { addPx(d, y); addPx(w - 1 - d, y); } }
     counts.forEach(function (v, k) { if (v >= 3) bins.add(k); });
-    const bgR = sr / sn, bgG = sg / sn, bgB = sb / sn;
+    return { r: sr / sn, g: sg / sn, b: sb / sn, bins: bins };
+  }
+
+  /* 1패스 — 배경색에 해당하는 테두리에서 안쪽으로 번지는 채우기
+     제품 몸판이 배경색과 비슷해도(어두운 병·어두운 진열대) 실루엣 경계(엣지)에 가로막혀
+     제품을 먹어 들어가지 않도록, 엣지가 강한 화소에서는 채우기를 멈춘다. */
+  function pass1(c, ctx, imgData, bg) {
+    const w = c.width, h = c.height;
+    const p = imgData.data;
+    const bins = bg.bins;
+    const bgR = bg.r, bgG = bg.g, bgB = bg.b;
 
     const isBg = function (i) {
       const r = p[i], g = p[i + 1], b = p[i + 2];
@@ -210,47 +237,69 @@
       return Math.sqrt(dr * dr + dg * dg + db * db) <= 30 * cutStrength;
     };
 
-    // 테두리에서 안쪽으로 번지는 채우기
-    const seen = new Uint8Array(w * h);
-    const stack = new Int32Array(w * h);
-    let sp = 0;
-    const seed = function (x, y) {
-      const idx = y * w + x;
-      if (seen[idx]) return;
-      if (isBg(idx * 4)) { seen[idx] = 1; stack[sp++] = idx; }
-    };
-    for (let x = 0; x < w; x++) { seed(x, 0); seed(x, h - 1); }
-    for (let y = 0; y < h; y++) { seed(0, y); seed(w - 1, y); }
-    let removed = 0;
-    while (sp) {
-      const idx = stack[--sp];
-      removed++;
-      const x = idx % w, y = (idx / w) | 0;
-      for (let k = 0; k < 4; k++) {
-        const nx = x + (k === 0 ? 1 : k === 1 ? -1 : 0);
-        const ny = y + (k === 2 ? 1 : k === 3 ? -1 : 0);
-        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-        const nIdx = ny * w + nx;
-        if (seen[nIdx]) continue;
-        if (isBg(nIdx * 4)) { seen[nIdx] = 1; stack[sp++] = nIdx; }
-      }
-    }
+    const mag = edgeMap(p, w, h);
+    const gThr = 26;
 
-    // 테두리가 아직 남아 있으면 배경 제거 실패로 보고 영역 자르기로 넘어간다
-    let borderTotal = 0, borderLeft = 0;
-    const scanBorder = function (x, y) {
-      borderTotal++;
-      if (!seen[y * w + x]) borderLeft++;
+    const flood = function (gated) {
+      const seen = new Uint8Array(w * h);
+      const stack = new Int32Array(w * h);
+      let sp = 0;
+      const ok = function (idx) {
+        if (!isBg(idx * 4)) return false;
+        if (gated && mag[idx] > gThr) return false;
+        return true;
+      };
+      const seed = function (x, y) {
+        const idx = y * w + x;
+        if (seen[idx]) return;
+        if (ok(idx)) { seen[idx] = 1; stack[sp++] = idx; }
+      };
+      for (let x = 0; x < w; x++) { seed(x, 0); seed(x, h - 1); }
+      for (let y = 0; y < h; y++) { seed(0, y); seed(w - 1, y); }
+      let removed = 0;
+      while (sp) {
+        const idx = stack[--sp];
+        removed++;
+        const x = idx % w, y = (idx / w) | 0;
+        for (let k = 0; k < 4; k++) {
+          const nx = x + (k === 0 ? 1 : k === 1 ? -1 : 0);
+          const ny = y + (k === 2 ? 1 : k === 3 ? -1 : 0);
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+          const nIdx = ny * w + nx;
+          if (seen[nIdx]) continue;
+          if (ok(nIdx)) { seen[nIdx] = 1; stack[sp++] = nIdx; }
+        }
+      }
+      // 테두리에 배경이 얼마나 남았는가(실패 판정용)
+      let borderTotal = 0, borderLeft = 0;
+      const scanBorder = function (x, y) {
+        borderTotal++;
+        if (!seen[y * w + x]) borderLeft++;
+      };
+      for (let x = 0; x < w; x++) { for (let d = 0; d < 3; d++) { scanBorder(x, d); scanBorder(x, h - 1 - d); } }
+      for (let y = 0; y < h; y++) { for (let d = 0; d < 3; d++) { scanBorder(d, y); scanBorder(w - 1 - d, y); } }
+      return { seen: seen, removed: removed, borderTotal: borderTotal, borderLeft: borderLeft };
     };
-    for (let x = 0; x < w; x++) { for (let d = 0; d < 3; d++) { scanBorder(x, d); scanBorder(x, h - 1 - d); } }
-    for (let y = 0; y < h; y++) { for (let d = 0; d < 3; d++) { scanBorder(d, y); scanBorder(w - 1 - d, y); } }
-    const ratio = removed / (w * h);
-    if (ratio > 0.93 || ratio < 0.004 || borderLeft / borderTotal > (cutStrength > 1.2 ? 0.4 : 0.18)) {
-      return regionCut(c, ctx, imgData);
+
+    const N = w * h;
+    const good = function (r) {
+      const ratio = r.removed / N;
+      return ratio > 0.004 && ratio < 0.93 && r.borderLeft / r.borderTotal <= (cutStrength > 1.2 ? 0.4 : 0.2);
+    };
+
+    // 엣지 가로막기 우선, 너무 많이 남으면(나뭇결·무늬 배경) 가로막지 않은 채우기로 한 번 더
+    let res = flood(true);
+    let used = 'gated';
+    if (!good(res)) {
+      const plain = flood(false);
+      if (good(plain)) { res = plain; used = 'plain'; }
     }
+    if (window.__CUTDEBUG) console.log('[cut] mode=' + used + ' removed=' + (res.removed / (w * h)).toFixed(3) + ' borderLeft=' + (res.borderLeft / res.borderTotal).toFixed(3) + ' good=' + good(res));
+    if (!good(res)) return null;
+    const seen = res.seen;
 
     // 알파 적용 + 경계 부드럽게
-    for (let idx = 0, i = 0; idx < w * h; idx++, i += 4) {
+    for (let idx = 0, i = 0; idx < N; idx++, i += 4) {
       if (seen[idx]) { p[i + 3] = 0; continue; }
       const x = idx % w, y = (idx / w) | 0;
       let near = false;
@@ -267,7 +316,225 @@
       }
     }
     ctx.putImageData(imgData, 0, 0);
-    return trim(c, ctx, imgData);
+    return c;
+  }
+
+  /* 모폴로지 — dilate=true면 팽창, false면 침식 (정사각 반경 r) */
+  function morph(mask, w, h, dilate, r) {
+    const tmp = new Uint8Array(w * h);
+    const pick = dilate ? Math.max : Math.min;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let v = mask[y * w + x];
+        for (let d = -r; d <= r; d++) {
+          const nx = x + d;
+          if (nx < 0 || nx >= w) continue;
+          v = pick(v, mask[y * w + nx]);
+        }
+        tmp[y * w + x] = v;
+      }
+    }
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let v = tmp[y * w + x];
+        for (let d = -r; d <= r; d++) {
+          const ny = y + d;
+          if (ny < 0 || ny >= h) continue;
+          v = pick(v, tmp[ny * w + x]);
+        }
+        mask[y * w + x] = v;
+      }
+    }
+  }
+
+  /* 회색조 Sobel 경사(엣지) 세기 — 제품 실루엣에서 채우기를 멈추는 데 쓴다 */
+  function edgeMap(p, w, h) {
+    const gray = new Float32Array(w * h);
+    for (let i = 0, j = 0; i < w * h; i++, j += 4) {
+      gray[i] = p[j] * 0.299 + p[j + 1] * 0.587 + p[j + 2] * 0.114;
+    }
+    const mag = new Uint8Array(w * h);
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const i = y * w + x;
+        const gx = (gray[i - w + 1] + 2 * gray[i + 1] + gray[i + w + 1])
+          - (gray[i - w - 1] + 2 * gray[i - 1] + gray[i + w - 1]);
+        const gy = (gray[i + w - 1] + 2 * gray[i + w] + gray[i + w + 1])
+          - (gray[i - w - 1] + 2 * gray[i - w] + gray[i - w + 1]);
+        const m = Math.sqrt(gx * gx + gy * gy) * 0.25;
+        mag[i] = m > 255 ? 255 : m;
+      }
+    }
+    return mag;
+  }
+
+  /* 2패스 — 잔여 그림자·번진 테두리 정리, 작은 얼룩 제거, 가장자리 1px 정돈 */
+  function pass2(canvas, bg) {
+    const w = canvas.width, h = canvas.height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const p = imgData.data;
+    const N = w * h;
+
+    const solid = new Uint8Array(N);
+    let solidCount = 0;
+    for (let i = 0; i < N; i++) { solid[i] = p[i * 4 + 3] > 36 ? 1 : 0; solidCount += solid[i]; }
+    if (!solidCount) return canvas;
+
+    const bgY = 0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b;
+    const lim = 30 * cutStrength;
+    const stack = new Int32Array(N);
+    const seen = new Uint8Array(N);
+    const mag = edgeMap(p, w, h);
+
+    /* 배경색과 거의 같거나, 같은 배경색이 어두워진 그림자(밝은 배경). 엣지가 강하면 제품으로 보고 멈춘다 */
+    const bgish = function (idx) {
+      if (mag[idx] > 30) return false;
+      const i = idx * 4;
+      const r = p[i], g = p[i + 1], b = p[i + 2];
+      const dr = r - bg.r, dg = g - bg.g, db = b - bg.b;
+      if (Math.sqrt(dr * dr + dg * dg + db * db) <= lim * 1.55) return true;
+      if (bgY > 110) {
+        const Y = 0.299 * r + 0.587 * g + 0.114 * b;
+        const k = Y / bgY;
+        if (k > 0.34 && k < 1.08) {
+          return Math.abs(r - k * bg.r) <= 24 && Math.abs(g - k * bg.g) <= 24 && Math.abs(b - k * bg.b) <= 24;
+        }
+      }
+      return false;
+    };
+
+    // 투명해진 곳에서 한 겹 더 파고들기
+    let sp = 0;
+    for (let i = 0; i < N; i++) if (!solid[i]) { seen[i] = 1; stack[sp++] = i; }
+    while (sp) {
+      const idx = stack[--sp];
+      const x = idx % w, y = (idx / w) | 0;
+      for (let k = 0; k < 4; k++) {
+        const nx = x + (k === 0 ? 1 : k === 1 ? -1 : 0);
+        const ny = y + (k === 2 ? 1 : k === 3 ? -1 : 0);
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const n = ny * w + nx;
+        if (!solid[n] || seen[n]) continue;
+        seen[n] = 1;
+        if (bgish(n)) { solid[n] = 0; stack[sp++] = n; }
+      }
+    }
+
+    // 가까이 끊긴 조각을 이어 붙인다(모폴로지 닫기) — 같은 제품이 토막나지 않게
+    morph(solid, w, h, true, 2);
+    morph(solid, w, h, false, 2);
+
+    // 연결 요소 — 주 물체와 그 주변 조각만 남기고 나머지 얼룩은 버린다
+    const label = new Int32Array(N).fill(-1);
+    const areas = [];
+    const boxes = [];
+    let bestI = -1, bestA = 0;
+    for (let s = 0; s < N; s++) {
+      if (!solid[s] || label[s] >= 0) continue;
+      const ci = areas.length;
+      let q = 0; stack[q++] = s; label[s] = ci;
+      let area = 0, mnx = w, mxx = 0, mny = h, mxy = 0;
+      while (q) {
+        const idx = stack[--q]; area++;
+        const x = idx % w, y = (idx / w) | 0;
+        if (x < mnx) mnx = x; if (x > mxx) mxx = x;
+        if (y < mny) mny = y; if (y > mxy) mxy = y;
+        for (let k = 0; k < 4; k++) {
+          const nx = x + (k === 0 ? 1 : k === 1 ? -1 : 0);
+          const ny = y + (k === 2 ? 1 : k === 3 ? -1 : 0);
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+          const n = ny * w + nx;
+          if (solid[n] && label[n] < 0) { label[n] = ci; stack[q++] = n; }
+        }
+      }
+      areas.push(area);
+      boxes.push([mnx, mny, mxx, mxy]);
+      if (area > bestA) { bestA = area; bestI = ci; }
+    }
+
+    const minArea = Math.max(48, Math.round(N * 0.0012));
+    if (bestI >= 0) {
+      // 주 물체의 상자(주변 얼룩은 무시)
+      const bb = boxes[bestI];
+      const padx = Math.round((bb[2] - bb[0]) * 0.12) + 2;
+      const pady = Math.round((bb[3] - bb[1]) * 0.12) + 2;
+      const x0 = bb[0] - padx, x1 = bb[2] + padx, y0 = bb[1] - pady, y1 = bb[3] + pady;
+      for (let ci = 0; ci < areas.length; ci++) {
+        if (ci === bestI) continue;
+        const b = boxes[ci];
+        const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+        const near = cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1;
+        // 주 물체의 22%가 안 되는 옆 조각(이웃 상품 뚜껑·바닥 반사)은 지운다 — 사진이 작아 보이지 않게
+        const keep = areas[ci] >= minArea && near && areas[ci] >= bestA * 0.22;
+        if (!keep) {
+          for (let i = 0; i < N; i++) if (label[i] === ci) solid[i] = 0;
+        }
+      }
+    }
+
+    // 물체 안쪽의 작은 구멍은 메운다(그림자로 뚫린 틈이 그대로 보이지 않게)
+    const hole = new Uint8Array(N);
+    for (let s = 0; s < N; s++) {
+      if (solid[s] || hole[s]) continue;
+      let q = 0; stack[q++] = s; hole[s] = 1;
+      let touch = false, n2 = 0;
+      const cells = [];
+      while (q) {
+        const idx = stack[--q]; n2++;
+        const x = idx % w, y = (idx / w) | 0;
+        if (x === 0 || y === 0 || x === w - 1 || y === h - 1) touch = true;
+        cells.push(idx);
+        for (let k = 0; k < 4; k++) {
+          const nx = x + (k === 0 ? 1 : k === 1 ? -1 : 0);
+          const ny = y + (k === 2 ? 1 : k === 3 ? -1 : 0);
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+          const n = ny * w + nx;
+          if (!solid[n] && !hole[n]) { hole[n] = 1; stack[q++] = n; }
+        }
+      }
+      if (!touch && n2 < N * 0.05) {
+        for (let c2 = 0; c2 < cells.length; c2++) solid[cells[c2]] = 1;
+      }
+    }
+
+    // 가장자리 1px 깎아 번진 테두리 색을 없앤다(얇은 물체가 사라지면 그대로 둔다)
+    const ero = new Uint8Array(N);
+    let kept = 0;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = y * w + x;
+        if (!solid[idx]) continue;
+        const l = x > 0 ? solid[idx - 1] : 0;
+        const r = x < w - 1 ? solid[idx + 1] : 0;
+        const u = y > 0 ? solid[idx - w] : 0;
+        const d = y < h - 1 ? solid[idx + w] : 0;
+        if (l && r && u && d) { ero[idx] = 1; kept++; }
+      }
+    }
+    let remain = 0;
+    for (let i = 0; i < N; i++) if (solid[i]) remain++;
+    const useEro = kept > remain * 0.55;
+
+    for (let i = 0; i < N; i++) {
+      if (!solid[i]) { p[i * 4 + 3] = 0; continue; }
+      p[i * 4 + 3] = (useEro && !ero[i]) ? 0 : 255;
+    }
+    ctx.putImageData(imgData, 0, 0);
+    return canvas;
+  }
+
+  /* 투명 PNG: 잘라낸 그림을 늘 같은 크기 상자(긴 변 520px, 가운데)에 넣는다 */
+  function fixedBox(cv) {
+    const maxSide = 520;
+    const s = Math.min(1, maxSide / Math.max(cv.width, cv.height));
+    const w = Math.max(1, Math.round(cv.width * s)), h = Math.max(1, Math.round(cv.height * s));
+    const out = document.createElement('canvas');
+    out.width = maxSide; out.height = maxSide;
+    const x = out.getContext('2d');
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(cv, Math.round((maxSide - w) / 2), Math.round((maxSide - h) / 2), w, h);
+    return out;
   }
 
   /* 배경이 복잡할 때: 가장 큰 밝은 사각 영역(라벨/제품)만 남기고 바깥을 투명하게 */
@@ -383,15 +650,27 @@
     let img;
     try { img = await loadImageFromBlob(blob); } catch (e) { toast('사진을 열 수 없습니다'); return; }
     const orig = toCanvas(img, 760);
+    // 투명 PNG(휴대폰 자체 누끼)는 원본도 PNG로 남겨야 배경이 검게 굳지 않는다
+    let alphaPng = false;
+    try {
+      const oc = orig.getContext('2d', { willReadFrequently: true });
+      const od = oc.getImageData(0, 0, orig.width, orig.height).data;
+      let t = 0;
+      for (let i = 3; i < od.length; i += 4) if (od[i] < 250) { t++; if (t > 400) break; }
+      alphaPng = t > 400;
+    } catch (e) { alphaPng = false; }
     const id = 'i' + (++imgSeq);
     let cut = null;
     if (state.settings.cutout) {
       try { cut = removeBackground(img); } catch (e) { cut = null; }
     }
-    state.images[id] = { o: orig.toDataURL('image/jpeg', 0.86), c: cut ? cut.toDataURL('image/png') : null };
+    state.images[id] = {
+      o: alphaPng ? orig.toDataURL('image/png') : orig.toDataURL('image/jpeg', 0.86),
+      c: cut ? cut.toDataURL('image/png') : null
+    };
     state.sel.forEach(function (i) { state.cells[i].img = id; state.cells[i].useOrig = false; });
     scheduleRender(); syncPanel(); save();
-    toast(cut ? '사진 넣고 배경을 지웠습니다' : '사진을 넣었습니다');
+    toast(cut ? (alphaPng ? '사진 넣고 투명 여백을 정리했습니다' : '사진 넣고 배경을 지웠습니다') : '사진을 넣었습니다');
   }
 
   async function recutSelected() {
@@ -436,20 +715,10 @@
     if (i === firstSel()) el.classList.add('sel');
     if (!isFilled(c)) return el;
 
-    // 행사 배지
-    if (c.event !== 'none') {
-      const label = c.event === 'custom' ? (c.custom || '행사') : c.event;
-      if (label) {
-        const b = document.createElement('div');
-        b.className = 'badge';
-        b.textContent = label;
-        b.style.background = c.color || '#E8322B';
-        if (isLight(c.color)) b.dataset.ink = 'dark';
-        el.appendChild(b);
-      }
-    }
+    /* 왼쪽 영역 — 상품 사진(뒤) + 행사 배지(앞, 사진 위로 살짝 겹침) */
+    const left = document.createElement('div');
+    left.className = 'left';
 
-    // 사진
     if (c.img && state.images[c.img]) {
       const entry = state.images[c.img];
       const src = (!c.useOrig && entry.c) ? entry.c : entry.o;
@@ -460,22 +729,37 @@
         im.src = src;
         im.alt = '';
         pic.appendChild(im);
-        el.appendChild(pic);
+        left.appendChild(pic);
       }
     }
 
-    // 이름 + 기간 + 가격
+    if (c.event !== 'none') {
+      const label = c.event === 'custom' ? (c.custom || '행사') : c.event;
+      if (label) {
+        const b = document.createElement('div');
+        b.className = 'badge';
+        b.textContent = label;
+        b.style.background = c.color || '#E8322B';
+        if (isLight(c.color)) b.dataset.ink = 'dark';
+        left.appendChild(b);
+      }
+    }
+    if (left.childNodes.length) el.appendChild(left);
+
+    /* 오른쪽 영역 — 상품명(2줄) · 행사기간 · 큰 빨간 가격 */
+    const info = document.createElement('div');
+    info.className = 'info';
     if (c.name) {
       const n = document.createElement('div');
       n.className = 'name';
       n.textContent = c.name;
-      el.appendChild(n);
+      info.appendChild(n);
     }
     if (c.usePeriod && c.period) {
       const pd = document.createElement('div');
       pd.className = 'period';
       pd.textContent = c.period;
-      el.appendChild(pd);
+      info.appendChild(pd);
     }
     if (c.price) {
       const pr = document.createElement('div');
@@ -485,10 +769,11 @@
       w.className = 'won';
       w.textContent = '원';
       pr.appendChild(w);
-      el.appendChild(pr);
+      info.appendChild(pr);
     }
+    el.appendChild(info);
 
-    // 바코드
+    // 바코드 (맨 아래 전체 폭)
     if (c.barcode) {
       const code = document.createElement('div');
       code.className = 'code';
@@ -512,27 +797,25 @@
 
   /* 가격/배지 글자가 칸을 넘치면 자동으로 줄임 */
   function fitAllPrices() {
-    const MMPX = 96 / 25.4;
     $$('.cell .price').forEach(function (el) {
-      const cell = el.closest('.cell');
-      const cs = getComputedStyle(cell);
-      const padL = parseFloat(cs.paddingLeft), padR = parseFloat(cs.paddingRight);
-      const gap = parseFloat(cs.columnGap || '0');
-      let size = 6.1;
+      let size = 7.2;
       el.style.fontSize = size + 'mm';
+      const won = el.querySelector('.won');
+      if (won) won.style.fontSize = (size * 0.42).toFixed(2) + 'mm';
       let guard = 0;
-      while (el.scrollWidth > el.clientWidth + 0.5 && size > 3.9 && guard++ < 30) {
-        size -= 0.15;
+      while (el.scrollWidth > el.clientWidth + 0.5 && size > 4.4 && guard++ < 40) {
+        size -= 0.12;
         el.style.fontSize = size.toFixed(2) + 'mm';
-        const won = el.querySelector('.won');
-        if (won) won.style.fontSize = Math.max(2.2, size * 0.47).toFixed(2) + 'mm';
+        if (won) won.style.fontSize = Math.max(2.2, size * 0.42).toFixed(2) + 'mm';
       }
     });
     $$('.cell .badge').forEach(function (el) {
-      let size = 4.9;
+      const box = el.parentElement;
+      const room = (box ? box.clientWidth : 0) * 0.99;
+      let size = 5.75;
       el.style.fontSize = size + 'mm';
       let guard = 0;
-      while (el.scrollWidth > el.parentElement.clientWidth * 0.42 && size > 3.2 && guard++ < 24) {
+      while (room && el.offsetWidth > room && size > 3.4 && guard++ < 30) {
         size -= 0.2;
         el.style.fontSize = size.toFixed(2) + 'mm';
       }
