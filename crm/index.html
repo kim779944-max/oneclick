@@ -645,7 +645,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     $('#logAdd').onclick = function(){
       var t = $('#logText').value.trim(); if (!t){ toast('내용을 적어 주세요.'); return; }
       c.log = c.log || []; c.log.push({at: nowIso(), ch: $('#logCh').value, text:t});
-      c.updatedAt = nowIso(); save(); openCustomer(id); toast('이력에 넣었습니다.');
+      c.updatedAt = nowIso(); save(); drawCustomers(); openCustomer(id); toast('이력에 넣었습니다.');
     };
 
     /* 찜/패스 */
@@ -680,10 +680,10 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
         var data = decodePayload(code);
         if (!data){ toast('코드를 알아보지 못했습니다.'); return; }
         var picks2 = [];
-        (data.c||[]).forEach(function(it){
+        (data.c || data.s || []).forEach(function(it){
           if (it.v === '찜' || it.v === '패스') picks2.push({kind:it.v, title:it.t, price:it.p||''});
         });
-        c.picks = picks2; c.updatedAt = nowIso(); save(); openCustomer(c.id);
+        c.picks = picks2; c.updatedAt = nowIso(); save(); drawCustomers(); openCustomer(c.id);
         toast(picks2.length ? ('손님 선택 ' + picks2.length + '건을 받았습니다.') : '선택된 후보가 없습니다.');
       };
     };
@@ -745,6 +745,12 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     }catch(e){ return null; }
   }
   function encodePayload(obj){ return b64url(JSON.stringify(obj)); }
+  function baseDir(){
+    var u = location.href.split('#')[0].split('?')[0];
+    u = u.replace(/\/index\.html$/, '/');
+    if (!/\/$/.test(u)) u += '/';
+    return u;
+  }
   function decodePayload(code){
     var s = unb64url(code); if (!s) return null;
     try{ var o = JSON.parse(s); return (o && typeof o === 'object') ? o : null; }catch(e){ return null; }
@@ -794,7 +800,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
       if (!picked.length){ toast('후보를 하나 이상 고르세요.'); return; }
       var payload = {n: c.name || '손님', k: c.kind || '', c: picked, t: Date.now()};
       var code = encodePayload(payload);
-      var url = location.href.replace(/index\.html.*$/, '').replace(/\/$/, '/') + 'compare.html#d=' + code;
+      var url = baseDir() + 'compare.html#d=' + code;
       var out = $('#mkOut');
       out.innerHTML = '<label class="f">손님에게 보낼 링크</label>' +
         '<input class="i" id="lnk" readonly value="' + esc(url) + '">' +
