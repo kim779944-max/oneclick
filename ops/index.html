@@ -573,7 +573,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
       var d = document.createElement('button');
       d.type = 'button';
       d.className = 'dot' + (st.doing ? ' doing' : '') + (pose === 'report' ? ' rep' : '');
-      var xy = (seat.id === 'jini' && SCENE === 'report' && seat.rep) ? seat.rep : seat.dot;
+      var xy = posFor(seat, SCENE);
       d.style.left = xy[0]+'%'; d.style.top = xy[1]+'%';
       d.innerHTML = '<span class="num">'+seat.no+'</span><span class="nm">'+esc(seat.name)+'</span>';
       d.setAttribute('aria-label', seat.name + ' ' + seat.role + ' — ' + (st.task || '대기') + ' 자세히');
@@ -583,7 +583,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
       if (st.task && SCENE !== 'idle' && SCENE !== 'report' && bubCount < 1){ bubCount++;
         var b = document.createElement('div');
         b.className = 'bub';
-        var bx = (seat.id === 'jini' && SCENE === 'report' && seat.rep) ? seat.rep : seat.dot;
+        var bx = posFor(seat, SCENE);
         b.style.left = Math.max(13, Math.min(87, bx[0]))+'%'; b.style.top = (bx[1]-8.5)+'%';
         b.innerHTML = '<span class="tt">'+esc(seat.name)+' <span class="doing"><i></i><i></i><i></i></span></span><span class="tx">' + esc(st.task) + '</span>';
         bubs.appendChild(b);
@@ -648,6 +648,14 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   }
 
   /* ── 자리 현황 카드 (실사 크롭) ── */
+  function posFor(seat, pose){
+    if (seat.id === 'jini'){
+      if (pose === 'report' && seat.rep) return seat.rep;
+      if (pose === 'work') return [12.2, 63];
+      return [12.2, 51];
+    }
+    return seat.dot;
+  }
   var IMG_AR = 941/1672;   /* 방 사진의 높이/너비 */
   function cropStyle(pose, x, y, z, ar){
     ar = ar || 0.75;
@@ -662,7 +670,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     var box = $('#seatgrid'); box.innerHTML = '';
     SEATS.forEach(function(seat){
       var st = seatState(seat), pose = seatPose(seat, st);
-      var xy = (seat.id === 'jini' && pose === 'report' && seat.rep) ? seat.rep : seat.dot;
+      var xy = posFor(seat, pose);
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'seatcard';
       b.innerHTML =
@@ -804,13 +812,13 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     $('#pSub').innerHTML = '<span class="led '+(st.doing?'b':'g')+'"></span>' +
       (st.doing ? '작업 중' : '대기') + ' · 하는 일 ' + st.doing + ' · 할 일 ' + st.todo + ' · 완료 ' + st.done;
     var body = $('#pBody'); body.innerHTML = '';
-    var xy = (seat.id === 'jini' && pose === 'report' && seat.rep) ? seat.rep : seat.dot;
+    var xy = posFor(seat, pose);
 
     var poses = document.createElement('div');
     poses.className = 'poses';
     POSES.forEach(function(p){
       var z = 7;
-      var xy2 = (seat.id === 'jini' && p.k === 'report' && seat.rep) ? seat.rep : seat.dot;
+      var xy2 = posFor(seat, p.k);
       var d = document.createElement('div');
       d.className = 'pose' + (p.k === pose ? ' cur' : '');
       d.style.cssText = cropStyle(p.k, xy2[0], xy2[1], z, 0.75);
