@@ -101,6 +101,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
     box-shadow:0 2px 8px rgba(0,0,0,.5);
     transition:border-color .2s,background .2s,color .2s,box-shadow .2s,transform .2s}
+  .dot .nm .sh{display:none}
   .dot:hover .nm,.dot:focus-visible .nm{border-color:var(--orange);background:rgba(255,107,0,.88);
     color:#1a0a00;text-shadow:none;transform:translateY(-1px)}
   .dot.on .nm{border-color:var(--orange);background:rgba(255,107,0,.92);color:#1a0a00;text-shadow:none}
@@ -308,6 +309,9 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   }
   @media(max-width:759px){
     .bub{display:none}
+    /* 휴대폰은 이름표끼리 붙지 않게 짧은 이름 */
+    .dot .nm .fu{display:none}
+    .dot .nm .sh{display:inline}
     .top .in{padding:9px 12px;gap:8px}
     .brand{font-size:13.5px}
     .brand small{display:none}
@@ -455,7 +459,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   var SEATS = [
     {id:'jini',   no:1, name:'지니',      role:'총괄 비서실장',   dept:null,
       pos:{idle:[19.0,62.5], work:[6.2,65.5],  report:[22.5,33.5]}},
-    {id:'claude', no:2, name:'클로드(PC)', role:'PC 클로드 코드팀', dept:'PC 클로드 코드팀',
+    {id:'claude', no:2, name:'클로드(PC)', short:'클로드', role:'PC 클로드 코드팀', dept:'PC 클로드 코드팀',
       pos:{idle:[21.8,31.0], work:[16.8,65.0], report:[5.0,65.0]}},
     {id:'gemini', no:3, name:'제미나이',   role:'개발팀',          dept:'개발팀',
       pos:{idle:[40.0,44.0], work:[27.5,65.5], report:[13.5,65.0]}},
@@ -464,7 +468,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     {id:'pplx',   no:5, name:'퍼플렉시티', role:'세무/매물팀',     dept:'세무/매물팀',
       pos:{idle:[80.5,57.0], work:[82.0,65.5], report:[82.0,65.5]}},
     {id:'av',     no:6, name:'영상/음성',  role:'커머스/물류팀',   dept:'커머스/물류팀',
-      pos:{idle:[80.5,35.5], work:[92.0,65.5], report:[92.0,65.5]}}
+      pos:{idle:[80.5,38.5], work:[92.0,65.5], report:[92.0,65.5]}}
   ];
   var CHAIR = {name:'김태수 대표님', role:'총괄 · 최종 결재',
     pos:{idle:[49.5,52.5], work:[50.0,60.0], report:[49.5,59.0]}};
@@ -600,7 +604,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
       d.className = 'dot' + (st.doing ? ' doing' : '') + (pose === 'report' ? ' rep' : '') +
         (seat.id === 'jini' && pendAll ? ' rep' : '');
       d.style.left = xy[0]+'%'; d.style.top = xy[1]+'%';
-      d.innerHTML = '<span class="nm">'+esc(seat.name)+'</span>';
+      d.innerHTML = '<span class="nm"><span class="fu">'+esc(seat.name)+'</span><span class="sh">'+esc(seat.short || seat.name)+'</span></span>';
       d.setAttribute('aria-label', seat.name + ' ' + seat.role + ' — ' + (st.task || '대기') + ' 자세히');
       d.onclick = function(){ openSeat(seat); };
       dots.appendChild(d);
