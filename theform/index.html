@@ -70,6 +70,19 @@ main{padding:12px 14px 120px}
 .prow{display:flex;gap:6px;align-items:stretch;margin:4px 0 2px}
 .prow input{flex:1;min-width:0}
 .prow .pbtn{flex:none;font-size:12.5px;font-weight:900;border-radius:10px;padding:0 12px;background:var(--amber2);border:1px solid var(--amber);color:var(--on-amber)}
+/* 343 — 교환은 갑·을 4대 공부 결과 칸을 2개 따로 보여 준다 */
+#tfGbDual{display:flex;flex-direction:column;gap:6px;margin:6px 0 2px}
+#tfGbDual .tfg{min-width:0}
+#tfGbDual .tfgc{border:1px solid var(--line2,#2E4370);border-radius:11px;background:#0B1729;padding:8px 10px}
+#tfGbDual .tfgh{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:900;color:#fff}
+#tfGbDual .tfgh b{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:var(--amber2,#FFA24D);color:#0A1224;font-size:10.5px}
+#tfGbDual .tfgh em{font-style:normal;font-size:10px;font-weight:800;color:var(--amber2,#FFA24D);margin-left:auto;text-align:right;word-break:break-all}
+#tfGbDual dl{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;margin:6px 0 0;font-size:11.5px;line-height:1.45}
+#tfGbDual dt{color:#C9D6E6;font-weight:800;white-space:nowrap}
+#tfGbDual dd{margin:0;color:#F3F6FA;font-weight:800;word-break:break-all}
+#tfGbDual .tfge{font-size:11px;font-weight:800;color:#8FA3BF;margin-top:5px}
+#tfGbDual .tfgc.miss{border-color:#7A4A2A;background:#1A1524}
+@media (min-width:760px){#tfGbDual{flex-direction:row;align-items:flex-start}#tfGbDual .tfg{flex:1}}
 .card h2{font-size:14px;font-weight:900;color:#fff;display:flex;align-items:center;gap:6px}
 .card h2 .n{width:18px;height:18px;border-radius:6px;background:var(--amber);color:var(--on-amber);font-size:10.5px;font-weight:900;display:grid;place-items:center}
 .sub{font-size:11.5px;color:var(--gray);margin-top:4px;line-height:1.5}
@@ -402,7 +415,11 @@ body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.
   <label class="lb">을 물건<em>매수인·임차인 쪽 — 교환일 때</em></label>
   <div class="prow"><input id="tfPropB" placeholder="예) 경기 남양주시 호평동 23-46"><button type="button" class="pbtn" data-tfgb="b">4대 공부</button></div>
   <p class="kv" id="tfPropSt"></p>
-  <div class="row"><button type="button" class="btn sec sm" id="tfLegalBtn" style="width:100%;justify-content:center">📜 법정서식 호출 — 별지 제14·15·20호</button></div>
+  <div id="tfGbDual" hidden>
+   <div class="tfg" id="tfGbA" hidden></div>
+   <div class="tfg" id="tfGbB" hidden></div>
+  </div>
+  <div class="row"><button type="button" class="btn sec sm" id="tfLegalBtn" style="width:100%;justify-content:center">📜 중개대상물 확인설명서 · 법정서식</button></div>
   <p class="kv" style="font-size:11px">평소에는 안 보이다가 누를 때만 열립니다. 지금 적은 4대 공부·계약 내용이 빈칸에 자동으로 앉고, A4 인쇄·PDF까지 됩니다.</p>
  </div>
  <div class="card s5q" id="quickCard">
@@ -555,7 +572,7 @@ body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.
 <script src="../shared/kts-handoff.js?v=20261124b"></script>
 <script src="../shared/kts-seal.js?v=20261124b"></script>
 <script src="../contract/prop.js?v=20261128d"></script>
-<script src="../contract/legal.js?v=20261130c" onerror="window.KTS_LEGAL=null"></script>
+<script src="../contract/legal.js?v=20261130d" onerror="window.KTS_LEGAL=null"></script>
 <script>
 /* ===== 아래 엔진은 oneclick/converter.html 에서 그대로 가져온 복사본입니다(수정 금지·동기화 대상) ===== */
 const XLET = /^[₩$]?[\d,]+(\.\d+)?$/;
@@ -2781,6 +2798,7 @@ function renderInputs(){
   guideSyncSoon();
   dockFit();
   syncValBar();
+  try{ tfDualSync(); }catch(e){}
 }
 /* 278 — 값이 하나도 없을 때는 [값 모두 지우기]를 숨김 */
 /* 304 — 물건 주소가 들어가는 칸인가 */
@@ -2829,6 +2847,33 @@ function tfAutoFillProp(i, val){
    323 (2026-11-30) 갑·을 매물칸 — 주소(또는 매물 글) 하나로 그 쪽 물건 칸을 4대 공부로 채운다
    ========================================================================== */
 function tfSided(f){ const s = String(f.label || ''); if (/^을/.test(s)) return 'b'; if (/^갑/.test(s)) return 'a'; return ''; }
+/* 343 — 교환은 갑·을 4대 공부 결과 칸을 2개 따로 보여 준다(하나에 덮어쓰지 않는다) */
+const TFS = { a: null, b: null };
+function tfIsExchangeF(){ return /교환/.test(String((CUR && CUR.name) || '')); }
+function tfGbCardHtml(side, ent){
+  const tag = side === 'b' ? '을' : '갑';
+  const g = ent && ent.g, err = ent && ent.err, raw = (ent && ent.raw) || '';
+  const head = '<div class="tfgh"><b>' + tag + '</b>' + tag + ' 물건 · 4대 공부<em>' + escH((g && g.addr) || raw) + '</em></div>';
+  if (err) return '<div class="tfgc miss">' + head + '<div class="tfge">' + escH(err) + '</div></div>';
+  if (!g) return '<div class="tfgc">' + head + '<div class="tfge">아직 조회하지 않았습니다 — 위 [' + tag + ' 물건] 옆 [4대 공부]를 눌러 주세요</div></div>';
+  const nf = n => (+n).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
+  const rows = [];
+  if (g.jimok || g.land) rows.push(['토지대장', [g.jimok, g.land ? nf(g.land) + '㎡' : ''].filter(Boolean).join(' · ')]);
+  rows.push(['건축물대장', g.struct || (g.bldg ? '연면적 ' + nf(g.bldg) + '㎡' : '건축물 없음(나대지)')]);
+  if (g.use && g.use.length) rows.push(['이용계획', g.use.slice(0, 3).join(' / ')]);
+  if (g.jiga) rows.push(['공시지가', (+g.jiga).toLocaleString('ko-KR') + '원/㎡']);
+  return '<div class="tfgc">' + head + '<dl>' + rows.map(r => '<dt>' + r[0] + '</dt><dd>' + escH(r[1]) + '</dd>').join('') + '</dl></div>';
+}
+function tfGbPaint(side){
+  const box = side === 'b' ? $('#tfGbB') : $('#tfGbA'); if (!box) return;
+  box.innerHTML = tfGbCardHtml(side, TFS[side]); box.hidden = false;
+}
+function tfDualSync(){
+  const on = tfIsExchangeF();
+  const d = $('#tfGbDual'); if (d) d.hidden = !on;
+  const st = $('#tfPropSt'); if (st) st.style.display = on ? 'none' : '';
+  if (on){ tfGbPaint('a'); tfGbPaint('b'); }
+}
 async function tfGbSide(side){
   const inp = side === 'b' ? $('#tfPropB') : $('#tfPropA');
   const raw = String((inp && inp.value) || '').trim();
@@ -2836,12 +2881,16 @@ async function tfGbSide(side){
   if (!raw) return toast('주소나 매물 글을 먼저 넣어 주세요');
   if (!window.KTS_GB) return toast('4대 공부를 불러오지 못했습니다');
   const q = window.KTS_GB.addrOf(raw) || raw;
-  if (st) st.textContent = '4대 공부 찾는 중…';
+  if (st && !tfIsExchangeF()) st.textContent = '4대 공부 찾는 중…';
   busyOn('4대 공부 확인 중…');
   try{
     const r = await window.KTS_GB.fill(q);
     busyOff();
-    if (!r || r.st !== 'OK'){ if (st) st.textContent = '못 찾았습니다 — 주소를 확인해 주세요'; return toast('4대 공부에서 찾지 못했습니다'); }
+    if (!r || r.st !== 'OK'){
+      TFS[side] = { g: null, err: (r && r.near && r.near.length) ? ('못 찾았습니다 — 비슷한 주소: ' + r.near[0]) : '못 찾았습니다 — 주소를 확인해 주세요', raw };
+      if (tfIsExchangeF()) tfGbPaint(side); else if (st) st.textContent = '못 찾았습니다 — 주소를 확인해 주세요';
+      return toast('4대 공부에서 찾지 못했습니다');
+    }
     const g = r.data || {};
     if (inp) inp.value = g.addr || raw;
     const txt = r.text || g.addr || raw;
@@ -2860,10 +2909,12 @@ async function tfGbSide(side){
       if (/공시지가/.test(L)) return put(g.jiga);
     });
     try{ (window.__tfGB = window.__tfGB || {})[side] = { addr: g.addr || raw, jimok: g.jimok || '', land: g.land || 0, bldg: g.bldg || 0, struct: g.struct || '', use: g.use || [], jiga: g.jiga || 0 }; }catch(e){}
+    TFS[side] = { g: (window.__tfGB || {})[side], err: null, raw: g.addr || raw };
     saveVals(); renderInputs();
+    if (tfIsExchangeF()){ tfGbPaint(side); }
     if (st) st.textContent = (g.addr || raw) + ' · ' + n + '칸을 4대 공부로 채웠습니다';
     toast(n ? ('4대 공부로 ' + n + '칸을 채웠습니다') : '이미 다 채워져 있습니다');
-  }catch(e){ busyOff(); if (st) st.textContent = ''; toast('4대 공부를 불러오지 못했습니다'); }
+  }catch(e){ busyOff(); TFS[side] = { g: null, err: '4대 공부를 불러오지 못했습니다', raw }; if (tfIsExchangeF()) tfGbPaint(side); if (st) st.textContent = ''; toast('4대 공부를 불러오지 못했습니다'); }
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-tfgb]');
@@ -2945,12 +2996,38 @@ async function tfLegalEnrich(addr){
     });
   }catch(e){}
 }
-if ($('#tfLegalBtn')) $('#tfLegalBtn').onclick = () => {
-  if (!window.KTS_LEGAL) return toast('법정서식을 불러오지 못했습니다 — 새로 고침한 뒤 다시 눌러 주세요');
+if ($('#tfLegalBtn')) $('#tfLegalBtn').onclick = () => tfLegalOpen();
+/* 344 — 계약 유형·물건 용도에 맞는 법정서식이 선택 단계 없이 바로 열린다 */
+function tfUseIsHouse(){
+  const nm = String((CUR && CUR.name) || '');
+  const g = (window.__tfGB || {}).a || {};
+  if (/상가|근린|사무실|공장|창고|토지|임야|대지/.test(nm) && !/주택/.test(nm)) return false;
+  const t = nm + ' ' + String(g.struct || '');
+  if (/주택|아파트|오피스텔|연립|다세대|단독|공동주택|주거/.test(t)) return true;
+  return !!(g.bldg && /주택|아파트|오피스텔|연립|다세대|단독/.test(String(g.struct || '')));
+}
+function tfLegalDuo(){
+  if (!/교환/.test(String((CUR && CUR.name) || ''))) return null;
+  const g = window.__tfGB || {};
+  const nf = n => (+n).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
+  const fmt = (x, sel) => {
+    const v = String(($(sel) || {}).value || '').trim();
+    if (!x) return v;
+    return [x.addr || v, x.jimok || '', x.land ? nf(x.land) + '㎡' : '', (x.use || [])[0] || '', x.jiga ? (+x.jiga).toLocaleString('ko-KR') + '원/㎡' : ''].filter(Boolean).join(' · ');
+  };
+  const a = fmt(g.a, '#tfPropA'), b = fmt(g.b, '#tfPropB');
+  if (!a && !b) return null;
+  return [{ label: '갑 물건', text: a || '—' }, { label: '을 물건', text: b || '—' }];
+}
+function tfLegalOpen(){
+  if (!window.KTS_LEGAL) return toast('법정서식을 불러오지 못했습니다 — 새로 고친 뒤 다시 눌러 주세요');
   const pack = tfLegalPack();
-  window.KTS_LEGAL.open({ data: pack });
-  tfLegalEnrich(pack['addr']);
-};
+  const form = tfUseIsHouse() ? 'f20' : 'f203';
+  const duo = tfLegalDuo();
+  window.KTS_LEGAL.open({ form: form, data: pack, duo: duo });
+  try{ tfLegalEnrich(pack['addr']); }catch(e){}
+  if (duo && window.KTS_LEGAL.setDuo){ setTimeout(() => { try{ window.KTS_LEGAL.setDuo(duo); }catch(e){} }, 200); }
+}
 
 function syncValBar(){
   const b = $('#clearVals'); if (!b) return;
@@ -4706,7 +4783,15 @@ $('#storeSheet').addEventListener('click', async e => {
   const cf = e.target.closest('[data-cf]');
   if (cf){ location.href = '/contract/?form=' + encodeURIComponent(cf.dataset.cf); return; }
   const dc = e.target.closest('[data-doc]');
-  if (dc){ location.href = '/contract/?doc=' + encodeURIComponent(dc.dataset.doc); return; }
+  if (dc){
+    /* 344 — 중개대상물 확인설명서는 페이지를 떠나지 않고 그 자리에서 바로 연다 */
+    if (String(dc.dataset.doc) === 'confirm'){
+      $('#storeSheet').classList.remove('on');
+      tfLegalOpen();
+      return;
+    }
+    location.href = '/contract/?doc=' + encodeURIComponent(dc.dataset.doc); return;
+  }
   const up = e.target.closest('#ssUpload');
   if (up){ $('#storeSheet').classList.remove('on'); $('#photoIn').click(); return; }
   const op = e.target.closest('[data-open]');

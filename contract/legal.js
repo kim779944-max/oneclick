@@ -55,6 +55,7 @@
     var d = el('div', 'ktsl');
     d.innerHTML =
       '<div class="ktsl-hd"><b>법정서식</b><em>공인중개사법 시행규칙 별지</em><button type="button" class="ktsl-zoom" data-ktsl-zoom="1">확대</button><button type="button" class="ktsl-x" data-ktsl-x="1" aria-label="닫기">✕</button></div>'
+      + '<div class="ktsl-duo" id="ktslDuo"></div>'
       + '<div class="ktsl-tabs" id="ktslTabs"></div>'
       + '<div class="ktsl-body" id="ktslBody"></div>'
       + '<div class="ktsl-ft">'
@@ -109,7 +110,12 @@
       '.kfl label{font-size:11.5px;font-weight:800;color:#C9D6E6}',
       '.kfl input{background:#0F1B33;border:1px solid #2E4370;border-radius:8px;color:#F3F6FA;padding:9px 10px;font-size:14px}',
       '.kfl.chk{grid-template-columns:1fr auto;align-items:center}',
-      '.kfl.chk input{width:22px;height:22px}'
+      '.kfl.chk input{width:22px;height:22px}',
+      '.ktsl-duo{display:none;flex-direction:column;gap:3px;padding:8px 14px;background:#0B1729;border-bottom:1px solid #26375F}',
+      '.ktsl-duo.on{display:flex}',
+      '.ktsl-duo i{font-style:normal;font-size:10.5px;font-weight:900;color:#FFC08A;flex:0 0 52px}',
+      '.ktsl-duo div{display:flex;gap:6px;font-size:10.5px;font-weight:800;color:#F3F6FA;line-height:1.4}',
+      '.ktsl-duo span{word-break:break-all}'
     ].join('');
     document.head.appendChild(st);
   }
@@ -117,6 +123,15 @@
   function renderTabs() {
     var t = $('#ktslTabs', S.root);
     t.innerHTML = FORMS.map(function (f, i) { return '<button type="button" data-ktsl-form="' + i + '" class="' + (i === S.form ? 'on' : '') + '">' + esc(f.name) + '</button>'; }).join('');
+  }
+
+  /* 344 — 교환은 갑·을 물건을 모달 위에 함께 보여 준다 */
+  function renderDuo() {
+    var box = $('#ktslDuo', S.root); if (!box) return;
+    var d = S.duo || [];
+    if (!d.length) { box.className = 'ktsl-duo'; box.innerHTML = ''; return; }
+    box.className = 'ktsl-duo on';
+    box.innerHTML = d.map(function (x) { return '<div><i>' + esc(x.label) + '</i><span>' + esc(x.text) + '</span></div>'; }).join('');
   }
 
   function renderPages() {
@@ -357,8 +372,9 @@
     S.form = 0;
     if (opt.form) FORMS.forEach(function (f, i) { if (f.id === opt.form) S.form = i; });
     S.onClose = opt.onClose;
+    S.duo = opt.duo || null;
     build();
-    renderTabs(); renderPages();
+    renderTabs(); renderPages(); renderDuo();
     if (opt.fill) { $('#ktslFill', S.root).hidden = false; renderFill(); }
     return S;
   }
@@ -368,6 +384,7 @@
     renderPages();
     if (!$('#ktslFill', S.root).hidden) renderFill();
   }
+  function setDuo(d){ S.duo = d || null; if (S.root) renderDuo(); }
 
-  g.KTS_LEGAL = { open: open, update: update, close: close, FORMS: FORMS, base: null };
+  g.KTS_LEGAL = { open: open, update: update, close: close, setDuo: setDuo, FORMS: FORMS, base: null };
 })(window);

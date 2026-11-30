@@ -108,6 +108,24 @@ main{padding:10px 12px 0}
 .mapmode button.tg.on{background:var(--amber);border-color:var(--amber);color:#0A1224}
 .mapst{position:absolute;left:7px;bottom:7px;z-index:3;background:rgba(8,16,34,.82);border:1px solid rgba(255,255,255,.2);border-radius:8px;
  padding:3px 7px;font-size:10px;font-weight:800;color:#E8EEF8;max-width:78%}
+/* 338 — 전체화면: 지도 카드 하나만 화면에 꽉 차게. 위에는 주소 검색창이 그대로 남는다 */
+#fsBtn{border-color:rgba(255,162,77,.6)!important;color:#FFD9B8}
+#fsBtn[aria-pressed="true"]{background:var(--amber)!important;border-color:var(--amber)!important;color:#0A1224!important}
+.fsHead{display:none;gap:6px;margin:0 0 8px;align-items:center}
+.fsHead .srch{flex:1;min-width:0}
+.fsHead .srch input{min-height:42px}
+#fsExit{flex:0 0 auto;min-height:42px;border:1px solid var(--line2);border-radius:11px;background:#0B1729;color:#FFD9B8;font-size:12.5px;font-weight:900;padding:0 11px;cursor:pointer;white-space:nowrap}
+body.fsOn{overflow:hidden}
+body.fsOn #mapCard{position:fixed;inset:0;z-index:80;margin:0;border:0;border-radius:0;display:flex;flex-direction:column;
+ padding:calc(8px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));
+ background:radial-gradient(120% 40% at 50% -8%,rgba(255,107,0,.12),rgba(255,107,0,0) 62%),linear-gradient(180deg,#0E1B3A,#0B1428 46%,#0A1128)}
+body.fsOn #mapCard>.fsHead{display:flex;flex:0 0 auto}
+body.fsOn #mapCard>h2{display:none}
+body.fsOn #mapCard>.seg,body.fsOn #mapCard>.opts,body.fsOn #mapCard>.legend,body.fsOn #mapCard>.btnrow{flex:0 0 auto}
+body.fsOn #mapCard>.mapwrap{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;background:#0B1729}
+body.fsOn #map{width:100%;height:auto;max-height:100%}
+body.fsOn #mapCard .mapst{font-size:11px}
+@media (max-width:359px){body.fsOn #mapCard>.opts{overflow-x:auto}}
 .legend{display:flex;gap:10px;align-items:center;margin-top:7px;font-size:10.5px;font-weight:800;color:var(--ink2);flex-wrap:wrap}
 .legend i{display:inline-block;width:13px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .legend i.in{background:rgba(226,58,46,.28);border:2px solid var(--red)}
@@ -263,8 +281,15 @@ body:not(.has-items) .need-items{display:none!important}
     </div>
   </section>
 
-  <section class="card">
+  <section class="card" id="mapCard">
     <h2><i>2</i>지도에서 톡<small id="mapTag">필지 터치</small></h2>
+    <div class="fsHead" id="fsHead">
+      <form class="srch" id="fsForm" novalidate>
+        <input id="fsQ" type="search" inputmode="search" placeholder="지번·주소 — 예) 조종면 신하리 162-9" aria-label="지번 또는 주소" autocomplete="off">
+        <button type="submit" id="fsGo">담기</button>
+      </form>
+      <button type="button" id="fsExit" aria-label="전체화면 닫기">✕ 나가기</button>
+    </div>
     <div class="seg" id="seg" role="tablist" aria-label="보기 전환">
       <button type="button" data-t="area" class="on" role="tab" aria-selected="true"><b>①</b> 면적·테두리</button>
       <button type="button" data-t="slope" role="tab" aria-selected="false"><b>②</b> 경사도</button>
@@ -275,8 +300,9 @@ body:not(.has-items) .need-items{display:none!important}
       <button type="button" data-v="sat">위성</button>
       <button type="button" id="edgeBtn" aria-pressed="false">테두리만</button>
       <button type="button" id="numBtn" aria-pressed="false">지번숨김</button>
+      <button type="button" id="fsBtn" aria-pressed="false">⛶ 전체화면</button>
     </div>
-    <div class="mapwrap">
+    <div class="mapwrap" id="mapWrap">
       <canvas id="map" width="760" height="620" aria-label="필지 지도"></canvas>
       <div class="mapbar">
         <button type="button" id="zin" aria-label="확대">+</button>
@@ -368,11 +394,20 @@ var S={
   tab:'area',                      /* area | slope | gongbu */
   gb:{pnu:'',toji:null,use:null,price:null}
 };
-var MAPW=760,MAPH=700;
+var MAPW=760,MAPH=820,BASE_W=760,BASE_H=820;   /* 338 — 기본 지도 높이를 키워 760×820 */
+var FS={on:false};
 var DPR=Math.min(2,Math.max(1,Math.round((window.devicePixelRatio||1)*100)/100));
 function sizeCanvas(){ var cv=$('#map'); if(!cv) return;
   var w=Math.round(MAPW*DPR), h=Math.round(MAPH*DPR);
   if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h } }
+/* 338 — 전체화면 켜기/끄기. 켜면 지도가 화면에 꽉 차고 위에 주소 검색창이 함께 남는다 */
+function fsSize(){ var wr=$('#mapWrap'); if(!wr) return;
+  var r=wr.getBoundingClientRect();
+  var cw=Math.max(240,Math.round(r.width||0)), chh=Math.max(220,Math.round(r.height||0));
+  if(!cw||!chh) return;
+  MAPW=Math.max(BASE_W,Math.min(1440,cw));
+  MAPH=Math.max(320,Math.round(MAPW*chh/cw));
+  sizeCanvas(); }
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 var toT=0; function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toT);toT=setTimeout(function(){t.classList.remove('on')},2600)}
@@ -2230,7 +2265,38 @@ function copyText(t){
     }catch(e){ return false }
   }
 }
-window.addEventListener('resize',function(){ sizeCanvas(); render() });
+window.addEventListener('resize',function(){ if(FS.on) fsSize(); else sizeCanvas(); render() });
+
+/* 338 — 전체화면 토글 */
+function fsSet(on){
+  FS.on=!!on;
+  var body=document.body; body.classList.toggle('fsOn',FS.on);
+  var b=$('#fsBtn'); if(b){ b.setAttribute('aria-pressed',FS.on?'true':'false'); b.textContent=FS.on?'⛶ 나가기':'⛶ 전체화면' }
+  var hd=$('#fsHead'); if(hd) hd.hidden=!FS.on;
+  if(FS.on){
+    var q=$('#fsQ'); if(q&&!q.value){ var cur=$('#q'); if(cur) q.value=cur.value||'' }
+    requestAnimationFrame(function(){ fsSize(); render();
+      if(S.tab==='slope'&&SL.on) buildSlope();
+      setTimeout(function(){ try{ var m=$('#map'); m&&m.scrollIntoView({block:'nearest'}) }catch(e){} },60);
+    });
+  }else{
+    MAPW=BASE_W; MAPH=BASE_H; sizeCanvas(); render();
+  }
+  toast(FS.on?'전체화면 — 위 검색창에서 바로 담고 경사도까지 볼 수 있습니다':'전체화면을 닫았습니다');
+}
+if($('#fsBtn')) $('#fsBtn').addEventListener('click',function(){ fsSet(!FS.on) });
+if($('#fsExit')) $('#fsExit').addEventListener('click',function(){ fsSet(false) });
+if($('#fsForm')) $('#fsForm').addEventListener('submit',function(e){
+  e.preventDefault();
+  var v=String(($('#fsQ')||{}).value||'').trim();
+  if(!v){ toast('지번이나 주소를 넣어 주세요'); return }
+  var q=$('#q'); if(q) q.value=v;
+  addMany(v);
+});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'&&FS.on){ var pvOpen=$('#pv')&&$('#pv').classList.contains('on'); if(!pvOpen) fsSet(false) }
+});
+window.__KTS_FS=function(){ return {on:!!FS.on,mw:MAPW,mh:MAPH,cls:document.body.classList.contains('fsOn'),exit:!!($('#fsExit')&&$('#fsExit').offsetParent!==null),q:!!($('#fsQ')&&$('#fsQ').offsetParent!==null)} };
 
 /* 시작 */
 sizeCanvas(); buildChips(); paintList(); render();

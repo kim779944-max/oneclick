@@ -5,7 +5,7 @@
 <script src="../shared/kts-seal.js?v=20261124b"></script>
 <script src="../shared/profile-sync.js?v=20261128b"></script>
 <script src="prop.js?v=20261128d" onerror="window.KTS_GB=null"></script>
-<script src="legal.js?v=20261130c" onerror="window.KTS_LEGAL=null"></script>
+<script src="legal.js?v=20261130e" onerror="window.KTS_LEGAL=null"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>KTS 표준계약서 — 원본 계약서 그대로, 빈칸만 채워 서명까지</title>
 <meta name="description" content="부동산 매매·교환·임대차·등기위임장·근로·차용·용역·동업 계약서를 원본 양식 그대로 띄우고 빈칸만 채워 인쇄·PDF로 뽑습니다. 마지막 (인) 자리에 손가락 서명. 모든 처리는 이 기기 안에서만.">
@@ -318,6 +318,14 @@ body.micOn #micBub{z-index:420}   /* 302 — 미리보기(300) 위에서도 듣�
 .gbc dt{color:#C9D6E6;font-weight:800;white-space:nowrap}
 .gbc dd{color:#F3F6FA;font-weight:800;word-break:break-all}
 .gbc .pnu{font-size:10.5px;color:#C9D6E6;font-weight:800;margin-top:4px;word-break:break-all}
+/* 343 — 교환은 갑·을 결과 칸을 따로 둔다(하나에 덮어쓰지 않는다) */
+#gbDual{display:flex;flex-direction:column;gap:6px}
+#gbDual>div{min-width:0}
+#gbDual .gbc{margin-top:0}
+#gbDual .gbh b{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:var(--amber);color:#0A1224;font-size:10.5px}
+#gbDual .gbc.miss{border-color:#7A4A2A;background:#1A1524}
+#gbDual .gbc.miss .gbh b{background:#7A4A2A;color:#FFD9B8}
+@media (min-width:760px){#gbDual{flex-direction:row;align-items:flex-start}#gbDual>div{flex:1}}
 /* 물건정보 불러오기 시트 */
 #propSheet{position:fixed;inset:0;z-index:92;display:none;background:rgba(3,7,18,.68)}
 #propSheet.on{display:block}
@@ -416,6 +424,10 @@ body.micOn #micBub{z-index:420}   /* 302 — 미리보기(300) 위에서도 듣�
   <div id="pclList"></div>
   <div class="pcltot" id="pclTot"></div>
   <div id="gbCard" hidden></div>
+  <div id="gbDual" hidden>
+   <div id="gbCardA" hidden></div>
+   <div id="gbCardB" hidden></div>
+  </div>
  </div>
  <div class="wsec">
   <h3><span class="n i-money">1</span><span id="secMainT">물건 · 금액</span><button type="button" class="mini" id="propBtn" data-prop="x">물건정보 불러오기</button></h3>
@@ -471,7 +483,7 @@ body.micOn #micBub{z-index:420}   /* 302 — 미리보기(300) 위에서도 듣�
    <label id="docFeeL"><input type="checkbox" id="docFee"><span>중개보수 영수증<em id="docFeeV">거래금액과 중개보수를 자동으로 계산해 적습니다</em></span></label>
   </div>
   <p class="kv" id="missLine"></p>
-  <div class="row"><button class="btn sec" id="legalBtn">📜 법정서식 호출 — 별지 제14·15·20호</button></div>
+  <div class="row"><button class="btn sec" id="legalBtn">📜 법정서식 — 중개대상물 확인설명서 바로 열기</button></div>
   <p class="kv" id="legalInfo">공인중개사법 시행규칙 별지 서식(일반·전속중개계약서, 중개대상물 확인·설명서)을 원본 그대로 띄우고, 지금 적은 4대 공부·계약 내용을 빈칸에 자동으로 앉혀 A4로 인쇄합니다.</p>
   <div class="row"><button class="btn pri" id="printBtn">인쇄 · PDF 저장</button></div>
   <div class="row"><button class="btn sec" id="pngBtn">사진(PNG)으로 저장</button></div>
@@ -2782,11 +2794,43 @@ async function legalEnrich(addr){
     });
   }catch(e){}
 }
+/* 344 — 지금 쓰는 물건이 주거용인가(별지 20호[Ⅰ]) 아니면 토지·비주거용인가(20호의3[Ⅲ]) */
+function legalUseIsHouse(){
+  const f = curForm(), D = docData(), g = (window.__gbSide || {}).a || {};
+  if (f.id === 'house') return true;
+  if (f.id === 'shop' || f.id === 'labor' || f.id === 'loan' || f.id === 'power') return false;
+  const t = String(f.name || '') + ' ' + String(D.struct || '') + ' ' + String(g.struct || '');
+  if (g.bldg && /주택|아파트|오피스텔|연립|다세대|단독|공동주택/.test(t)) return true;
+  return /주택|아파트|오피스텔|연립|다세대|단독주택|공동주택|주거용/.test(t);
+}
+/* 344 — 교환은 갑·을 두 물건을 함께 모달에 보여 준다 */
+function legalDuoPack(){
+  const f = curForm();
+  if (['exchange', 'exbroker'].indexOf(f.id) < 0) return null;
+  const g = window.__gbSide || {};
+  const pick = (k, sel) => {
+    const x = g[k], v = String(($(sel) || {}).value || '').trim();
+    if (!x) return v;
+    return [x.addr || v, x.jimok || '', x.land ? legalCut(x.land) + '㎡' : '', (x.use || [])[0] || '', x.jiga ? comma(x.jiga) + '원/㎡' : ''].filter(Boolean).join(' · ');
+  };
+  const a = pick('a', '#exAddrA'), b = pick('b', '#exAddrB');
+  if (!a && !b) return null;
+  return [{ label: '갑 물건', text: a || '—' }, { label: '을 물건', text: b || '—' }];
+}
+function legalEnrichSide(duo){
+  if (!duo || !window.KTS_LEGAL) return;
+  const b = duo[1];
+  if (b && b.text && b.text !== '—') KTS_LEGAL.update({ 'etc': '교환 을 물건 — ' + b.text });
+}
 if ($('#legalBtn')) $('#legalBtn').onclick = () => {
   if (!window.KTS_LEGAL) return toast('법정서식을 불러오지 못했습니다 — 새로 고침한 뒤 다시 눌러 주세요');
   const pack = legalPack();
-  KTS_LEGAL.open({ data: pack });
+  /* 344 — 선택 단계 없이, 계약 유형·물건 용도에 맞는 서식이 바로 열린다 */
+  const form = legalUseIsHouse() ? 'f20' : 'f203';
+  const duo = legalDuoPack();
+  KTS_LEGAL.open({ form: form, data: pack, duo: duo });
   legalEnrich(pack['addr']);
+  if (duo) setTimeout(() => { try{ legalEnrichSide(duo); }catch(e){} }, 700);
 };
 $('#nextBtn').onclick = () => { const list = stepList(), i = list.indexOf(S.step); if (S.step === 0) return go(1); pvShowCurrent(); };
 /* 미리보기 모달 — 확대·축소·폭 맞춤·닫기·저장 */
@@ -3392,9 +3436,19 @@ async function propLoad(scope){
   openPropSheet(scope);
 }
 /* 275 — 토지대장으로 확정한 PNU 하나로 토지·건축물·이용계획·공시지가를 모두 붙였는지 화면에 보여 준다 */
-function gbRender(r, addr){
-  const box = $('#gbCard'); if (!box) return;
-  if (!r || r.st !== 'OK'){ box.hidden = true; box.innerHTML = ''; return; }
+function gbRender(r, addr, scope){
+  scope = scope || 'x';
+  /* 343 — 교환(갑·을)은 각자 결과 칸을 따로 갖는다. 한 칸에 덮어쓰지 않는다 */
+  const box = scope === 'a' ? $('#gbCardA') : (scope === 'b' ? $('#gbCardB') : $('#gbCard'));
+  if (!box) return;
+  const tag = scope === 'a' ? '<b>갑</b>갑 물건 · 4대 공부' : (scope === 'b' ? '<b>을</b>을 물건 · 4대 공부' : '4대 공부 확인');
+  if (!r || r.st !== 'OK'){
+    if (scope === 'x'){ box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = '<div class="gbc miss"><div class="gbh">' + tag + '<em>' + escH(addr || '') + '</em></div>'
+      + '<dl><dt>결과</dt><dd>' + escH((r && r.near && r.near.length) ? ('못 찾았습니다 — 비슷한 주소: ' + r.near[0]) : '못 찾았습니다 · 주소를 확인해 주세요') + '</dd></dl></div>';
+    return;
+  }
   const toji = r.toji || {}, ch = r.char || {}, pr = r.price || null;
   const b = (r.bld && r.bld.st === 'OK' && r.bld.items && r.bld.items[0]) || null;
   const jimok = ch.lndcgrCodeNm || toji.lndcgrCodeNm || '';
@@ -3410,10 +3464,14 @@ function gbRender(r, addr){
   if (jiga) rows.push(['공시지가', comma(jiga) + '원/㎡' + (yr ? ' (' + yr + '년)' : '') + (area ? ' · 총 ' + comma(Math.round(jiga * area)) + '원' : '')]);
   if (!rows.length){ box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
-  box.innerHTML = '<div class="gbc"><div class="gbh">4대 공부 확인<em>' + escH(r.addr || addr || '') + '</em></div>'
+  box.innerHTML = '<div class="gbc"><div class="gbh">' + tag + '<em>' + escH(r.addr || addr || '') + '</em></div>'
     + '<dl>' + rows.map(q => '<dt>' + q[0] + '</dt><dd>' + escH(q[1]) + '</dd>').join('') + '</dl>'
     + (r.pnu ? '<div class="pnu">확정 PNU ' + escH(r.pnu) + ' · 소재지·지목·면적·구조를 계약서에 넣었습니다</div>' : '')
     + '</div>';
+  /* 344 — 법정서식 자동 채움용으로 쪽별 4대 공부를 기억해 둔다 */
+  try{ (window.__gbSide = window.__gbSide || {})[scope] = { addr: r.addr || addr || '', jimok, land: area,
+    bldg: b && b.totArea ? +b.totArea : 0, struct: b ? [b.strctCdNm, b.mainPurpsCdNm].filter(Boolean).join(' ') : '',
+    use, jiga, pnu: r.pnu || '' }; }catch(e){}
 }
 async function propEnrich(scope, addr){
   if (!window.KTS_GB || !addr) return;
@@ -3423,10 +3481,10 @@ async function propEnrich(scope, addr){
     busyOff();
     if (!r || r.st !== 'OK'){
       if (r && r.near && r.near.length) toast('못 찾았습니다 — 비슷한 주소: ' + r.near.slice(0, 2).join(' / '));
-      gbRender(r, addr); return;
+      gbRender(r, addr, scope); return;
     }
     const done = fillProp(scope, gbPack(r, addr), true);
-    gbRender(r, addr);
+    gbRender(r, addr, scope);
     if (done.length){ refreshWrite(); toast('4대 공부로 ' + done.length + '칸을 더 채웠습니다'); }
   }catch(e){ busyOff(); }
 }
@@ -3501,7 +3559,7 @@ async function propEnrichForce(scope, addr){
       jigaYr: (r.price && r.price.stdrYear) ? String(r.price.stdrYear) : (ch.lastUpdtDt ? String(ch.lastUpdtDt).slice(0, 4) : '')
     }, true);
     refreshWrite();
-    gbRender(r, addr);
+    gbRender(r, addr, scope);
     toast(done.length ? ('4대 공부로 ' + done.length + '칸을 채웠습니다') : '이미 다 채워져 있습니다');
   }catch(e){ busyOff(); toast('4대 공부를 불러오지 못했습니다'); }
 }
@@ -3510,7 +3568,10 @@ async function propEnrichForce(scope, addr){
 function syncExProp(){
   const on = ['exchange', 'exbroker'].indexOf(curForm().id) >= 0;
   const box = $('#exProp'), row = $('#pclRow1'), tip = $('#pclTip'), list = $('#pclList'), tot = $('#pclTot');
+  const dual = $('#gbDual'), single = $('#gbCard');
   if (box) box.hidden = !on;
+  if (dual) dual.hidden = !on;
+  if (single){ if (on) single.hidden = true; else single.hidden = !String(single.innerHTML || '').trim(); }
   if (row) row.style.display = on ? 'none' : '';
   if (tip) tip.style.display = on ? 'none' : '';
   if (list) list.style.display = on ? 'none' : '';
@@ -3526,7 +3587,11 @@ function syncExProp(){
   if (eb && b && !eb.value) eb.value = first(getV(b.id));
 }
 /* 304 — 새 계약서·양식을 바꿈 때 교환 갑·을 주소칸도 비운다 */
-function exAddrClear(){ ['#exAddrA', '#exAddrB'].forEach(s => { const el = $(s); if (el) el.value = ''; }); }
+function exAddrClear(){ ['#exAddrA', '#exAddrB'].forEach(s => { const el = $(s); if (el) el.value = ''; });
+  try{ window.__gbSide = {}; }catch(e){}
+  ['#gbCardA', '#gbCardB'].forEach(s => { const el = $(s); if (el){ el.hidden = true; el.innerHTML = ''; } });
+  const dual = $('#gbDual'); if (dual) dual.hidden = true;
+}
 function exPropGo(g){
   const el = g === 'b' ? $('#exAddrB') : $('#exAddrA');
   const v = String((el && el.value) || '').trim();
