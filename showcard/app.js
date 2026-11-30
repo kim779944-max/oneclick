@@ -649,7 +649,9 @@
     const availW = (stageEl.clientWidth || wrap.clientWidth) - 44;
     const availH = (stageEl.clientHeight || wrap.clientHeight) - ((toolsEl ? toolsEl.offsetHeight : 0)) - 44;
     const pageW = 210 * MM, pageH = 297 * MM;
-    const fit = Math.min(availW / pageW, availH / pageH, 1.6);
+    /* 341번 — 휴대폰은 폭에 맞춰 크게 보여 준다(칸을 손가락으로 누를 수 있게). PC는 한 눈에 다 보이게 */
+    const narrow = (window.innerWidth || 390) <= 900;
+    const fit = narrow ? Math.min(availW / pageW, 1.6) : Math.min(availW / pageW, availH / pageH, 1.6);
     const s = zoomMode === 'fit' ? clamp(fit, 0.12, 1.6) : clamp(fit * zoomMul, 0.12, 3);
     scaleEl.style.transform = 'scale(' + s + ')';
     if (box) {
