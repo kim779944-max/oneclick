@@ -157,6 +157,7 @@
     return { r: r / n, g: g / n, b: b / n };
   }
 
+  let cutStrength = 1;
   function removeBackground(src) {
     const c = toCanvas(src, 820);
     const ctx = c.getContext('2d', { willReadFrequently: true });
@@ -193,7 +194,7 @@
       const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
       if (bins.has(key)) return true;
       const dr = r - bgR, dg = g - bgG, db = b - bgB;
-      return Math.sqrt(dr * dr + dg * dg + db * db) <= 30;
+      return Math.sqrt(dr * dr + dg * dg + db * db) <= 30 * cutStrength;
     };
 
     // 테두리에서 안쪽으로 번지는 채우기
@@ -231,7 +232,7 @@
     for (let x = 0; x < w; x++) { for (let d = 0; d < 3; d++) { scanBorder(x, d); scanBorder(x, h - 1 - d); } }
     for (let y = 0; y < h; y++) { for (let d = 0; d < 3; d++) { scanBorder(d, y); scanBorder(w - 1 - d, y); } }
     const ratio = removed / (w * h);
-    if (ratio > 0.93 || ratio < 0.004 || borderLeft / borderTotal > 0.18) {
+    if (ratio > 0.93 || ratio < 0.004 || borderLeft / borderTotal > (cutStrength > 1.2 ? 0.4 : 0.18)) {
       return regionCut(c, ctx, imgData);
     }
 
@@ -591,7 +592,9 @@
       d.appendChild(x);
       th.appendChild(d);
     });
-    $('#cutTools').classList.toggle('hidden', !state.sel.some(function (i) { return state.cells[i].img; }));
+    const hasImg = state.sel.some(function (i) { return state.cells[i].img; });
+    $('#cutTools').classList.toggle('hidden', !hasImg);
+    $('#cutStrengthWrap').classList.toggle('hidden', !hasImg);
   }
 
   function updateSelected(mutator) {
@@ -1033,6 +1036,13 @@
       state.settings.cutout = e.target.checked; save();
     });
     $('#btnRecut').addEventListener('click', recutSelected);
+    $('#segStrength').addEventListener('click', function (e) {
+      const b = e.target.closest('button[data-s]');
+      if (!b) return;
+      cutStrength = parseFloat(b.dataset.s) || 1;
+      $$('#segStrength button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      recutSelected();
+    });
     $('#btnOriginal').addEventListener('click', function () {
       updateSelected(function (c) { if (c.img) c.useOrig = true; });
       syncPanel();
