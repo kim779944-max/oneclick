@@ -225,7 +225,15 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
           </div>
           <div><label class="f" for="pPrice">가격(만원)</label><input class="i" id="pPrice" inputmode="numeric" placeholder="32000"></div>
           <div><label class="f" for="pArea">면적</label><input class="i" id="pArea" placeholder="845㎡ / 255평"></div>
-          <div><label class="f" for="pExp">만기일</label><input class="i" id="pExp" type="date"></div>
+          <div><label class="f" for="pExp">만기일</label><input class="i" id="pExp" type="date">
+            <div class="row" style="margin-top:5px;gap:5px" id="expQuick">
+              <button class="btn sm gho" type="button" data-exp="3">3일 뒤</button>
+              <button class="btn sm gho" type="button" data-exp="7">1주</button>
+              <button class="btn sm gho" type="button" data-exp="14">2주</button>
+              <button class="btn sm gho" type="button" data-exp="30">1달</button>
+            </div>
+            <div id="expLab" style="font-size:10px;color:#6F82A2;margin-top:4px"></div>
+          </div>
           <div><label class="f" for="pUrg">급매</label>
             <select class="s" id="pUrg"><option value="">보통</option><option value="1">급매</option></select>
           </div>
@@ -821,6 +829,23 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   }
 
   /* ══════════════ ③ 매물 ══════════════ */
+  function isoPlus(days){
+    var d = new Date(); d.setDate(d.getDate() + days);
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+  $$('#expQuick [data-exp]').forEach(function(b){
+    b.onclick = function(){
+      var v = isoPlus(Number(b.getAttribute('data-exp')));
+      $('#pExp').value = v;
+      $('#expLab').textContent = '만기일 ' + v + ' 로 잡았습니다';
+      toast('만기일 ' + v);
+    };
+  });
+  $('#pExp').addEventListener('change', function(){
+    var v = $('#pExp').value;
+    $('#expLab').textContent = v ? ('만기일 ' + v) : '';
+  });
+
   $('#pAdd').onclick = function(){
     var t = $('#pTitle').value.trim();
     if (!t){ toast('매물명을 적어 주세요.'); return; }
@@ -832,7 +857,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     });
     save(); renderAll();
     $('#pTitle').value=''; $('#pRegion').value=''; $('#pPrice').value=''; $('#pArea').value='';
-    $('#pExp').value=''; $('#pUrg').value=''; $('#pNote').value='';
+    $('#pExp').value=''; $('#pUrg').value=''; $('#pNote').value=''; $('#expLab').textContent='';
     toast('매물을 등록했습니다.');
   };
   function drawProps(){
