@@ -988,6 +988,172 @@
   function openModal(id) { $('#' + id).classList.remove('hidden'); }
   function closeModal(id) { $('#' + id).classList.add('hidden'); }
 
+  /* ── 341번: 미리보기 칸을 누를 때만 뜨는 「칸 고치기」 창 ──────────
+     상품명·금액·바코드 번호·행사 배지·사진을 이 칸 하나만 고친다.
+     여러 칸을 한꺼번에 채우는 기능은 왼쪽 「칸 선택」에 그대로 있다. */
+  let editIdx = -1;
+  function openCellEditor(i) {
+    editIdx = i;
+    state.sel = [i];
+    renderCellPick(); syncPanel(); save();
+    paintCellEditor();
+    openModal('modalCell');
+  }
+  function paintCellEditor() {
+    if (editIdx < 0) return;
+    const c = state.cells[editIdx] || emptyCell();
+    $('#ceNo').textContent = (editIdx + 1) + '번';
+    $('#ceName').value = c.name || '';
+    $('#cePrice').value = c.price ? fmtPrice(c.price) : '';
+    $('#ceBarcode').value = c.barcode || '';
+    $('#ceCustom').value = c.custom || '';
+    $('#ceCustomWrap').classList.toggle('hidden', c.event !== 'custom');
+    $('#ceColor').value = c.color || '#E8322B';
+    $$('#ceEvent button').forEach(function (b) {
+      b.setAttribute('aria-pressed', String((c.event || 'none') === b.dataset.v));
+    });
+    $$('#ceSwatches .sw').forEach(function (s) {
+      s.setAttribute('aria-pressed', String((s.dataset.c || '').toUpperCase() === String(c.color || '').toUpperCase()));
+    });
+    const pic = $('#cePic');
+    pic.textContent = '';
+    const entry = c.img && state.images[c.img];
+    if (entry) {
+      const im = document.createElement('img');
+      im.src = (!c.useOrig && entry.c) ? entry.c : entry.o;
+      im.alt = '';
+      pic.appendChild(im);
+      if (c.event && c.event !== 'none') {
+        const bd = document.createElement('span');
+        bd.className = 'ce-pic-badge';
+        bd.textContent = c.event === 'custom' ? (c.custom || '행사') : c.event;
+        bd.style.background = c.color || '#E8322B';
+        if (isLight(c.color)) bd.dataset.ink = 'dark';
+        pic.appendChild(bd);
+      }
+    } else {
+      const em = document.createElement('span');
+      em.className = 'ce-pic-empty';
+      em.textContent = c.name || c.price ? '사진 없음 — 글자만 나갑니다' : '빈 칸 — 사진·이름·가격을 넣으세요';
+      pic.appendChild(em);
+    }
+    $('#cePicTools').classList.toggle('hidden', !entry);
+  }
+  function editCell(mut) {
+    if (editIdx < 0) return;
+    mut(state.cells[editIdx]);
+    scheduleRender(); save();
+    paintCellEditor();
+  }
+
+  function bindCellEditor() {
+    $('#ceName').addEventListener('input', function (e) {
+      const v = e.target.value;
+      state.cells[editIdx].name = v;
+      scheduleRender(); save();
+      const p = $('#cePic');
+      if (!(state.cells[editIdx].img && state.images[state.cells[editIdx].img])) paintCellEditor();
+    });
+    $('#cePrice').addEventListener('input', function (e) {
+      const v = digits(e.target.value);
+      e.target.value = fmtPrice(v);
+      state.cells[editIdx].price = v;
+      scheduleRender(); save();
+    });
+    $('#ceBarcode').addEventListener('input', function (e) {
+      const v = digits(e.target.value);
+      e.target.value = v;
+      state.cells[editIdx].barcode = v;
+      scheduleRender(); save();
+    });
+    $('#ceCustom').addEventListener('input', function (e) {
+      const v = e.target.value;
+      state.cells[editIdx].custom = v;
+      if (state.cells[editIdx].event === 'custom') state.cells[editIdx].eventLabel = v;
+      scheduleRender(); save();
+    });
+    $('#ceEvent').addEventListener('click', function (e) {
+      const b = e.target.closest('button[data-v]');
+      if (!b) return;
+      state.cells[editIdx].event = b.dataset.v;
+      scheduleRender(); save(); paintCellEditor();
+    });
+    $('#ceSwatches').addEventListener('click', function (e) {
+      const s = e.target.closest('.sw');
+      if (!s) return;
+      state.cells[editIdx].color = s.dataset.c;
+      $('#ceColor').value = s.dataset.c;
+      scheduleRender(); save(); paintCellEditor();
+    });
+    $('#ceColor').addEventListener('input', function (e) {
+      state.cells[editIdx].color = e.target.value;
+      scheduleRender(); save(); paintCellEditor();
+    });
+    $('#ceScan').addEventListener('click', function () {
+      const inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = 'image/*';
+      inp.addEventListener('change', async function () {
+        const f = inp.files && inp.files[0];
+        if (!f) return;
+        toast('바코드를 읽는 중…', 6000);
+        try {
+          const img = await loadImageFromBlob(f);
+          const r = await window.ShowCardBarcode.readBarcode(img, {});
+          if (r && r.value) {
+            state.cells[editIdx].barcode = digits(r.value);
+            scheduleRender(); save(); paintCellEditor();
+            toast('바코드 ' + r.value + ' 를 읽었습니다');
+          } else toast('바코드를 못 읽었습니다 — 번호를 직접 입력해 주세요');
+        } catch (e) { toast('바코드를 읽지 못했습니다'); }
+      });
+      inp.click();
+    });
+    $('#cePhoto').addEventListener('click', function () { $('#ceFile').click(); });
+    $('#ceCam').addEventListener('click', function () { $('#ceFileCam').click(); });
+    $('#ceFile').addEventListener('change', async function (e) {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      await putPhoto(f);
+      paintCellEditor();
+    });
+    $('#ceFileCam').addEventListener('change', async function (e) {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      await putPhoto(f);
+      paintCellEditor();
+    });
+    $('#ceRecut').addEventListener('click', async function () {
+      await recutSelected();
+      paintCellEditor();
+    });
+    $('#ceOrig').addEventListener('click', function () {
+      editCell(function (c) { if (c.img) c.useOrig = true; });
+      state.cells[editIdx].useOrig = true;
+      paintCellEditor();
+    });
+    $('#cePicClear').addEventListener('click', function () {
+      state.cells[editIdx].img = null; state.cells[editIdx].useOrig = false;
+      scheduleRender(); syncPanel(); save(); paintCellEditor();
+    });
+    $('#ceClear').addEventListener('click', function () {
+      state.cells[editIdx] = emptyCell();
+      scheduleRender(); syncPanel(); save();
+      closeModal('modalCell');
+      toast((editIdx + 1) + '번 칸을 비웠습니다');
+    });
+    $('#ceDone').addEventListener('click', function () { closeModal('modalCell'); });
+    $('#ceBatch').addEventListener('click', function () {
+      closeModal('modalCell');
+      const det = $$('.panel details')[0];
+      if (det && !det.open) det.open = true;
+      const panel = $('#panel');
+      if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      toast('「칸 선택」에서 여러 칸을 고른 뒤 왼쪽에서 한꺼번에 고치세요', 3200);
+    });
+  }
+
   /* ── 이벤트 연결 ──────────────────────────────────────────── */
   function bind() {
     // 칸 선택
@@ -1004,13 +1170,12 @@
     });
     $('#btnSelNone').addEventListener('click', function () { setSelection([firstSel()]); save(); });
 
-    // 미리보기 칸 클릭
+    // 미리보기 칸 클릭 — 그 칸만 고치는 창이 뜬다(341번)
     $('#grid').addEventListener('click', function (e) {
+      if (e.target.closest('.cell-edit-hit')) return;
       const el = e.target.closest('.cell');
       if (!el) return;
-      toggleSel(parseInt(el.dataset.i, 10), e.ctrlKey || e.metaKey || e.shiftKey);
-      scheduleRender();
-      save();
+      openCellEditor(parseInt(el.dataset.i, 10));
     });
 
     // 텍스트 필드
@@ -1165,6 +1330,9 @@
     });
     $('#fOcr').addEventListener('change', function (e) { state.settings.ocr = e.target.checked; save(); });
     $('#btnApplyImport').addEventListener('click', applyImport);
+
+    // 칸 고치기 창 (341번)
+    bindCellEditor();
 
     // 출력 설정
     $('#fGuides').addEventListener('change', function (e) {

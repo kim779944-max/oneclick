@@ -142,11 +142,15 @@ img{display:block;max-width:100%}
 
 /* 슬림 한 줄 연락 버튼 */
 .biz-acts{display:grid;grid-template-columns:1fr 1fr 1fr 1.06fr;gap:5px;margin-top:9px;position:relative;z-index:1}
+/* 345번 — 버튼 글자가 기본 폰트로 떨어지거나 삐딱해 보이지 않게: 폰트·줄높이·정렬 고정 */
 .pact{display:flex;align-items:center;justify-content:center;gap:4px;height:31px;padding:0 3px;
-  border-radius:9px;text-decoration:none;font-size:10.5px;font-weight:900;letter-spacing:-.2px;color:#e8eef8;
-  border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);white-space:nowrap}
+  font-family:inherit;font-size:10.5px;font-weight:900;letter-spacing:-.2px;line-height:1;color:#e8eef8;
+  text-align:center;vertical-align:middle;
+  border-radius:9px;text-decoration:none;white-space:nowrap;position:relative;
+  border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05)}
+.pact>span{display:inline-block;line-height:1;transform:translateY(0)}
 .pact:active{transform:translateY(1px)}
-.pact svg{width:13px;height:13px;flex:0 0 auto}
+.pact svg{width:13px;height:13px;flex:0 0 auto;display:block}
 .pact.tel{border-color:rgba(34,197,94,.34);background:rgba(34,197,94,.13);color:#8ff0b4}
 .pact.sms{border-color:rgba(96,165,250,.32);background:rgba(96,165,250,.13);color:#a9ccff}
 .pact.kakao{background:#fee500;border-color:#fee500;color:#2a2200}
@@ -506,8 +510,11 @@ img{display:block;max-width:100%}
 .pact.out{border-color:rgba(122,255,180,.4);background:rgba(34,197,94,.14);color:#8ff0b4}
 .pact.img{border-color:rgba(226,186,122,.5);background:rgba(226,186,122,.12);color:#ffe3b0}
 .pact.edit{border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.06)}
-.pact .cnt{min-width:15px;height:15px;border-radius:999px;background:var(--acc);color:#141414;
-  font-size:9.5px;font-style:normal;font-weight:900;display:grid;place-items:center;padding:0 3px;margin-left:3px}
+/* 알림 숫자는 글자를 밀지 않고 오른쪽 위에 얹는다(문의 글자가 가운데에서 안 흔들리게) */
+.pact .cnt{position:absolute;top:-6px;right:-5px;min-width:15px;height:15px;border-radius:999px;
+  background:var(--acc);color:#141414;font-family:inherit;line-height:15px;
+  font-size:9.5px;font-style:normal;font-weight:900;display:block;text-align:center;padding:0 3px;margin:0;
+  box-shadow:0 0 0 1.5px #0A1725}
 
 .biz-tools{display:flex;align-items:center;gap:10px;margin:7px 3px 0}
 .biz-tools .wm{margin-right:auto;font-size:9px;font-weight:900;letter-spacing:.3px;color:#71829f}
@@ -897,10 +904,17 @@ body.guestmode{padding-bottom:84px}
   background:linear-gradient(135deg,#102138 0%,#0B1929 52%,#0A1725 100%);
   border:1px solid rgba(226,186,122,.16)
 }
+/* 345번 — 어두운 딥네이비 페이드 대신, 명함 색에 맞춘 반투명 「자막 백판」 위에 글자를 앉힌다.
+   사진은 40%까지 왼쪽으로 당겨 넓게 보이고, 백판은 사진 위로 16%쯤 자연스럽게 겹친다. */
 .biz .biz-paper .bp-in{
-  position:relative;z-index:2;width:100%;height:100%;
-  padding:16px 24% 12px 4.4%;
+  position:relative;z-index:2;
+  width:auto;height:calc(100% - 22px);margin:11px 24% 11px 3.4%;
+  padding:8px 12px;
   display:flex;flex-direction:column;justify-content:center;
+  border-radius:13px;border:1px solid rgba(255,255,255,.10);
+  background:linear-gradient(100deg,rgba(8,18,31,.90) 0%,rgba(8,18,31,.78) 58%,rgba(8,18,31,.52) 100%);
+  -webkit-backdrop-filter:blur(7px) saturate(1.05);backdrop-filter:blur(7px) saturate(1.05);
+  box-shadow:0 8px 22px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.06)
 }
 
 .biz .biz-paper .co{font-size:14px;font-size:4cqw;font-weight:900;letter-spacing:-.5px;line-height:1.2;color:#fff;
@@ -930,21 +944,23 @@ body.guestmode{padding-bottom:84px}
 .biz .biz-intro::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:2px;border-radius:2px;
   background:linear-gradient(180deg,rgba(226,186,122,.85),rgba(226,186,122,.15))}
 
-/* ---- 오른쪽 아담한 사진 (폭 20% · 세로 꽉) + 딥네이비 페이드 ---- */
+/* ---- 사진 (폭 40% · 세로 꽉) — 페이드 없이 사진 그대로 ---- */
 .biz .biz-paper .biz-pic{
   position:absolute;right:0;top:0;bottom:0;z-index:1;
-  width:20%;height:auto;flex:none;overflow:hidden;background:#0C1A2B
+  width:40%;height:auto;flex:none;overflow:hidden;background:#0C1A2B;
+  border-top-right-radius:18px;border-bottom-right-radius:18px
 }
 .biz .biz-paper .biz-pic .pic-img{
-  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%;
-  display:block;filter:saturate(1.04) contrast(1.03)
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 12%;
+  display:block;filter:saturate(1.03) contrast(1.02)
 }
+/* 사진과 백판이 만나는 자리만 아주 살짝 눌러 준다(사진 색은 그대로) */
 .biz .biz-paper .biz-pic .pic-wash{
   position:absolute;inset:0;pointer-events:none;
   background:
-    linear-gradient(90deg,#0A1725 0%,rgba(10,23,37,.95) 9%,rgba(10,23,37,.66) 30%,rgba(10,23,37,.24) 56%,rgba(10,23,37,.04) 80%,rgba(10,23,37,0) 100%),
-    linear-gradient(0deg,#0A1725 0%,rgba(10,23,37,.34) 10%,rgba(10,23,37,0) 34%),
-    linear-gradient(180deg,rgba(10,23,37,.42) 0%,rgba(10,23,37,0) 22%)
+    linear-gradient(90deg,rgba(10,23,37,.42) 0%,rgba(10,23,37,.12) 7%,rgba(10,23,37,0) 22%),
+    linear-gradient(0deg,rgba(10,23,37,.24) 0%,rgba(10,23,37,0) 18%),
+    linear-gradient(180deg,rgba(10,23,37,.20) 0%,rgba(10,23,37,0) 14%)
 }
 .biz .biz-paper .biz-pic .pic-mark{display:none}
 

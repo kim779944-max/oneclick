@@ -774,8 +774,10 @@
     }
 
     function exportPng() {
-      c.toBlob(function (b) {
-        if (!b) { toast('이미지를 만들지 못했습니다'); return; }
+      /* 336번 — 안드로이드 폰·모바일 브라우저에서 저장이 막히지 않게 3단계로 내려간다.
+         ① toBlob → ② toDataURL → ③ 화면에 이미지를 띄우고 길게 눌러 저장 */
+      var done = function (b) {
+        if (!b) { fallbackDataUrl(); return; }
         var fname = text(me.name || '전자명함').replace(/[\\/:*?"<>|]/g, '') + '_명함.png';
         var mode = pngMode; pngMode = 'download';
         /* ① 바로 보내기 — 폰 공유창에 사진 한 장으로 */
@@ -791,16 +793,54 @@
           } catch (e) { }
         }
         downloadPng(b, fname);
-      }, 'image/png');
+      };
+      try {
+        if (c.toBlob) {
+          c.toBlob(function (b) { if (b) done(b); else fallbackDataUrl(); }, 'image/png');
+          return;
+        }
+      } catch (e) { }
+      fallbackDataUrl();
+    }
+    function fallbackDataUrl() {
+      var url = '';
+      try { url = c.toDataURL('image/png'); } catch (e) { url = ''; }
+      if (!url || url.length < 64) { toast('이미지를 만들지 못했습니다 — 사진을 한 장 빼고 다시 해 보세요', 3200); return; }
+      var b = dataUrlToBlob(url);
+      if (b) { downloadPng(b, text(me.name || '전자명함').replace(/[\\/:*?"<>|]/g, '') + '_명함.png'); return; }
+      openPngWindow(url);
+    }
+    function dataUrlToBlob(u) {
+      try {
+        var p = u.split(','), bin = atob(p[1]), arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        return new Blob([arr], { type: 'image/png' });
+      } catch (e) { return null; }
+    }
+    /* 링크 내려받기가 막힌 브라우저(카톡 인앱·구형 웹뷰) — 이미지를 새 창에 띄우고 길게 눌러 저장 */
+    function openPngWindow(url) {
+      var w = window.open('', '_blank');
+      if (!w) { toast('이 기기에서는 새 창이 막혔습니다 — 크롬에서 열어 저장해 주세요', 3600); return; }
+      try {
+        w.document.write('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">'
+          + '<title>' + esc(me.name || '전자명함') + ' 명함</title>'
+          + '<body style="margin:0;background:#0b132b;text-align:center;font-family:sans-serif">'
+          + '<p style="color:#ffd7a4;font-size:14px;padding:10px 12px;margin:0">이미지를 길게 눌러 「이미지 저장」을 고르세요</p>'
+          + '<img src="' + url + '" style="width:100%;max-width:1080px;display:block;margin:0 auto"></body>');
+        w.document.close();
+      } catch (e) { toast('새 창에 이미지를 띄우지 못했습니다'); }
     }
     function downloadPng(b, fname) {
       var url = URL.createObjectURL(b);
       var a = document.createElement('a');
+      var canDl = 'download' in a;
       a.href = url;
-      a.download = fname;
+      if (canDl) a.download = fname;
+      a.rel = 'noopener';
       document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function () { try { URL.revokeObjectURL(url) } catch (e) { } }, 6000);
-      toast('명함 1장을 PNG로 저장했습니다 — 카톡·문자에 붙여 보내세요', 3600);
+      setTimeout(function () { try { URL.revokeObjectURL(url) } catch (e) { } }, 8000);
+      if (canDl) toast('명함 1장을 PNG로 저장했습니다 — 카톡·문자에 붙여 보내세요', 3600);
+      else openPngWindow(url);
     }
 
     var o = splitOrg(me);
@@ -808,11 +848,14 @@
     var stars = S.items.filter(function (v) { return v.starred })
       .sort(function (a, b) { return b.createdAt - a.createdAt }).slice(0, 3);
 
-    /* 333번 — PNG도 화면과 **같은 가로 명함**(일반 명함 1080×607 = 1.78:1).
-       사진은 오른쪽 20%에 얇게, 왼쪽으로 딥네이비 페이드. 그 아래 ★ 띠와 인삿말. */
+    /* 345번 — PNG도 화면과 **같은 가로 명함**(일반 명함 1080×607 = 1.78:1).
+       사진은 40%까지 왼쪽으로 넓게, 그 위에 명함 색 반투명 백판을 얹고 글자를 앉힌다. */
     var CARDH = 607;
-    var PW = Math.round(W * 0.20), PX = W - PW;
-    var TX = 66, TW = PX - TX - 46;
+    var PW = Math.round(W * 0.40), PX = W - PW;
+    /* 백판(자막 판) — 화면 .bp-in 과 같은 비율: 왼 3.4%, 오른쪽 76%까지 */
+    var PLX = Math.round(W * 0.034), PLY = 22;
+    var PLW = Math.round(W * 0.760) - PLX, PLH = CARDH - PLY * 2;
+    var TX = PLX + 26, TW = PLX + PLW - 26 - TX;
     var picSrc = me.photo || DEFAULT_PHOTO;
 
     var extra = [];
@@ -840,35 +883,41 @@
       cg.addColorStop(0, '#102138'); cg.addColorStop(.55, '#0B1929'); cg.addColorStop(1, '#0A1725');
       x.fillStyle = cg; x.fillRect(0, 0, W, CARDH);
 
-      /* 사진 — 오른쪽 20%, 왼쪽·아래로 딥네이비 페이드 */
+      /* 사진 — 오른쪽 40%, 사진 그대로(무거운 페이드 없음) */
       x.save();
-      x.beginPath(); x.rect(PX, 0, PW, CARDH); x.clip();
+      x.beginPath(); rr(x, PX, 0, PW, CARDH, 0); x.clip();
       x.fillStyle = '#0C1A2B'; x.fillRect(PX, 0, PW, CARDH);
       if (img && img.width) {
         var iw = img.width, ih = img.height;
         var sc = Math.max(PW / iw, CARDH / ih);
         var dw = iw * sc, dh = ih * sc;
-        x.drawImage(img, PX + (PW - dw) / 2, -(dh - CARDH) * 0.16, dw, dh);
+        x.drawImage(img, PX + (PW - dw) / 2, -(dh - CARDH) * 0.12, dw, dh);
       }
-      var rg = x.createLinearGradient(PX, 0, W, 0);
-      rg.addColorStop(0, 'rgba(10,23,37,1)'); rg.addColorStop(.09, 'rgba(10,23,37,.95)');
-      rg.addColorStop(.30, 'rgba(10,23,37,.66)'); rg.addColorStop(.56, 'rgba(10,23,37,.24)');
-      rg.addColorStop(.80, 'rgba(10,23,37,.04)'); rg.addColorStop(1, 'rgba(10,23,37,0)');
-      x.fillStyle = rg; x.fillRect(PX, 0, PW, CARDH);
-      var bg2 = x.createLinearGradient(0, CARDH - 130, 0, CARDH);
-      bg2.addColorStop(0, 'rgba(10,23,37,0)'); bg2.addColorStop(1, 'rgba(10,23,37,.85)');
-      x.fillStyle = bg2; x.fillRect(PX, CARDH - 130, PW, 130);
-      var tg = x.createLinearGradient(0, 0, 0, 70);
-      tg.addColorStop(0, 'rgba(10,23,37,.55)'); tg.addColorStop(1, 'rgba(10,23,37,0)');
-      x.fillStyle = tg; x.fillRect(PX, 0, PW, 70);
+      var rg = x.createLinearGradient(PX, 0, PX + PW * 0.14, 0);
+      rg.addColorStop(0, 'rgba(10,23,37,.40)'); rg.addColorStop(1, 'rgba(10,23,37,0)');
+      x.fillStyle = rg; x.fillRect(PX, 0, PW * 0.14, CARDH);
+      var bg2 = x.createLinearGradient(0, CARDH - 90, 0, CARDH);
+      bg2.addColorStop(0, 'rgba(10,23,37,0)'); bg2.addColorStop(1, 'rgba(10,23,37,.22)');
+      x.fillStyle = bg2; x.fillRect(PX, CARDH - 90, PW, 90);
       x.restore();
+
+      /* 자막 백판 — 명함 색(딥네이비) 반투명 판. 사진 위로 16%쯤 자연스럽게 겹친다 */
+      var pg = x.createLinearGradient(PLX, 0, PLX + PLW, 0);
+      pg.addColorStop(0, 'rgba(8,18,31,.92)'); pg.addColorStop(.58, 'rgba(8,18,31,.82)');
+      pg.addColorStop(1, 'rgba(8,18,31,.56)');
+      x.save();
+      x.shadowColor = 'rgba(0,0,0,.30)'; x.shadowBlur = 26; x.shadowOffsetY = 8;
+      rr(x, PLX, PLY, PLW, PLH, 26); x.fillStyle = pg; x.fill();
+      x.restore();
+      x.strokeStyle = 'rgba(255,255,255,.10)'; x.lineWidth = 2;
+      rr(x, PLX, PLY, PLW, PLH, 26); x.stroke();
 
       /* 글 — 상호 · 직책 이름 · 전문분야 · 연락 · 강점 */
       x.textAlign = 'left';
       var orgLines = wrapWords(text(o.org || '전자명함'), font(48, 900), TW, 2);
       var hasBadge = !!me.field;
       var blockH = orgLines.length * 60 + 58 + (hasBadge ? 52 : 0) + 62 + extra.length * 40 + (me.strength ? 40 : 0);
-      var cy = Math.max(46, Math.round((CARDH - blockH) / 2));
+      var cy = PLY + Math.max(14, Math.round((PLH - blockH) / 2));
       x.fillStyle = '#ffffff'; x.font = font(48, 900);
       orgLines.forEach(function (ln, i) { x.fillText(ln, TX, cy + 48 + i * 60); });
       var ny = cy + orgLines.length * 60 + 12;
@@ -1005,6 +1054,8 @@
       return new Promise(function (res) {
         var im = new Image(), done = false;
         function fin(v) { if (done) return; done = true; res(v); }
+        /* 원격 사진이 캔버스를 오염시켜 저장이 막히지 않게 CORS 허용으로 받는다 */
+        if (!/^data:/i.test(src)) im.crossOrigin = 'anonymous';
         im.onload = function () { fin((im.naturalWidth || im.width) ? im : null) };
         im.onerror = function () { fin(null) };
         im.src = src;

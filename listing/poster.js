@@ -277,17 +277,12 @@
     page.appendChild(d);
   }
 
-  /* 저장 캔버스 — 직인 도장 없이(테두리 없는 QR만 코너), 사진 위에 인셋 */
+  /* 저장 캔버스 — 336번: QR 없음. 세로형에서만 그림 2장 인셋을 얹는다 */
   function decorateCanvas(ctx, R, o, k) {
     var P = B.plan(R, o);
     var land = o !== 'port';
-    /* 1) 네모 테두리 없는 QR — 종이 맨 구석 */
-    var size = land ? 90 : 136, mg = land ? 5 : 8;
-    var qx = P.W - size - mg, qy = P.foot.y + P.foot.h - size - mg;
-    var off = document.createElement('canvas');
-    paintQR(off, size, qrText(), k);
-    ctx.drawImage(off, qx, qy, off.width / k, off.height / k);
-    /* 2) 그림 2장 — 메인 사진 속 코너 인셋 */
+    if (land) return Promise.resolve();
+    /* 그림 2장 — 메인 사진 속 코너 인셋 */
     var info = insetInfo();
     if (!info || !P.photo) return Promise.resolve();
     return insetImage(info).then(function (img) {
@@ -393,7 +388,6 @@
     if (marking && !guest) addMarkOverlay(P);
     bindEdit();
     bindSlots();
-    bindSeal();
   }
 
   /* 302수리C — 큰 사진·위성·지적도 칸을 누르면 그 칸만 골라 바꾼다 */

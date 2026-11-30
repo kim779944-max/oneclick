@@ -1,5 +1,6 @@
-/* 쇼카드 프린터 서비스워커 — 설치형 앱으로 바로 열리게 캐시 */
-const CACHE = 'showcard-v3';
+/* 쇼카드 프린터 서비스워커 — 341번: **network-first**
+   새로고침 없이도 항상 최신판이 뜨게 한다. 인터넷이 끊겼을 때만 캐시로 대신한다. */
+const CACHE = 'showcard-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -16,7 +17,7 @@ const ASSETS = [
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()).catch(() => self.skipWaiting())
+    caches.open(CACHE).then((c) => c.addAll(ASSETS).catch(() => { })).then(() => self.skipWaiting())
   );
 });
 
@@ -27,6 +28,8 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+/* 네비게이션(주소로 열기)까지 포함해 모든 GET을 네트워크에서 먼저 받는다.
+   성공하면 조용히 캐시에 갱신해 두고, 실패했을 때만 캐시로 내려간다. */
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -34,21 +37,18 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;   // CDN(OCR) 등은 그대로 네트워크
 
   e.respondWith(
-    caches.match(req).then((hit) => {
-      if (hit) {
-        // 뒤에서 조용히 갱신
-        fetch(req).then((res) => {
-          if (res && res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone()));
-        }).catch(() => {});
-        return hit;
+    fetch(req).then((res) => {
+      if (res && res.ok && res.type === 'basic') {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => { });
       }
-      return fetch(req).then((res) => {
-        if (res && res.ok && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
-        }
-        return res;
-      }).catch(() => caches.match('./index.html'));
+      return res;
+    }).catch(() => {
+      return caches.match(req).then((hit) => {
+        if (hit) return hit;
+        if (req.mode === 'navigate') return caches.match('./index.html');
+        return Response.error();
+      });
     })
   );
 });

@@ -514,7 +514,7 @@
     return out;
   }
 
-  /* 감동의 글 — 자리에 맞춰 글씨를 줄여 **끝까지** 넣는다(잘라내지 않는다) */
+  /* 물건 설명 — 자리에 맞춰 글씨를 줄여 **끝까지** 넣는다(잘라내지 않는다) */
   function fitStory(text, maxW, maxH) {
     var sizes = [25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14];
     var best = null;
@@ -530,68 +530,72 @@
     return best;
   }
 
-  /* 가로 16:9 — 왼쪽: 제목·주소·감동의 글 / 오른쪽: 큰 사진 + (썸네일·인셋) / 아래: 01·02·03 */
+  /* 가로 16:9 — 336번: **왼쪽 = 물건 내용 / 오른쪽 = 사진(1~5장 자동)** 두 기둥
+     · 왼쪽: 제목·주소·핵심조건 → 물건 설명 → 01 물건 개요 → (02 핵심 포인트 · 03 실투자 잔가)
+     · 오른쪽: 사진이 위에서 아래까지 채운다(1장이면 꽉, 여러 장이면 큰 사진 + 아래 줄)
+     · QR(직인) 없음 */
   function planLand(m, o) {
     o = o || {};
     var W = LAND.W, H = LAND.H, PAD = 44;
-    var headH = 236, footH = 88;
-    var cardsY = 704, cardsH = H - footH - cardsY - 14;      /* 274 */
+    var headH = 208, footH = 88;
+    var contentBottom = H - footH - 16;
     var nPh = (m.photos || []).length;
     var hasSat = !!m.map && !o.noSat, hasCad = !!m.cad;
-    var LW = 672, MX = PAD + LW + 56, MW = W - MX;
-    var mediaBottom = cardsY - 18;
+    var LW = 1048, GAPX = 28;
+    var MX = PAD + LW + GAPX, MW = W - PAD - MX;
     var out = {
       W: W, H: H, orient: 'land', pad: PAD,
-      head: { x: 0, y: 0, w: W, h: headH },
+      head: { x: PAD, y: 0, w: LW, h: headH },
       foot: { x: 0, y: H - footH, w: W, h: footH },
-      story: { x: PAD, y: headH + 8, w: LW, h: mediaBottom - headH - 8 },
+      story: { x: PAD, y: headH + 12, w: LW, h: 282 },
       photo: null, inset: null,
-      thumbs: { x: MX, y: 0, w: MW, h: 0, gap: 10, cells: [] },
+      thumbs: { x: MX, y: 0, w: MW, h: 0, gap: 12, cells: [] },
       blocks: [], cards: []
     };
+    var MH = contentBottom;                       /* 오른쪽 기둥은 머리부터 발까지 꽉 */
+    var thH = Math.round(MW * 0.21);
     if (nPh === 1) {
-      out.photo = { x: MX, y: 0, w: MW, h: mediaBottom, idx: 0 };
-    } else if (nPh === 2) {
-      out.photo = { x: MX, y: 0, w: MW, h: mediaBottom, idx: 0 };
-      var iw = Math.round(MW * 0.31), ih = Math.round(iw * 0.72);
-      out.inset = { x: MX + MW - 24 - iw, y: mediaBottom - 22 - ih, w: iw, h: ih, idx: 1 };
-    } else if (nPh >= 3) {
-      var thH = 128;
-      out.photo = { x: MX, y: 0, w: MW, h: mediaBottom - 16 - thH, idx: 0 };
-      out.thumbs = { x: MX, y: out.photo.h + 16, w: MW, h: thH, gap: 10, cells: [] };
+      out.photo = { x: MX, y: 0, w: MW, h: MH, idx: 0 };
+    } else if (nPh >= 2) {
+      out.photo = { x: MX, y: 0, w: MW, h: MH - thH - 12, idx: 0 };
+      out.thumbs = { x: MX, y: MH - thH, w: MW, h: thH, gap: 12, cells: [] };
       for (var i = 1; i < nPh && out.thumbs.cells.length < 4; i++) out.thumbs.cells.push({ k: 'photo', idx: i });
       if (hasCad && out.thumbs.cells.length < 4) out.thumbs.cells.push({ k: 'cad', idx: -1 });
     } else {
       var kinds = [];
       if (hasSat) kinds.push('sat');
       if (hasCad) kinds.push('cad');
-      if (kinds.length === 1) out.blocks.push({ k: kinds[0], x: MX, y: 0, w: MW, h: mediaBottom });
+      if (kinds.length === 1) out.blocks.push({ k: kinds[0], x: MX, y: 0, w: MW, h: MH });
       else if (kinds.length === 2) {
         var w1 = (MW - 12) / 2;
-        out.blocks.push({ k: 'sat', x: MX, y: 0, w: w1, h: mediaBottom });
-        out.blocks.push({ k: 'cad', x: MX + w1 + 12, y: 0, w: w1, h: mediaBottom });
+        out.blocks.push({ k: 'sat', x: MX, y: 0, w: w1, h: MH });
+        out.blocks.push({ k: 'cad', x: MX + w1 + 12, y: 0, w: w1, h: MH });
       }
     }
-    var st = fitStory(m.story || '', out.story.w - 58, out.story.h - 96);
-    out.storySize = st.size; out.storyLH = st.lh; out.storyLines = st.lines;
-    /* 글 내용에 맞춰 상자를 줄인다 — 아래가 텅 비어 보이지 않게 */
-    out.story.h = Math.min(out.story.h, 92 + st.lines.length * st.lh + 30);
 
-    /* 01 카드 — 제원을 두 칸으로 나눠 전부 앉힌다 */
+    var st = fitStory(m.story || '', out.story.w - 58, 160);
+    out.storySize = st.size; out.storyLH = st.lh; out.storyLines = st.lines;
+    out.story.h = Math.min(282, 92 + st.lines.length * st.lh + 30);
+
+    /* 01은 왼쪽 기둥 전체 폭(제원 2칸), 02·03은 그 아래 나란히 */
+    var cardTop = out.story.y + out.story.h + 16;
+    var avail = contentBottom - cardTop;
+    var h1 = Math.round(Math.max(186, Math.min(226, avail * 0.44)));
+    var h2 = avail - h1 - 16;
+    if (h2 < 220) { h1 = Math.round(avail * 0.4); h2 = avail - h1 - 16; }
+
     var specs = m.specs || [];
     var half = Math.ceil(specs.length / 2);
     out.specCols = [specs.slice(0, half), specs.slice(half)];
     var rows = Math.max(out.specCols[0].length, out.specCols[1].length, 1);
-    var sfs = 20, rowH = Math.round((cardsH - 72) / rows);
-    if (rowH > 34) rowH = 34;
-    if (rowH < sfs + 8) sfs = Math.max(13, rowH - 8);
-    out.specSize = sfs; out.rowH = rowH;
+    var rowH = Math.min(34, Math.round((h1 - 66) / rows));
+    out.specSize = Math.max(13, rowH - 8); out.rowH = rowH;
     out.pointSize = 23; out.ptH = 38;
 
-    var gapC = 16, c1w = 740, c2w = Math.round((W - PAD * 2 - c1w - gapC * 2) / 2), cy = cardsY;
-    out.cards.push({ k: 'c1', num: '01', t: '물건 개요', x: PAD, y: cy, w: c1w, h: cardsH });
-    out.cards.push({ k: 'c2', num: '02', t: '핵심 포인트', x: PAD + c1w + gapC, y: cy, w: c2w, h: cardsH });
-    out.cards.push({ k: 'c3', num: '03', t: '실투자 잔가', x: PAD + c1w + gapC + c2w + gapC, y: cy, w: c2w, h: cardsH });
+    var c2w = Math.round((LW - 16) * 0.58), c3w = LW - 16 - c2w, y2 = cardTop + h1 + 16;
+    out.cards.push({ k: 'c1', num: '01', t: '물건 개요', x: PAD, y: cardTop, w: LW, h: h1 });
+    out.cards.push({ k: 'c2', num: '02', t: '핵심 포인트', x: PAD, y: y2, w: c2w, h: h2 });
+    out.cards.push({ k: 'c3', num: '03', t: '실투자 잔가', x: PAD + c2w + 16, y: y2, w: c3w, h: h2 });
     return out;
   }
 
@@ -740,7 +744,7 @@
     if (land) {
       /* 제목 — 두 줄까지, 줄여서라도 끝까지 (주소·핵심조건은 머리 아래쪽에 고정) */
       var full = m.title + (m.titleAccent ? ' ' + m.titleAccent : '');
-      var titleTop = 26, maxTitleH = P.head.h - 26 - 92;
+      var titleTop = 24, maxTitleH = P.head.h - 24 - 96;
       var tsz = 56, tH2 = Math.round(tsz * 1.2), tl = wrap(full, f(tsz, 900), P.story.w * 0.94, 2);
       while (tsz > 30 && (tl.length > 2 || tl.length * tH2 > maxTitleH)) {
         tsz -= 2; tH2 = Math.round(tsz * 1.2); tl = wrap(full, f(tsz, 900), P.story.w * 0.94, 2);
@@ -750,11 +754,11 @@
       /* 주소 — 풀주소를 줄여서라도 한 줄에 다 넣는다 */
       var asz = fitLine('📍 ' + m.addr, P.story.w, 26, 14, 600);
       x.fillStyle = '#b9c8dc'; x.font = f(asz, 600);
-      x.fillText('📍 ' + m.addr, P.pad, P.head.h - 62);
+      x.fillText('📍 ' + m.addr, P.pad, P.head.h - 66);
       /* 핵심 조건 한 줄 */
       var psz = fitLine(m.point, P.story.w, 23, 14, 800);
       x.fillStyle = C.gold; x.font = f(psz, 800);
-      x.fillText(m.point, P.pad, P.head.h - 26);
+      x.fillText(m.point, P.pad, P.head.h - 30);
       x.fillStyle = 'rgba(226,186,122,.45)';
       x.fillRect(P.pad, P.head.h - 8, P.story.w, 1.5);
     } else {
@@ -779,7 +783,7 @@
       x.fillStyle = C.org; x.fillRect(0, P.head.h - 5, P.W, 5);
     }
 
-    /* ---------- 감동의 글 (가로형은 왼쪽 기둥) ---------- */
+    /* ---------- 물건 설명 (가로형은 왼쪽 기둥) ---------- */
     if (land && P.story) {
       var S0 = P.story;
       x.fillStyle = 'rgba(255,255,255,.03)';
@@ -790,7 +794,7 @@
       x.fillText('“', S0.x + 22, S0.y + 62);
       x.fillStyle = C.gold; x.font = f(18, 900);
       try { x.letterSpacing = '2px'; } catch (e) { }
-      x.fillText('감동의 글', S0.x + 74, S0.y + 42);
+      x.fillText('물건 설명', S0.x + 74, S0.y + 42);
       try { x.letterSpacing = '0px'; } catch (e) { }
       x.fillStyle = '#dfe7f3'; x.font = f(P.storySize, 500);
       var sTop = S0.y + 92 + Math.max(0, (S0.h - 92 - P.storyLines.length * P.storyLH) / 2 - 10);
@@ -803,7 +807,7 @@
     if (P.photo) {
       var ph = P.photo;
       x.save();
-      if (land) { x.beginPath(); x.rect(ph.x, ph.y, ph.w, ph.h); x.clip(); }
+      if (land) { rr(x, ph.x, ph.y, ph.w, ph.h, 16); x.clip(); }
       else { rr(x, ph.x, ph.y, ph.w, ph.h, 10); x.clip(); }
       x.fillStyle = C.navy2; x.fillRect(ph.x, ph.y, ph.w, ph.h);
       var drew = cover(x, imgs.main, ph.x, ph.y, ph.w, ph.h, 0);
@@ -814,16 +818,6 @@
         x.textAlign = 'left';
       }
       if (m.polygon && m.polygon.photo === 0) polygon(x, m.polygon.points, ph.x, ph.y, ph.w, ph.h);
-      if (land) {
-        /* 왼쪽·아래로 딥네이비 페이드 — 글 기둥과 경계선 없이 이어진다 */
-        var lg = x.createLinearGradient(ph.x, 0, ph.x + ph.w * 0.34, 0);
-        lg.addColorStop(0, 'rgba(11,21,38,1)'); lg.addColorStop(.35, 'rgba(11,21,38,.55)');
-        lg.addColorStop(.7, 'rgba(11,21,38,.14)'); lg.addColorStop(1, 'rgba(11,21,38,0)');
-        x.fillStyle = lg; x.fillRect(ph.x, ph.y, ph.w * 0.34, ph.h);
-        var bg0 = x.createLinearGradient(0, ph.y + ph.h * 0.72, 0, ph.y + ph.h);
-        bg0.addColorStop(0, 'rgba(11,21,38,0)'); bg0.addColorStop(1, 'rgba(11,21,38,.92)');
-        x.fillStyle = bg0; x.fillRect(ph.x, ph.y + ph.h * 0.72, ph.w, ph.h * 0.28);
-      }
       x.restore();
     }
 
@@ -832,8 +826,8 @@
     function locImg(b) { return b.k === 'cad' ? imgs.cad : imgs.map; }
     function drawLoc(b) {
       x.save();
-      x.fillStyle = '#fff'; rr(x, b.x, b.y, b.w, b.h, land ? 0 : 10); x.fill();
-      rr(x, b.x, b.y, b.w, b.h, land ? 0 : 10); x.clip();
+      x.fillStyle = '#fff'; rr(x, b.x, b.y, b.w, b.h, land ? 16 : 10); x.fill();
+      rr(x, b.x, b.y, b.w, b.h, land ? 16 : 10); x.clip();
       x.fillStyle = '#eef3f9'; x.fillRect(b.x, b.y, b.w, b.h);
       var im = locImg(b);
       if (im) cover(x, im, b.x, b.y, b.w, b.h, 0);
@@ -880,8 +874,8 @@
     for (var k = 0; k < nCell; k++) {
       var cx = T.x + k * (cellW + T.gap), cy = T.y, cell = cellsT[k];
       x.save();
-      x.fillStyle = '#fff'; rr(x, cx, cy, cellW, T.h, land ? 0 : 8); x.fill();
-      rr(x, cx, cy, cellW, T.h, land ? 0 : 8); x.clip();
+      x.fillStyle = '#fff'; rr(x, cx, cy, cellW, T.h, land ? 14 : 8); x.fill();
+      rr(x, cx, cy, cellW, T.h, land ? 14 : 8); x.clip();
       if (cell.k === 'photo') {
         var sub = null;
         for (var s2 = 0; s2 < subs.length; s2++) if (subs[s2].idx === cell.idx) sub = subs[s2];
@@ -1026,7 +1020,7 @@
       }
     } else if (cd.k === 'c3') {
       /* 321번 — 「03 실투자 잔가」 제목과 그 아래 「실인수 잔가」가 맞닿던 것: 아래로 넉넉히 띄운다 */
-      var labY = cd.y + (land ? 102 : 88);
+      var labY = cd.y + Math.min(102, Math.round(cd.h * 0.36));
       x.fillStyle = C.ink3; x.font = f(land ? 24 : 24, 800);
       x.fillText(m.money.label, cd.x + pad + 4, labY);
       x.fillStyle = C.ink3; x.font = f(land ? 17 : 18, 700);
@@ -1035,15 +1029,18 @@
       var big = m.money.value || '—';
       var maxW = cd.w - pad * 2 - 8;
       while (measure(big, f(bigS, 900)) > maxW && bigS > 40) bigS -= 4;
+      /* 카드 높이에 맞춰 가격 글씨를 줄인다(작은 카드에서 아래 「추천 용도」와 겹치지 않게) */
+      if (land) bigS = Math.max(46, Math.min(bigS, Math.round((cd.h - 96 - 96) * 0.9)));
       x.fillStyle = C.org; x.font = f(bigS, 900);
-      var bigY = cd.y + (land ? 182 : 92 + bigS * 0.80);
+      var bigY = land ? (labY + 34 + bigS * 0.62) : (cd.y + 92 + bigS * 0.80);
       x.fillText(big, cd.x + pad + 4, bigY);
       if (m.money.sub) {
         x.fillStyle = C.ink3; x.font = f(land ? 17 : 18, 700);
-        x.fillText(clip(m.money.sub, f(land ? 17 : 18, 700), cd.w - pad * 2), cd.x + pad + 6, bigY + (land ? 30 : 26));
+        x.fillText(clip(m.money.sub, f(land ? 17 : 18, 700), cd.w - pad * 2), cd.x + pad + 6, bigY + (land ? 28 : 26));
       }
       var by = land ? (cd.y + cd.h - 52) : (cd.y + 92 + Math.round(bigS * 1.10) + 34);
       if (by + (land ? 36 : 40) > cd.y + cd.h - 8) by = cd.y + cd.h - (land ? 46 : 52);
+      if (land && by < bigY + 22) by = Math.min(cd.y + cd.h - 46, bigY + 22);
       x.fillStyle = C.org; rr(x, cd.x + pad, by, land ? 92 : 100, land ? 36 : 40, 5); x.fill();
       x.fillStyle = '#fff'; x.font = f(land ? 17 : 18, 900); x.textAlign = 'center';
       x.fillText('추천 용도', cd.x + pad + (land ? 46 : 50), by + (land ? 24 : 27));
@@ -1078,9 +1075,9 @@
       x.fillText(b.phone || '', tx + 27, F.y + 80);
       x.textAlign = 'right';
       x.fillStyle = '#8fa2bb'; x.font = f(16, 600);
-      x.fillText(m.tagline, sealX - 20, F.y + 56);
+      x.fillText(clip(m.tagline || '', f(16, 600), 600), F.x + F.w - pad, F.y + 56);
       var extra = [b.fax ? 'FAX ' + b.fax : '', b.email || ''].filter(Boolean).join('  ·  ');
-      if (extra) x.fillText(clip(extra, f(16, 600), 430), sealX - 20, F.y + 80);
+      if (extra) x.fillText(clip(extra, f(16, 600), 600), F.x + F.w - pad, F.y + 80);
       x.textAlign = 'left';
     } else {
       x.fillStyle = C.gold; x.font = f(26, 900);
@@ -1120,7 +1117,7 @@
     /* ---------- 머리 ---------- */
     if (land) {
       var fullT = m.title + (m.titleAccent ? ' ' + m.titleAccent : '');
-      var titleTop = 26, maxTitleH = P.head.h - 26 - 92;
+      var titleTop = 24, maxTitleH = P.head.h - 24 - 96;
       var tsz = 56, tH = Math.round(tsz * 1.2), tl = wrap(fullT, f(tsz, 900), P.story.w * 0.94, 2);
       while (tsz > 30 && (tl.length > 2 || tl.length * tH > maxTitleH)) {
         tsz -= 2; tH = Math.round(tsz * 1.2); tl = wrap(fullT, f(tsz, 900), P.story.w * 0.94, 2);
@@ -1129,15 +1126,15 @@
         + '<span class="edt"' + ed('title') + '>' + tl.map(esc).join('<br>') + '</span>'
         + '</div>';
       var asz = fitLine('📍 ' + m.addr, P.story.w, 26, 14, 600);
-      h += '<div class="edt" style="' + abs(P.pad, P.head.h - 62 - 22, P.story.w, 30) + 'font-size:' + asz + 'px;line-height:30px;font-weight:600;color:#b9c8dc;white-space:nowrap;overflow:hidden"' + ed('addr') + '>📍 ' + esc(m.addr) + '</div>';
+      h += '<div class="edt" style="' + abs(P.pad, P.head.h - 86, P.story.w, 30) + 'font-size:' + asz + 'px;line-height:30px;font-weight:600;color:#b9c8dc;white-space:nowrap;overflow:hidden"' + ed('addr') + '>📍 ' + esc(m.addr) + '</div>';
       var psz = fitLine(m.point, P.story.w, 23, 14, 800);
-      h += '<div class="edt" style="' + abs(P.pad, P.head.h - 26 - 20, P.story.w, 26) + 'font-size:' + psz + 'px;line-height:26px;font-weight:800;color:' + C.gold + ';white-space:nowrap;overflow:hidden"' + ed('point') + '>' + esc(m.point) + '</div>';
+      h += '<div class="edt" style="' + abs(P.pad, P.head.h - 46, P.story.w, 26) + 'font-size:' + psz + 'px;line-height:26px;font-weight:800;color:' + C.gold + ';white-space:nowrap;overflow:hidden"' + ed('point') + '>' + esc(m.point) + '</div>';
       h += '<div style="' + abs(P.pad, P.head.h - 8, P.story.w, 2) + 'background:rgba(226,186,122,.45)"></div>';
-      /* 감동의 글 */
+      /* 물건 설명 */
       var S0 = P.story;
       h += '<div style="' + abs(S0.x, S0.y, S0.w, S0.h) + 'border-radius:16px;border:1px solid rgba(226,186,122,.30);background:rgba(255,255,255,.03)"></div>';
       h += '<div style="' + abs(S0.x + 22, S0.y + 16, 60, 60) + 'font-size:52px;line-height:60px;font-weight:900;color:rgba(226,186,122,.9)">“</div>';
-      h += '<div style="' + abs(S0.x + 74, S0.y + 26, 240, 24) + 'font-size:18px;font-weight:900;letter-spacing:2px;color:' + C.gold + '">감동의 글</div>';
+      h += '<div style="' + abs(S0.x + 74, S0.y + 26, 240, 24) + 'font-size:18px;font-weight:900;letter-spacing:2px;color:' + C.gold + '">물건 설명</div>';
       var sTopD = S0.y + 92 + Math.max(0, (S0.h - 92 - P.storyLines.length * P.storyLH) / 2 - 10);
       P.storyLines.forEach(function (ln, i) {
         h += '<div style="' + abs(S0.x + 28, sTopD - P.storySize * 0.82 + i * P.storyLH, S0.w - 56, P.storyLH) + 'font-size:' + P.storySize + 'px;line-height:' + P.storyLH + 'px;font-weight:500;color:#dfe7f3;white-space:nowrap">' + esc(ln) + '</div>';
@@ -1158,12 +1155,10 @@
     /* ---------- 대표 사진 ---------- */
     if (P.photo) {
       var ph = P.photo;
-      h += '<div class="pb-slot" data-slot="photo:0" style="' + abs(ph.x, ph.y, ph.w, ph.h) + (land ? '' : 'border-radius:10px;') + 'overflow:hidden;background:' + C.navy2 + '">';
+      h += '<div class="pb-slot" data-slot="photo:0" style="' + abs(ph.x, ph.y, ph.w, ph.h) + 'border-radius:16px;overflow:hidden;background:' + C.navy2 + '">';
       if (m.photos[0]) h += '<img src="' + esc(m.photos[0]) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block">';
       else h += '<div style="display:grid;place-items:center;height:100%;color:#7d90aa;font-size:26px;font-weight:800">현장 사진 준비 중</div>';
       if (m.polygon && m.polygon.photo === 0) h += polySvg(m.polygon.points);
-      if (land) h += '<div style="position:absolute;left:0;top:0;width:' + Math.round(ph.w * 0.34) + 'px;height:100%;background:linear-gradient(90deg,rgba(11,21,38,1) 0%,rgba(11,21,38,.55) 35%,rgba(11,21,38,.14) 70%,rgba(11,21,38,0) 100%)"></div>'
-        + '<div style="position:absolute;left:0;bottom:0;width:100%;height:' + Math.round(ph.h * 0.28) + 'px;background:linear-gradient(0deg,rgba(11,21,38,.92),rgba(11,21,38,0))"></div>';
       h += '</div>';
     }
 
@@ -1171,7 +1166,7 @@
     (P.blocks || []).forEach(function (b) {
       var lbl = b.k === 'cad' ? '지적도' : '위성사진';
       var src = b.k === 'cad' ? (m.cad || '') : (m.map || '');
-      h += '<div class="pb-slot" data-slot="' + b.k + '" style="' + abs(b.x, b.y, b.w, b.h) + (land ? '' : 'border-radius:10px;') + 'overflow:hidden;background:#eef3f9;background-image:linear-gradient(#e3eaf4 1px,transparent 1px),linear-gradient(90deg,#e3eaf4 1px,transparent 1px);background-size:44px 44px">';
+      h += '<div class="pb-slot" data-slot="' + b.k + '" style="' + abs(b.x, b.y, b.w, b.h) + 'border-radius:' + (land ? 16 : 10) + 'px;' + 'overflow:hidden;background:#eef3f9;background-image:linear-gradient(#e3eaf4 1px,transparent 1px),linear-gradient(90deg,#e3eaf4 1px,transparent 1px);background-size:44px 44px">';
       if (src) h += '<img src="' + esc(src) + '" alt="' + lbl + '" onerror="this.style.display=\'none\'" style="width:100%;height:100%;object-fit:cover;display:block">';
       else {
         h += '<div style="position:absolute;inset:0;display:grid;place-items:center;background:#eef3f9;color:#8296ad;font-size:24px;font-weight:800;text-align:center;line-height:1.5">'
@@ -1196,7 +1191,7 @@
     var cellW = nCell ? (T.w - T.gap * (nCell - 1)) / nCell : 0;
     for (var k = 0; k < nCell; k++) {
       var cell = cellsT[k];
-      h += '<div class="pb-slot" data-slot="' + (cell.k === 'photo' ? ('photo:' + cell.idx) : cell.k) + '" style="' + abs(T.x + k * (cellW + T.gap), T.y, cellW, T.h) + (land ? '' : 'border-radius:8px;') + 'overflow:hidden;background:' + (cell.k === 'photo' ? C.navy2 : '#eef3f9') + (cell.k === 'photo' ? '' : ';background-image:linear-gradient(#e3eaf4 1px,transparent 1px),linear-gradient(90deg,#e3eaf4 1px,transparent 1px);background-size:34px 34px') + '">';
+      h += '<div class="pb-slot" data-slot="' + (cell.k === 'photo' ? ('photo:' + cell.idx) : cell.k) + '" style="' + abs(T.x + k * (cellW + T.gap), T.y, cellW, T.h) + 'border-radius:' + (land ? 14 : 8) + 'px;' + 'overflow:hidden;background:' + (cell.k === 'photo' ? C.navy2 : '#eef3f9') + (cell.k === 'photo' ? '' : ';background-image:linear-gradient(#e3eaf4 1px,transparent 1px),linear-gradient(90deg,#e3eaf4 1px,transparent 1px);background-size:34px 34px') + '">';
       if (cell.k === 'photo') {
         var srcP = m.photos[cell.idx] || '';
         if (srcP) h += '<img src="' + esc(srcP) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block">';
@@ -1212,8 +1207,8 @@
 
     P.cards.forEach(function (cd) { h += domCard(m, P, cd, land); });
 
-    /* ---------- 발 ---------- */
-    var F = P.foot, b = m.broker, sealS = land ? 86 : 104;
+    /* ---------- 발 (QR 없음 — 336번) ---------- */
+    var F = P.foot, b = m.broker;
     h += '<div style="' + abs(0, F.y, P.W, F.h) + 'background:' + C.navy + ';border-top:3px solid ' + C.org + '">';
     if (land) {
       h += '<div style="position:absolute;left:' + P.pad + 'px;top:18px;display:flex;align-items:baseline;gap:12px">'
@@ -1222,22 +1217,24 @@
         + '<div style="position:absolute;left:' + P.pad + 'px;top:56px;display:flex;align-items:center;gap:6px">'
         + '<span style="color:' + C.org + ';font-size:18px;font-weight:900">☎</span>'
         + '<span class="edt" style="font-size:32px;line-height:38px;font-weight:900;color:#fff;letter-spacing:.5px"' + ed('phone') + '>' + esc(b.phone) + '</span></div>';
+      h += '<div style="position:absolute;right:' + P.pad + 'px;top:22px;text-align:right;max-width:' + Math.round(P.W * 0.34) + 'px">'
+        + '<div style="font-size:17px;line-height:24px;font-weight:700;color:#8fa2bb;white-space:nowrap;overflow:hidden">' + esc(m.tagline || '') + '</div>'
+        + (b.email || b.fax ? '<div style="margin-top:4px;font-size:16px;line-height:22px;font-weight:600;color:#8fa2bb;white-space:nowrap;overflow:hidden">' + esc([b.fax ? 'FAX ' + b.fax : '', b.email || ''].filter(Boolean).join('  ·  ')) + '</div>' : '')
+        + '</div>';
     } else {
-      h += '<div style="position:absolute;left:' + P.pad + 'px;top:20px;width:' + (P.W - P.pad * 2 - sealS - 20) + 'px">'
+      h += '<div style="position:absolute;left:' + P.pad + 'px;top:20px;width:' + (P.W - P.pad * 2) + 'px">'
         + '<div class="edt" style="font-size:26px;line-height:32px;font-weight:900;color:' + C.gold + '"' + ed('org') + '>' + esc(b.org) + '</div>'
         + '<div class="edt" style="margin-top:8px;font-size:25px;line-height:32px;font-weight:800;color:#dbe6f4"' + ed('who') + '>' + esc(((b.title ? b.title + ' ' : '') + b.name)) + '</div>'
         + '<div class="edt" style="margin-top:4px;font-size:34px;line-height:40px;font-weight:900;color:#fff"' + ed('phone') + '>' + esc(b.phone) + '</div>'
         + '<div style="margin-top:2px;font-size:16px;line-height:22px;font-weight:600;color:#8fa2bb;white-space:nowrap;overflow:hidden">' + esc([m.tagline, b.email].filter(Boolean).join('  ·  ')) + '</div>'
         + '</div>';
     }
-    h += '<div class="pb-seal" style="' + abs(P.W - P.pad - sealS, (F.h - sealS) / 2 - 4, sealS, sealS) + 'border-radius:50%;background:#fff;display:grid;place-items:center;overflow:hidden"></div>';
     h += '</div>';
 
     h += '</div>';
     return h;
   }
 
-  function domCard(m, P, cd, land) {
     var pad = 20, h = '';
     h += '<div style="' + abs(cd.x, cd.y, cd.w, cd.h) + 'background:#fff;border-radius:10px;overflow:hidden">';
     h += '<div style="' + abs(pad, 16, land ? 52 : 54, land ? 40 : 42) + 'border-radius:7px;background:' + C.navy + ';color:#fff;font-size:' + (land ? 26 : 27) + 'px;line-height:' + (land ? 40 : 42) + 'px;font-weight:900;text-align:center">' + cd.num + '</div>';
@@ -1330,17 +1327,20 @@
         h += '</div>';
       }
     } else if (cd.k === 'c3') {
-      /* 321번 — 제목과 「실인수 잔가」 사이 여백 */
-      var labY = land ? 96 : 88;
+      /* 321번 — 제목과 「실인수 잔가」 사이 여백 · 카드 높이에 맞춰 가격 글씨 자동 축소 */
+      var labY = land ? Math.min(102, Math.round(cd.h * 0.36)) : 88;
       h += '<div style="' + abs(pad + 4, labY - 24, 300, 24) + 'font-size:24px;line-height:24px;font-weight:800;color:' + C.ink3 + ';white-space:nowrap">' + esc(m.money.label) + '</div>';
       h += '<div style="' + abs(pad + 12 + measure(m.money.label, f(24, 800)) + 8, labY - 20, 320, 18) + 'font-size:17px;line-height:18px;font-weight:700;color:' + C.ink3 + ';white-space:nowrap">' + esc(m.money.note) + '</div>';
       var bigS = land ? 86 : 92, maxW = cd.w - pad * 2 - 8;
       while (measure(m.money.value || '—', f(bigS, 900)) > maxW && bigS > 40) bigS -= 4;
-      var bigTop = land ? (182 - Math.round(bigS * 0.78)) : 92;
+      if (land) bigS = Math.max(46, Math.min(bigS, Math.round((cd.h - 96 - 96) * 0.9)));
+      var bigY = land ? (labY + 34 + bigS * 0.62) : 182;
+      var bigTop = land ? Math.round(bigY - bigS * 0.78) : 92;
       h += '<div class="edt" style="' + abs(pad + 4, bigTop, cd.w - pad * 2 - 8, bigS) + 'font-size:' + bigS + 'px;line-height:' + bigS + 'px;font-weight:900;color:' + C.org + ';white-space:nowrap"' + ed('price') + '>' + esc(m.money.value || '—') + '</div>';
       if (m.money.sub) h += '<div style="' + abs(pad + 6, land ? (bigTop + bigS + 6) : (92 + Math.round(bigS * 1.10) + 6), cd.w - pad * 2, 18) + 'font-size:17px;line-height:18px;font-weight:700;color:' + C.ink3 + ';white-space:nowrap">' + esc(m.money.sub) + '</div>';
       var by = land ? (cd.h - 52) : (92 + Math.round(bigS * 1.10) + 34);
       if (by + (land ? 36 : 40) > cd.h - 8) by = cd.h - (land ? 46 : 52);
+      if (land && by < bigY + 22) by = Math.min(cd.h - 46, Math.round(bigY + 22));
       h += '<div style="' + abs(pad, by, land ? 92 : 100, land ? 36 : 40) + 'border-radius:5px;background:' + C.org + ';color:#fff;font-size:' + (land ? 17 : 18) + 'px;line-height:' + (land ? 36 : 40) + 'px;font-weight:900;text-align:center">추천 용도</div>';
       h += '<div class="edt" style="' + abs(pad + (land ? 100 : 108), by, cd.w - pad * 2 - (land ? 100 : 108), land ? 36 : 40) + 'border-radius:5px;background:rgba(255,122,0,.10);font-size:' + (land ? 19 : 20) + 'px;line-height:' + (land ? 36 : 40) + 'px;font-weight:900;color:#7a3b00;padding:0 14px;white-space:nowrap;overflow:hidden"' + ed('use') + '>' + esc(m.use) + '</div>';
     }
