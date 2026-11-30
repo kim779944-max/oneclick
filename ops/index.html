@@ -648,12 +648,15 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   }
 
   /* ── 자리 현황 카드 (실사 크롭) ── */
-  function cropStyle(pose, x, y, z){
+  var IMG_AR = 941/1672;   /* 방 사진의 높이/너비 */
+  function cropStyle(pose, x, y, z, ar){
+    ar = ar || 0.75;
     var fx = x/100, fy = y/100;
-    var px = (fx*z - .5)/(z - 1) * 100;
-    var py = (fy*z - .5)/(z - 1) * 100;
-    px = Math.max(0, Math.min(100, px)); py = Math.max(0, Math.min(100, py));
-    return "background-image:url('"+POSE_SRC[pose]+"');background-size:"+(z*100)+"% auto;background-position:"+px.toFixed(1)+"% "+py.toFixed(1)+"%";
+    var px = (fx*z - .5)/(z - 1);
+    var rangeY = z*IMG_AR - 1/ar;              /* 세로로 움직일 수 있는 양(사진 너비 기준) */
+    var py = rangeY > 0 ? (fy*z*IMG_AR - 1/(2*ar))/rangeY : 0;
+    px = Math.max(0, Math.min(1, px)); py = Math.max(0, Math.min(1, py));
+    return "background-image:url('"+POSE_SRC[pose]+"');background-size:"+(z*100)+"% auto;background-position:"+(px*100).toFixed(1)+"% "+(py*100).toFixed(1)+"%";
   }
   function drawSeats(){
     var box = $('#seatgrid'); box.innerHTML = '';
@@ -663,7 +666,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'seatcard';
       b.innerHTML =
-        '<span class="ph2" style="'+cropStyle(pose, xy[0], xy[1], 8)+'"></span>' +
+        '<span class="ph2" style="'+cropStyle(pose, xy[0], xy[1], 7, 1)+'"></span>' +
         (pose==='report' ? '<span class="badge">보고</span>' : (st.doing?'<span class="badge w">작업</span>':'')) +
         '<span class="cap"><span class="n"><span class="led '+(st.doing?'b':'g')+'"></span>'+esc(seat.name)+'</span>' +
         '<span class="s">'+esc(seat.role)+'</span></span>';
@@ -806,11 +809,10 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     var poses = document.createElement('div');
     poses.className = 'poses';
     POSES.forEach(function(p){
-      var z = 8;
+      var z = 7;
       var d = document.createElement('div');
       d.className = 'pose' + (p.k === pose ? ' cur' : '');
-      d.style.cssText = cropStyle(p.k, xy[0], xy[1], z);
-      d.style.backgroundSize = (z*100)+'% auto';
+      d.style.cssText = cropStyle(p.k, xy[0], xy[1], z, 0.75);
       d.innerHTML = '<span class="lb">'+p.t+(p.k===pose?' · 지금':'')+'</span>';
       poses.appendChild(d);
     });
