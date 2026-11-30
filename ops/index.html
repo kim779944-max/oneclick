@@ -715,12 +715,20 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
       el.innerHTML = '<div class="t">'+esc(r.t)+'</div>' +
         (r.d ? '<div class="d">'+esc(r.d)+'</div>' : '') +
         '<div class="r"><small>'+esc(r.src||'')+'</small>' +
-        (done ? '<span class="ok" style="background:transparent;border:1px solid rgba(34,197,94,.5);color:#8ff0b4">확인함</span>'
+        (done ? '<button class="ok undo" type="button" style="background:transparent;border:1px solid rgba(34,197,94,.5);color:#8ff0b4">확인함 · 되돌리기</button>'
               : '<button class="ok" type="button">확인</button>') + '</div>';
       var btn = el.querySelector('button.ok');
-      if (btn) btn.onclick = function(){ confirmReport(r.key, r.t); };
+      if (btn) btn.onclick = function(){
+        if (btn.classList.contains('undo')) undoReport(r.key);
+        else confirmReport(r.key, r.t);
+      };
       box.appendChild(el);
     });
+  }
+
+  function undoReport(key){
+    delete ACK[key]; ackSave(); render();
+    toast('결재 확인을 되돌렸습니다 — 다시 대기로 올렸습니다');
   }
 
   function confirmReport(key, title){
