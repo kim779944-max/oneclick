@@ -2867,11 +2867,25 @@ function tfGbPaint(side){
   const box = side === 'b' ? $('#tfGbB') : $('#tfGbA'); if (!box) return;
   box.innerHTML = tfGbCardHtml(side, TFS[side]); box.hidden = false;
 }
+/* 343 — 교환 갑·을 대상물건 칸에 적힌 값을 그대로 읽는다(4대 공부를 안 돌려도) */
+function tfPropValue(idx){
+  const list = (CUR && CUR.fields ? CUR.fields : []).filter(x => x.type !== 'sign');
+  const hits = list.filter(x => /대상물건|물건\s*표시|소재지|부동산의\s*표시|목적물|건물\s*표시/.test(String(x.label || '')));
+  const f = hits[idx];
+  return f ? String(VALS[f.label] == null ? '' : VALS[f.label]).trim() : '';
+}
 function tfDualSync(){
   const on = tfIsExchangeF();
   const d = $('#tfGbDual'); if (d) d.hidden = !on;
   const st = $('#tfPropSt'); if (st) st.style.display = on ? 'none' : '';
-  if (on){ tfGbPaint('a'); tfGbPaint('b'); }
+  if (on){
+    /* 갑·을 물건 칸이 비어 있으면 계약서에 적힌 대상물건을 그대로 채워 둔다 */
+    const cut = s => String(s || '').split(' · ').slice(0, 2).join(' · ');
+    const pa = $('#tfPropA'), pb = $('#tfPropB');
+    if (pa && !String(pa.value || '').trim()) pa.value = cut(tfPropValue(0));
+    if (pb && !String(pb.value || '').trim()) pb.value = cut(tfPropValue(1));
+    tfGbPaint('a'); tfGbPaint('b');
+  }
 }
 async function tfGbSide(side){
   const inp = side === 'b' ? $('#tfPropB') : $('#tfPropA');
@@ -3008,14 +3022,6 @@ function tfUseIsHouse(){
 function tfLegalDuo(){
   if (!/교환/.test(String((CUR && CUR.name) || ''))) return null;
   const g = window.__tfGB || {};
-  /* 갑·을 대상물건 칸의 지금 값(4대 공부를 안 돌려도 적혀 있는 글) */
-  const fv = grp => {
-    const list = (CUR.fields || []).filter(x => x.type !== 'sign');
-    const f = list.find(x => x.grp === grp && /대상물건|물건\s*표시|소재지/.test(String(x.label || '')))
-      || list.find(x => new RegExp('^' + grp + '\\s*(대상물건|물건)').test(String(x.label || '')))
-      || (grp === 'a' ? list.find(x => /대상물건|물건\s*표시/.test(String(x.label || ''))) : null);
-    return f ? String(VALS[f.label] == null ? '' : VALS[f.label]).trim() : '';
-  };
   const cut = s => String(s || '').split(' · ').slice(0, 2).join(' · ');
   const nf = n => (+n).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
   const fmt = (x, sel) => {
@@ -3023,7 +3029,7 @@ function tfLegalDuo(){
     if (!x) return v;
     return [x.addr || v, x.jimok || '', x.land ? nf(x.land) + '㎡' : '', (x.use || [])[0] || '', x.jiga ? (+x.jiga).toLocaleString('ko-KR') + '원/㎡' : ''].filter(Boolean).join(' · ');
   };
-  const a = fmt(g.a, '#tfPropA') || cut(fv('a')), b = fmt(g.b, '#tfPropB') || cut(fv('b'));
+  const a = fmt(g.a, '#tfPropA') || cut(tfPropValue(0)), b = fmt(g.b, '#tfPropB') || cut(tfPropValue(1));
   if (!a && !b) return null;
   return [{ label: '갑 물건', text: a || '—' }, { label: '을 물건', text: b || '—' }];
 }
