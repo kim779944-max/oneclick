@@ -2753,23 +2753,30 @@ function legalDebt(D){
 }
 function legalPack(){
   const D = docData(), f = curForm(), d = baseDate(), vd = addMonths(d, 3);
+  const ex = ['exchange', 'exbroker'].indexOf(f.id) >= 0;
   const p0 = (pclList()[0] || {});
-  /* 322와 같은 원칙 — 법정서식 '소재지'에는 물건 주소만. 4대 공부를 뭉친 긴 글은 주소만 떼어 낸다 */
-  const addr = String(p0.addr || D.addr || '').split(' · ')[0].trim();
+  const gA = (window.__gbSide || {}).a || {};
+  const exAddr = ex ? (String((($('#exAddrA') || {}).value) || '').trim() || String(D.addr || '').trim()) : '';
+  /* 322와 같은 원칙 — 법정서식 '소재지'에는 물건 주소만. 4대 공부를 뭉친 긴 글은 주소만 떼어 낸다.
+     344 — 교환은 갑 물건이 기준이고, 필지 목록은 다른 계약의 값이 남아 있을 수 있으니 먼저 쓰지 않는다 */
+  const addr = String(ex ? exAddr : (D.addr || p0.addr || '')).split(' · ')[0].trim();
+  const landV = ex ? (gA.land || D.land || 0) : (D.land || p0.area);
+  const jimokV = ex ? (gA.jimok || D.jimok || '') : (D.jimok || p0.jimok || '');
+  const structV = ex ? (gA.struct || D.struct || '') : (D.struct || p0.struct || '');
   const amtOf = re => { const x = f.fields.find(q => q.type !== 'sign' && re.test(LBL(q))); return x ? num(getV(x.id)) : 0; };
   const askPrice = amtOf(/평가액/) || amtOf(/매매대금/) || amtOf(/교환대금/) || D.total;
   const s = {
-    'addr': addr, 'land': legalCut(D.land || p0.area), 'jimok': D.jimok || p0.jimok || '',
-    'jimokBook': D.jimok || p0.jimok || '', 'bldgArea': legalCut(D.bldg || p0.bldg),
-    'struct': D.struct || p0.struct || '',
+    'addr': addr, 'land': legalCut(landV), 'jimok': jimokV,
+    'jimokBook': jimokV, 'bldgArea': legalCut(D.bldg || p0.bldg),
+    'struct': structV,
     'date.y': d.y, 'date.m': d.m, 'date.d': d.d,
     'valid.y': vd.y, 'valid.m': vd.m, 'valid.d': vd.d,
     'a.name': D.aN, 'a.addr': D.aA, 'a.tel': D.aT,
     'b.name': D.bN, 'b.addr': D.bA, 'b.tel': D.bT,
     'c.office': D.cOff, 'c.addr': D.cAddr, 'c.reg': D.cNo, 'c.tel': D.cTel, 'c.name': D.cRep,
     'owner.name': D.aN, 'owner.addr': D.aA,
-    'bld.addr': addr, 'bld.area': legalCut(D.bldg || p0.bldg), 'bld.struct': D.struct || p0.struct || '',
-    'land.addr': addr, 'land.area': legalCut(D.land || p0.area), 'land.jimok': D.jimok || p0.jimok || '',
+    'bld.addr': addr, 'bld.area': legalCut(D.bldg || p0.bldg), 'bld.struct': structV,
+    'land.addr': addr, 'land.area': legalCut(landV), 'land.jimok': jimokV,
     'ask.price': askPrice || '', 'dealPrice': askPrice || '', 'debt': legalDebt(D)
   };
   const A = String(f.roleA || ''), B = String(f.roleB || ''), kind = D.kind;
