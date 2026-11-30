@@ -419,7 +419,7 @@
     el.className = 'cell' + (isFilled(c) ? '' : ' empty') + (state.settings.priceBlack ? ' price-black' : '')
       + (noPic ? ' nopic' : '') + (noPic && noBadge ? ' nobadge' : '');
     el.dataset.i = i;
-    if (state.sel.indexOf(i) >= 0) el.classList.add('sel');
+    if (i === firstSel()) el.classList.add('sel');
     if (!isFilled(c)) return el;
 
     // 행사 배지
@@ -928,8 +928,7 @@
       const el = e.target.closest('.cell');
       if (!el) return;
       toggleSel(parseInt(el.dataset.i, 10), e.ctrlKey || e.metaKey || e.shiftKey);
-      $$('.cell').forEach(function (c) { c.classList.remove('sel'); });
-      state.sel.forEach(function (i) { const n = $('.cell[data-i="' + i + '"]'); if (n) n.classList.add('sel'); });
+      scheduleRender();
       save();
     });
 
