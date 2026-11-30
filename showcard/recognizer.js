@@ -500,9 +500,9 @@
     const rawBoxes = detectBarBoxes(small, opts);
     if (!rawBoxes.length) return { multi: false, items: [], count: 0 };
 
-    // 여러 칸으로 볼 만한 크기·개수인가 (36칸 용지처럼 작은 바코드가 수십 개면 기존 용지 경로로)
+    // 여러 칸으로 볼 만한 크기인가 (36칸 용지처럼 작은 바코드는 기존 용지 경로로)
     const widthInFull = rawBoxes[0].w / f;
-    if (rawBoxes.length < 2 || rawBoxes.length > 24 || widthInFull < W0 * 0.06) {
+    if (rawBoxes.length < 2 || widthInFull < W0 * 0.06) {
       return { multi: false, items: [], count: rawBoxes.length };
     }
 

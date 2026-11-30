@@ -708,7 +708,25 @@
       let img;
       try { img = await loadImageFromBlob(f); } catch (e) { continue; }
 
-      // 0) 한 사진에 여러 칸이 찍혔는지 먼저 확인 → 칸별로 자동 분할
+      // 0) A4 36칸 용지 전체 사진이면 먼저 칸별 읽기로
+      if (looksLikeSheet(img)) {
+        $('#importStatus').textContent = stem + ' · 36칸 용지로 나눠 읽는 중…';
+        let cells = null;
+        try {
+          cells = await window.ShowCardBarcode.readSheetCells(img, function (idx, val) {
+            $('#importStatus').textContent = stem + ' · 칸 ' + (idx + 1) + '/36';
+          });
+        } catch (e) { cells = null; }
+        const hits = cells ? cells.filter(Boolean).length : 0;
+        sheetData = { values: cells || new Array(36).fill(null), thumb: fullImageDataURL(img, 300) };
+        renderSheetResult(sheetData.values);
+        $('#sheetSummary').textContent = hits
+          ? '36칸 중 ' + hits + '칸의 바코드를 읽었습니다. 못 읽은 칸은 빨간색입니다.'
+          : '이 사진은 36칸 용지로 보이지만 바코드가 작아 읽지 못했습니다. 칸마다 더 가까이 찍어 올리거나, 칸을 눌러 직접 입력해 주세요.';
+        continue;
+      }
+
+      // 1) 한 사진에 여러 칸이 찍혔는지 확인 → 칸별로 자동 분할
       let multi = null;
       try {
         multi = await window.ShowCardBarcode.findBarcodes(img, {
@@ -767,12 +785,12 @@
         ok: false, sheet: false
       };
 
-      // 1) 바코드
+      // 2) 바코드
       let res = null;
       try {
         res = await window.ShowCardBarcode.readBarcode(img, {
           onStep: function (name, n, total) {
-            $('#importStatus').textContent = (i + 1) + '/' + list.length + ' · 바코드 ' + Math.min(n, total) + '/' + total;
+            $('#importStatus').textContent = stem + ' · 바코드 ' + Math.min(n, total) + '/' + total;
           }
         });
       } catch (e) { res = null; }
@@ -780,22 +798,6 @@
       if (res && res.value) {
         row.barcode = res.value;
         row.ok = true;
-      } else if (looksLikeSheet(img)) {
-        // 2) 36칸 용지 사진: 칸별로 나눠 읽기
-        $('#importStatus').textContent = (i + 1) + '/' + list.length + ' · 36칸 용지로 나눠 읽는 중…';
-        let cells = null;
-        try {
-          cells = await window.ShowCardBarcode.readSheetCells(img, function (idx, val) {
-            $('#importStatus').textContent = (i + 1) + '/' + list.length + ' · 칸 ' + (idx + 1) + '/36';
-          });
-        } catch (e) { cells = null; }
-        const hits = cells ? cells.filter(Boolean).length : 0;
-        sheetData = { values: cells || new Array(36).fill(null), thumb: row.thumb };
-        renderSheetResult(sheetData.values);
-        $('#sheetSummary').textContent = hits
-          ? '36칸 중 ' + hits + '칸의 바코드를 읽었습니다. 못 읽은 칸은 빨간색입니다.'
-          : '이 사진은 36칸 용지로 보이지만 바코드가 작아 읽지 못했습니다. 칸마다 더 가까이 찍어 올리거나, 칸을 눌러 직접 입력해 주세요.';
-        continue;
       }
 
       // 3) OCR — 상품명·가격 (바코드 위치 크롭 → 안 되면 라벨 영역 크롭)
