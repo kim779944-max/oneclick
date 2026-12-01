@@ -1218,6 +1218,8 @@
 
   /* 349번 — 집합건물은 대지면적이 없어 「면적 미정」으로 보이던 것 → 전유·분양·평수로 보여 준다 */
   function areaLine(it) {
+    var gb = it.gb || {};
+    if (!it.exposM2 && gb.exposM2) it.exposM2 = gb.exposM2;
     if (it.areaP) return num(it.areaP) + '평';
     if (it.areaM2) return num(Math.round(it.areaM2 / 3.305785)) + '평';
     if (it.exposM2) return '전유 ' + num(Math.round(it.exposM2 / 3.305785)) + '평';
@@ -1317,11 +1319,13 @@
       residual: residual,
       label: mode === 'sale' ? '매매가' : (mode === 'exchange' ? '교환가' : '잔가(실투수)'),
       text: mode === 'sale' ? money(it.price) : (mode === 'exchange' ? (it.exchange ? money(it.exchange) : '교환 협의') : money(residual)),
-      sub: [
-        it.price && mode !== 'sale' ? '매매 ' + money(it.price) : '',
-        residual != null && mode !== 'residual' ? '잔가 ' + money(residual) : '',
-        it.loan ? '융자 ' + money(it.loan) + ' 승계' : ''
-      ].filter(Boolean).join(' · ')
+      /* 매가 기준에서는 잔가를 계산해 보여 주지 않는다(349번) */
+      sub: (mode === 'sale'
+        ? [it.loan ? '융자 ' + money(it.loan) + ' 승계' : '', it.deposit ? '보증금 ' + money(it.deposit) : '']
+        : [
+          it.price ? '매매 ' + money(it.price) : '',
+          it.loan ? '융자 ' + money(it.loan) + ' 승계' : ''
+        ]).filter(Boolean).join(' · ')
     };
   }
 
