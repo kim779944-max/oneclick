@@ -309,7 +309,7 @@
       h += '<button class="pact out" id="btnShare" type="button">' + IC.share + '<span>내보내기</span></button>';
       h += '<button class="pact img" id="btnImg" type="button">' + IC.down + '<span>이미지 저장</span></button>';
       h += '<button class="pact edit" id="btnEdit" type="button">' + IC.pen + '<span>고치기</span></button>';
-      h += '<button class="pact" id="btnInbox" type="button">' + IC.bell + '<span>문의</span>' + (unreadCount() ? '<i class="cnt">' + unreadCount() + '</i>' : '') + '</button>';
+      h += '<button class="pact inbox" id="btnInbox" type="button">' + IC.bell + '<span>문의</span>' + (unreadCount() ? '<i class="cnt">' + unreadCount() + '</i>' : '') + '</button>';
     }
     h += '</div>';
     h += '</div></div>';
@@ -341,7 +341,11 @@
 
     $('#btnInbox').addEventListener('click', openInbox);
     $('#btnShare').addEventListener('click', shareCard);
-    $('#btnImg').addEventListener('click', saveCardImage);
+    $('#btnImg').addEventListener('click', function () {
+      /* 345번 — 폰에서는 「공유창에 사진 한 장」이 가장 확실하다(안드로이드 저장 막힘 우회) */
+      pngMode = (isMobileUA && navigator.canShare) ? 'share' : 'download';
+      saveCardImage();
+    });
     $('#btnEdit').addEventListener('click', function () { go('#/setup'); });
     var bk = $('#btnKakao');
     if (bk) bk.addEventListener('click', function (e) { e.preventDefault(); openKakao(); });
@@ -851,11 +855,11 @@
     /* 345번 — PNG도 화면과 **같은 가로 명함**(일반 명함 1080×607 = 1.78:1).
        사진은 40%까지 왼쪽으로 넓게, 그 위에 명함 색 반투명 백판을 얹고 글자를 앉힌다. */
     var CARDH = 607;
-    var PW = Math.round(W * 0.40), PX = W - PW;
-    /* 백판(자막 판) — 화면 .bp-in 과 같은 비율: 왼 3.4%, 오른쪽 72%까지(끝은 사진에 스르륵) */
-    var PLX = Math.round(W * 0.034), PLY = 22;
-    var PLW = Math.round(W * 0.720) - PLX, PLH = CARDH - PLY * 2;
-    var TX = PLX + 26, TW = PLX + PLW - 26 - TX;
+    /* 345번 2차 — 사진은 **왼쪽 52%**로 넓게, 백판은 오른쪽 3.2% 여백으로 사진 위에 살짝 겹친다 */
+    var PW = W, PX = 0;   /* 사진은 명함 전체에 깔리고, 그 위에 오른쪽 자막 백판이 앉는다 */
+    var PLY = 22;
+    var PLX = Math.round(W * 0.455), PLW = Math.round(W * 0.968) - PLX, PLH = CARDH - PLY * 2;
+    var TX = PLX + 34, TW = PLX + PLW - 30 - TX;
     var picSrc = me.photo || DEFAULT_PHOTO;
 
     var extra = [];
@@ -883,7 +887,7 @@
       cg.addColorStop(0, '#102138'); cg.addColorStop(.55, '#0B1929'); cg.addColorStop(1, '#0A1725');
       x.fillStyle = cg; x.fillRect(0, 0, W, CARDH);
 
-      /* 사진 — 오른쪽 40%, 사진 그대로(무거운 페이드 없음) */
+      /* 사진 — 왼쪽 52%, 사진 그대로(무거운 페이드 없음) */
       x.save();
       x.beginPath(); rr(x, PX, 0, PW, CARDH, 0); x.clip();
       x.fillStyle = '#0C1A2B'; x.fillRect(PX, 0, PW, CARDH);
@@ -891,12 +895,12 @@
         var iw = img.width, ih = img.height;
         var sc = Math.max(PW / iw, CARDH / ih);
         var dw = iw * sc, dh = ih * sc;
-        /* 얼굴이 백판에 가리지 않게 사진을 살짝 오른쪽으로 */
-        x.drawImage(img, PX + (PW - dw) * 0.42, -(dh - CARDH) * 0.10, dw, dh);
+        /* 얼굴이 백판에 가리지 않게 사진을 살짝 왼쪽으로 */
+        x.drawImage(img, PX - (dw - PW) * 0.38, -(dh - CARDH) * 0.10, dw, dh);
       }
-      var rg = x.createLinearGradient(PX, 0, PX + PW * 0.14, 0);
-      rg.addColorStop(0, 'rgba(10,23,37,.40)'); rg.addColorStop(1, 'rgba(10,23,37,0)');
-      x.fillStyle = rg; x.fillRect(PX, 0, PW * 0.14, CARDH);
+      var rg = x.createLinearGradient(PX + PW - PW * 0.16, 0, PX + PW, 0);
+      rg.addColorStop(0, 'rgba(10,23,37,0)'); rg.addColorStop(1, 'rgba(10,23,37,.42)');
+      x.fillStyle = rg; x.fillRect(PX + PW - PW * 0.16, 0, PW * 0.16, CARDH);
       var bg2 = x.createLinearGradient(0, CARDH - 90, 0, CARDH);
       bg2.addColorStop(0, 'rgba(10,23,37,0)'); bg2.addColorStop(1, 'rgba(10,23,37,.22)');
       x.fillStyle = bg2; x.fillRect(PX, CARDH - 90, PW, 90);
@@ -904,16 +908,16 @@
 
       /* 자막 백판 — 명함 색(딥네이비) 반투명 판. 오른쪽 끝은 사진으로 스르륵 사라진다 */
       var pg = x.createLinearGradient(PLX, 0, PLX + PLW, 0);
-      pg.addColorStop(0, 'rgba(8,18,31,.93)'); pg.addColorStop(.58, 'rgba(8,18,31,.86)');
-      pg.addColorStop(.86, 'rgba(8,18,31,.70)'); pg.addColorStop(1, 'rgba(8,18,31,0)');
+      pg.addColorStop(0, 'rgba(8,18,31,0)'); pg.addColorStop(.14, 'rgba(8,18,31,.72)');
+      pg.addColorStop(.42, 'rgba(8,18,31,.88)'); pg.addColorStop(1, 'rgba(8,18,31,.94)');
       x.save();
       x.shadowColor = 'rgba(0,0,0,.30)'; x.shadowBlur = 26; x.shadowOffsetY = 8;
       rr(x, PLX, PLY, PLW, PLH, 26); x.fillStyle = pg; x.fill();
       x.restore();
       /* 테두리도 오른쪽 끝에서 사라지게(사진 위에 직선이 남지 않도록) */
       var stg = x.createLinearGradient(PLX, 0, PLX + PLW, 0);
-      stg.addColorStop(0, 'rgba(255,255,255,.10)'); stg.addColorStop(.78, 'rgba(255,255,255,.05)');
-      stg.addColorStop(1, 'rgba(255,255,255,0)');
+      stg.addColorStop(0, 'rgba(255,255,255,0)'); stg.addColorStop(.22, 'rgba(255,255,255,.05)');
+      stg.addColorStop(1, 'rgba(255,255,255,.10)');
       x.strokeStyle = stg; x.lineWidth = 2;
       rr(x, PLX, PLY, PLW, PLH, 26); x.stroke();
 
@@ -2083,6 +2087,7 @@
   var ua = navigator.userAgent || '';
   var isKakao = /KAKAOTALK/i.test(ua) || /[?&]kakao=1/.test(location.search);
   var isIOS = /iPhone|iPad|iPod/i.test(ua);
+  var isMobileUA = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
   var isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 
   function doInstall() {
