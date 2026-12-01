@@ -102,7 +102,8 @@
     if (!m) return m;
     if (Array.isArray(m.photos)) m.photos = m.photos.map(fixSrc);
     m.map = fixSrc(m.map); m.cad = fixSrc(m.cad); m.jijukAir = fixSrc(m.jijukAir);
-    if (!m.jijukAir && m.lat && m.lon) m.jijukAir = jijukAirUrl(m.lat, m.lon);
+    /* 좌표가 있으면 지적항공도 주소는 이 페이지에서 다시 만든다(저장된 옛 주소·크기 오류 방지) */
+    if (m.lat && m.lon && !m.airOwn) m.jijukAir = jijukAirUrl(m.lat, m.lon);
     return m;
   }
   function fromStore(id) {
