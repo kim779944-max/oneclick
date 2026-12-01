@@ -852,17 +852,27 @@
         setSize(size);
       }
       if (info && info.scrollHeight > info.clientHeight + 0.5) {
-        if (name) {
-          let ns = 2.9, g3 = 0;
-          while (info.scrollHeight > info.clientHeight + 0.5 && ns > 2.1 && g3++ < 12) {
-            ns -= 0.1;
-            name.style.fontSize = ns.toFixed(2) + 'mm';
+        // 실제로 넘쳤는지는 자식 높이 합으로 본다(가격 line-height가 좁아 scrollHeight가 늘 커 보인다)
+        const cs = getComputedStyle(info);
+        const padY = parseFloat(cs.paddingTop || 0) + parseFloat(cs.paddingBottom || 0);
+        const over = function () {
+          let need = padY;
+          for (let k = 0; k < info.children.length; k++) need += info.children[k].offsetHeight;
+          return need - info.clientHeight;
+        };
+        if (over() > 0.5) {
+          if (name) {
+            let ns = 2.9, g3 = 0;
+            while (over() > 0.5 && ns > 2.0 && g3++ < 12) {
+              ns -= 0.1;
+              name.style.fontSize = ns.toFixed(2) + 'mm';
+            }
           }
-        }
-        let g4 = 0;
-        while (info.scrollHeight > info.clientHeight + 0.5 && size > 4.2 && g4++ < 30) {
-          size -= 0.2;
-          setSize(size);
+          let g4 = 0;
+          while (over() > 0.5 && size > 4.2 && g4++ < 30) {
+            size -= 0.2;
+            setSize(size);
+          }
         }
       }
     });
