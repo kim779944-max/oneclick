@@ -458,7 +458,7 @@
       var a = document.createElement('a');
       a.href = url; a.download = (me.name || 'KTS') + '.vcf';
       document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function () { try { URL.revokeObjectURL(url) } catch (e) { } }, 4000);
+      setTimeout(function () { try { URL.revokeObjectURL(url) } catch (e) { } }, 8000);
       toast('연락처를 저장했습니다 — 폰 주소록에 「' + (me.name || 'KTS') + '」이 생깁니다', 3400);
     } catch (e) { toast('이 기기에서는 저장이 어렵습니다 — 번호를 길게 눌러 저장해 주세요'); }
   }
@@ -1454,7 +1454,7 @@
         b.setAttribute('data-armed', '1');
         b.style.color = '#ff7a7a';
         toast('한 번 더 누르면 매물장에서 지웁니다', 2600);
-        setTimeout(function () { if (b.getAttribute('data-armed') === '1') { b.removeAttribute('data-armed'); b.style.color = ''; } }, 4000);
+        setTimeout(function () { if (b.getAttribute('data-armed') === '1') { b.removeAttribute('data-armed'); b.style.color = ''; } }, 8000);
         return;
       }
       S.items = S.items.filter(function (x) { return x.id !== it.id });
