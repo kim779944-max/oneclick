@@ -213,66 +213,80 @@ input[type=color]{
   box-shadow:0 0 0 1px #b9c4d4 inset;
 }
 
-/* ── 카드(칸) 내용 ─ 좌: 행사배지·상품사진 / 우: 상품명·가격 / 아래: 바코드 ── */
+/* ── 카드(칸) 내용 ─ 위: 행사 띠(절취선에 꽉) / 왼: 누끼 사진(띠 뒤) / 오: 상품명·가격 / 아래: 바코드 ── */
 .cell{
   position:relative; width:46mm; height:29.6667mm;
-  padding:1.15mm 1.35mm 1.05mm; overflow:hidden; background:#fff;
-  display:grid; grid-template-columns:18.3mm minmax(0,1fr);
-  grid-template-rows:minmax(0,1fr) auto; column-gap:.95mm; row-gap:.3mm;
+  padding:0; overflow:hidden; background:#fff;
+  display:grid; grid-template-columns:20.6mm minmax(0,1fr);
+  grid-template-rows:7.1mm minmax(0,1fr) auto;
   font-family:var(--font); color:#0b0b0f;
 }
 .cell.empty{background:#fff}
 .cell.sel{outline:1.2px solid rgba(249,115,22,.6); outline-offset:-1.2px}
 
-/* 왼쪽 — 사진이 배지 뒤로 살짝 들어가 겹치는 입체 구도 */
-.cell .left{grid-column:1; grid-row:1; position:relative; min-width:0; min-height:0; z-index:1}
+/* 행사 띠 — 칸 위쪽을 절취선까지 꽉 채운다(위·좌·우 여백 0). 배너 그림을 올리면 그 그림이 띠가 된다 */
+.cell .strip{
+  grid-column:1 / -1; grid-row:1; position:relative; z-index:3;
+  display:flex; align-items:center; justify-content:center;
+  width:100%; height:7.1mm;
+  background-repeat:no-repeat; background-position:50% 50%; background-size:cover;
+  color:#fff; font-weight:900; line-height:1; letter-spacing:-.05em;
+  font-size:5.7mm; white-space:nowrap; overflow:hidden;
+  text-shadow:0 .18mm .4mm rgba(0,0,0,.22);
+}
+.cell .strip[data-ink=dark]{color:#231a00; text-shadow:none}
+.cell .strip.img{font-size:0; text-shadow:none}
+.cell .strip .tx{display:block; line-height:1}
+
+/* 왼쪽 — 누끼 사진은 행사 띠 뒤(위)까지 올라가 크게 보인다 */
+.cell .left{grid-column:1; grid-row:1 / span 2; position:relative; min-width:0; min-height:0; z-index:1}
 .cell .pic{
-  position:absolute; left:-.7mm; right:-.7mm; top:-.15mm; bottom:0;
+  position:absolute; left:.75mm; right:.15mm; top:0; bottom:0;
   display:grid; place-items:center; overflow:hidden; z-index:1;
 }
-/* 341번 — 누끼 그림은 모든 칸에서 같은 상자에 담긴다(그림마다 제각각 커지거나 작아지지 않게) */
+/* 341번 — 누끼 그림은 모든 칸에서 같은 크기 상자에 담긴다(그림마다 제각각 커지거나 작아지지 않게) */
 .cell .pic img{width:100%; height:100%; object-fit:contain; object-position:center bottom; display:block}
-.cell .badge{
-  position:absolute; left:0; top:0; z-index:3;
-  font-weight:900; line-height:.9; letter-spacing:-.045em;
-  padding:.6mm 1.35mm .85mm; border-radius:1.05mm; color:#fff;
-  font-size:5.75mm; white-space:nowrap;
-  box-shadow:0 0 0 .38mm #fff, 0 .45mm 1.1mm rgba(0,0,0,.28);
-}
-.cell .badge[data-ink=dark]{color:#231a00}
 
 /* 오른쪽 — 상품명(최대 2줄) + 행사기간 + 큰 빨간 판매가격 */
-.cell .info{grid-column:2; grid-row:1; display:flex; flex-direction:column; min-width:0; min-height:0}
+.cell .info{grid-column:2; grid-row:2; display:flex; flex-direction:column;
+  min-width:0; min-height:0; padding:.9mm 1.15mm .1mm .45mm}
 .cell .name{
-  font-size:2.92mm; font-weight:800; line-height:1.15; letter-spacing:-.02em;
+  font-size:2.86mm; font-weight:800; line-height:1.14; letter-spacing:-.02em;
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
   word-break:keep-all; overflow-wrap:anywhere;
 }
 .cell .name .sub{font-weight:700; color:#333}
 .cell .period{
-  font-size:1.88mm; font-weight:800; color:#444; letter-spacing:-.01em; white-space:nowrap;
-  margin-top:.25mm; overflow:hidden;
+  font-size:1.85mm; font-weight:800; color:#444; letter-spacing:-.01em; white-space:nowrap;
+  margin-top:.2mm; overflow:hidden;
 }
 .cell .price{
   margin-top:auto; align-self:stretch; text-align:right;
-  font-weight:900; letter-spacing:-.035em; line-height:.94; white-space:nowrap;
-  font-size:7.2mm; color:#d81b1b; font-variant-numeric:tabular-nums;
+  font-weight:900; letter-spacing:-.04em; line-height:.92; white-space:nowrap;
+  font-size:8.1mm; color:#d81b1b; font-variant-numeric:tabular-nums;
 }
-.cell .price .won{font-size:3mm; font-weight:900; margin-left:.3mm; letter-spacing:0}
+.cell .price .won{font-size:3.1mm; font-weight:900; margin-left:.3mm; letter-spacing:0}
 .cell.price-black .price{color:#0b0b0f}
 
 /* 맨 아래 — 가로 바코드 + 번호 */
 .cell .code{
-  grid-column:1 / span 2; grid-row:2; align-self:end;
+  grid-column:1 / -1; grid-row:3; align-self:end;
   display:flex; flex-direction:column; align-items:center; gap:0;
-  width:100%; overflow:hidden;
+  width:100%; padding:0 1.25mm .9mm; overflow:hidden;
 }
-.cell .code svg{display:block; width:100%; height:4.15mm}
+.cell .code svg{display:block; width:100%; height:4.05mm}
 .cell .code .num{
-  font-size:2mm; letter-spacing:.055em; font-weight:700; line-height:1.12;
+  font-size:1.95mm; letter-spacing:.055em; font-weight:700; line-height:1.1;
   font-variant-numeric:tabular-nums; text-align:center; width:100%;
   white-space:nowrap; overflow:hidden; margin-top:.1mm;
 }
+
+/* 행사 띠가 없으면 칸 맨 위부터 사진·글자가 올라온다(빈 여백 없음) */
+.cell.nostrip{grid-template-rows:0 minmax(0,1fr) auto}
+/* 사진이 없으면 오른쪽 글자가 칸 전체 폭을 쓴다 */
+.cell.nopic{grid-template-columns:minmax(0,1fr)}
+.cell.nopic .left{display:none}
+.cell.nopic .info{grid-column:1 / -1; padding-left:1.5mm}
 
 /* ── 모달 ───────────────────────────────────────────────────────── */
 .modal{
@@ -299,13 +313,13 @@ input[type=color]{
 /* 칸 고치기 창 */
 .modal .box.ce{width:min(720px,100%)}
 .ce-body{display:grid;grid-template-columns:180px minmax(0,1fr);gap:16px;align-items:start}
-.ce-pic{position:relative;width:100%;aspect-ratio:1/1;border-radius:12px;background:#fff;
-  display:grid;place-items:center;overflow:hidden;border:1px solid var(--line2)}
-.ce-pic img{max-width:100%;max-height:100%;object-fit:contain;display:block}
-.ce-pic-empty{font-size:11.5px;color:#7c8da8;text-align:center;padding:0 8px;line-height:1.45}
-.ce-pic-badge{position:absolute;left:8px;top:8px;padding:3px 9px 5px;border-radius:6px;color:#fff;
-  font-size:14px;font-weight:900;line-height:.95;letter-spacing:-.04em}
-.ce-pic-badge[data-ink=dark]{color:#231a00}
+/* 칸 고치기 창의 미리보기 — 인쇄될 칸 그대로(행사 띠·누끼 사진·가격·바코드) */
+.ce-pic{position:relative;width:100%;max-width:230px;aspect-ratio:46/29.6667;border-radius:10px;background:#fff;
+  overflow:hidden;border:1px solid var(--line2)}
+.ce-pic > .cell{position:absolute;left:0;top:0;transform-origin:top left}
+.ce-pic img{display:block}
+.ce-pic-empty{position:absolute;inset:0;display:grid;place-items:center;font-size:11.5px;color:#7c8da8;
+  text-align:center;padding:0 10px;line-height:1.45}
 .ce-fields{display:flex;flex-direction:column;gap:10px;min-width:0}
 .ce-fields .row{gap:8px}
 @media (max-width:640px){
@@ -394,8 +408,4 @@ input[type=color]{
   .guides .grid:before{box-shadow:none !important}
 }
 
-/* 배지·사진이 모두 없는 칸은 오른쪽 글자가 칸 전체를 쓴다 */
-.cell.nobadge{grid-template-columns:minmax(0,1fr)}
-.cell.nobadge .left{display:none}
-.cell.nobadge .info{grid-column:1 / span 2}
 .cell .code .num{max-width:96%}

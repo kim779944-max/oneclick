@@ -12,7 +12,7 @@
 
   /* ── 상태 ─────────────────────────────────────────────────── */
   function emptyCell() {
-    return { name: '', price: '', barcode: '', event: 'none', custom: '', color: '#E8322B', img: null, useOrig: false, period: '', usePeriod: false };
+    return { name: '', price: '', barcode: '', event: 'none', custom: '', color: '#E8322B', img: null, useOrig: false, period: '', usePeriod: false, band: '' };
   }
   let state = {
     cells: Array.from({ length: CELLN }, emptyCell),
@@ -197,7 +197,7 @@
 
     // 2패스
     const second = pass2(first, bg);
-    return trim(second, second.getContext('2d', { willReadFrequently: true }));
+    return fixedBox(trim(second, second.getContext('2d', { willReadFrequently: true })));
   }
 
   /* 테두리 띠의 색 분포(배경 색 모델) — 나뭇결·무늬도 잡아낸다 */
@@ -524,16 +524,18 @@
     return canvas;
   }
 
-  /* 투명 PNG: 잘라낸 그림을 늘 같은 크기 상자(긴 변 520px, 가운데)에 넣는다 */
+  /* 투명 여백 크롭 → 긴 변을 520px로 맞춘 고정 크기 상자(비율 유지).
+     칸 그림 박스는 CSS에서 칸마다 같게 고정되므로, 그림마다 제각각 커지거나 작아지지 않는다. */
   function fixedBox(cv) {
     const maxSide = 520;
     const s = Math.min(1, maxSide / Math.max(cv.width, cv.height));
+    if (s >= 1) return cv;
     const w = Math.max(1, Math.round(cv.width * s)), h = Math.max(1, Math.round(cv.height * s));
     const out = document.createElement('canvas');
-    out.width = maxSide; out.height = maxSide;
+    out.width = w; out.height = h;
     const x = out.getContext('2d');
     x.imageSmoothingQuality = 'high';
-    x.drawImage(cv, Math.round((maxSide - w) / 2), Math.round((maxSide - h) / 2), w, h);
+    x.drawImage(cv, 0, 0, w, h);
     return out;
   }
 
@@ -673,6 +675,18 @@
     toast(cut ? (alphaPng ? '사진 넣고 투명 여백을 정리했습니다' : '사진 넣고 배경을 지웠습니다') : '사진을 넣었습니다');
   }
 
+  async function putBandImage(file) {
+    if (!state.sel.length) { toast('먼저 칸을 고르세요'); return; }
+    let img;
+    try { img = await loadImageFromBlob(file); } catch (e) { toast('그림을 열 수 없습니다'); return; }
+    const cv = toCanvas(img, 1000);
+    const id = 'b' + (++imgSeq);
+    state.images[id] = { o: cv.toDataURL('image/jpeg', 0.88) };
+    state.sel.forEach(function (i) { state.cells[i].band = id; });
+    scheduleRender(); syncPanel(); save();
+    toast('행사 띠 배너를 넣었습니다');
+  }
+
   async function recutSelected() {
     const c = state.cells[firstSel()];
     if (!c || !c.img || !state.images[c.img]) { toast('먼저 사진을 넣으세요'); return; }
@@ -707,22 +721,40 @@
 
   function renderCell(c, i) {
     const el = document.createElement('div');
-    const noPic = !(c.img && state.images[c.img]);
-    const noBadge = c.event === 'none';
+    const entry = (c.img && state.images[c.img]) ? state.images[c.img] : null;
+    const band = (c.band && state.images[c.band]) ? state.images[c.band] : null;
+    const evLabel = (c.event && c.event !== 'none') ? (c.event === 'custom' ? (c.custom || '') : c.event) : '';
+    const hasStrip = !!band || !!evLabel;
     el.className = 'cell' + (isFilled(c) ? '' : ' empty') + (state.settings.priceBlack ? ' price-black' : '')
-      + (noPic ? ' nopic' : '') + (noPic && noBadge ? ' nobadge' : '');
+      + (hasStrip ? '' : ' nostrip') + (entry ? '' : ' nopic');
     el.dataset.i = i;
     if (i === firstSel()) el.classList.add('sel');
     if (!isFilled(c)) return el;
 
-    /* 왼쪽 영역 — 상품 사진(뒤) + 행사 배지(앞, 사진 위로 살짝 겹침) */
-    const left = document.createElement('div');
-    left.className = 'left';
+    /* 위 — 행사 띠: 절취선 상단까지 여백 없이 꽉 찬다. 배너 그림이 있으면 그림이 띠가 된다 */
+    if (hasStrip) {
+      const strip = document.createElement('div');
+      strip.className = 'strip';
+      if (band) {
+        strip.classList.add('img');
+        strip.style.backgroundImage = 'url("' + band.o + '")';
+      } else {
+        const tx = document.createElement('span');
+        tx.className = 'tx';
+        tx.textContent = evLabel;
+        strip.appendChild(tx);
+        strip.style.background = c.color || '#E8322B';
+        if (isLight(c.color)) strip.dataset.ink = 'dark';
+      }
+      el.appendChild(strip);
+    }
 
-    if (c.img && state.images[c.img]) {
-      const entry = state.images[c.img];
+    /* 왼쪽 영역 — 누끼 상품 사진(행사 띠 뒤까지 올라가 크게 보인다) */
+    if (entry) {
       const src = (!c.useOrig && entry.c) ? entry.c : entry.o;
       if (src) {
+        const left = document.createElement('div');
+        left.className = 'left';
         const pic = document.createElement('div');
         pic.className = 'pic';
         const im = document.createElement('img');
@@ -730,21 +762,9 @@
         im.alt = '';
         pic.appendChild(im);
         left.appendChild(pic);
+        el.appendChild(left);
       }
     }
-
-    if (c.event !== 'none') {
-      const label = c.event === 'custom' ? (c.custom || '행사') : c.event;
-      if (label) {
-        const b = document.createElement('div');
-        b.className = 'badge';
-        b.textContent = label;
-        b.style.background = c.color || '#E8322B';
-        if (isLight(c.color)) b.dataset.ink = 'dark';
-        left.appendChild(b);
-      }
-    }
-    if (left.childNodes.length) el.appendChild(left);
 
     /* 오른쪽 영역 — 상품명(2줄) · 행사기간 · 큰 빨간 가격 */
     const info = document.createElement('div');
@@ -795,32 +815,51 @@
     return (0.299 * r + 0.587 * g + 0.114 * b) > 165;
   }
 
-  /* 가격/배지 글자가 칸을 넘치면 자동으로 줄임 */
-  function fitAllPrices() {
-    $$('.cell .price').forEach(function (el) {
-      let size = 7.2;
-      el.style.fontSize = size + 'mm';
-      const won = el.querySelector('.won');
-      if (won) won.style.fontSize = (size * 0.42).toFixed(2) + 'mm';
-      let guard = 0;
-      while (el.scrollWidth > el.clientWidth + 0.5 && size > 4.4 && guard++ < 40) {
-        size -= 0.12;
-        el.style.fontSize = size.toFixed(2) + 'mm';
-        if (won) won.style.fontSize = Math.max(2.2, size * 0.42).toFixed(2) + 'mm';
+  /* 행사 띠 글자·가격이 칸을 넘치면 자동으로 줄임 (칸마다 따로 잴 수 있게 root를 받는다) */
+  function fitCell(root) {
+    const cells = (root && root.classList && root.classList.contains('cell')) ? [root] : $$('.cell', root || document);
+    cells.forEach(function (cell) {
+      // 행사 띠 — 절취선 폭 안에 꽉 차게, 길면 글자를 줄인다
+      const strip = cell.querySelector('.strip');
+      if (strip && !strip.classList.contains('img')) {
+        const tx = strip.querySelector('.tx');
+        if (tx) {
+          let s = 5.7;
+          strip.style.fontSize = s.toFixed(2) + 'mm';
+          const room = (strip.clientWidth || 0) * 0.95;
+          let guard = 0;
+          while (room && tx.offsetWidth > room && s > 2.5 && guard++ < 60) {
+            s -= 0.12;
+            strip.style.fontSize = s.toFixed(2) + 'mm';
+          }
+        }
       }
-    });
-    $$('.cell .badge').forEach(function (el) {
-      const box = el.parentElement;
-      const room = (box ? box.clientWidth : 0) * 0.99;
-      let size = 5.75;
-      el.style.fontSize = size + 'mm';
+      // 가격 — 폭을 넘치면 줄이고, 그래도 이름·가격이 세로로 넘치면 더 줄인다
+      const el = cell.querySelector('.price');
+      if (!el) return;
+      const info = cell.querySelector('.info');
+      const won = el.querySelector('.won');
+      let size = 8.1;
+      const setSize = function (v) {
+        el.style.fontSize = v.toFixed(2) + 'mm';
+        if (won) won.style.fontSize = Math.max(2, v * 0.38).toFixed(2) + 'mm';
+      };
+      setSize(size);
       let guard = 0;
-      while (room && el.offsetWidth > room && size > 3.4 && guard++ < 30) {
-        size -= 0.2;
-        el.style.fontSize = size.toFixed(2) + 'mm';
+      while (el.scrollWidth > el.clientWidth + 0.5 && size > 4.6 && guard++ < 40) {
+        size -= 0.12;
+        setSize(size);
+      }
+      if (info) {
+        let g2 = 0;
+        while (info.scrollHeight > info.clientHeight + 0.5 && size > 4.2 && g2++ < 30) {
+          size -= 0.2;
+          setSize(size);
+        }
       }
     });
   }
+  function fitAllPrices() { fitCell(document); }
 
   function renderCellPick() {
     const wrap = $('#cellPick');
@@ -1281,8 +1320,8 @@
     editIdx = i;
     state.sel = [i];
     renderCellPick(); syncPanel(); save();
-    paintCellEditor();
     openModal('modalCell');
+    paintCellEditor();
   }
   function paintCellEditor() {
     if (editIdx < 0) return;
@@ -1300,29 +1339,33 @@
     $$('#ceSwatches .sw').forEach(function (s) {
       s.setAttribute('aria-pressed', String((s.dataset.c || '').toUpperCase() === String(c.color || '').toUpperCase()));
     });
+    paintCellEditorPreview();
+  }
+  /* 미리보기는 인쇄될 칸 그대로 — 행사 띠·누끼 사진·이름·가격·바코드를 같은 부품으로 그린다 */
+  function paintCellEditorPreview() {
+    if (editIdx < 0) return;
+    const c = state.cells[editIdx] || emptyCell();
     const pic = $('#cePic');
     pic.textContent = '';
-    const entry = c.img && state.images[c.img];
-    if (entry) {
-      const im = document.createElement('img');
-      im.src = (!c.useOrig && entry.c) ? entry.c : entry.o;
-      im.alt = '';
-      pic.appendChild(im);
-      if (c.event && c.event !== 'none') {
-        const bd = document.createElement('span');
-        bd.className = 'ce-pic-badge';
-        bd.textContent = c.event === 'custom' ? (c.custom || '행사') : c.event;
-        bd.style.background = c.color || '#E8322B';
-        if (isLight(c.color)) bd.dataset.ink = 'dark';
-        pic.appendChild(bd);
-      }
-    } else {
+    if (!isFilled(c)) {
       const em = document.createElement('span');
       em.className = 'ce-pic-empty';
-      em.textContent = c.name || c.price ? '사진 없음 — 글자만 나갑니다' : '빈 칸 — 사진·이름·가격을 넣으세요';
+      em.textContent = '빈 칸 — 사진·이름·가격·행사 띠를 넣으세요';
       pic.appendChild(em);
+      $('#cePicTools').classList.add('hidden');
+      return;
     }
-    $('#cePicTools').classList.toggle('hidden', !entry);
+    const box = renderCell(c, editIdx);
+    box.classList.remove('sel');
+    pic.appendChild(box);
+    fitCell(box);
+    const scale = function () {
+      const w = pic.clientWidth || 230;
+      box.style.transform = 'scale(' + (w / (46 * MM)) + ')';
+    };
+    scale();
+    requestAnimationFrame(scale);
+    $('#cePicTools').classList.toggle('hidden', !(c.img && state.images[c.img]));
   }
   function editCell(mut) {
     if (editIdx < 0) return;
@@ -1336,26 +1379,28 @@
       const v = e.target.value;
       state.cells[editIdx].name = v;
       scheduleRender(); save();
-      const p = $('#cePic');
-      if (!(state.cells[editIdx].img && state.images[state.cells[editIdx].img])) paintCellEditor();
+      paintCellEditorPreview();
     });
     $('#cePrice').addEventListener('input', function (e) {
       const v = digits(e.target.value);
       e.target.value = fmtPrice(v);
       state.cells[editIdx].price = v;
       scheduleRender(); save();
+      paintCellEditorPreview();
     });
     $('#ceBarcode').addEventListener('input', function (e) {
       const v = digits(e.target.value);
       e.target.value = v;
       state.cells[editIdx].barcode = v;
       scheduleRender(); save();
+      paintCellEditorPreview();
     });
     $('#ceCustom').addEventListener('input', function (e) {
       const v = e.target.value;
       state.cells[editIdx].custom = v;
       if (state.cells[editIdx].event === 'custom') state.cells[editIdx].eventLabel = v;
       scheduleRender(); save();
+      paintCellEditorPreview();
     });
     $('#ceEvent').addEventListener('click', function (e) {
       const b = e.target.closest('button[data-v]');
@@ -1421,6 +1466,20 @@
     $('#cePicClear').addEventListener('click', function () {
       state.cells[editIdx].img = null; state.cells[editIdx].useOrig = false;
       scheduleRender(); syncPanel(); save(); paintCellEditor();
+    });
+    $('#ceBand').addEventListener('click', function () { $('#ceBandFile').click(); });
+    $('#ceBandFile').addEventListener('change', async function (e) {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      await putBandImage(f);
+      paintCellEditor();
+    });
+    $('#ceBandClear').addEventListener('click', function () {
+      if (editIdx < 0) return;
+      state.cells[editIdx].band = '';
+      scheduleRender(); syncPanel(); save(); paintCellEditor();
+      toast('글자 띠로 돌아갔습니다');
     });
     $('#ceClear').addEventListener('click', function () {
       state.cells[editIdx] = emptyCell();
@@ -1600,6 +1659,20 @@
     $('#btnClearItem').addEventListener('click', function () {
       updateSelected(function (c, i) { state.cells[i] = emptyCell(); });
       syncPanel();
+    });
+
+    // 행사 띠 배너 (직접 만든 그림)
+    $('#btnBandImg').addEventListener('click', function () { $('#fileBand').click(); });
+    $('#fileBand').addEventListener('change', async function (e) {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      await putBandImage(f);
+    });
+    $('#btnBandText').addEventListener('click', function () {
+      updateSelected(function (c) { c.band = ''; });
+      syncPanel();
+      toast('글자 띠로 돌아갔습니다');
     });
 
     // 라벨 사진
