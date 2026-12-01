@@ -854,7 +854,11 @@
     }
 
     /* ---------- 큰 위치 칸 (사진 0장) ---------- */
-    function locLabel(b) { return b.k === 'jijukair' ? '지적항공도' : (b.k === 'cad' ? '지적도' : '위성사진'); }
+    /* 저장 캔버스에는 브이월드 항공사진이 CORS로 들어오지 않는다 → 그때는 그린 그림 그대로 「지적도」라 적는다 */
+    function locLabel(b) {
+      if (b.k !== 'jijukair') return b.k === 'cad' ? '지적도' : '위성사진';
+      return imgs.air ? '지적항공도' : '지적도';
+    }
     function locImg(b) {
       if (b.k === 'jijukair') return imgs.air || imgs.cad || imgs.map;
       return b.k === 'cad' ? imgs.cad : imgs.map;
@@ -881,7 +885,7 @@
       if (m.polygon && m.polygon.photo === -1 && b.k === 'cad') polygon(x, m.polygon.points, b.x, b.y, b.w, b.h);
       x.restore();
       var lbl = locLabel(b), lbW = measure(lbl, f(18, 800)) + 26;
-      x.fillStyle = b.k === 'cad' ? 'rgba(11,21,38,.84)' : 'rgba(11,21,38,.78)';
+      x.fillStyle = 'rgba(11,21,38,.84)';
       rr(x, b.x + 12, b.y + b.h - 46, lbW, 34, 8); x.fill();
       x.fillStyle = '#ffd9b3'; x.font = f(18, 900);
       x.fillText(lbl, b.x + 25, b.y + b.h - 23);
