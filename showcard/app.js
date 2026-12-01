@@ -176,28 +176,70 @@
      1패스: 테두리 색 모델(배경색)로 배경 제거 — 테두리에서 안쪽으로 번지는 채우기
      2패스: 남은 그림자·번진 테두리를 한 겹 더 파고들어 지우고,
             작은 얼룩 제거 + 가장자리 1px 정리
+     「2단계 연속 누끼」: 1단계로 지운 뒤에도 그림이 네 테두리에 걸쳐 있으면
+            (배경이 덜 지워졌다는 뜻) 같은 누끼를 한 단계 센 세기로 한 번 더 돌린다.
      이미 투명한 PNG는 배경 제거를 건너뛰고 투명 여백만 잘라 고정 크기로 맞춘다. */
   function removeBackground(src) {
+    // 0) 이미 투명한 PNG(휴대폰 자체 누끼 등): 배경 제거 없이 Tight Crop → 고정 크기
+    const probe = toCanvas(src, 820);
+    const probeCtx = probe.getContext('2d', { willReadFrequently: true });
+    const probeData = probeCtx.getImageData(0, 0, probe.width, probe.height).data;
+    let transparent = 0;
+    for (let i = 3; i < probeData.length; i += 4) if (probeData[i] < 250) transparent++;
+    if (transparent > (probeData.length / 4) * 0.02) return fixedBox(trim(probe, probeCtx));
+
+    let best = null;
+    const strengths = [cutStrength, cutStrength * 1.45];
+    for (let k = 0; k < strengths.length; k++) {
+      let out = null;
+      try { out = cutOnce(src, strengths[k]); } catch (e) { out = null; }
+      if (!out) continue;
+      const score = borderOpaque(out);
+      if (!best || score < best.score) best = { cv: out, score: score };
+      if (score <= 1) break;   // 테두리에서 떨어졌으면 2단계까지 가지 않는다
+    }
+    if (!best) return null;
+    return fixedBox(trim(best.cv, best.cv.getContext('2d', { willReadFrequently: true })));
+  }
+
+  function cutOnce(src, strength) {
+    const prev = cutStrength;
+    cutStrength = strength;
+    try { return cutPass(src); } finally { cutStrength = prev; }
+  }
+
+  /* 누끼 한 단계(1패스 + 2패스) */
+  function cutPass(src) {
     const c = toCanvas(src, 820);
     const ctx = c.getContext('2d', { willReadFrequently: true });
     const w = c.width, h = c.height;
     const imgData = ctx.getImageData(0, 0, w, h);
     const p = imgData.data;
-
-    // 0) 이미 투명한 PNG(휴대폰 자체 누끼 등): 배경 제거 없이 Tight Crop → 고정 크기
-    let transparent = 0;
-    for (let i = 3; i < p.length; i += 4) if (p[i] < 250) transparent++;
-    if (transparent > (p.length / 4) * 0.02) return fixedBox(trim(c, ctx));
-
     const bg = bgModel(p, w, h);
-
-    // 1패스
     const first = pass1(c, ctx, imgData, bg);
     if (!first) return regionCut(c, ctx, imgData);
+    return pass2(first, bg);
+  }
 
-    // 2패스
-    const second = pass2(first, bg);
-    return fixedBox(trim(second, second.getContext('2d', { willReadFrequently: true })));
+  /* 그림이 네 테두리에 걸쳐 있는 개수(0~4) — 배경이 남았는지 판정 */
+  function borderOpaque(cv) {
+    const w = cv.width, h = cv.height;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    const p = ctx.getImageData(0, 0, w, h).data;
+    const op = function (x, y) { return p[(y * w + x) * 4 + 3] > 40; };
+    const sides = [0, 0, 0, 0];   // 위 · 아래 · 왼 · 오른
+    for (let x = 0; x < w; x++) {
+      if (op(x, 0)) sides[0]++;
+      if (op(x, h - 1)) sides[1]++;
+    }
+    for (let y = 0; y < h; y++) {
+      if (op(0, y)) sides[2]++;
+      if (op(w - 1, y)) sides[3]++;
+    }
+    const minPx = Math.max(4, Math.round((w + h) * 0.01));
+    let n = 0;
+    for (let i = 0; i < 4; i++) if (sides[i] >= minPx) n++;
+    return n;
   }
 
   /* 테두리 띠의 색 분포(배경 색 모델) — 나뭇결·무늬도 잡아낸다 */
