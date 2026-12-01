@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="../master.js?v=20261121k"></script>
+<script src="../bizcard/premium.js?v=20261201a"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>KTS 설명서 제작기 — 사진 넣고 1초, 상품 상세설명서 &amp; 부동산 매물 브리핑</title>
 <meta name="description" content="상품명·키워드·사진만 넣으면 쿠팡·스마트스토어·블로그용 SEO 상세페이지를, 매물 정보와 사진을 넣으면 권리분석·입지·공시지가·시장조사까지 담은 블로그 3p+ 매물 브리핑을 1초에 만들어 드립니다.">
@@ -1594,7 +1595,84 @@ function buildEstateBrief(C,W){
 /* =========================================================================
    부동산 · 한 장 요약 포스터 (물건표 1장)
    ========================================================================= */
+/* =========================================================================
+   350번 — 부동산 「한 장 요약」은 전자명함·물건표와 **같은 프리미엄 1장 포맷**으로 그린다.
+   (딥네이비·오렌지 / 사진 4컷 / 매가·융자·임대 / 핵심 포인트 3줄 / 물건 개요·면적 통계)
+   브리핑 엔진(KTS_BRIEF.draw)으로 1920×1080 한 장을 그린 뒤 종이에 그대로 얹는다.
+   ========================================================================= */
 function buildEstatePoster(C,W){
+  var B=window.KTS_BRIEF;
+  if(!B) return buildEstatePosterLegacy(C,W);
+  /* 인쇄·문자용이라 종이 폭이 작아도 해상도를 1600 이상으로 잡는다(글씨가 뭉개지지 않게) */
+  var Wp=Math.max(W,1600);
+  var d=mkDoc(Wp), M=C.M||{};
+  function ok(v){ return v!=null && isFinite(v) && v>0; }
+
+  /* ── 제원(01 물건 개요) — 값이 있는 것만 ── */
+  var specs=[];
+  if(C.addr) specs.push(['소 재 지',C.addr]);
+  var size=[]; if(C.zone) size.push(C.zone); if(C.land) size.push('대지 '+C.land); if(C.area) size.push('연면적 '+C.area);
+  if(size.length) specs.push(['규모·지역',size.join(' · ')]);
+  if(C.struct) specs.push(['구조·용도',C.struct]);
+  if(C.scale) specs.push(['층·준공',C.scale]);
+  if(C.official) specs.push(['공시지가',C.official]);
+  if(C.appraise) specs.push(['감정가',C.appraise]);
+  if(C.debt) specs.push(['융 자(승계)',C.debt+(M.rate?' · 연 '+M.rate+'%':'')]);
+  if(C.deposit||C.rent) specs.push(['보 증 금',[C.deposit?'보증금 '+C.deposit:'',C.rent?'월 '+C.rent:''].filter(Boolean).join(' / ')]);
+  if(!specs.length) specs.push(['소 재 지',C.addr||'—']);
+
+  /* ── 핵심 포인트 3줄 ── */
+  var pts=[];
+  if(M.appraise&&M.trade) pts.push('감정 '+wonText(M.appraise)+' 대비 '+wonText(M.trade)+' — '+wonText(M.diff)+' 원 낮은 매가');
+  if(M.rentWon) pts.push('월 임대 '+manText(M.rentAll)+'만(만실)'+(M.net>0?' · 이자 제외 순월세 '+wonText(M.net)+' 원':''));
+  if(C.loc&&C.loc[0]) pts.push(C.loc[0].h+' — '+String(C.loc[0].t).split('.')[0]);
+  else if(C.rightItems&&C.rightItems.length) pts.push('권리 — '+C.rightItems.map(function(i){return i.title;}).join(' · '));
+  if(M.official&&M.trade&&M.ratio) pts.push('공시지가 대비 '+(Math.round(M.ratio*10)/10)+'배');
+  if(C.scale) pts.push(C.scale);
+  if(!pts.length) pts.push('현장 확인과 서류 대조로 권리관계를 확인합니다');
+
+  /* ── 물건 설명 — 있는 사실만 이어 붙인다 ── */
+  var story=[C.hook,nz(S.e&&S.e.hook)].filter(Boolean)[0] || '';
+  if(C.market&&C.market[0]) story=story?story+' '+C.market[0]:C.market[0];
+  story=String(story).replace(/\s+/g,' ').slice(0,260);
+
+  var it={
+    title: C.name||'부동산 매물',
+    addr: C.addr||'',
+    point: (C.hook||'').slice(0,70) || '',
+    specs: specs,
+    points: pts.slice(0,3),
+    story: story,
+    price: ok(M.trade)?M.trade:null,
+    loan: ok(M.debt)?M.debt:null,
+    deposit: ok(M.depAll*1e4)?M.depAll*1e4:(ok(M.deposit)?M.deposit:null),
+    monthly: ok(M.rentWon)?M.rentWon:null,
+    realInvest: ok(M.invest)?M.invest:null,
+    use: (C.loc&&C.loc[0]&&C.loc[0].h)||C.struct||'상업용',
+    sections: {right:0,tx:0,appraisal:0}
+  };
+  /* 사진 장수를 배치가 읽는다 — build 전에 넣어야 반영된다 */
+  it.photos=(C.photos||[]).map(function(p){ return (p&&p.img&&p.img.src)||'photo'; }).slice(0,5);
+  var model=B.build(it,{ org:C.brand||'KTS 부동산 교환', title:'', name:C.contact||'', phone:C.phone||'' });
+
+  /* ── 그림 ── */
+  var PH=(C.photos||[]).filter(function(p){return p&&p.img;});
+  var subs=[]; for(var i=1;i<PH.length && i<5;i++) subs.push({img:PH[i].img,idx:i});
+  var P0=B.plan(model,'land');
+  var cv=document.createElement('canvas'); cv.width=P0.W; cv.height=P0.H;
+  var cx=cv.getContext('2d');
+  try{
+    B.draw(cx,model,'land',{main:PH[0]?PH[0].img:null,subs:subs,map:null,cad:null,seal:null},{});
+  }catch(err){ return buildEstatePosterLegacy(C,W); }
+
+  /* 종이 폭에 꽉 차게 (16:9 비율 그대로) */
+  var h=Math.round(Wp*P0.H/P0.W);
+  d.blocks.push({t:'image',x:0,y:0,w:Wp,h:h,img:cv});
+  d.y=h;
+  return {blocks:d.blocks,W:Wp,H:h};
+}
+
+function buildEstatePosterLegacy(C,W){
   var d=mkDoc(W), k=d.k, P=d.P, CW=d.CW, PH=C.photos, M=C.M;
 
   /* 1. 헤더 띠 */

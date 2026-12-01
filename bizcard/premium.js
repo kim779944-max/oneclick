@@ -619,7 +619,9 @@
     var c2w = Math.round((LW - 16) * 0.58), c3w = LW - 16 - c2w, y2 = cardTop + h1 + 16;
     out.cards.push({ k: 'c1', num: '01', t: '물건 개요', x: PAD, y: cardTop, w: LW, h: h1 });
     out.cards.push({ k: 'c2', num: '02', t: '핵심 포인트', x: PAD, y: y2, w: c2w, h: h2 });
-    out.cards.push({ k: 'c3', num: '03', t: '실투자 잔가', x: PAD + c2w + 16, y: y2, w: c3w, h: h2 });
+    /* 349번 — 금액 기준이 매가면 카드 이름도 「매매 조건」(잔가 계산을 하지 않으므로) */
+    var c3t = (m.money && m.money.mode === 'exchange') ? '교환 조건' : ((m.money && m.money.mode === 'residual') ? '실투자 잔가' : '매매 조건');
+    out.cards.push({ k: 'c3', num: '03', t: c3t, x: PAD + c2w + 16, y: y2, w: c3w, h: h2 });
     return out;
   }
 
