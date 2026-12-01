@@ -1308,7 +1308,8 @@
   var mapView = {}, terrCache = {}, txQ = {};
 
   function priceOf(it) {
-    var mode = it.priceMode || 'residual';
+    /* 349번 — 매가는 매매 대금만, 잔가는 「실투」를 넣었을 때만 기본으로 보여 준다 */
+    var mode = it.priceMode || (it.realInvest != null ? 'residual' : 'sale');
     var residual = it.residual != null ? it.residual
       : (it.price ? Math.max(0, it.price - (it.loan || 0) - (it.deposit || 0)) : null);
     return {
