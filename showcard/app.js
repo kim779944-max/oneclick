@@ -920,8 +920,10 @@
         };
         if (over() > 0.5) {
           if (name) {
-            let ns = 2.9, g3 = 0;
-            while (over() > 0.5 && ns > 2.0 && g3++ < 12) {
+            let ns = parseFloat(getComputedStyle(name).fontSize) / MM;
+            if (!isFinite(ns) || ns <= 0) ns = 2.9;
+            let g3 = 0;
+            while (over() > 0.5 && ns > 2.0 && g3++ < 14) {
               ns -= 0.1;
               name.style.fontSize = ns.toFixed(2) + 'mm';
             }
