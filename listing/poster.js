@@ -44,6 +44,13 @@
       + '&domain=autooneclick.com&format=png&basemap=GRAPHIC_WHITE&layers=lp_pa_cbnd_bonbun,lp_pa_cbnd_bubun'
       + '&center=' + (+lon).toFixed(6) + ',' + (+lat).toFixed(6) + '&zoom=17&size=1000,700&crs=EPSG:4326';
   }
+  /* 349번 — 사진이 없을 때 한 장 크게 얹는 **지적항공도**(항공사진 + 지적선) */
+  function jijukAirUrl(lat, lon) {
+    if (!lat || !lon) return '';
+    return 'https://api.vworld.kr/req/image?service=image&request=getmap&key=' + encodeURIComponent(VW_KEY)
+      + '&domain=autooneclick.com&format=png&basemap=PHOTO_HYBRID&layers=lp_pa_cbnd_bonbun,lp_pa_cbnd_bubun'
+      + '&center=' + (+lon).toFixed(6) + ',' + (+lat).toFixed(6) + '&zoom=17&size=1400,940&crs=EPSG:4326';
+  }
 
   /* 302수리C — 주소만 넘어온 매물(매물수집기 → 물건표)도 위성·지적도를 갖게 좌표를 한 번 찍는다 */
   function jsonpVW(url) {
@@ -77,6 +84,7 @@
       m.lat = pt.lat; m.lon = pt.lon;
       if (!m.map) m.map = mapUrl(pt.lat, pt.lon);
       if (!m.cad) m.cad = cadUrl(pt.lat, pt.lon);
+      if (!m.jijukAir) m.jijukAir = jijukAirUrl(pt.lat, pt.lon);
       if (M === m) { persist(); render(); }
     });
   }
@@ -93,7 +101,8 @@
   function fixModelSrc(m) {
     if (!m) return m;
     if (Array.isArray(m.photos)) m.photos = m.photos.map(fixSrc);
-    m.map = fixSrc(m.map); m.cad = fixSrc(m.cad);
+    m.map = fixSrc(m.map); m.cad = fixSrc(m.cad); m.jijukAir = fixSrc(m.jijukAir);
+    if (!m.jijukAir && m.lat && m.lon) m.jijukAir = jijukAirUrl(m.lat, m.lon);
     return m;
   }
   function fromStore(id) {
@@ -220,8 +229,9 @@
 
   /* 인셋에 넣을 그림 — 세로형에서만: 그림 2장이면 두 번째 그림, 1장이면 지적도(없으면 위성)
      336번 — 가로형은 오른쪽 기둥에 사진이 위아래로 다 들어가므로 인셋을 얹지 않는다 */
-  function insetInfo() {
-    if (orient !== 'port') return null;
+  function insetInfo(o) {
+    o = o || orient;
+    if (o !== 'port') return null;
     var ph = photoList(M);
     if (ph.length === 2) return { src: ph[1], slot: 'photo:1' };
     if (ph.length === 1) {
@@ -232,11 +242,12 @@
   }
 
   /* 화면·저장 모두 인셋으로 옮긴 그림은 큰 칸에서 빼고 그린다(중복·빈 칸 없이) */
-  function renderModel() {
-    var ph = photoList(M);
+  function renderModel(o) {
+    o = o || orient;
     var c = Object.assign({}, M);
-    if (ph.length === 2 && orient === 'port') c.photos = [ph[0]];
-    if (insetInfo()) { c.cad = ''; c.map = ''; c.lat = null; c.lon = null; }
+    var ph = photoList(c);
+    if (ph.length === 2 && o === 'port') c.photos = [ph[0]];
+    if (insetInfo(o)) { c.cad = ''; c.map = ''; c.lat = null; c.lon = null; }
     return c;
   }
 
@@ -298,8 +309,7 @@
     var P = B.plan(R, o);
     var land = o !== 'port';
     if (land) return Promise.resolve();
-    /* 그림 2장 — 메인 사진 속 코너 인셋 */
-    var info = insetInfo();
+    var info = insetInfo(o);
     if (!info || !P.photo) return Promise.resolve();
     return insetImage(info).then(function (img) {
       if (!img) return;
@@ -489,6 +499,7 @@
     if (p[0] === 'spec') return M.specs[+p[1]] ? M.specs[+p[1]][1] : '';
     if (p[0] === 'point') return M.points[+p[1]] || '';
     if (key === 'title') return M.title;
+    if (key === 'story') return M.story;
     if (key === 'titleAccent') return M.titleAccent;
     if (key === 'point') return M.point;
     if (key === 'addr') return M.addr;
@@ -504,6 +515,7 @@
     if (p[0] === 'spec') { if (M.specs[+p[1]]) M.specs[+p[1]][1] = v; return; }
     if (p[0] === 'point') { M.points[+p[1]] = v; return; }
     if (key === 'title') M.title = v;
+    else if (key === 'story') M.story = v;
     else if (key === 'titleAccent') M.titleAccent = v;
     else if (key === 'point') M.point = v;
     else if (key === 'addr') M.addr = v;
@@ -532,7 +544,12 @@
     ta.style.height = h + 'px';
     box.hidden = false;
     ta.focus(); ta.select();
-    ta.oninput = function () { setField(key, ta.value); };
+    ta.oninput = function () {
+      setField(key, ta.value);
+      /* 348번 — 고치는 동안에도 화면이 바로 따라 바뀐다(닫을 때만 반영하던 것) */
+      clearTimeout(openEditor._rt);
+      openEditor._rt = setTimeout(function () { persist(); render(); }, 160);
+    };
     ta.onblur = closeEditor;
     ta.onkeydown = function (e) {
       if (e.key === 'Escape') { e.preventDefault(); ta.value = getField(key); closeEditor(); }
@@ -599,6 +616,9 @@
     var sec = M.sections || {};
     var items = LS('kts_bc_items', []) || [];
     var h = '';
+    h += '<div class="grp"><b>새 매물 (349번)</b><div class="row">'
+      + '<button class="btn sm" id="tNew">문자·주소로 새로 만들기</button>'
+      + '</div><p class="note">받은 매물 문자를 그대로 넣거나 주소만 넣으면 4대 공부·전유면적까지 붙습니다.</p></div>';
     h += '<div class="grp"><b>사진 (앞의 1장이 대표)</b><div class="row">'
       + '<label class="btn sm file">사진 넣기<input type="file" id="tPhoto" accept="image/*" multiple></label>'
       + (M.photos.length ? '<button class="btn sm" id="tPhotoClear">사진 비우기</button>' : '')
@@ -651,6 +671,7 @@
     b.innerHTML = h;
 
     $('#tPhoto').addEventListener('change', function () { addPhotos(this.files); });
+    var tN = $('#tNew'); if (tN) tN.addEventListener('click', function () { closeTools(); openEntry(); });
     var cadA = $('#tCadAuto'), satA = $('#tSatAuto');
     if (cadA) cadA.addEventListener('click', function () {
       M.cad = cadUrl(M.lat, M.lon); persist(); render(); toast(M.cad ? '지적도를 다시 받았습니다' : '주소가 있어야 지적도를 받습니다');
@@ -784,17 +805,19 @@
     });
   }
   /* 저장 캔버스 — toCanvas와 같은 방식으로 그림을 모아 그리되, 직인 도장은 빼고 그린다 */
-  function renderCanvas(o) {
-    var R = renderModel();
-    var k = o === 'port' ? 1.6 : 1.2;
+  function renderCanvas(o, hi) {
+    var R = renderModel(o);
+    var k = hi || (o === 'port' ? 1.6 : 1.2);
     return new Promise(function (res, rej) {
       try {
         var photos = (R.photos || []).slice(0, 4);
         var jobs = photos.map(function (s) { return B.loadImg(s, true); })
-          .concat([B.loadImg(R.map || '', true), B.loadImg(R.cad || '', true)]);
+          .concat([B.loadImg(R.map || '', true), B.loadImg(R.cad || '', true), B.loadImg(R.jijukAir || '', true)]);
         Promise.all(jobs).then(function (imgs) {
-          var sat = imgs[imgs.length - 2], cad = imgs[imgs.length - 1];
-          var ph = imgs.slice(0, -2);
+          var air = imgs[imgs.length - 1], sat = imgs[imgs.length - 3], cad = imgs[imgs.length - 2];
+          if (!sat) sat = air;
+          if (!cad && air) cad = air;
+          var ph = imgs.slice(0, -3);
           var needVec = !cad && R.lat && R.lon;
           var job = needVec ? B.cadVector(R.lat, R.lon, o === 'port' ? 620 : 1100, o === 'port' ? 560 : 620, 17) : Promise.resolve(null);
           job.then(function (vcv) {
@@ -808,7 +831,7 @@
             ctx.scale(k, k);
             var subs = [];
             for (var i = 1; i < ph.length; i++) if (ph[i]) subs.push({ img: ph[i], idx: i });
-            B.draw(ctx, R, o, { main: ph[0] || null, subs: subs, map: sat, cad: cad, seal: null }, opt);
+            B.draw(ctx, R, o, { main: ph[0] || null, subs: subs, map: sat, cad: cad, air: air, seal: null }, opt);
             decorateCanvas(ctx, R, o, k).then(function () { res(cv) }, function () { res(cv) });
           }).catch(function () { rej(new Error('draw failed')); });
         }).catch(function (e) { rej(e); });
@@ -861,11 +884,179 @@
     if (canvases[o]) go(canvases[o]); else renderCanvas(o).then(go);
   }
 
-  /* ---------------- 시작 ---------------- */
+  /* =========================================================================
+     349번 — 첫 진입: **매물 문자 그대로** 또는 **주소만** 으로 바로 물건표
+     · 주소를 읽어 4대 공부(토지·건축물·지적·이용계획)와 집합건물 전유면적을 자동 첨부
+     · 만든 물건표는 매물장(kts_bc_items)에 저장 → 전자명함에서 그대로 조회
+     ========================================================================= */
+  var entryPhotos = [];
+  function me() { try { return (window.KTSProfile && KTSProfile.me()) || LS('kts_bc_me', {}) || {} } catch (e) { return LS('kts_bc_me', {}) || {} } }
+  function r2(n) { return Math.round(n * 100) / 100; }
+
+  function openEntry() {
+    var old = $('#entry');
+    if (old) old.remove();
+    var d = document.createElement('div');
+    d.className = 'entry';
+    d.id = 'entry';
+    d.innerHTML = '<div class="en-in">'
+      + '<div class="en-hd"><b>물건표 만들기</b><button type="button" class="en-x" id="enX" aria-label="닫기">✕</button></div>'
+      + '<p class="en-h">받은 매물 문자를 그대로 붙여넣으세요</p>'
+      + '<textarea id="enRaw" spellcheck="false" placeholder="예)\n유성 동아온천사우나\n대전유성구 봉명동 538-8외 2필지\n309호.310호.311호.314호\n매가10억\n대출4억8천"></textarea>'
+      + '<div class="en-or"><span>또는</span></div>'
+      + '<input id="enAddr" type="text" placeholder="주소만 넣어도 됩니다 — 대전 유성구 봉명동 538-8 3층 309호" autocomplete="off">'
+      + '<div class="en-row">'
+      + '<label class="en-ph">사진 넣기<input type="file" id="enPhoto" accept="image/*" multiple></label>'
+      + '<span class="en-cnt" id="enPhCnt">사진 0장 — 없으면 지적항공도</span>'
+      + '</div>'
+      + '<div class="en-thumbs" id="enThumbs"></div>'
+      + '<button type="button" class="en-go" id="enGo">물건표 만들기</button>'
+      + '<p class="en-note">주소를 읽어 <b>4대 공부·전유면적</b>까지 자동으로 붙습니다. 사진이 없으면 항공사진 위에 지적선을 접친 <b>지적항공도</b>가 대표 그림이 됩니다.</p>'
+      + '<button type="button" class="en-skip" id="enSkip">예시 물건표 먼저 보기</button>'
+      + '</div>';
+    document.body.appendChild(d);
+    entryPhotos = [];
+    $('#enPhoto').addEventListener('change', function () {
+      var files = Array.prototype.slice.call(this.files || []);
+      files.forEach(function (f) {
+        if (entryPhotos.length >= 5) return;
+        var fr = new FileReader();
+        fr.onload = function () {
+          var im = new Image();
+          im.onload = function () {
+            var max = 1500, s = Math.min(1, max / Math.max(im.width, im.height));
+            var c = document.createElement('canvas');
+            c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+            c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+            try { entryPhotos.push(c.toDataURL('image/jpeg', 0.86)) } catch (e) { entryPhotos.push(fr.result) }
+            paintEntryThumbs();
+          };
+          im.src = fr.result;
+        };
+        fr.readAsDataURL(f);
+      });
+    });
+    $('#enGo').addEventListener('click', entryGo);
+    $('#enX').addEventListener('click', function () { d.remove(); });
+    $('#enSkip').addEventListener('click', function () { d.remove(); });
+    d.addEventListener('click', function (e) { if (e.target === d) d.remove(); });
+    if ((window.innerWidth || 390) >= 620) setTimeout(function () { $('#enRaw').focus() }, 200);
+  }
+
+  function paintEntryThumbs() {
+    var box = $('#enThumbs'); if (!box) return;
+    box.innerHTML = entryPhotos.map(function (s, i) {
+      return '<span class="en-th"><img src="' + s + '" alt=""><i data-i="' + i + '">✕</i></span>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('i'), function (b) {
+      b.addEventListener('click', function () { entryPhotos.splice(+b.getAttribute('data-i'), 1); paintEntryThumbs(); });
+    });
+    var c = $('#enPhCnt'); if (c) c.textContent = entryPhotos.length ? ('사진 ' + entryPhotos.length + '장') : '사진 0장 — 없으면 지적항공도';
+  }
+
+  function entryGo() {
+    var raw = (($('#enRaw') && $('#enRaw').value) || '').trim();
+    var addrIn = (($('#enAddr') && $('#enAddr').value) || '').trim();
+    if (!raw && !addrIn) { toast('매물 문자나 주소를 넣어 주세요'); return; }
+    var p = { addr: addrIn, title: '', tags: [], missing: [] };
+    if (raw && window.KTS_PARSE) {
+      try { p = KTS_PARSE.parse(raw) } catch (e) { p = { addr: addrIn, tags: [], missing: [] } }
+      if (!p.addr && addrIn) p.addr = addrIn;
+    }
+    var hosil = (window.KTS_GB ? KTS_GB.hoKeys(raw + ' ' + addrIn) : []);
+    var btn = $('#enGo');
+    btn.disabled = true; btn.textContent = '주소로 4대 공부 받는 중…';
+    var it = {
+      id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      createdAt: Date.now(), starred: false, demo: 0,
+      kind: p.kind || '', title: p.title || '', addr: p.addr || '',
+      areaM2: p.areaM2 || null, areaP: p.areaP || null,
+      landM2: p.landM2 || null, buildM2: p.buildM2 || null, floor: p.floor || null,
+      price: p.price || null, dealType: p.dealType || '매매',
+      deposit: p.deposit || null, monthly: p.monthly || null, loan: p.loan || null,
+      realInvest: p.invest || null,
+      exposM2: p.exposM2 || null, gongyuM2: p.gongyuM2 || null,
+      landShareM2: p.landShareM2 || null, bunyangM2: p.bunyangM2 || null,
+      hosil: p.hosil && p.hosil.length ? p.hosil : hosil,
+      tags: p.tags || [], phone: p.phone || '', raw: p.raw || raw, note: '',
+      photos: entryPhotos.slice(0, 5), lat: null, lon: null, pnu: '', gb: null, gbSt: 'none'
+    };
+    var job = (window.KTS_GB && it.addr)
+      ? KTS_GB.lookup(it.addr, null, { hosil: it.hosil }).catch(function () { return null })
+      : Promise.resolve(null);
+    job.then(function (gb) {
+      if (gb && gb.st === 'OK') {
+        it.gb = gb; it.gbSt = 'ok';
+        it.lat = gb.lat; it.lon = gb.lon; it.pnu = gb.pnu || '';
+        it.map = gb.map; it.cad = gb.cad || (window.KTS_GB && KTS_GB.cadUrl ? KTS_GB.cadUrl(gb.lat, gb.lon) : ''); it.jijukAir = gb.jijukAir;
+        if (gb.exposM2) { it.exposM2 = gb.exposM2; it.gongyuM2 = gb.gongyuM2; it.hosil = gb.hosil || it.hosil; }
+        if (!it.addr && gb.addr) it.addr = gb.addr;
+        if (!it.exposM2 && gb.toji && gb.toji.lndpclAr) it.landShareM2 = it.landShareM2 || null;
+        if (!it.title) {
+          var b0 = gb.bld && gb.bld.st === 'OK' && gb.bld.items && gb.bld.items[0];
+          it.title = (b0 && b0.bldNm ? String(b0.bldNm).trim() : '') || it.kind || String(it.addr || '').split(' ').slice(-2).join(' ');
+        }
+        if (!it.kind) it.kind = (gb.char && gb.char.lndcgrCodeNm) || (gb.bld && gb.bld.items && gb.bld.items[0] && gb.bld.items[0].mainPurpsCdNm) || '';
+      } else {
+        it.gbSt = (gb && gb.st) || 'none';
+        if (it.lat == null && it.addr) {
+          var g = geocodeAddr(it.addr).then(function (pt) {
+            if (!pt) return;
+            it.lat = pt.lat; it.lon = pt.lon;
+            it.map = mapUrl(pt.lat, pt.lon); it.cad = cadUrl(pt.lat, pt.lon); it.jijukAir = jijukAirUrl(pt.lat, pt.lon);
+            paint();
+          });
+        }
+      }
+      paint();
+    });
+
+    function paint() {
+      var m = B.build(it, me());
+      m.map = it.map || mapUrl(it.lat, it.lon);
+      m.cad = it.cad || cadUrl(it.lat, it.lon);
+      m.jijukAir = it.jijukAir || jijukAirUrl(it.lat, it.lon);
+      m.lat = it.lat; m.lon = it.lon; m.itemId = it.id; m.polygon = null;
+      m.realInvest = it.realInvest;
+      if (it.realInvest != null) { m.money.mode = 'residual'; m.money.label = '실투자금'; m.money.value = B.won(it.realInvest); }
+      M = fixModelSrc(m);
+      if (!M.sections) M.sections = { right: 0, tx: 1, appraisal: 0 };
+      saveItem(it);
+      persist();
+      rebuildExtras();
+      if ((window.innerWidth || 390) < 620) orient = 'port';
+      var e = $('#entry'); if (e) e.remove();
+      rebuildChrome();
+      render();
+      toast('물건표를 만들었습니다 — 매물장에도 담았습니다', 3200);
+    }
+  }
+
+  /* 만든 물건은 매물장(전자명함이 읽는 같은 저장소)에 그대로 담는다 */
+  function saveItem(it) {
+    if (guest) return;
+    var list = LS('kts_bc_items', []) || [];
+    var idx = -1;
+    for (var i = 0; i < list.length; i++) if (list[i].id === it.id) idx = i;
+    var rec = Object.assign({}, it);
+    rec.gb = it.gb || null;
+    if (idx >= 0) list[idx] = rec; else list.unshift(rec);
+    LSSet('kts_bc_items', list.slice(0, 200));
+  }
+
+  /* ------------------ 시작 ------------------ */
   var shortP = null;
+  /* 물건이 바뀐 뒤 위쪽 단추 상태만 다시 맞춤(처음에 단 단추 연결은 그대로 산다) */
+  function rebuildChrome() {
+    var os = $('#oswitch');
+    if (os) Array.prototype.forEach.call(os.querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-o') === orient); });
+    var h = $('#hint');
+    if (h && !guest) h.textContent = '글자를 누르면 그 자리에서 고칠 수 있습니다';
+  }
   function boot() {
     var code = qs('m'), itemId = qs('item'), listId = qs('id');
     var pno = qs('p'), pi = parseInt(qs('i') || '0', 10) || 0;
+    var fromSource = !!(code || itemId || listId || pno || qs('from'));
     if (qs('g') === '1') guest = true;
     /* 310번 — 주소에 실린 방향(?o=land / ?o=port)을 그대로 따른다 */
     if (qs('o') === 'port') orient = 'port';
@@ -977,6 +1168,8 @@
       rz = setTimeout(function () { if (!guest || true) render(); }, 160);
     });
     render();
+    /* 349번 — 물건을 싣고 오지 않은 첫 진입이면 바로 문자·주소 입력창을 띄운다 */
+    if (!fromSource && !guest && !LS(STATE, null)) openEntry();
     if (guest) setTimeout(function () { $('#hint').textContent = '보내 드린 물건표 · 크게 보려면 두 손가락으로 벌리세요'; }, 100);
   }
 

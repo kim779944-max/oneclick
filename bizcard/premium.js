@@ -278,6 +278,11 @@
     } else if (b.st === 'EMPTY' && it.kind) {
       out.push(['건 축 물', it.kind + ' — 건축물대장 확인 전']);
     }
+    /* 347번 — 집합건물 전유면적(건축물대장 전유부)을 호실 단위로 합쳐 적는다 */
+    if (it.exposM2) out.push(['전유면적', num(it.exposM2, 2) + '㎡ / ' + num(Math.round(it.exposM2 / 3.305785)) + '평' + (it.hosil && it.hosil.length ? ' (' + it.hosil.join('·') + ')' : '')]);
+    if (it.gongyuM2) out.push(['공유면적', num(it.gongyuM2, 2) + '㎡ / ' + num(Math.round(it.gongyuM2 / 3.305785)) + '평']);
+    if (it.landShareM2) out.push(['대지지분', num(it.landShareM2, 2) + '㎡ / ' + num(Math.round(it.landShareM2 / 3.305785)) + '평']);
+    if (it.exposM2 && it.gongyuM2) out.push(['분양면적', num(Math.round((it.exposM2 + it.gongyuM2) * 100) / 100, 2) + '㎡ / ' + num(Math.round((it.exposM2 + it.gongyuM2) / 3.305785)) + '평']);
     if (ch.roadSideCodeNm) out.push(['도 로', ch.roadSideCodeNm + (ch.tpgrphHgCodeNm ? ' · ' + ch.tpgrphHgCodeNm : '')]);
     var py = pyPrice(it);
     if (py) out.push(['평 당', won(py) + ' (매가 기준)']);
@@ -334,7 +339,12 @@
     var sale = it.price || null;
     var loan = it.loan || null;
     var dep = it.deposit || null;
-    var residual = it.residual != null ? it.residual : (sale ? Math.max(0, sale - (loan || 0) - (dep || 0)) : null);
+    var defect = it.defect || null;
+    /* 349번 — 금액 규칙: **매가 기준이면 매매 대금만** 크게, 잔가는 「실투」를 넣었을 때만 계산한다 */
+    var invest = it.realInvest != null ? it.realInvest : null;
+    var residual = invest != null ? invest
+      : (it.residual != null ? it.residual
+        : (sale && (it.priceMode === 'residual') ? Math.max(0, sale - (loan || 0) - (dep || 0) - (defect || 0)) : null));
     var exchange = it.exchange != null ? it.exchange : null;
 
     var points = (it.points || []).slice(0, 3);
@@ -357,17 +367,21 @@
       if (it.areaM2) points.push(num(Math.round(it.areaM2 / 3.305785)) + '평 한 필지로 규모가 명확합니다');
     }
 
-    var mode = it.priceMode || 'residual';
+    var mode = it.priceMode || (invest != null ? 'residual' : 'sale');
     var money = {
-      mode: mode, sale: sale, residual: residual, exchange: exchange, loan: loan, deposit: dep,
-      label: mode === 'sale' ? '매 매 가' : (mode === 'exchange' ? '교 환 가' : '실인수 잔가'),
+      mode: mode, sale: sale, residual: residual, exchange: exchange, loan: loan, deposit: dep, defect: defect,
+      label: mode === 'sale' ? '매 매 가' : (mode === 'exchange' ? '교 환 가' : '실투자금'),
       value: mode === 'sale' ? won(sale) : (mode === 'exchange' ? (exchange ? won(exchange) : '협의') : won(residual)),
       note: mode === 'sale' ? '(부가세·취득세 별도)' : (mode === 'exchange' ? '(교환 조건 협의)' : '(보증금·대출 승계 제외)'),
-      sub: [
-        sale ? '매매 ' + eok(sale) : '',
-        residual && mode !== 'residual' ? '잔가 ' + eok(residual) : '',
-        exchange ? '교환 ' + eok(exchange) : ''
-      ].filter(Boolean).join(' · ')
+      /* 매가 기준 — 매매 대금만 크게, 융자·보증금·하자는 그대로 따로 (잔가 없음) */
+      sub: (mode === 'sale'
+        ? [loan ? '융자 ' + eok(loan) : '', dep ? '보증금 ' + eok(dep) : '', defect ? '하자 ' + eok(defect) : '', exchange ? '교환 ' + eok(exchange) : ''].filter(Boolean).join(' · ')
+        : [
+          sale ? '매매 ' + eok(sale) : '',
+          loan ? '융자 ' + eok(loan) : '',
+          dep ? '보증금 ' + eok(dep) : '',
+          exchange ? '교환 ' + eok(exchange) : ''
+        ].filter(Boolean).join(' · '))
     };
 
     var show = it.sections || opt.sections || {};
@@ -482,6 +496,8 @@
     var out = { photo: null, thumbs: null, blocks: [], inset: null };
     function place(k, x, y, w, h) { return { k: k, x: x, y: y, w: w, h: h }; }
     if (!nPh) {
+      /* 349번 — 사진이 없으면 항공사진 위에 지적선을 겹친 「지적항공도」를 한 장 크게 얹는다 */
+      if (m.jijukAir && !o.noAir) { out.blocks.push(place('jijukair', box.x, box.y, box.w, box.h)); return out; }
       var kinds = [];
       if (hasSat) kinds.push('sat');
       if (hasCad) kinds.push('cad');
@@ -541,7 +557,10 @@
     var contentBottom = H - footH - 16;
     var nPh = (m.photos || []).length;
     var hasSat = !!m.map && !o.noSat, hasCad = !!m.cad;
-    var LW = 1048, GAPX = 28;
+    var hasAir = !!m.jijukAir && !o.noAir;
+    /* 그림이 한 장도 없을 때 — 오른쪽 기둥을 비워 두지 않고 왼쪽이 종이 전체를 쓴다 */
+    var noMedia = !nPh && !hasSat && !hasCad && !hasAir;
+    var LW = noMedia ? (W - PAD * 2) : 1048, GAPX = 28;
     var MX = PAD + LW + GAPX, MW = W - PAD - MX;
     var out = {
       W: W, H: H, orient: 'land', pad: PAD,
@@ -562,14 +581,19 @@
       for (var i = 1; i < nPh && out.thumbs.cells.length < 4; i++) out.thumbs.cells.push({ k: 'photo', idx: i });
       if (hasCad && out.thumbs.cells.length < 4) out.thumbs.cells.push({ k: 'cad', idx: -1 });
     } else {
-      var kinds = [];
-      if (hasSat) kinds.push('sat');
-      if (hasCad) kinds.push('cad');
-      if (kinds.length === 1) out.blocks.push({ k: kinds[0], x: MX, y: 0, w: MW, h: MH });
-      else if (kinds.length === 2) {
-        var w1 = (MW - 12) / 2;
-        out.blocks.push({ k: 'sat', x: MX, y: 0, w: w1, h: MH });
-        out.blocks.push({ k: 'cad', x: MX + w1 + 12, y: 0, w: w1, h: MH });
+      /* 349번 — 사진 0장: 지적항공도 한 장 크게 (없으면 위성·지적도 두 칸) */
+      if (m.jijukAir && !o.noAir) {
+        out.blocks.push({ k: 'jijukair', x: MX, y: 0, w: MW, h: MH });
+      } else {
+        var kinds = [];
+        if (hasSat) kinds.push('sat');
+        if (hasCad) kinds.push('cad');
+        if (kinds.length === 1) out.blocks.push({ k: kinds[0], x: MX, y: 0, w: MW, h: MH });
+        else if (kinds.length === 2) {
+          var w1 = (MW - 12) / 2;
+          out.blocks.push({ k: 'sat', x: MX, y: 0, w: w1, h: MH });
+          out.blocks.push({ k: 'cad', x: MX + w1 + 12, y: 0, w: w1, h: MH });
+        }
       }
     }
 
@@ -646,6 +670,11 @@
 
     F = fit(m, bottom - cardsTop, cw, false);
     var usedP = F.c1 + F.c2 + F.c3 + F.gap * 2, exP = Math.max(0, (bottom - cardsTop) - usedP);
+    if (!mediaH) {
+      /* 그림 없는 물건표 — 카드를 늘리지 않고 카드 사이 숨을 넓혀 종이를 고르게 채운다 */
+      F.gap = Math.min(64, F.gap + exP / 2);
+      exP = 0;
+    }
     F.c1 += exP * 0.18; F.c2 += exP * 0.64; F.c3 += exP * 0.18;
     var y = cardsTop, cards = [];
     cards.push({ k: 'c1', num: '01', t: '물건 개요', x: PAD, y: y, w: cw, h: F.c1 });
@@ -823,8 +852,11 @@
     }
 
     /* ---------- 큰 위치 칸 (사진 0장) ---------- */
-    function locLabel(b) { return b.k === 'cad' ? '지적도' : '위성사진'; }
-    function locImg(b) { return b.k === 'cad' ? imgs.cad : imgs.map; }
+    function locLabel(b) { return b.k === 'jijukair' ? '지적항공도' : (b.k === 'cad' ? '지적도' : '위성사진'); }
+    function locImg(b) {
+      if (b.k === 'jijukair') return imgs.air || imgs.cad || imgs.map;
+      return b.k === 'cad' ? imgs.cad : imgs.map;
+    }
     function drawLoc(b) {
       x.save();
       x.fillStyle = '#fff'; rr(x, b.x, b.y, b.w, b.h, land ? 16 : 10); x.fill();
@@ -841,7 +873,7 @@
         x.fillStyle = C.org; x.beginPath(); x.arc(ccx, ccy - 4, 9, 0, Math.PI * 2); x.fill();
         x.beginPath(); x.moveTo(ccx - 9, ccy + 4); x.lineTo(ccx, ccy + 24); x.lineTo(ccx + 9, ccy + 4); x.closePath(); x.fill();
         x.fillStyle = '#5d7189'; x.font = f(21, 800); x.textAlign = 'center';
-        x.fillText('주소를 넣으면 ' + (b.k === 'cad' ? '지적도' : '위성사진') + '가 자동으로 붙습니다', ccx, ccy + 62);
+        x.fillText('주소를 넣으면 ' + locLabel(b) + '가 자동으로 붙습니다', ccx, ccy + 62);
         x.textAlign = 'left';
       }
       if (m.polygon && m.polygon.photo === -1 && b.k === 'cad') polygon(x, m.polygon.points, b.x, b.y, b.w, b.h);
@@ -1137,9 +1169,9 @@
       h += '<div style="' + abs(S0.x + 22, S0.y + 16, 60, 60) + 'font-size:52px;line-height:60px;font-weight:900;color:rgba(226,186,122,.9)">“</div>';
       h += '<div style="' + abs(S0.x + 74, S0.y + 26, 240, 24) + 'font-size:18px;font-weight:900;letter-spacing:2px;color:' + C.gold + '">물건 설명</div>';
       var sTopD = S0.y + 92 + Math.max(0, (S0.h - 92 - P.storyLines.length * P.storyLH) / 2 - 10);
-      P.storyLines.forEach(function (ln, i) {
-        h += '<div style="' + abs(S0.x + 28, sTopD - P.storySize * 0.82 + i * P.storyLH, S0.w - 56, P.storyLH) + 'font-size:' + P.storySize + 'px;line-height:' + P.storyLH + 'px;font-weight:500;color:#dfe7f3;white-space:nowrap">' + esc(ln) + '</div>';
-      });
+      h += '<div class="edt" style="' + abs(S0.x + 28, sTopD - P.storySize * 0.82, S0.w - 56, P.storyLines.length * P.storyLH + 4)
+        + 'font-size:' + P.storySize + 'px;line-height:' + P.storyLH + 'px;font-weight:500;color:#dfe7f3;overflow:hidden"' + ed('story') + '>'
+        + P.storyLines.map(esc).join('<br>') + '</div>';
     } else {
       var headTitleSize = 52;
       /* 336번 — 세로형에서도 제목이 종이 밖으로 잘리지 않게: 폭에 맞춰 글씨를 줄인다 */
@@ -1169,8 +1201,8 @@
 
     /* ---------- 큰 위치 칸 — 사진 0장일 때 ---------- */
     (P.blocks || []).forEach(function (b) {
-      var lbl = b.k === 'cad' ? '지적도' : '위성사진';
-      var src = b.k === 'cad' ? (m.cad || '') : (m.map || '');
+      var lbl = b.k === 'jijukair' ? '지적항공도 · 참고' : (b.k === 'cad' ? '지적도' : '위성사진');
+      var src = b.k === 'jijukair' ? (m.jijukAir || m.cad || '') : (b.k === 'cad' ? (m.cad || '') : (m.map || ''));
       h += '<div class="pb-slot" data-slot="' + b.k + '" style="' + abs(b.x, b.y, b.w, b.h) + 'border-radius:' + (land ? 16 : 10) + 'px;' + 'overflow:hidden;background:#eef3f9;background-image:linear-gradient(#e3eaf4 1px,transparent 1px),linear-gradient(90deg,#e3eaf4 1px,transparent 1px);background-size:44px 44px">';
       if (src) h += '<img src="' + esc(src) + '" alt="' + lbl + '" onerror="this.style.display=\'none\'" style="width:100%;height:100%;object-fit:cover;display:block">';
       else {
@@ -1327,9 +1359,8 @@
         var sh = sLines.length * P.storyLH + 20;
         h += '<div style="' + abs(pad, sy, cd.w - pad * 2, sh) + 'background:#f2f6fc;border-radius:8px">';
         h += '<div style="' + abs(0, 5, 3, sh - 10) + 'background:' + C.org + '"></div>';
-        sLines.forEach(function (ln, i) {
-          h += '<div style="' + abs(16, 24 + i * P.storyLH - P.storySize, cd.w - pad * 2 - 26, P.storySize) + 'font-size:' + P.storySize + 'px;line-height:' + P.storySize + 'px;font-weight:500;color:' + C.ink2 + ';white-space:nowrap">' + esc(ln) + '</div>';
-        });
+        h += '<div class="edt" style="' + abs(16, 14, cd.w - pad * 2 - 26, sh - 18) + 'font-size:' + P.storySize + 'px;line-height:' + P.storyLH + 'px;font-weight:500;color:' + C.ink2 + ';overflow:hidden"' + ed('story') + '>'
+          + sLines.map(esc).join('<br>') + '</div>';
         h += '</div>';
       }
     } else if (cd.k === 'c3') {

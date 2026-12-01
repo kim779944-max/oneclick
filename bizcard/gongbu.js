@@ -200,6 +200,81 @@
     }).catch(function (e) { return { st: 'NET', msg: String(e && e.message || e).slice(0, 80) } });
   }
 
+  /* ---------- 4-2) 집합건물 전유부 — 호실별 전유면적 (347번) ----------
+     건축HUB getBrExposPubuseAreaInfo 는 한 번에 100건까지만 준다(실측 1,147건 건물은 12번 나눠 받는다).
+     · 호실별로 「전유」와 「공용」을 나눠 더한다(전유=실사용 면적, 공용=분양에 얹히는 면적)
+     · addr 에 「309호」처럼 호가 있으면 그 호실만 골라 합계를 낸다 */
+  function hoKeys(text) {
+    var out = [], seen = {};
+    var re = /(\d{1,4})\s*호/g, m;
+    while ((m = re.exec(String(text || '')))) {
+      var h = m[1] + '호';
+      if (!seen[h]) { seen[h] = 1; out.push(h) }
+    }
+    return out;
+  }
+  function expos(pnu, hosil, ms) {
+    if (!pnu) return Promise.resolve({ st: 'NOPNU' });
+    var k = dgk();
+    if (!k) return Promise.resolve({ st: 'NOKEY' });
+    var sg = pnu.slice(0, 5), bd = pnu.slice(5, 10), pg = (pnu.charAt(10) === '2' ? '1' : '0'),
+      bun = pnu.slice(11, 15), ji = pnu.slice(15, 19);
+    var base = '?serviceKey=' + ((k.indexOf('%') >= 0) ? k : encodeURIComponent(k))
+      + '&sigunguCd=' + sg + '&bjdongCd=' + bd + '&platGbCd=' + pg + '&bun=' + bun + '&ji=' + ji
+      + '&_type=json&numOfRows=100';
+    var rows = [], page = 1, total = 1, guard = 0;
+    /* 건물 하나가 아주 커도 40페이지(4,000칸)에서 멈춘다 */
+    function step() {
+      if (page > total || guard++ > 40) return Promise.resolve();
+      return fetch(DG + '/getBrExposPubuseAreaInfo' + base + '&pageNo=' + page, { headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.text() }).then(function (t) {
+          var j = null; try { j = JSON.parse(t) } catch (e) { }
+          if (!j || j.OpenAPI_ServiceResponse) return;
+          var body = (j.response && j.response.body) || {};
+          total = Math.max(1, Math.ceil((+body.totalCount || 0) / 100));
+          var it = (body.items && body.items.item) || [];
+          if (!Array.isArray(it)) it = it ? [it] : [];
+          it.forEach(function (x) {
+            rows.push({
+              dong: String(x.dongNm || '').trim(), ho: String(x.hoNm || '').trim(),
+              flr: x.flrNoNm || (x.flrNo != null ? String(x.flrNo) : ''),
+              gb: x.exposPubuseGbCdNm || '', area: +x.area || 0,
+              purps: x.mainPurpsCdNm || ''
+            });
+          });
+          page++;
+          return step();
+        }).catch(function () { });
+    }
+    return step().then(function () {
+      if (!rows.length) return { st: 'EMPTY' };
+      var byHo = {}, order = [], tot = { juneon: 0, gongyong: 0 };
+      rows.forEach(function (r) {
+        var isJ = /전유/.test(r.gb);
+        var key = r.ho || '공용';
+        if (!byHo[key]) { byHo[key] = { ho: key, juneon: 0, gongyong: 0, purps: '' }; order.push(key) }
+        if (isJ) byHo[key].juneon += r.area; else byHo[key].gongyong += r.area;
+        if (isJ && !byHo[key].purps) byHo[key].purps = r.purps;
+        if (isJ) tot.juneon += r.area; else tot.gongyong += r.area;
+      });
+      var want = (hosil && hosil.length) ? hosil : hoKeys('');
+      var pick = [], seen = {};
+      want.forEach(function (h) {
+        var v = byHo[h];
+        if (v && !seen[h]) { seen[h] = 1; pick.push({ ho: h, juneon: Math.round(v.juneon * 100) / 100, gongyong: Math.round(v.gongyong * 100) / 100, purps: v.purps }) }
+      });
+      var res = { st: 'OK', rows: rows.length, byHo: byHo, order: order, total: { juneon: Math.round(tot.juneon * 100) / 100, gongyong: Math.round(tot.gongyong * 100) / 100 }, ms: ms };
+      if (pick.length) {
+        var jj = 0, gg = 0;
+        pick.forEach(function (p) { jj += p.juneon; gg += p.gongyong });
+        res.pick = pick;
+        res.juneon = Math.round(jj * 100) / 100;
+        res.gongyong = Math.round(gg * 100) / 100;
+      }
+      return res;
+    }).catch(function () { return { st: 'ERR' } });
+  }
+
   /* ---------- 5) 좌표만 빠르게 (목록 썸네일용) ---------- */
   function geo(addr) {
     var t0 = Date.now();
@@ -233,8 +308,19 @@
       + '&zoom=' + (zoom || 17) + '&size=' + (w || 900) + ',' + (h || 560) + '&crs=EPSG:4326';
   }
 
+  /* 사진이 없을 때 쓰는 **지적항공도** — 항공사진 위에 지적선을 겹친 한 장 (349번)
+     · 저장(캔버스)에는 브이월드 그림이 CORS로 들어가지 않아 지적선 그림으로 대신 그린다 */
+  function jijukAirUrl(lat, lon, w, h, zoom) {
+    if (!isFinite(lat) || !isFinite(lon)) return '';
+    return IMG + '?service=image&request=getmap&key=' + encodeURIComponent(key())
+      + '&domain=' + DOMAIN + '&format=png&basemap=PHOTO_HYBRID&layers=lp_pa_cbnd_bonbun,lp_pa_cbnd_bubun'
+      + '&center=' + (+lon).toFixed(6) + ',' + (+lat).toFixed(6)
+      + '&zoom=' + (zoom || 17) + '&size=' + (w || 900) + ',' + (h || 600) + '&crs=EPSG:4326';
+  }
+
   /* ---------- 전체 묶음 ---------- */
-  function lookup(addr, cached) {
+  function lookup(addr, cached, opts) {
+    opts = opts || {};
     var t0 = Date.now();
     var first = (cached && cached.lat && cached.lon) ? Promise.resolve(cached) : geocode(addr);
     return first.then(function (pt) {
@@ -248,8 +334,15 @@
           map: mapUrl(pt.lat, pt.lon)
         };
         if (!pnu) return base;
-        return Promise.all([nedChar(pnu), nedPrice(pnu), nedUse(pnu), nedToji(pnu), bld(pnu)]).then(function (r) {
+        base.jijukAir = jijukAirUrl(pt.lat, pt.lon, 1400, 940, 17);
+        var hosil = opts.hosil || hoKeys(addr);
+        return Promise.all([nedChar(pnu), nedPrice(pnu), nedUse(pnu), nedToji(pnu), bld(pnu), expos(pnu, hosil)]).then(function (r) {
           base.char = r[0]; base.price = r[1]; base.use = r[2]; base.toji = r[3]; base.bld = r[4];
+          base.expos = r[5];
+          if (r[5] && r[5].st === 'OK') {
+            base.hosil = hosil;
+            if (r[5].pick) { base.exposM2 = r[5].juneon; base.gongyuM2 = r[5].gongyong }
+          }
           base.ms = Date.now() - t0;
           return base;
         });
@@ -259,5 +352,6 @@
     });
   }
 
-  g.KTS_GB = { lookup: lookup, geo: geo, mapUrl: mapUrl, cadUrl: cadUrl, geocode: geocode, bld: bld, char: nedChar, use: nedUse };
+  g.KTS_GB = { lookup: lookup, geo: geo, mapUrl: mapUrl, cadUrl: cadUrl, jijukAirUrl: jijukAirUrl,
+    geocode: geocode, bld: bld, char: nedChar, use: nedUse, expos: expos, hoKeys: hoKeys };
 })(window);

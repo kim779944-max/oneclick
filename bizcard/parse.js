@@ -24,12 +24,13 @@
 
   /* 지목·종류 — 위에서부터 먼저 맞는 것 하나 */
   var KINDS = [
+    [/사우나|찜질방|목욕탕/, '사우나·찜질방'],
     [/임야|산지|산림|林地/, '임야'],
     [/전원주택지|전원주택부지/, '대지'],
     [/과수원/, '과수원'],
     [/답\s*[0-9]|전답|논\b|답지/, '답'],
     [/농지|농림지/, '농지'],
-    [/대지|택지|주택지|집터/, '대지'],
+    [/대지(?!지분)|택지|주택지|집터/, '대지'],
     [/공장용지|공장부지|공장/, '공장'],
     [/창고|물류창고/, '창고'],
     [/상가|근린상가|근생|상업용/, '상가'],
@@ -116,7 +117,10 @@
   function moneyChunk(s) {
     var m = String(s || '').match(/((?:[\d,]+(?:\.\d+)?\s*(?:억|천만|백만|만|천)\s*)+)/);
     if (!m) { m = String(s || '').match(/^\s*([\d,]{1,9})/); if (!m) return null; }
-    return parseMoney(m[1]);
+    var v = parseMoney(m[1]);
+    /* 349번 — 「보증금5천」처럼 「만」자를 빼고 적은 것은 5천만 원으로 읽는다 */
+    if (v && v < 1e6 && /^\s*[\d.,]+\s*천\s*$/.test(m[1])) v = v * 1e4;
+    return v;
   }
   function areaChunk(num, unit) {
     var v = parseFloat(cleanNum(num));
@@ -178,6 +182,8 @@
     }
     s = s.replace(/[●○◎◯◉★☆✦✧✩✪◆◇◈※☎☏☜☞✓✔✕✖×▸▹▶▷►▻■□▪▫◼◾◻◽♣♠♥♦♤♡♧§¶†‡•‥…「」『』【】〔〕《》〈〉“”‘’"'`^*_=+|\\!?#%&$@]/g, '');
     /* 앞뒤에 남은 괄호·쉼표·마침표만 정리(주소 안의 - 와 번지는 살린다) */
+    /* 349번 — 「538-8외 2필지」·「538-8밖1필지」는 번지만 남긴다 */
+    s = s.replace(/^(\d{1,5}(?:-\d{1,5})?)\s*(?:외|밖)\s*\d{0,3}\s*필?지?$/, '$1');
     return s.replace(/^[[(<{（]+/, '').replace(/[\](){}）》,.;:!?]+$/, '').trim();
   }
 
@@ -185,6 +191,9 @@
   function splitGlued(t, depth) {
     depth = depth || 0;
     if (depth > 4 || !t) return [t];
+    /* 349번 — 「대전유성구」처럼 시도+시군구를 붙여 쓴 주소 */
+    var m0 = t.match(/^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)(.+)$/);
+    if (m0) return [m0[1]].concat(splitGlued(m0[2], depth + 1));
     var m = t.match(/^([\uAC00-\uD7A3]{1,10}?(?:읍|면|동|리))(\d{1,5}(?:-\d{1,5})?)$/);
     if (m) return [m[1]].concat(splitGlued(m[2], depth + 1));
     var m2 = t.match(/^([\uAC00-\uD7A3]{2,8}?(?:시|군))(.+)$/);
@@ -312,20 +321,57 @@
   }
 
   /* ---------- 전체 ---------- */
+  /* 347번 — 문자에 적힌 호실(309호·310호…)을 뽑는다. 집합건물 전유부 조회에 쓴다 */
+  function hoSil(text) {
+    var out = [], seen = {}, re = /(\d{1,4})\s*호/g, m;
+    while ((m = re.exec(String(text || '')))) { var h = m[1] + '호'; if (!seen[h]) { seen[h] = 1; out.push(h) } }
+    return out;
+  }
+  /* 349번 — 「실투 3억」·「실투자금 3억」처럼 적혔을 때만 실투자금으로 본다(매가는 매매가로 둔다) */
+  function investOf(text) {
+    var t = String(text || '').replace(/[\d,]+(?:\.\d+)?\s*(?:㎡|m2|m²|제곱미터|평)/gi, ' ');
+    var m = t.match(/실\s*투\s*자?\s*금?\s*[:：]?\s*((?:[\d,]+(?:\.\d+)?\s*(?:억|천만|백만|만|천)\s*)+)/);
+    return m ? parseMoney(m[1]) : null;
+  }
+
   function parse(raw) {
     var text = String(raw || '');
     var lines = text.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
-    var mk = marked(text);
+    /* 349번 — 「평방」은 ㎡로 읽고, 「309호 49.1m2」 같은 호실별 면적은 대지면적으로 잡지 않는다 */
+    var flat = text.replace(/([\d,.]+)\s*평방/g, '$1㎡');
+    var noHo = flat.replace(/(\d{1,4})\s*호\s*([\d,.]+)\s*(?:㎡|m2|m²|제곱미터|평)/g, ' ')
+      .replace(/호실별[^\n]*/g, ' ');
+    var mk = marked(flat);
 
     var addrRaw = addrFromTokens(text);
     var addr = normAddr(addrRaw);
 
     /* 면적·가격에 쓰인 숫자가 서로 섞이지 않게 면적 표현을 먼저 지운다 */
-    var noArea = text.replace(/[\d,]+(?:\.\d+)?\s*(?:㎡|m2|m²|제곱미터|평)/gi, ' ');
-    var area = parseArea(text);
+    var noArea = noHo.replace(/[\d,]+(?:\.\d+)?\s*(?:㎡|m2|m²|제곱미터|평)/gi, ' ');
+    var area = parseArea(noHo);
 
-    /* 면적 — 「대205 건266」처럼 단위 없이 붙여 쓴 상가·건물 문자 */
+    /* 349번 — 집합건물·상가 문자: 건물(전유)·공유·대지지분·총분양면적을 라벨로 집어 낸다 */
+    function m2Of(re) { var x = flat.match(re); return x ? Math.round(parseFloat(String(x[1]).replace(/,/g, '')) * 100) / 100 : null; }
+    var bldM2 = m2Of(/건물\s*(?:면적)?\s*[:：]?\s*([\d,.]+)\s*(?:㎡|m2|m²)/);
+    var gongyuM2 = m2Of(/공유\s*면적\s*[:：]?\s*([\d,.]+)\s*(?:㎡|m2|m²)/);
+    var landShareM2 = m2Of(/대지\s*지분\s*[:：]?\s*([\d,.]+)\s*(?:㎡|m2|m²)/);
+    var bunyangM2 = m2Of(/총\s*분양\s*면적\s*[약]?\s*([\d,.]+)\s*(?:㎡|m2|m²)/);
+    if (bunyangM2 == null) {
+      var byp = flat.match(/총\s*분양\s*면적\s*[약]?\s*([\d,.]+)\s*평/);
+      if (byp) bunyangM2 = Math.round(parseFloat(String(byp[1]).replace(/,/g, '')) * 3.305785 * 100) / 100;
+    }
+    /* 호실별 면적이 여러 개 적혔으면 그 합을 전유면적으로 본다(건물 면적 표기가 없을 때만) */
+    var hoSum = 0, hoN = 0, reHo = /(\d{1,4})\s*호\s*([\d,.]+)\s*(?:㎡|m2|m²|제곱미터|평)/g, hm;
+    while ((hm = reHo.exec(flat))) {
+      var a = parseFloat(String(hm[2]).replace(/,/g, ''));
+      if (!isFinite(a) || a <= 0) continue;
+      if (/평/.test(hm[0])) a = a * 3.305785;
+      hoSum += a; hoN++;
+    }
+    var exposM2 = bldM2 || (hoN >= 2 ? Math.round(hoSum * 100) / 100 : null);
     if (mk.landM2) { area.m2 = mk.landM2; area.p = Math.round(mk.landM2 / UNIT_FROM_PY); }
+    /* 349번 — 집합건물(호실) 매물에서 「건물 885평방」을 대지면적으로 쓰지 않는다 */
+    if (exposM2 && !mk.landM2 && !/대지\s*[:：]?\s*[\d,.]+\s*(?:㎡|m2|m²|제곱미터|평)/.test(flat)) { area.m2 = null; area.p = null; }
 
     /* 보증금 / 월세 */
     var dep = null, mon = null;
@@ -369,11 +415,16 @@
     if (area.p) titleBits.push(area.p.toLocaleString('ko-KR') + '평');
     var title = titleBits.join(' ');
     if (region) title = (title ? title + ' · ' : '') + region;
+    /* 349번 — 첫 줄이 「유성 동아온천사우나」처럼 매물 이름이면 그 이름을 제목으로 쓴다 */
+    var head0 = (lines[0] || '').trim();
+    if (head0 && head0.length <= 24 && !/매매|급매|가격|매가|만원|억/.test(head0) && /[가-힣]/.test(head0) && /(사우나|빌딩|타워|상가|건물|오피스텔|호텔|모텔|빌라|아파트|센터|프라자|플라자)/.test(head0)) {
+      title = head0;
+    }
     if (!title) title = lines[0] ? lines[0].slice(0, 26) : '새 매물';
 
     var missing = [];
     if (!addr) missing.push('소재지');
-    if (!area.m2) missing.push('면적');
+    if (!area.m2 && !exposM2) missing.push('면적');
     if (!price) missing.push('가격');
 
     return {
@@ -381,9 +432,11 @@
       price: price, dealType: deal, deposit: dep, monthly: mon,
       landM2: mk.landM2 || null, buildM2: mk.buildM2 || null, floor: mk.floor || null, loan: mk.loan || null,
       tags: tags, phone: phone, title: title, region: region,
+      hosil: hoSil(text), invest: investOf(text),
+      exposM2: exposM2, gongyuM2: gongyuM2, landShareM2: landShareM2, bunyangM2: bunyangM2,
       raw: text, missing: missing
     };
   }
 
-  g.KTS_PARSE = { parse: parse, parseMoney: parseMoney, parseArea: parseArea, normAddr: normAddr, normUrl: normUrl, cleanToken: cleanToken };
+  g.KTS_PARSE = { parse: parse, parseMoney: parseMoney, parseArea: parseArea, normAddr: normAddr, normUrl: normUrl, cleanToken: cleanToken, hosil: hoSil, invest: investOf };
 })(window);
