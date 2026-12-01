@@ -336,15 +336,26 @@
         if (!pnu) return base;
         base.jijukAir = jijukAirUrl(pt.lat, pt.lon, 1400, 940, 17);
         var hosil = opts.hosil || hoKeys(addr);
-        return Promise.all([nedChar(pnu), nedPrice(pnu), nedUse(pnu), nedToji(pnu), bld(pnu), expos(pnu, hosil)]).then(function (r) {
+        return Promise.all([nedChar(pnu), nedPrice(pnu), nedUse(pnu), nedToji(pnu), bld(pnu)]).then(function (r) {
           base.char = r[0]; base.price = r[1]; base.use = r[2]; base.toji = r[3]; base.bld = r[4];
-          base.expos = r[5];
-          if (r[5] && r[5].st === 'OK') {
-            base.hosil = hosil;
-            if (r[5].pick) { base.exposM2 = r[5].juneon; base.gongyuM2 = r[5].gongyong }
+          /* 전유부는 다른 조회가 끝난 뒤 따로 — 건축HUB에 동시에 6건을 보내면 503으로 밀린다(실측) */
+          function exTry(n) {
+            return expos(pnu, hosil).then(function (ex) {
+              if (n < 2 && (!ex || ex.st === 'EMPTY' || ex.st === 'ERR')) {
+                return new Promise(function (res) { setTimeout(res, 500) }).then(function () { return exTry(n + 1) });
+              }
+              return ex;
+            }).catch(function () { return { st: 'ERR' } });
           }
-          base.ms = Date.now() - t0;
-          return base;
+          return exTry(0).then(function (ex) {
+            base.expos = ex;
+            if (ex && ex.st === 'OK') {
+              base.hosil = hosil;
+              if (ex.pick) { base.exposM2 = ex.juneon; base.gongyuM2 = ex.gongyong }
+            }
+            base.ms = Date.now() - t0;
+            return base;
+          });
         });
       });
     }).catch(function (e) {
