@@ -1123,7 +1123,7 @@
         + '<b>' + esc(it.title || '매물') + '</b>'
         + '<span class="pr">' + esc(it.dealType !== '매매' && it.deposit ? '보증 ' + money(it.deposit) + (it.monthly ? ' / 월 ' + money(it.monthly) : '') : money(it.price))
         + (pyPrice(it) ? ' <i>평당 ' + money(pyPrice(it)) + '</i>' : '') + '</span>'
-        + '<span class="sub">' + (it.areaP ? num(it.areaP) + '평' : '면적 미정') + ' · ' + esc(it.addr || '소재지 미정') + '</span>'
+        + '<span class="sub">' + areaLine(it) + ' · ' + esc(it.addr || '소재지 미정') + '</span>'
         + '</a>'
         + '<button class="star' + (it.starred ? ' on' : '') + '" data-star="' + it.id + '" aria-label="별표">' + (it.starred ? IC.starOn : IC.star) + '</button>'
         + '</div>';
@@ -1216,6 +1216,14 @@
     viewNewPreview();
   }
 
+  /* 349번 — 집합건물은 대지면적이 없어 「면적 미정」으로 보이던 것 → 전유·분양·평수로 보여 준다 */
+  function areaLine(it) {
+    if (it.areaP) return num(it.areaP) + '평';
+    if (it.areaM2) return num(Math.round(it.areaM2 / 3.305785)) + '평';
+    if (it.exposM2) return '전유 ' + num(Math.round(it.exposM2 / 3.305785)) + '평';
+    if (it.buildM2) return num(Math.round(it.buildM2 / 3.305785)) + '평';
+    return '면적 미정';
+  }
   function areaTxt(m2) {
     if (!m2) return '';
     return num(m2, 1) + '㎡ (' + num(Math.round(m2 / 3.305785)) + '평)';
