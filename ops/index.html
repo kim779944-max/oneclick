@@ -70,7 +70,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   /* ───── 회의실 무대 ───── */
   .roomcard{border:1px solid var(--line);border-radius:18px;overflow:hidden;
     background:linear-gradient(180deg,#0d1830,#080f1f);box-shadow:0 24px 60px -40px #000}
-  .stagewrap{position:relative;background:#05080f}
+  .stagewrap{position:relative;background:#05080f;padding:14px 14px 0}
   .stage{position:relative;width:100%;aspect-ratio:1672/941;overflow:hidden;
     container-type:inline-size;background:#05080f;isolation:isolate}
   .shot{position:absolute;inset:0;background-size:cover;background-position:50% 50%;
@@ -158,6 +158,11 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     border:1px solid rgba(255,107,0,.4);background:rgba(255,107,0,.08);border-radius:999px;padding:4px 9px;max-width:100%}
   .trk b{font-size:10px;color:#fff}
   .trk span{color:#FFB27A;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34vw}
+  /* 아직 출발하지 않은 트랙(다음 회차 예정) — 가동 중인 트랙과 색으로 구분 */
+  .trk.wait{border-color:var(--line2);background:#0b1529}
+  .trk.wait b{color:#DCE6F7}
+  .trk.wait span{color:#8FA3C0}
+  .trk .st{font-size:9px;font-weight:800;color:#8FA3C0;margin-left:2px}
 
   /* ───── 요약 ───── */
   .sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 12px 12px}
@@ -293,7 +298,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
 
   /* 확대 모드 */
   body.zoom .stagewrap{position:fixed;inset:0;z-index:88;background:#05080f;overflow:auto;display:flex;
-    align-items:center;-webkit-overflow-scrolling:touch}
+    align-items:center;-webkit-overflow-scrolling:touch;padding:0}
   body.zoom .stagewrap .stage{width:clamp(760px,340vw,1600px);max-width:none;flex:none}
   body.zoom .stagewrap .zoomout{display:inline-flex}
   .zoomout{display:none;position:fixed;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:89;
@@ -638,21 +643,26 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
       box.appendChild(b);
     });
 
-    /* 실무진 (가동 중인 트랙만) */
+    /* 실무진 — 지금 가동 중인 트랙. 출발 전(대기)에는 다음 회차에 갈 4트랙을 그대로 보여 준다 */
     var row = $('#staffrow'), act = activeTracks();
-    row.innerHTML = '<span class="lab">지니 뒤 실무진</span>';
-    if (!act.length){
+    var all = (DATA && Array.isArray(DATA.tracks)) ? DATA.tracks : [];
+    row.innerHTML = '<span class="lab">' + (act.length ? '지니 뒤 실무진' : '다음 회차 4트랙 예정') + '</span>';
+    if (!all.length){
       var s = document.createElement('span'); s.className = 'lab';
-      s.textContent = '가동 중인 트랙이 없습니다 (대기)';
+      s.textContent = act.length ? '가동 중인 트랙이 없습니다' : '예정된 트랙이 아직 없습니다';
       row.appendChild(s);
-    } else {
-      act.forEach(function(t){
-        var el = document.createElement('span');
-        el.className = 'trk';
-        el.innerHTML = '<span class="led o live"></span><b>'+esc(t.name||'트랙')+'</b><span>'+esc(t.task||'작업 중')+'</span>';
-        row.appendChild(el);
-      });
+      return;
     }
+    all.forEach(function(t){
+      var on = t.state === '가동';
+      var el = document.createElement('span');
+      el.className = 'trk' + (on ? '' : ' wait');
+      el.title = (t.name || '트랙') + ' · ' + (on ? '가동 중' : '대기(다음 회차 예정)') + ' — ' + (t.task || '');
+      el.innerHTML = '<span class="led ' + (on ? 'o live' : 'a') + '"></span><b>' + esc(t.name || '트랙') + '</b>' +
+        '<span>' + esc(t.task || '예정 없음') + '</span>' +
+        (on ? '' : '<i class="st">대기</i>');
+      row.appendChild(el);
+    });
 
     $('#chairTag').textContent = pend.length ? ('결재 대기 ' + pend.length + '건') : '결재할 안건 없음';
     $('#chairTag').style.borderColor = pend.length ? 'rgba(255,107,0,.55)' : 'rgba(38,56,92,.9)';
