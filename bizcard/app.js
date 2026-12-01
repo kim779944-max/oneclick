@@ -48,6 +48,14 @@
   function save() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function () {
+      /* 349번 — 물건표(/listing/)가 같은 저장소에 새 물건을 담았을 수 있다.
+         이 화면이 옛 목록으로 덮어써 그 물건을 지우지 않도록, 저장 직전에 한 번 합친다. */
+      try {
+        var disk = LS.get(K.items, []) || [];
+        var have = {};
+        (S.items || []).forEach(function (x) { have[x.id] = 1; });
+        disk.forEach(function (x) { if (x && x.id && !have[x.id]) S.items.push(x); });
+      } catch (e) { }
       LS.set(K.me, S.me); LS.set(K.items, S.items); LS.set(K.plan, S.plan);
       /* 295·297번 — 명함 정보는 공용 프로필에도 적어 매물장·물건표·계약서가 따라 바뀌게 */
       if (S.me && g.KTSProfile) { try { KTSProfile.set(S.me); } catch (e) { } }
