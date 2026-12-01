@@ -49,7 +49,7 @@
     if (!lat || !lon) return '';
     return 'https://api.vworld.kr/req/image?service=image&request=getmap&key=' + encodeURIComponent(VW_KEY)
       + '&domain=autooneclick.com&format=png&basemap=PHOTO_HYBRID&layers=lp_pa_cbnd_bonbun,lp_pa_cbnd_bubun'
-      + '&center=' + (+lon).toFixed(6) + ',' + (+lat).toFixed(6) + '&zoom=17&size=1400,940&crs=EPSG:4326';
+      + '&center=' + (+lon).toFixed(6) + ',' + (+lat).toFixed(6) + '&zoom=17&size=1000,700&crs=EPSG:4326';
   }
 
   /* 302수리C — 주소만 넘어온 매물(매물수집기 → 물건표)도 위성·지적도를 갖게 좌표를 한 번 찍는다 */
@@ -462,6 +462,7 @@
       M.photos[i] = data;
     } else if (slot === 'cad') { M.cad = data; M.cadOwn = 1; }
     else if (slot === 'sat') { M.map = data; M.satOwn = 1; }
+    else if (slot === 'jijukair') { M.photos.unshift(data); }   /* 지적항공도 칸에 사진을 고르면 그 사진이 대표가 된다 */
     else return;
     persist(); render(); toast('이 칸의 그림을 바꿨습니다');
   }

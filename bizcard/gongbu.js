@@ -315,7 +315,7 @@
     return IMG + '?service=image&request=getmap&key=' + encodeURIComponent(key())
       + '&domain=' + DOMAIN + '&format=png&basemap=PHOTO_HYBRID&layers=lp_pa_cbnd_bonbun,lp_pa_cbnd_bubun'
       + '&center=' + (+lon).toFixed(6) + ',' + (+lat).toFixed(6)
-      + '&zoom=' + (zoom || 17) + '&size=' + (w || 900) + ',' + (h || 600) + '&crs=EPSG:4326';
+      + '&zoom=' + (zoom || 17) + '&size=' + Math.min(1024, w || 900) + ',' + Math.min(1024, h || 600) + '&crs=EPSG:4326';
   }
 
   /* ---------- 전체 묶음 ---------- */
