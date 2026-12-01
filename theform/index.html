@@ -70,18 +70,18 @@ main{padding:12px 14px 120px}
 .prow{display:flex;gap:6px;align-items:stretch;margin:4px 0 2px}
 .prow input{flex:1;min-width:0}
 .prow .pbtn{flex:none;font-size:12.5px;font-weight:900;border-radius:10px;padding:0 12px;background:var(--amber2);border:1px solid var(--amber);color:var(--on-amber)}
-/* 343 — 교환은 갑·을 4대 공부 결과 칸을 2개 따로 보여 준다 */
-#tfGbDual{display:flex;flex-direction:column;gap:6px;margin:6px 0 2px}
-#tfGbDual .tfg{min-width:0}
-#tfGbDual .tfgc{border:1px solid var(--line2,#2E4370);border-radius:11px;background:#0B1729;padding:8px 10px}
-#tfGbDual .tfgh{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:900;color:#fff}
-#tfGbDual .tfgh b{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:var(--amber2,#FFA24D);color:#0A1224;font-size:10.5px}
-#tfGbDual .tfgh em{font-style:normal;font-size:10px;font-weight:800;color:var(--amber2,#FFA24D);margin-left:auto;text-align:right;word-break:break-all}
-#tfGbDual dl{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;margin:6px 0 0;font-size:11.5px;line-height:1.45}
-#tfGbDual dt{color:#C9D6E6;font-weight:800;white-space:nowrap}
-#tfGbDual dd{margin:0;color:#F3F6FA;font-weight:800;word-break:break-all}
-#tfGbDual .tfge{font-size:11px;font-weight:800;color:#8FA3BF;margin-top:5px}
-#tfGbDual .tfgc.miss{border-color:#7A4A2A;background:#1A1524}
+/* 343 — 교환은 갑·을 4대 공부 결과 칸을 2개 따로 보여 준다(갑 결과는 갑 칸 바로 밑, 을 결과는 을 칸 바로 밑) */
+.tfg{display:flex;flex-direction:column;gap:6px;margin:6px 0 2px;min-width:0}
+.tfg .tfgc{border:1px solid var(--line2,#2E4370);border-radius:11px;background:#0B1729;padding:8px 10px}
+.tfg .tfgh{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:900;color:#fff}
+.tfg .tfgh b{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:var(--amber2,#FFA24D);color:#0A1224;font-size:10.5px}
+.tfg .tfgh em{font-style:normal;font-size:10px;font-weight:800;color:var(--amber2,#FFA24D);margin-left:auto;text-align:right;word-break:break-all}
+.tfg dl{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;margin:6px 0 0;font-size:11.5px;line-height:1.45}
+.tfg dt{color:#C9D6E6;font-weight:800;white-space:nowrap}
+.tfg dd{margin:0;color:#F3F6FA;font-weight:800;word-break:break-all}
+.tfg .tfge{font-size:11px;font-weight:800;color:#8FA3BF;margin-top:5px}
+.tfg .tfgc.miss{border-color:#7A4A2A;background:#1A1524}
+.tfg .tfgc.miss .tfgh b{background:#7A4A2A;color:#FFD9B8}
 .card h2{font-size:14px;font-weight:900;color:#fff;display:flex;align-items:center;gap:6px}
 .card h2 .n{width:18px;height:18px;border-radius:6px;background:var(--amber);color:var(--on-amber);font-size:10.5px;font-weight:900;display:grid;place-items:center}
 .sub{font-size:11.5px;color:var(--gray);margin-top:4px;line-height:1.5}
@@ -411,13 +411,11 @@ body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.
   <p class="sub">동·지번만 넣어도 4대 공부(지목·면적·용도지역·공시지가)를 찾아 그 자리에 앉힙니다. 교환계약서는 갑·을 두 칸을 각각 채우세요.</p>
   <label class="lb">갑 물건<em>매도인·임대인 쪽</em></label>
   <div class="prow"><input id="tfPropA" placeholder="예) 경기 가평군 청평면 신하리 162-9 / 남양주 호평동23-46 대205 건266"><button type="button" class="pbtn" data-tfgb="a">4대 공부</button></div>
+  <div class="tfg" id="tfGbA" hidden></div>
   <label class="lb">을 물건<em>매수인·임차인 쪽 — 교환일 때</em></label>
   <div class="prow"><input id="tfPropB" placeholder="예) 경기 남양주시 호평동 23-46"><button type="button" class="pbtn" data-tfgb="b">4대 공부</button></div>
+  <div class="tfg" id="tfGbB" hidden></div>
   <p class="kv" id="tfPropSt"></p>
-  <div id="tfGbDual" hidden>
-   <div class="tfg" id="tfGbA" hidden></div>
-   <div class="tfg" id="tfGbB" hidden></div>
-  </div>
   <div class="row"><button type="button" class="btn sec sm" id="tfLegalBtn" style="width:100%;justify-content:center">📜 중개대상물 확인설명서 · 법정서식</button></div>
   <p class="kv" style="font-size:11px">평소에는 안 보이다가 누를 때만 열립니다. 지금 적은 4대 공부·계약 내용이 빈칸에 자동으로 앉고, A4 인쇄·PDF까지 됩니다.</p>
  </div>
@@ -2876,7 +2874,8 @@ function tfPropValue(idx){
 }
 function tfDualSync(){
   const on = tfIsExchangeF();
-  const d = $('#tfGbDual'); if (d) d.hidden = !on;
+  /* 343 — 교환이 아니면 갑·을 결과 칸은 감춘다(교환일 때만 각 칸 밑에 붙는다) */
+  if (!on) ['#tfGbA', '#tfGbB'].forEach(s => { const el = $(s); if (el) el.hidden = true; });
   const st = $('#tfPropSt'); if (st) st.style.display = on ? 'none' : '';
   if (on){
     /* 갑·을 물건 칸이 비어 있으면 계약서에 적힌 대상물건을 그대로 채워 둔다 */

@@ -319,12 +319,11 @@ body.micOn #micBub{z-index:420}   /* 302 — 미리보기(300) 위에서도 듣�
 .gbc dd{color:#F3F6FA;font-weight:800;word-break:break-all}
 .gbc .pnu{font-size:10.5px;color:#C9D6E6;font-weight:800;margin-top:4px;word-break:break-all}
 /* 343 — 교환은 갑·을 결과 칸을 따로 둔다(하나에 덮어쓰지 않는다) */
-#gbDual{display:flex;flex-direction:column;gap:6px}
-#gbDual>div{min-width:0}
-#gbDual .gbc{margin-top:0}
-#gbDual .gbh b{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:var(--amber);color:#0A1224;font-size:10.5px}
-#gbDual .gbc.miss{border-color:#7A4A2A;background:#1A1524}
-#gbDual .gbc.miss .gbh b{background:#7A4A2A;color:#FFD9B8}
+.exgb{min-width:0}
+.exgb .gbc{margin-top:0}
+.exgb .gbh b{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:var(--amber);color:#0A1224;font-size:10.5px}
+.exgb .gbc.miss{border-color:#7A4A2A;background:#1A1524}
+.exgb .gbc.miss .gbh b{background:#7A4A2A;color:#FFD9B8}
 /* 물건정보 불러오기 시트 */
 #propSheet{position:fixed;inset:0;z-index:92;display:none;background:rgba(3,7,18,.68)}
 #propSheet.on{display:block}
@@ -393,8 +392,11 @@ body.micOn #micBub{z-index:420}   /* 302 — 미리보기(300) 위에서도 듣�
   <!-- 314 — 교환을 고르면 갑·을 두 물건 주소와 4대 공부를 여기서 한꺼번에 보여 준다 -->
   <div id="s5ex" hidden>
    <div class="pclrow"><div class="pcltop"><span class="pn">갑</span><input id="s5exA" placeholder="갑 물건 — 동·지번만 넣어도 됩니다 (예: 신하리 162-9)"><button type="button" class="pd" data-s5ex="a" style="width:auto;padding:0 10px;background:var(--amber2);border-color:var(--amber);color:#0A1224;font-size:12.5px;font-weight:900">4대 공부</button></div></div>
+   <!-- 343 — 갑 4대 공부 결과는 갑 칸 바로 밑 -->
+   <div class="s5exv" id="s5exVA"></div>
    <div class="pclrow"><div class="pcltop"><span class="pn">을</span><input id="s5exB" placeholder="을 물건 — 동·지번만 넣어도 됩니다 (예: 호평동 23-46)"><button type="button" class="pd" data-s5ex="b" style="width:auto;padding:0 10px;background:var(--amber2);border-color:var(--amber);color:#0A1224;font-size:12.5px;font-weight:900">4대 공부</button></div></div>
-   <div class="s5exv" id="s5exV"></div>
+   <!-- 343 — 을 4대 공부 결과는 을 칸 바로 밑 -->
+   <div class="s5exv" id="s5exVB"></div>
   </div>
   <div class="row"><button class="btn pri" id="s5go">⚡ 5초 계약서 만들기</button></div>
   <div class="s5sum" id="s5sum" hidden></div>
@@ -417,16 +419,16 @@ body.micOn #micBub{z-index:420}   /* 302 — 미리보기(300) 위에서도 듣�
   <!-- 304 — 교환계약서에서는 물건이 둘(갑·을)이다. 그때만 이 두 칸이 나온다 -->
   <div id="exProp" hidden>
    <div class="pclrow"><div class="pcltop"><span class="pn">갑</span><input id="exAddrA" placeholder="갑 물건 — 동·지번만 넣어도 됩니다 (예: 신하리 162-9)"><button type="button" class="pd" data-exp="a" style="width:auto;padding:0 10px;background:var(--amber2);border-color:var(--amber);color:#0A1224;font-size:12.5px;font-weight:900">4대 공부</button></div></div>
+   <!-- 343 — 갑 결과는 갑 물건 칸 바로 밑에 붙는다 -->
+   <div class="exgb" id="gbCardA" hidden></div>
    <div class="pclrow"><div class="pcltop"><span class="pn">을</span><input id="exAddrB" placeholder="을 물건 — 동·지번만 넣어도 됩니다 (예: 호평동 24-16)"><button type="button" class="pd" data-exp="b" style="width:auto;padding:0 10px;background:var(--amber2);border-color:var(--amber);color:#0A1224;font-size:12.5px;font-weight:900">4대 공부</button></div></div>
+   <!-- 343 — 을 결과는 을 물건 칸 바로 밑에 붙는다 -->
+   <div class="exgb" id="gbCardB" hidden></div>
   </div>
   <p class="sub2" id="pclTip">주소만 넣으면 4대 공부(지목·면적·소재지)를 이 기기에서 바로 찾아 채웁니다. 2필지부터 인쇄물 뒤에 별지가 붙습니다.</p>
   <div id="pclList"></div>
   <div class="pcltot" id="pclTot"></div>
   <div id="gbCard" hidden></div>
-  <div id="gbDual" hidden>
-   <div id="gbCardA" hidden></div>
-   <div id="gbCardB" hidden></div>
-  </div>
  </div>
  <div class="wsec">
   <h3><span class="n i-money">1</span><span id="secMainT">물건 · 금액</span><button type="button" class="mini" id="propBtn" data-prop="x">물건정보 불러오기</button></h3>
@@ -2371,12 +2373,14 @@ function s5run() {
 
 /* 314 — 5초 화면에서 교환을 고르면 갑·을 두 물건 주소와 4대 공부를 함께 보여 준다 */
 const EX_PREF = {a: null, b: null};
+/* 343 — 한쪽이 못 찾았을 때도 그 칸 밑에 바로 적는다(다른 칸 결과는 그대로 둔다) */
+const S5EXERR = {a: '', b: ''};
 function s5exOn(){
   const t = String((($('#s5txt') || {}).value) || '');
   return S5FORM === 'exchange' || /교환/.test(t);
 }
 function s5exNote(){
-  const box = $('#s5exV'); if (!box) return;
+  /* 343 — 갑 결과는 갑 칸 밑, 을 결과는 을 칸 밑에 따로 적는다(한 칸에 몰아 쓰지 않는다) */
   const one = g => {
     const p = EX_PREF[g];
     if (!p || !p.d) return '';
@@ -2387,8 +2391,9 @@ function s5exNote(){
     if (d.struct) ar.push(d.struct);
     return (g === 'b' ? '을 ' : '갑 ') + escH(p.addr) + (ar.length ? ' · ' + escH(ar.join(' · ')) : '');
   };
-  const ls = [one('a'), one('b')].filter(Boolean);
-  box.textContent = ls.join('\n');
+  const va = $('#s5exVA'), vb = $('#s5exVB');
+  if (va) va.textContent = one('a') || S5EXERR.a;
+  if (vb) vb.textContent = one('b') || S5EXERR.b;
 }
 function syncS5Ex(){
   const box = $('#s5ex'); if (!box) return;
@@ -2415,15 +2420,17 @@ async function s5exLookup(g){
     busyOff();
     if (!r || r.st !== 'OK'){
       toast((r && r.near && r.near.length) ? ('못 찾았습니다 — 비슷한 주소: ' + r.near.slice(0, 2).join(' / ')) : '4대 공부를 찾지 못했습니다');
+      EX_PREF[g] = null; S5EXERR[g] = '못 찾았습니다 — 주소를 확인해 주세요'; syncS5Ex();
       return;
     }
     EX_PREF[g] = {addr: r.addr || v, d: gbPack(r, v)};
+    S5EXERR[g] = '';
     if (el) el.value = EX_PREF[g].addr;
     syncS5Ex();
     toast((g === 'b' ? '을' : '갑') + ' 물건 4대 공부를 불러왔습니다');
     /* 이미 교환계약서를 쓰고 있으면 그 자리 칸에 바로 넣는다 */
     if (['exchange', 'exbroker'].indexOf(curForm().id) >= 0){ fillProp(g, EX_PREF[g].d, false); refreshWrite(); }
-  }catch(e){ busyOff(); toast('4대 공부를 불러오지 못했습니다'); }
+  }catch(e){ busyOff(); EX_PREF[g] = null; S5EXERR[g] = '4대 공부를 불러오지 못했습니다 — 잠시 뒤 다시'; try{ syncS5Ex(); }catch(e2){} toast('4대 공부를 불러오지 못했습니다'); }
 }
 function applyExPrefs(){
   ['a', 'b'].forEach(g => { const p = EX_PREF[g]; if (p && p.d) fillProp(g, p.d, false); });
@@ -3587,10 +3594,10 @@ function gbSlot(scope){
 function syncExProp(){
   const on = ['exchange', 'exbroker'].indexOf(curForm().id) >= 0;
   const box = $('#exProp'), row = $('#pclRow1'), tip = $('#pclTip'), list = $('#pclList'), tot = $('#pclTot');
-  const dual = $('#gbDual'), single = $('#gbCard');
+  const dualA = $('#gbCardA'), dualB = $('#gbCardB'), single = $('#gbCard');
   if (box) box.hidden = !on;
-  if (dual) dual.hidden = !on;
   if (on){ gbSlot('a'); gbSlot('b'); }
+  else { [dualA, dualB].forEach(el => { if (el){ el.hidden = true; el.innerHTML = ''; } }); }
   if (single){ if (on) single.hidden = true; else single.hidden = !String(single.innerHTML || '').trim(); }
   if (row) row.style.display = on ? 'none' : '';
   if (tip) tip.style.display = on ? 'none' : '';
@@ -3610,7 +3617,6 @@ function syncExProp(){
 function exAddrClear(){ ['#exAddrA', '#exAddrB'].forEach(s => { const el = $(s); if (el) el.value = ''; });
   try{ window.__gbSide = {}; }catch(e){}
   ['#gbCardA', '#gbCardB'].forEach(s => { const el = $(s); if (el){ el.hidden = true; el.innerHTML = ''; } });
-  const dual = $('#gbDual'); if (dual) dual.hidden = true;
 }
 function exPropGo(g){
   const el = g === 'b' ? $('#exAddrB') : $('#exAddrA');
