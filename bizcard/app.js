@@ -1443,8 +1443,16 @@
 
     /* --- 동작 --- */
     $('#btnBack').addEventListener('click', function () { history.length > 1 ? history.back() : go('#/list'); });
+    /* 두 번 눌러 지운다 — 폰에서 확인창(confirm)이 막히는 브라우저도 있어 그 자리에서 끝낸다 */
     $('#btnDelItem').addEventListener('click', function () {
-      if (!window.confirm('이 매물을 매물장에서 지울까요? (되돌릴 수 없습니다)')) return;
+      var b = this;
+      if (b.getAttribute('data-armed') !== '1') {
+        b.setAttribute('data-armed', '1');
+        b.style.color = '#ff7a7a';
+        toast('한 번 더 누르면 매물장에서 지웁니다', 2600);
+        setTimeout(function () { if (b.getAttribute('data-armed') === '1') { b.removeAttribute('data-armed'); b.style.color = ''; } }, 4000);
+        return;
+      }
       S.items = S.items.filter(function (x) { return x.id !== it.id });
       save(); toast('매물장에서 지웠습니다'); go('#/list');
     });
