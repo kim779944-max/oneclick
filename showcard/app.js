@@ -824,7 +824,7 @@
       if (strip && !strip.classList.contains('img')) {
         const tx = strip.querySelector('.tx');
         if (tx) {
-          let s = 5.7;
+          let s = 5.6;
           strip.style.fontSize = s.toFixed(2) + 'mm';
           const room = (strip.clientWidth || 0) * 0.95;
           let guard = 0;
@@ -834,12 +834,13 @@
           }
         }
       }
-      // 가격 — 폭을 넘치면 줄이고, 그래도 이름·가격이 세로로 넘치면 더 줄인다
+      // 가격 — 폭을 넘치면 줄이고, 그래도 세로로 넘치면 이름을 먼저 줄여 가격을 지킨다
       const el = cell.querySelector('.price');
       if (!el) return;
       const info = cell.querySelector('.info');
+      const name = cell.querySelector('.name');
       const won = el.querySelector('.won');
-      let size = 8.1;
+      let size = 8.4;
       const setSize = function (v) {
         el.style.fontSize = v.toFixed(2) + 'mm';
         if (won) won.style.fontSize = Math.max(2, v * 0.38).toFixed(2) + 'mm';
@@ -850,9 +851,16 @@
         size -= 0.12;
         setSize(size);
       }
-      if (info) {
-        let g2 = 0;
-        while (info.scrollHeight > info.clientHeight + 0.5 && size > 4.2 && g2++ < 30) {
+      if (info && info.scrollHeight > info.clientHeight + 0.5) {
+        if (name) {
+          let ns = 2.9, g3 = 0;
+          while (info.scrollHeight > info.clientHeight + 0.5 && ns > 2.1 && g3++ < 12) {
+            ns -= 0.1;
+            name.style.fontSize = ns.toFixed(2) + 'mm';
+          }
+        }
+        let g4 = 0;
+        while (info.scrollHeight > info.clientHeight + 0.5 && size > 4.2 && g4++ < 30) {
           size -= 0.2;
           setSize(size);
         }
