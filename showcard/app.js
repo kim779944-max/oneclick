@@ -188,18 +188,34 @@
     for (let i = 3; i < probeData.length; i += 4) if (probeData[i] < 250) transparent++;
     if (transparent > (probeData.length / 4) * 0.02) return fixedBox(trim(probe, probeCtx));
 
-    let best = null;
+    /* 1단계 → (배경이 남았으면) 2단계를 연속으로 돌리고, 테두리에 덜 걸치고
+       잔여 배경이 적은 쪽을 고른다. 제품이 거의 다 지워진 결과(불투명 5% 미만)는 버린다. */
+    const cands = [];
     const strengths = [cutStrength, cutStrength * 1.45];
     for (let k = 0; k < strengths.length; k++) {
       let out = null;
       try { out = cutOnce(src, strengths[k]); } catch (e) { out = null; }
       if (!out) continue;
       const score = borderOpaque(out);
-      if (!best || score < best.score) best = { cv: out, score: score };
-      if (score <= 1) break;   // 테두리에서 떨어졌으면 2단계까지 가지 않는다
+      const ratio = opaqueRatio(out);
+      cands.push({ cv: out, score: score, ratio: ratio });
+      if (score <= 1 && ratio <= 0.55) break;   // 충분히 지워졌으면 2단계는 건너뛴다
     }
-    if (!best) return null;
+    if (!cands.length) return null;
+    const usable = cands.filter(function (c2) { return c2.ratio >= 0.05; });
+    const pool = usable.length ? usable : cands;
+    pool.sort(function (a, b) { return (a.score - b.score) || (a.ratio - b.ratio); });
+    const best = pool[0];
     return fixedBox(trim(best.cv, best.cv.getContext('2d', { willReadFrequently: true })));
+  }
+
+  /* 남아 있는(불투명) 화소 비율 — 배경 제거가 얼마나 됐는지 */
+  function opaqueRatio(cv) {
+    const w = cv.width, h = cv.height;
+    const p = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+    let n = 0;
+    for (let i = 3; i < p.length; i += 4) if (p[i] > 40) n++;
+    return n / (w * h);
   }
 
   function cutOnce(src, strength) {
