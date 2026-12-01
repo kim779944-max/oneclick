@@ -1342,7 +1342,10 @@
     h += '<div class="dhead"><button class="icob" id="btnBack">' + IC.back + '</button>'
       + '<b>매물 상세</b><span class="sp"></span>'
       + '<button class="icob" id="btnEditItem" aria-label="매물 고치기">' + IC.pen + '</button>'
-      + '<button class="icob" id="btnShareItem">' + IC.share + '</button></div>';
+      + '<button class="icob" id="btnShareItem">' + IC.share + '</button>'
+      /* 349번 — 물건표에서 담은 매물을 잘못 담았을 때 지울 길이 없었다 → 지우기 단추 */
+      + '<button class="icob" id="btnDelItem" aria-label="매물 지우기">'
+      + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div>';
     if (editing === it.id) h += editBlock(it);
 
     /* ---- 사진: 대표 크게 + 보조 썸네일 정렬(282번) ---- */
@@ -1439,6 +1442,11 @@
 
     /* --- 동작 --- */
     $('#btnBack').addEventListener('click', function () { history.length > 1 ? history.back() : go('#/list'); });
+    $('#btnDelItem').addEventListener('click', function () {
+      if (!window.confirm('이 매물을 매물장에서 지울까요? (되돌릴 수 없습니다)')) return;
+      S.items = S.items.filter(function (x) { return x.id !== it.id });
+      save(); toast('매물장에서 지웠습니다'); go('#/list');
+    });
     $('#btnShareItem').addEventListener('click', function () { shareItem(it); });
     $('#btnEditItem').addEventListener('click', function () { editing = (editing === it.id) ? null : it.id; render(); });
     var edSave = $('#edSave');
