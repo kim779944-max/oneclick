@@ -222,126 +222,11 @@
     ].filter(Boolean).join(' · ');
   }
 
-  /* ==========================================================================
-     304 — 그림 2장은 메인 사진 속 코너 인셋, QR은 네모 테두리 없이 코너 구석
-     · 2장: 큰 사진 1장으로 그리고 두 번째 그림(지적도·위치도 등)을 코너에 겹쳐 얹는다
-       (좌우 반반 쪼개기·아래 썸네일 줄 없이 한 덩어리로)
-     · 3장: 큰 1장 + 밑에 작은 2장(기존 썸네일 줄 그대로)
-     · 하단 직인 도장(테두리 두 줄) 대신, 테두리 없는 QR만 종이 맨 구석에
-     ========================================================================== */
-  function photoList(m) { return ((m && m.photos) || []).filter(Boolean); }
-
-  /* 인셋에 넣을 그림 — 세로형에서만: 그림 2장이면 두 번째 그림, 1장이면 지적도(없으면 위성)
-     336번 — 가로형은 오른쪽 기둥에 사진이 위아래로 다 들어가므로 인셋을 얹지 않는다 */
-  function insetInfo(o) {
-    o = o || orient;
-    if (o !== 'port') return null;
-    var ph = photoList(M);
-    if (ph.length === 2) return { src: ph[1], slot: 'photo:1' };
-    if (ph.length === 1) {
-      if (M.cad) return { src: M.cad, slot: 'cad' };
-      if (M.map) return { src: M.map, slot: 'sat' };
-    }
-    return null;
-  }
-
-  /* 화면·저장 모두 인셋으로 옮긴 그림은 큰 칸에서 빼고 그린다(중복·빈 칸 없이) */
+  /* 사진 장수별 배치(1·2·3·4·5장)는 premium.js(mediaPlan·planLand) 한 곳에서만 정한다.
+     이 화면은 그 모델을 그대로 그린다 — 경로마다 따로 인셋을 얹지 않는다(2026-12-02 통일). */
   function renderModel(o) {
     o = o || orient;
-    var c = Object.assign({}, M);
-    var ph = photoList(c);
-    if (ph.length === 2 && o === 'port') c.photos = [ph[0]];
-    if (insetInfo(o)) { c.cad = ''; c.map = ''; c.lat = null; c.lon = null; }
-    return c;
-  }
-
-  /* 코너 인셋 자리 — 메인 사진 오른쪽 아래에 사진처럼 얹는다 */
-  function insetRect(ph) {
-    var ih = Math.round(ph.h * 0.42);
-    var iw = Math.round(ih * 1.36);
-    if (iw > ph.w * 0.46) { iw = Math.round(ph.w * 0.46); ih = Math.round(iw / 1.36); }
-    if (iw < 160) { iw = Math.max(120, iw); ih = Math.round(iw / 1.36); }
-    var mg = Math.max(10, Math.round(Math.min(ph.w, ph.h) * 0.018));
-    return { x: ph.x + ph.w - iw - mg, y: ph.y + ph.h - ih - mg, w: iw, h: ih, mg: mg };
-  }
-  function rrect(x, px, py, w, h, r) {
-    r = Math.max(0, Math.min(r, w / 2, h / 2));
-    x.beginPath();
-    x.moveTo(px + r, py);
-    x.lineTo(px + w - r, py); x.quadraticCurveTo(px + w, py, px + w, py + r);
-    x.lineTo(px + w, py + h - r); x.quadraticCurveTo(px + w, py + h, px + w - r, py + h);
-    x.lineTo(px + r, py + h); x.quadraticCurveTo(px, py + h, px, py + h - r);
-    x.lineTo(px, py + r); x.quadraticCurveTo(px, py, px + r, py);
-    x.closePath();
-  }
-  function coverImg(x, img, dx, dy, dw, dh, radius) {
-    if (!img || !((img.naturalWidth || 0) + (img.width || 0))) return false;
-    x.save();
-    if (radius) { rrect(x, dx, dy, dw, dh, radius); x.clip(); }
-    else { x.beginPath(); x.rect(dx, dy, dw, dh); x.clip(); }
-    var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
-    var s = Math.max(dw / iw, dh / ih), w = iw * s, h = ih * s;
-    x.drawImage(img, dx + (dw - w) / 2, dy + (dh - h) / 2, w, h);
-    x.restore();
-    return true;
-  }
-
-  /* 화면 — 사진 위에 인셋 겹치기(사진 틀처럼 흰 테두리 + 그림자) */
-  function paintInsetDom(page, P) {
-    var info = insetInfo();
-    if (!info || !P.photo) return;
-    var r = insetRect(P.photo);
-    var d = document.createElement('div');
-    d.className = 'pb-slot pb-inset';
-    d.setAttribute('data-slot', info.slot);
-    d.style.cssText = 'position:absolute;z-index:5;left:' + r.x + 'px;top:' + r.y + 'px;width:' + r.w + 'px;height:' + r.h
-      + 'px;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 10px 26px rgba(0,0,0,.46)';
-    var im = document.createElement('img');
-    im.alt = '';
-    im.src = info.src;
-    im.style.cssText = 'position:absolute;left:5px;top:5px;width:calc(100% - 10px);height:calc(100% - 10px);object-fit:cover;border-radius:8px;display:block;max-width:none';
-    im.addEventListener('error', function () {
-      if (info.slot === 'photo:1' && M.cad && im.src !== M.cad) im.src = M.cad;
-      else if (info.slot === 'sat' && M.cad && im.src !== M.cad) im.src = M.cad;
-    });
-    d.appendChild(im);
-    page.appendChild(d);
-  }
-
-  /* 저장 캔버스 — 336번: QR 없음. 세로형에서만 그림 2장 인셋을 얹는다 */
-  function decorateCanvas(ctx, R, o, k) {
-    var P = B.plan(R, o);
-    var land = o !== 'port';
-    if (land) return Promise.resolve();
-    var info = insetInfo(o);
-    if (!info || !P.photo) return Promise.resolve();
-    return insetImage(info).then(function (img) {
-      if (!img) return;
-      var r = insetRect(P.photo);
-      ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
-      ctx.fillStyle = '#fff';
-      rrect(ctx, r.x, r.y, r.w, r.h, 12); ctx.fill();
-      ctx.restore();
-      coverImg(ctx, img, r.x + 5, r.y + 5, r.w - 10, r.h - 10, 8);
-    }).catch(function () { });
-  }
-
-  function insetImage(info) {
-    if (info.slot === 'photo:1') {
-      return B.loadImg(info.src, true).then(function (im) {
-        if (im) return im;
-        return M.cad ? B.loadImg(M.cad, true) : null;
-      });
-    }
-    if (info.slot === 'cad') {
-      return B.loadImg(M.cad || '', true).then(function (im) {
-        if (im) return im;
-        if (M.lat && M.lon) return B.cadVector(M.lat, M.lon, 640, 470, 17);
-        return null;
-      });
-    }
-    return B.loadImg(M.map || '', true);
+    return Object.assign({}, M);
   }
 
   /* QR에 담을 글자 — 전자명함 주소(직인 도장과 같은 내용) */
@@ -596,8 +481,8 @@
 
   /* ---------------- 사진·경계 ---------------- */
   function addPhotos(files) {
-    var list = Array.prototype.slice.call(files || []).slice(0, 4 - (M.photos.length || 0));
-    if (!list.length) { toast('사진은 4장까지 넣습니다'); return; }
+    var list = Array.prototype.slice.call(files || []).slice(0, 5 - (M.photos.length || 0));
+    if (!list.length) { toast('사진은 5장까지 넣습니다'); return; }
     var left = list.length;
     list.forEach(function (f) {
       var fr = new FileReader();
@@ -610,12 +495,9 @@
           c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
           var data = fr.result;
           try { data = c.toDataURL('image/jpeg', 0.86) } catch (e) { }
-          /* 370 — 폰 화면 캡처(로드뷰·디스코)는 위아래 상태바·광고·내비바를 잘라 낸다 */
-          var fin = function (v) {
-            M.photos.push(v || data);
-            if (--left <= 0) { persist(); render(); toast('사진을 넣었습니다'); }
-          };
-          if (window.KTS_PHOTO) KTS_PHOTO.clean(data).then(fin); else fin(data);
+          /* 2026-12-02 대표님 지시 — 물건표 사진은 자동 크롭 없이 원본 그대로 */
+          M.photos.push(data);
+          if (--left <= 0) { persist(); render(); toast('사진을 넣었습니다'); }
         };
         im.onerror = function () { if (--left <= 0) { persist(); render(); } };
         im.src = fr.result;
@@ -860,7 +742,7 @@
     var k = hi || (o === 'port' ? 1.6 : 1.2);
     return new Promise(function (res, rej) {
       try {
-        var photos = (R.photos || []).slice(0, 4);
+        var photos = (R.photos || []).slice(0, 5);
         var jobs = photos.map(function (s) { return B.loadImg(s, true); })
           .concat([B.loadImg(R.map || '', true), B.loadImg(R.cad || '', true), B.loadImg(R.jijukAir || '', true)]);
         Promise.all(jobs).then(function (imgs) {
@@ -885,7 +767,7 @@
             var subs = [];
             for (var i = 1; i < ph.length; i++) if (ph[i]) subs.push({ img: ph[i], idx: i });
             B.draw(ctx, R, o, { main: ph[0] || null, subs: subs, map: sat, cad: cad, air: air, seal: null }, opt);
-            decorateCanvas(ctx, R, o, k).then(function () { res(cv) }, function () { res(cv) });
+            res(cv);
           }).catch(function () { rej(new Error('draw failed')); });
         }).catch(function (e) { rej(e); });
       } catch (e) { rej(e) }

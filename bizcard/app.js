@@ -2066,9 +2066,8 @@
         c.getContext('2d').drawImage(img, 0, 0, w, h);
         var data = r.result;
         try { data = c.toDataURL('image/jpeg', q || 0.7); } catch (e) { }
-        /* 370 — 폰 화면 캡처는 위아래 상태바·광고를 잘라 낸다 */
-        if (g.KTS_PHOTO) g.KTS_PHOTO.clean(data).then(function (v) { cb(v || data); });
-        else cb(data);
+        /* 2026-12-02 대표님 지시 — 물건표 사진은 자동 크롭 없이 원본 그대로 */
+        cb(data);
       };
       img.onerror = function () { cb(r.result) };
       img.src = r.result;

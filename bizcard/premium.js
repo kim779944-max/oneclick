@@ -756,18 +756,15 @@
     x.restore();
     return true;
   }
-  /* 370 — 사진은 **100% 전체**가 보이게(잘리지 않게). 빈 자리는 흐린 같은 사진으로 채운다. */
+  /* 2026-12-02 — 사진은 **올린 원본 그대로 100%**. 자르기·확대·흐린 배경 채움 없음.
+     칸과 비율이 안 맞으면 여백만 두고 전체가 다 보이게 한다. */
   function contain(x, img, dx, dy, dw, dh, radius) {
     if (!img || !img.width) return false;
     x.save();
     if (radius) { rr(x, dx, dy, dw, dh, radius); x.clip(); } else { x.beginPath(); x.rect(dx, dy, dw, dh); x.clip(); }
     var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
     if (iw && ih) {
-      var sc = Math.max(dw / iw, dh / ih), w0 = iw * sc, h0 = ih * sc;
-      try { x.filter = 'blur(26px) brightness(.62) saturate(.9)'; } catch (e) { }
-      x.drawImage(img, dx + (dw - w0) / 2, dy + (dh - h0) / 2, w0, h0);
-      try { x.filter = 'none'; } catch (e) { }
-      var s2 = Math.min(dw / iw, dh / ih), w1 = iw * s2, h1 = ih * s2;
+      var s = Math.min(dw / iw, dh / ih), w1 = iw * s, h1 = ih * s;
       x.drawImage(img, dx + (dw - w1) / 2, dy + (dh - h1) / 2, w1, h1);
     }
     x.restore();
@@ -1333,7 +1330,7 @@
     if (P.photo) {
       var ph = P.photo;
       h += '<div class="pb-slot" data-slot="photo:0" style="' + abs(ph.x, ph.y, ph.w, ph.h) + 'border-radius:16px;overflow:hidden;background:' + C.navy2 + '">';
-      if (m.photos[0]) h += '<img src="' + esc(m.photos[0]) + '" alt="" onerror="this.style.display=\'none\'" style="width:100%;height:100%;object-fit:cover;display:block">';
+      if (m.photos[0]) h += '<img src="' + esc(m.photos[0]) + '" alt="" onerror="this.style.display=\'none\'" style="width:100%;height:100%;object-fit:contain;display:block">';
       else h += '<div style="display:grid;place-items:center;height:100%;color:#7d90aa;font-size:26px;font-weight:800">현장 사진 준비 중</div>';
       if (m.polygon && m.polygon.photo === 0) h += polySvg(m.polygon.points);
       h += '</div>';
@@ -1358,7 +1355,7 @@
     if (P.inset) {
       var is = P.inset;
       h += '<div class="pb-slot" data-slot="photo:1" style="' + abs(is.x, is.y, is.w, is.h) + 'border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 14px 30px rgba(0,0,0,.55)">';
-      if (m.photos[1]) h += '<img src="' + esc(m.photos[1]) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block">';
+      if (m.photos[1]) h += '<img src="' + esc(m.photos[1]) + '" alt="" style="width:100%;height:100%;object-fit:contain;display:block">';
       if (m.polygon && m.polygon.photo === 1) h += polySvg(m.polygon.points);
       h += '</div>';
     }
@@ -1371,7 +1368,7 @@
       h += '<div class="pb-slot" data-slot="' + (cell.k === 'photo' ? ('photo:' + cell.idx) : cell.k) + '" style="' + abs(T.x + k * (cellW + T.gap), T.y, cellW, T.h) + 'border-radius:' + (land ? 14 : 8) + 'px;' + 'overflow:hidden;background:' + (cell.k === 'photo' ? C.navy2 : '#eef3f9') + (cell.k === 'photo' ? '' : ';background-image:linear-gradient(#e3eaf4 1px,transparent 1px),linear-gradient(90deg,#e3eaf4 1px,transparent 1px);background-size:34px 34px') + '">';
       if (cell.k === 'photo') {
         var srcP = m.photos[cell.idx] || '';
-        if (srcP) h += '<img src="' + esc(srcP) + '" alt="" onerror="this.style.display=\'none\'" style="width:100%;height:100%;object-fit:cover;display:block">';
+        if (srcP) h += '<img src="' + esc(srcP) + '" alt="" onerror="this.style.display=\'none\'" style="width:100%;height:100%;object-fit:contain;display:block">';
         if (m.polygon && m.polygon.photo === cell.idx) h += polySvg(m.polygon.points);
       } else {
         var srcL = cell.k === 'cad' ? (m.cad || '') : (m.map || '');
@@ -1534,17 +1531,8 @@
       if (cors) im.crossOrigin = 'anonymous';
       im.onload = function () {
         if (!(im.naturalWidth || im.width)) return fin(null);
-        /* 370 — 폰 화면 캡처는 그릴 때도 위아래 상태바·광고를 잘라 낸다 */
-        if (g.KTS_PHOTO && g.KTS_PHOTO.isCapture(im) && !/vworld\.kr/.test(src)) {
-          g.KTS_PHOTO.clean(src, im).then(function (d) {
-            if (!d || d === src) return fin(im);
-            var im2 = new Image();
-            im2.onload = function () { fin(im2); };
-            im2.onerror = function () { fin(im); };
-            im2.src = d;
-          });
-          return;
-        }
+        /* 2026-12-02 대표님 지시 — 물건표에서는 자동 크롭(상태바·광고 제거)을 하지 않는다.
+           올린 파일을 원본 그대로 쓴다. (KTS_PHOTO 는 다른 곳에서 쓸 수 있게 남겨 둔다) */
         fin(im);
       };
       im.onerror = function () { fin(null) };
@@ -1568,7 +1556,7 @@
 
   function toCanvas(m, orient, scale, done) {
     var k = scale || 1;
-    var photoSrc = m.photos.slice(0, 4);
+    var photoSrc = m.photos.slice(0, 5);
     var jobs = photoSrc.map(function (s) { return loadImg(s, true) })
       .concat([loadImg(m.map || '', true), loadImg(m.cad || '', true)]);
     Promise.all(jobs).then(function (imgs) {
