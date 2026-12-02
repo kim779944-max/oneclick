@@ -236,7 +236,7 @@
       { ic: 'bldg', lab: '건축물', val: useName || '—', note: floors || '건축물대장 확인' },
       { ic: 'area', lab: '연면적', val: gross ? num(gross, 1) + '㎡ (' + num(Math.round(gross / 3.305785)) + '평)' : '—', note: [builtY ? builtY + '년' : '', road ? '도로 ' + road : ''].filter(Boolean).join(' · ') || '건축물대장 확인' },
       { ic: 'price', lab: '공시지가', val: jiga ? num(jiga) + '원/㎡' : '—', note: jiga && areaM2 ? '약 ' + won(Math.round(jiga * areaM2)) : '공시지가 확인' },
-      { ic: 'grid', lab: '구성', val: L.rows.length ? '총 ' + L.rows.length + '실' : (it.hosil && it.hosil.length ? '총 ' + it.hosil.length + '실' : '—'), note: [L.sumDep ? '보증금 ' + eok(L.sumDep * 1e4) : '', L.sumRent ? '월 ' + eok(L.sumRent * 1e4) : ''].filter(Boolean).join(' · ') || '임대차 표 참고' }
+      { ic: 'grid', lab: '구성', val: L.rows.length ? '총 ' + L.rows.length + '실' : (it.hosil && it.hosil.length ? '총 ' + it.hosil.length + '실' : ((L.sumDep || L.sumRent) ? '임대 중' : '—')), note: [L.sumDep ? '보증금 ' + eok(L.sumDep * 1e4) : '', L.sumRent ? '월 ' + eok(L.sumRent * 1e4) : ''].filter(Boolean).join(' · ') || '임대차 표 참고' }
     ];
 
     var metrics = [
@@ -357,8 +357,8 @@
       + '<span style="color:#8b9bb3;font-size:12.5px">교환급매물.com</span></div>';
     h += '<div style="display:flex;gap:8px;align-items:center">';
     if (land) {
-      h += '<span style="padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.18);color:#c6d2e2;font-size:11.5px">' + esc(clip(m.specs[2].val, font(11.5, 600), 200)) + '</span>';
-      h += '<span style="padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.18);color:#c6d2e2;font-size:11.5px">' + esc(clip(m.specs[5].val, font(11.5, 600), 120)) + ' 임대중</span>';
+      if (m.specs[2].val && m.specs[2].val !== '—') h += '<span style="padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.18);color:#c6d2e2;font-size:11.5px">' + esc(clip(m.specs[2].val, font(11.5, 600), 200)) + '</span>';
+      if (m.specs[5].val && m.specs[5].val !== '—') h += '<span style="padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.18);color:#c6d2e2;font-size:11.5px">' + esc(clip(m.specs[5].val, font(11.5, 600), 120)) + '</span>';
     }
     h += '<span style="padding:5px 12px;border-radius:999px;background:#ff7a00;color:#fff;font-size:11.5px;font-weight:800">교환 · 매매 가능</span></div></div>';
 
@@ -514,8 +514,9 @@
     var h = cardHead(cd, '03', '임대차 현황', L.rows.length ? '총 ' + L.rows.length + '실 · 보증금 ' + eok(L.sumDep * 1e4) + ' · 월 ' + eok(L.sumRent * 1e4) : (L.totalOnly ? '보증금 ' + eok(L.sumDep * 1e4) + ' · 월 ' + eok(L.sumRent * 1e4) : '임대차 자료 없음'), land);
     if (!L.rows.length) {
       if (L.totalOnly) {
-        h += '<div class="edt" ' + ed('lease') + ' style="' + abs(24, 74, cd.w - 48, 40) + 'font-size:26px;line-height:40px;font-weight:900;color:' + C.val + ';white-space:nowrap;overflow:hidden">보증금 ' + esc(won(L.sumDep * 1e4)) + ' · 월세 ' + esc(won(L.sumRent * 1e4)) + '</div>';
-        h += '<div style="' + abs(24, 122, cd.w - 48, 22) + 'font-size:12px;line-height:22px;color:#7d8b9d">층별 내역은 [⋯] → 「임대차 직접 입력」에서 줄마다 넣으면 표로 채워집니다.</div>';
+        var ty0 = Math.round(cd.h * 0.36);
+        h += '<div class="edt" ' + ed('lease') + ' style="' + abs(24, ty0, cd.w - 48, 44) + 'font-size:30px;line-height:44px;font-weight:900;color:' + C.val + ';white-space:nowrap;overflow:hidden">보증금 ' + esc(won(L.sumDep * 1e4)) + ' · 월세 ' + esc(won(L.sumRent * 1e4)) + '</div>';
+        h += '<div style="' + abs(24, ty0 + 54, cd.w - 48, 22) + 'font-size:12px;line-height:22px;color:#7d8b9d">층별 내역은 [⋯] → 「임대차 직접 입력」에서 줄마다 넣으면 표로 채워집니다.</div>';
       } else {
         h += '<div style="' + abs(24, 84, cd.w - 48, 32) + 'font-size:18px;font-weight:800;color:#7d8b9d">임대차 자료가 없습니다 — [⋯] → 「임대차 직접 입력」</div>';
       }
@@ -645,8 +646,8 @@
     t(x, '교환급매물.com', wx + 10, T.h / 2 + 4, 12.5, 500, '#8b9bb3');
     var chips = [];
     if (land) {
-      chips.push(clip(m.specs[2].val, font(11.5, 600), 200));
-      chips.push(clip(m.specs[5].val, font(11.5, 600), 110) + ' 임대중');
+      if (m.specs[2].val && m.specs[2].val !== '—') chips.push(clip(m.specs[2].val, font(11.5, 600), 200));
+      if (m.specs[5].val && m.specs[5].val !== '—') chips.push(clip(m.specs[5].val, font(11.5, 600), 110));
     }
     var chipRight = P.W - bx;
     var cw0 = measure('교환 · 매매 가능', font(11.5, 800)) + 24;
@@ -783,8 +784,9 @@
     drawHeadBand(x, cd, '03', '임대차 현황', L.rows.length ? '총 ' + L.rows.length + '실 · 보증금 ' + eok(L.sumDep * 1e4) + ' · 월 ' + eok(L.sumRent * 1e4) : (L.totalOnly ? '보증금 ' + eok(L.sumDep * 1e4) + ' · 월 ' + eok(L.sumRent * 1e4) : '임대차 자료 없음'), land);
     if (!L.rows.length) {
       if (L.totalOnly) {
-        t(x, '보증금 ' + won(L.sumDep * 1e4) + ' · 월세 ' + won(L.sumRent * 1e4), cd.x + 24, cd.y + 100, 26, 900, C.val, 'left', cd.w - 48);
-        t(x, '층별 내역은 [⋯] → 「임대차 직접 입력」에서 줄마다 넣으면 표로 채워집니다.', cd.x + 24, cd.y + 136, 12, 500, '#7d8b9d', 'left', cd.w - 48);
+        var tyC = cd.y + Math.round(cd.h * 0.36);
+        t(x, '보증금 ' + won(L.sumDep * 1e4) + ' · 월세 ' + won(L.sumRent * 1e4), cd.x + 24, tyC + 30, 30, 900, C.val, 'left', cd.w - 48);
+        t(x, '층별 내역은 [⋯] → 「임대차 직접 입력」에서 줄마다 넣으면 표로 채워집니다.', cd.x + 24, tyC + 64, 12, 500, '#7d8b9d', 'left', cd.w - 48);
       } else t(x, '임대차 자료가 없습니다 — [⋯] → 「임대차 직접 입력」', cd.x + 24, cd.y + 100, 18, 800, '#7d8b9d', 'left', cd.w - 48);
       return;
     }
