@@ -1,5 +1,6 @@
 <!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
 <script src="../master.js"></script>
+<script src="/shared/recent-addr.js?v=20261202"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>KTS 면적 그리기 — 여러 필지 면적 합계·포함/제외·㎡·평</title>
 <meta name="description" content="지번을 넣거나 지도에서 필지를 톡 누르면 포함(빨강)·제외가 갈리고, 고른 필지의 면적이 ㎡·평으로 바로 합산됩니다. 그대로 경사도·4대 공부로 1터치 이동.">
@@ -49,10 +50,19 @@ main{padding:10px 12px 0}
 .srch input::placeholder{color:#8FA3BF}
 .srch button{flex:0 0 auto;min-height:44px;border:0;border-radius:11px;padding:0 14px;font-size:13.5px;font-weight:900;background:linear-gradient(135deg,var(--amber),var(--amber2));color:var(--on);cursor:pointer}
 .srch button[disabled]{opacity:.6}
-.chips{display:flex;gap:5px;overflow-x:auto;margin-top:8px;padding-bottom:2px;scrollbar-width:none}
-.chips::-webkit-scrollbar{display:none}
-.chips button{flex:0 0 auto;border:1px solid var(--line2);background:#0B1729;color:var(--ink2);border-radius:999px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap}
-.chips button b{color:var(--amber2)}
+/* 최근 조회 주소 칩 — 390px에서도 넘치지 않고 줄바꿈 */
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;padding-bottom:2px;min-width:0}
+.chips .rc{display:inline-flex;align-items:stretch;max-width:100%;min-width:0;border:1px solid var(--line2);background:#0B1729;border-radius:999px;overflow:hidden}
+.chips .rc button{flex:0 1 auto;min-width:0;max-width:100%;border:0;background:none;color:var(--ink2);border-radius:0;padding:6px 4px 6px 10px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit}
+.chips .rc button.rgo:active{color:#fff}
+.chips .rc button.rx{flex:0 0 auto;padding:0 9px 0 4px;color:#8FA3BF;font-size:12px;font-weight:900;line-height:1}
+.chips .rc button.rx:active{color:var(--amber2)}
+.chips .rnone{font-size:11px;font-weight:800;color:#8FA3BF;padding:4px 2px}
+.rbar{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:10.5px;font-weight:800;color:var(--ink2)}
+.rbar[hidden]{display:none}
+.rbar b{color:var(--amber2)}
+.rbar button{margin-left:auto;border:0;background:none;color:#8FA3BF;font-size:10.5px;font-weight:900;text-decoration:underline;padding:4px 2px;cursor:pointer;font-family:inherit}
+.rbar button:active{color:var(--amber2)}
 .note{margin:8px 0 0;font-size:11px;color:var(--ink2);line-height:1.5}
 .note b{color:#fff}
 /* 목록·사진 일괄담기 */
@@ -211,7 +221,8 @@ body:not(.has-items) .need-items{display:none!important}
       <input id="q" type="search" inputmode="search" placeholder="예) 조종면 신하리 162-9" aria-label="지번 또는 주소" autocomplete="off">
       <button type="submit" id="go">담기</button>
     </form>
-    <div class="chips" id="chips" aria-label="예시 지번"></div>
+    <div class="chips" id="chips" aria-label="최근 조회 주소"></div>
+    <div class="rbar" id="rbar" hidden><span>최근 조회 <b id="rcount">0</b>개</span><button type="button" id="rclear">전체 지우기</button></div>
     <p class="note">여러 필지는 <b>쉼표</b>로 한 번에: <b>신하리 162-9, 162-10, 산 12-1</b> · 뒷 필지는 앞 주소의 동·리를 이어받습니다.</p>
     <div class="bulk">
       <button type="button" class="bulkT" id="bulkTgl" aria-expanded="false" aria-controls="bulkBody">
@@ -1161,7 +1172,7 @@ function addMany(q){
   });
   chain.then(function(){
     $('#go').disabled=false; $('#go').textContent='담기';
-    if(first&&first.g){ S.V={cx:first.g.lon,cy:first.g.lat,z:S.V.z||17} }
+    if(first&&first.g){ S.V={cx:first.g.lon,cy:first.g.lat,z:S.V.z||17}; recentAdd(first.g.text||toks[0].q,first.g.lat,first.g.lon) }
     if(ok){ fitSel(); }
     if(ok) toast(ok+'필지 담았습니다'+(fail.length?' · 못 찾은 주소 '+fail.length+'개':''))
     else toast(S.geoMsg||'주소를 찾지 못했습니다 — 지번(예: 조종면 신하리 162-9)으로 넣어 보세요');
@@ -1676,21 +1687,68 @@ function selBox(){
   return b;
 }
 /* ---------- 이벤트 ---------- */
-var EX=[
-  {t:'신하리 162-9',q:'경기도 가평군 조종면 신하리 162-9',d:'전 359㎡'},
-  {t:'신하리 102',q:'경기도 가평군 조종면 신하리 102',d:'임야'},
-  {t:'방배동 936-9',q:'서울 서초구 방배동 936-9',d:'대'},
-  {t:'신도림동 400-3',q:'서울 구로구 신도림동 400-3',d:'대'}
-];
+/* ---------- 최근 조회 주소 (면적 그리기·경사도 공용 목록) ---------- */
+function recentAdd(q,lat,lon){
+  if(!window.KTSRecentAddr) return;
+  q=String(q||'').replace(/\s+/g,' ').trim(); if(!q) return;
+  KTSRecentAddr.add({q:q,t:KTSRecentAddr.short(q),lat:lat,lon:lon});
+}
 function buildChips(){
-  $('#chips').innerHTML=EX.map(function(e,i){return '<button type="button" data-i="'+i+'">'+esc(e.t)+' <b>'+esc(e.d)+'</b></button>'}).join('');
-  Array.prototype.forEach.call($('#chips').querySelectorAll('button'),function(b){
+  var box=$('#chips'), bar=$('#rbar');
+  if(!box) return;
+  var list=window.KTSRecentAddr?KTSRecentAddr.list():[];
+  if(!list.length){
+    box.innerHTML='<span class="rnone">최근 조회한 주소가 없습니다</span>';
+    if(bar) bar.hidden=true;
+    return;
+  }
+  if(bar) bar.hidden=false;
+  var cn=$('#rcount'); if(cn) cn.textContent=String(list.length);
+  box.innerHTML=list.map(function(e,i){
+    var lab=esc(e.t||e.q);
+    return '<span class="rc"><button type="button" class="rgo" data-i="'+i+'" title="'+esc(e.q)+'">'+lab+'</button>'+
+      '<button type="button" class="rx" data-i="'+i+'" aria-label="'+lab+' 삭제">×</button></span>';
+  }).join('');
+  Array.prototype.forEach.call(box.querySelectorAll('.rgo'),function(b){
+    var i=+b.getAttribute('data-i'), timer=0, long=0;
+    function stop(){ clearTimeout(timer) }
+    b.addEventListener('pointerdown',function(){
+      long=0; stop();
+      timer=setTimeout(function(){
+        long=1;
+        var e=list[i]; if(!e) return;
+        KTSRecentAddr.remove(e.q);
+        try{ if(navigator.vibrate) navigator.vibrate(18) }catch(err){}
+        toast('최근 주소에서 지웠습니다');
+      },600);
+    });
+    b.addEventListener('pointerup',stop);
+    b.addEventListener('pointercancel',stop);
+    b.addEventListener('pointerleave',stop);
+    b.addEventListener('pointermove',stop);
+    b.addEventListener('contextmenu',function(ev){ ev.preventDefault() });
     b.addEventListener('click',function(){
-      var e=EX[+b.getAttribute('data-i')];
+      if(long){ long=0; return }
+      var e=list[i]; if(!e) return;
       $('#q').value=e.q; addMany(e.q);
     });
   });
+  Array.prototype.forEach.call(box.querySelectorAll('.rx'),function(b){
+    b.addEventListener('click',function(ev){
+      ev.preventDefault(); ev.stopPropagation();
+      var e=list[+b.getAttribute('data-i')]; if(!e) return;
+      KTSRecentAddr.remove(e.q); toast('최근 주소에서 지웠습니다');
+    });
+  });
+  var cl=$('#rclear');
+  if(cl&&!cl.__rcWired){ cl.__rcWired=1;
+    cl.addEventListener('click',function(){
+      if(!window.KTSRecentAddr||!KTSRecentAddr.list().length) return;
+      KTSRecentAddr.clear(); toast('최근 주소를 모두 지웠습니다');
+    });
+  }
 }
+if(window.KTSRecentAddr) KTSRecentAddr.on(buildChips);
 $('#sf').addEventListener('submit',function(e){e.preventDefault();addMany($('#q').value)});
 /* 목록·사진 일괄담기 — 펼침·붙여넣기·사진 */
 (function(){
@@ -1815,7 +1873,7 @@ if(pq){
     $('#q').value=q0; addMany(q0);
   }catch(e){}
 }else{
-  $('#mapSt').textContent='주소를 넣거나 아래 예시를 누르세요';
+  $('#mapSt').textContent='주소를 넣어 조회하세요';
 }
 window.__KTS_BULK=function(t,b){ var r=bParse(t==null?($('#bulkTa')||{}).value:t,b==null?($('#bulkBase')||{}).value:b); return {n:r.items.length,cut:!!r.cut,items:r.items.map(function(x){return x.q})} };
 window.__KTS_AREA=function(){ var s=sumOf(); return {n:s.nIn,out:s.nOut,area:+(s.inA||s.inD).toFixed(2),sel:S.order.length,parcels:(S.F.items||[]).length,mode:S.mode,view:S.view,z:S.V.z,edge:!!S.edge,hideNum:!!S.hideNum,cx:S.V.cx,cy:S.V.cy} };

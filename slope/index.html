@@ -1,5 +1,6 @@
 <!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
 <script src="../master.js"></script>
+<script src="/shared/recent-addr.js?v=20261202"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>KTS 지번·경사도 지도 — 지번 넣으면 그 자리 경사도가 그림으로 (하루 3건 무료)</title>
 <meta name="description" content="지번·주소를 넣으면 필지 위치와 경계, 주변 경사도(°·%)·표고·향·단면을 5m 격자 그림으로 보여 줍니다. 하루 3건 무료(자정 초기화), 10건권 9,000원.">
@@ -44,10 +45,19 @@ main{padding:12px 14px 0}
 .srch input:focus{border-color:rgba(255,107,0,.65)}
 .srch input::placeholder{color:#6D7E97}
 .srch button{flex:0 0 auto;border:0;border-radius:11px;padding:0 15px;font-size:13.5px;font-weight:900;background:linear-gradient(135deg,var(--amber),var(--amber2));color:var(--on);cursor:pointer}
-.chips{display:flex;gap:5px;overflow-x:auto;margin-top:8px;padding-bottom:2px;scrollbar-width:none}
-.chips::-webkit-scrollbar{display:none}
-.chips button{flex:0 0 auto;border:1px solid var(--line2);background:#0E1A33;color:#CBD8E8;border-radius:999px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer}
-.chips button b{color:var(--amber2)}
+/* 최근 조회 주소 칩 — 390px에서도 넘치지 않고 줄바꿈 */
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;padding-bottom:2px;min-width:0}
+.chips .rc{display:inline-flex;align-items:stretch;max-width:100%;min-width:0;border:1px solid var(--line2);background:#0E1A33;border-radius:999px;overflow:hidden}
+.chips .rc button{flex:0 1 auto;min-width:0;max-width:100%;border:0;background:none;color:#CBD8E8;border-radius:0;padding:6px 4px 6px 10px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit}
+.chips .rc button.rgo:active{color:#fff}
+.chips .rc button.rx{flex:0 0 auto;padding:0 9px 0 4px;color:#7C8DA6;font-size:12px;font-weight:900;line-height:1}
+.chips .rc button.rx:active{color:var(--amber2)}
+.chips .rnone{font-size:11px;font-weight:800;color:#7C8DA6;padding:4px 2px}
+.rbar{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:10.5px;font-weight:800;color:var(--gray)}
+.rbar[hidden]{display:none}
+.rbar b{color:var(--amber2)}
+.rbar button{margin-left:auto;border:0;background:none;color:#7C8DA6;font-size:10.5px;font-weight:900;text-decoration:underline;padding:4px 2px;cursor:pointer;font-family:inherit}
+.rbar button:active{color:var(--amber2)}
 .hits{margin-top:8px;border:1px solid var(--line);border-radius:11px;overflow:hidden;background:#0B1729}
 .hits button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #1B2A47;background:none;color:#DCE6F2;padding:9px 11px;font-size:11.5px;line-height:1.4;cursor:pointer}
 .hits button:last-child{border-bottom:0}
@@ -382,7 +392,8 @@ details.adv .keyrow{margin-top:7px}
       <input id="q" type="search" inputmode="search" placeholder="예) 가평군 조종면 신하리" aria-label="지번 또는 주소" autocomplete="off">
       <button type="submit" id="qGo">찾기</button>
     </form>
-    <div class="chips" id="chips" aria-label="경기 예시 지번"></div>
+    <div class="chips" id="chips" aria-label="최근 조회 주소"></div>
+    <div class="rbar" id="rbar" hidden><span>최근 조회 <b id="rcount">0</b>개</span><button type="button" id="rclear">전체 지우기</button></div>
     <div class="hits hide" id="hits"></div>
     <p class="note" id="qNote">지도를 손가락으로 밀어 필지에 맞추면 그 자리를 바로 분석합니다. 지도를 한 번 누르면 그 지점으로 중심이 옮겨집니다.</p>
   </section>
@@ -1607,6 +1618,7 @@ function applyPlace(p,label){
   $('#hits').classList.add('hide');
   $('#hint').classList.add('off');
   commitPlace(); requestRender(); buildTerrain();
+  if(window.KTSRecentAddr&&!p.noRec){ recentAdd(label||p.name||S.addr,S.lat,S.lon) }
   PC=null; PCF=null; paintParcelInfo(); parcelFetch(S.lat,S.lon);
   setTimeout(function(){buildTerrain()},1400);
 }
@@ -1637,23 +1649,74 @@ function doSearch(){
 }
 $('#sf').addEventListener('submit',function(e){ e.preventDefault(); doSearch() });
 
-/* ---------------- 예시 지점 ---------------- */
-var EX=[
-  {t:'가평 신하리',lat:37.8319,lon:127.3668,d:'계곡·구릉'},
-  {t:'화성 송산',lat:37.22,lon:126.65,d:'평지'},
-  {t:'가평 상면',lat:37.79,lon:127.35,d:'완경사'},
-  {t:'남양주 수동',lat:37.66,lon:127.29,d:'구릉·임야'},
-  {t:'양평 단월',lat:37.63,lon:127.67,d:'급경사'}
-];
+/* ---------------- 최근 조회 주소 (경사도·면적 그리기 공용 목록) ---------------- */
+function recentAdd(q,lat,lon){
+  if(!window.KTSRecentAddr) return;
+  q=String(q||'').replace(/\s+/g,' ').trim(); if(!q) return;
+  KTSRecentAddr.add({q:q,t:KTSRecentAddr.short(q),lat:lat,lon:lon});
+}
 function buildChips(){
-  $('#chips').innerHTML=EX.map(function(e,i){ return '<button type="button" data-i="'+i+'">'+e.t+' <b>'+e.d+'</b></button>' }).join('');
-  $('#chips').querySelectorAll('button').forEach(function(b){
+  var box=$('#chips'), bar=$('#rbar');
+  if(!box) return;
+  var list=window.KTSRecentAddr?KTSRecentAddr.list():[];
+  if(!list.length){
+    box.innerHTML='<span class="rnone">최근 조회한 주소가 없습니다</span>';
+    if(bar) bar.hidden=true;
+    return;
+  }
+  if(bar) bar.hidden=false;
+  var cn=$('#rcount'); if(cn) cn.textContent=String(list.length);
+  box.innerHTML=list.map(function(e,i){
+    var lab=esc(e.t||e.q);
+    return '<span class="rc"><button type="button" class="rgo" data-i="'+i+'" title="'+esc(e.q)+'">'+lab+'</button>'+
+      '<button type="button" class="rx" data-i="'+i+'" aria-label="'+lab+' 삭제">×</button></span>';
+  }).join('');
+  box.querySelectorAll('.rgo').forEach(function(b){
+    var i=+b.getAttribute('data-i'), timer=0, long=0;
+    function stop(){ clearTimeout(timer) }
+    b.addEventListener('pointerdown',function(){
+      long=0; stop();
+      timer=setTimeout(function(){
+        long=1;
+        var e=list[i]; if(!e) return;
+        KTSRecentAddr.remove(e.q);
+        try{ if(navigator.vibrate) navigator.vibrate(18) }catch(err){}
+        toast('최근 주소에서 지웠습니다');
+      },600);
+    });
+    b.addEventListener('pointerup',stop);
+    b.addEventListener('pointercancel',stop);
+    b.addEventListener('pointerleave',stop);
+    b.addEventListener('pointermove',stop);
+    b.addEventListener('contextmenu',function(ev){ ev.preventDefault() });
     b.addEventListener('click',function(){
-      var e=EX[+b.getAttribute('data-i')];
-      $('#q').value=e.t; applyPlace({lat:e.lat,lon:e.lon,name:e.t},e.t+' 일대(예시)');
+      if(long){ long=0; return }
+      var e=list[i]; if(!e) return;
+      $('#q').value=e.q;
+      if(e.lat!=null&&e.lon!=null){
+        applyPlace({lat:e.lat,lon:e.lon,name:e.q},e.q);
+        toast('최근 조회한 지점으로 이동했습니다');
+      }else{
+        doSearch();
+      }
     });
   });
+  box.querySelectorAll('.rx').forEach(function(b){
+    b.addEventListener('click',function(ev){
+      ev.preventDefault(); ev.stopPropagation();
+      var e=list[+b.getAttribute('data-i')]; if(!e) return;
+      KTSRecentAddr.remove(e.q); toast('최근 주소에서 지웠습니다');
+    });
+  });
+  var cl=$('#rclear');
+  if(cl&&!cl.__rcWired){ cl.__rcWired=1;
+    cl.addEventListener('click',function(){
+      if(!window.KTSRecentAddr||!KTSRecentAddr.list().length) return;
+      KTSRecentAddr.clear(); toast('최근 주소를 모두 지웠습니다');
+    });
+  }
 }
+if(window.KTSRecentAddr) KTSRecentAddr.on(buildChips);
 
 /* ---------------- 층·슬라이더·키 ---------------- */
 document.querySelectorAll('#togs button,#togsAdv button').forEach(function(b){
