@@ -489,12 +489,12 @@
       fr.onload = function () {
         var im = new Image();
         im.onload = function () {
-          var max = 1500, s = Math.min(1, max / Math.max(im.width, im.height));
+          var max = 1100, s = Math.min(1, max / Math.max(im.width, im.height));
           var c = document.createElement('canvas');
           c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
           c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
           var data = fr.result;
-          try { data = c.toDataURL('image/jpeg', 0.86) } catch (e) { }
+          try { data = c.toDataURL('image/jpeg', 0.82) } catch (e) { }
           /* 2026-12-02 대표님 지시 — 물건표 사진은 자동 크롭 없이 원본 그대로 */
           M.photos.push(data);
           if (--left <= 0) { persist(); render(); toast('사진을 넣었습니다'); }
@@ -877,11 +877,11 @@
         fr.onload = function () {
           var im = new Image();
           im.onload = function () {
-            var max = 1500, s = Math.min(1, max / Math.max(im.width, im.height));
+            var max = 1100, s = Math.min(1, max / Math.max(im.width, im.height));
             var c = document.createElement('canvas');
             c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
             c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-            try { entryPhotos.push(c.toDataURL('image/jpeg', 0.86)) } catch (e) { entryPhotos.push(fr.result) }
+            try { entryPhotos.push(c.toDataURL('image/jpeg', 0.82)) } catch (e) { entryPhotos.push(fr.result) }
             paintEntryThumbs();
           };
           im.src = fr.result;
