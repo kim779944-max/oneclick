@@ -655,7 +655,7 @@
     var top = headH, bottom = footY - (leaseHP ? leaseHP + 18 : 0);
     var cw = W - PAD * 2;
     var nPh = (m.photos || []).length;
-    var hasLoc = !!(m.map || m.cad);
+    var hasLoc = (!!m.map && !o.noSat) || !!m.cad;
     var availAll = bottom - top;
     /* 미디어는 목표 비율만큼, 단 카드(01·02·03)가 다 들어갈 자리를 먼저 뺀다 — 종이 밖으로 넘치지 않게 */
     var mediaMax = nPh >= 2 ? 700 : (nPh === 1 ? 660 : (hasLoc ? 680 : 0));

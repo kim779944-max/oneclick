@@ -864,6 +864,9 @@
           var air = imgs[imgs.length - 1], sat = imgs[imgs.length - 3], cad = imgs[imgs.length - 2];
           if (!sat) sat = air;
           if (!cad && air) cad = air;
+          /* 370 — 그림이 실제로 안 왔으면 자리를 잡지 않는다(백지 띠 방지) */
+          if (!sat) R.map = '';
+          if (!cad) R.cad = '';
           var ph = imgs.slice(0, -3);
           var needVec = !cad && R.lat && R.lon;
           var job = needVec ? B.cadVector(R.lat, R.lon, o === 'port' ? 620 : 1100, o === 'port' ? 560 : 620, 17) : Promise.resolve(null);

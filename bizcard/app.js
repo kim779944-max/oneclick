@@ -1934,7 +1934,11 @@
         if (img.width < w) { w = img.width; h = img.height; }
         var c = document.createElement('canvas'); c.width = w; c.height = h;
         c.getContext('2d').drawImage(img, 0, 0, w, h);
-        try { cb(c.toDataURL('image/jpeg', q || 0.7)) } catch (e) { cb(r.result) }
+        var data = r.result;
+        try { data = c.toDataURL('image/jpeg', q || 0.7); } catch (e) { }
+        /* 370 — 폰 화면 캡처는 위아래 상태바·광고를 잘라 낸다 */
+        if (g.KTS_PHOTO) g.KTS_PHOTO.clean(data).then(function (v) { cb(v || data); });
+        else cb(data);
       };
       img.onerror = function () { cb(r.result) };
       img.src = r.result;
