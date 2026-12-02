@@ -1237,7 +1237,7 @@ function drawSplitCell(g, cv, t, geo, fs0, font){
   const hb = R(geo.head), bb = R(geo.body);
   const lines = String(t == null ? '' : t).split('\n');
   const segs = String(lines[0] || '').split(/\s*[·ㆍ|]\s*/).filter(Boolean);
-  const head = segs.shift() || '';
+  let head = segs.shift() || '';
   const det = ([segs.join(' · ')].concat(lines.slice(1))).map(s => String(s || '').trim()).filter(Boolean).join('\n');
   const pad = Math.max(1.5, fs0 * 0.16);
   /* 소재지 — 한 줄, 칸 폭에 안 들어가면 글자를 줄인다 */
@@ -1295,12 +1295,21 @@ function korAmtWithNum(raw){
 function drawStacked(g, t, x, y, w, h, fs0, font, pad){
   const paras = String(t == null ? '' : t).split('\n');
   const segs = String(paras[0] || '').split(/\s*[·ㆍ|]\s*/).filter(Boolean);
-  const head = segs.shift() || '';
+  let head = segs.shift() || '';
   const det = segs.join(' · ') + (paras.length > 1 ? '\n' + paras.slice(1).join('\n') : '');
   const avail = Math.max(10, w - pad * 2);
   const setFs = s => { g.font = '400 ' + s.toFixed(1) + 'px ' + font; };
   let f1 = Math.max(8, fs0); setFs(f1);
   while (f1 > 8 && g.measureText(head).width > avail){ f1 -= .5; setFs(f1); }
+  /* 162-9 — 끝(지번)은 절대 잘리지 않게, 넘치면 앞의 시·군 이름부터 줄인다 */
+  if (g.measureText(head).width > avail) {
+    let toks = head.split(/\s+/), short = head;
+    while (toks.length > 1 && g.measureText(toks[toks.length - 1]).width > avail) toks.shift();
+    while (toks.length > 1 && g.measureText('… ' + toks.join(' ')).width > avail) toks.shift();
+    short = toks.length > 1 ? '… ' + toks.join(' ') : toks[0];
+    if (g.measureText(short).width <= avail) head = short;
+    else { while (f1 > 6.5 && g.measureText(head).width > avail) { f1 -= .5; setFs(f1); } }
+  }
   let f2 = Math.max(7, f1 * 0.78), dl = [];
   if (det){
     for (let k = 0; k < 80; k++){
@@ -1518,7 +1527,7 @@ async function composite(maxW, pg){
     /* ---- 한 줄 칸: 종이 글씨의 밑선에 앉히고, 넘칠 때만 최소 축소·가로 압축 ---- */
     const avail = w - pad * 2;
     while (fs > MINFS && g.measureText(t).width > avail / 0.86){ fs = Math.max(MINFS, fs - .5); g.font = FWB + ' ' + fs + 'px ' + FONT_P; }
-    const tw = g.measureText(t).width, scx = tw > avail ? Math.max(0.42, avail / tw) : 1;
+    const tw = g.measureText(t).width, scx = tw > avail ? Math.max(0.28, avail / tw) : 1;
     let baseY = ink ? (ink.bot - fs * 0.03) : (y + h * 0.5 + fs * 0.35);
     /* 종이 줄과 칸이 살짝 어긋나도 글자가 칸 밖으로 떠내려가지 않게 */
     baseY = Math.min(Math.max(baseY, y + fs * 0.72), y + h - fs * 0.06);

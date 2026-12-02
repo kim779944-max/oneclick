@@ -281,6 +281,7 @@ body:not(.has-items) .need-items{display:none!important}
     <div class="setrow">
       <a href="/slope/" id="goSlope"><span>경사도 분석</span><small>주소 그대로 넘김</small></a>
       <a href="/gongbu/" id="goGongbu"><span>4대 공부</span><small>토지·건축물대장</small></a>
+      <a href="/listing/poster.html" id="goPoster"><span>물건표</span><small>필지·면적 그대로</small></a>
     </div>
     <p class="note">담은 필지 중 <b>첫 필지 주소</b>가 그대로 넘어갑니다. 경사도는 필지마다 따로 보는 것이 정확합니다.</p>
   </section>
@@ -971,6 +972,18 @@ function updateNav(){
   $('#goGongbu').href='/gongbu/'+q;
   $('#navSlope').href='/slope/'+q;
   $('#navGongbu').href='/gongbu/'+q;
+  /* 370 — 담은 필지의 지번·공부면적을 물건표로 그대로 넘긴다 */
+  var gp = document.getElementById('goPoster');
+  if (gp) {
+    var list = [];
+    for (var i2 = 0; i2 < S.order.length; i2++) {
+      var pnu = S.order[i2], it2 = S.sel[pnu];
+      if (!it2 || it2.state !== 'in') continue;
+      var o2 = S.official[pnu] || {};
+      list.push({ addr: it2.addr || '', m2: +o2.area || 0, jimok: o2.jmok || '' });
+    }
+    gp.href = '/listing/poster.html' + (list.length ? '?parcels=' + encodeURIComponent(JSON.stringify(list)) : '');
+  }
 }
 /* ---------- 지도 조작 ---------- */
 function fitBox(b){

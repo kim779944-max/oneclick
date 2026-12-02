@@ -43,6 +43,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   .brand .k{color:var(--orange)}
   .brand small{display:block;font-size:10.5px;color:var(--ink3);font-weight:600;margin-top:3px;letter-spacing:0}
   .grow{flex:1}
+  .tbtn.gsp{border-color:rgba(255,138,51,.55);color:#ffd9b3;background:rgba(255,138,51,.10)}
   .tbtn{font-size:11px;color:var(--ink2);border:1px solid var(--line2);border-radius:999px;
     padding:7px 11px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
   .tbtn:hover{background:#12203a}
@@ -367,6 +368,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     </div>
     <div class="grow"></div>
     <button class="tbtn go" id="toCrm">손님관리 →</button>
+    <button class="tbtn gsp" id="toGenspark" title="지시서를 복사하고 젠스파크를 엽니다">젠스파크 지시서 복사 + 열기</button>
     <button class="tbtn" id="btnReload"><span class="led o live" id="liveLed"></span><span id="reloadTxt">새로고침</span></button>
   </div>
 </header>
@@ -964,6 +966,26 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
 
   /* ── 데이터 ── */
   function load(){
+    /* 365 — 젠스파크에 일을 시킬 때: 지시서(ops/genspark-out/brief.md)를 복사하고 젠스파크를 연다.
+       결과물은 ops/genspark-out/ 에 내려받아 두면 이 화면·깃허브와 이어진다. */
+    var gsp = document.getElementById('toGenspark');
+    if (gsp) gsp.addEventListener('click', function () {
+      fetch('genspark-out/brief.md?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('no brief');
+        return r.text();
+      }).then(function (txt) {
+        var body = String(txt || '').trim();
+        var done = function () {
+          try { window.open('https://www.genspark.ai/', '_blank', 'noopener'); } catch (e) { }
+          try { if (typeof toast === 'function') toast('지시서를 복사했습니다 — 젠스파크에 붙여넣으세요'); } catch (e) { }
+        };
+        if (navigator.clipboard && body) navigator.clipboard.writeText(body).then(done).catch(done);
+        else done();
+      }).catch(function () {
+        try { if (typeof toast === 'function') toast('지시서 파일(ops/genspark-out/brief.md)을 찾지 못했습니다'); } catch (e) { }
+      });
+    });
+
     var url = 'status.json?t=' + Date.now();
     $('#reloadTxt').textContent = '새로고침';
     fetch(url, {cache:'no-store'}).then(function(r){

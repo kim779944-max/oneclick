@@ -939,6 +939,7 @@
   var entryPhotos = [];
   function me() { try { return (window.KTSProfile && KTSProfile.me()) || LS('kts_bc_me', {}) || {} } catch (e) { return LS('kts_bc_me', {}) || {} } }
   function r2(n) { return Math.round(n * 100) / 100; }
+  function num2(n) { return (+n || 0).toLocaleString('ko-KR', { maximumFractionDigits: 1 }); }
 
   function openEntry() {
     var old = $('#entry');
@@ -1103,6 +1104,9 @@
   function boot() {
     var code = qs('m'), itemId = qs('item'), listId = qs('id');
     var pno = qs('p'), pi = parseInt(qs('i') || '0', 10) || 0;
+    /* 370 — 면적 그리기(/area/)에서 담은 필지를 그대로 받는다 */
+    var parcels = [];
+    try { parcels = JSON.parse(qs('parcels') || '[]') || []; } catch (e) { parcels = []; }
     var fromSource = !!(code || itemId || listId || pno || qs('from'));
     if (qs('g') === '1') guest = true;
     /* 310번 — 주소에 실린 방향(?o=land / ?o=port)을 그대로 따른다 */
@@ -1157,6 +1161,23 @@
     if (!M) {
       var st = LS(STATE, null);
       if (st && st.m) { M = st.m; orient = st.orient === 'port' ? 'port' : 'land'; }
+    }
+    if (!M && parcels.length) {
+      var sumM2 = parcels.reduce(function (a, p) { return a + (+p.m2 || 0); }, 0);
+      var specs = [];
+      parcels.slice(0, 6).forEach(function (p, i2) {
+        specs.push(['필지 ' + (i2 + 1), [p.addr, p.jimok, p.m2 ? num2(p.m2) + '㎡' : ''].filter(Boolean).join(' · ')]);
+      });
+      if (parcels.length > 6) specs.push(['그 밖', '필지 ' + (parcels.length - 6) + '개 더']);
+      M = B.build({
+        title: parcels[0].addr + (parcels.length > 1 ? ' 외 ' + parcels.length + '필지' : ''),
+        addr: parcels[0].addr,
+        areaM2: sumM2 || null,
+        areaP: sumM2 ? Math.round(sumM2 / 3.305785) : null,
+        specs: specs,
+        photos: [],
+        tags: ['필지 ' + parcels.length + '개']
+      }, me());
     }
     if (!M) M = demo();
     /* 휴대폰에서는 세로(9:16)가 먼저 보이게 — 한 번 고르면 그 선택을 기억한다 */

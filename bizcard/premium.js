@@ -967,7 +967,15 @@
       } else {
         var imT = cell.k === 'cad' ? imgs.cad : imgs.map;
         x.fillStyle = '#eef3f9'; x.fillRect(cx, cy, cellW, T.h);
-        if (imT) cover(x, imT, cx, cy, cellW, T.h, 0);
+        if (imT) contain(x, imT, cx, cy, cellW, T.h, 0);
+        else {
+          x.strokeStyle = '#dbe3ee'; x.lineWidth = 1.5;
+          for (var gx3 = 0; gx3 < cellW; gx3 += 34) { x.beginPath(); x.moveTo(cx + gx3, cy); x.lineTo(cx + gx3, cy + T.h); x.stroke(); }
+          for (var gy3 = 0; gy3 < T.h; gy3 += 34) { x.beginPath(); x.moveTo(cx, cy + gy3); x.lineTo(cx + cellW, cy + gy3); x.stroke(); }
+          x.fillStyle = '#9fb0c8'; x.font = f(15, 800); x.textAlign = 'center';
+          x.fillText('지적도 준비 중', cx + cellW / 2, cy + T.h / 2 + 5);
+          x.textAlign = 'left';
+        }
       }
       x.restore();
       if (cell.k !== 'photo') {
@@ -1065,9 +1073,18 @@
         if (m.extras.length) {
           x.fillStyle = '#eef2f8'; rr(x, cd.x + pad, iy + 2, cd.w - pad * 2, 30, 6); x.fill();
           x.fillStyle = C.ink2; x.font = f(17, 800);
-          var ex0 = m.extras.map(function (e) { return e.t + ' ' + (e.lines[0] || ''); }).join('  ·  ');
-          x.fillText(clip(ex0, f(17, 800), cd.w - pad * 2 - 16), cd.x + pad + 8, iy + 22);
+          var exLines = [];
+          m.extras.forEach(function (e) { (e.lines || []).slice(0, 2).forEach(function (ln) { if (ln) exLines.push({ t: e.t, v: ln }); }); });
+          var exMax = Math.max(1, Math.min(exLines.length, Math.floor((cd.y + cd.h - iy - 12) / 26)));
+          x.fillStyle = C.ink2; x.font = f(16, 800);
+          var ex0 = exLines.length ? (exLines[0].t + ' ' + exLines[0].v) : m.extras.map(function (e) { return e.t + ' ' + (e.lines[0] || ''); }).join('  ·  ');
+          x.fillText(clip(ex0, f(16, 800), cd.w - pad * 2 - 16), cd.x + pad + 8, iy + 22);
           iy += 36;
+          for (var ei = 1; ei < exMax; ei++) {
+            x.fillStyle = C.ink2; x.font = f(16, 700);
+            x.fillText(clip('· ' + exLines[ei].t + ' ' + exLines[ei].v, f(16, 700), cd.w - pad * 2 - 16), cd.x + pad + 8, iy + 14);
+            iy += 24;
+          }
         }
         /* 설명 상자를 접은 경우(임대차 표가 있을 때) — 물건 설명은 이 카드 아래에 */
         if (P.story && P.story.h <= 40 && m.story) {
