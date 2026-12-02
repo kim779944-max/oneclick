@@ -260,6 +260,7 @@
     if (addr) out.push(['소 재 지', addr + (it.jibun && addr.indexOf(it.jibun) < 0 ? ' (' + it.jibun + ')' : '')]);
     /* 4대 공부를 아직 못 받았으면 빈칸으로 두지 않고 상태를 적는다(2026-12-02) */
     var gbs = it.gbSt || '';
+    if ((gbs === '' || gbs === 'none') && !addr) gbs = 'noaddr';
     if (gbs && gbs !== 'ok') {
       out.push(['4대 공부', gbs === 'loading' ? '불러오는 중…'
         : gbs === 'noaddr' ? '주소 필요'

@@ -166,6 +166,15 @@
     return false;
   }
 
+  /* 타일·한 줄에 넣는 짧은 상태 */
+  function shortStatus(st) {
+    if (st === 'loading') return '불러오는 중';
+    if (st === 'noaddr') return '주소 필요';
+    if (st === 'notfound') return '주소 확인 필요';
+    if (st === 'err') return '조회 실패 · 재시도';
+    if (st === 'engine') return '조회 모듈 없음';
+    return '';
+  }
   function statusText(st) {
     if (st === 'loading') return '4대 공부 불러오는 중…';
     if (st === 'noaddr') return '주소 필요 — 주소를 넣으면 4대 공부가 붙습니다';
@@ -195,7 +204,7 @@
   }
 
   g.KTS_PARCEL = {
-    ensure: ensure, putItem: putItem, statusText: statusText, summary: summary,
+    ensure: ensure, putItem: putItem, statusText: statusText, shortStatus: shortStatus, summary: summary,
     apply: apply, keyOf: keyOf, normKey: normKey, cache: readCache
   };
 })(window);

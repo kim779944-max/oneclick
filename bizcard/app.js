@@ -1819,7 +1819,7 @@
   }
   /* 실패·미조회는 빈칸이 아니라 상태값으로 — 「확인 중」으로 영원히 두지 않는다 */
   function gbHint(it) {
-    if (g.KTS_PARCEL) return KTS_PARCEL.statusText(it.gbSt);
+    if (g.KTS_PARCEL) return KTS_PARCEL.shortStatus(it.gbSt);
     return it.gbSt === 'loading' ? '불러오는 중' : '';
   }
 

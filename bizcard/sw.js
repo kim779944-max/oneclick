@@ -1,8 +1,8 @@
 /* KTS 전자명함 · 매물장 — 오프라인에서도 명함이 열리게 (네트워크 우선, 없으면 캐시) */
-var CACHE = 'kts-bizcard-20261202a';
+var CACHE = 'kts-bizcard-20261202d';
 var SHELL = ['./', './index.html', './app.css', './app.js', './parse.js', './gongbu.js',
   './premium.js', './terrain.js', './realtx.js', './seal.js', './vendor/qrcode.js',
-  './assistant.js', './guest.js', './shorturl.js', '../shared/profile-sync.js',
+  './assistant.js', './guest.js', './shorturl.js', '../shared/profile-sync.js', '../shared/parcel-info.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png',
   './img/sample_person.jpg', './img/sample_land.jpg', './img/sample_house.jpg', './img/og_card.jpg', './img/bldg.jpg', '../shared/back.js'];
 
