@@ -304,7 +304,8 @@ function render(){
 
   /* --- 아이템 --- */
   const layer=el('g',{},g);
-  state.items.forEach(item=>{
+  const order=[...state.items].sort((a,b)=> (a.id===state.sel?1:0)-(b.id===state.sel?1:0));
+  order.forEach(item=>{
     const gi=el('g',{class:'item','data-id':item.id},layer);
     const cx=item.x+item.w/2, cy=item.y+item.h/2;
     const fill = item.kind==='wall' ? '#22201d'
@@ -378,8 +379,11 @@ svg.addEventListener('pointerdown',ev=>{
   const p=pt(ev);
   if(t && t.dataset.role==='handle'){
     const item=state.items.find(i=>i.id===state.sel); if(!item) return;
-    drag={mode:'resize',idx:+t.dataset.i,item,start:toLocalPt(item,p.x,p.y),
-          orig:{x:item.x,y:item.y,w:item.w,h:item.h},cornerWorld:corner(item,item.x,item.y)};
+    const o={x:item.x,y:item.y,w:item.w,h:item.h,rot:item.rot};
+    const i=+t.dataset.i;
+    const fx = (i===0||i===1) ? o.x+o.w : o.x;   // 고정 모서리(반대편)
+    const fy = (i===0||i===2) ? o.y+o.h : o.y;
+    drag={mode:'resize',idx:i,item,orig:o,cornerWorld:corner(o,fx,fy)};
     return;
   }
   const g=t?t.closest('g.item'):null;
@@ -401,14 +405,20 @@ svg.addEventListener('pointermove',ev=>{
     it.x=snap(p.x-drag.dx); it.y=snap(p.y-drag.dy);
     render();
   } else if(drag.mode==='resize'){
-    const it=drag.item;
-    const l=toLocalPt(it,p.x,p.y);
-    const w=Math.max(300,snap(l.x-it.x)), h=Math.max(300,snap(l.y-it.y));
-    it.w=w; it.h=h;
-    // 고정 모서리(로컬 좌상단)가 화면에서 움직이지 않게 보정
-    const after=corner(it,it.x,it.y);
-    it.x+=drag.cornerWorld.x-after.x; it.y+=drag.cornerWorld.y-after.y;
+    const it=drag.item, o=drag.orig, i=drag.idx, base={x:o.x,y:o.y,w:o.w,h:o.h,rot:o.rot};
+    const l=toLocalPt(base,p.x,p.y);
+    const right=o.x+o.w, bottom=o.y+o.h;
+    let nx=o.x, ny=o.y, nw=o.w, nh=o.h;
+    if(i===0||i===2){ nx=snap(Math.min(l.x, right-300)); nw=snap(right-nx); }
+    else { nw=snap(Math.max(300, l.x-o.x)); }
+    if(i===0||i===1){ ny=snap(Math.min(l.y, bottom-300)); nh=snap(bottom-ny); }
+    else { nh=snap(Math.max(300, l.y-o.y)); }
+    it.x=nx; it.y=ny; it.w=nw; it.h=nh;
+    const fc = (i===0)?[it.x+it.w,it.y+it.h]:(i===1)?[it.x,it.y+it.h]:(i===2)?[it.x+it.w,it.y]:[it.x,it.y];
+    const aft=corner(it,fc[0],fc[1]);
+    it.x+=drag.cornerWorld.x-aft.x; it.y+=drag.cornerWorld.y-aft.y;
     render();
+    const d=document.getElementById('insDim'); if(d) d.textContent=`${it.w.toLocaleString()} × ${it.h.toLocaleString()}`;
   } else if(drag.mode==='pan'){
     const mm=mmPerPx();
     const nx=drag.vb.x-(ev.clientX-drag.sx)*mm, ny=drag.vb.y-(ev.clientY-drag.sy)*mm;
