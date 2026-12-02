@@ -258,6 +258,15 @@
     var out = [];
     var addr = it.addr || gb.addr || '';
     if (addr) out.push(['소 재 지', addr + (it.jibun && addr.indexOf(it.jibun) < 0 ? ' (' + it.jibun + ')' : '')]);
+    /* 4대 공부를 아직 못 받았으면 빈칸으로 두지 않고 상태를 적는다(2026-12-02) */
+    var gbs = it.gbSt || '';
+    if (gbs && gbs !== 'ok') {
+      out.push(['4대 공부', gbs === 'loading' ? '불러오는 중…'
+        : gbs === 'noaddr' ? '주소 필요'
+          : (gbs === 'notfound' || gbs === 'NOT_FOUND') ? '주소 확인 필요 · 주소를 고쳐 주세요'
+            : gbs === 'err' ? '조회 실패 · 다시 시도'
+              : '확인 전']);
+    }
     var areaM2 = it.areaM2 || (ch.lndpclAr ? +ch.lndpclAr : null) || (toji.lndpclAr ? +toji.lndpclAr : null);
     if (areaM2) out.push(['대지면적', num(areaM2, 1) + '㎡ / ' + num(Math.round(areaM2 / 3.305785)) + '평']);
     var jimok = ch.lndcgrCodeNm || toji.lndcgrCodeNm;

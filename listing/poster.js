@@ -106,11 +106,14 @@
     if (m.lat && m.lon && !m.airOwn) m.jijukAir = jijukAirUrl(m.lat, m.lon);
     return m;
   }
-  function fromStore(id) {
+  function storeItem(id) {
     var items = LS('kts_bc_items', []) || [];
+    for (var i = 0; i < items.length; i++) if (items[i].id === id) return items[i];
+    return null;
+  }
+  function fromStore(id) {
+    var it = (id && typeof id === 'object') ? id : storeItem(id);
     var me = (window.KTSProfile && KTSProfile.me()) || LS('kts_bc_me', {}) || {};
-    var it = null;
-    for (var i = 0; i < items.length; i++) if (items[i].id === id) it = items[i];
     if (!it) return null;
     var m = B.build(it, me);
     m.map = it.map || mapUrl(it.lat, it.lon);
@@ -1032,14 +1035,17 @@
       tags: p.tags || [], phone: p.phone || '', raw: p.raw || raw, note: '',
       photos: entryPhotos.slice(0, 5), lat: null, lon: null, pnu: '', gb: null, gbSt: 'none'
     };
-    var job = (window.KTS_GB && it.addr)
-      ? KTS_GB.lookup(it.addr, null, { hosil: it.hosil }).catch(function () { return null })
-      : Promise.resolve(null);
+    it.gbSt = 'loading';
+    var job = (window.KTS_PARCEL && it.addr)
+      ? KTS_PARCEL.ensure(it)
+      : ((window.KTS_GB && it.addr) ? KTS_GB.lookup(it.addr, null, { hosil: it.hosil }).catch(function () { return null }) : Promise.resolve(null));
     job.then(function (gb) {
-      if (gb && gb.st === 'OK') {
-        it.gb = gb; it.gbSt = 'ok';
-        it.lat = gb.lat; it.lon = gb.lon; it.pnu = gb.pnu || '';
-        it.map = gb.map; it.cad = gb.cad || (window.KTS_GB && KTS_GB.cadUrl ? KTS_GB.cadUrl(gb.lat, gb.lon) : ''); it.jijukAir = gb.jijukAir;
+      if (it.gb && it.gb.st === 'OK') {
+        gb = it.gb;
+        it.gbSt = 'ok';
+        it.map = it.map || gb.map;
+        it.cad = it.cad || (window.KTS_GB && KTS_GB.cadUrl ? KTS_GB.cadUrl(it.lat, it.lon) : '');
+        it.jijukAir = it.jijukAir || gb.jijukAir;     
         if (gb.exposM2) { it.exposM2 = gb.exposM2; it.gongyuM2 = gb.gongyuM2; it.hosil = gb.hosil || it.hosil; }
         if (!it.addr && gb.addr) it.addr = gb.addr;
         if (!it.exposM2 && gb.toji && gb.toji.lndpclAr) it.landShareM2 = it.landShareM2 || null;
@@ -1049,7 +1055,9 @@
         }
         if (!it.kind) it.kind = (gb.char && gb.char.lndcgrCodeNm) || (gb.bld && gb.bld.items && gb.bld.items[0] && gb.bld.items[0].mainPurpsCdNm) || '';
       } else {
-        it.gbSt = (gb && gb.st) || 'none';
+        it.gbSt = !it.addr ? 'noaddr'
+          : (((it.gb && it.gb.st === 'NOT_FOUND') || (gb && gb.st === 'NOT_FOUND')) ? 'notfound'
+            : ((gb && gb.st === 'NOADDR') ? 'noaddr' : 'err'));
         if (it.lat == null && it.addr) {
           var g = geocodeAddr(it.addr).then(function (pt) {
             if (!pt) return;
@@ -1104,6 +1112,29 @@
     var h = $('#hint');
     if (h && !guest) h.textContent = '글자를 누르면 그 자리에서 고칠 수 있습니다';
   }
+  /* 물건표에 4대 공부를 붙인다 — 공통 모듈 하나만 부른다(같은 지번 재조회 없음) */
+  function ensurePoster(it) {
+    if (!it || !it.addr || !window.KTS_PARCEL) return;
+    if (it.gb && it.gb.st === 'OK') return;
+    if (it.gbSt === 'err' || it.gbSt === 'notfound' || it.gbSt === 'noaddr' || it.gbSt === 'engine') return;
+    KTS_PARCEL.ensure(it).then(function (r) {
+      KTS_PARCEL.putItem(it);
+      if (!M || M.itemId !== it.id) return;
+      /* 고치는 중이면 덮지 않는다 */
+      var ov = $('#edov'); if (ov && !ov.hidden) return;
+      var keep = { photos: M.photos, map: M.map, cad: M.cad, jijukAir: M.jijukAir, polygon: M.polygon, sections: M.sections };
+      var m2 = B.build(it, me());
+      m2.photos = keep.photos; m2.map = keep.map || m2.map; m2.cad = keep.cad || m2.cad;
+      m2.jijukAir = keep.jijukAir || m2.jijukAir; m2.polygon = keep.polygon || null;
+      if (keep.sections) m2.sections = keep.sections;
+      m2.lat = it.lat; m2.lon = it.lon; m2.itemId = it.id;
+      M = fixModelSrc(m2);
+      rebuildExtras();
+      render();
+      if (r && r.st === 'OK') toast('4대 공부를 물건표에 붙였습니다', 2200);
+    });
+  }
+
   function boot() {
     var code = qs('m'), itemId = qs('item'), listId = qs('id');
     var pno = qs('p'), pi = parseInt(qs('i') || '0', 10) || 0;
@@ -1148,7 +1179,11 @@
         if (M) { M.lat = hand.lat; M.lon = hand.lng; }
       }
     }
-    if (!M && itemId) M = fromStore(itemId);
+    var srcItem = null;
+    if (!M && itemId) {
+      srcItem = storeItem(itemId);
+      if (srcItem) M = fromStore(srcItem);
+    }
     if (!M && listId) {
       fetch('data/listings.json', { cache: 'no-store' }).then(function (r) { return r.json() }).then(function (j) {
         var L = (j.listings || []).filter(function (x) { return x.id === listId })[0];
@@ -1239,6 +1274,9 @@
       rz = setTimeout(function () { if (!guest || true) render(); }, 160);
     });
     render();
+    /* 매물장·명함·상세에서 넘어온 물건 — 4대 공부가 비어 있으면 여기서 한 번 받아 다시 그린다
+       (등록·매물장·명함이 미리 받아 두었으면 캐시에서 즉시) */
+    if (srcItem) ensurePoster(srcItem);
     /* 349번 — 물건을 싣고 오지 않은 첫 진입이면 바로 문자·주소 입력창을 띄운다 */
     if (!fromSource && !guest && !LS(STATE, null)) openEntry();
     if (guest) setTimeout(function () { $('#hint').textContent = '보내 드린 물건표 · 크게 보려면 두 손가락으로 벌리세요'; }, 100);

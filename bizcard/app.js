@@ -165,26 +165,25 @@
     }).catch(function () { delete geoQ[it.id]; it.geoSt = 'err'; render(); });
   }
 
-  /* 4대 공부까지 (상세를 열었을 때만) */
+  /* 4대 공부까지 — 캐시·상태·한 번만 조회는 공통 모듈(shared/parcel-info.js)이 맡는다 */
+  var fullTried = {};
   function ensureFull(it) {
-    if (!it) return;
-    if (!it.addr) { it.gbSt = 'noaddr'; return; }
-    if (it.gb || fullQ[it.id] || !g.KTS_GB) return;
-    fullQ[it.id] = 1;
+    if (!it) return Promise.resolve(null);
+    if (it.gb && it.gb.st === 'OK') { it.gbSt = 'ok'; return Promise.resolve(it.gb); }
+    if (!it.addr) { it.gbSt = 'noaddr'; return Promise.resolve({ st: 'NOADDR' }); }
+    if (fullQ[it.id]) return fullQ[it.id];
+    if (fullTried[it.id]) return Promise.resolve(it.gb || null);
+    fullTried[it.id] = 1;
     it.gbSt = 'loading';
     render();
-    g.KTS_GB.lookup(it.addr, (it.lat && it.lon) ? { lat: it.lat, lon: it.lon } : null).then(function (r) {
+    var job = g.KTS_PARCEL ? KTS_PARCEL.ensure(it) : Promise.resolve({ st: 'ENGINE' });
+    fullQ[it.id] = job;
+    return job.then(function (r) {
       delete fullQ[it.id];
-      it.gb = r; it.gbSt = (r.st === 'OK') ? 'ok' : r.st;
-      if (r.lat) { it.lat = r.lat; it.lon = r.lon; }
-      if (r.pnu) it.pnu = r.pnu;
-      if (r.jibun && !it.jibun) it.jibun = String(r.jibun).replace(/[^0-9-]/g, '');
-      if (!it.areaM2) {
-        var a = +(r.char && r.char.lndpclAr || r.toji && r.toji.lndpclAr);
-        if (a > 0) { it.areaM2 = a; it.areaP = Math.round(a / 3.305785); }
-      }
+      if (r && r.st !== 'OK') it.gbSt = (r.st === 'NOT_FOUND') ? 'notfound' : (r.st === 'NOADDR' ? 'noaddr' : 'err');
       save(); render();
-    }).catch(function () {
+      return r;
+    }, function () {
       delete fullQ[it.id]; it.gbSt = 'err'; save(); render();
     });
   }
@@ -348,7 +347,14 @@
 
     LS.set(K.seen, Date.now());
     updateBadge();
-    list.forEach(ensureGeo);
+    list.forEach(function (it) {
+      ensureGeo(it);
+      /* 명함의 물건표·★ 매물이 바로 4대 공부를 달고 열리게 미리 받아 둔다 */
+      if (!it.gb && it.addr && !it.demo && g.KTS_PARCEL && !cardPre[it.id]) {
+        cardPre[it.id] = 1;
+        KTS_PARCEL.ensure(it).then(function () { save(); });
+      }
+    });
   }
 
   /* ---------------- 손님 화면 (265·281·298번) — 그림은 guest.js 한 곳에서 ---------------- */
@@ -1141,6 +1147,16 @@
     h += '<p class="tiny">★ 별표를 누르면 명함 맨 위「새 물건표」로 올라갑니다.</p>';
     $('#v-list').innerHTML = h;
     items.slice(0, 12).forEach(ensureGeo);
+    /* 매물장을 열면 보이는 매물부터 4대 공부를 미리 받아 둔다 — 상세·물건표가 기다리지 않게
+       · 한 번에 최대 4건, 한 기기에서 한 번만(지도·대장 호출 아끼기) */
+    var pre = 0;
+    items.forEach(function (it) {
+      if (pre >= 4) return;
+      if (it.demo || it.gb || !it.addr || listPre[it.id]) return;
+      if (it.gbSt === 'err' || it.gbSt === 'notfound' || it.gbSt === 'noaddr' || it.gbSt === 'engine') return;
+      listPre[it.id] = 1; pre++;
+      if (g.KTS_PARCEL) KTS_PARCEL.ensure(it).then(function () { save(); });
+    });
 
     $('#btnPaste').addEventListener('click', function () { go('#/new'); });
     $$('#filter .chip').forEach(function (b) {
@@ -1173,6 +1189,8 @@
       viewList();
     });
   }
+
+  var listPre = {}, cardPre = {};
 
   function fMatch(it) {
     if (filter === '전체') return true;
@@ -1343,22 +1361,55 @@
     return n;
   }
 
+  /* 등록 화면의 4대 공부 — 물건표·상세와 같은 문구를 쓴다(한 줄 한 항목) */
+  function gbPrevHtml(it) {
+    var H = '<b>4대 공부</b>';
+    var gb = it && it.gb;
+    if (!gb || gb.st !== 'OK') {
+      var st = it ? it.gbSt : 'noaddr';
+      return H + '<p>' + esc((g.KTS_PARCEL && KTS_PARCEL.statusText(st)) || '4대 공부 불러오는 중…') + '</p>';
+    }
+    var s = g.KTS_PARCEL ? KTS_PARCEL.summary(gb, it) : {};
+    var rows = [];
+    rows.push(['토지대장', (s.jimok || s.area) ? [s.jimok, s.area ? num(s.area, 1) + '㎡' : ''].filter(Boolean).join(' ') : '정보 없음']);
+    rows.push(['건축물대장', s.bld ? s.bld + (s.bldArea ? ' · 연면적 ' + num(s.bldArea, 1) + '㎡' : '') : (s.bldSt === 'EMPTY' ? '건축물 없음' : '정보 없음')]);
+    rows.push(['토지이용계획', s.zone || '정보 없음']);
+    rows.push(['공시지가', s.jiga ? num(s.jiga) + '원/㎡' + (s.area ? ' · ' + money(Math.round(s.jiga * s.area)) : '') : '정보 없음']);
+    return H + rows.map(function (r) { return '<div><span>' + r[0] + '</span><em>' + esc(r[1]) + '</em></div>'; }).join('');
+  }
+  function syncGbPrev(pv) {
+    var box = $('#gbPrev'); if (!box) return;
+    box.innerHTML = gbPrevHtml(pv);
+  }
+
   function viewNewPreview() {
     var p = pending;
     var h = '';
     h += '<div class="page-h"><b>물건표 완성</b><span>' + ((p.missing && p.missing.length) ? p.missing.join('·') + ' 확인' : (p.aiFilled ? 'AI 보강 ' + p.aiFilled + '곳' : '모두 채움')) + '</span></div>';
     h += '<div class="obj-table"><div class="ot-h">물 건 표</div><table>' + tableRows(p) + '</table></div>';
+    h += '<div class="gb-prev" id="gbPrev">' + gbPrevHtml(p._gbIt) + '</div>';
     if (p.missing && p.missing.length) {
       h += '<p class="warnline">문자에 ' + p.missing.join('·') + '이(가) 없습니다. 담은 뒤 매물 상세에서 고칠 수 있습니다.</p>';
     }
     h += '<button class="big" id="btnSave">매물장에 담기</button>';
     h += '<button class="btn ghost wide2" id="btnAgain">다시 넣기</button>';
     $('#v-new').innerHTML = h;
+    /* 등록하는 순간 4대 공부를 한 번 받아 둔다 — 담으면 상세·매물장·물건표가 바로 쓴다 */
+    var pv = p._gbIt;
+    if (!pv && p.addr) pv = p._gbIt = { addr: p.addr, gb: null, gbSt: 'loading' };
+    if (pv && g.KTS_PARCEL) {
+      pv.addr = pv.addr || p.addr;
+      syncGbPrev(pv);
+      KTS_PARCEL.ensure(pv, { onUpdate: function () { syncGbPrev(pv); } }).then(function () { syncGbPrev(pv); });
+    }
     $('#btnSave').addEventListener('click', function () {
       var it = baseItem(p);
+      if (p._gbIt && p._gbIt.gb) g.KTS_PARCEL && KTS_PARCEL.apply(it, p._gbIt.gb);
       /* 별표는 당사자가 직접 누를 때만 — 새 매물이 명함에 저절로 올라가지 않는다 */
       it.starred = false;
       S.items.push(it); save();
+      /* 저장 시점에 한 번 더 — 등록 화면에서 이미 받았으면 캐시에서 즉시(같은 지번 재조회 없음) */
+      if (g.KTS_PARCEL && it.addr) KTS_PARCEL.ensure(it).then(function () { KTS_PARCEL.putItem(it); });
       pending = null;
       toast('매물장에 담았습니다 — 명함에 올리려면 매물장에서 ★를 누르세요', 3200);
       setTimeout(function () { go('#/item/' + it.id); }, 220);
@@ -1506,7 +1557,7 @@
     h += '<details class="acc" open><summary><b>4대 공부</b><span>' + gbLabel(it) + '</span></summary>';
     h += '<div class="gongbu">' + gongbuTiles(it, gb, jiga, zone) + '</div>';
     h += '<a class="wide ghost" href="../gongbu/?q=' + encodeURIComponent(it.addr || '') + '" target="_blank" rel="noopener">4대 공부 원문 · PDF/이미지 저장 ' + IC.doc + '</a>';
-    if (it.gbSt === 'err' || it.gbSt === 'NOT_FOUND') h += '<button class="btn ghost wide2" id="btnRetry">4대 공부 다시 불러오기</button>';
+    if (it.gbSt === 'err' || it.gbSt === 'notfound' || it.gbSt === 'NOT_FOUND' || it.gbSt === 'engine') h += '<button class="btn ghost wide2" id="btnRetry">4대 공부 다시 불러오기</button>';
     h += '<p class="credit">지도·지적·건축물대장 참고용</p>';
     h += '</details>';
 
@@ -1565,7 +1616,7 @@
       else toast(it.addr);
     });
     var rt = $('#btnRetry');
-    if (rt) rt.addEventListener('click', function () { it.gb = null; it.gbSt = 'none'; delete fullQ[it.id]; ensureFull(it); });
+    if (rt) rt.addEventListener('click', function () { it.gb = null; it.gbSt = 'none'; delete fullQ[it.id]; delete fullTried[it.id]; ensureFull(it); });
     $$('[data-ph]').forEach(function (b) {
       b.addEventListener('click', function () { it.cover = +b.getAttribute('data-ph'); save(); viewDetail(it.id); });
     });
@@ -1760,20 +1811,28 @@
   function gbLabel(it) {
     if (it.gbSt === 'loading') return '<i class="dot wait"></i> 불러오는 중';
     if (it.gbSt === 'ok') return '<i class="dot ok"></i> 자동 첨부됨';
-    if (it.gbSt === 'NOT_FOUND') return '<i class="dot warn"></i> 주소 확인 필요';
+    if (it.gbSt === 'notfound' || it.gbSt === 'NOT_FOUND') return '<i class="dot warn"></i> 주소 확인 필요';
+    if (it.gbSt === 'noaddr') return '<i class="dot warn"></i> 주소 필요';
     if (it.gbSt === 'err') return '<i class="dot warn"></i> 다시 시도';
+    if (it.gbSt === 'engine') return '<i class="dot warn"></i> 조회 모듈 없음';
     return '<i class="dot"></i> 대기';
+  }
+  /* 실패·미조회는 빈칸이 아니라 상태값으로 — 「확인 중」으로 영원히 두지 않는다 */
+  function gbHint(it) {
+    if (g.KTS_PARCEL) return KTS_PARCEL.statusText(it.gbSt);
+    return it.gbSt === 'loading' ? '불러오는 중' : '';
   }
 
   function gongbuTiles(it, gb, jiga, zone) {
     var T = [];
+    var hint = gbHint(it) || (it.gbSt === 'ok' ? '정보 없음' : '확인 중');
     /* 토지대장 */
     var ch = gb.char || {}, toji = gb.toji || {};
-    var jimok = ch.lndcgrCodeNm || toji.lndcgrCodeNm || it.kind || '';
+    var jimok = ch.lndcgrCodeNm || toji.lndcgrCodeNm || '';
     var area = it.areaM2 || (ch.lndpclAr ? +ch.lndpclAr : null);
     T.push({
-      n: '토지', ok: !!(ch.lndcgrCodeNm || toji.lndcgrCodeNm),
-      l1: jimok ? jimok + (area ? ' ' + num(area, 1) + '㎡' : '') : '지목 확인 중',
+      n: '토지', ok: !!(jimok || area),
+      l1: jimok ? jimok + (area ? ' ' + num(area, 1) + '㎡' : '') : (area ? num(area, 1) + '㎡' : hint),
       l2: ch.ladUseSittnNm ? '이용상황 ' + ch.ladUseSittnNm : (toji.jimok || '')
     });
     /* 건축물대장 */
@@ -1793,30 +1852,28 @@
     } else if (b.st === 'NET' || b.st === 'BADJSON' || b.st === 'KEYERR' || b.st === 'ERR') {
       bTxt = '지금 확인 불가'; bSub = '건축HUB 응답 없음';
     } else {
-      bTxt = '확인 중';
+      bTxt = hint; bSub = '';
     }
     T.push({ n: '건축물', ok: bOK, l1: bTxt, l2: bSub });
     /* 지적 */
     T.push({
       n: '지적', ok: !!it.pnu,
-      l1: it.jibun ? '지번 ' + it.jibun : (it.pnu ? '필지 확인됨' : '필지 확인 중'),
+      l1: it.jibun ? '지번 ' + it.jibun : (it.pnu ? '필지 확인됨' : hint),
       l2: it.pnu ? 'PNU ' + it.pnu : ''
     });
     /* 이용계획 */
     var uses = useNames(gb);
     T.push({
-      n: '이용계획', ok: uses.length > 0,
-      l1: zone || '용도지역 확인 중',
+      n: '이용계획', ok: uses.length > 0 || !!zone,
+      l1: zone || hint,
       l2: uses.filter(function (u) { return u !== zone }).slice(0, 2).join(' · ')
     });
-    /* 공시지가 */
-    if (jiga) {
-      T.push({
-        n: '공시지가', ok: true,
-        l1: num(jiga) + '원/㎡',
-        l2: (gb.price && gb.price.stdrYear ? gb.price.stdrYear + '년 기준' : '') + (area ? ' · ' + money(Math.round(jiga * area)) : '')
-      });
-    }
+    /* 공시지가 — 값이 없어도 칸을 비우지 않고 상태를 적는다 */
+    T.push({
+      n: '공시지가', ok: !!jiga,
+      l1: jiga ? num(jiga) + '원/㎡' : hint,
+      l2: jiga ? ((gb.price && gb.price.stdrYear ? gb.price.stdrYear + '년 기준' : '') + (area ? ' · ' + money(Math.round(jiga * area)) : '')) : ''
+    });
     return T.map(function (t) {
       return '<div class="gtile' + (t.ok ? ' ok' : '') + '"><span>' + t.n + (t.ok ? ' <i>✓</i>' : '') + '</span><b>' + esc(t.l1 || '—') + '</b><em>' + esc(t.l2 || '') + '</em></div>';
     }).join('');
@@ -1941,7 +1998,7 @@
     it.title = v('e-title').trim() || it.title;
     if (addr !== it.addr) {
       it.addr = addr; it.gb = null; it.lat = null; it.lon = null; it.pnu = ''; it.jibun = ''; it.gbSt = 'none';
-      delete fullQ[it.id]; delete geoQ[it.id]; delete terrCache[it.id];
+      delete fullQ[it.id]; delete fullTried[it.id]; delete geoQ[it.id]; delete terrCache[it.id];
     }
     it.areaM2 = (isFinite(m2) && m2 > 0) ? m2 : null;
     it.areaP = it.areaM2 ? Math.round(it.areaM2 / 3.305785) : null;
