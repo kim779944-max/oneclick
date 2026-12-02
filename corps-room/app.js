@@ -993,7 +993,8 @@
   function bind() {
     $('#backBtn').onclick = function () {
       var ref = ''; try { ref = document.referrer || ''; } catch (e) { }
-      if (history.length > 1 && (!ref || ref.indexOf(location.origin) === 0)) history.back();
+      /* 같은 사이트에서 왔으면 그 화면으로, 아니면(카톡·메일 링크) 원클릭 쇼룸으로 */
+      if (ref && ref.indexOf(location.origin) === 0 && ref.indexOf(location.pathname) !== 0) location.href = ref;
       else location.href = '../';
     };
     $('#keyChip').onclick = function () {
