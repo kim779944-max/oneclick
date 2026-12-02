@@ -12,8 +12,11 @@
 
   /* ── 상태 ─────────────────────────────────────────────────── */
   function emptyCell() {
-    return { name: '', price: '', barcode: '', event: 'none', custom: '', color: '#E8322B', img: null, useOrig: false, period: '', usePeriod: false, band: '' };
+    return { name: '', price: '', barcode: '', event: 'none', custom: '', color: '#E8322B', shape: 'band', img: null, useOrig: false, period: '', usePeriod: false, band: '' };
   }
+  /* 355번 — 행사 띠·배지 도형 이름 */
+  const SHAPE_NAME = { band: '가로띠', round: '둥근 띠', diag: '사선 띠', ribbon: '리본', circle: '원형 배지', star: '별 배지', bolt: '번개 배지', bubble: '말풍선' };
+  const BADGE_SHAPES = { circle: 1, star: 1, bolt: 1, bubble: 1 };
   let state = {
     cells: Array.from({ length: CELLN }, emptyCell),
     images: {},          // id -> {o:원본 dataURL, c:누끼 dataURL}
@@ -782,9 +785,12 @@
     const entry = (c.img && state.images[c.img]) ? state.images[c.img] : null;
     const band = (c.band && state.images[c.band]) ? state.images[c.band] : null;
     const evLabel = (c.event && c.event !== 'none') ? (c.event === 'custom' ? (c.custom || '') : c.event) : '';
+    const shape = SHAPE_NAME[c.shape] ? c.shape : 'band';
+    const badge = !!BADGE_SHAPES[shape];
     const hasStrip = !!band || !!evLabel;
+    const stripRow = hasStrip && !badge;          /* 배지 모양은 띠 줄을 비우고 사진 위에 얹힌다 */
     el.className = 'cell' + (isFilled(c) ? '' : ' empty') + (state.settings.priceBlack ? ' price-black' : '')
-      + (hasStrip ? '' : ' nostrip') + (entry ? '' : ' nopic');
+      + (stripRow ? '' : ' nostrip') + (entry ? '' : ' nopic');
     el.dataset.i = i;
     if (i === firstSel()) el.classList.add('sel');
     if (!isFilled(c)) return el;
@@ -792,7 +798,7 @@
     /* 위 — 행사 띠: 절취선 상단까지 여백 없이 꽉 찬다. 배너 그림이 있으면 그림이 띠가 된다 */
     if (hasStrip) {
       const strip = document.createElement('div');
-      strip.className = 'strip';
+      strip.className = 'strip s-' + shape + (badge ? ' badge' : '');
       if (band) {
         strip.classList.add('img');
         strip.style.backgroundImage = 'url("' + band.o + '")';
@@ -819,6 +825,16 @@
         im.src = src;
         im.alt = '';
         pic.appendChild(im);
+        /* 355번 — 세로로 긴 누끼는 113%로 키워 위 기준으로 맞추고 아래를 살짝 잘라 낸다 */
+        const fitZoom = function () {
+          try {
+            if (!im.naturalWidth || !pic.clientWidth) return;
+            const ir = im.naturalWidth / im.naturalHeight;
+            const br = pic.clientWidth / pic.clientHeight;
+            im.classList.toggle('z', ir < br * 0.98);
+          } catch (e) { }
+        };
+        if (im.complete) requestAnimationFrame(fitZoom); else im.addEventListener('load', fitZoom, { once: true });
         left.appendChild(pic);
         el.appendChild(left);
       }
@@ -882,11 +898,14 @@
       if (strip && !strip.classList.contains('img')) {
         const tx = strip.querySelector('.tx');
         if (tx) {
-          let s = 5.6;
+          /* 355번 — 배지 모양은 작은 도형 안에 들어가므로 시작 크기를 도형에 맞춘다 */
+          const badge = strip.classList.contains('badge');
+          const tight = strip.classList.contains('s-star') || strip.classList.contains('s-bolt');
+          let s = badge ? (tight ? 1.7 : 2.3) : 5.6;
           strip.style.fontSize = s.toFixed(2) + 'mm';
-          const room = (strip.clientWidth || 0) * 0.95;
+          const room = (strip.clientWidth || 0) * (badge ? 0.9 : 0.95);
           let guard = 0;
-          while (room && tx.offsetWidth > room && s > 2.5 && guard++ < 60) {
+          while (room && !badge && tx.offsetWidth > room && s > 2.5 && guard++ < 60) {
             s -= 0.12;
             strip.style.fontSize = s.toFixed(2) + 'mm';
           }
@@ -968,6 +987,8 @@
     $('#fPeriodOn').checked = !!c.usePeriod;
     $('#periodWrap').classList.toggle('hidden', !c.usePeriod);
     $('#fColor').value = c.color || '#E8322B';
+    const shNow = $('#shapeNow');
+    if (shNow) shNow.textContent = SHAPE_NAME[c.shape] || '가로띠';
 
     $$('#segEvent button').forEach(function (b) {
       b.setAttribute('aria-pressed', String((c.event || 'none') === b.dataset.v));
@@ -1390,6 +1411,41 @@
   function openModal(id) { $('#' + id).classList.remove('hidden'); }
   function closeModal(id) { $('#' + id).classList.add('hidden'); }
 
+  /* ── 355번: 행사 모양(도형) 고르기 — 누르면 도형 목록이 뜨고 골라서 적용 ── */
+  let shapeTarget = 'sel';
+  function shapeOf(mode) {
+    if (mode === 'cell' && editIdx >= 0) return state.cells[editIdx].shape || 'band';
+    const c = state.cells[state.sel[0]] || emptyCell();
+    return c.shape || 'band';
+  }
+  function paintShapePicker() {
+    const cur = shapeOf(shapeTarget);
+    $$('#shapeGrid .shape-opt').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.s === cur));
+    });
+  }
+  function openShapePicker(target) {
+    shapeTarget = target || 'sel';
+    paintShapePicker();
+    openModal('modalShape');
+  }
+  function bindShapePicker() {
+    if ($('#btnShapePick')) $('#btnShapePick').addEventListener('click', function () { openShapePicker('sel'); });
+    if ($('#ceShapePick')) $('#ceShapePick').addEventListener('click', function () { openShapePicker('cell'); });
+    if ($('#shapeGrid')) $('#shapeGrid').addEventListener('click', function (e) {
+      const b = e.target.closest('.shape-opt');
+      if (!b) return;
+      const s = b.dataset.s;
+      if (shapeTarget === 'cell' && editIdx >= 0) editCell(function (c) { c.shape = s; });
+      else updateSelected(function (c) { c.shape = s; });
+      paintShapePicker();
+      const lbl1 = $('#shapeNow'); if (lbl1) lbl1.textContent = SHAPE_NAME[s] || '가로띠';
+      const lbl2 = $('#ceShapeNow'); if (lbl2) lbl2.textContent = SHAPE_NAME[s] || '가로띠';
+      closeModal('modalShape');
+      toast('행사 모양을 ' + (SHAPE_NAME[s] || '가로띠') + '로 바꿨습니다');
+    });
+  }
+
   /* ── 341번: 미리보기 칸을 누를 때만 뜨는 「칸 고치기」 창 ──────────
      상품명·금액·바코드 번호·행사 배지·사진을 이 칸 하나만 고친다.
      여러 칸을 한꺼번에 채우는 기능은 왼쪽 「칸 선택」에 그대로 있다. */
@@ -1411,6 +1467,8 @@
     $('#ceCustom').value = c.custom || '';
     $('#ceCustomWrap').classList.toggle('hidden', c.event !== 'custom');
     $('#ceColor').value = c.color || '#E8322B';
+    const ceSh = $('#ceShapeNow');
+    if (ceSh) ceSh.textContent = SHAPE_NAME[c.shape] || '가로띠';
     $$('#ceEvent button').forEach(function (b) {
       b.setAttribute('aria-pressed', String((c.event || 'none') === b.dataset.v));
     });
@@ -1769,6 +1827,7 @@
 
     // 칸 고치기 창 (341번)
     bindCellEditor();
+    bindShapePicker();
 
     // 출력 설정
     $('#fGuides').addEventListener('change', function (e) {

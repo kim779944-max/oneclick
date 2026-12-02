@@ -132,23 +132,34 @@
     var s = ' ' + String(text || '').replace(/[\u00a0]/g, ' ').replace(/[\r\n]+/g, ' ') + ' ';
     var out = {};
     var m;
-    /* 대지 — 「대205」·「대지 205㎡」·「대 205평」 (임대·지대 같은 낱말 속의 대는 뺀다) */
-    m = s.match(/(?:^|[\s\/,.()\[\]{}（）【】])(?:대지|대)\s*(?:면적)?\s*[:：]?\s*([\d,]+(?:\.\d+)?)\s*(㎡|m2|m²|제곱미터|평)?/);
-    if (m) { var lm = areaChunk(m[1], m[2]); if (lm) { out.landM2 = lm; } }
-    /* 건물 — 「건266」·「건물 266㎡」·「건평 80평」 */
-    m = s.match(/(?:^|[\s\/,.()\[\]{}（）【】])(?:건물|건평|건축면적|건)\s*[:：]?\s*([\d,]+(?:\.\d+)?)\s*(㎡|m2|m²|제곱미터|평)?/);
-    if (m) { var bm = areaChunk(m[1], m[2]); if (bm) out.buildM2 = bm; }
+    /* 대지 — 「대205」·「대지-65평」·「대지 205㎡」 (임대·지대 같은 낱말 속의 대는 뺀다)
+       357 — 「대지714 / 대지714평」처럼 단위 없는 값과 단위 있는 값이 같이 오면 단위 있는 쪽을 쓴다 */
+    function pickArea(re) {
+      var best = null, mm, reg = new RegExp(re.source, 'g');
+      while ((mm = reg.exec(s))) {
+        var v = areaChunk(mm[1], mm[2]);
+        if (!v) continue;
+        if (mm[2]) return v;
+        if (best == null) best = v;
+      }
+      return best;
+    }
+    var lm2 = pickArea(/(?:^|[^0-9A-Za-z가-힣])(?:대지|대)\s*(?:면적)?\s*[-–—:：·]?\s*([\d,]+(?:\.\d+)?)\s*(㎡|m2|m²|제곱미터|평)?/);
+    if (lm2) out.landM2 = lm2;
+    /* 건물 — 「건266」·「건물-145평」·「건평 80평」 */
+    var bm2 = pickArea(/(?:^|[^0-9A-Za-z가-힣]|층)(?:건물|건평|건축면적|건)\s*[-–—:：·]?\s*([\d,]+(?:\.\d+)?)\s*(㎡|m2|m²|제곱미터|평)?/);
+    if (bm2) out.buildM2 = bm2;
     /* 층수 — 「(5층)」·「지상 5층」 — 20층을 넘는 숫자는 연도·금액으로 본다 */
     m = s.match(/(?:지상|지층)?\s*\(?\s*(\d{1,2})\s*층/);
     if (m) { var fl = parseInt(m[1], 10); if (fl > 0 && fl < 100) out.floor = fl; }
     /* 융자 — 「융자9억3천」·「융자 9억 3천만」 */
-    m = s.match(/(?:융자금|융자|근저당|저당|대출)\s*(?:승계|금액|잔액)?\s*[:：]?\s*((?:[\d,]+(?:\.\d+)?\s*(?:억|천만|백만|만|천)\s*)+)/);
+    m = s.match(/(?:융자금|융자|근저당|저당|대출)\s*(?:승계|금액|잔액)?\s*[-–—:：·]?\s*((?:[\d,]+(?:\.\d+)?\s*(?:억|천만|백만|만|천)\s*)+)/);
     if (m) { var ln = moneyChunk(m[1]); if (ln) out.loan = ln; }
     /* 보증금 — 「/보)1억2천」·「보증금 3,000만」 */
-    m = s.match(/(?:보증금|보증|보)\s*[)\]）]?\s*[:：]?\s*((?:[\d,]+(?:\.\d+)?\s*(?:억|천만|백만|만|천)\s*)+)/);
+    m = s.match(/(?:보증금|보증|보)\s*[)\]）]?\s*[-–—:：·]?\s*((?:[\d,]+(?:\.\d+)?\s*(?:억|천만|백만|만|천)\s*)+)/);
     if (m) { var dp = moneyChunk(m[1]); if (dp) out.deposit = dp; }
     /* 월세 — 「/월800.」= 800만 · 「월세 500만」 */
-    m = s.match(/(?:월세|월)\s*[:：]?\s*([\d,]+(?:\.\d+)?)\s*(억|천만|백만|만|천)?/);
+    m = s.match(/(?:월세|월)\s*[-–—:：·]?\s*([\d,]+(?:\.\d+)?)\s*(억|천만|백만|만|천)?/);
     if (m) {
       var mv = parseFloat(cleanNum(m[1])), u2 = m[2];
       if (isFinite(mv) && mv > 0) {
@@ -159,10 +170,59 @@
         else if (mv < 100000) out.monthly = mv * 1e4;      /* 단위 없이 「월800」 = 800만 */
       }
     }
+    /* 이자 — 「이자287만」(357) */
+    m = s.match(/이자\s*[-–—:：·]?\s*((?:[\d,]+(?:\.\d+)?\s*(?:억|천만|백만|만|천)\s*)+)/);
+    if (m) { var it2 = moneyChunk(m[1]); if (it2) out.interest = it2; }
     /* 매매가 — 「=매23억」·「매매 23억」 (매년·매입 같은 낱말은 뺀다) */
     m = s.match(/(?:^|[\s=\/,])(?:매매가|매매|매가|매)\s*[:：]?\s*((?:[\d,]+(?:\.\d+)?\s*(?:억|천만|백만|만|천)\s*)+)/);
     if (m) { var sl = moneyChunk(m[1]); if (sl) out.sale = sl; }
     return out;
+  }
+
+
+  /* ---------- 층별 임대차 (357) ------------------------------------------------
+     「•지하 (옷공장) / 보-천만월-100만 / •1층 (식당) 보-천만월-110만 … Total-보-5천 월-420만」
+     처럼 층과 금액이 줄을 바꿔 와도 읽는다. 표로 그릴 수 있는 값만 만든다. */
+  function wonTok(tok) {
+    var s = String(tok == null ? '' : tok).replace(/[, \t]/g, '');
+    if (!s) return null;
+    if (/^천만$/.test(s)) return 10000000;
+    if (/^[\d.]+$/.test(s)) return Math.round(parseFloat(s) * 1e4);   /* 단위 없이 「보 1000」 = 1,000만 */
+    var v = parseMoney(s);
+    if (v == null) return null;
+    if (v < 1000000 && /천$/.test(s) && !/천만/.test(s)) v *= 1e4;    /* 「5천」 = 5천만 */
+    return v;
+  }
+  function leaseOf(text) {
+    var t = ' ' + String(text || '').replace(/\r/g, '').replace(/\n+/g, ' ').replace(/\s+/g, ' ') + ' ';
+    var cut = t.search(/total/i);
+    if (cut > 0) t = t.slice(0, cut);
+    var re = /(지하\s*\d?층?|B\s?\d{1,2}|옥탑|\d{1,2}\s*층)/g, m, marks = [];
+    while ((m = re.exec(t))) {
+      var after = t.slice(m.index + m[0].length, m.index + m[0].length + 8);
+      if (/^\s*(?:건평|건물|건축|대지|평|면적)/.test(after)) continue;   /* 「2층건평300평」은 층 표기가 아니다 */
+      marks.push({ at: m.index, end: m.index + m[0].length, floor: m[0].replace(/\s+/g, '') });
+    }
+    var AMT = '([0-9][0-9,.]*\\s*(?:억|천만|백만|만|천)?|천만|억)';
+    var pairRe = new RegExp('(?:보증금|보)\\s*[)\\]]?\\s*[-–—:：·]?\\s*' + AMT + '\\s*(?:원)?\\s*[/·,]?\\s*(?:월세|월)\\s*[)\\]]?\\s*[-–—:：·]?\\s*' + AMT, 'g');
+    var rows = [];
+    marks.forEach(function (mk, i2) {
+      var seg = t.slice(mk.end, i2 + 1 < marks.length ? marks[i2 + 1].at : mk.end + 80);
+      var pm;
+      while ((pm = pairRe.exec(seg))) {
+        var useM = seg.slice(Math.max(0, pm.index - 26), pm.index).match(/[\(\[]\s*([^\)\]]{1,14})\s*[\)\]]/);
+        var d = wonTok(pm[1]), mo = wonTok(pm[2]);
+        if (d == null && mo == null) continue;
+        rows.push({ floor: mk.floor, use: useM ? useM[1].trim() : '', deposit: d, monthly: mo });
+      }
+    });
+    var td = t.match(/total[^\n]{0,6}?보\s*[-–—:：·]?\s*([\d,.]+)\s*(억|천만|백만|만|천)?/i);
+    var tm = t.match(/total[^\n]{0,40}?월\s*[-–—:：·]?\s*([\d,.]+)\s*(억|천만|백만|만|천)?/i);
+    var totD = td ? wonTok(td[1] + (td[2] || '')) : null;
+    var totM = tm ? wonTok(tm[1] + (tm[2] || '')) : null;
+    if (totD == null && rows.length) totD = rows.reduce(function (a, r) { return a + (r.deposit || 0); }, 0) || null;
+    if (totM == null && rows.length) totM = rows.reduce(function (a, r) { return a + (r.monthly || 0); }, 0) || null;
+    return { rows: rows, deposit: totD, monthly: totM };
   }
 
   /* ---------- 주소 ---------- */
@@ -396,6 +456,11 @@
     }
     if (deal !== '매매' && dep != null) price = dep;
 
+    /* 357 — 층별 임대차 표 + 합계 */
+    var lease = leaseOf(text);
+    if (lease.deposit) dep = lease.deposit;
+    if (lease.monthly) mon = lease.monthly;
+
     var kind = kindOf(text);
     var tags = tagsOf(text);
     var phone = phoneOf(text);
@@ -417,6 +482,18 @@
     if (region) title = (title ? title + ' · ' : '') + region;
     /* 349번 — 첫 줄이 「유성 동아온천사우나」처럼 매물 이름이면 그 이름을 제목으로 쓴다 */
     var head0 = (lines[0] || '').trim();
+    /* 357 — 주소 없는 요약형 문자: 첫 줄을 그대로 제목으로 (「제목」 머리말은 뺀다) */
+    if (!addr) {
+      var zt = (text.match(/(제?\d종[가-힣]*지역|계획관리지역|생산관리지역|보전관리지역|자연환경보전지역|농림지역|자연녹지지역|일반상업지역|중심상업지역|근린상업지역|유통상업지역|준주거지역|제?\d종일반주거지역)/) || [])[1] || '';
+      var bp = (mk.buildM2 ? Math.round(mk.buildM2 / 3.305785) : null);
+      if (area.p || bp) {
+        title = [zt, area.p ? '대지 ' + area.p.toLocaleString('ko-KR') + '평' : '', bp ? '건평 ' + bp.toLocaleString('ko-KR') + '평' : '']
+          .filter(Boolean).join(' ');
+      } else if (head0) {
+        var h1 = head0.replace(/^\s*제\s*목\s*[:：]?\s*/, '').replace(/\s*\/\s*$/, '').trim();
+        if (h1 && h1.length >= 4 && !/^[\d,.]+$/.test(h1)) title = h1.slice(0, 34);
+      }
+    }
     if (head0 && head0.length <= 24 && !/매매|급매|가격|매가|만원|억/.test(head0) && /[가-힣]/.test(head0) && /(사우나|빌딩|타워|상가|건물|오피스텔|호텔|모텔|빌라|아파트|센터|프라자|플라자)/.test(head0)) {
       title = head0;
     }
@@ -432,6 +509,7 @@
       price: price, dealType: deal, deposit: dep, monthly: mon,
       landM2: mk.landM2 || null, buildM2: mk.buildM2 || null, floor: mk.floor || null, loan: mk.loan || null,
       tags: tags, phone: phone, title: title, region: region,
+      lease: lease.rows.length ? lease.rows : null, interest: mk.interest || null,
       hosil: hoSil(text), invest: investOf(text),
       exposM2: exposM2, gongyuM2: gongyuM2, landShareM2: landShareM2, bunyangM2: bunyangM2,
       raw: text, missing: missing

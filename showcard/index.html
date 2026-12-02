@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="쇼카드">
-<link rel="stylesheet" href="app.css?v=20261201h">
+<link rel="stylesheet" href="app.css?v=20261202a">
 </head>
 <body>
 
@@ -115,6 +115,10 @@
             <button class="sw" data-c="#2451D6" style="background:#2451D6" aria-pressed="false" title="파랑"></button>
             <input type="color" id="fColor" value="#E8322B" title="직접 선택">
           </div>
+        </div>
+        <div class="field">
+          <span class="lbl">행사 모양 (누르면 도형이 나와 고릅니다)</span>
+          <button class="btn small" id="btnShapePick" type="button">도형 선택 · <b id="shapeNow">가로띠</b></button>
         </div>
         <label class="switch">
           <input type="checkbox" id="fPeriodOn">
@@ -316,7 +320,9 @@
       <h4>2. 상품 사진 (자동 누끼)</h4>
       <p>상품 사진을 끌어다 놓거나 <code>Ctrl+V</code>로 붙여넣으면 배경을 두 단계로 연속으로 지우고(1단계로 덜 지워지면 한 번 더) 남은 투명 여백을 잘라 칸 안 정해진 상자에 같은 크기로 넣습니다. 휴대폰에서 이미 누끼 딴 투명 PNG도 그대로 받습니다. 사진이 없으면 그림 없이 이름·가격·바코드만 나옵니다.</p>
       <h4>2-1. 행사 띠</h4>
-      <p>1+1·2+1 같은 문구는 칸 <b>위쪽을 절취선까지 꽉 채우는 띠</b>로 크게 들어가고, 누끼 사진은 그 띠 뒤로 올라가 크게 보입니다. <b>배너 이미지 올리기</b>로 직접 만든 행사 배너를 넣으면 그 그림이 띠가 됩니다.</p>
+      <p>1+1·2+1 같은 문구는 칸 <b>위쪽을 절취선까지 꽉 채우는 띠</b>로 크게 들어가고, 누끼 사진은 그 띠 뒤로 올라가 크게 보입니다. <b>배너 이미지 올리기</b>로 직접 만든 행사 배너를 넣으면 그 그림이 띠가 됩니다. <b>행사 모양</b>에서 가로띠·둥근 띠·사선 띠·리본·원형·별·번개·말풍선 중 골라 쓸 수 있습니다.</p>
+      <h4>2-2. 누끼 사진 크기</h4>
+      <p>누끼 사진은 정해진 사진 상자보다 <b>113% 크게</b> 키워 <b>위쪽부터 맞추고 아래가 살짝 잘리게</b> 넣습니다. 상품이 여백 없이 크고 시원하게 보입니다.</p>
       <h4>3. 인쇄</h4>
       <ol>
         <li>A4 <b>4×9 = 36칸</b> 절취선 용지를 프린터에 넣습니다.</li>
@@ -384,6 +390,10 @@
             <input type="color" id="ceColor" value="#E8322B" title="직접 선택">
           </div>
         </div>
+        <div class="field">
+          <span class="lbl">행사 모양 (누르면 도형이 나와 고릅니다)</span>
+          <button class="btn small" id="ceShapePick" type="button">도형 선택 · <b id="ceShapeNow">가로띠</b></button>
+        </div>
         <div class="row">
           <button class="btn small" id="ceScan" type="button">바코드 사진으로 읽기</button>
           <button class="btn small" id="cePhoto" type="button">사진 넣기</button>
@@ -413,12 +423,38 @@
   </div>
 </div>
 
+<div class="modal hidden" id="modalShape">
+  <div class="box">
+    <header>
+      <h3>행사 모양 고르기</h3>
+      <button class="x" data-close="modalShape" aria-label="닫기">×</button>
+    </header>
+    <div class="content">
+      <p class="hint">문구가 들어갈 <b>도형을 눌러 고르면</b> 그 모양 안에 <b>1+1·특가</b>와 색이 바로 들어갑니다. 원·별·번개·말풍선은 사진 위에 얹히는 배지라 더 크게 보입니다.</p>
+      <div class="shape-grid" id="shapeGrid">
+        <button class="shape-opt" type="button" data-s="band"><i class="sp s-band">1+1</i><span>가로띠</span></button>
+        <button class="shape-opt" type="button" data-s="round"><i class="sp s-round">1+1</i><span>둥근 띠</span></button>
+        <button class="shape-opt" type="button" data-s="diag"><i class="sp s-diag">특가</i><span>사선 띠</span></button>
+        <button class="shape-opt" type="button" data-s="ribbon"><i class="sp s-ribbon">1+1</i><span>리본</span></button>
+        <button class="shape-opt" type="button" data-s="circle"><i class="sp s-circle">1+1</i><span>원형 배지</span></button>
+        <button class="shape-opt" type="button" data-s="star"><i class="sp s-star">★</i><span>별 배지</span></button>
+        <button class="shape-opt" type="button" data-s="bolt"><i class="sp s-bolt">특가</i><span>번개 배지</span></button>
+        <button class="shape-opt" type="button" data-s="bubble"><i class="sp s-bubble">1+1</i><span>말풍선</span></button>
+      </div>
+    </div>
+    <footer>
+      <span class="sp"></span>
+      <button class="btn primary" data-close="modalShape">확인</button>
+    </footer>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="vendor/jsbarcode.min.js"></script>
 <script src="vendor/zxing.min.js"></script>
 <script src="recognizer.js"></script>
 <script src="ocr.js"></script>
-<script src="app.js?v=20261201h"></script>
+<script src="app.js?v=20261202a"></script>
 </body>
 </html>

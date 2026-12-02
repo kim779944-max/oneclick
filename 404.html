@@ -8,7 +8,7 @@
 <title>KTS 전자명함</title>
 <!-- 짧은 주소 — autooneclick.com/1, /2, /3 …  (404.html 이 번호를 읽어 손님 명함을 그린다) -->
 <link rel="icon" href="/icon.png">
-<link rel="stylesheet" href="/bizcard/app.css?v=20261130a">
+<link rel="stylesheet" href="/bizcard/app.css?v=20261202a">
 <style>
   html,body{margin:0;min-height:100%}
   body{background:#0B132B;color:#e8eef8;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
@@ -32,8 +32,8 @@
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="/bizcard/guest.js?v=20261130a"></script>
-<script src="/bizcard/shorturl.js?v=20261129c"></script>
+<script src="/bizcard/guest.js?v=20261202a"></script>
+<script src="/bizcard/shorturl.js?v=20261202a"></script>
 <script>
 (function () {
   'use strict';
@@ -46,15 +46,18 @@
       + '<a href="https://autooneclick.com/">원클릭 홈</a><a href="https://autooneclick.com/bizcard/">내 전자명함</a></div>';
   }
   function pathNo() {
-    var p = location.pathname.replace(/\/+$/, '');
-    var seg = p.split('/').pop() || '';
-    try { seg = decodeURIComponent(seg); } catch (e) { }
-    seg = String(seg || '').trim();
-    if (/^\d{1,6}$/.test(seg)) return seg;
-    /* 302수리C — 이름 주소(autooneclick.com/김중개). 한글은 퍼센트 인코딩으로 들어온다 */
+    /* 357 — 「원클릭/김중계명함」처럼 폴더 한 칸까지 이름 주소로 읽는다 */
+    var raw = location.pathname.replace(/^\/+|\/+$/g, '');
+    try { raw = decodeURIComponent(raw); } catch (e) { }
+    raw = String(raw || '').trim();
+    if (!raw) return '';
+    if (/^\d{1,6}$/.test(raw)) return raw;
     if (window.KTS_SHORT && KTS_SHORT.slugify) {
-      var slug = KTS_SHORT.slugify(seg);
-      if (slug === seg && !KTS_SHORT.slugProblem(slug)) return slug;
+      var slug = KTS_SHORT.slugify(raw);
+      if (slug === raw && !KTS_SHORT.slugProblem(slug)) return slug;
+      /* 대소문자·끝 공백만 다른 주소도 같은 명함으로 */
+      var again = KTS_SHORT.slugify(raw.toLowerCase());
+      if (again && !KTS_SHORT.slugProblem(again)) return again;
     }
     return '';
   }
@@ -93,7 +96,7 @@
       else p.me.slug = n;                        /* 이름 주소는 슬러그로 */
     }
     document.title = ((p.me && p.me.name) ? p.me.name + ' ' : '') + (p.me && p.me.org ? p.me.org + ' · ' : '') + 'KTS 전자명함';
-    var base = location.origin + '/' + (num ? n : encodeURIComponent(n));
+    var base = location.origin + '/' + (num ? n : String(n).split('/').map(encodeURIComponent).join('/'));
     if (p.me) p.me.shortUrl = base;              /* 물건표 링크가 이 주소를 따른다 */
     root.innerHTML = '<div class="brandline"><img src="/bizcard/icon-192.png" alt="">KTS 원클릭 · 전자명함</div>'
       + KTS_GUEST.card(p, { posterBase: base });

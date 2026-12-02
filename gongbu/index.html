@@ -1408,9 +1408,28 @@ function tableSec(g,x,y,w,mm,fr,title,rows,rh,limit,head){
   if(n<rows.length){ lrow(g,x,ty,w,xs,rh,[{t:'외 '+(rows.length-n)+'건',span:fr.length,a:'center',color:'#666'}],'#FAFAFA'); ty+=rh }
   return ty;
 }
+/* 저장·인쇄 지도도 **화면에서 고른 모드**를 그대로 따른다 (2026-12-02 대표님 지시)
+   · 예전에는 늘 S.mode='line'(지적도)으로 고정해서 위성으로 봐도 인쇄가 지적도로 나왔다
+   · 위성/일반지도 타일이 하나도 안 붙으면 지적도로 떨어뜨리고, 어느 모드로 나왔는지 조서에 적는다 */
 function lawMap(cv){
-  var old=S.mode; S.mode='line';
-  return drawMap(cv,cv.width,cv.height).then(function(r){ S.mode=old; return r }).catch(function(){ S.mode=old; return false });
+  var want = S.mode || 'sat';
+  function lineFallback(){
+    var old=S.mode; S.mode='line';
+    return drawMap(cv,cv.width,cv.height)
+      .then(function(r){ S.mode=old; return {ok:!!r,mode:'line',fell:want!=='line'} })
+      .catch(function(){ S.mode=old; return {ok:false,mode:'line',fell:want!=='line'} });
+  }
+  if(want==='line') return lineFallback();
+  return drawMap(cv,cv.width,cv.height).then(function(r){
+    if(!r) return lineFallback();
+    /* 타일이 하나도 안 붙으면 캔버스가 투명하다 → 지적도로 */
+    try{
+      var g=cv.getContext('2d');
+      var d=g.getImageData(Math.floor(cv.width/2),Math.floor(cv.height/2),1,1).data;
+      if(!d[3]) return lineFallback();
+    }catch(e){ return lineFallback() }
+    return {ok:true,mode:want,fell:false};
+  }).catch(function(){ return lineFallback() });
 }
 function buildLawSheet(){
   var PX=2*96/25.4, W=Math.round(297*PX), H=Math.round(210*PX);
@@ -1518,9 +1537,10 @@ function buildLawSheet(){
     g.strokeStyle='#111';
   }
 
-  /* ⑤ 지적도 */
+  /* ⑤ 지도 — 화면에서 고른 모드(위성·일반지도·지적도)를 그대로 */
   var MY=mm(38), MW=RW, MH=mm(66);
-  sect(g,RX,MY+mm(4),'⑤ 지적도',mm);
+  var mapTitle = S.mode==='base' ? '⑤ 일반지도' : (S.mode==='line' ? '⑤ 지적도' : '⑤ 위성 지도');
+  sect(g,RX,MY+mm(4),mapTitle,mm);
   var mcv=document.createElement('canvas'); mcv.width=760; mcv.height=Math.round(760*MH/MW);
   var mx=RX, my=MY+mm(6);
   g.strokeStyle='#111'; g.lineWidth=1; g.strokeRect(mx+.5,my+.5,MW-1,MH-1);
@@ -1534,8 +1554,17 @@ function buildLawSheet(){
   var cap={cv:cv,g:g,mm:mm,W:W,H:H,it:it,t:t,c:c,p:p,unit:unit,ar:ar,yd:yd,
            LX:LX,LW:LW,RX:RX,RW:RW,LIM:LIM,MY:MY,MW:MW,MH:MH,mcv:mcv,mx:mx,my:my};
   return new Promise(function(res){
-    lawMap(mcv).then(function(){
+    lawMap(mcv).then(function(mr){
       try{ g.drawImage(mcv,mx+1,my+1,MW-2,MH-2) }catch(e){}
+      /* 어느 지도로 나왔는지 지도 칸 안에 적는다 — 위성이 실패해 지적도로 떨어져도 숨기지 않는다 */
+      var mapTx = (mr && mr.mode==='base') ? '일반지도' : ((mr && mr.mode==='line') ? '지적도' : '위성');
+      try{
+        g.save(); g.font='900 '+mm(2.6)+'px '+SHEETF; g.textAlign='left'; g.textBaseline='middle';
+        var tw2=g.measureText(mapTx).width;
+        g.fillStyle='rgba(10,17,40,.80)'; g.fillRect(mx+mm(1.6),my+mm(1.6),tw2+mm(4),mm(5.2));
+        g.fillStyle='#fff'; g.fillText(mapTx,mx+mm(3.6),my+mm(4.25));
+        g.restore();
+      }catch(e){}
       /* ⑥⑦④ — 오른쪽 아래 */
       var ry=MY+mm(6)+MH+mm(3);
       /* ⑥⑦ 은 하단 각주(mm 198.6) 위에서 끝나야 한다 — ⑥ 표가 길어도 ⑦ 표가 각주와 겹치지 않게
@@ -1579,7 +1608,7 @@ function openLawSheet(){
     PVL.cv=cv; PVL.z=1;
     $('#pvImg').src=cv.toDataURL('image/png');
     $('#pvImg').style.width='100%';
-    $('#pvInfo').textContent='297×210mm · A4 가로 1장';
+    $('#pvInfo').textContent='297×210mm · A4 가로 1장 · 지도 '+(S.mode==='base'?'일반':(S.mode==='line'?'지적도':'위성'));
     $('#pv').classList.add('on'); document.body.style.overflow='hidden';
     $('#pvS').scrollTop=0;
   }).catch(function(){ toast('조서를 만들지 못했습니다 — 잠시 뒤 다시') });

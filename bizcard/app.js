@@ -30,6 +30,12 @@
     if (man >= 1) return man.toLocaleString('ko-KR') + '만';
     return num(v) + '원';
   }
+  /* 357 — 이름 주소는 칸마다 퍼센트 인코딩한다(원클릭/김중계명함) */
+  function slugUrl(slug) {
+    if (!slug) return '';
+    if (g.KTS_SHORT && KTS_SHORT.url) return KTS_SHORT.url(slug);
+    return location.origin + '/' + String(slug).split('/').map(encodeURIComponent).join('/');
+  }
   function ago(ts) {
     var d = Math.floor((Date.now() - ts) / 86400000);
     if (d <= 0) return '오늘';
@@ -61,7 +67,7 @@
       if (S.me && g.KTSProfile) { try { KTSProfile.set(S.me); } catch (e) { } }
       /* 297번 — 짧은 주소가 있으면 QR은 그 주소를 담는다. 302수리C — 이름 주소가 있으면 그것이 먼저 */
       if (S.me) {
-        S.me.shortUrl = S.me.slug ? (location.origin + '/' + encodeURIComponent(S.me.slug))
+        S.me.shortUrl = S.me.slug ? slugUrl(S.me.slug)
           : (S.me.shortNo ? (location.origin + '/' + S.me.shortNo) : (S.me.shortUrl || ''));
       }
     }, 120);
@@ -136,6 +142,7 @@
       landM2: p.landM2 || null, buildM2: p.buildM2 || null, floor: p.floor || null,
       price: p.price || null, dealType: p.dealType || '매매',
       deposit: p.deposit || null, monthly: p.monthly || null, loan: p.loan || null,
+      lease: p.lease || null, interest: p.interest || null,
       tags: p.tags || [], phone: p.phone || '', raw: p.raw || '', note: '',
       photos: [], lat: null, lon: null, pnu: '', gb: null, gbSt: 'none'
     };
@@ -158,26 +165,25 @@
     }).catch(function () { delete geoQ[it.id]; it.geoSt = 'err'; render(); });
   }
 
-  /* 4대 공부까지 (상세를 열었을 때만) */
+  /* 4대 공부까지 — 캐시·상태·한 번만 조회는 공통 모듈(shared/parcel-info.js)이 맡는다 */
+  var fullTried = {};
   function ensureFull(it) {
-    if (!it) return;
-    if (!it.addr) { it.gbSt = 'noaddr'; return; }
-    if (it.gb || fullQ[it.id] || !g.KTS_GB) return;
-    fullQ[it.id] = 1;
+    if (!it) return Promise.resolve(null);
+    if (it.gb && it.gb.st === 'OK') { it.gbSt = 'ok'; return Promise.resolve(it.gb); }
+    if (!it.addr) { it.gbSt = 'noaddr'; return Promise.resolve({ st: 'NOADDR' }); }
+    if (fullQ[it.id]) return fullQ[it.id];
+    if (fullTried[it.id]) return Promise.resolve(it.gb || null);
+    fullTried[it.id] = 1;
     it.gbSt = 'loading';
     render();
-    g.KTS_GB.lookup(it.addr, (it.lat && it.lon) ? { lat: it.lat, lon: it.lon } : null).then(function (r) {
+    var job = g.KTS_PARCEL ? KTS_PARCEL.ensure(it) : Promise.resolve({ st: 'ENGINE' });
+    fullQ[it.id] = job;
+    return job.then(function (r) {
       delete fullQ[it.id];
-      it.gb = r; it.gbSt = (r.st === 'OK') ? 'ok' : r.st;
-      if (r.lat) { it.lat = r.lat; it.lon = r.lon; }
-      if (r.pnu) it.pnu = r.pnu;
-      if (r.jibun && !it.jibun) it.jibun = String(r.jibun).replace(/[^0-9-]/g, '');
-      if (!it.areaM2) {
-        var a = +(r.char && r.char.lndpclAr || r.toji && r.toji.lndpclAr);
-        if (a > 0) { it.areaM2 = a; it.areaP = Math.round(a / 3.305785); }
-      }
+      if (r && r.st !== 'OK') it.gbSt = (r.st === 'NOT_FOUND') ? 'notfound' : (r.st === 'NOADDR' ? 'noaddr' : 'err');
       save(); render();
-    }).catch(function () {
+      return r;
+    }, function () {
       delete fullQ[it.id]; it.gbSt = 'err'; save(); render();
     });
   }
@@ -259,12 +265,12 @@
   function starRow(items, guest) {
     if (!items || !items.length) return '';
     var h = '<div class="biz-star">';
-    h += '<div class="bs-h"><b><i>★</i> 보내 드리는 물건</b><span>' + items.length + '건</span></div>';
+    h += '<div class="bs-h"><b><i>★</i> 보내 드리는 물건</b><a class="bs-more" href="' + (guest ? '#/list' : '#/list') + '">' + items.length + '건 →</a></div>';
     h += '<div class="bs-row">';
     items.slice(0, 3).forEach(function (it) {
       var price = (it.dealType !== '매매' && it.deposit) ? '보증 ' + money(it.deposit) : money(it.residual || it.price);
       var line1 = regionOf(it) + (it.areaP ? ' ' + num(it.areaP) + '평' : (it.areaM2 ? ' ' + num(it.areaM2) + '㎡' : ''));
-      h += '<a class="bs-c" href="' + (guest ? '#' : '#/item/' + it.id) + '">'
+      h += '<a class="bs-c" href="' + (guest ? '#/list' : posterUrl(it.id)) + '"' + (guest ? '' : ' target="_blank" rel="noopener"') + '>'
         + '<span class="bs-th">' + thumb(it) + (it.demo ? '<i class="dm">예시</i>' : '') + '</span>'
         + '<b>' + esc(line1) + '</b><em>' + esc(price) + '</em></a>';
     });
@@ -278,29 +284,9 @@
     var pic = me.photo || DEFAULT_PHOTO;
     var h = '<div class="biz' + (guest ? ' guest' : '') + '">';
 
-    /* 명함 종이 — 가로 1.78:1 */
-    h += '<div class="biz-paper">';
-    h += '<div class="bp-in">';
-    h += '<div class="co">' + esc(o.org || '전자명함') + '</div>';
-    h += '<div class="nm">' + (o.title ? '<em>' + esc(o.title) + '</em> ' : '') + '<b>' + esc(me.name || '이름') + '</b></div>';
-    if (me.field) h += '<span class="role">' + esc(me.field) + '</span>';
-
-    /* 연락 — 전화는 바로 누를 수 있게 가장 크게, 팩스·메일·주소는 한 줄씩 */
-    h += '<div class="clines">';
-    h += '<a class="cline tel" href="tel:' + esc(tel) + '">' + IC.phone + '<b>' + (me.phone ? esc(me.phone) : '전화번호를 넣어 주세요') + '</b></a>';
-    if (me.fax) h += '<div class="cline">' + IC.fax + '<span>' + esc(me.fax) + '</span><i>FAX</i></div>';
-    if (me.email) h += '<a class="cline" href="mailto:' + esc(me.email) + '">' + IC.mail + '<span>' + esc(me.email) + '</span></a>';
-    if (me.bizAddr) h += '<div class="cline">' + IC.home + '<span>' + esc(me.bizAddr) + '</span></div>';
-    h += '</div>';
-
-    if (me.strength) h += '<div class="edge-line">' + IC.spark + '<span>' + esc(me.strength) + '</span></div>';
-    h += '</div>';
-    /* 오른쪽 아담한 사진 — 왼쪽·아래로 딥네이비에 페이드 */
-    h += '<div class="biz-pic">'
-      + '<img class="pic-img" src="' + esc(pic) + '" alt="' + esc(me.name || '') + ' 사진">'
-      + '<span class="pic-wash" aria-hidden="true"></span>'
-      + '</div>';
-    h += '</div>';
+    /* 명함 종이 — 주인·손님·PNG 같은 구도(357·358): 전체 덮개 + 좌상단 6분의2 창 */
+    if (g.KTS_GUEST && g.KTS_GUEST.paper) h += g.KTS_GUEST.paper(me);
+    else h += '<div class="biz-paper"></div>';
 
     /* 명함 종이 하단 — ★ 대표 매물 썸네일 */
     h += starRow(stars, guest);
@@ -314,10 +300,11 @@
       h += '<a class="pact tel" href="tel:' + esc(tel) + '">' + IC.phone + '<span>전화</span></a>';
       h += '<a class="pact kakao" href="#" id="btnKakao">' + IC.chat + '<span>카톡</span></a>';
     } else {
-      h += '<button class="pact out" id="btnShare" type="button">' + IC.share + '<span>내보내기</span></button>';
-      h += '<button class="pact img" id="btnImg" type="button">' + IC.down + '<span>이미지 저장</span></button>';
-      h += '<button class="pact edit" id="btnEdit" type="button">' + IC.pen + '<span>고치기</span></button>';
-      h += '<button class="pact inbox" id="btnInbox" type="button">' + IC.bell + '<span>문의</span>' + (unreadCount() ? '<i class="cnt">' + unreadCount() + '</i>' : '') + '</button>';
+      /* 359번 — 네 단추는 아이콘 없이 글자만. 글씨가 단추 정중앙에 앉는다 */
+      h += '<button class="pact out" id="btnShare" type="button"><span>내보내기</span></button>';
+      h += '<button class="pact img" id="btnImg" type="button"><span>이미지 저장</span></button>';
+      h += '<button class="pact edit" id="btnEdit" type="button"><span>고치기</span></button>';
+      h += '<button class="pact inbox" id="btnInbox" type="button"><span>문의</span>' + (unreadCount() ? '<i class="cnt">' + unreadCount() + '</i>' : '') + '</button>';
     }
     h += '</div>';
     h += '</div></div>';
@@ -360,7 +347,14 @@
 
     LS.set(K.seen, Date.now());
     updateBadge();
-    list.forEach(ensureGeo);
+    list.forEach(function (it) {
+      ensureGeo(it);
+      /* 명함의 물건표·★ 매물이 바로 4대 공부를 달고 열리게 미리 받아 둔다 */
+      if (!it.gb && it.addr && !it.demo && g.KTS_PARCEL && !cardPre[it.id]) {
+        cardPre[it.id] = 1;
+        KTS_PARCEL.ensure(it).then(function () { save(); });
+      }
+    });
   }
 
   /* ---------------- 손님 화면 (265·281·298번) — 그림은 guest.js 한 곳에서 ---------------- */
@@ -376,7 +370,7 @@
         field: me.field || '', strength: me.strength || '', intro: me.intro || '',
         photo: me.photo || '', stamp: me.stamp || 'circle', style: me.style || 'seal',
         qrKind: me.qrKind || 'url', shortNo: me.shortNo || 0, slug: me.slug || '',
-        shortUrl: me.slug ? (location.origin + '/' + encodeURIComponent(me.slug)) : (me.shortUrl || '')
+        shortUrl: me.slug ? slugUrl(me.slug) : (me.shortUrl || '')
       },
       items: items.map(function (it) { return slimForGuest(it); })
     };
@@ -587,7 +581,7 @@
   /* 손님 링크·QR이 함께 쓰는 밑주소 — 이름 주소가 있으면 그것, 없으면 번호 */
   function shortBase() {
     var me = S.me || {};
-    if (me.slug) return location.origin + '/' + encodeURIComponent(me.slug);
+    if (me.slug) return slugUrl(me.slug);
     if (me.shortNo) return location.origin + '/' + me.shortNo;
     return '';
   }
@@ -604,13 +598,13 @@
       + '<button type="button" class="exo img" data-ex="png"><i>' + IC.down + '</i><span><b>① 명함 이미지로 보내기</b><em>카톡·문자에 사진 한 장으로 바로</em></span></button>'
       + '<button type="button" class="exo short" data-ex="short"><i>' + IC.copy + '</i><span><b>② 짧은 주소 만들기</b><em>' + (nowAddr ? esc(nowAddr) + ' — 다시 만들면 같은 주소로 갱신' : 'autooneclick.com/1 처럼 1번부터 차례로') + '</em></span></button>'
       + '<div class="ex-slug">'
-      + '  <div class="ex-slug-h"><b>내 이름으로 주소 정하기</b><span>이름·상호를 그대로</span></div>'
+      + '  <div class="ex-slug-h"><b>내 이름으로 주소 정하기</b><span>폴더/이름</span></div>'
       + '  <div class="ex-slug-in">'
-      + '    <span class="host">autooneclick.com/</span>'
-      + '    <input id="exSlug" type="text" inputmode="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="김중개" value="' + esc(me.slug || '') + '">'
+      + '    <span class="host">autooneclick.com/<b>원클릭</b>/</span>'
+      + '    <input id="exSlug" type="text" inputmode="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="김중계명함" value="' + esc(slugName(me)) + '">'
       + '    <button type="button" class="btn sm" data-ex="slug">이 주소로</button>'
       + '  </div>'
-      + '  <p class="ex-slug-note" id="exSlugNote">한글·영문·숫자 2~20자. 띄어쓰기는 「-」가 됩니다.</p>'
+      + '  <p class="ex-slug-note" id="exSlugNote">autooneclick.com/원클릭/' + esc(slugName(me) || '김중계명함') + ' — 숫자는 붙지 않습니다</p>'
       + '</div>'
       + '<div class="ex-out" id="exOut" hidden></div>'
       + '<p class="ex-note">짧은 주소에는 지금 켜 둔 별표 매물 ' + starred.length + '건이 함께 담깁니다.</p>'
@@ -630,18 +624,32 @@
         var note = box.querySelector('#exSlugNote');
         if (!note || !g.KTS_SHORT) return;
         var s = KTS_SHORT.slugify(sg.value), why = s ? KTS_SHORT.slugProblem(s) : '';
-        note.textContent = s ? (why ? KTS_SHORT.slugMsg(why) : 'autooneclick.com/' + s + ' 로 열립니다')
-          : '한글·영문·숫자 2~20자. 띄어쓰기는 「-」가 됩니다.';
+        var full = (s && s.indexOf('/') < 0) ? ('원클릭/' + s) : s;
+        note.textContent = s ? (why ? KTS_SHORT.slugMsg(why) : 'autooneclick.com/' + full + ' 로 열립니다')
+          : '이름을 넣으면 autooneclick.com/원클릭/이름 으로 열립니다';
         note.className = 'ex-slug-note' + (why ? ' bad' : (s ? ' good' : ''));
       });
       sg.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); makeShort(box, sg.value); } });
     }
   }
 
+  /* 이름 주소의 「이름」 칸 — 이미 정한 주소가 있으면 그 이름, 없으면 「이름+명함」 */
+  function slugName(me) {
+    me = me || {};
+    var cur = String(me.slug || '').split('/').filter(Boolean);
+    if (cur.length) return cur[cur.length - 1];
+    return me.name ? (me.name + '명함') : '';
+  }
   function makeShort(box, slugRaw) {
     if (!g.KTS_SHORT) { toast('잠시 후 다시 시도해 주세요'); return; }
     /* 이름 주소를 넣었으면 그 이름으로, 안 넣었으면 지금 주소(번호)로 */
-    var want = slugRaw == null ? '' : KTS_SHORT.slugify(slugRaw);
+    var want = '';
+    if (slugRaw != null) {
+      var nm = KTS_SHORT.slugify(slugRaw);
+      /* 이름만 넣으면 「원클릭/이름」 폴더 주소로 — 주소에 「/」를 직접 넣으면 그 두 칸 그대로 */
+      if (nm && nm.indexOf('/') < 0) nm = '원클릭/' + nm;
+      want = nm;
+    }
     if (want) {
       var why = KTS_SHORT.slugProblem(want);
       if (why) {
@@ -866,7 +874,7 @@
     /* 345번 2차 — 사진은 **왼쪽 52%**로 넓게, 백판은 오른쪽 3.2% 여백으로 사진 위에 살짝 겹친다 */
     var PW = W, PX = 0;   /* 사진은 명함 전체에 깔리고, 그 위에 오른쪽 자막 백판이 앉는다 */
     var PLY = 22;
-    var PLX = Math.round(W * 0.52), PLW = Math.round(W * 0.968) - PLX, PLH = CARDH - PLY * 2;
+    var PLX = Math.round(W * 0.455), PLW = Math.round(W * 0.968) - PLX, PLH = CARDH - PLY * 2;
     var TX = PLX + 34, TW = PLX + PLW - 30 - TX;
     var picSrc = me.photo || DEFAULT_PHOTO;
 
@@ -887,25 +895,25 @@
     c.width = W; c.height = H;
 
     function paint(img) {
-      /* 바탕 */
+      /* 357·358 — 화면 명함과 **같은 구도**: 밑그림 전체 → 딥네이비 덮개 → 좌상단 6분의2 창 */
       x.fillStyle = BASE; x.fillRect(0, 0, W, H);
-
-      /* 명함 종이 */
       var cg = x.createLinearGradient(0, 0, W, CARDH);
       cg.addColorStop(0, '#102138'); cg.addColorStop(.55, '#0B1929'); cg.addColorStop(1, '#0A1725');
       x.fillStyle = cg; x.fillRect(0, 0, W, CARDH);
 
-      /* 사진 — 명함 전체에 깔고, 위에 **한 판**을 덮어 타원 구멍으로만 비친다 (379번) */
-      x.save();
-      rr(x, 0, 0, W, CARDH, 26); x.clip();
-      x.fillStyle = '#0C1A2B'; x.fillRect(0, 0, W, CARDH);
-      if (img && img.width) {
-        var iw = img.width, ih = img.height;
-        var sc = Math.max(W / iw, CARDH / ih);
-        var dw = iw * sc, dh = ih * sc;
-        x.drawImage(img, (W - dw) * 0.34, -(dh - CARDH) * 0.10, dw, dh);
+      /* 밑그림 — 명함 전체에 사진 (화면과 같은 위치: object-position 44% 16%) */
+      var src = { dx: 0, dy: 0, dw: W, dh: CARDH };
+      if (img && (img.naturalWidth || img.width)) {
+        var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+        var sc = Math.max(W / iw, CARDH / ih), dw = iw * sc, dh = ih * sc;
+        src = { dx: -(dw - W) * 0.44, dy: -(dh - CARDH) * 0.16, dw: dw, dh: dh };
+        x.save();
+        x.beginPath(); rr(x, 0, 0, W, CARDH, 0); x.clip();
+        x.drawImage(img, src.dx, src.dy, src.dw, src.dh);
+        x.restore();
       }
-      /* 한 판 + 타원 구멍(11시 모서리까지) — 오프스크린에서 구멍을 뚫어 한 번에 얹는다 */
+
+      /* 덮개 — 한 판에 **타원 구멍**(11시 모서리까지)을 뚫어 사진이 그대로 비친다 (379번) */
       var off = document.createElement('canvas'); off.width = W; off.height = CARDH;
       var o2 = off.getContext('2d');
       var pg = o2.createLinearGradient(0, 0, W, CARDH);
@@ -914,67 +922,72 @@
       o2.globalCompositeOperation = 'destination-out';
       o2.save();
       o2.translate(0, -CARDH * 0.08); o2.scale(W * 0.48, CARDH * 0.64);
-      var hg = o2.createRadialGradient(0, 0, 0.60, 0, 0, 1);
+      var hg = o2.createRadialGradient(0, 0, 0.64, 0, 0, 1);
       hg.addColorStop(0, 'rgba(0,0,0,1)'); hg.addColorStop(.74, 'rgba(0,0,0,1)');
       hg.addColorStop(.84, 'rgba(0,0,0,.55)'); hg.addColorStop(.94, 'rgba(0,0,0,0)');
       o2.fillStyle = hg; o2.beginPath(); o2.arc(0, 0, 1, 0, Math.PI * 2); o2.fill();
       o2.restore();
-      x.drawImage(off, 0, 0);
-      x.restore();
+      x.save(); rr(x, 0, 0, W, CARDH, 26); x.clip(); x.drawImage(off, 0, 0); x.restore();
 
-      /* 글 — 상호 · 직책 이름 · 전문분야 · 연락 · 강점 */
+      /* 글 — 오른쪽 기둥: 상호 · 직책 이름 · 전화 · 팩스 · 메일 · 분야 */
+      var TX = Math.round(W * 0.535), TW2 = W - TX - 44;
+      var orgF = font(44, 900), orgLines = wrapWords(text(o.org || '전자명함'), orgF, TW2, 2);
+      if (orgLines.length === 2 && measure(orgLines[1], orgF) > TW2 * 0.9) { }
+      var hasRole = !!me.field;
+      var total = orgLines.length * 54 + 12 + 62 + 16 + 62 + 40 + 40 + (hasRole ? 56 : 0);
+      var ty = Math.max(34, Math.round((CARDH - total) / 2));
+
       x.textAlign = 'left';
-      var orgLines = wrapWords(text(o.org || '전자명함'), font(48, 900), TW, 2);
-      var hasBadge = !!me.field;
-      var blockH = orgLines.length * 60 + 58 + (hasBadge ? 52 : 0) + 62 + extra.length * 40 + (me.strength ? 40 : 0);
-      var cy = PLY + Math.max(14, Math.round((PLH - blockH) / 2));
-      x.fillStyle = '#ffffff'; x.font = font(48, 900);
-      orgLines.forEach(function (ln, i) { x.fillText(ln, TX, cy + 48 + i * 60); });
-      var ny = cy + orgLines.length * 60 + 12;
-      var tx2 = TX;
+      x.fillStyle = '#ffffff'; x.font = orgF;
+      orgLines.forEach(function (ln, i) { x.fillText(ln, TX, ty + 40 + i * 54); });
+      ty += orgLines.length * 54 + 12;
+
+      /* 직책 + 이름 */
+      var nx = TX;
       if (o.title) {
-        x.fillStyle = '#f2d8a8'; x.font = font(31, 800);
-        x.fillText(text(o.title), tx2, ny + 46);
-        tx2 += x.measureText(text(o.title)).width + 14;
+        x.fillStyle = '#f2d8a8'; x.font = font(30, 800);
+        var tt = clipText(o.title, font(30, 800), TW2 * 0.42);
+        x.fillText(tt, nx, ty + 46);
+        nx += measure(tt, font(30, 800)) + 14;
       }
-      x.fillStyle = '#ffffff'; x.font = font(56, 900);
-      x.fillText(clipText(me.name || '이름', font(56, 900), TX + TW - tx2), tx2, ny + 46);
-      var by = ny + 58;
-      if (hasBadge) {
-        x.font = font(27, 800);
-        var fw = Math.min(TW, x.measureText(text(me.field)).width + 46);
-        rr(x, TX, by + 4, fw, 44, 22);
+      x.fillStyle = '#ffffff'; x.font = font(66, 900);
+      x.fillText(clipText(me.name || '이름', font(66, 900), TX + TW2 - nx), nx, ty + 48);
+      ty += 62 + 16;
+
+      /* 연락 — 작은 금색 라벨 + 값 (화면의 아이콘 자리) */
+      function row(label, value, vs, col) {
+        x.fillStyle = '#c9a063'; x.font = font(22, 900);
+        x.fillText(label, TX, ty + 40);
+        x.fillStyle = col || '#ffffff'; x.font = font(vs, 900);
+        x.fillText(clipText(value, font(vs, 900), TW2 - 76), TX + 76, ty + 42);
+        ty += (vs > 40 ? 62 : 40);
+      }
+      row('TEL', me.phone || '—', 52, '#ffffff');
+      if (me.fax) row('FAX', me.fax, 30, '#cfe0f3');
+      if (me.email) row('MAIL', me.email, 30, '#dfe9f6');
+
+      if (hasRole) {
+        ty += 8;
+        x.font = font(24, 800);
+        var fw = Math.min(TW2, measure(me.field, font(24, 800)) + 46);
+        rr(x, TX, ty, fw, 44, 22);
         x.fillStyle = 'rgba(226,186,122,.14)'; x.fill();
         x.strokeStyle = 'rgba(226,186,122,.46)'; x.lineWidth = 2; x.stroke();
-        x.fillStyle = '#ffe3b0'; x.font = font(27, 800);
-        x.fillText(clipText(me.field, font(27, 800), fw - 40), TX + 20, by + 34);
-        by += 52;
-      }
-      /* 전화 — 가장 크게. 라벨은 글자로만(기기마다 다른 그림문자 금지) */
-      by += 8;
-      x.fillStyle = '#c9a063'; x.font = font(24, 900);
-      x.fillText('TEL', TX, by + 44);
-      x.fillStyle = '#ffffff'; x.font = font(56, 900);
-      x.fillText(text(me.phone || ''), TX + 78, by + 46);
-      by += 62;
-      extra.forEach(function (e) {
-        var lab = e.k === 'fax' ? 'FAX' : (e.k === 'mail' ? 'MAIL' : 'ADDR');
-        x.fillStyle = '#c9a063'; x.font = font(23, 900);
-        x.fillText(lab, TX, by + 26);
-        x.fillStyle = '#9fb0c8'; x.font = font(29, 700);
-        x.fillText(clipText(e.v, font(29, 700), TW - 86), TX + 78, by + 26);
-        by += 40;
-      });
-      if (me.strength) {
-        x.fillStyle = '#e2ba7a'; x.font = font(24, 900);
-        x.fillText('POINT', TX, by + 30);
-        x.fillStyle = '#efdfbd'; x.font = font(29, 700);
-        x.fillText(clipText(me.strength, font(29, 700), TW - 96), TX + 78, by + 30);
+        x.fillStyle = '#ffe3b0'; x.font = font(24, 800);
+        x.fillText(clipText(me.field, font(24, 800), fw - 40), TX + 20, ty + 30);
       }
 
-      /* 테두리 — 종이 */
-      x.strokeStyle = 'rgba(226,186,122,.26)'; x.lineWidth = 3;
-      rr(x, 1.5, 1.5, W - 3, CARDH - 3, 26); x.stroke();
+      /* 왼쪽 아래 — 창 밑에 주소(2줄) · 맨 아래 한 줄 강점 */
+      var aLines = me.bizAddr ? wrapWords(text(me.bizAddr), font(27, 700), Math.round(W * 0.46) - 40, 2) : [];
+      var strY = CARDH - 26, addrY = strY - (me.strength ? 42 : 0) - (aLines.length - 1) * 34;
+      if (aLines.length) {
+        x.fillStyle = '#c9d5e6'; x.font = font(27, 700);
+        aLines.forEach(function (ln, i) { x.fillText(ln, 44, addrY + i * 34); });
+      }
+      if (me.strength) {
+        x.fillStyle = '#efdfbd'; x.font = font(26, 800);
+        x.fillText(clipText(me.strength, font(26, 800), Math.round(W * 0.46) - 40), 44, strY);
+      }
 
       /* ★ 대표 매물 띠 — 명함 종이 바로 아래. 사진 왼쪽 · 글 오른쪽 */
       if (stars.length) {
@@ -1076,7 +1089,7 @@
     Promise.all(picJobs).then(function (list) {
       var main = list[0] || null;
       for (var k = 1; k < list.length; k++) imgs_by_idx[k - 1] = list[k];
-      try { paint(main) } catch (e) { paint(null) }
+      try { paint(main) } catch (e) { try { paint(null) } catch (e2) { toast('명함 이미지를 만들지 못했습니다 — 사진을 바꿔 다시 해 주세요', 3200) } }
     }).catch(function () { paint(null) });
   }
 
@@ -1122,9 +1135,20 @@
         + '</div>';
     });
 
+    h += '<button class="btn sm ghost wide" id="btnClearAll" type="button" style="margin:14px 0 0">매물장 비우기 (검수용 정리)</button>';
     h += '<p class="tiny">★ 별표를 누르면 명함 맨 위「새 물건표」로 올라갑니다.</p>';
     $('#v-list').innerHTML = h;
     items.slice(0, 12).forEach(ensureGeo);
+    /* 매물장을 열면 보이는 매물부터 4대 공부를 미리 받아 둔다 — 상세·물건표가 기다리지 않게
+       · 한 번에 최대 4건, 한 기기에서 한 번만(지도·대장 호출 아끼기) */
+    var pre = 0;
+    items.forEach(function (it) {
+      if (pre >= 4) return;
+      if (it.demo || it.gb || !it.addr || listPre[it.id]) return;
+      if (it.gbSt === 'err' || it.gbSt === 'notfound' || it.gbSt === 'noaddr' || it.gbSt === 'engine') return;
+      listPre[it.id] = 1; pre++;
+      if (g.KTS_PARCEL) KTS_PARCEL.ensure(it).then(function () { save(); });
+    });
 
     $('#btnPaste').addEventListener('click', function () { go('#/new'); });
     $$('#filter .chip').forEach(function (b) {
@@ -1144,6 +1168,12 @@
     if (ts) $('#tipStarX').addEventListener('click', function () {
       var t = LS.get(K.tip, {}); t.star = 1; LS.set(K.tip, t); ts.remove();
     });
+    var ca = $('#btnClearAll');
+    if (ca) ca.addEventListener('click', function () {
+      if (!S.items.length) { toast('매물장이 이미 비어 있습니다'); return; }
+      if (!confirm('매물장 ' + S.items.length + '건을 모두 지웁니다. 되돌릴 수 없습니다.')) return;
+      S.items = []; save(); toast('매물장을 비웠습니다'); viewList();
+    });
     var td = $('#tipDemo');
     if (td) $('#tipDemoX').addEventListener('click', function () {
       S.items = S.items.filter(function (x) { return !x.demo }); save();
@@ -1151,6 +1181,8 @@
       viewList();
     });
   }
+
+  var listPre = {}, cardPre = {};
 
   function fMatch(it) {
     if (filter === '전체') return true;
@@ -1207,6 +1239,15 @@
     if (!g.KTS_PARSE) { toast('잠시 후 다시 시도해 주세요'); return; }
     pending = g.KTS_PARSE.parse(raw);
     viewNewPreview();
+    /* 373 — 규칙이 놓친 빈칸은 AI가 채운다(열쇠가 있는 기기만). 늦게 와도 미리보기를 다시 그린다 */
+    aiFill(raw, pending).then(function (ai) {
+      var n = aiMerge(pending, ai);
+      if (n > 0) {
+        pending.aiFilled = n;
+        viewNewPreview();
+        toast('AI가 빈칸 ' + n + '곳을 채웠습니다', 2600);
+      }
+    }).catch(function () { });
   }
 
   /* 349번 — 집합건물은 대지면적이 없어 「면적 미정」으로 보이던 것 → 전유·분양·평수로 보여 준다 */
@@ -1238,8 +1279,15 @@
     if (p.floor) rows.push(['층수', p.floor + '층']);
     rows.push(['가격', priceTxt]);
     if (p.loan) rows.push(['융자', money(p.loan) + ' 승계']);
-    if (p.buildM2 && (p.deposit || p.monthly)) {
+    /* 370 — 건물면적(buildM2)이 없어도 보증금·월세는 보여 준다(예전 버그) */
+    if (p.deposit || p.monthly) {
       rows.push(['임대', [p.deposit ? '보증금 ' + money(p.deposit) : '', p.monthly ? '월 ' + money(p.monthly) : ''].filter(Boolean).join(' / ')]);
+    }
+    if (p.interest) rows.push(['이자', money(p.interest)]);
+    if (p.lease && p.lease.length) {
+      rows.push(['임대차', p.lease.map(function (r) {
+        return [r.floor, r.use].filter(Boolean).join(' ') + ' ' + (r.deposit ? '보 ' + money(r.deposit) : '') + (r.monthly ? '/월 ' + money(r.monthly) : '');
+      }).join(' · ')]);
     }
     rows.push(['특징', (p.tags || []).join(' ') || '—']);
     rows.push(['연락처', p.phone || '—']);
@@ -1248,22 +1296,112 @@
     }).join('');
   }
 
+
+  /* ------------------------------------------------------------------------
+     373 — 2단 구조: ① 규칙 파서(위) ② AI가 규칙이 놓친 빈칸만 보강
+     · 열쇠(localStorage 'kts_ai_key')가 있는 기기에서만 돈다. 없으면 조용히 건너뛴다.
+     · 규칙이 채운 값은 건드리지 않는다(빈칸·임대차 표만).
+     ------------------------------------------------------------------------ */
+  function aiKey() {
+    var k = '';
+    try { k = localStorage.getItem('kts_ai_key') || localStorage.getItem('kts_gemini_key') || ''; } catch (e) { }
+    if (k && !/^__/.test(k)) return k;
+    try { if (g.KTS_AI && KTS_AI.key) return KTS_AI.key; } catch (e) { }
+    return '';
+  }
+  function aiFill(raw, p) {
+    var key = aiKey();
+    if (!key || !g.fetch) return Promise.resolve(null);
+    var prompt = '너는 한국 부동산 매물 문자를 정리하는 도우미다. 아래 문자에서 값이 분명한 것만 뽑아 JSON으로만 답한다.\n'
+      + '규칙: 숫자는 원 단위 정수. 모르면 null. 지어내지 말 것.\n'
+      + '형식: {"addr":string|null,"price":number|null,"deposit":number|null,"monthly":number|null,'
+      + '"loan":number|null,"interest":number|null,"buildM2":number|null,"areaM2":number|null,"zone":string|null,'
+      + '"lease":[{"floor":string,"use":string,"deposit":number|null,"monthly":number|null}],'
+      + '"points":[string]}\n'
+      + 'points에는 문자에 있는 사실만 한 줄씩(예: "보증금 5천 / 월 420만", "융자 7억5천 이자 287만").\n'
+      + '이미 규칙이 뽑은 값: ' + JSON.stringify({ addr: p.addr, price: p.price, deposit: p.deposit, monthly: p.monthly, loan: p.loan }) + '\n'
+      + '문자:\n' + String(raw).slice(0, 1800);
+    var models = ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite', 'gemini-3.5-flash'];
+    var call = function (i) {
+      if (i >= models.length) return Promise.resolve(null);
+      return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0 }
+        })
+      }).then(function (r) {
+        if (!r.ok) return call(i + 1);
+        return r.json().then(function (j) {
+          var t = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(function (x) { return x.text || ''; }).join('');
+          try { return JSON.parse(String(t).replace(/^\s*```(?:json)?/, '').replace(/```\s*$/, '')); } catch (e) { return null; }
+        });
+      }).catch(function () { return call(i + 1); });
+    };
+    return call(0);
+  }
+  function aiMerge(p, ai) {
+    if (!ai || typeof ai !== 'object') return 0;
+    var n = 0;
+    ['addr', 'price', 'deposit', 'monthly', 'loan', 'interest', 'buildM2', 'areaM2'].forEach(function (k) {
+      if ((p[k] == null || p[k] === '' || p[k] === 0) && ai[k]) { p[k] = ai[k]; n++; }
+    });
+    if (!p.lease && ai.lease && ai.lease.length) { p.lease = ai.lease.slice(0, 8); n++; }
+    if ((!p.tags || !p.tags.length) && ai.zone) { p.tags = [ai.zone]; n++; }
+    if (ai.points && ai.points.length) { p.aiPoints = ai.points.slice(0, 3); }
+    return n;
+  }
+
+  /* 등록 화면의 4대 공부 — 물건표·상세와 같은 문구를 쓴다(한 줄 한 항목) */
+  function gbPrevHtml(it) {
+    var H = '<b>4대 공부</b>';
+    var gb = it && it.gb;
+    if (!gb || gb.st !== 'OK') {
+      var st = it ? it.gbSt : 'noaddr';
+      return H + '<p>' + esc((g.KTS_PARCEL && KTS_PARCEL.statusText(st)) || '4대 공부 불러오는 중…') + '</p>';
+    }
+    var s = g.KTS_PARCEL ? KTS_PARCEL.summary(gb, it) : {};
+    var rows = [];
+    rows.push(['토지대장', (s.jimok || s.area) ? [s.jimok, s.area ? num(s.area, 1) + '㎡' : ''].filter(Boolean).join(' ') : '정보 없음']);
+    rows.push(['건축물대장', s.bld ? s.bld + (s.bldArea ? ' · 연면적 ' + num(s.bldArea, 1) + '㎡' : '') : (s.bldSt === 'EMPTY' ? '건축물 없음' : '정보 없음')]);
+    rows.push(['토지이용계획', s.zone || '정보 없음']);
+    rows.push(['공시지가', s.jiga ? num(s.jiga) + '원/㎡' + (s.area ? ' · ' + money(Math.round(s.jiga * s.area)) : '') : '정보 없음']);
+    return H + rows.map(function (r) { return '<div><span>' + r[0] + '</span><em>' + esc(r[1]) + '</em></div>'; }).join('');
+  }
+  function syncGbPrev(pv) {
+    var box = $('#gbPrev'); if (!box) return;
+    box.innerHTML = gbPrevHtml(pv);
+  }
+
   function viewNewPreview() {
     var p = pending;
     var h = '';
-    h += '<div class="page-h"><b>물건표 완성</b><span>' + ((p.missing && p.missing.length) ? p.missing.join('·') + ' 확인' : '모두 채움') + '</span></div>';
+    h += '<div class="page-h"><b>물건표 완성</b><span>' + ((p.missing && p.missing.length) ? p.missing.join('·') + ' 확인' : (p.aiFilled ? 'AI 보강 ' + p.aiFilled + '곳' : '모두 채움')) + '</span></div>';
     h += '<div class="obj-table"><div class="ot-h">물 건 표</div><table>' + tableRows(p) + '</table></div>';
+    h += '<div class="gb-prev" id="gbPrev">' + gbPrevHtml(p._gbIt) + '</div>';
     if (p.missing && p.missing.length) {
       h += '<p class="warnline">문자에 ' + p.missing.join('·') + '이(가) 없습니다. 담은 뒤 매물 상세에서 고칠 수 있습니다.</p>';
     }
     h += '<button class="big" id="btnSave">매물장에 담기</button>';
     h += '<button class="btn ghost wide2" id="btnAgain">다시 넣기</button>';
     $('#v-new').innerHTML = h;
+    /* 등록하는 순간 4대 공부를 한 번 받아 둔다 — 담으면 상세·매물장·물건표가 바로 쓴다 */
+    var pv = p._gbIt;
+    if (!pv && p.addr) pv = p._gbIt = { addr: p.addr, gb: null, gbSt: 'loading' };
+    if (pv && g.KTS_PARCEL) {
+      pv.addr = pv.addr || p.addr;
+      syncGbPrev(pv);
+      KTS_PARCEL.ensure(pv, { onUpdate: function () { syncGbPrev(pv); } }).then(function () { syncGbPrev(pv); });
+    }
     $('#btnSave').addEventListener('click', function () {
       var it = baseItem(p);
+      if (p._gbIt && p._gbIt.gb) g.KTS_PARCEL && KTS_PARCEL.apply(it, p._gbIt.gb);
       /* 별표는 당사자가 직접 누를 때만 — 새 매물이 명함에 저절로 올라가지 않는다 */
       it.starred = false;
       S.items.push(it); save();
+      /* 저장 시점에 한 번 더 — 등록 화면에서 이미 받았으면 캐시에서 즉시(같은 지번 재조회 없음) */
+      if (g.KTS_PARCEL && it.addr) KTS_PARCEL.ensure(it).then(function () { KTS_PARCEL.putItem(it); });
       pending = null;
       toast('매물장에 담았습니다 — 명함에 올리려면 매물장에서 ★를 누르세요', 3200);
       setTimeout(function () { go('#/item/' + it.id); }, 220);
@@ -1411,7 +1549,7 @@
     h += '<details class="acc" open><summary><b>4대 공부</b><span>' + gbLabel(it) + '</span></summary>';
     h += '<div class="gongbu">' + gongbuTiles(it, gb, jiga, zone) + '</div>';
     h += '<a class="wide ghost" href="../gongbu/?q=' + encodeURIComponent(it.addr || '') + '" target="_blank" rel="noopener">4대 공부 원문 · PDF/이미지 저장 ' + IC.doc + '</a>';
-    if (it.gbSt === 'err' || it.gbSt === 'NOT_FOUND') h += '<button class="btn ghost wide2" id="btnRetry">4대 공부 다시 불러오기</button>';
+    if (it.gbSt === 'err' || it.gbSt === 'notfound' || it.gbSt === 'NOT_FOUND' || it.gbSt === 'engine') h += '<button class="btn ghost wide2" id="btnRetry">4대 공부 다시 불러오기</button>';
     h += '<p class="credit">지도·지적·건축물대장 참고용</p>';
     h += '</details>';
 
@@ -1470,7 +1608,7 @@
       else toast(it.addr);
     });
     var rt = $('#btnRetry');
-    if (rt) rt.addEventListener('click', function () { it.gb = null; it.gbSt = 'none'; delete fullQ[it.id]; ensureFull(it); });
+    if (rt) rt.addEventListener('click', function () { it.gb = null; it.gbSt = 'none'; delete fullQ[it.id]; delete fullTried[it.id]; ensureFull(it); });
     $$('[data-ph]').forEach(function (b) {
       b.addEventListener('click', function () { it.cover = +b.getAttribute('data-ph'); save(); viewDetail(it.id); });
     });
@@ -1665,20 +1803,28 @@
   function gbLabel(it) {
     if (it.gbSt === 'loading') return '<i class="dot wait"></i> 불러오는 중';
     if (it.gbSt === 'ok') return '<i class="dot ok"></i> 자동 첨부됨';
-    if (it.gbSt === 'NOT_FOUND') return '<i class="dot warn"></i> 주소 확인 필요';
+    if (it.gbSt === 'notfound' || it.gbSt === 'NOT_FOUND') return '<i class="dot warn"></i> 주소 확인 필요';
+    if (it.gbSt === 'noaddr') return '<i class="dot warn"></i> 주소 필요';
     if (it.gbSt === 'err') return '<i class="dot warn"></i> 다시 시도';
+    if (it.gbSt === 'engine') return '<i class="dot warn"></i> 조회 모듈 없음';
     return '<i class="dot"></i> 대기';
+  }
+  /* 실패·미조회는 빈칸이 아니라 상태값으로 — 「확인 중」으로 영원히 두지 않는다 */
+  function gbHint(it) {
+    if (g.KTS_PARCEL) return KTS_PARCEL.shortStatus(it.gbSt);
+    return it.gbSt === 'loading' ? '불러오는 중' : '';
   }
 
   function gongbuTiles(it, gb, jiga, zone) {
     var T = [];
+    var hint = gbHint(it) || (it.gbSt === 'ok' ? '정보 없음' : '확인 중');
     /* 토지대장 */
     var ch = gb.char || {}, toji = gb.toji || {};
-    var jimok = ch.lndcgrCodeNm || toji.lndcgrCodeNm || it.kind || '';
+    var jimok = ch.lndcgrCodeNm || toji.lndcgrCodeNm || '';
     var area = it.areaM2 || (ch.lndpclAr ? +ch.lndpclAr : null);
     T.push({
-      n: '토지', ok: !!(ch.lndcgrCodeNm || toji.lndcgrCodeNm),
-      l1: jimok ? jimok + (area ? ' ' + num(area, 1) + '㎡' : '') : '지목 확인 중',
+      n: '토지', ok: !!(jimok || area),
+      l1: jimok ? jimok + (area ? ' ' + num(area, 1) + '㎡' : '') : (area ? num(area, 1) + '㎡' : hint),
       l2: ch.ladUseSittnNm ? '이용상황 ' + ch.ladUseSittnNm : (toji.jimok || '')
     });
     /* 건축물대장 */
@@ -1698,30 +1844,28 @@
     } else if (b.st === 'NET' || b.st === 'BADJSON' || b.st === 'KEYERR' || b.st === 'ERR') {
       bTxt = '지금 확인 불가'; bSub = '건축HUB 응답 없음';
     } else {
-      bTxt = '확인 중';
+      bTxt = hint; bSub = '';
     }
     T.push({ n: '건축물', ok: bOK, l1: bTxt, l2: bSub });
     /* 지적 */
     T.push({
       n: '지적', ok: !!it.pnu,
-      l1: it.jibun ? '지번 ' + it.jibun : (it.pnu ? '필지 확인됨' : '필지 확인 중'),
+      l1: it.jibun ? '지번 ' + it.jibun : (it.pnu ? '필지 확인됨' : hint),
       l2: it.pnu ? 'PNU ' + it.pnu : ''
     });
     /* 이용계획 */
     var uses = useNames(gb);
     T.push({
-      n: '이용계획', ok: uses.length > 0,
-      l1: zone || '용도지역 확인 중',
+      n: '이용계획', ok: uses.length > 0 || !!zone,
+      l1: zone || hint,
       l2: uses.filter(function (u) { return u !== zone }).slice(0, 2).join(' · ')
     });
-    /* 공시지가 */
-    if (jiga) {
-      T.push({
-        n: '공시지가', ok: true,
-        l1: num(jiga) + '원/㎡',
-        l2: (gb.price && gb.price.stdrYear ? gb.price.stdrYear + '년 기준' : '') + (area ? ' · ' + money(Math.round(jiga * area)) : '')
-      });
-    }
+    /* 공시지가 — 값이 없어도 칸을 비우지 않고 상태를 적는다 */
+    T.push({
+      n: '공시지가', ok: !!jiga,
+      l1: jiga ? num(jiga) + '원/㎡' : hint,
+      l2: jiga ? ((gb.price && gb.price.stdrYear ? gb.price.stdrYear + '년 기준' : '') + (area ? ' · ' + money(Math.round(jiga * area)) : '')) : ''
+    });
     return T.map(function (t) {
       return '<div class="gtile' + (t.ok ? ' ok' : '') + '"><span>' + t.n + (t.ok ? ' <i>✓</i>' : '') + '</span><b>' + esc(t.l1 || '—') + '</b><em>' + esc(t.l2 || '') + '</em></div>';
     }).join('');
@@ -1876,7 +2020,7 @@
     it.title = v('e-title').trim() || it.title;
     if (addr !== it.addr) {
       it.addr = addr; it.gb = null; it.lat = null; it.lon = null; it.pnu = ''; it.jibun = ''; it.gbSt = 'none';
-      delete fullQ[it.id]; delete geoQ[it.id]; delete terrCache[it.id];
+      delete fullQ[it.id]; delete fullTried[it.id]; delete geoQ[it.id]; delete terrCache[it.id];
     }
     it.areaM2 = (isFinite(m2) && m2 > 0) ? m2 : null;
     it.areaP = it.areaM2 ? Math.round(it.areaM2 / 3.305785) : null;
@@ -1956,7 +2100,10 @@
         if (img.width < w) { w = img.width; h = img.height; }
         var c = document.createElement('canvas'); c.width = w; c.height = h;
         c.getContext('2d').drawImage(img, 0, 0, w, h);
-        try { cb(c.toDataURL('image/jpeg', q || 0.7)) } catch (e) { cb(r.result) }
+        var data = r.result;
+        try { data = c.toDataURL('image/jpeg', q || 0.7); } catch (e) { }
+        /* 2026-12-02 대표님 지시 — 물건표 사진은 자동 크롭 없이 원본 그대로 */
+        cb(data);
       };
       img.onerror = function () { cb(r.result) };
       img.src = r.result;
@@ -2283,6 +2430,11 @@
       if (S.me) toast('공유한 문자를 물건표로 만드는 중입니다');
     }
 
+    /* 357 — 검수용 예시(데모) 매물은 자동으로 지운다. 진짜 내 매물만 남는다 */
+    if (S.items && S.items.length) {
+      var kept = S.items.filter(function (x) { return !(x && (x.demo === 1 || /^demo\d*$/.test(String(x.id || '')))); });
+      if (kept.length !== S.items.length) { S.items = kept; LS.set(K.items, S.items); }
+    }
     if (!location.hash) location.hash = S.me ? '#/card' : '#/setup';
     render();
     kakaoBar();
