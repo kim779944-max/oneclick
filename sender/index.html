@@ -96,11 +96,13 @@
   table.t th:nth-child(4){width:92px}
   table.t th:nth-child(5){width:74px}
   table.t th:nth-child(6){width:30px}
-  table.t td.nm{font-weight:800;line-height:1.35}
+  table.t td.nm{font-weight:800;line-height:1.35;overflow-wrap:anywhere;min-width:0}
+  table.t td.nm .nmCeo{display:none;font-weight:600;font-size:10px;color:var(--ink3);margin-top:2px}
   table.t td.ph{font-variant-numeric:tabular-nums;color:var(--ink2);white-space:nowrap}
   table.t .chip{padding:3px 6px;font-size:9.5px}
   @media (max-width:520px){
     table.t th:nth-child(3),table.t td:nth-child(3){display:none}
+    table.t td.nm .nmCeo{display:block}
     table.t th:nth-child(4),table.t td:nth-child(4){width:86px;font-size:10.5px}
     table.t th:nth-child(5),table.t td:nth-child(5){width:62px}
     table.t td.nm{font-size:11px}
@@ -559,7 +561,7 @@ function renderList(){
     const cls = st.k==='ok'?'g':(st.k==='land'?'a':(st.k==='skip'?'b':'r'));
     const mark = r.status==='sent'?'<span class="chip g">보냄</span>':(r.status==='failed'?'<span class="chip r">실패</span>':(r.status==='skip'?'<span class="chip b">건너뜀</span>':''));
     tr.innerHTML = '<td class="ph">'+r.id+'</td>'+
-      '<td class="nm">'+(r.name||'(상호 없음)')+'</td>'+
+      '<td class="nm">'+(r.name||'(상호 없음)')+(r.ceo?'<span class="nmCeo">'+r.ceo+'</span>':'')+'</td>'+
       '<td>'+(r.ceo||'')+'</td>'+
       '<td class="ph">'+(r.phone||'')+'</td>'+
       '<td><span class="chip '+cls+'">'+st.t+'</span> '+mark+'</td>'+
@@ -588,16 +590,19 @@ function fill(text, r){
     .replace(/\{주소\}/g, r&&r.addr?r.addr:'');
 }
 function bytes(s){ return new TextEncoder().encode(s||'').length; }
+const OPTOUT_LINE = "\n무료수신거부: 회신 '거부' · 지니기업";
+function withOptout(t){ t = t||''; return t.indexOf('무료수신거부')>=0 ? t : t + OPTOUT_LINE; }
 function curTarget(){ const t=targets(); return t[Math.min(S.cur, Math.max(0,t.length-1))]; }
 function renderPreview(){
   const r = curTarget() || {name:'홍길동공인중개사사무소', ceo:'홍길동', addr:''};
   const body = fill(S.tpl.body, r);
   $('#pvTitle').textContent = S.tpl.title || '(제목 없음)';
   $('#pvBody').textContent = body;
-  const b = bytes(body) + bytes("\n무료수신거부: 회신 '거부' · 지니기업");
+  const b = bytes(withOptout(body));
   $('#byteSub').textContent = b+' byte · '+(b<=90?'SMS':(b<=2000?'LMS':'초과(2000)'));
   $('#mvBody').textContent = body;
   $('#mvTitle').textContent = S.tpl.title || '(제목 없음)';
+  $$('.footerline').forEach(el=>{ el.style.display = body.indexOf('무료수신거부')>=0 ? 'none' : ''; });
   $('#mvWho').textContent = '받는 사람: '+(r.name||'—')+' '+(r.ceo?('('+r.ceo+')'):'');
 }
 
@@ -610,7 +615,7 @@ function renderCheck(){
   const skip = S.rows.filter(r=>S.optout.includes(tel(r.phone))).length;
   const bad = S.rows.filter(r=>!normPhone(r.phone)).length;
   const noName = S.rows.filter(r=>!r.name).length;
-  const b = bytes(fill(S.tpl.body, t[0]||{})) + bytes("\n무료수신거부: 회신 '거부' · 지니기업");
+  const b = bytes(withOptout(fill(S.tpl.body, t[0]||{})));
   let h = '';
   h += '<div class="kv"><span class="k">발송 대상</span><span class="v">'+t.length+'건</span></div>';
   h += '<div class="kv"><span class="k">문자 종류</span><span class="v">'+(b<=90?'SMS (90byte 이내)':(b<=2000?'LMS (2000byte 이내)':'⚠ 2000byte 초과'))+'</span></div>';
@@ -642,7 +647,7 @@ function renderSend(){
   const st = statusOf(r);
   $('#curTags').innerHTML = '<span class="chip '+(st.k==='ok'?'g':'a')+'">'+st.t+'</span>'+
     (r.status!=='ready'?'<span class="chip o">'+({sent:'보냄',failed:'실패',skip:'건너뜀'}[r.status]||'')+'</span>':'');
-  const b = bytes(fill(S.tpl.body,r)) + bytes("\n무료수신거부: 회신 '거부' · 지니기업");
+  const b = bytes(withOptout(fill(S.tpl.body,r)));
   $('#curTags').innerHTML += '<span class="chip b">'+(b<=90?'SMS':'LMS')+' '+b+'B</span>';
   renderLog();
 }
@@ -661,7 +666,7 @@ function renderLog(){
 }
 function summary(){
   const t = targets();
-  const b = bytes(fill(S.tpl.body,t[0]||{})) + bytes("\n무료수신거부: 회신 '거부' · 지니기업");
+  const b = bytes(withOptout(fill(S.tpl.body,t[0]||{})));
   $('#sumTargets').textContent = t.length+'건';
   $('#sumKind').textContent = b<=90?'SMS':(b<=2000?'LMS':'초과');
   $('#sumCost').textContent = (t.length*Number(S.rate||0)).toLocaleString('ko-KR')+'원';
@@ -704,7 +709,7 @@ function mark(status){
   renderList(); renderSend(); save();
 }
 function smsLink(r){
-  const body = fill(S.tpl.body,r)+"\n무료수신거부: 회신 '거부' · 지니기업";
+  const body = withOptout(fill(S.tpl.body,r));
   const num = tel(r.phone);
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
   return 'sms:'+num+(isIOS?'&body=':'?body=')+encodeURIComponent(body);
@@ -780,8 +785,10 @@ function savePreviewPNG(){
   c.font=fs+'px "Noto Sans KR", sans-serif'; c.fillStyle='#DCE5F3';
   lines.forEach((ln,i)=>c.fillText(ln, pad, 210+i*lh));
   c.strokeStyle='#26385c'; c.beginPath(); c.moveTo(pad, H-104); c.lineTo(W-pad, H-104); c.stroke();
-  c.font='26px "Noto Sans KR", sans-serif'; c.fillStyle='#6F82A2';
-  c.fillText("무료수신거부: 회신 '거부' · 지니기업", pad, H-62);
+  if(body.indexOf('무료수신거부')<0){
+    c.font='26px "Noto Sans KR", sans-serif'; c.fillStyle='#6F82A2';
+    c.fillText("무료수신거부: 회신 '거부' · 지니기업", pad, H-62);
+  }
   cv.toBlob(b=>{
     const a=document.createElement('a'); a.href=URL.createObjectURL(b);
     a.download='문자문구_'+((r.name||'미리보기').replace(/[\\/:*?"<>|]/g,''))+'.png';
@@ -870,7 +877,7 @@ function bind(){
   $('#btnPreview2').onclick=openPreview;
   $('#btnSaveTpl').onclick=()=>{
     download('문자문구_'+new Date().toISOString().slice(0,10)+'.txt',
-      '제목: '+(S.tpl.title||'')+'\n\n'+S.tpl.body+"\n\n무료수신거부: 회신 '거부' · 지니기업");
+      '제목: '+(S.tpl.title||'')+'\n\n'+withOptout(S.tpl.body).replace(/\n무료수신거부/, "\n\n무료수신거부"));
   };
 
   $('#mZoomIn').onclick=()=>{ S.zoom=Math.min(2.4,Math.round((S.zoom+0.2)*10)/10); applyZoom(); };
@@ -901,7 +908,7 @@ function bind(){
     const t=targets().filter(r=>r.status!=='sent');
     if(!t.length){ alert('담을 대상이 없습니다.'); return; }
     const list=t.slice(0,20).map(r=>tel(r.phone)).join(',');
-    const body=fill(S.tpl.body,t[0])+"\n무료수신거부: 회신 '거부' · 지니기업";
+    const body=withOptout(fill(S.tpl.body,t[0]));
     if(!confirm('받는 사람 '+Math.min(20,t.length)+'명을 한 번에 문자앱에 담습니다.\n(안드로이드에서 여러 명 담기가 됩니다. 아이폰은 한 명씩 열립니다.)')) return;
     location.href='sms:'+list+'?body='+encodeURIComponent(body);
   };
