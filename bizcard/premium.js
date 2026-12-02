@@ -824,9 +824,10 @@
       x.fillStyle = C.white; x.font = f(tsz, 900);
       tl.forEach(function (ln, i) { x.fillText(ln, P.pad, titleTop + tsz * 0.86 + i * tH2); });
       /* 주소 — 풀주소를 줄여서라도 한 줄에 다 넣는다 */
-      var asz = fitLine('📍 ' + m.addr, P.story.w, 26, 14, 600);
-      x.fillStyle = '#b9c8dc'; x.font = f(asz, 600);
-      x.fillText('📍 ' + m.addr, P.pad, P.head.h - 66);
+      var addrTxt = m.addr ? ('📍 ' + m.addr) : '📍 소재지 미정 · 문자에 주소를 넣으면 지도·공부가 붙습니다';
+      var asz = fitLine(addrTxt, P.story.w, 26, 14, 600);
+      x.fillStyle = m.addr ? '#b9c8dc' : '#7f92ab'; x.font = f(asz, 600);
+      x.fillText(addrTxt, P.pad, P.head.h - 66);
       /* 핵심 조건 한 줄 */
       var psz = fitLine(m.point, P.story.w, 23, 14, 800);
       x.fillStyle = C.gold; x.font = f(psz, 800);
@@ -1180,7 +1181,7 @@
       }
     } else if (cd.k === 'c3') {
       /* 321번 — 「03 실투자 잔가」 제목과 그 아래 「실인수 잔가」가 맞닿던 것: 아래로 넉넉히 띄운다 */
-      var labY = cd.y + Math.min(102, Math.round(cd.h * 0.36));
+      var labY = cd.y + Math.min(Math.round(cd.h * 0.42), Math.round(110 + (cd.h - 240) * 0.28));
       x.fillStyle = C.ink3; x.font = f(land ? 24 : 24, 800);
       x.fillText(m.money.label, cd.x + pad + 4, labY);
       x.fillStyle = C.ink3; x.font = f(land ? 17 : 18, 700);

@@ -207,14 +207,22 @@
     });
   }
 
-  function put(n, payload) {
+  function put(n, payload, tries) {
+    tries = tries == null ? 2 : tries;
     return fetch(CFG.api + CFG.pantry + '/basket/' + CFG.basket + n, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     }).then(function (r) {
+      if (r.status === 429 && tries > 0) return wait(1500).then(function () { return put(n, payload, tries - 1); });
       if (!r.ok) throw new Error('저장 ' + r.status);
       return true;
+    }).catch(function (e) {
+      /* 429·일시 막힘은 한 번 더 — 무료 저장소가 몰릴 때가 있다 */
+      if (tries > 0 && /Failed to fetch|저장 429|NetworkError/.test(String(e && e.message))) {
+        return wait(1600).then(function () { return put(n, payload, tries - 1); });
+      }
+      throw e;
     });
   }
 
@@ -266,7 +274,9 @@
       });
     }).catch(function (e) {
       var msg = String((e && e.message) || e || '');
-      return { ok: false, why: /번호/.test(msg) ? 'seq' : 'net', msg: msg };
+      var soft = /Failed to fetch|429|Network|저장 5\d\d/.test(msg);
+      return { ok: false, why: /번호/.test(msg) ? 'seq' : (soft ? 'busy' : 'net'),
+        msg: soft ? '지금 주소 저장소가 붐빕니다(무료 한도) — 잠시 뒤 다시 눌러 주세요' : msg };
     });
   }
 
