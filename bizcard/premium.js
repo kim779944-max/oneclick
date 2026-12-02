@@ -542,12 +542,18 @@
     if (o.cadInRow && hasCad && cells.length < 4) cells.push({ k: 'cad', idx: -1 });
     var blockH = 0;
     if (!o.cadInRow && hasCad && box.h > 520) blockH = Math.max(210, Math.round(box.h * 0.30));
-    var bigH = box.h - (cells.length ? thH + gap : 0) - (blockH ? blockH + gap : 0);
+    /* 사진 칸이 낮을 때는 썸네일 줄을 줄여 대표 사진이 썸네일보다 작아지지 않게 */
+    var thUse = thH;
+    if (cells.length) {
+      var minBig = Math.round(box.h * 0.52);
+      if (box.h - thUse - gap - (blockH ? blockH + gap : 0) < minBig) thUse = Math.max(78, box.h - gap - minBig - (blockH ? blockH + gap : 0));
+    }
+    var bigH = box.h - (cells.length ? thUse + gap : 0) - (blockH ? blockH + gap : 0);
     out.photo = { x: box.x, y: box.y, w: box.w, h: bigH, idx: 0 };
     var yy = box.y + bigH + gap;
     if (cells.length) {
-      out.thumbs = { x: box.x, y: yy, w: box.w, h: thH, gap: 10, cells: cells };
-      yy += thH + gap;
+      out.thumbs = { x: box.x, y: yy, w: box.w, h: thUse, gap: 10, cells: cells };
+      yy += thUse + gap;
     }
     if (blockH) out.blocks.push(place('cad', box.x, yy, box.w, blockH));
     return out;
