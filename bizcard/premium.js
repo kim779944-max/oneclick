@@ -1200,7 +1200,8 @@
       }
     } else if (cd.k === 'c3') {
       /* 321번 — 「03 실투자 잔가」 제목과 그 아래 「실인수 잔가」가 맞닿던 것: 아래로 넉넉히 띄운다 */
-      var labY = cd.y + Math.min(Math.round(cd.h * 0.42), Math.round(110 + (cd.h - 240) * 0.28));
+      /* 2026-12-02 — 세로에서 「매매가」 라벨이 큰 금액 글자 밑에 깔리던 것: 제목 바로 아래로 올린다 */
+      var labY = land ? (cd.y + Math.min(Math.round(cd.h * 0.42), Math.round(110 + (cd.h - 240) * 0.28))) : (cd.y + 84);
       x.fillStyle = C.ink3; x.font = f(land ? 24 : 24, 800);
       x.fillText(m.money.label, cd.x + pad + 4, labY);
       x.fillStyle = C.ink3; x.font = f(land ? 17 : 18, 700);
