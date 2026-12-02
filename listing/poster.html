@@ -3,36 +3,57 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>물건표 · 프리미엄 1장 브리핑 (가로 16:9 · 세로 9:16) | KTS</title>
-<meta name="description" content="대표 사진·전체 제원·핵심 포인트·물건 설명·투자 조건을 한 장에. 가로 16:9 · 세로 9:16으로 바로 저장(PNG·PDF)하고 카톡·문자로 보냅니다.">
+<title>물건표 · 골드 한 장 (가로 16:9 · 세로 9:16) | KTS</title>
+<meta name="description" content="매물장에서 사진만 넣으면 물건표가 완성됩니다. 사진이 없으면 지적항공도·지도로 마감하고, 미리보기에서 글자를 그 자리에서 고쳐 이미지(PNG)·PDF로 바로 저장합니다.">
 <meta name="theme-color" content="#0B1526">
 <meta name="robots" content="noindex">
 <link rel="icon" href="../icon.png">
 <link rel="canonical" href="https://autooneclick.com/listing/poster.html">
-<link rel="stylesheet" href="poster.css?v=20261201a">
+<link rel="stylesheet" href="poster.css?v=20261202a">
 </head>
 <body>
 
 <div class="topbar noprint">
+  <button type="button" class="back" id="btnBack" aria-label="이전 화면">← 이전</button>
   <b>물건표</b>
   <span class="sp"></span>
   <div class="oswitch" id="oswitch">
     <button type="button" data-o="land" class="on">가로</button>
     <button type="button" data-o="port">세로</button>
   </div>
-  <button type="button" class="save" id="btnSave">저장</button>
+  <button type="button" class="save" id="btnPv">미리보기</button>
   <button type="button" class="dots" id="btnTools" aria-label="도구">⋯</button>
 </div>
 
 <main class="stage" id="stage">
   <div class="pwrap" id="pwrap"></div>
-  <p class="hint noprint" id="hint">글자를 누르면 그 자리에서 고칠 수 있습니다</p>
+  <p class="hint noprint" id="hint">글자를 누르면 그 자리에서 고칠 수 있어요 · 사진은 1~6장, 없으면 지도로 마감</p>
 </main>
 
-<!-- 손님 화면 — 도구 없이 「이미지 받기」와 전화만 -->
-<div class="guestbar noprint" id="guestbar" hidden>
-  <a class="gbtn call" id="gCall" href="#">전화</a>
-  <button class="gbtn get" id="gGet" type="button">이미지 받기</button>
+<!-- 미리보기 — 확대 · 글자 터치 수정 · 이미지/PDF 출력 -->
+<div class="pv noprint" id="pv" hidden>
+  <div class="pv-in">
+    <div class="pv-h">
+      <button type="button" class="pv-back" id="pvClose">← 닫기</button>
+      <b>미리보기</b>
+      <div class="pv-zoom">
+        <button type="button" id="pvOut" aria-label="축소">−</button>
+        <span id="pvPct">100%</span>
+        <button type="button" id="pvIn" aria-label="확대">+</button>
+        <button type="button" id="pvFit" class="fit">맞춤</button>
+      </div>
+    </div>
+    <div class="pv-scroll" id="pvScroll">
+      <div class="pv-stage" id="pvStage"></div>
+    </div>
+    <div class="pv-b">
+      <p class="pv-note" id="pvNote">글자를 톡 누르면 그 자리에서 고칠 수 있어요 · 수정하면 이 화면이 바로 새로 그려집니다</p>
+      <div class="pv-acts">
+        <button type="button" class="btn main" id="pvPng">이미지(PNG) 저장</button>
+        <button type="button" class="btn" id="pvPdf">PDF 저장</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- 도구 시트 -->
@@ -44,38 +65,14 @@
   </div>
 </div>
 
-<!-- 저장 — 규격 선택 + 확대 미리보기(264번) -->
-<div class="modal noprint" id="modal" hidden>
-  <div class="md-in">
-    <div class="md-h"><b>저장</b><button class="x" id="mdX" type="button" aria-label="닫기">✕</button></div>
-    <div class="md-scroll" id="mdScroll"><div class="md-stage" id="mdStage"></div></div>
-    <div class="md-b">
-      <div class="oswitch wide" id="mdOrient">
-        <button type="button" data-r="land" class="on">가로 16:9</button>
-        <button type="button" data-r="port">세로 9:16</button>
-        <button type="button" data-r="both">둘 다</button>
-      </div>
-      <div class="md-acts">
-        <button type="button" class="btn main" id="mdPng">PNG 저장</button>
-        <button type="button" class="btn" id="mdPdf">PDF 저장</button>
-      </div>
-      <p class="md-note" id="mdNote">손가락으로 벌려 크게 확인한 뒤 저장하세요.</p>
-    </div>
-  </div>
-</div>
-
 <div id="toast" role="status" aria-live="polite"></div>
-<div class="edov" id="edov" hidden><textarea id="edta" spellcheck="false"></textarea></div>
+<div class="edov" id="edov" hidden><textarea id="edta" spellcheck="false"></textarea><div class="ed-hint" id="edHint"></div></div>
 
-<script src="../shared/profile-sync.js?v=20261128f"></script>
-<script src="../bizcard/vendor/qrcode.js?v=20261128f"></script>
-<script src="../bizcard/seal.js?v=20261128f"></script>
-<script src="../bizcard/parse.js?v=20261201a"></script>
-<script src="../bizcard/gongbu.js?v=20261201i"></script>
-<script src="../bizcard/premium.js?v=20261201a"></script>
-<script src="../bizcard/shorturl.js?v=20261128f"></script>
-<script src="../shared/visit.js?v=20261128f" defer></script>
-<script src="poster.js?v=20261201i"></script>
+<script src="../bizcard/premium.js?v=20261202a"></script>
+<script src="gold.js?v=20261202a"></script>
+<script src="../bizcard/gongbu.js?v=20261202a"></script>
+<script src="../bizcard/parse.js?v=20261202a"></script>
+<script src="poster.js?v=20261202a"></script>
 <script src="/shared/back.js?v=20261129a" defer></script>
 </body>
 </html>

@@ -866,7 +866,7 @@
     /* 345번 2차 — 사진은 **왼쪽 52%**로 넓게, 백판은 오른쪽 3.2% 여백으로 사진 위에 살짝 겹친다 */
     var PW = W, PX = 0;   /* 사진은 명함 전체에 깔리고, 그 위에 오른쪽 자막 백판이 앉는다 */
     var PLY = 22;
-    var PLX = Math.round(W * 0.455), PLW = Math.round(W * 0.968) - PLX, PLH = CARDH - PLY * 2;
+    var PLX = Math.round(W * 0.52), PLW = Math.round(W * 0.968) - PLX, PLH = CARDH - PLY * 2;
     var TX = PLX + 34, TW = PLX + PLW - 30 - TX;
     var picSrc = me.photo || DEFAULT_PHOTO;
 
@@ -895,39 +895,32 @@
       cg.addColorStop(0, '#102138'); cg.addColorStop(.55, '#0B1929'); cg.addColorStop(1, '#0A1725');
       x.fillStyle = cg; x.fillRect(0, 0, W, CARDH);
 
-      /* 사진 — 왼쪽 52%, 사진 그대로(무거운 페이드 없음) */
+      /* 사진 — 명함 전체에 깔고, 위에 **한 판**을 덮어 타원 구멍으로만 비친다 (379번) */
       x.save();
-      x.beginPath(); rr(x, PX, 0, PW, CARDH, 0); x.clip();
-      x.fillStyle = '#0C1A2B'; x.fillRect(PX, 0, PW, CARDH);
+      rr(x, 0, 0, W, CARDH, 26); x.clip();
+      x.fillStyle = '#0C1A2B'; x.fillRect(0, 0, W, CARDH);
       if (img && img.width) {
         var iw = img.width, ih = img.height;
-        var sc = Math.max(PW / iw, CARDH / ih);
+        var sc = Math.max(W / iw, CARDH / ih);
         var dw = iw * sc, dh = ih * sc;
-        /* 얼굴이 백판에 가리지 않게 사진을 살짝 왼쪽으로 */
-        x.drawImage(img, PX - (dw - PW) * 0.38, -(dh - CARDH) * 0.10, dw, dh);
+        x.drawImage(img, (W - dw) * 0.34, -(dh - CARDH) * 0.10, dw, dh);
       }
-      var rg = x.createLinearGradient(PX + PW - PW * 0.16, 0, PX + PW, 0);
-      rg.addColorStop(0, 'rgba(10,23,37,0)'); rg.addColorStop(1, 'rgba(10,23,37,.42)');
-      x.fillStyle = rg; x.fillRect(PX + PW - PW * 0.16, 0, PW * 0.16, CARDH);
-      var bg2 = x.createLinearGradient(0, CARDH - 90, 0, CARDH);
-      bg2.addColorStop(0, 'rgba(10,23,37,0)'); bg2.addColorStop(1, 'rgba(10,23,37,.22)');
-      x.fillStyle = bg2; x.fillRect(PX, CARDH - 90, PW, 90);
+      /* 한 판 + 타원 구멍(11시 모서리까지) — 오프스크린에서 구멍을 뚫어 한 번에 얹는다 */
+      var off = document.createElement('canvas'); off.width = W; off.height = CARDH;
+      var o2 = off.getContext('2d');
+      var pg = o2.createLinearGradient(0, 0, W, CARDH);
+      pg.addColorStop(0, 'rgba(9,20,34,.90)'); pg.addColorStop(.40, 'rgba(8,17,30,.945)'); pg.addColorStop(1, 'rgba(6,14,26,.975)');
+      o2.fillStyle = pg; o2.fillRect(0, 0, W, CARDH);
+      o2.globalCompositeOperation = 'destination-out';
+      o2.save();
+      o2.translate(0, -CARDH * 0.08); o2.scale(W * 0.48, CARDH * 0.64);
+      var hg = o2.createRadialGradient(0, 0, 0.60, 0, 0, 1);
+      hg.addColorStop(0, 'rgba(0,0,0,1)'); hg.addColorStop(.74, 'rgba(0,0,0,1)');
+      hg.addColorStop(.84, 'rgba(0,0,0,.55)'); hg.addColorStop(.94, 'rgba(0,0,0,0)');
+      o2.fillStyle = hg; o2.beginPath(); o2.arc(0, 0, 1, 0, Math.PI * 2); o2.fill();
+      o2.restore();
+      x.drawImage(off, 0, 0);
       x.restore();
-
-      /* 자막 백판 — 명함 색(딥네이비) 반투명 판. 오른쪽 끝은 사진으로 스르륵 사라진다 */
-      var pg = x.createLinearGradient(PLX, 0, PLX + PLW, 0);
-      pg.addColorStop(0, 'rgba(8,18,31,0)'); pg.addColorStop(.14, 'rgba(8,18,31,.72)');
-      pg.addColorStop(.42, 'rgba(8,18,31,.88)'); pg.addColorStop(1, 'rgba(8,18,31,.94)');
-      x.save();
-      x.shadowColor = 'rgba(0,0,0,.30)'; x.shadowBlur = 26; x.shadowOffsetY = 8;
-      rr(x, PLX, PLY, PLW, PLH, 26); x.fillStyle = pg; x.fill();
-      x.restore();
-      /* 테두리도 오른쪽 끝에서 사라지게(사진 위에 직선이 남지 않도록) */
-      var stg = x.createLinearGradient(PLX, 0, PLX + PLW, 0);
-      stg.addColorStop(0, 'rgba(255,255,255,0)'); stg.addColorStop(.22, 'rgba(255,255,255,.05)');
-      stg.addColorStop(1, 'rgba(255,255,255,.10)');
-      x.strokeStyle = stg; x.lineWidth = 2;
-      rr(x, PLX, PLY, PLW, PLH, 26); x.stroke();
 
       /* 글 — 상호 · 직책 이름 · 전문분야 · 연락 · 강점 */
       x.textAlign = 'left';
@@ -1830,6 +1823,12 @@
       + erow('e-exchange', '교환가(만원)', it.exchange ? Math.round(it.exchange / 1e4) : '', '예) 40000')
       + erow('e-appraisal', '감정가(만원)', it.appraisal ? Math.round(it.appraisal / 1e4) : '', '예) 45000')
       + '</div>'
+      /* 382번 — 임대차를 손으로 넣는 칸이 없었다. 총액 + 층별(줄바꿈) 둘 다 받는다 */
+      + '<div class="two">'
+      + erow('e-deposit', '보증금 총액(만원)', it.deposit ? Math.round(it.deposit / 1e4) : '', '예) 12600')
+      + erow('e-monthly', '월세 총액(만원)', it.monthly ? Math.round(it.monthly / 1e4) : '', '예) 305')
+      + '</div>'
+      + '<label class="fl ta"><span>층별 임대차 (줄바꿈으로 한 줄에 한 실)</span><textarea id="e-lease" placeholder="1층 상가 1호 500/30&#10;201호 500/35&#10;203호 전세 6,000">' + esc(leaseEditText(it)) + '</textarea></label>'
       + erow('e-tags', '특징 (쉼표로 구분)', (it.tags || []).join(', '), '예) 도로접, 평지')
       + '<div class="sec-toggles"><b>물건표에 넣기</b>'
       + sw('right', '권리분석', sec.right === 1)
@@ -1839,6 +1838,30 @@
       + '<div class="row2"><button class="btn sm main" id="edSave">저장</button>'
       + '<button class="btn sm" id="edCancel">취소</button></div>'
       + '<p class="tiny" style="text-align:left;margin-top:8px">주소를 고치면 4대 공부·지적항공도를 새로 받습니다.</p></div>';
+  }
+  /* 382번 — 층별 임대차 글을 줄 단위로 읽는다 (예: 201호 500/35 · 203호 전세 6,000) */
+  function parseLeaseLines(txt) {
+    var out = [];
+    String(txt || '').split(/\n+/).forEach(function (ln) {
+      var s = String(ln).replace(/\s+/g, ' ').trim();
+      if (!s) return;
+      var m = s.match(/^(.*?)\s*(\d[\d,]*)\s*(?:만)?\s*\/\s*-?\s*(\d[\d,]*)?\s*(?:만)?$/);
+      if (m) { out.push({ room: m[1].replace(/[·:]+$/, '').trim() || '—', deposit: parseFloat(m[2].replace(/,/g, '')), rent: m[3] ? parseFloat(m[3].replace(/,/g, '')) : 0 }); return; }
+      var mj = s.match(/^(.*?)\s*전세\s*(\d[\d,]*)\s*(?:만)?$/);
+      if (mj) out.push({ room: mj[1].trim() || '—', deposit: parseFloat(mj[2].replace(/,/g, '')), rent: 0, jeonse: 1 });
+    });
+    return out;
+  }
+  function leaseEditText(it) {
+    if (it.leaseText) return it.leaseText;
+    if (Array.isArray(it.leases) && it.leases.length) {
+      return it.leases.map(function (l) {
+        var d = l.deposit != null ? (l.deposit > 1e6 ? Math.round(l.deposit / 1e4) : l.deposit) : 0;
+        var r = l.rent != null ? (l.rent > 1e5 ? Math.round(l.rent / 1e4) : l.rent) : 0;
+        return (l.room || '') + ' ' + d + '/' + r;
+      }).join('\n');
+    }
+    return '';
   }
   function saveEdit(it) {
     var v = function (id) { var el = $('#' + id); return el ? el.value : ''; };
@@ -1865,6 +1888,20 @@
     it.residual = man('e-residual');
     it.exchange = man('e-exchange');
     it.appraisal = man('e-appraisal');
+    /* 382번 — 임대차 총액·층별 내역 저장 (층별이 있으면 합계로 총액을 다시 계산) */
+    it.deposit = man('e-deposit');
+    it.monthly = man('e-monthly');
+    if ($('#e-lease')) {
+      var lt = $('#e-lease').value;
+      it.leaseText = lt;
+      var lrows = parseLeaseLines(lt);
+      if (lrows.length) {
+        var sd = 0, sr = 0;
+        lrows.forEach(function (r) { sd += r.deposit || 0; sr += r.rent || 0; });
+        it.deposit = sd * 1e4; it.monthly = sr * 1e4;
+      }
+      delete it.leases;
+    }
     it.tags = String(v('e-tags')).split(/[,\s]+/).filter(Boolean);
     it.sections = {
       right: ($('e-sec-right') && $('e-sec-right').checked) ? 1 : 0,
