@@ -532,6 +532,8 @@
     if (nPh === 2) {
       out.photo = { x: box.x, y: box.y, w: box.w, h: box.h, idx: 0 };
       var iw2 = Math.round(box.w * 0.34), ih2 = Math.round(iw2 * 0.74);
+      /* 사진 칸이 낮으면(카드 자리를 지키느라 줄었을 때) 인셋이 칸 밖으로 넘지 않게 */
+      if (ih2 > box.h * 0.56) { ih2 = Math.round(box.h * 0.56); iw2 = Math.round(ih2 / 0.74); }
       out.inset = { x: box.x + box.w - 22 - iw2, y: box.y + box.h - 22 - ih2, w: iw2, h: ih2, idx: 1 };
       return out;
     }
@@ -670,6 +672,8 @@
     /* 미디어는 목표 비율만큼, 단 카드(01·02·03)가 다 들어갈 자리를 먼저 뺀다 — 종이 밖으로 넘치지 않게 */
     var mediaMax = nPh >= 2 ? 700 : (nPh === 1 ? 660 : (hasLoc ? 680 : 0));
     var mediaMin = nPh >= 2 ? 540 : (nPh === 1 ? 420 : (hasLoc ? 460 : 0));
+    /* 2026-12-02 — 사진이 있어도 카드(01·02·03)가 04 임대차 위로 겹치지 않게 마지막까지 줄인다 */
+    var mediaFloor = Math.min(mediaMin, 260);
     var mediaH = mediaMax ? Math.min(mediaMax, Math.round(availAll * 0.46)) : 0;
     if (mediaH && mediaH < mediaMin) mediaH = Math.min(mediaMax, mediaMin);
     var F = null, guard = 0;
@@ -680,13 +684,13 @@
       var slack = cardsAvail - need;
       if (guard++ > 8) break;
       if (need > cardsAvail + 0.5) {
-        if (mediaH <= mediaMin) break;
-        mediaH = Math.max(mediaMin, mediaH - Math.ceil(need - cardsAvail) - 8);
+        if (mediaH <= mediaFloor) break;
+        mediaH = Math.max(mediaFloor, mediaH - Math.ceil(need - cardsAvail) - 8);
         continue;
       }
       if (F.specSize < 15 || F.storySize < 16) {
-        if (mediaH <= mediaMin) break;
-        mediaH = Math.max(mediaMin, mediaH - 40);
+        if (mediaH <= mediaFloor) break;
+        mediaH = Math.max(mediaFloor, mediaH - 40);
         continue;
       }
       /* 글·카드가 다 들어가고도 자리가 남으면 그림이 그 자리를 먹는다 — 카드 안에 빈 구멍을 두지 않는다 */
