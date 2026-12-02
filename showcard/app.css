@@ -242,10 +242,33 @@ input[type=color]{
 .cell .left{grid-column:1; grid-row:1 / span 2; position:relative; min-width:0; min-height:0; z-index:1}
 .cell .pic{
   position:absolute; left:.75mm; right:.15mm; top:0; bottom:0;
-  display:grid; place-items:center; overflow:hidden; z-index:1;
+  display:grid; place-items:start center; overflow:hidden; z-index:1;
 }
-/* 341번 — 누끼 그림은 모든 칸에서 같은 크기 상자에 담긴다(그림마다 제각각 커지거나 작아지지 않게) */
-.cell .pic img{width:100%; height:100%; object-fit:contain; object-position:center bottom; display:block}
+/* 355번 — 누끼 그림은 상자 크기가 10이면 11.3(113%)으로 키워 위부터 맞추고 아래가 살짝 잘린다
+   (세로로 긴 누끼만 키운다 — 가로로 넓은 그림은 좌우가 잘리지 않게 그대로 둔다) */
+.cell .pic img{position:absolute; left:0; right:0; top:0; width:100%; height:100%; object-fit:contain; object-position:center top; display:block; transform-origin:center top}
+.cell .pic img.z{transform:scale(1.13)}
+
+/* ── 355번: 행사 띠·배지 모양 (클릭해서 도형 선택) ── */
+.cell .strip.s-round{border-radius:0 0 2.6mm 2.6mm}
+.cell .strip.s-diag{height:8.2mm; clip-path:polygon(0 0,100% 0,100% 68%,0 100%)}
+.cell .strip.s-ribbon{height:7.6mm; clip-path:polygon(0 0,100% 0,100% 78%,50% 100%,0 78%)}
+.cell .strip.badge{align-self:start; justify-self:start}
+.cell .strip.badge{
+  position:absolute; left:.9mm; top:.7mm; width:14mm; height:14mm; z-index:4;
+  display:flex; align-items:center; justify-content:center; text-align:center;
+  padding:2.6mm .8mm; white-space:normal; word-break:keep-all; letter-spacing:-.06em;
+  font-size:2.3mm; line-height:1.02; overflow:hidden; text-shadow:0 .1mm .3mm rgba(0,0,0,.25)
+}
+.cell .strip.s-circle{border-radius:50%}
+.cell .strip.s-star{padding:0; font-size:1.7mm; letter-spacing:-.04em; align-items:center;
+  clip-path:polygon(50% 0%,61% 34%,97% 35%,68% 57%,79% 93%,50% 71%,21% 93%,32% 57%,3% 35%,39% 34%)}
+.cell .strip.s-bolt{padding:0; font-size:1.7mm; letter-spacing:-.04em; align-items:center;
+  clip-path:polygon(58% 0,18% 52%,44% 52%,36% 100%,86% 42%,57% 42%)}
+.cell .strip.s-bubble{border-radius:3mm; width:16.2mm; height:11.6mm; padding:.9mm 1.2mm 1.6mm}
+.cell .strip.s-bubble:after{content:''; position:absolute; left:3mm; bottom:-1.2mm; width:2.4mm; height:2.4mm;
+  background:inherit; transform:rotate(45deg)}
+.cell .strip.badge .tx{display:block; text-align:center; line-height:1.02}
 
 /* 오른쪽 — 상품명(최대 2줄) + 행사기간 + 큰 빨간 판매가격 */
 .cell .info{grid-column:2; grid-row:2; display:flex; flex-direction:column;
@@ -412,3 +435,24 @@ input[type=color]{
 }
 
 .cell .code .num{max-width:96%}
+
+/* ── 355번: 행사 띠·배지 도형 고르기 팝업 ───────────────────────── */
+.shape-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.shape-opt{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px;padding:9px 4px 8px;
+  border-radius:12px;border:1px solid #2b3c58;background:#0f1a2c;color:#c7d4e8;font-size:11px;font-weight:700;font-family:inherit}
+.shape-opt[aria-pressed=true]{border-color:#f97316;background:#1b2941;color:#fff;box-shadow:inset 0 0 0 1px #f97316}
+.shape-opt .sp{display:flex;align-items:center;justify-content:center;width:54px;height:28px;background:#E8322B;color:#fff;
+  font-size:11px;font-weight:900;font-style:normal;letter-spacing:-.04em;text-shadow:0 1px 2px rgba(0,0,0,.25);flex:0 0 auto}
+.shape-opt .sp.s-band{width:58px;border-radius:2px}
+.shape-opt .sp.s-round{border-radius:0 0 12px 12px}
+.shape-opt .sp.s-diag{height:32px;clip-path:polygon(0 0,100% 0,100% 68%,0 100%)}
+.shape-opt .sp.s-ribbon{height:30px;clip-path:polygon(0 0,100% 0,100% 76%,50% 100%,0 76%)}
+.shape-opt .sp.s-circle{width:34px;height:34px;border-radius:50%;font-size:9.5px}
+.shape-opt .sp.s-star{width:36px;height:34px;font-size:8.5px;
+  clip-path:polygon(50% 0%,61% 34%,97% 35%,68% 57%,79% 93%,50% 71%,21% 93%,32% 57%,3% 35%,39% 34%)}
+.shape-opt .sp.s-bolt{width:30px;height:36px;font-size:8.5px;
+  clip-path:polygon(58% 0,18% 52%,44% 52%,36% 100%,86% 42%,57% 42%)}
+.shape-opt .sp.s-bubble{width:50px;height:26px;border-radius:9px;font-size:9.5px;position:relative}
+.shape-opt .sp.s-bubble:after{content:'';position:absolute;left:9px;bottom:-4px;width:9px;height:9px;background:#E8322B;transform:rotate(45deg)}
+.shape-opt span{line-height:1.2}
+@media (max-width:420px){ .shape-grid{grid-template-columns:repeat(4,1fr);gap:6px} .shape-opt{font-size:10px;padding:7px 2px 6px} }
