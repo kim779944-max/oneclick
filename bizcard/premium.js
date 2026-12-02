@@ -848,8 +848,10 @@
         x.fillStyle = C.org;
         x.fillText(clip(' ' + m.titleAccent, tFont, tw - tWp), P.pad + tWp, ty);
       }
-      x.fillStyle = '#b9c8dc'; x.font = f(24, 600);
-      x.fillText(clip('📍 ' + m.addr, f(24, 600), P.W - P.pad * 2), P.pad, ty + 54);
+      var addrP = m.addr ? ('📍 ' + m.addr) : '📍 소재지 미정 · 문자에 주소를 넣으면 지도·공부가 붙습니다';
+      var aszP = 24; while (aszP > 14 && measure(addrP, f(aszP, 600)) > P.W - P.pad * 2) aszP -= 1;
+      x.fillStyle = m.addr ? '#b9c8dc' : '#7f92ab'; x.font = f(aszP, 600);
+      x.fillText(addrP, P.pad, ty + 54);
       var pw = Math.min(P.W - P.pad * 2, measure(m.point, f(24, 800)) + 44);
       x.fillStyle = 'rgba(255,122,0,.18)'; rr(x, P.pad, ty + 76, pw, 48, 24); x.fill();
       x.fillStyle = '#ffcf9e'; x.font = f(24, 800);
