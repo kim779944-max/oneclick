@@ -49,6 +49,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   .tbtn:hover{background:#12203a}
   .tbtn:active{transform:scale(.97)}
   .tbtn.go{border-color:rgba(255,107,0,.5);color:#FFD6B8}
+  .tbtn .sm{display:none}
 
   .led{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
   .led.g{background:var(--green);box-shadow:0 0 0 3px rgba(34,197,94,.15)}
@@ -171,7 +172,15 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   .trk.wait{border-color:var(--line2);background:#0b1529}
   .trk.wait b{color:#DCE6F7}
   .trk.wait span{color:#8FA3C0}
+  .trk.done{border-color:rgba(34,197,94,.4);background:rgba(34,197,94,.07)}
+  .trk.done b{color:#D6FFE6}
+  .trk.done span{color:#8FD9AC}
   .trk .st{font-size:9px;font-weight:800;color:#8FA3C0;margin-left:2px}
+  .tocorps{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;padding:8px;
+    border-radius:9px;border:1px dashed rgba(255,107,0,.45);color:#FFC9A3;font-size:11px;font-weight:800;
+    background:rgba(255,107,0,.06);letter-spacing:-.2px}
+  .tocorps:hover{background:rgba(255,107,0,.12)}
+  .tocorps:active{transform:scale(.99)}
 
   /* ───── 요약 ───── */
   .sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 12px 12px}
@@ -326,8 +335,11 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     /* 휴대폰은 이름표끼리 붙지 않게 짧은 이름 */
     .dot .nm .fu{display:none}
     .dot .nm .sh{display:inline}
-    .top .in{padding:9px 12px;gap:8px}
-    .brand{font-size:13.5px}
+    .top .in{padding:9px 12px;gap:6px}
+    .brand{font-size:12px;white-space:nowrap;letter-spacing:-.4px}
+    .tbtn .lg{display:none}
+    .tbtn .sm{display:inline}
+    .tbtn{padding:6px 8px}
     .brand small{display:none}
     .logo{width:30px;height:30px;border-radius:9px}
     .tbtn{padding:6px 9px;font-size:10.5px}
@@ -368,7 +380,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     </div>
     <div class="grow"></div>
     <button class="tbtn go" id="toCrm">손님관리 →</button>
-    <button class="tbtn gsp" id="toGenspark" title="지시서를 복사하고 젠스파크를 엽니다">젠스파크 지시서 복사 + 열기</button>
+    <button class="tbtn gsp" id="toGenspark" title="지시서를 복사하고 젠스파크를 엽니다"><span class="lg">젠스파크 지시서 복사 + 열기</span><span class="sm">젠스파크</span></button>
     <button class="tbtn" id="btnReload"><span class="led o live" id="liveLed"></span><span id="reloadTxt">새로고침</span></button>
   </div>
 </header>
@@ -398,6 +410,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
           </div>
           <div class="plates" id="plates"></div>
           <div class="staffrow" id="staffrow"></div>
+          <a class="tocorps" href="../corps-room/" target="_blank" rel="noopener">이 회의실을 손님용 AI 군단실로 보기 →</a>
         </div>
       </section>
 
@@ -440,6 +453,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   <div class="row">
     <a href="../">원클릭 쇼룸</a>
     <a href="../crm/">손님관리</a>
+    <a href="../corps-room/">손님용 AI 군단실</a>
     <a href="#" id="lock">판 잠그기</a>
     <span style="color:#516280">이 판은 <b>ops/status.json</b> 한 파일로 움직입니다 (지니가 작업 시작·완료 때 갱신)</span>
   </div>
@@ -665,12 +679,13 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     }
     all.forEach(function(t){
       var on = t.state === '가동';
+      var done = t.state === '완료';
       var el = document.createElement('span');
-      el.className = 'trk' + (on ? '' : ' wait');
-      el.title = (t.name || '트랙') + ' · ' + (on ? '가동 중' : '대기(다음 회차 예정)') + ' — ' + (t.task || '');
-      el.innerHTML = '<span class="led ' + (on ? 'o live' : 'a') + '"></span><b>' + esc(t.name || '트랙') + '</b>' +
+      el.className = 'trk' + (on ? '' : (done ? ' done' : ' wait'));
+      el.title = (t.name || '트랙') + ' · ' + (on ? '가동 중' : done ? '완료(대표님 확인 대기)' : '대기(다음 회차 예정)') + ' — ' + (t.task || '');
+      el.innerHTML = '<span class="led ' + (on ? 'o live' : done ? 'g' : 'a') + '"></span><b>' + esc(t.name || '트랙') + '</b>' +
         '<span>' + esc(t.task || '예정 없음') + '</span>' +
-        (on ? '' : '<i class="st">대기</i>');
+        (on ? '' : '<i class="st">' + (done ? '완료' : '대기') + '</i>');
       row.appendChild(el);
     });
 
