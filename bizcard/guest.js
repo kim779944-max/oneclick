@@ -114,6 +114,44 @@
     return h;
   }
 
+
+  /* 명함 종이 — 주인 화면 · 손님 화면 · PNG가 **같은 구도** (357·358·359)
+     · 밑그림(건물 사진)이 명함 전체에 깔린다
+     · 그 위를 딥네이비 반투명 덮개가 전체적으로 덮는다
+     · 좌측 절반 · 위에서 3분의2(전체 면적의 6분의2)만 덮개를 파서 밑그림이 선명히 보인다(11시 창)
+     · 창 경계는 넓고 부드럽게 녹아든다(급격한 경계 없음)
+     · 오른쪽 위 = 상호 / 그 아래 직책·이름·연락 / 왼쪽 아래 = 주소·한 줄 강점 */
+  function paper(me) {
+    me = me || {};
+    var o = splitOrg(me);
+    var pic = me.photo || 'img/bldg.jpg';
+    var bg = String(pic).replace(/"/g, '&quot;');
+    var h = '<div class="biz-paper">';
+    h += '<div class="bp-photo"><span class="bp-card" style="background-image:url(&quot;' + bg + '&quot;)"></span></div>';
+    /* 덮개 — 전체를 반투명 딥네이비로 덮고, 좌상단 11시 쪽 6분의2 창만 밑그림을 그대로 얹는다.
+       창의 오른쪽·아래 경계는 넓은 그라데이션(마스크)으로 부드럽게 녹아든다. */
+    h += '<div class="bp-veil" aria-hidden="true"></div>';
+    h += '<div class="bp-win" aria-hidden="true"><span class="bp-card" style="background-image:url(&quot;' + bg + '&quot;)"></span></div>';
+    h += '<div class="bp-in">';
+    h += '<div class="co">' + esc(o.org || '전자명함') + '</div>';
+    h += '<div class="nm">' + (o.title ? '<em>' + esc(o.title) + '</em>' : '') + '<b>' + esc(me.name || '이름') + '</b></div>';
+    h += '<div class="clines">';
+    h += '<a class="cline tel" href="tel:' + esc(tel(me)) + '">' + ICON.phone + '<b>' + (me.phone ? esc(me.phone) : '전화번호') + '</b></a>';
+    if (me.fax) h += '<div class="cline">' + ICON.fax + '<span>' + esc(me.fax) + '</span></div>';
+    if (me.email) h += '<a class="cline" href="mailto:' + esc(me.email) + '">' + ICON.mail + '<span>' + esc(me.email) + '</span></a>';
+    h += '</div>';
+    if (me.field) h += '<span class="role">' + esc(me.field) + '</span>';
+    h += '</div>';
+    if (me.bizAddr || me.strength) {
+      h += '<div class="bp-bot">';
+      if (me.bizAddr) h += '<div class="bp-addr">' + ICON.home + '<span>' + esc(me.bizAddr) + '</span></div>';
+      if (me.strength) h += '<div class="bp-pt">' + ICON.spark + '<span>' + esc(me.strength) + '</span></div>';
+      h += '</div>';
+    }
+    h += '</div>';
+    return h;
+  }
+
   function card(p, opts) {
     opts = opts || {};
     p = p || {};
@@ -123,26 +161,7 @@
     /* 333번 — 손님 명함도 무조건 가로형(일반 명함 비율). 오른쪽 15~20% 아담한 사진이
        딥네이비로 페이드, 명함 종이 바로 아래 ★ 대표 매물 썸네일. QR 없음. */
     var h = '<div class="biz guest">';
-    h += '<div class="biz-paper">';
-    h += '<div class="bp-in">';
-    h += '<div class="co">' + esc(o.org || '전자명함') + '</div>';
-    h += '<div class="nm">' + (o.title ? '<em>' + esc(o.title) + '</em> ' : '') + '<b>' + esc(me.name || '이름') + '</b></div>';
-    if (me.field) h += '<span class="role">' + esc(me.field) + '</span>';
-
-    h += '<div class="clines">';
-    h += '<a class="cline tel" href="tel:' + esc(tel(me)) + '">' + ICON.phone + '<b>' + (me.phone ? esc(me.phone) : '전화번호') + '</b></a>';
-    if (me.fax) h += '<div class="cline">' + ICON.fax + '<span>' + esc(me.fax) + '</span><i>FAX</i></div>';
-    if (me.email) h += '<a class="cline" href="mailto:' + esc(me.email) + '">' + ICON.mail + '<span>' + esc(me.email) + '</span></a>';
-    if (me.bizAddr) h += '<div class="cline">' + ICON.home + '<span>' + esc(me.bizAddr) + '</span></div>';
-    h += '</div>';
-
-    if (me.strength) h += '<div class="edge-line">' + ICON.spark + '<span>' + esc(me.strength) + '</span></div>';
-    h += '</div>';
-    h += '<div class="biz-pic">'
-      + '<img class="pic-img" src="' + esc(pic) + '" alt="' + esc(me.name || '') + ' 사진">'
-      + '<span class="pic-wash" aria-hidden="true"></span>'
-      + '</div>';
-    h += '</div>';
+    h += paper(me);
 
     h += inCardStrip(p, opts);
     if (me.intro) h += '<p class="biz-intro">' + esc(me.intro) + '</p>';
@@ -227,6 +246,7 @@
   }
 
   K.card = card;
+  K.paper = paper;
   K.bind = bind;
   K.strip = strip;
   K.price = price;

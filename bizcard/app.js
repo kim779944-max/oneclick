@@ -30,6 +30,12 @@
     if (man >= 1) return man.toLocaleString('ko-KR') + '만';
     return num(v) + '원';
   }
+  /* 357 — 이름 주소는 칸마다 퍼센트 인코딩한다(원클릭/김중계명함) */
+  function slugUrl(slug) {
+    if (!slug) return '';
+    if (g.KTS_SHORT && KTS_SHORT.url) return KTS_SHORT.url(slug);
+    return location.origin + '/' + String(slug).split('/').map(encodeURIComponent).join('/');
+  }
   function ago(ts) {
     var d = Math.floor((Date.now() - ts) / 86400000);
     if (d <= 0) return '오늘';
@@ -61,7 +67,7 @@
       if (S.me && g.KTSProfile) { try { KTSProfile.set(S.me); } catch (e) { } }
       /* 297번 — 짧은 주소가 있으면 QR은 그 주소를 담는다. 302수리C — 이름 주소가 있으면 그것이 먼저 */
       if (S.me) {
-        S.me.shortUrl = S.me.slug ? (location.origin + '/' + encodeURIComponent(S.me.slug))
+        S.me.shortUrl = S.me.slug ? slugUrl(S.me.slug)
           : (S.me.shortNo ? (location.origin + '/' + S.me.shortNo) : (S.me.shortUrl || ''));
       }
     }, 120);
@@ -136,6 +142,7 @@
       landM2: p.landM2 || null, buildM2: p.buildM2 || null, floor: p.floor || null,
       price: p.price || null, dealType: p.dealType || '매매',
       deposit: p.deposit || null, monthly: p.monthly || null, loan: p.loan || null,
+      lease: p.lease || null, interest: p.interest || null,
       tags: p.tags || [], phone: p.phone || '', raw: p.raw || '', note: '',
       photos: [], lat: null, lon: null, pnu: '', gb: null, gbSt: 'none'
     };
@@ -259,12 +266,12 @@
   function starRow(items, guest) {
     if (!items || !items.length) return '';
     var h = '<div class="biz-star">';
-    h += '<div class="bs-h"><b><i>★</i> 보내 드리는 물건</b><span>' + items.length + '건</span></div>';
+    h += '<div class="bs-h"><b><i>★</i> 보내 드리는 물건</b><a class="bs-more" href="' + (guest ? '#/list' : '#/list') + '">' + items.length + '건 →</a></div>';
     h += '<div class="bs-row">';
     items.slice(0, 3).forEach(function (it) {
       var price = (it.dealType !== '매매' && it.deposit) ? '보증 ' + money(it.deposit) : money(it.residual || it.price);
       var line1 = regionOf(it) + (it.areaP ? ' ' + num(it.areaP) + '평' : (it.areaM2 ? ' ' + num(it.areaM2) + '㎡' : ''));
-      h += '<a class="bs-c" href="' + (guest ? '#' : '#/item/' + it.id) + '">'
+      h += '<a class="bs-c" href="' + (guest ? '#/list' : posterUrl(it.id)) + '"' + (guest ? '' : ' target="_blank" rel="noopener"') + '>'
         + '<span class="bs-th">' + thumb(it) + (it.demo ? '<i class="dm">예시</i>' : '') + '</span>'
         + '<b>' + esc(line1) + '</b><em>' + esc(price) + '</em></a>';
     });
@@ -278,29 +285,9 @@
     var pic = me.photo || DEFAULT_PHOTO;
     var h = '<div class="biz' + (guest ? ' guest' : '') + '">';
 
-    /* 명함 종이 — 가로 1.78:1 */
-    h += '<div class="biz-paper">';
-    h += '<div class="bp-in">';
-    h += '<div class="co">' + esc(o.org || '전자명함') + '</div>';
-    h += '<div class="nm">' + (o.title ? '<em>' + esc(o.title) + '</em> ' : '') + '<b>' + esc(me.name || '이름') + '</b></div>';
-    if (me.field) h += '<span class="role">' + esc(me.field) + '</span>';
-
-    /* 연락 — 전화는 바로 누를 수 있게 가장 크게, 팩스·메일·주소는 한 줄씩 */
-    h += '<div class="clines">';
-    h += '<a class="cline tel" href="tel:' + esc(tel) + '">' + IC.phone + '<b>' + (me.phone ? esc(me.phone) : '전화번호를 넣어 주세요') + '</b></a>';
-    if (me.fax) h += '<div class="cline">' + IC.fax + '<span>' + esc(me.fax) + '</span><i>FAX</i></div>';
-    if (me.email) h += '<a class="cline" href="mailto:' + esc(me.email) + '">' + IC.mail + '<span>' + esc(me.email) + '</span></a>';
-    if (me.bizAddr) h += '<div class="cline">' + IC.home + '<span>' + esc(me.bizAddr) + '</span></div>';
-    h += '</div>';
-
-    if (me.strength) h += '<div class="edge-line">' + IC.spark + '<span>' + esc(me.strength) + '</span></div>';
-    h += '</div>';
-    /* 오른쪽 아담한 사진 — 왼쪽·아래로 딥네이비에 페이드 */
-    h += '<div class="biz-pic">'
-      + '<img class="pic-img" src="' + esc(pic) + '" alt="' + esc(me.name || '') + ' 사진">'
-      + '<span class="pic-wash" aria-hidden="true"></span>'
-      + '</div>';
-    h += '</div>';
+    /* 명함 종이 — 주인·손님·PNG 같은 구도(357·358): 전체 덮개 + 좌상단 6분의2 창 */
+    if (g.KTS_GUEST && g.KTS_GUEST.paper) h += g.KTS_GUEST.paper(me);
+    else h += '<div class="biz-paper"></div>';
 
     /* 명함 종이 하단 — ★ 대표 매물 썸네일 */
     h += starRow(stars, guest);
@@ -314,10 +301,11 @@
       h += '<a class="pact tel" href="tel:' + esc(tel) + '">' + IC.phone + '<span>전화</span></a>';
       h += '<a class="pact kakao" href="#" id="btnKakao">' + IC.chat + '<span>카톡</span></a>';
     } else {
-      h += '<button class="pact out" id="btnShare" type="button">' + IC.share + '<span>내보내기</span></button>';
-      h += '<button class="pact img" id="btnImg" type="button">' + IC.down + '<span>이미지 저장</span></button>';
-      h += '<button class="pact edit" id="btnEdit" type="button">' + IC.pen + '<span>고치기</span></button>';
-      h += '<button class="pact inbox" id="btnInbox" type="button">' + IC.bell + '<span>문의</span>' + (unreadCount() ? '<i class="cnt">' + unreadCount() + '</i>' : '') + '</button>';
+      /* 359번 — 네 단추는 아이콘 없이 글자만. 글씨가 단추 정중앙에 앉는다 */
+      h += '<button class="pact out" id="btnShare" type="button"><span>내보내기</span></button>';
+      h += '<button class="pact img" id="btnImg" type="button"><span>이미지 저장</span></button>';
+      h += '<button class="pact edit" id="btnEdit" type="button"><span>고치기</span></button>';
+      h += '<button class="pact inbox" id="btnInbox" type="button"><span>문의</span>' + (unreadCount() ? '<i class="cnt">' + unreadCount() + '</i>' : '') + '</button>';
     }
     h += '</div>';
     h += '</div></div>';
@@ -376,7 +364,7 @@
         field: me.field || '', strength: me.strength || '', intro: me.intro || '',
         photo: me.photo || '', stamp: me.stamp || 'circle', style: me.style || 'seal',
         qrKind: me.qrKind || 'url', shortNo: me.shortNo || 0, slug: me.slug || '',
-        shortUrl: me.slug ? (location.origin + '/' + encodeURIComponent(me.slug)) : (me.shortUrl || '')
+        shortUrl: me.slug ? slugUrl(me.slug) : (me.shortUrl || '')
       },
       items: items.map(function (it) { return slimForGuest(it); })
     };
@@ -587,7 +575,7 @@
   /* 손님 링크·QR이 함께 쓰는 밑주소 — 이름 주소가 있으면 그것, 없으면 번호 */
   function shortBase() {
     var me = S.me || {};
-    if (me.slug) return location.origin + '/' + encodeURIComponent(me.slug);
+    if (me.slug) return slugUrl(me.slug);
     if (me.shortNo) return location.origin + '/' + me.shortNo;
     return '';
   }
@@ -604,13 +592,13 @@
       + '<button type="button" class="exo img" data-ex="png"><i>' + IC.down + '</i><span><b>① 명함 이미지로 보내기</b><em>카톡·문자에 사진 한 장으로 바로</em></span></button>'
       + '<button type="button" class="exo short" data-ex="short"><i>' + IC.copy + '</i><span><b>② 짧은 주소 만들기</b><em>' + (nowAddr ? esc(nowAddr) + ' — 다시 만들면 같은 주소로 갱신' : 'autooneclick.com/1 처럼 1번부터 차례로') + '</em></span></button>'
       + '<div class="ex-slug">'
-      + '  <div class="ex-slug-h"><b>내 이름으로 주소 정하기</b><span>이름·상호를 그대로</span></div>'
+      + '  <div class="ex-slug-h"><b>내 이름으로 주소 정하기</b><span>폴더/이름</span></div>'
       + '  <div class="ex-slug-in">'
-      + '    <span class="host">autooneclick.com/</span>'
-      + '    <input id="exSlug" type="text" inputmode="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="김중개" value="' + esc(me.slug || '') + '">'
+      + '    <span class="host">autooneclick.com/<b>원클릭</b>/</span>'
+      + '    <input id="exSlug" type="text" inputmode="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="김중계명함" value="' + esc(slugName(me)) + '">'
       + '    <button type="button" class="btn sm" data-ex="slug">이 주소로</button>'
       + '  </div>'
-      + '  <p class="ex-slug-note" id="exSlugNote">한글·영문·숫자 2~20자. 띄어쓰기는 「-」가 됩니다.</p>'
+      + '  <p class="ex-slug-note" id="exSlugNote">autooneclick.com/원클릭/' + esc(slugName(me) || '김중계명함') + ' — 숫자는 붙지 않습니다</p>'
       + '</div>'
       + '<div class="ex-out" id="exOut" hidden></div>'
       + '<p class="ex-note">짧은 주소에는 지금 켜 둔 별표 매물 ' + starred.length + '건이 함께 담깁니다.</p>'
@@ -630,18 +618,32 @@
         var note = box.querySelector('#exSlugNote');
         if (!note || !g.KTS_SHORT) return;
         var s = KTS_SHORT.slugify(sg.value), why = s ? KTS_SHORT.slugProblem(s) : '';
-        note.textContent = s ? (why ? KTS_SHORT.slugMsg(why) : 'autooneclick.com/' + s + ' 로 열립니다')
-          : '한글·영문·숫자 2~20자. 띄어쓰기는 「-」가 됩니다.';
+        var full = (s && s.indexOf('/') < 0) ? ('원클릭/' + s) : s;
+        note.textContent = s ? (why ? KTS_SHORT.slugMsg(why) : 'autooneclick.com/' + full + ' 로 열립니다')
+          : '이름을 넣으면 autooneclick.com/원클릭/이름 으로 열립니다';
         note.className = 'ex-slug-note' + (why ? ' bad' : (s ? ' good' : ''));
       });
       sg.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); makeShort(box, sg.value); } });
     }
   }
 
+  /* 이름 주소의 「이름」 칸 — 이미 정한 주소가 있으면 그 이름, 없으면 「이름+명함」 */
+  function slugName(me) {
+    me = me || {};
+    var cur = String(me.slug || '').split('/').filter(Boolean);
+    if (cur.length) return cur[cur.length - 1];
+    return me.name ? (me.name + '명함') : '';
+  }
   function makeShort(box, slugRaw) {
     if (!g.KTS_SHORT) { toast('잠시 후 다시 시도해 주세요'); return; }
     /* 이름 주소를 넣었으면 그 이름으로, 안 넣었으면 지금 주소(번호)로 */
-    var want = slugRaw == null ? '' : KTS_SHORT.slugify(slugRaw);
+    var want = '';
+    if (slugRaw != null) {
+      var nm = KTS_SHORT.slugify(slugRaw);
+      /* 이름만 넣으면 「원클릭/이름」 폴더 주소로 — 주소에 「/」를 직접 넣으면 그 두 칸 그대로 */
+      if (nm && nm.indexOf('/') < 0) nm = '원클릭/' + nm;
+      want = nm;
+    }
     if (want) {
       var why = KTS_SHORT.slugProblem(want);
       if (why) {
@@ -887,101 +889,107 @@
     c.width = W; c.height = H;
 
     function paint(img) {
-      /* 바탕 */
+      /* 357·358 — 화면 명함과 **같은 구도**: 밑그림 전체 → 딥네이비 덮개 → 좌상단 6분의2 창 */
       x.fillStyle = BASE; x.fillRect(0, 0, W, H);
-
-      /* 명함 종이 */
       var cg = x.createLinearGradient(0, 0, W, CARDH);
       cg.addColorStop(0, '#102138'); cg.addColorStop(.55, '#0B1929'); cg.addColorStop(1, '#0A1725');
       x.fillStyle = cg; x.fillRect(0, 0, W, CARDH);
 
-      /* 사진 — 왼쪽 52%, 사진 그대로(무거운 페이드 없음) */
-      x.save();
-      x.beginPath(); rr(x, PX, 0, PW, CARDH, 0); x.clip();
-      x.fillStyle = '#0C1A2B'; x.fillRect(PX, 0, PW, CARDH);
-      if (img && img.width) {
-        var iw = img.width, ih = img.height;
-        var sc = Math.max(PW / iw, CARDH / ih);
-        var dw = iw * sc, dh = ih * sc;
-        /* 얼굴이 백판에 가리지 않게 사진을 살짝 왼쪽으로 */
-        x.drawImage(img, PX - (dw - PW) * 0.38, -(dh - CARDH) * 0.10, dw, dh);
+      /* 밑그림 — 명함 전체에 사진 (화면과 같은 위치: object-position 44% 16%) */
+      var src = { dx: 0, dy: 0, dw: W, dh: CARDH };
+      if (img && (img.naturalWidth || img.width)) {
+        var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+        var sc = Math.max(W / iw, CARDH / ih), dw = iw * sc, dh = ih * sc;
+        src = { dx: -(dw - W) * 0.44, dy: -(dh - CARDH) * 0.16, dw: dw, dh: dh };
+        x.save();
+        x.beginPath(); rr(x, 0, 0, W, CARDH, 0); x.clip();
+        x.drawImage(img, src.dx, src.dy, src.dw, src.dh);
+        x.restore();
       }
-      var rg = x.createLinearGradient(PX + PW - PW * 0.16, 0, PX + PW, 0);
-      rg.addColorStop(0, 'rgba(10,23,37,0)'); rg.addColorStop(1, 'rgba(10,23,37,.42)');
-      x.fillStyle = rg; x.fillRect(PX + PW - PW * 0.16, 0, PW * 0.16, CARDH);
-      var bg2 = x.createLinearGradient(0, CARDH - 90, 0, CARDH);
-      bg2.addColorStop(0, 'rgba(10,23,37,0)'); bg2.addColorStop(1, 'rgba(10,23,37,.22)');
-      x.fillStyle = bg2; x.fillRect(PX, CARDH - 90, PW, 90);
-      x.restore();
 
-      /* 자막 백판 — 명함 색(딥네이비) 반투명 판. 오른쪽 끝은 사진으로 스르륵 사라진다 */
-      var pg = x.createLinearGradient(PLX, 0, PLX + PLW, 0);
-      pg.addColorStop(0, 'rgba(8,18,31,0)'); pg.addColorStop(.14, 'rgba(8,18,31,.72)');
-      pg.addColorStop(.42, 'rgba(8,18,31,.88)'); pg.addColorStop(1, 'rgba(8,18,31,.94)');
-      x.save();
-      x.shadowColor = 'rgba(0,0,0,.30)'; x.shadowBlur = 26; x.shadowOffsetY = 8;
-      rr(x, PLX, PLY, PLW, PLH, 26); x.fillStyle = pg; x.fill();
-      x.restore();
-      /* 테두리도 오른쪽 끝에서 사라지게(사진 위에 직선이 남지 않도록) */
-      var stg = x.createLinearGradient(PLX, 0, PLX + PLW, 0);
-      stg.addColorStop(0, 'rgba(255,255,255,0)'); stg.addColorStop(.22, 'rgba(255,255,255,.05)');
-      stg.addColorStop(1, 'rgba(255,255,255,.10)');
-      x.strokeStyle = stg; x.lineWidth = 2;
-      rr(x, PLX, PLY, PLW, PLH, 26); x.stroke();
+      /* 덮개 — 전체를 반투명 딥네이비로 */
+      x.fillStyle = 'rgba(8,18,31,.90)';
+      x.fillRect(0, 0, W, CARDH);
 
-      /* 글 — 상호 · 직책 이름 · 전문분야 · 연락 · 강점 */
+      /* 창 — 좌측 절반 · 위 3분의2. 같은 사진을 그대로 얹고 오른쪽·아래만 부드럽게 녹인다 */
+      if (img && (img.naturalWidth || img.width)) {
+        var WW = Math.round(W * 0.50), WH = Math.round(CARDH * 0.63);
+        var tc = document.createElement('canvas'); tc.width = WW; tc.height = WH;
+        var t = tc.getContext('2d');
+        t.drawImage(img, src.dx, src.dy, src.dw, src.dh);
+        t.globalCompositeOperation = 'destination-in';
+        var gh = t.createLinearGradient(0, 0, WW, 0);
+        gh.addColorStop(0, 'rgba(0,0,0,1)'); gh.addColorStop(.56, 'rgba(0,0,0,1)');
+        gh.addColorStop(.74, 'rgba(0,0,0,.82)'); gh.addColorStop(.87, 'rgba(0,0,0,.46)');
+        gh.addColorStop(.95, 'rgba(0,0,0,.16)'); gh.addColorStop(1, 'rgba(0,0,0,0)');
+        t.fillStyle = gh; t.fillRect(0, 0, WW, WH);
+        var gv = t.createLinearGradient(0, 0, 0, WH);
+        gv.addColorStop(0, 'rgba(0,0,0,1)'); gv.addColorStop(.52, 'rgba(0,0,0,1)');
+        gv.addColorStop(.72, 'rgba(0,0,0,.82)'); gv.addColorStop(.86, 'rgba(0,0,0,.46)');
+        gv.addColorStop(.95, 'rgba(0,0,0,.16)'); gv.addColorStop(1, 'rgba(0,0,0,0)');
+        t.fillStyle = gv; t.fillRect(0, 0, WW, WH);
+        x.drawImage(tc, 0, 0);
+      }
+
+      /* 글 — 오른쪽 기둥: 상호 · 직책 이름 · 전화 · 팩스 · 메일 · 분야 */
+      var TX = Math.round(W * 0.535), TW2 = W - TX - 44;
+      var orgF = font(44, 900), orgLines = wrapWords(text(o.org || '전자명함'), orgF, TW2, 2);
+      if (orgLines.length === 2 && measure(orgLines[1], orgF) > TW2 * 0.9) { }
+      var hasRole = !!me.field;
+      var total = orgLines.length * 54 + 12 + 62 + 16 + 62 + 40 + 40 + (hasRole ? 56 : 0);
+      var ty = Math.max(34, Math.round((CARDH - total) / 2));
+
       x.textAlign = 'left';
-      var orgLines = wrapWords(text(o.org || '전자명함'), font(48, 900), TW, 2);
-      var hasBadge = !!me.field;
-      var blockH = orgLines.length * 60 + 58 + (hasBadge ? 52 : 0) + 62 + extra.length * 40 + (me.strength ? 40 : 0);
-      var cy = PLY + Math.max(14, Math.round((PLH - blockH) / 2));
-      x.fillStyle = '#ffffff'; x.font = font(48, 900);
-      orgLines.forEach(function (ln, i) { x.fillText(ln, TX, cy + 48 + i * 60); });
-      var ny = cy + orgLines.length * 60 + 12;
-      var tx2 = TX;
+      x.fillStyle = '#ffffff'; x.font = orgF;
+      orgLines.forEach(function (ln, i) { x.fillText(ln, TX, ty + 40 + i * 54); });
+      ty += orgLines.length * 54 + 12;
+
+      /* 직책 + 이름 */
+      var nx = TX;
       if (o.title) {
-        x.fillStyle = '#f2d8a8'; x.font = font(31, 800);
-        x.fillText(text(o.title), tx2, ny + 46);
-        tx2 += x.measureText(text(o.title)).width + 14;
+        x.fillStyle = '#f2d8a8'; x.font = font(30, 800);
+        var tt = clipText(o.title, font(30, 800), TW2 * 0.42);
+        x.fillText(tt, nx, ty + 46);
+        nx += measure(tt, font(30, 800)) + 14;
       }
-      x.fillStyle = '#ffffff'; x.font = font(56, 900);
-      x.fillText(clipText(me.name || '이름', font(56, 900), TX + TW - tx2), tx2, ny + 46);
-      var by = ny + 58;
-      if (hasBadge) {
-        x.font = font(27, 800);
-        var fw = Math.min(TW, x.measureText(text(me.field)).width + 46);
-        rr(x, TX, by + 4, fw, 44, 22);
+      x.fillStyle = '#ffffff'; x.font = font(66, 900);
+      x.fillText(clipText(me.name || '이름', font(66, 900), TX + TW2 - nx), nx, ty + 48);
+      ty += 62 + 16;
+
+      /* 연락 — 작은 금색 라벨 + 값 (화면의 아이콘 자리) */
+      function row(label, value, vs, col) {
+        x.fillStyle = '#c9a063'; x.font = font(22, 900);
+        x.fillText(label, TX, ty + 40);
+        x.fillStyle = col || '#ffffff'; x.font = font(vs, 900);
+        x.fillText(clipText(value, font(vs, 900), TW2 - 76), TX + 76, ty + 42);
+        ty += (vs > 40 ? 62 : 40);
+      }
+      row('TEL', me.phone || '—', 52, '#ffffff');
+      if (me.fax) row('FAX', me.fax, 30, '#cfe0f3');
+      if (me.email) row('MAIL', me.email, 30, '#dfe9f6');
+
+      if (hasRole) {
+        ty += 8;
+        x.font = font(24, 800);
+        var fw = Math.min(TW2, measure(me.field, font(24, 800)) + 46);
+        rr(x, TX, ty, fw, 44, 22);
         x.fillStyle = 'rgba(226,186,122,.14)'; x.fill();
         x.strokeStyle = 'rgba(226,186,122,.46)'; x.lineWidth = 2; x.stroke();
-        x.fillStyle = '#ffe3b0'; x.font = font(27, 800);
-        x.fillText(clipText(me.field, font(27, 800), fw - 40), TX + 20, by + 34);
-        by += 52;
-      }
-      /* 전화 — 가장 크게. 라벨은 글자로만(기기마다 다른 그림문자 금지) */
-      by += 8;
-      x.fillStyle = '#c9a063'; x.font = font(24, 900);
-      x.fillText('TEL', TX, by + 44);
-      x.fillStyle = '#ffffff'; x.font = font(56, 900);
-      x.fillText(text(me.phone || ''), TX + 78, by + 46);
-      by += 62;
-      extra.forEach(function (e) {
-        var lab = e.k === 'fax' ? 'FAX' : (e.k === 'mail' ? 'MAIL' : 'ADDR');
-        x.fillStyle = '#c9a063'; x.font = font(23, 900);
-        x.fillText(lab, TX, by + 26);
-        x.fillStyle = '#9fb0c8'; x.font = font(29, 700);
-        x.fillText(clipText(e.v, font(29, 700), TW - 86), TX + 78, by + 26);
-        by += 40;
-      });
-      if (me.strength) {
-        x.fillStyle = '#e2ba7a'; x.font = font(24, 900);
-        x.fillText('POINT', TX, by + 30);
-        x.fillStyle = '#efdfbd'; x.font = font(29, 700);
-        x.fillText(clipText(me.strength, font(29, 700), TW - 96), TX + 78, by + 30);
+        x.fillStyle = '#ffe3b0'; x.font = font(24, 800);
+        x.fillText(clipText(me.field, font(24, 800), fw - 40), TX + 20, ty + 30);
       }
 
-      /* 테두리 — 종이 */
-      x.strokeStyle = 'rgba(226,186,122,.26)'; x.lineWidth = 3;
-      rr(x, 1.5, 1.5, W - 3, CARDH - 3, 26); x.stroke();
+      /* 왼쪽 아래 — 창 밑에 주소(2줄) · 맨 아래 한 줄 강점 */
+      var aLines = me.bizAddr ? wrapWords(text(me.bizAddr), font(27, 700), Math.round(W * 0.46) - 40, 2) : [];
+      var strY = CARDH - 26, addrY = strY - (me.strength ? 42 : 0) - (aLines.length - 1) * 34;
+      if (aLines.length) {
+        x.fillStyle = '#c9d5e6'; x.font = font(27, 700);
+        aLines.forEach(function (ln, i) { x.fillText(ln, 44, addrY + i * 34); });
+      }
+      if (me.strength) {
+        x.fillStyle = '#efdfbd'; x.font = font(26, 800);
+        x.fillText(clipText(me.strength, font(26, 800), Math.round(W * 0.46) - 40), 44, strY);
+      }
 
       /* ★ 대표 매물 띠 — 명함 종이 바로 아래. 사진 왼쪽 · 글 오른쪽 */
       if (stars.length) {
@@ -1083,7 +1091,7 @@
     Promise.all(picJobs).then(function (list) {
       var main = list[0] || null;
       for (var k = 1; k < list.length; k++) imgs_by_idx[k - 1] = list[k];
-      try { paint(main) } catch (e) { paint(null) }
+      try { paint(main) } catch (e) { try { paint(null) } catch (e2) { toast('명함 이미지를 만들지 못했습니다 — 사진을 바꿔 다시 해 주세요', 3200) } }
     }).catch(function () { paint(null) });
   }
 
@@ -1129,6 +1137,7 @@
         + '</div>';
     });
 
+    h += '<button class="btn sm ghost wide" id="btnClearAll" type="button" style="margin:14px 0 0">매물장 비우기 (검수용 정리)</button>';
     h += '<p class="tiny">★ 별표를 누르면 명함 맨 위「새 물건표」로 올라갑니다.</p>';
     $('#v-list').innerHTML = h;
     items.slice(0, 12).forEach(ensureGeo);
@@ -1150,6 +1159,12 @@
     var ts = $('#tipStar');
     if (ts) $('#tipStarX').addEventListener('click', function () {
       var t = LS.get(K.tip, {}); t.star = 1; LS.set(K.tip, t); ts.remove();
+    });
+    var ca = $('#btnClearAll');
+    if (ca) ca.addEventListener('click', function () {
+      if (!S.items.length) { toast('매물장이 이미 비어 있습니다'); return; }
+      if (!confirm('매물장 ' + S.items.length + '건을 모두 지웁니다. 되돌릴 수 없습니다.')) return;
+      S.items = []; save(); toast('매물장을 비웠습니다'); viewList();
     });
     var td = $('#tipDemo');
     if (td) $('#tipDemoX').addEventListener('click', function () {
@@ -2246,6 +2261,11 @@
       if (S.me) toast('공유한 문자를 물건표로 만드는 중입니다');
     }
 
+    /* 357 — 검수용 예시(데모) 매물은 자동으로 지운다. 진짜 내 매물만 남는다 */
+    if (S.items && S.items.length) {
+      var kept = S.items.filter(function (x) { return !(x && (x.demo === 1 || /^demo\d*$/.test(String(x.id || '')))); });
+      if (kept.length !== S.items.length) { S.items = kept; LS.set(K.items, S.items); }
+    }
     if (!location.hash) location.hash = S.me ? '#/card' : '#/setup';
     render();
     kakaoBar();

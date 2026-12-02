@@ -415,6 +415,17 @@
       money: money,
       extras: it.showExtras === 0 ? [] : extras,
       sections: it.sections || null,
+      lease: (it.lease && it.lease.length) ? it.lease.slice(0, 8) : null,
+      leaseTotal: (function () {
+        if (it.leaseTotal) return it.leaseTotal;
+        if (!(it.lease && it.lease.length)) return null;
+        var sd = it.lease.reduce(function (a, r) { return a + (r.deposit || 0); }, 0);
+        var sm = it.lease.reduce(function (a, r) { return a + (r.monthly || 0); }, 0);
+        /* 문자에 「Total-보-5천 월-420만」이 있으면 그 합계가 맞다 — 행 합이 다르면 합계를 쓴다 */
+        return { deposit: it.deposit || sd, monthly: it.monthly || sm };
+      })(),
+      interest: it.interest || null,
+      bullets: it.bullets || null,
       tx: it.tx || null,
       appraisal: it.appraisal || null,
       use: it.use || (it.tags || []).slice(0, 3).join(' · ') || '용도 협의',
@@ -601,12 +612,19 @@
     out.storySize = st.size; out.storyLH = st.lh; out.storyLines = st.lines;
     out.story.h = Math.min(282, 92 + st.lines.length * st.lh + 30);
 
-    /* 01은 왼쪽 기둥 전체 폭(제원 2칸), 02·03은 그 아래 나란히 */
+    /* 01은 왼쪽 기둥 전체 폭(제원 2칸), 02·03은 그 아래 나란히, 04는 임대차 표(357) */
+    var leaseRows = (m.lease && m.lease.length) ? m.lease.length : 0;
+    var leaseH = 0;
+    if (leaseRows) {
+      /* 표가 있으면 설명 상자는 접고(그 글은 02 카드에 들어간다), 표 카드를 맨 아래에 둔다 */
+      out.story.h = 0;
+      leaseH = Math.min(258, 70 + leaseRows * 30 + (m.leaseTotal ? 34 : 0));
+    }
     var cardTop = out.story.y + out.story.h + 16;
-    var avail = contentBottom - cardTop;
-    var h1 = Math.round(Math.max(186, Math.min(226, avail * 0.44)));
+    var avail = contentBottom - cardTop - (leaseH ? leaseH + 16 : 0);
+    var h1 = Math.round(Math.max(170, Math.min(226, avail * (leaseH ? 0.46 : 0.44))));
     var h2 = avail - h1 - 16;
-    if (h2 < 220) { h1 = Math.round(avail * 0.4); h2 = avail - h1 - 16; }
+    if (h2 < (leaseH ? 150 : 220)) { h1 = Math.round(avail * 0.4); h2 = avail - h1 - 16; }
 
     var specs = m.specs || [];
     var half = Math.ceil(specs.length / 2);
@@ -619,6 +637,7 @@
     var c2w = Math.round((LW - 16) * 0.58), c3w = LW - 16 - c2w, y2 = cardTop + h1 + 16;
     out.cards.push({ k: 'c1', num: '01', t: '물건 개요', x: PAD, y: cardTop, w: LW, h: h1 });
     out.cards.push({ k: 'c2', num: '02', t: '핵심 포인트', x: PAD, y: y2, w: c2w, h: h2 });
+    if (leaseH) out.cards.push({ k: 'c4', num: '04', t: '임대차 현황', x: PAD, y: y2 + h2 + 16, w: LW, h: leaseH });
     /* 349번 — 금액 기준이 매가면 카드 이름도 「매매 조건」(잔가 계산을 하지 않으므로) */
     var c3t = (m.money && m.money.mode === 'exchange') ? '교환 조건' : ((m.money && m.money.mode === 'residual') ? '실투자 잔가' : '매매 조건');
     out.cards.push({ k: 'c3', num: '03', t: c3t, x: PAD + c2w + 16, y: y2, w: c3w, h: h2 });
@@ -630,7 +649,10 @@
     o = o || {};
     var W = PORT.W, H = PORT.H, PAD = 40;
     var headH = 236, footH = 176;
-    var top = headH, bottom = H - footH;
+    var leaseRowsP = (m.lease && m.lease.length) ? m.lease.length : 0;
+    var leaseHP = leaseRowsP ? Math.min(320, 74 + leaseRowsP * 36 + (m.leaseTotal ? 40 : 0)) : 0;
+    var footY = H - footH;
+    var top = headH, bottom = footY - (leaseHP ? leaseHP + 18 : 0);
     var cw = W - PAD * 2;
     var nPh = (m.photos || []).length;
     var hasLoc = !!(m.map || m.cad);
@@ -684,10 +706,11 @@
     cards.push({ k: 'c2', num: '02', t: '핵심 포인트', x: PAD, y: y, w: cw, h: F.c2 });
     y += F.c2 + F.gap;
     cards.push({ k: 'c3', num: '03', t: '투자 조건', x: PAD, y: y, w: cw, h: F.c3 });
+    if (leaseHP) cards.push({ k: 'c4', num: '04', t: '임대차 현황', x: PAD, y: footY - leaseHP, w: cw, h: leaseHP });
     return {
       W: W, H: H, orient: 'port', pad: PAD,
       head: { x: 0, y: 0, w: W, h: headH },
-      foot: { x: 0, y: bottom, w: W, h: footH },
+      foot: { x: 0, y: footY, w: W, h: footH },
       photo: MP.photo,
       inset: MP.inset || null,
       thumbs: MP.thumbs || { x: PAD, y: 0, w: cw, h: 0, gap: 10, cells: [] },
@@ -723,6 +746,24 @@
     x.restore();
     return true;
   }
+  /* 370 — 사진은 **100% 전체**가 보이게(잘리지 않게). 빈 자리는 흐린 같은 사진으로 채운다. */
+  function contain(x, img, dx, dy, dw, dh, radius) {
+    if (!img || !img.width) return false;
+    x.save();
+    if (radius) { rr(x, dx, dy, dw, dh, radius); x.clip(); } else { x.beginPath(); x.rect(dx, dy, dw, dh); x.clip(); }
+    var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    if (iw && ih) {
+      var sc = Math.max(dw / iw, dh / ih), w0 = iw * sc, h0 = ih * sc;
+      try { x.filter = 'blur(26px) brightness(.62) saturate(.9)'; } catch (e) { }
+      x.drawImage(img, dx + (dw - w0) / 2, dy + (dh - h0) / 2, w0, h0);
+      try { x.filter = 'none'; } catch (e) { }
+      var s2 = Math.min(dw / iw, dh / ih), w1 = iw * s2, h1 = ih * s2;
+      x.drawImage(img, dx + (dw - w1) / 2, dy + (dh - h1) / 2, w1, h1);
+    }
+    x.restore();
+    return true;
+  }
+
   /* 빨간 테두리선(271번) — 찍은 꼭짓점을 잇는 닫힌 다각형 */
   function polygon(x, pts, dx, dy, w, h) {
     if (!pts || pts.length < 3) return;
@@ -816,7 +857,7 @@
     }
 
     /* ---------- 물건 설명 (가로형은 왼쪽 기둥) ---------- */
-    if (land && P.story) {
+    if (land && P.story && P.story.h > 40) {
       var S0 = P.story;
       x.fillStyle = 'rgba(255,255,255,.03)';
       rr(x, S0.x, S0.y, S0.w, S0.h, 16); x.fill();
@@ -842,7 +883,7 @@
       if (land) { rr(x, ph.x, ph.y, ph.w, ph.h, 16); x.clip(); }
       else { rr(x, ph.x, ph.y, ph.w, ph.h, 10); x.clip(); }
       x.fillStyle = C.navy2; x.fillRect(ph.x, ph.y, ph.w, ph.h);
-      var drew = cover(x, imgs.main, ph.x, ph.y, ph.w, ph.h, 0);
+      var drew = contain(x, imgs.main, ph.x, ph.y, ph.w, ph.h, 0);
       if (!drew) {
         x.fillStyle = 'rgba(255,255,255,.06)'; x.fillRect(ph.x, ph.y, ph.w, ph.h);
         x.fillStyle = '#7d90aa'; x.font = f(land ? 26 : 30, 800); x.textAlign = 'center';
@@ -902,7 +943,7 @@
       x.save();
       rr(x, is.x, is.y, is.w, is.h, 10); x.clip();
       x.fillStyle = C.navy2; x.fillRect(is.x, is.y, is.w, is.h);
-      if (imgs.subs && imgs.subs[0]) cover(x, imgs.subs[0].img, is.x, is.y, is.w, is.h, 0);
+      if (imgs.subs && imgs.subs[0]) contain(x, imgs.subs[0].img, is.x, is.y, is.w, is.h, 0);
       x.restore();
     }
 
@@ -920,7 +961,7 @@
         for (var s2 = 0; s2 < subs.length; s2++) if (subs[s2].idx === cell.idx) sub = subs[s2];
         x.fillStyle = C.navy2; x.fillRect(cx, cy, cellW, T.h);
         if (sub && sub.img) {
-          cover(x, sub.img, cx, cy, cellW, T.h, 0);
+          contain(x, sub.img, cx, cy, cellW, T.h, 0);
           if (m.polygon && m.polygon.photo === sub.idx) polygon(x, m.polygon.points, cx, cy, cellW, T.h);
         }
       } else {
@@ -1026,6 +1067,29 @@
           x.fillStyle = C.ink2; x.font = f(17, 800);
           var ex0 = m.extras.map(function (e) { return e.t + ' ' + (e.lines[0] || ''); }).join('  ·  ');
           x.fillText(clip(ex0, f(17, 800), cd.w - pad * 2 - 16), cd.x + pad + 8, iy + 22);
+          iy += 36;
+        }
+        /* 설명 상자를 접은 경우(임대차 표가 있을 때) — 물건 설명은 이 카드 아래에 */
+        if (P.story && P.story.h <= 40 && m.story) {
+          /* 카드 폭에 맞춰 다시 접는다(설명 상자 폭으로 접힌 줄을 그대로 쓰면 넘친다) */
+          var boxW = cd.w - pad * 2 - 34;
+          var availH = cd.y + cd.h - iy - 10;
+          var st2 = null;
+          [18, 17, 16, 15, 14, 13].forEach(function (fs3) {
+            if (st2) return;
+            var lh3 = Math.round(fs3 * 1.45), ls3 = wrap(m.story, f(fs3, 500), boxW, 0);
+            if (ls3.length * lh3 <= availH - 16) st2 = { fs: fs3, lh: lh3, lines: ls3 };
+          });
+          if (!st2) {
+            var lh4 = 20, ls4 = wrap(m.story, f(13, 500), boxW, 0);
+            st2 = { fs: 13, lh: lh4, lines: ls4.slice(0, Math.max(1, Math.floor((availH - 16) / lh4))) };
+          }
+          if (st2 && st2.lines.length && availH > 30) {
+            x.fillStyle = '#f5f8fc'; rr(x, cd.x + pad, iy - 4, cd.w - pad * 2, st2.lines.length * st2.lh + 14, 8); x.fill();
+            x.fillStyle = C.org; x.fillRect(cd.x + pad, iy + 1, 3, st2.lines.length * st2.lh + 4);
+            x.fillStyle = C.ink2; x.font = f(st2.fs, 500);
+            st2.lines.forEach(function (ln5, i5) { x.fillText(ln5, cd.x + pad + 14, iy + 14 + i5 * st2.lh); });
+          }
         }
       } else {
         var exH = m.extras.length ? 32 : 0;
@@ -1056,6 +1120,46 @@
         sLines.forEach(function (ln, i) {
           x.fillText(ln, cd.x + pad + 16, sy + 24 + i * P.storyLH);
         });
+      }
+    } else if (cd.k === 'c4') {
+      /* 357 — 층별 임대차 현황 표. 칸 경계는 옅은 회색, 합계 줄은 금색 띠 */
+      var L = m.lease || [];
+      var pad4 = 20, top4 = cd.y + 78;
+      var fs4 = land ? 18 : 20, rh4 = land ? 26 : 28;
+      var cw4 = cd.w - pad4 * 2;
+      var cols4 = [
+        { x: 0, w: Math.round(cw4 * 0.13), t: '층' },
+        { x: Math.round(cw4 * 0.13), w: Math.round(cw4 * 0.30), t: '용도' },
+        { x: Math.round(cw4 * 0.43), w: Math.round(cw4 * 0.28), t: '보증금' },
+        { x: Math.round(cw4 * 0.71), w: Math.round(cw4 * 0.29), t: '월세' }
+      ];
+      x.fillStyle = '#eef2f8'; x.fillRect(cd.x + pad4, top4 - 24, cw4, 24);
+      x.fillStyle = C.ink3; x.font = f(fs4 - 2, 800);
+      cols4.forEach(function (c) { x.fillText(c.t, cd.x + pad4 + c.x + 8, top4 - 7); });
+      var maxRows = Math.max(1, Math.floor((cd.y + cd.h - (m.leaseTotal || m.interest ? 42 : 12) - top4) / rh4));
+      L.slice(0, maxRows).forEach(function (r, i) {
+        var ry = top4 + i * rh4;
+        if (i) { x.strokeStyle = '#eef2f7'; x.lineWidth = 1; x.beginPath(); x.moveTo(cd.x + pad4, ry); x.lineTo(cd.x + pad4 + cw4, ry); x.stroke(); }
+        x.fillStyle = C.ink; x.font = f(fs4, 800);
+        x.fillText(clip(r.floor || '', f(fs4, 800), cols4[0].w - 10), cd.x + pad4 + 8, ry + rh4 - 8);
+        x.fillStyle = C.ink2; x.font = f(fs4 - 1, 700);
+        x.fillText(clip(r.use || '—', f(fs4 - 1, 700), cols4[1].w - 10), cd.x + pad4 + cols4[1].x + 8, ry + rh4 - 8);
+        x.fillStyle = C.ink; x.font = f(fs4 - 1, 700);
+        x.fillText(r.deposit ? eok(r.deposit) : '—', cd.x + pad4 + cols4[2].x + 8, ry + rh4 - 8);
+        x.fillText(r.monthly ? eok(r.monthly) : '—', cd.x + pad4 + cols4[3].x + 8, ry + rh4 - 8);
+      });
+      if (m.leaseTotal || m.interest) {
+        var ty4 = cd.y + cd.h - 40;
+        x.fillStyle = 'rgba(255,122,0,.10)'; rr(x, cd.x + pad4, ty4, cw4, 32, 6); x.fill();
+        x.fillStyle = '#7a3b00'; x.font = f(fs4, 900);
+        var totTxt = '합계  보증금 ' + eok(m.leaseTotal && m.leaseTotal.deposit || 0) + ' / 월 ' + eok(m.leaseTotal && m.leaseTotal.monthly || 0);
+        x.fillText(totTxt, cd.x + pad4 + 12, ty4 + 22);
+        if (m.interest) {
+          x.textAlign = 'right';
+          x.fillStyle = '#8a4a12';
+          x.fillText('이자 ' + eok(m.interest) + ' 원', cd.x + pad4 + cw4 - 12, ty4 + 22);
+          x.textAlign = 'left';
+        }
       }
     } else if (cd.k === 'c3') {
       /* 321번 — 「03 실투자 잔가」 제목과 그 아래 「실인수 잔가」가 맞닿던 것: 아래로 넉넉히 띄운다 */
@@ -1398,7 +1502,21 @@
       var im = new Image(), done = false;
       function fin(v) { if (done) return; done = true; res(v); }
       if (cors) im.crossOrigin = 'anonymous';
-      im.onload = function () { fin((im.naturalWidth || im.width) ? im : null) };
+      im.onload = function () {
+        if (!(im.naturalWidth || im.width)) return fin(null);
+        /* 370 — 폰 화면 캡처는 그릴 때도 위아래 상태바·광고를 잘라 낸다 */
+        if (g.KTS_PHOTO && g.KTS_PHOTO.isCapture(im) && !/vworld\.kr/.test(src)) {
+          g.KTS_PHOTO.clean(src, im).then(function (d) {
+            if (!d || d === src) return fin(im);
+            var im2 = new Image();
+            im2.onload = function () { fin(im2); };
+            im2.onerror = function () { fin(im); };
+            im2.src = d;
+          });
+          return;
+        }
+        fin(im);
+      };
       im.onerror = function () { fin(null) };
       im.src = src;
       setTimeout(function () { fin(null) }, 9000);

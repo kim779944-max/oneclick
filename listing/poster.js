@@ -394,27 +394,52 @@
     }
   }
 
-  /* ---------------- 그리기 ---------------- */
+  /* ---------------- 그리기 ----------------
+     371 — 화면도 **저장 이미지와 똑같은 한 장**을 그린다(캔버스). DOM 판을 따로 그리지 않는다.
+     고치기는 [⋯] → 글자 고치기·사진에서 한다. 화면과 PNG가 100% 같다. */
+  var viewCv = null, drawSeq = 0;
   function render() {
     var wrap = $('#pwrap');
+    var seq = ++drawSeq;
     var R = renderModel();
-    var html = B.dom(R, orient);
-    wrap.innerHTML = '<div class="pbs" style="transform-origin:top left">' + html + '</div>';
     var P = B.plan(R, orient);
-    paintInsetDom(wrap.querySelector('.pb-page'), P);
-    var avail = Math.max(280, ($('#stage').clientWidth || 380) - 20);
-    scale = Math.min(1, avail / P.W);
-    var inner = wrap.firstChild;
-    inner.style.transform = 'scale(' + scale + ')';
-    inner.style.width = P.W + 'px';
-    inner.style.height = P.H + 'px';
-    wrap.style.width = Math.round(P.W * scale) + 'px';
-    wrap.style.height = Math.round(P.H * scale) + 'px';
-    wrap.style.margin = '0 auto';
-    window.KTS_POSTER = { model: M, plan: P, orient: orient };
-    if (marking && !guest) addMarkOverlay(P);
-    bindEdit();
-    bindSlots();
+    renderCanvas(orient).then(function (cv) {
+      if (seq !== drawSeq) return;
+      viewCv = cv;
+      wrap.innerHTML = '';
+      cv.style.width = 'auto';
+      cv.style.maxWidth = '100%';
+      cv.style.height = 'auto';
+      cv.style.display = 'block';
+      cv.style.margin = '0 auto';
+      cv.style.borderRadius = '10px';
+      cv.style.boxShadow = '0 12px 34px rgba(0,0,0,.46)';
+      cv.style.touchAction = 'manipulation';
+      wrap.appendChild(cv);
+      window.KTS_POSTER = { model: M, plan: P, orient: orient };
+      var hint = $('#hint');
+      if (hint) hint.textContent = marking ? '땅 모서리를 차례로 톡톡 찍으세요' : '고칠 곳은 오른쪽 위 「⋯」에서';
+      cv.addEventListener('click', function (e) {
+        if (!marking) return;
+        var r = cv.getBoundingClientRect();
+        markAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+      });
+    }).catch(function () {
+      wrap.innerHTML = '<p style="color:#ffb877;font-size:13px;text-align:center;padding:30px 10px">물건표를 그리지 못했습니다 — 사진을 한 장 줄여 다시 해 보세요.</p>';
+    });
+  }
+
+  function markAt(nx, ny) {
+    if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+    var P = B.plan(renderModel(), orient);
+    var ph = P.photo || { x: P.pad, y: 0, w: P.W - P.pad * 2, h: P.H * 0.45 };
+    if (!M.polygon) M.polygon = { photo: 0, points: [] };
+    M.polygon.photo = 0;
+    var px = (nx * P.W - ph.x) / ph.w, py = (ny * P.H - ph.y) / ph.h;
+    if (px < -0.02 || px > 1.02 || py < -0.02 || py > 1.02) { toast('사진 위를 찍어 주세요'); return; }
+    M.polygon.points.push([Math.max(0, Math.min(1, px)), Math.max(0, Math.min(1, py))]);
+    if (M.polygon.points.length > 12) M.polygon.points.shift();
+    persist(); render();
   }
 
   /* 302수리C — 큰 사진·위성·지적도 칸을 누르면 그 칸만 골라 바꾼다 */
@@ -580,8 +605,14 @@
           var c = document.createElement('canvas');
           c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
           c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-          try { M.photos.push(c.toDataURL('image/jpeg', 0.86)) } catch (e) { M.photos.push(fr.result) }
-          if (--left <= 0) { persist(); render(); toast('사진을 넣었습니다'); }
+          var data = fr.result;
+          try { data = c.toDataURL('image/jpeg', 0.86) } catch (e) { }
+          /* 370 — 폰 화면 캡처(로드뷰·디스코)는 위아래 상태바·광고·내비바를 잘라 낸다 */
+          var fin = function (v) {
+            M.photos.push(v || data);
+            if (--left <= 0) { persist(); render(); toast('사진을 넣었습니다'); }
+          };
+          if (window.KTS_PHOTO) KTS_PHOTO.clean(data).then(fin); else fin(data);
         };
         im.onerror = function () { if (--left <= 0) { persist(); render(); } };
         im.src = fr.result;
@@ -662,6 +693,13 @@
       + (M.polygon && M.polygon.points && M.polygon.points.length ? '<button class="btn sm" id="tMarkClear">선 지우기</button>' : '')
       + '</div><p class="note">대표 사진 위에서 땅 모서리를 차례로 톡톡 찍으면 빨간 테두리로 닫힙니다.</p></div>';
 
+    h += '<div class="grp"><b>글자 고치기 (그 자리에서)</b>'
+      + '<div class="inp"><span>제목</span><input id="tTitle" type="text" value="' + esc(M.title) + '"></div>'
+      + '<div class="inp"><span>핵심 조건</span><input id="tPoint" type="text" value="' + esc(M.point) + '"></div>'
+      + '<div class="inp"><span>주소</span><input id="tAddr" type="text" value="' + esc(M.addr) + '"></div>'
+      + '<div class="inp"><span>물건 설명</span><textarea id="tStory" rows="3" style="min-height:76px">' + esc(M.story) + '</textarea></div>'
+      + '<p class="note">고친 글자는 저장 이미지에도 그대로 들어갑니다.</p></div>';
+
     h += '<div class="grp"><b>추천 용도 · 연락처</b>'
       + '<div class="inp"><span>추천 용도</span><input id="tUse" type="text" value="' + esc(M.use) + '" placeholder="예) 풀빌라 단지 · 연수원"></div>'
       + '<div class="inp"><span>상호</span><input id="tOrg" type="text" value="' + esc(M.broker.org) + '"></div>'
@@ -673,6 +711,13 @@
     b.innerHTML = h;
 
     $('#tPhoto').addEventListener('change', function () { addPhotos(this.files); });
+    [['tTitle', 'title'], ['tPoint', 'point'], ['tAddr', 'addr'], ['tStory', 'story']].forEach(function (p2) {
+      var el = $('#' + p2[0]);
+      if (!el) return;
+      var push = function () { M[p2[1]] = el.value; persist(); render(); };
+      el.addEventListener('change', push);
+      el.addEventListener('blur', push);
+    });
     var tN = $('#tNew'); if (tN) tN.addEventListener('click', function () { closeTools(); openEntry(); });
     var cadA = $('#tCadAuto'), satA = $('#tSatAuto');
     if (cadA) cadA.addEventListener('click', function () {

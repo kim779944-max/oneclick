@@ -30,24 +30,42 @@
     'gagebu', 'missed', 'ecommerce', 'converter', 'catalog', 'ux', 'img', 'data', 'vendor',
     'manifest', 'favicon', 'icon', 'sw', 'home', 'new', 'list', 'card', 'price', 'setup', 'kts'];
 
-  function slugify(raw) {
+  function slugOne(raw) {
     var s = String(raw == null ? '' : raw);
-    try { s = decodeURIComponent(s); } catch (e) { }
     try { if (s.normalize) s = s.normalize('NFC'); } catch (e) { }
     s = s.trim().toLowerCase().replace(/\s+/g, '-');
     s = s.replace(/[^0-9a-z\uAC00-\uD7A3\-_]/g, '');
     s = s.replace(/-+/g, '-').replace(/^-+|-+$/g, '');
     return s.slice(0, 20);
   }
+  /* 357 — 「원클릭/김중계명함」처럼 폴더 한 칸까지 이름 주소로 쓴다 */
+  function slugify(raw) {
+    var s = String(raw == null ? '' : raw);
+    try { s = decodeURIComponent(s); } catch (e) { }
+    try { if (s.normalize) s = s.normalize('NFC'); } catch (e) { }
+    s = s.replace(/^\/+|\/+$/g, '');
+    var parts = s.split('/').map(function (x) { return slugOne(x); }).filter(Boolean);
+    if (parts.length > 2) parts = parts.slice(0, 2);
+    return parts.join('/');
+  }
   /* 못 쓰는 이유 — 없으면 '' */
   function slugProblem(slug) {
     if (!slug) return 'empty';
-    if (/^\d+$/.test(slug)) return 'digit';
-    if (slug.length < 2) return 'short';
-    if (RESERVED.indexOf(slug) >= 0) return 'reserved';
+    var parts = String(slug).split('/');
+    if (parts.length > 2) return 'deep';
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i];
+      if (!p) return 'empty';
+      if (/^\d+$/.test(p)) return 'digit';
+      if (p.length < 2) return 'short';
+    }
+    if (parts.length === 1 && RESERVED.indexOf(parts[0]) >= 0) return 'reserved';
+    if (String(slug).length > 26) return 'long';
     return '';
   }
   function slugMsg(p) {
+    if (p === 'deep') return '주소는 「폴더/이름」 두 칸까지만 됩니다';
+    if (p === 'long') return '주소가 너무 깁니다 — 조금 줄여 주세요';
     if (p === 'digit') return '숫자만으로는 주소를 만들 수 없습니다 — 이름이나 상호를 넣어 주세요';
     if (p === 'short') return '두 글자 이상 넣어 주세요';
     if (p === 'reserved') return '이 이름은 사이트 주소로 쓰고 있습니다 — 다른 이름을 넣어 주세요';
@@ -79,9 +97,10 @@
     var o = (g.location && g.location.origin) || '';
     return /^https:\/\/(www\.)?autooneclick\.com$/.test(o) ? o : CFG.home;
   }
-  function url(n) { return home() + '/' + n; }
-  /* QR·메시지에 담는 주소 — 이름 주소는 브라우저가 읽도록 퍼센트 인코딩 */
-  function qrUrl(n) { return home() + '/' + encodeURIComponent(n); }
+  function urlPath(n) { return String(n).split('/').map(encodeURIComponent).join('/'); }
+  function url(n) { return home() + '/' + urlPath(n); }
+  /* QR·메시지에 담는 주소 — 이름 주소는 브라우저가 읽도록 칸마다 퍼센트 인코딩 */
+  function qrUrl(n) { return home() + '/' + urlPath(n); }
   function isNo(n) { return /^\d{1,6}$/.test(String(n || '')); }
 
   /* 상대 주소(예: img/photo.jpg)는 손님 화면(/)에서 깨진다 — 절대 주소로 바꿔 담는다 */
