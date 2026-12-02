@@ -454,17 +454,26 @@ function tel(p){ return digits(p); }
 
 /* ---------- 파싱 ---------- */
 const ALIAS = {
-  name:['상호','상호명','업체','업체명','사무소','사무소명','가게','매장','이름'],
-  ceo:['대표','대표자','대표명','사장','사장님','성명'],
-  phone:['전화','전화번호','연락처','휴대폰','핸드폰','번호','폰'],
-  addr:['주소','소재지','위치']
+  name:['상호명','상호','업체명','업체','사무소명','사무소','가게','매장','이름','company','name','store'],
+  ceo:['대표자','대표명','대표','사장님','사장','성명','ceo','owner'],
+  phone:['전화번호','전화','연락처','휴대폰','핸드폰','휴대전화','폰번호','번호','phone','tel','mobile','hp'],
+  addr:['소재지','주소','위치','address','addr']
 };
 function headIndex(cells){
-  const map = {};
+  const best = {};
   cells.forEach((c,i)=>{
     const t = c.replace(/\s/g,'');
-    for(const k in ALIAS){ if(ALIAS[k].some(a=>t===a||t.indexOf(a)===0)){ if(map[k]===undefined) map[k]=i; } }
+    for(const k in ALIAS){
+      ALIAS[k].forEach((a,rank)=>{
+        let score = -1;
+        if(t === a) score = 200 + (100-rank);
+        else if(t.indexOf(a) === 0) score = 100 + (100-rank);
+        if(score > -1 && (!best[k] || score > best[k].score)) best[k] = {i:i, score:score};
+      });
+    }
   });
+  const map = {};
+  for(const k in best) map[k] = best[k].i;
   return map;
 }
 function splitLine(line){
