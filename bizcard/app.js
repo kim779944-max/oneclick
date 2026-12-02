@@ -913,21 +913,27 @@
         x.restore();
       }
 
-      /* 덮개 — 한 판에 **타원 구멍**(11시 모서리까지)을 뚫어 사진이 그대로 비친다 (379번) */
-      var off = document.createElement('canvas'); off.width = W; off.height = CARDH;
-      var o2 = off.getContext('2d');
-      var pg = o2.createLinearGradient(0, 0, W, CARDH);
-      pg.addColorStop(0, 'rgba(9,20,34,.90)'); pg.addColorStop(.40, 'rgba(8,17,30,.945)'); pg.addColorStop(1, 'rgba(6,14,26,.975)');
-      o2.fillStyle = pg; o2.fillRect(0, 0, W, CARDH);
-      o2.globalCompositeOperation = 'destination-out';
-      o2.save();
-      o2.translate(0, -CARDH * 0.08); o2.scale(W * 0.48, CARDH * 0.64);
-      var hg = o2.createRadialGradient(0, 0, 0.64, 0, 0, 1);
-      hg.addColorStop(0, 'rgba(0,0,0,1)'); hg.addColorStop(.74, 'rgba(0,0,0,1)');
-      hg.addColorStop(.84, 'rgba(0,0,0,.55)'); hg.addColorStop(.94, 'rgba(0,0,0,0)');
-      o2.fillStyle = hg; o2.beginPath(); o2.arc(0, 0, 1, 0, Math.PI * 2); o2.fill();
-      o2.restore();
-      x.save(); rr(x, 0, 0, W, CARDH, 26); x.clip(); x.drawImage(off, 0, 0); x.restore();
+      /* 덮개 — 전체를 반투명 딥네이비로 (화면과 같은 한 판) */
+      x.fillStyle = 'rgba(8,18,31,.90)';
+      x.fillRect(0, 0, W, CARDH);
+
+      /* 창 — **타원**(11시 모서리까지). 같은 사진을 그대로 얹고 경계만 넓게 녹인다 (379번) */
+      if (img && (img.naturalWidth || img.width)) {
+        var WW = Math.round(W * 0.64), WH = Math.round(CARDH * 0.94);
+        var tc = document.createElement('canvas'); tc.width = WW; tc.height = WH;
+        var t = tc.getContext('2d');
+        t.drawImage(img, src.dx, src.dy, src.dw, src.dh);
+        t.globalCompositeOperation = 'destination-in';
+        t.save();
+        t.translate(WW * 0.01, WH * 0.03); t.scale(WW * 0.74, WH * 0.60);
+        var gh = t.createRadialGradient(0, 0, 0.56, 0, 0, 1);
+        gh.addColorStop(0, 'rgba(0,0,0,1)'); gh.addColorStop(.56, 'rgba(0,0,0,1)');
+        gh.addColorStop(.70, 'rgba(0,0,0,.55)'); gh.addColorStop(.82, 'rgba(0,0,0,.18)');
+        gh.addColorStop(.92, 'rgba(0,0,0,0)');
+        t.fillStyle = gh; t.beginPath(); t.arc(0, 0, 1, 0, Math.PI * 2); t.fill();
+        t.restore();
+        x.drawImage(tc, 0, 0);
+      }
 
       /* 글 — 오른쪽 기둥: 상호 · 직책 이름 · 전화 · 팩스 · 메일 · 분야 */
       var TX = Math.round(W * 0.535), TW2 = W - TX - 44;
