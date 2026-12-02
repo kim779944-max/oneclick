@@ -706,6 +706,23 @@
     canvases = {};
     if (guest) return;
     LSSet(STATE, { orient: orient, m: M });
+    /* 물건표에서 넣고 뺀 사진을 매물장(명함·상세)에도 그대로 — 네 경로가 같은 사진·같은 배치를 쓴다 */
+    if (M && M.itemId) syncPhotos(M.itemId, M.photos);
+  }
+  function syncPhotos(id, photos) {
+    try {
+      var list = LS('kts_bc_items', []) || [];
+      var next = (photos || []).filter(Boolean);
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id !== id) continue;
+        var cur = list[i].photos || [];
+        var same = cur.length === next.length && cur.every(function (s, j) { return s === next[j]; });
+        if (same) return;
+        list[i].photos = next;
+        LSSet('kts_bc_items', list);
+        return;
+      }
+    } catch (e) { }
   }
 
   /* ---------------- 저장 ---------------- */
