@@ -1229,6 +1229,15 @@
     if (!g.KTS_PARSE) { toast('잠시 후 다시 시도해 주세요'); return; }
     pending = g.KTS_PARSE.parse(raw);
     viewNewPreview();
+    /* 373 — 규칙이 놓친 빈칸은 AI가 채운다(열쇠가 있는 기기만). 늦게 와도 미리보기를 다시 그린다 */
+    aiFill(raw, pending).then(function (ai) {
+      var n = aiMerge(pending, ai);
+      if (n > 0) {
+        pending.aiFilled = n;
+        viewNewPreview();
+        toast('AI가 빈칸 ' + n + '곳을 채웠습니다', 2600);
+      }
+    }).catch(function () { });
   }
 
   /* 349번 — 집합건물은 대지면적이 없어 「면적 미정」으로 보이던 것 → 전유·분양·평수로 보여 준다 */
@@ -1260,8 +1269,15 @@
     if (p.floor) rows.push(['층수', p.floor + '층']);
     rows.push(['가격', priceTxt]);
     if (p.loan) rows.push(['융자', money(p.loan) + ' 승계']);
-    if (p.buildM2 && (p.deposit || p.monthly)) {
+    /* 370 — 건물면적(buildM2)이 없어도 보증금·월세는 보여 준다(예전 버그) */
+    if (p.deposit || p.monthly) {
       rows.push(['임대', [p.deposit ? '보증금 ' + money(p.deposit) : '', p.monthly ? '월 ' + money(p.monthly) : ''].filter(Boolean).join(' / ')]);
+    }
+    if (p.interest) rows.push(['이자', money(p.interest)]);
+    if (p.lease && p.lease.length) {
+      rows.push(['임대차', p.lease.map(function (r) {
+        return [r.floor, r.use].filter(Boolean).join(' ') + ' ' + (r.deposit ? '보 ' + money(r.deposit) : '') + (r.monthly ? '/월 ' + money(r.monthly) : '');
+      }).join(' · ')]);
     }
     rows.push(['특징', (p.tags || []).join(' ') || '—']);
     rows.push(['연락처', p.phone || '—']);
@@ -1270,10 +1286,67 @@
     }).join('');
   }
 
+
+  /* ------------------------------------------------------------------------
+     373 — 2단 구조: ① 규칙 파서(위) ② AI가 규칙이 놓친 빈칸만 보강
+     · 열쇠(localStorage 'kts_ai_key')가 있는 기기에서만 돈다. 없으면 조용히 건너뛴다.
+     · 규칙이 채운 값은 건드리지 않는다(빈칸·임대차 표만).
+     ------------------------------------------------------------------------ */
+  function aiKey() {
+    var k = '';
+    try { k = localStorage.getItem('kts_ai_key') || localStorage.getItem('kts_gemini_key') || ''; } catch (e) { }
+    if (k && !/^__/.test(k)) return k;
+    try { if (g.KTS_AI && KTS_AI.key) return KTS_AI.key; } catch (e) { }
+    return '';
+  }
+  function aiFill(raw, p) {
+    var key = aiKey();
+    if (!key || !g.fetch) return Promise.resolve(null);
+    var prompt = '너는 한국 부동산 매물 문자를 정리하는 도우미다. 아래 문자에서 값이 분명한 것만 뽑아 JSON으로만 답한다.\n'
+      + '규칙: 숫자는 원 단위 정수. 모르면 null. 지어내지 말 것.\n'
+      + '형식: {"addr":string|null,"price":number|null,"deposit":number|null,"monthly":number|null,'
+      + '"loan":number|null,"interest":number|null,"buildM2":number|null,"areaM2":number|null,"zone":string|null,'
+      + '"lease":[{"floor":string,"use":string,"deposit":number|null,"monthly":number|null}],'
+      + '"points":[string]}\n'
+      + 'points에는 문자에 있는 사실만 한 줄씩(예: "보증금 5천 / 월 420만", "융자 7억5천 이자 287만").\n'
+      + '이미 규칙이 뽑은 값: ' + JSON.stringify({ addr: p.addr, price: p.price, deposit: p.deposit, monthly: p.monthly, loan: p.loan }) + '\n'
+      + '문자:\n' + String(raw).slice(0, 1800);
+    var models = ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite', 'gemini-3.5-flash'];
+    var call = function (i) {
+      if (i >= models.length) return Promise.resolve(null);
+      return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[i] + ':generateContent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0 }
+        })
+      }).then(function (r) {
+        if (!r.ok) return call(i + 1);
+        return r.json().then(function (j) {
+          var t = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(function (x) { return x.text || ''; }).join('');
+          try { return JSON.parse(String(t).replace(/^\s*```(?:json)?/, '').replace(/```\s*$/, '')); } catch (e) { return null; }
+        });
+      }).catch(function () { return call(i + 1); });
+    };
+    return call(0);
+  }
+  function aiMerge(p, ai) {
+    if (!ai || typeof ai !== 'object') return 0;
+    var n = 0;
+    ['addr', 'price', 'deposit', 'monthly', 'loan', 'interest', 'buildM2', 'areaM2'].forEach(function (k) {
+      if ((p[k] == null || p[k] === '' || p[k] === 0) && ai[k]) { p[k] = ai[k]; n++; }
+    });
+    if (!p.lease && ai.lease && ai.lease.length) { p.lease = ai.lease.slice(0, 8); n++; }
+    if ((!p.tags || !p.tags.length) && ai.zone) { p.tags = [ai.zone]; n++; }
+    if (ai.points && ai.points.length) { p.aiPoints = ai.points.slice(0, 3); }
+    return n;
+  }
+
   function viewNewPreview() {
     var p = pending;
     var h = '';
-    h += '<div class="page-h"><b>물건표 완성</b><span>' + ((p.missing && p.missing.length) ? p.missing.join('·') + ' 확인' : '모두 채움') + '</span></div>';
+    h += '<div class="page-h"><b>물건표 완성</b><span>' + ((p.missing && p.missing.length) ? p.missing.join('·') + ' 확인' : (p.aiFilled ? 'AI 보강 ' + p.aiFilled + '곳' : '모두 채움')) + '</span></div>';
     h += '<div class="obj-table"><div class="ot-h">물 건 표</div><table>' + tableRows(p) + '</table></div>';
     if (p.missing && p.missing.length) {
       h += '<p class="warnline">문자에 ' + p.missing.join('·') + '이(가) 없습니다. 담은 뒤 매물 상세에서 고칠 수 있습니다.</p>';
