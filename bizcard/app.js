@@ -36,6 +36,19 @@
     if (g.KTS_SHORT && KTS_SHORT.url) return KTS_SHORT.url(slug);
     return location.origin + '/' + String(slug).split('/').map(encodeURIComponent).join('/');
   }
+  /* 386번 — 화면에 보이는 주소는 %EC%… 대신 읽을 수 있는 한글로 (링크·QR·복사는 원래 주소 그대로) */
+  function prettyUrl(u) {
+    var s = String(u || '').replace(/^https?:\/\//, '');
+    try { s = decodeURI(s); } catch (e) { }
+    return s;
+  }
+  /* 384번 — 명함 배경 덮개(딥네이비 #0A1725) 두 겹. app.css 의 .bp-veil 과 멈춤점이 같아야 한다
+     x: 왼쪽 30%까지는 사진 그대로 → 오른쪽 글 기둥(53.5%~)으로 짙어짐
+     y: 위 46%까지는 사진 그대로 → 아래 주소·강점 줄로 짙어짐 */
+  var VEIL = [
+    { dir: 'x', stops: [[0, 0], [0.30, 0], [0.40, 0.35], [0.50, 0.78], [0.58, 0.92], [1, 0.95]] },
+    { dir: 'y', stops: [[0, 0], [0.46, 0], [0.66, 0.45], [0.86, 0.88], [1, 0.96]] }
+  ];
   function ago(ts) {
     var d = Math.floor((Date.now() - ts) / 86400000);
     if (d <= 0) return '오늘';
@@ -589,7 +602,7 @@
   function openExport() {
     var me = S.me || {};
     var starred = S.items.filter(function (x) { return x.starred });
-    var nowAddr = shortBase() ? shortBase().replace(/^https?:\/\//, '') : '';
+    var nowAddr = shortBase() ? prettyUrl(shortBase()) : '';
     var box = document.createElement('div');
     box.className = 'exwrap';
     box.innerHTML = '<div class="exbox" role="dialog" aria-label="내보내기">'
@@ -678,13 +691,13 @@
       S.me.shortUrl = r.url; save();
       if ($('#sealCv')) paintSeal($('#sealCv'), 92);
       var text = (S.me.name || '') + (S.me.org ? ' · ' + S.me.org : '') + ' 전자명함\n' + r.url;
-      out.innerHTML = '<div class="ex-done"><span>' + (r.slug ? '내 이름 주소' : '짧은 주소') + '</span><b>' + esc(r.url.replace(/^https?:\/\//, '')) + '</b></div>'
+      out.innerHTML = '<div class="ex-done"><span>' + (r.slug ? '내 이름 주소' : '짧은 주소') + '</span><b>' + esc(prettyUrl(r.url)) + '</b></div>'
         + '<div class="ex-row"><button type="button" class="btn sm main" data-ex="copy">주소 복사</button>'
         + '<button type="button" class="btn sm" data-ex="send">카톡·문자로 보내기</button>'
         + '<button type="button" class="btn sm ghost" data-ex="long">긴 주소</button></div>';
       out.querySelector('[data-ex="copy"]').addEventListener('click', function () {
-        if (navigator.clipboard) navigator.clipboard.writeText(r.url).then(function () { toast('짧은 주소를 복사했습니다 — ' + r.url); });
-        else toast(r.url);
+        if (navigator.clipboard) navigator.clipboard.writeText(r.url).then(function () { toast('짧은 주소를 복사했습니다 — ' + prettyUrl(r.url)); });
+        else toast(prettyUrl(r.url));
       });
       out.querySelector('[data-ex="send"]').addEventListener('click', function () {
         if (shareOnce((S.me.name || 'KTS') + ' 전자명함', text, r.url)) return;
@@ -913,27 +926,14 @@
         x.restore();
       }
 
-      /* 덮개 — 전체를 반투명 딥네이비로 (화면과 같은 한 판) */
-      x.fillStyle = 'rgba(8,18,31,.90)';
-      x.fillRect(0, 0, W, CARDH);
-
-      /* 창 — **타원**(11시 모서리까지). 같은 사진을 그대로 얹고 경계만 넓게 녹인다 (379번) */
-      if (img && (img.naturalWidth || img.width)) {
-        var WW = Math.round(W * 0.64), WH = Math.round(CARDH * 0.94);
-        var tc = document.createElement('canvas'); tc.width = WW; tc.height = WH;
-        var t = tc.getContext('2d');
-        t.drawImage(img, src.dx, src.dy, src.dw, src.dh);
-        t.globalCompositeOperation = 'destination-in';
-        t.save();
-        t.translate(WW * 0.01, WH * 0.03); t.scale(WW * 0.74, WH * 0.60);
-        var gh = t.createRadialGradient(0, 0, 0.56, 0, 0, 1);
-        gh.addColorStop(0, 'rgba(0,0,0,1)'); gh.addColorStop(.56, 'rgba(0,0,0,1)');
-        gh.addColorStop(.70, 'rgba(0,0,0,.55)'); gh.addColorStop(.82, 'rgba(0,0,0,.18)');
-        gh.addColorStop(.92, 'rgba(0,0,0,0)');
-        t.fillStyle = gh; t.beginPath(); t.arc(0, 0, 1, 0, Math.PI * 2); t.fill();
-        t.restore();
-        x.drawImage(tc, 0, 0);
-      }
+      /* 384번 — 사각 창·타원 구멍 없이 사진이 명함 전체에 꽉 깔리고,
+         글자가 있는 오른쪽 기둥·아래쪽으로 딥네이비가 자연스럽게 스며든다.
+         화면(app.css .bp-veil)과 **같은 두 겹 그라데이션·같은 멈춤점**을 쓴다. */
+      VEIL.forEach(function (v) {
+        var gr = v.dir === 'x' ? x.createLinearGradient(0, 0, W, 0) : x.createLinearGradient(0, 0, 0, CARDH);
+        v.stops.forEach(function (st) { gr.addColorStop(st[0], 'rgba(10,23,37,' + st[1] + ')'); });
+        x.fillStyle = gr; x.fillRect(0, 0, W, CARDH);
+      });
 
       /* 글 — 오른쪽 기둥: 상호 · 직책 이름 · 전화 · 팩스 · 메일 · 분야 */
       var TX = Math.round(W * 0.535), TW2 = W - TX - 44;
@@ -1206,6 +1206,53 @@
 
   /* ---------------- ④ 문자 → 5초 ---------------- */
   var pending = null;
+  /* 390번 — 문자 넣기 화면에서 사진도 바로 첨부(최대 6장, 고른 순서 그대로) → 담으면 물건표로 넘어간다 */
+  var newPhotos = [];
+  var NEW_PH_MAX = 6;
+  function newPhotoBox() {
+    var h = '<div class="np-box" id="npBox">';
+    h += '<div class="np-h"><b>사진 첨부</b><span>' + (newPhotos.length ? newPhotos.length + '장 · 앞의 1장이 대표' : '최대 ' + NEW_PH_MAX + '장 · 없으면 지적항공도로 마감') + '</span></div>';
+    h += '<div class="np-row">';
+    newPhotos.forEach(function (s, i) {
+      h += '<span class="np-th"><img src="' + esc(s) + '" alt="사진 ' + (i + 1) + '">' + (i === 0 ? '<em>대표</em>' : '') + '<i role="button" aria-label="사진 빼기" data-np-del="' + i + '">✕</i></span>';
+    });
+    if (newPhotos.length < NEW_PH_MAX) {
+      h += '<label class="np-add">' + IC.plus + '<span>사진</span><input type="file" id="npFile" accept="image/*" multiple></label>';
+    }
+    h += '</div></div>';
+    return h;
+  }
+  function bindNewPhotos() {
+    var box = $('#npBox'); if (!box) return;
+    var inp = $('#npFile');
+    if (inp) inp.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(inp.files || []).slice(0, NEW_PH_MAX - newPhotos.length);
+      if (!files.length) return;
+      /* 줄이는 시간이 사진마다 달라도 고른 순서 그대로 — 끝난 순서(push)가 아니라 인덱스 자리에 */
+      var out = new Array(files.length), left = files.length;
+      files.forEach(function (f, i) {
+        compress(f, function (data) {
+          out[i] = data || '';
+          if (--left > 0) return;
+          newPhotos = newPhotos.concat(out.filter(Boolean)).slice(0, NEW_PH_MAX);
+          repaintNewPhotos();
+          toast('사진 ' + newPhotos.length + '장을 붙였습니다');
+        }, 1400, 0.82);
+      });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-np-del]'), function (b) {
+      b.addEventListener('click', function (e) {
+        e.preventDefault();
+        newPhotos.splice(+b.getAttribute('data-np-del'), 1);
+        repaintNewPhotos();
+      });
+    });
+  }
+  function repaintNewPhotos() {
+    var box = $('#npBox'); if (!box) return;
+    box.outerHTML = newPhotoBox();
+    bindNewPhotos();
+  }
   function viewNew() {
     if (pending) { viewNewPreview(); return; }
     var h = '';
@@ -1213,9 +1260,11 @@
     h += '<div class="step"><i>1</i><b>받은 매물 문자를 그대로 붙여넣으세요</b></div>';
     h += '<textarea id="raw" class="ta" placeholder="예)&#10;[한빛부동산] 가평 북면 목동리 271 임야 1,200평 매매 3억8천 보전관리 010-2345-6789"></textarea>';
     h += '<div class="ta-row"><button class="btn sm" id="btnClip">' + IC.copy + ' 붙여넣기</button><button class="btn sm" id="btnClear">지우기</button></div>';
+    h += newPhotoBox();
     h += '<button class="big" id="btnParse">5초 만에 매물장 만들기</button>';
-    h += '<p class="tiny">소재지는 4대 공부(토지·건축물·지적·이용계획)까지 자동으로 붙습니다.</p>';
+    h += '<p class="tiny">소재지는 4대 공부(토지·건축물·지적·이용계획)까지 자동으로 붙습니다. 사진은 물건표에 그대로 들어갑니다.</p>';
     $('#v-new').innerHTML = h;
+    bindNewPhotos();
 
     /* 안드로이드 [공유]로 들어온 문자는 곧바로 물건표로 (pending 을 바로 세팅해야 다시 그려도 살아남는다) */
     var shared = LS.get(K.shared, '');
@@ -1389,9 +1438,12 @@
     if (p.missing && p.missing.length) {
       h += '<p class="warnline">문자에 ' + p.missing.join('·') + '이(가) 없습니다. 담은 뒤 매물 상세에서 고칠 수 있습니다.</p>';
     }
-    h += '<button class="big" id="btnSave">매물장에 담기</button>';
+    h += newPhotoBox();
+    h += '<button class="big" id="btnPoster">' + IC.plus + ' 담고 물건표로 바로 가기</button>';
+    h += '<button class="btn wide2" id="btnSave">매물장에만 담기</button>';
     h += '<button class="btn ghost wide2" id="btnAgain">다시 넣기</button>';
     $('#v-new').innerHTML = h;
+    bindNewPhotos();
     /* 등록하는 순간 4대 공부를 한 번 받아 둔다 — 담으면 상세·매물장·물건표가 바로 쓴다 */
     var pv = p._gbIt;
     if (!pv && p.addr) pv = p._gbIt = { addr: p.addr, gb: null, gbSt: 'loading' };
@@ -1400,18 +1452,33 @@
       syncGbPrev(pv);
       KTS_PARCEL.ensure(pv, { onUpdate: function () { syncGbPrev(pv); } }).then(function () { syncGbPrev(pv); });
     }
-    $('#btnSave').addEventListener('click', function () {
+    function commit(toPoster) {
       var it = baseItem(p);
       if (p._gbIt && p._gbIt.gb) g.KTS_PARCEL && KTS_PARCEL.apply(it, p._gbIt.gb);
       /* 별표는 당사자가 직접 누를 때만 — 새 매물이 명함에 저절로 올라가지 않는다 */
       it.starred = false;
-      S.items.push(it); save();
+      it.photos = newPhotos.slice(0, NEW_PH_MAX);
+      S.items.push(it);
+      /* 물건표(/listing/poster.html)는 같은 저장소(kts_bc_items)를 읽는다 — 넘어가기 전에 바로 써 둔다 */
+      clearTimeout(saveTimer);
+      try { localStorage.setItem(K.items, JSON.stringify(S.items)); } catch (e) {
+        it.photos = []; toast('사진이 너무 커서 사진 없이 담았습니다 — 물건표에서 다시 넣어 주세요', 3600);
+        try { localStorage.setItem(K.items, JSON.stringify(S.items)); } catch (e2) { }
+      }
+      save();
       /* 저장 시점에 한 번 더 — 등록 화면에서 이미 받았으면 캐시에서 즉시(같은 지번 재조회 없음) */
       if (g.KTS_PARCEL && it.addr) KTS_PARCEL.ensure(it).then(function () { KTS_PARCEL.putItem(it); });
-      pending = null;
+      pending = null; newPhotos = [];
+      if (toPoster) {
+        toast('물건표로 넘어갑니다 — 사진 ' + it.photos.length + '장', 2000);
+        setTimeout(function () { location.href = posterUrl(it.id); }, 220);
+        return;
+      }
       toast('매물장에 담았습니다 — 명함에 올리려면 매물장에서 ★를 누르세요', 3200);
       setTimeout(function () { go('#/item/' + it.id); }, 220);
-    });
+    }
+    $('#btnPoster').addEventListener('click', function () { commit(true); });
+    $('#btnSave').addEventListener('click', function () { commit(false); });
     $('#btnAgain').addEventListener('click', function () { pending = null; viewNew(); });
   }
 

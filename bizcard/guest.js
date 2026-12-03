@@ -131,7 +131,7 @@
     /* 덮개 — 전체를 반투명 딥네이비로 덮고, 좌상단 11시 쪽 6분의2 창만 밑그림을 그대로 얹는다.
        창의 오른쪽·아래 경계는 넓은 그라데이션(마스크)으로 부드럽게 녹아든다. */
     h += '<div class="bp-veil" aria-hidden="true"></div>';
-    h += '<div class="bp-win" aria-hidden="true"><span class="bp-card" style="background-image:url(&quot;' + bg + '&quot;)"></span></div>';
+    /* 384번 — 창(bp-win) 없이 덮개 한 장의 그라데이션만 (사진은 전체에 꽉) */
     h += '<div class="bp-in">';
     h += '<div class="co">' + esc(o.org || '전자명함') + '</div>';
     h += '<div class="nm">' + (o.title ? '<em>' + esc(o.title) + '</em>' : '') + '<b>' + esc(me.name || '이름') + '</b></div>';
