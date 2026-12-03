@@ -311,7 +311,7 @@
       lines.push('매매가가 비어 부채비율을 계산하지 못했습니다 — 매매가를 넣어 주세요.');
     }
     if (invest != null) {
-      lines.push('실투자금 ' + won(invest) + ' — 매매가 ' + won(sale) + ' − 융자 ' + won(loan || 0) + ' − 보증금 ' + won(dep) + '.');
+      lines.push('실투자금 ' + won(invest) + ' — 매매가 ' + won(sale) + ' − 융자 ' + (loan ? won(loan) : '0원') + ' − 보증금 ' + (dep ? won(dep) : '0원') + '.');
     }
     if (net != null) {
       lines.push('월 순수익 ' + won(net) + ' — 월세 ' + won(rent) + ' − 이자 ' + won(intr) +
@@ -364,7 +364,7 @@
     var vwDown = (it.gbSt === 'PARTIAL') || (gb.st === 'PARTIAL');
     var gross = +(it.buildM2 || b0.totArea || 0) || null;
     var jiga = jigaOf(gb) || (+it.jiga || null);
-    var jimok = ch.lndcgrCodeNm || it.kind || '';
+    var jimok = ch.lndcgrCodeNm || '';
     var L = leasesOf(it);
     var sale = it.price || null;
     var loan = it.loan || null;
@@ -372,13 +372,16 @@
     var rent = L.sumRent ? L.sumRent * 1e4 : null;
     var realInvest = it.realInvest != null ? it.realInvest : (sale ? Math.max(0, sale - (loan || 0) - (dep || 0)) : null);
     var RIGHTS = rightsOf(it, sale, loan, L);
-    var useName = [b0.mainPurpsCdNm, b0.strctCdNm].filter(Boolean).join(' · ') || it.use || it.kind || '';
+    /* 지목(전·답·임야…)은 건축물 이름이 아니다 — 대장에 건물이 없으면 건축물 칸은 비워 둔다 */
+    var JIMOK = /^(전|답|대|대지|임야|잡종지|구거|유지|도로|하천|제방|공원|체육용지|유원지|종교용지|사적지|묘지|광천지|염전|학교용지|주차장|주유소용지|창고용지|양어장|목장용지|공장용지)$/;
+    var kindAsUse = (it.kind && !JIMOK.test(String(it.kind).trim())) ? it.kind : '';
+    var useName = [b0.mainPurpsCdNm, b0.strctCdNm].filter(Boolean).join(' · ') || it.use || kindAsUse;
     var floors = b0.grndFlrCnt ? ('지상 ' + b0.grndFlrCnt + '층' + (b0.ugrndFlrCnt ? ' · 지하 ' + b0.ugrndFlrCnt + '층' : '')) : (it.floor ? '지상 ' + it.floor + '층' : '');
     var builtY = String(b0.useAprDay || b0.built || '').slice(0, 4) || it.built || '';
     var road = ch.roadSideCodeNm || (gb.toji && gb.toji.roadSideCodeNm) || '';
 
     var specs = [
-      { ic: 'land', lab: '대지면적', val: areaM2 ? num(areaM2, 1) + '㎡ (' + num(Math.round(areaM2 / 3.305785)) + '평)' : '—', note: jimok ? '지목 ' + jimok : (vwDown ? '정부 서버 일시 점검 중' : '토지대장 확인') },
+      { ic: 'land', lab: '대지면적', val: areaM2 ? num(areaM2, 1) + '㎡ (' + num(Math.round(areaM2 / 3.305785)) + '평)' : '—', note: (ch.lndcgrCodeNm ? '지목 ' + ch.lndcgrCodeNm : (jimok ? jimok : (vwDown ? '정부 서버 일시 점검 중' : '토지대장 확인'))) },
       { ic: 'zone', lab: '용도지역', val: zone || '—', note: ZONE[zone] ? '건폐율 ' + ZONE[zone][0] + '% · 용적률 ' + ZONE[zone][1] + '%' : (vwDown ? '정부 서버 일시 점검 중' : '토지이용계획 확인') },
       { ic: 'bldg', lab: '건축물', val: useName || '—', note: floors || '건축물대장 확인' },
       { ic: 'area', lab: '연면적', val: gross ? num(gross, 1) + '㎡ (' + num(Math.round(gross / 3.305785)) + '평)' : '—', note: [builtY ? builtY + '년' : '', road ? '도로 ' + road : ''].filter(Boolean).join(' · ') || '건축물대장 확인' },
@@ -749,9 +752,9 @@
     var over = rows.length > cap;
     var show = over ? rows.slice(0, cap - 1) : rows.slice(0, cap);
     var note = L.note || (over ? '나머지 ' + (rows.length - show.length) + '실은 합계에 포함했습니다.' : '');
-    var tables = [show.slice(0, Math.ceil(show.length / 2)), show.slice(Math.ceil(show.length / 2))];
-    var tw = (cd.w - 40 - 22) / 2;
-    var rowsN = Math.max(1, Math.ceil(show.length / 2));
+    var tables = show.length <= 3 ? [show] : [show.slice(0, Math.ceil(show.length / 2)), show.slice(Math.ceil(show.length / 2))];
+    var tw = tables.length > 1 ? (cd.w - 40 - 22) / 2 : cd.w - 40;
+    var rowsN = Math.max(1, Math.ceil(show.length / tables.length));
     var rh = Math.max(17, Math.min(land ? 30 : 34, Math.floor((cd.h - 58 - 26 - 28 - 16) / rowsN)));
     var top = 58, headH = 26, sumH = 28;
     tables.forEach(function (list, ti) {
@@ -771,7 +774,7 @@
       h += '<div style="' + abs(x, sy, tw, sumH) + 'background:#fdf7ea;border-top:1.5px solid rgba(212,175,55,.55);display:flex;align-items:center;font-size:11.5px;font-weight:900;color:' + C.navy + '">';
       h += '<span style="flex:0 0 46%;padding-left:10px">' + (ti === 0 ? '합계 ' + L.rows.length + '실' : '') + '</span><span style="flex:0 0 27%;text-align:right;color:#c2410c">' + (ti === 0 ? num(L.sumDep) + '만' : '') + '</span><span style="flex:0 0 27%;text-align:right;color:#c2410c;padding-right:10px">' + (ti === 0 ? num(L.sumRent) + '만' : '') + '</span></div>';
     });
-    var noteY = top + headH + Math.ceil(show.length / 2) * rh + sumH + 8;
+    var noteY = top + headH + rowsN * rh + sumH + 8;
     if (note) h += '<div style="' + abs(22, noteY, cd.w - 44, 18) + 'font-size:11px;line-height:18px;color:#8e9aab;white-space:nowrap;overflow:hidden"><i style="display:inline-block;width:4px;height:4px;border-radius:50%;background:#ffb066;margin-right:6px;vertical-align:2px"></i>' + esc(clip(note, font(11, 600), cd.w - 60)) + '</div>';
     return h;
   }
@@ -1018,9 +1021,9 @@
     var rows = L.rows, over = rows.length > cap;
     var show = over ? rows.slice(0, cap - 1) : rows.slice(0, cap);
     var note = L.note || (over ? '나머지 ' + (rows.length - show.length) + '실은 합계에 포함했습니다.' : '');
-    var tw = (cd.w - 40 - 22) / 2;
-    var tables = [show.slice(0, Math.ceil(show.length / 2)), show.slice(Math.ceil(show.length / 2))];
-    var rowsN = Math.max(1, Math.ceil(show.length / 2));
+    var tables = show.length <= 3 ? [show] : [show.slice(0, Math.ceil(show.length / 2)), show.slice(Math.ceil(show.length / 2))];
+    var tw = tables.length > 1 ? (cd.w - 40 - 22) / 2 : cd.w - 40;
+    var rowsN = Math.max(1, Math.ceil(show.length / tables.length));
     var rh = Math.max(17, Math.min(land ? 30 : 34, Math.floor((cd.h - 58 - 26 - 28 - 16) / rowsN)));
     var top = cd.y + 58, headH = 26, sumH = 28;
     tables.forEach(function (list, ti) {
@@ -1048,7 +1051,7 @@
         t(x, num(L.sumRent) + '만', xx + tw - 10, sy + 19, 11.5, 900, '#c2410c', 'right');
       }
     });
-    var noteY = top + headH + Math.ceil(show.length / 2) * rh + sumH + 16;
+    var noteY = top + headH + rowsN * rh + sumH + 16;
     if (note) {
       x.fillStyle = '#ffb066'; x.beginPath(); x.arc(cd.x + 25, noteY - 4, 2, 0, Math.PI * 2); x.fill();
       t(x, note, cd.x + 33, noteY, 11, 600, '#8e9aab', 'left', cd.w - 60);

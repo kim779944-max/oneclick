@@ -433,6 +433,9 @@
             else if (gb.char && gb.char.lndcgrCodeNm) IT.title = (String(gb.addr || IT.addr).split(' ').slice(-2).join(' ') || '') + ' ' + gb.char.lndcgrCodeNm;
           }
           saveItem(); redraw();
+          if (gb.st !== 'OK' || !$('#entry') || $('#entry').classList.contains('fold')) {
+            toast(gb.st === 'OK' ? '4대 공부·권리분석까지 채웠습니다' : '일부 칸은 정부 서버 점검 중입니다 — 나머지는 그대로 완성됐습니다', 3000);
+          }
           note(gb.st === 'OK' ? '4대 공부·지적항공도를 채웠습니다.'
             : (gb.st === 'PARTIAL' ? '좌표와 건축물대장은 채웠습니다 — 브이월드(토지대장·공시지가·이용계획)가 응답하지 않아 그 칸은 「정부 서버 일시 점검 중」으로 남겼습니다. [⋯] → 「4대 공부 다시 받기」로 다시 시도할 수 있습니다.'
               : '주소는 읽었지만 대장 정보가 비어 있습니다.'), gb.st === 'OK' ? 'ok' : 'warn');
