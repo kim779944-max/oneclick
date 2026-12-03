@@ -12,11 +12,33 @@
     key: 'kts_corps_key',
     demo: 'kts_corps_demo_used',
     store: 'kts_corps_store',
-    face: 'kts_corps_face'
+    face: 'kts_corps_face',
+    bg: 'kts_corps_bg'
   };
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { } }
+
+  /* ─────────────────────────── 왕국 실사 배경 5컷 ───────────────────────────
+     · 기본은 bg/{테마}.jpg (1536×864 실사)
+     · 대표님이 자기 사진으로 바꾸면 이 브라우저(localStorage)에만 저장 */
+  var BG_SRC = {
+    pharaoh: 'bg/pharaoh.jpg',
+    hanbok: 'bg/hanbok.jpg',
+    factory: 'bg/factory.jpg',
+    village: 'bg/village.jpg',
+    three: 'bg/three.jpg'
+  };
+  function bgMap() {
+    try { var v = JSON.parse(lsGet(LS.bg) || '{}'); return (v && typeof v === 'object') ? v : {}; } catch (e) { return {}; }
+  }
+  function applyBg() {
+    var st = $('#stage');
+    if (!st) return;
+    var m = bgMap(), src = m[state.theme] || BG_SRC[state.theme] || '';
+    if (src) { st.style.backgroundImage = "url('" + src + "')"; st.classList.add('hasbg'); }
+    else { st.style.backgroundImage = ''; st.classList.remove('hasbg'); }
+  }
 
   /* ─────────────────────────── 테마 5종 ─────────────────────────── */
   var THEMES = {
@@ -317,6 +339,7 @@
     state.theme = k;
     document.documentElement.setAttribute('data-theme', k);
     lsSet(LS.theme, k);
+    applyBg();
     renderThemeChips(); renderBoard(); renderExamples(); renderStore();
   }
 
@@ -1061,12 +1084,37 @@
     $('#prevHtml').onclick = function () { if (state.preview) saveHtml(state.preview); };
     $('#prevPrint').onclick = function () { window.print(); };
 
+    /* 왕국 배경 사진 — 대표님 직접 교체 */
+    var bgPick = $('#bgPick'), bgIn = $('#bgIn'), bgReset = $('#bgReset');
+    if (bgPick && bgIn) {
+      bgPick.onclick = function () { bgIn.click(); };
+      bgIn.addEventListener('change', function (e) {
+        var f = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!f) return;
+        fileToDataURL(f, 1600, false).then(function (url) {
+          var m = bgMap();
+          m[state.theme] = url;
+          if (!lsSet(LS.bg, JSON.stringify(m))) { toast('사진이 너무 큽니다 — 더 작은 사진으로 다시 넣어 주세요'); return; }
+          applyBg();
+          toast(THEMES[state.theme].name + ' 배경을 내 사진으로 바꿨습니다 (이 브라우저에만)');
+        }).catch(function () { toast('사진을 읽지 못했습니다'); });
+      });
+    }
+    if (bgReset) bgReset.onclick = function () {
+      var m = bgMap();
+      delete m[state.theme];
+      lsSet(LS.bg, JSON.stringify(m));
+      applyBg();
+      toast(THEMES[state.theme].name + ' 기본 배경으로 돌렸습니다');
+    };
+
     $('#clearAll').onclick = function (e) {
       e.preventDefault();
       if (!window.confirm('이 기기에 저장된 열쇠·얼굴 사진·지시서를 모두 지웁니다. 계속할까요?')) return;
-      [LS.key, LS.face, LS.store, LS.demo].forEach(lsDel);
+      [LS.key, LS.face, LS.store, LS.demo, LS.bg].forEach(lsDel);
       state.key = ''; state.face = ''; state.store = []; state.demoUsed = false; state.photos = [];
-      renderKey(); renderBoard(); renderStore(); renderAtts();
+      renderKey(); renderBoard(); renderStore(); renderAtts(); applyBg();
       toast('이 기기 기록을 지웠습니다');
     };
   }
@@ -1074,6 +1122,7 @@
   /* ─────────────────────────── 시작 ─────────────────────────── */
   function start() {
     document.documentElement.setAttribute('data-theme', state.theme);
+    applyBg();
     renderThemeChips();
     renderBoard();
     renderExamples();

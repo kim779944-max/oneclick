@@ -489,7 +489,7 @@
       var c1 = P.cards[0], c2 = P.cards[1], c4 = P.cards[3];
       var extra = c3.h - need;
       if (land) {
-        var e1 = Math.round(extra * 0.5);
+        var e1 = Math.round(extra * 0.7);
         c1.h += e1;
         c2.y = c1.y + c1.h + 12; c2.h += extra - e1;
         c3.y = c2.y + c2.h + 12; c3.h = need;
@@ -683,6 +683,13 @@
       h += '<div style="margin-top:1px;font-size:10px;line-height:13px;color:#7d8b9d;white-space:nowrap;overflow:hidden">' + esc(clip(k.note, font(10, 600), cellW - 26)) + '</div>';
       h += '</div>';
     });
+    if (!m.money.sale) {
+      var hy = top + (land ? 108 : 112), hh = Math.max(40, Math.min(cd.h - (top + 108) - 56, 96));
+      h += '<div style="' + abs(20, hy, cd.w - 40, hh) + 'border-radius:10px;background:' + C.soft + ';border:1px dashed rgba(212,175,55,.45);display:flex;flex-direction:column;justify-content:center;gap:5px;padding:0 16px;box-sizing:border-box">'
+        + '<div style="font-size:12px;font-weight:900;color:#8a6a22">매매가·임대차를 넣으면 이 칸이 채워집니다</div>'
+        + '<div style="font-size:11px;color:#7d8b9d;white-space:nowrap;overflow:hidden">부채비율 · 실투자금 · 월 순수익 · 권리분석 배지가 자동 계산됩니다 — [⋯] → 「가격 · 융자 · 이자」</div>'
+        + '</div>';
+    }
     if (m.mkt.length) {
       var sy = cd.h - 46;
       h += '<div style="' + abs(20, sy, cd.w - 40, 32) + 'border-radius:9px;background:' + C.soft + ';border:1px solid rgba(212,175,55,.22);display:flex;align-items:center;gap:14px;padding:0 14px;box-sizing:border-box;font-size:11px;color:#4f5f75;font-weight:700;white-space:nowrap;overflow:hidden">';
@@ -994,6 +1001,13 @@
       t(x, v.text, xx + 14, yy + 14 + v.size * 1.3, v.size, 800, C.val, 'left', cellW - 26);
       t(x, k.note, xx + 14, yy + cellH - 8, 10, 600, '#7d8b9d', 'left', cellW - 26);
     });
+    if (!m.money.sale) {
+      var hy2 = cd.y + (land ? 166 : 170), hh2 = Math.max(40, Math.min(cd.y + cd.h - hy2 - 56, 96));
+      x.fillStyle = C.soft; rr(x, cd.x + 20, hy2, cd.w - 40, hh2, 10); x.fill();
+      x.strokeStyle = 'rgba(212,175,55,.45)'; x.lineWidth = 1.5; rr(x, cd.x + 20, hy2, cd.w - 40, hh2, 10); x.stroke();
+      t(x, '매매가·임대차를 넣으면 이 칸이 채워집니다', cd.x + 36, hy2 + hh2 / 2 - 2, 12, 900, '#8a6a22');
+      t(x, '부채비율 · 실투자금 · 월 순수익 · 권리분석 배지가 자동으로 계산됩니다.', cd.x + 36, hy2 + hh2 / 2 + 16, 11, 600, '#7d8b9d', 'left', cd.w - 72);
+    }
     if (m.mkt.length) {
       var sy = cd.y + cd.h - 46;
       x.fillStyle = C.soft; rr(x, cd.x + 20, sy, cd.w - 40, 32, 9); x.fill();
