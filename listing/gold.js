@@ -189,6 +189,11 @@
     return rows;
   }
   function parseLeaseText(txt) {
+    /* 397 — 표준 파서(parse.js)가 있으면 그 한 벌을 쓴다(파서 통일) */
+    var K = window.KTS_PARSE;
+    if (K && K.lease) {
+      return K.lease(txt).rows.map(function (r) { return { room: r.room, deposit: r.deposit, rent: r.rent, jeonse: !!r.jeonse }; });
+    }
     var out = [];
     String(txt || '').split(/\n+/).forEach(function (ln) {
       var r = parseLeaseLine(ln);
@@ -199,6 +204,8 @@
   }
   /* 문자 전체에서 임대차 줄만 골라낸다(가격·주소·전화 줄은 건너뛴다) */
   function leaseLinesOf(raw) {
+    var K = window.KTS_PARSE;
+    if (K && K.leaseLines) return K.leaseLines(raw);
     return String(raw || '').split(/\r?\n+/).filter(function (ln) {
       var s = ln.trim();
       if (!s || /(매가|매매|대출|융자|급매|연락|☎|010-|면적|평당|준공)/.test(s)) return false;
@@ -219,6 +226,11 @@
       });
     } else if (it.leaseText) {
       rows = parseLeaseText(it.leaseText).filter(function (r) { return r.deposit != null; });
+    }
+    /* 397 — leaseText 가 비어 있어도 매물 원문(IT.raw)에 임대차 줄이 있으면 표를 채운다 */
+    if (!rows.length && it.raw) {
+      var rawL = leaseLinesOf(it.raw);
+      if (rawL.length) rows = parseLeaseText(rawL.join('\n')).filter(function (r) { return r.deposit != null; });
     }
     rows = rows.filter(function (r) { return r.room; });
     var sumDep = 0, sumRent = 0;
@@ -267,6 +279,59 @@
     return out;
   }
 
+  /* ---------------- 권리분석 (372 · 397) ----------------
+     매매가 대비 (융자 + 보증금) 부채비율 · 실투자금 · 월 순수익(월세 − 추정이자)을
+     계산하고, 안전 / 확인 필요 / 주의 배지와 **줄 단위 항목**으로 풀어 쓴다.
+     · 이자는 매물 문자에 적힌 값(「이자287만」)을 먼저 쓰고, 없으면 융자 × 연 4.5% 로 추정한다.
+     · 매매가나 융자가 비어 있으면 없는 값을 만들지 않고 「확인 필요」로 남긴다. */
+  var RATE = 0.045;
+  function rightsOf(it, sale, loan, L) {
+    var dep = L && L.sumDep ? Math.round(L.sumDep * 1e4) : (+it.deposit || 0);
+    var rent = L && L.sumRent ? Math.round(L.sumRent * 1e4) : (+it.monthly || 0);
+    var intr = it.interest ? +it.interest : (loan ? Math.round(loan * RATE / 12) : null);
+    var debt = (loan || 0) + dep;
+    var ratio = sale ? Math.round(debt / sale * 1000) / 10 : null;
+    var invest = sale ? Math.max(0, sale - (loan || 0) - dep) : null;
+    var net = (intr != null) ? rent - intr : null;
+    var yieldPct = (invest && net != null) ? Math.round(net * 12 / invest * 1000) / 10 : null;
+    var depShare = (sale && dep) ? Math.round(dep / sale * 1000) / 10 : null;
+
+    var verdict = 'need', vtext = '확인 필요';
+    if (ratio != null) {
+      if (ratio >= 90 || (net != null && net < 0)) { verdict = 'warn'; vtext = '주의'; }
+      else if (ratio >= 70 || (depShare != null && depShare >= 25)) { verdict = 'need'; vtext = '확인 필요'; }
+      else { verdict = 'safe'; vtext = '안전'; }
+    }
+
+    var lines = [];
+    if (ratio != null) {
+      lines.push('총부채 ' + won(debt) + ' — 매매가의 ' + ratio + '%' +
+        (ratio >= 100 ? '로 매매가를 넘습니다' : (ratio >= 70 ? '입니다' : '로 안정 범위입니다')) + '.');
+    } else {
+      lines.push('매매가가 비어 부채비율을 계산하지 못했습니다 — 매매가를 넣어 주세요.');
+    }
+    if (invest != null) {
+      lines.push('실투자금 ' + won(invest) + ' — 매매가 ' + won(sale) + ' − 융자 ' + won(loan || 0) + ' − 보증금 ' + won(dep) + '.');
+    }
+    if (net != null) {
+      lines.push('월 순수익 ' + won(net) + ' — 월세 ' + won(rent) + ' − 이자 ' + won(intr) +
+        (it.interest ? '(매물 표기)' : '(연 4.5% 추정)') + '.');
+    } else if (!rent) {
+      lines.push('월세가 없어 월 순수익을 계산하지 못했습니다 — 임대차를 넣어 주세요.');
+    }
+    if (yieldPct != null) lines.push('연 수익률 약 ' + yieldPct + '% — 실투자금 대비 단순 수익률입니다.');
+    if (depShare != null && depShare >= 20) lines.push('보증금이 매매가의 ' + depShare + '% — 임차인 확정일자·배당 순위를 확인했습니다.');
+    if (verdict === 'warn') lines.push('주의 — 부채가 매매가의 90%를 넘거나 월 순수익이 적자입니다. 근저당 말소와 보증금 승계 조건을 먼저 확인하세요.');
+    else if (verdict === 'need') lines.push('확인 필요 — 등기부 을구의 근저당 채권최고액과 임차인 확정일자를 확인하세요.');
+    else lines.push('안전 — 부채비율 70% 미만이고 월세가 이자를 덮습니다.');
+
+    return {
+      dep: dep, rent: rent, interest: intr, debt: debt, ratio: ratio, invest: invest,
+      net: net, yieldPct: yieldPct, depShare: depShare,
+      verdict: verdict, vtext: vtext, lines: lines.slice(0, 5)
+    };
+  }
+
   /* ---------------- 모델 ---------------- */
   function regionOf(addr) {
     var p = String(addr || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
@@ -294,7 +359,9 @@
     var ch = gb.char || {}, b = gb.bld || {};
     var b0 = (b.items && b.items[0]) || {};
     var zone = zoneOf(gb) || it.zone || '';
-    var areaM2 = +(it.areaM2 || (it.landM2 || 0) || ch.lndpclAr || 0) || null;
+    /* 392 — 브이월드가 멈춰도 건축물대장의 대지면적(platArea)으로 면적 칸을 채운다 */
+    var areaM2 = +(it.areaM2 || (it.landM2 || 0) || ch.lndpclAr || b0.platArea || 0) || null;
+    var vwDown = (it.gbSt === 'PARTIAL') || (gb.st === 'PARTIAL');
     var gross = +(it.buildM2 || b0.totArea || 0) || null;
     var jiga = jigaOf(gb) || (+it.jiga || null);
     var jimok = ch.lndcgrCodeNm || it.kind || '';
@@ -304,17 +371,18 @@
     var dep = L.sumDep ? L.sumDep * 1e4 : null;
     var rent = L.sumRent ? L.sumRent * 1e4 : null;
     var realInvest = it.realInvest != null ? it.realInvest : (sale ? Math.max(0, sale - (loan || 0) - (dep || 0)) : null);
+    var RIGHTS = rightsOf(it, sale, loan, L);
     var useName = [b0.mainPurpsCdNm, b0.strctCdNm].filter(Boolean).join(' · ') || it.use || it.kind || '';
     var floors = b0.grndFlrCnt ? ('지상 ' + b0.grndFlrCnt + '층' + (b0.ugrndFlrCnt ? ' · 지하 ' + b0.ugrndFlrCnt + '층' : '')) : (it.floor ? '지상 ' + it.floor + '층' : '');
     var builtY = String(b0.useAprDay || b0.built || '').slice(0, 4) || it.built || '';
     var road = ch.roadSideCodeNm || (gb.toji && gb.toji.roadSideCodeNm) || '';
 
     var specs = [
-      { ic: 'land', lab: '대지면적', val: areaM2 ? num(areaM2, 1) + '㎡ (' + num(Math.round(areaM2 / 3.305785)) + '평)' : '—', note: jimok ? '지목 ' + jimok : '토지대장 확인' },
-      { ic: 'zone', lab: '용도지역', val: zone || '—', note: ZONE[zone] ? '건폐율 ' + ZONE[zone][0] + '% · 용적률 ' + ZONE[zone][1] + '%' : '토지이용계획 확인' },
+      { ic: 'land', lab: '대지면적', val: areaM2 ? num(areaM2, 1) + '㎡ (' + num(Math.round(areaM2 / 3.305785)) + '평)' : '—', note: jimok ? '지목 ' + jimok : (vwDown ? '정부 서버 일시 점검 중' : '토지대장 확인') },
+      { ic: 'zone', lab: '용도지역', val: zone || '—', note: ZONE[zone] ? '건폐율 ' + ZONE[zone][0] + '% · 용적률 ' + ZONE[zone][1] + '%' : (vwDown ? '정부 서버 일시 점검 중' : '토지이용계획 확인') },
       { ic: 'bldg', lab: '건축물', val: useName || '—', note: floors || '건축물대장 확인' },
       { ic: 'area', lab: '연면적', val: gross ? num(gross, 1) + '㎡ (' + num(Math.round(gross / 3.305785)) + '평)' : '—', note: [builtY ? builtY + '년' : '', road ? '도로 ' + road : ''].filter(Boolean).join(' · ') || '건축물대장 확인' },
-      { ic: 'price', lab: '공시지가', val: jiga ? num(jiga) + '원/㎡' : '—', note: jiga && areaM2 ? '약 ' + won(Math.round(jiga * areaM2)) : '공시지가 확인' },
+      { ic: 'price', lab: '공시지가', val: jiga ? num(jiga) + '원/㎡' : '—', note: jiga && areaM2 ? '약 ' + won(Math.round(jiga * areaM2)) : (vwDown ? '정부 서버 일시 점검 중' : '공시지가 확인') },
       { ic: 'grid', lab: '구성', val: L.rows.length ? '총 ' + L.rows.length + '실' : (it.hosil && it.hosil.length ? '총 ' + it.hosil.length + '실' : ((L.sumDep || L.sumRent) ? '임대 중' : '—')), note: [L.sumDep ? '보증금 ' + eok(L.sumDep * 1e4) : '', L.sumRent ? '월 ' + eok(L.sumRent * 1e4) : ''].filter(Boolean).join(' · ') || '임대차 표 참고' }
     ];
 
@@ -369,7 +437,7 @@
         label: '매매가', value: sale ? won(sale) : (realInvest ? won(realInvest) : '—'),
         note: '부가세 · 취득세 별도', metrics: metrics
       },
-      mkt: mkt, leases: L,
+      mkt: mkt, leases: L, rights: RIGHTS,
       photos: photos,
       map: mp, cad: cd2, jijukAir: ja,
       lat: it.lat || null, lon: it.lon || null,
@@ -385,36 +453,46 @@
     if (land) {
       P.top = { x: 0, y: 0, w: W, h: 72 };
       P.head = { x: pad, y: 100, w: 1172, h: 118 };
-      P.cards.push({ k: 'c1', x: pad, y: 230, w: 1172, h: 232 });
-      P.cards.push({ k: 'c2', x: pad, y: 474, w: 1172, h: 222 });
-      P.cards.push({ k: 'c3', x: pad, y: 708, w: 1172, h: 276 });
-      P.media = { x: 1240, y: 100, w: 640, h: 884 };
+      P.cards.push({ k: 'c1', x: pad, y: 230, w: 1172, h: 206 });
+      P.cards.push({ k: 'c2', x: pad, y: 448, w: 1172, h: 214 });
+      P.cards.push({ k: 'c3', x: pad, y: 674, w: 1172, h: 310 });
+      P.media = { x: 1240, y: 100, w: 640, h: 520 };
+      P.cards.push({ k: 'c4', x: 1240, y: 632, w: 640, h: 352 });
       P.foot = { x: 0, y: 984, w: W, h: 96 };
       P.leaseCap = 12;
     } else {
       P.top = { x: 0, y: 0, w: W, h: 84 };
-      P.head = { x: pad, y: 96, w: W - pad * 2, h: 154 };
-      P.media = { x: pad, y: 262, w: W - pad * 2, h: 438 };
-      P.cards.push({ k: 'c1', x: pad, y: 712, w: W - pad * 2, h: 282 });
-      P.cards.push({ k: 'c2', x: pad, y: 1006, w: W - pad * 2, h: 300 });
-      P.cards.push({ k: 'c3', x: pad, y: 1318, w: W - pad * 2, h: 512 });
+      P.head = { x: pad, y: 96, w: W - pad * 2, h: 150 };
+      P.media = { x: pad, y: 272, w: W - pad * 2, h: 370 };
+      P.cards.push({ k: 'c1', x: pad, y: 654, w: W - pad * 2, h: 250 });
+      P.cards.push({ k: 'c2', x: pad, y: 916, w: W - pad * 2, h: 228 });
+      P.cards.push({ k: 'c3', x: pad, y: 1156, w: W - pad * 2, h: 320 });
+      P.cards.push({ k: 'c4', x: pad, y: 1488, w: W - pad * 2, h: 342 });
       P.foot = { x: 0, y: 1830, w: W, h: 90 };
       P.leaseCap = 12;
     }
-    /* 389번 — 층별 임대차가 없으면 03 칸을 내용만큼 줄이고, 남는 높이는
-       가로 = 01·02 카드에, 세로 = 사진 칸에 나눠 줘서 빈 여백이 남지 않게 한다 */
-    var L = m && m.leases;
-    if (L && !L.rows.length) {
-      var c1 = P.cards[0], c2 = P.cards[1], c3 = P.cards[2];
-      var need = L.totalOnly ? 150 : 112;
+    /* 389번 — 층별 임대차가 없거나 적으면 03 칸을 내용 높이로 줄이고 남는 높이를
+       가로 = 01·02 카드에, 세로 = 04 권리분석 카드에 나눠 줘서 흰 여백이 남지 않게 한다 */
+    var L = m && m.leases, c3 = P.cards[2], need = 0;
+    if (L) {
+      var nRow = L.rows ? L.rows.length : 0;
+      if (!nRow) need = L.totalOnly ? 150 : 112;
+      else {
+        var shownN = Math.min(nRow, P.leaseCap);
+        need = Math.min(c3.h, 58 + 26 + Math.ceil(shownN / 2) * 30 + 28 + 22);
+      }
+    }
+    if (need && need < c3.h) {
+      var c1 = P.cards[0], c2 = P.cards[1], c4 = P.cards[3];
       var extra = c3.h - need;
-      if (extra > 0) {
-        if (land) {
-          var e1 = Math.round(extra * 0.55), e2 = extra - e1;
-          c1.h += e1; c2.y += e1; c2.h += e2; c3.y += extra; c3.h = need;
-        } else {
-          P.media.h += extra; c1.y += extra; c2.y += extra; c3.y += extra; c3.h = need;
-        }
+      if (land) {
+        var e1 = Math.round(extra * 0.5);
+        c1.h += e1;
+        c2.y = c1.y + c1.h + 12; c2.h += extra - e1;
+        c3.y = c2.y + c2.h + 12; c3.h = need;
+      } else {
+        c3.h = need;
+        c4.y = c3.y + c3.h + 12; c4.h = P.foot.y - 12 - c4.y;
       }
     }
     return P;
@@ -467,12 +545,13 @@
     if (!land) h += '<div class="edt" ' + ed('point') + ' style="' + abs(Hd.x, Hd.y + 118, Hd.w, 24) + 'font-size:13px;line-height:24px;font-weight:800;color:' + C.gold2 + ';white-space:nowrap;overflow:hidden">' + esc(clip('◆ ' + m.point, font(13, 800), Hd.w)) + '</div>';
 
     h += mediaDom(m, P);
-    h += '<div style="' + abs(P.media.x, P.media.y - 26, P.media.w, 22) + '">' + badge('04', 0, 0, 24) + '<span style="position:absolute;left:32px;top:1px;font-size:' + (land ? 16 : 15) + 'px;font-weight:900;color:#fff">사진</span><span style="position:absolute;right:0;top:2px;font-size:11.5px;color:#8b9bb3">' + (m.photos.length ? '현장 실사 ' + m.photos.length + '컷' : '지적항공도 · 지도 자동 마감') + '</span></div>';
+    h += '<div style="' + abs(P.media.x, P.media.y - 26, P.media.w, 22) + '">' + badge('05', 0, 0, 24) + '<span style="position:absolute;left:32px;top:1px;font-size:' + (land ? 16 : 15) + 'px;font-weight:900;color:#fff">사진</span><span style="position:absolute;right:0;top:2px;font-size:11.5px;color:#8b9bb3">' + (m.photos.length ? '현장 실사 ' + m.photos.length + '컷' : '지적항공도 · 지도 자동 마감') + '</span></div>';
 
     P.cards.forEach(function (cd) {
       h += '<div style="' + abs(cd.x, cd.y, cd.w, cd.h) + 'background:#fff;border-radius:14px;box-shadow:0 12px 30px rgba(3,10,22,.32);overflow:hidden">';
       if (cd.k === 'c1') h += cardC1(m, cd, land);
       else if (cd.k === 'c2') h += cardC2(m, cd, land);
+      else if (cd.k === 'c4') h += cardC4(m, cd, land);
       else h += cardC3(m, cd, land, P);
       h += '</div>';
     });
@@ -535,8 +614,8 @@
       R0.locs.forEach(function (b, bi) {
         var src = b.k === 'jijukair' ? (m.jijukAir || m.cad || m.map) : (m.cad || m.map);
         h += '<div class="pb-slot" data-slot="' + b.k + '" style="' + abs(b.x, b.y, b.w, b.h) + 'border-radius:12px;overflow:hidden;background:#eef3f9">';
-        if (src) h += '<img src="' + esc(src) + '" alt="' + lbls[bi] + '" style="width:100%;height:100%;object-fit:cover;display:block;transform:scale(' + magOf(src) + ');transform-origin:50% 50%" onerror="this.style.display=\'none\'">';
-        else h += '<div style="position:absolute;inset:0;display:grid;place-items:center;color:#8296ad;font-size:20px;font-weight:800;text-align:center;line-height:1.5">주소를 넣으면<br>' + (bi ? '지도' : '지적항공도') + '가 자동으로 붙습니다</div>';
+        if (src) h += '<img src="' + esc(src) + '" alt="' + lbls[bi] + '" style="width:100%;height:100%;object-fit:cover;display:block;transform:scale(' + magOf(src) + ');transform-origin:50% 50%" onerror="this.style.display=\'none\';var p=this.parentNode.querySelector(\'.pb-off\');if(p)p.style.display=\'grid\'">';
+        h += '<div class="pb-off" style="position:absolute;inset:0;display:' + (src ? 'none' : 'grid') + ';place-items:center;color:#a8571c;background:#fdf3e6;font-size:19px;font-weight:900;text-align:center;line-height:1.5;padding:10px">' + (src ? '정부 서버<br>일시 점검 중' : ('주소를 넣으면<br>' + (bi ? '지도' : '지적항공도') + '가 자동으로 붙습니다')) + '</div>';
         h += '<span style="position:absolute;left:12px;bottom:12px;font-size:14px;font-weight:900;color:#ffd9b3;background:rgba(11,21,38,.84);padding:4px 10px;border-radius:7px">' + lbls[bi] + '</span>';
         h += '</div>';
       });
@@ -554,7 +633,8 @@
       var msrc = m.cad || m.map;
       h += '<div class="pb-slot" data-slot="cad" style="' + abs(R.map.x, R.map.y, R.map.w, R.map.h) + 'border-radius:12px;overflow:hidden;background:#eef3f9">';
       h += '<div style="position:absolute;inset:0;display:grid;place-items:center;color:#8296ad;font-size:16px;font-weight:800">지적도 · 참고</div>';
-      if (msrc) h += '<img src="' + esc(msrc) + '" alt="지적도" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transform:scale(' + magOf(msrc) + ');transform-origin:50% 50%" onerror="this.style.display=\'none\'">';
+      if (msrc) h += '<img src="' + esc(msrc) + '" alt="지적도" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transform:scale(' + magOf(msrc) + ');transform-origin:50% 50%" onerror="this.style.display=\'none\';var p=this.parentNode.querySelector(\'.pb-off\');if(p)p.style.display=\'grid\'">';
+      h += '<div class="pb-off" style="position:absolute;inset:0;display:' + (msrc ? 'none' : 'grid') + ';place-items:center;color:#a8571c;background:#fdf3e6;font-size:17px;font-weight:900;text-align:center;padding:8px">' + (msrc ? '정부 서버<br>일시 점검 중' : '지적도') + '</div>';
       h += '<span style="position:absolute;left:12px;bottom:12px;font-size:13px;font-weight:900;color:#ffd9b3;background:rgba(11,21,38,.84);padding:4px 10px;border-radius:7px">지적도 · 참고</span></div>';
     }
     return h;
@@ -580,7 +660,7 @@
   function cardC2(m, cd, land) {
     var h = cardHead(cd, '02', '투자 조건 · 감정/시세 분석', '단순 수익률 기준', land);
     var top = 58;
-    var priceW = land ? 360 : cd.w - 40;
+    var priceW = land ? 360 : 330;
     h += '<div style="' + abs(20, top, priceW, land ? 96 : 94) + '">';
     h += '<div style="font-size:12px;line-height:16px;color:' + C.lab + ';font-weight:800;letter-spacing:.04em">' + m.money.label + '</div>';
     var amt = fit(m.money.value, priceW - 8, land ? [50, 46, 42, 38, 34, 30] : [46, 42, 38, 34, 30], 900);
@@ -588,8 +668,8 @@
     h += '<div class="edt" ' + ed('price') + ' style="margin-top:2px;font-size:' + amt.size + 'px;line-height:' + Math.round(amt.size * 1.1) + 'px;font-weight:900;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;color:#e85d00">' + amtHtml + '</div>';
     h += '<div style="margin-top:4px;font-size:11px;line-height:14px;color:#7d8b9d;font-weight:600">' + esc(m.money.note) + '</div>';
     h += '</div>';
-    var mx = land ? 400 : 410, my = land ? top : top + 2;
-    var mw = land ? cd.w - 420 : cd.w - 450, cols = land ? 4 : 2, rows = land ? 1 : 2;
+    var mx = land ? 400 : 360, my = top;
+    var mw = land ? cd.w - 420 : cd.w - 380, cols = 4, rows = 1;
     var cellW = mw / cols, cellH = land ? 88 : 84;
     m.money.metrics.forEach(function (k, i) {
       var x = mx + (i % cols) * cellW, y = my + Math.floor(i / cols) * cellH;
@@ -606,6 +686,48 @@
       m.mkt.forEach(function (tx) { h += '<span style="display:flex;align-items:center;gap:6px"><i style="width:5px;height:5px;border-radius:50%;background:' + C.gold2 + ';display:inline-block"></i>' + esc(clip(tx, font(11, 700), land ? 240 : 250)) + '</span>'; });
       h += '</div>';
     }
+    return h;
+  }
+
+  /* 04 권리분석 — 배지 + 숫자 3칸 + 줄 단위 항목 (화면) */
+  function verdictCols(v) {
+    if (v === 'safe') return { fg: '#0f7a4a', bg: '#e8f7ef' };
+    if (v === 'warn') return { fg: '#b3261e', bg: '#fdecea' };
+    return { fg: '#a16207', bg: '#fef3c7' };
+  }
+  function cardC4(m, cd, land) {
+    var R = m.rights, h = '';
+    h += cardHead(cd, '04', '권리분석', '', land);
+    var vc = verdictCols(R.verdict), vw = 112;
+    h += '<div style="' + abs(cd.w - 20 - vw, 12, vw, 30) + 'border-radius:999px;background:' + vc.bg + ';border:1px solid ' + vc.fg + '55;color:' + vc.fg + ';font-size:12.5px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:5px">'
+      + '<i style="width:7px;height:7px;border-radius:50%;background:' + vc.fg + ';display:inline-block"></i>' + esc(R.vtext) + '</div>';
+
+    var top = 58, cols = 3, cw = (cd.w - 40) / cols;
+    var cells = [
+      { lab: '부채비율', val: R.ratio != null ? R.ratio + '%' : '—', note: R.ratio != null ? '융자+보증금 ÷ 매매가' : '매매가를 넣어 주세요', size: land ? [34, 30, 26, 22, 18] : [32, 28, 24, 20] },
+      { lab: '실투자금', val: R.invest != null ? won(R.invest) : '—', note: '매매가 − 융자 − 보증금', size: land ? [22, 20, 18, 16, 14] : [21, 19, 17, 15] },
+      { lab: '월 순수익', val: R.net != null ? (R.net < 0 ? '−' : '') + won(Math.abs(R.net)) : '—', note: R.interest != null ? '월세 − 이자' : '월세 − 추정이자', size: land ? [22, 20, 18, 16, 14] : [21, 19, 17, 15] }
+    ];
+    cells.forEach(function (c, i) {
+      var x = 20 + i * cw;
+      h += '<div style="' + abs(x, top + 4, cw, 96) + 'padding:' + (i ? '0 0 0 14px;border-left:1px solid #edf1f6;' : '') + 'box-sizing:border-box">';
+      h += '<div style="font-size:10.5px;line-height:14px;color:' + C.lab + ';font-weight:800">' + esc(c.lab) + '</div>';
+      var v = fit(c.val, cw - 24, c.size, 900);
+      h += '<div style="margin-top:2px;font-size:' + v.size + 'px;line-height:' + Math.round(v.size * 1.22) + 'px;font-weight:900;color:' + (c.lab === '부채비율' ? C.org : C.val) + ';white-space:nowrap;overflow:hidden;letter-spacing:-.4px">' + esc(v.text) + '</div>';
+      h += '<div style="margin-top:3px;font-size:9.5px;line-height:13px;color:#8b97a8;white-space:nowrap;overflow:hidden">' + esc(clip(c.note, font(9.5, 600), cw - 22)) + '</div>';
+      h += '</div>';
+    });
+
+    var lines = R.lines || [];
+    var room0 = cd.h - (top + 112) - 12;
+    var lh = Math.max(18, Math.min(land ? 26 : 30, room0 / Math.max(1, lines.length)));
+    var ly0 = top + 112 + Math.max(0, Math.min(26, (room0 - lines.length * lh) / 3));
+    lines.forEach(function (tx, i) {
+      var y = ly0 + i * lh;
+      h += '<div style="' + abs(22, y, cd.w - 44, lh) + 'display:flex;align-items:center;font-size:' + (land ? 12 : 12.5) + 'px;line-height:' + lh + 'px;color:#33465f;font-weight:600;white-space:nowrap;overflow:hidden">'
+        + '<i style="flex:0 0 auto;width:5px;height:5px;border-radius:50%;background:' + C.gold2 + ';margin-right:7px;display:inline-block"></i>'
+        + esc(clip(tx, font(land ? 12 : 12.5, 600), cd.w - 64)) + '</div>';
+    });
     return h;
   }
 
@@ -627,10 +749,10 @@
     var over = rows.length > cap;
     var show = over ? rows.slice(0, cap - 1) : rows.slice(0, cap);
     var note = L.note || (over ? '나머지 ' + (rows.length - show.length) + '실은 합계에 포함했습니다.' : '');
-    var tables = land ? [show.slice(0, Math.ceil(show.length / 2)), show.slice(Math.ceil(show.length / 2))] : [show];
-    var tw = land ? (cd.w - 40 - 22) / 2 : cd.w - 40;
-    var rowsN = Math.max(1, Math.ceil(show.length / (land ? 2 : 1)));
-    var rh = land ? 25 : Math.max(24, Math.min(34, Math.floor((cd.h - 58 - 26 - 28 - 34) / rowsN)));
+    var tables = [show.slice(0, Math.ceil(show.length / 2)), show.slice(Math.ceil(show.length / 2))];
+    var tw = (cd.w - 40 - 22) / 2;
+    var rowsN = Math.max(1, Math.ceil(show.length / 2));
+    var rh = Math.max(17, Math.min(land ? 30 : 34, Math.floor((cd.h - 58 - 26 - 28 - 16) / rowsN)));
     var top = 58, headH = 26, sumH = 28;
     tables.forEach(function (list, ti) {
       if (!list.length) return;
@@ -649,7 +771,7 @@
       h += '<div style="' + abs(x, sy, tw, sumH) + 'background:#fdf7ea;border-top:1.5px solid rgba(212,175,55,.55);display:flex;align-items:center;font-size:11.5px;font-weight:900;color:' + C.navy + '">';
       h += '<span style="flex:0 0 46%;padding-left:10px">' + (ti === 0 ? '합계 ' + L.rows.length + '실' : '') + '</span><span style="flex:0 0 27%;text-align:right;color:#c2410c">' + (ti === 0 ? num(L.sumDep) + '만' : '') + '</span><span style="flex:0 0 27%;text-align:right;color:#c2410c;padding-right:10px">' + (ti === 0 ? num(L.sumRent) + '만' : '') + '</span></div>';
     });
-    var noteY = top + headH + Math.ceil(show.length / (land ? 2 : 1)) * rh + sumH + 8;
+    var noteY = top + headH + Math.ceil(show.length / 2) * rh + sumH + 8;
     if (note) h += '<div style="' + abs(22, noteY, cd.w - 44, 18) + 'font-size:11px;line-height:18px;color:#8e9aab;white-space:nowrap;overflow:hidden"><i style="display:inline-block;width:4px;height:4px;border-radius:50%;background:#ffb066;margin-right:6px;vertical-align:2px"></i>' + esc(clip(note, font(11, 600), cd.w - 60)) + '</div>';
     return h;
   }
@@ -774,14 +896,14 @@
     if (!land) t(x, '◆ ' + m.point, Hd.x, Hd.y + 140, 13, 800, C.gold2, 'left', Hd.w);
 
     var M = P.media;
-    drawBadge(x, '04', M.x, M.y - 26, 24);
+    drawBadge(x, '05', M.x, M.y - 26, 24);
     t(x, '사진', M.x + 32, M.y - 10, land ? 16 : 15, 900, '#fff');
     t(x, m.photos.length ? '현장 실사 ' + m.photos.length + '컷' : '지적항공도 · 지도 자동 마감', M.x + M.w, M.y - 10, 11.5, 600, '#8b9bb3', 'right');
     if (!m.photos.length) {
       var R0 = mediaRects(m, M, 10, land);
       var hasAir = !!(imgs && imgs.air);
-      drawLoc(x, R0.locs[0], hasAir ? '지적항공도 · 참고' : '지적도 · 참고', imgs && (imgs.air || imgs.cad || imgs.map));
-      drawLoc(x, R0.locs[1], '일반지도 · 지적도', imgs && (imgs.cad || imgs.map));
+      drawLoc(x, R0.locs[0], hasAir ? '지적항공도 · 참고' : '지적도 · 참고', imgs && (imgs.air || imgs.cad || imgs.map), !!(m.lat && m.lon));
+      drawLoc(x, R0.locs[1], '일반지도 · 지적도', imgs && (imgs.cad || imgs.map), !!(m.lat && m.lon));
     } else {
       var R2 = mediaRects(m, M, 10, land);
       R2.photos.forEach(function (r, i) {
@@ -796,7 +918,7 @@
           t(x, lb, dx + 19, dy + 28, 12, 800, '#fff');
         }
       });
-      if (R2.map) drawLoc(x, R2.map, '지적도 · 참고', imgs && (imgs.cad || imgs.map));
+      if (R2.map) drawLoc(x, R2.map, '지적도 · 참고', imgs && (imgs.cad || imgs.map), !!(m.lat && m.lon));
     }
 
     P.cards.forEach(function (cd) {
@@ -807,6 +929,7 @@
       x.save(); rr(x, cd.x, cd.y, cd.w, cd.h, 14); x.clip();
       if (cd.k === 'c1') drawC1(x, m, cd, land);
       else if (cd.k === 'c2') drawC2(x, m, cd, land);
+      else if (cd.k === 'c4') drawC4(x, m, cd, land);
       else drawC3(x, m, cd, land, P);
       x.restore();
     });
@@ -816,7 +939,7 @@
     return P;
   }
 
-  function drawLoc(x, b, lbl, im) {
+  function drawLoc(x, b, lbl, im, offline) {
     x.save(); x.fillStyle = '#eef3f9'; rr(x, b.x, b.y, b.w, b.h, 12); x.fill();
     rr(x, b.x, b.y, b.w, b.h, 12); x.clip();
     /* 지적선 그림(캔버스)은 이미 19로 그렸고, 브이월드 그림(18)만 MAG배 당긴다 */
@@ -825,7 +948,7 @@
       x.strokeStyle = '#dbe3ee'; x.lineWidth = 1.5;
       for (var gx = 0; gx < b.w; gx += 44) { x.beginPath(); x.moveTo(b.x + gx, b.y); x.lineTo(b.x + gx, b.y + b.h); x.stroke(); }
       for (var gy = 0; gy < b.h; gy += 44) { x.beginPath(); x.moveTo(b.x, b.y + gy); x.lineTo(b.x + b.w, b.y + gy); x.stroke(); }
-      t(x, '주소를 넣으면 ' + lbl.split(' ')[0] + '가 자동으로 붙습니다', b.x + b.w / 2, b.y + b.h / 2, 17, 800, '#8296ad', 'center', b.w - 40);
+      t(x, offline ? '정부 서버 일시 점검 중' : ('주소를 넣으면 ' + lbl.split(' ')[0] + '가 자동으로 붙습니다'), b.x + b.w / 2, b.y + b.h / 2, 17, 800, offline ? '#a8571c' : '#8296ad', 'center', b.w - 40);
     }
     x.restore();
     x.fillStyle = 'rgba(11,21,38,.84)'; rr(x, b.x + 12, b.y + b.h - 40, measure(lbl, font(14, 900)) + 20, 28, 7); x.fill();
@@ -850,14 +973,14 @@
   }
   function drawC2(x, m, cd, land) {
     drawHeadBand(x, cd, '02', '투자 조건 · 감정/시세 분석', '단순 수익률 기준', land);
-    var top = cd.y + 58, priceW = land ? 360 : cd.w - 40;
+    var top = cd.y + 58, priceW = land ? 360 : 330;
     t(x, m.money.label, cd.x + 20, top + 12, 12, 800, C.lab);
     var amt = fit(m.money.value, priceW - 8, land ? [50, 46, 42, 38, 34, 30] : [46, 42, 38, 34, 30], 900);
     var ax = cd.x + 20, ay = top + 16 + amt.size * 0.86;
     t(x, amt.text, ax, ay, amt.size, 900, C.org);
     t(x, m.money.note, cd.x + 20, ay + 20, 11, 600, '#7d8b9d');
-    var mx = cd.x + (land ? 400 : 410), my = cd.y + (land ? 58 : 60);
-    var mw = land ? cd.w - 420 : cd.w - 450, cols = land ? 4 : 2;
+    var mx = cd.x + (land ? 400 : 360), my = cd.y + 58;
+    var mw = land ? cd.w - 420 : cd.w - 380, cols = 4;
     var cellW = mw / cols, cellH = land ? 88 : 84;
     m.money.metrics.forEach(function (k, i) {
       var xx = mx + (i % cols) * cellW, yy = my + Math.floor(i / cols) * cellH;
@@ -895,10 +1018,10 @@
     var rows = L.rows, over = rows.length > cap;
     var show = over ? rows.slice(0, cap - 1) : rows.slice(0, cap);
     var note = L.note || (over ? '나머지 ' + (rows.length - show.length) + '실은 합계에 포함했습니다.' : '');
-    var tw = land ? (cd.w - 40 - 22) / 2 : cd.w - 40;
-    var tables = land ? [show.slice(0, Math.ceil(show.length / 2)), show.slice(Math.ceil(show.length / 2))] : [show];
-    var rowsN = Math.max(1, Math.ceil(show.length / (land ? 2 : 1)));
-    var rh = land ? 25 : Math.max(24, Math.min(34, Math.floor((cd.h - 58 - 26 - 28 - 34) / rowsN)));
+    var tw = (cd.w - 40 - 22) / 2;
+    var tables = [show.slice(0, Math.ceil(show.length / 2)), show.slice(Math.ceil(show.length / 2))];
+    var rowsN = Math.max(1, Math.ceil(show.length / 2));
+    var rh = Math.max(17, Math.min(land ? 30 : 34, Math.floor((cd.h - 58 - 26 - 28 - 16) / rowsN)));
     var top = cd.y + 58, headH = 26, sumH = 28;
     tables.forEach(function (list, ti) {
       if (!list.length) return;
@@ -925,12 +1048,47 @@
         t(x, num(L.sumRent) + '만', xx + tw - 10, sy + 19, 11.5, 900, '#c2410c', 'right');
       }
     });
-    var noteY = top + headH + Math.ceil(show.length / (land ? 2 : 1)) * rh + sumH + 16;
+    var noteY = top + headH + Math.ceil(show.length / 2) * rh + sumH + 16;
     if (note) {
       x.fillStyle = '#ffb066'; x.beginPath(); x.arc(cd.x + 25, noteY - 4, 2, 0, Math.PI * 2); x.fill();
       t(x, note, cd.x + 33, noteY, 11, 600, '#8e9aab', 'left', cd.w - 60);
     }
   }
+  /* 04 권리분석 — 저장(캔버스) */
+  function drawC4(x, m, cd, land) {
+    var R = m.rights;
+    drawHeadBand(x, cd, '04', '권리분석', '', land);
+    var vc = verdictCols(R.verdict), vw = 112, vx = cd.x + cd.w - 20 - vw, vy = cd.y + 12;
+    x.fillStyle = vc.bg; rr(x, vx, vy, vw, 30, 15); x.fill();
+    x.strokeStyle = vc.fg; x.globalAlpha = .35; x.lineWidth = 1; rr(x, vx, vy, vw, 30, 15); x.stroke(); x.globalAlpha = 1;
+    x.fillStyle = vc.fg; x.beginPath(); x.arc(vx + 18, vy + 15, 3.5, 0, Math.PI * 2); x.fill();
+    t(x, R.vtext, vx + 30, vy + 19.5, 12.5, 900, vc.fg, 'left', vw - 40);
+
+    var top = cd.y + 58, cols = 3, cw = (cd.w - 40) / cols;
+    var cells = [
+      { lab: '부채비율', val: R.ratio != null ? R.ratio + '%' : '—', note: R.ratio != null ? '융자+보증금 ÷ 매매가' : '매매가를 넣어 주세요', size: land ? [34, 30, 26, 22, 18] : [32, 28, 24, 20], org: 1 },
+      { lab: '실투자금', val: R.invest != null ? won(R.invest) : '—', note: '매매가 − 융자 − 보증금', size: land ? [22, 20, 18, 16, 14] : [21, 19, 17, 15] },
+      { lab: '월 순수익', val: R.net != null ? (R.net < 0 ? '−' : '') + won(Math.abs(R.net)) : '—', note: R.interest != null ? '월세 − 이자' : '월세 − 추정이자', size: land ? [22, 20, 18, 16, 14] : [21, 19, 17, 15] }
+    ];
+    cells.forEach(function (c, i) {
+      var cx = cd.x + 20 + i * cw;
+      if (i) { x.fillStyle = '#edf1f6'; x.fillRect(cx - 1, top + 12, 1, 84); }
+      t(x, c.lab, cx + 2, top + 20, 10.5, 800, C.lab);
+      var v = fit(c.val, cw - 24, c.size, 900);
+      t(x, v.text, cx + 2, top + 26 + v.size * 0.92, v.size, 900, c.org ? C.org : C.val);
+      t(x, c.note, cx + 2, top + 100, 9.5, 600, '#8b97a8', 'left', cw - 22);
+    });
+
+    var lines = R.lines || [];
+    var ly0 = top + 112, room = cd.h - (ly0 - cd.y) - 12;
+    var lh = Math.max(18, Math.min(land ? 24 : 28, room / Math.max(1, lines.length)));
+    lines.forEach(function (tx, i) {
+      var y = ly0 + i * lh + lh / 2;
+      x.fillStyle = C.gold2; x.beginPath(); x.arc(cd.x + 25, y - 3, 2.5, 0, Math.PI * 2); x.fill();
+      t(x, tx, cd.x + 34, y + 1, land ? 12 : 12.5, 600, '#33465f', 'left', cd.w - 64);
+    });
+  }
+
   function drawFoot(x, m, P) {
     var F = P.foot, b = m.broker, land = P.land;
     x.fillStyle = '#08111f'; x.fillRect(0, F.y, P.W, F.h);

@@ -180,49 +180,220 @@
   }
 
 
-  /* ---------- 층별 임대차 (357) ------------------------------------------------
-     「•지하 (옷공장) / 보-천만월-100만 / •1층 (식당) 보-천만월-110만 … Total-보-5천 월-420만」
-     처럼 층과 금액이 줄을 바꿔 와도 읽는다. 표로 그릴 수 있는 값만 만든다. */
-  function wonTok(tok) {
-    var s = String(tok == null ? '' : tok).replace(/[, \t]/g, '');
+  /* ---------- 층별 임대차 — 표준 파서 (391 · 397) -------------------------------
+     bizcard/parse.js 가 원본이고, listing/gold.js · listing/poster.js 가 이 한 벌을
+     그대로 불러 쓴다(파서 통일). 금액 단위는 모두 **만원**.
+       · 「1층상가 500/30 2」   → 1층상가 1 · 1층상가 2 (보 500 / 월 30)
+       · 「201 500/35」         → 201호 (보 500 / 월 35)
+       · 「203 6000만원 전세」  → 203호 전세 6,000
+       · 「402 500/-」          → 402호 (보 500 / 월 없음)
+       · 「지하(옷공장) 보-천만월-100만」 → 지하(옷공장) 보 1,000 / 월 100
+       · 「지하 옷공장 보-천만월-100만 1층 식당 보-천만월-110만 … Total-보-5천 월-420만」
+         처럼 한 줄에 여러 층·여러 임차인이 붙어 와도 금액 쌍마다 한 줄로 갈라 읽는다
+       · 「203호 전세 6,000」 「보증금 500 월세 30」 「1억2천 전세」 */
+  var L_NUM = '\\d[\\d,]*(?:\\.\\d+)?';
+  var L_AMT = '(?:' + L_NUM + '\\s*(?:억(?:\\s*' + L_NUM + '\\s*천?)?|천만|백만|만|천)?\\s*원?|천만|백만|억)';
+
+  /* 한 토큰 → 만원. 「5천」처럼 「만」을 빠뜨린 표기는 5,000만으로 읽는다. */
+  function leaseAmt(tok) {
+    var s = String(tok == null ? '' : tok).replace(/[\s,]/g, '');
     if (!s) return null;
-    if (/^천만$/.test(s)) return 10000000;
-    if (/^[\d.]+$/.test(s)) return Math.round(parseFloat(s) * 1e4);   /* 단위 없이 「보 1000」 = 1,000만 */
-    var v = parseMoney(s);
-    if (v == null) return null;
-    if (v < 1000000 && /천$/.test(s) && !/천만/.test(s)) v *= 1e4;    /* 「5천」 = 5천만 */
-    return v;
-  }
-  function leaseOf(text) {
-    var t = ' ' + String(text || '').replace(/\r/g, '').replace(/\n+/g, ' ').replace(/\s+/g, ' ') + ' ';
-    var cut = t.search(/total/i);
-    if (cut > 0) t = t.slice(0, cut);
-    var re = /(지하\s*\d?층?|B\s?\d{1,2}|옥탑|\d{1,2}\s*층)/g, m, marks = [];
-    while ((m = re.exec(t))) {
-      var after = t.slice(m.index + m[0].length, m.index + m[0].length + 8);
-      if (/^\s*(?:건평|건물|건축|대지|평|면적)/.test(after)) continue;   /* 「2층건평300평」은 층 표기가 아니다 */
-      marks.push({ at: m.index, end: m.index + m[0].length, floor: m[0].replace(/\s+/g, '') });
+    if (/^천만$/.test(s)) return 1000;
+    if (/^백만$/.test(s)) return 100;
+    if (/^억$/.test(s)) return 10000;
+    var won = /원$/.test(s) && !/만원$/.test(s);
+    s = s.replace(/원$/, '');
+    if (!s) return null;
+    var v = 0, m = s.match(/^([\d.]+)억(\d+(?:\.\d+)?)?(천)?(만)?$/);
+    if (m) {
+      v = parseFloat(m[1]) * 10000;
+      if (m[2]) v += parseFloat(m[2]) * (m[3] ? 1000 : 1);
+      return Math.round(v * 100) / 100;
     }
-    var AMT = '([0-9][0-9,.]*\\s*(?:억|천만|백만|만|천)?|천만|억)';
-    var pairRe = new RegExp('(?:보증금|보)\\s*[)\\]]?\\s*[-–—:：·]?\\s*' + AMT + '\\s*(?:원)?\\s*[/·,]?\\s*(?:월세|월)\\s*[)\\]]?\\s*[-–—:：·]?\\s*' + AMT, 'g');
-    var rows = [];
-    marks.forEach(function (mk, i2) {
-      var seg = t.slice(mk.end, i2 + 1 < marks.length ? marks[i2 + 1].at : mk.end + 80);
-      var pm;
-      while ((pm = pairRe.exec(seg))) {
-        var useM = seg.slice(Math.max(0, pm.index - 26), pm.index).match(/[\(\[]\s*([^\)\]]{1,14})\s*[\)\]]/);
-        var d = wonTok(pm[1]), mo = wonTok(pm[2]);
-        if (d == null && mo == null) continue;
-        rows.push({ floor: mk.floor, use: useM ? useM[1].trim() : '', deposit: d, monthly: mo });
+    m = s.match(/^([\d.]+)천만$/);
+    if (m) return Math.round(parseFloat(m[1]) * 1000);
+    m = s.match(/^([\d.]+)백만$/);
+    if (m) return Math.round(parseFloat(m[1]) * 100);
+    m = s.match(/^([\d.]+)천$/);
+    if (m) return Math.round(parseFloat(m[1]) * 5000) / 5;      /* 「5천」 = 5,000만 */
+    m = s.match(/^([\d.]+)(만)?$/);
+    if (!m) return null;
+    v = parseFloat(m[1]);
+    if (!isFinite(v)) return null;
+    if (won && v >= 1e5) v = v / 1e4;                          /* 「5,000,000원」 = 500만 */
+    return Math.round(v * 100) / 100;
+  }
+
+  /* 호실 이름 다듬기 — 「제목 1층상가」→「1층상가」, 「201」→「201호」 */
+  function leaseRoom(s) {
+    var r = String(s == null ? '' : s)
+      .replace(/^\s*(?:제\s*목|호실|임대)\s*[:：]?\s*/, '')
+      .replace(/^[\s·:：,\-–—•*/]+/, '')
+      .replace(/[\s·:：,\-–—*/]+$/, '')
+      .replace(/\s*\(/g, '(')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!r) return '';
+    if (/^\d{2,4}$/.test(r)) r += '호';                       /* 「201」 → 「201호」 */
+    return r.slice(0, 24);
+  }
+
+  /* 층 표기 — 「지하」 「지하2층」 「B1」 「옥탑」 「1층」 (「2층건평」은 층이 아니다) */
+  function leaseFloorOf(label) {
+    var t = String(label || '').replace(/^\s*제\s*목\s*[:：]?\s*/, '');
+    var m = t.match(/(?:지하\s*\d?\s*층?|B\s?\d{1,2}|옥탑\s*\d?|\d{1,2}\s*층)/);
+    if (!m) return { floor: '', use: t.trim() };
+    var after = t.slice(m.index + m[0].length, m.index + m[0].length + 6);
+    if (/^\s*(?:건평|건물|건축|대지|평|면적|분양)/.test(after)) return { floor: '', use: t.trim() };
+    var rest = (t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim();
+    return { floor: m[0].replace(/\s+/g, ''), use: rest };
+  }
+
+  /* 한 줄에서 금액 쌍 찾기 — 「보-천만월-100만」 · 「500/35」 · 「500/-」 */
+  function leasePairs(s) {
+    var out = [], m, r1, r2;
+    r1 = new RegExp('(?:보증금|보)\\s*[)\\]]?\\s*[-–—:：·]?\\s*(' + L_AMT + ')\\s*(?:원)?\\s*[-·,/]?\\s*(?:월세|월)\\s*[)\\]]?\\s*[-–—:：·]?\\s*(' + L_AMT + ')', 'g');
+    while ((m = r1.exec(s))) {
+      out.push({ at: m.index, end: r1.lastIndex, d: leaseAmt(m[1]), r: leaseAmt(m[2]) });
+    }
+    r2 = new RegExp('(' + L_AMT + ')\\s*/\\s*(?:-|(' + L_AMT + '))', 'g');
+    while ((m = r2.exec(s))) {
+      var hit = false;
+      for (var i = 0; i < out.length; i++) if (m.index < out[i].end && r2.lastIndex > out[i].at) hit = true;
+      if (hit) continue;
+      out.push({ at: m.index, end: r2.lastIndex, d: leaseAmt(m[1]), r: m[2] ? leaseAmt(m[2]) : 0 });
+    }
+    out.sort(function (a, b) { return a.at - b.at; });
+    return out;
+  }
+
+  /* 줄 끝의 「2」 「3실」 — 같은 조건의 실 수 */
+  function leaseCount(s, from) {
+    var m = String(s).slice(from).match(/^\s*(\d{1,2})\s*(?:실|개|칸|호실)?\s*(?=$|[\s,·])/);
+    if (!m) return { n: 1, end: from };
+    var n = parseInt(m[1], 10);
+    if (!(n >= 2 && n <= 20)) return { n: 1, end: from };
+    return { n: n, end: from + m[0].length };
+  }
+
+  /* 합계 표기 → {d,m} (만원) */
+  function leaseTotal(s) {
+    var td = null, tm = null, dm;
+    dm = String(s).match(new RegExp('(?:보증금|보)[)\\]]?\\s*[-–—:：·]?\\s*(' + L_AMT + ')'));
+    if (dm) td = leaseAmt(dm[1]);
+    dm = String(s).match(new RegExp('(?:월세|월)\\s*[-–—:：·]?\\s*(' + L_AMT + ')'));
+    if (dm) tm = leaseAmt(dm[1]);
+    return (td != null || tm != null) ? { d: td, m: tm } : null;
+  }
+
+
+  /* 여러 줄 → {rows, total, sumDep, sumRent} */
+  function leaseTable(txt) {
+    var rows = [], total = null, seen = {}, pending = '', lastFloor = '';
+    String(txt || '').split(/\r?\n+/).forEach(function (line) {
+      var s = String(line == null ? '' : line).replace(/[＼／]/g, '/').replace(/\s+/g, ' ').trim();
+      if (!s) return;
+
+      /* 합계 줄 — 「Total-보-5천 월-420만」 「합계 보 5,000 / 월 420」
+         한 줄 뒤에 붙어 와도(「3층 …만 Total-보-5천 월-420만」) 갈라서 읽는다 */
+      var ti = s.search(/(?:^|\s)(?:total|합계|총계|tot\.?)(?:\s|[-–—:：,]|$)/i);
+      if (ti >= 0) {
+        var tot = leaseTotal(s.slice(ti));
+        if (tot) {
+          total = tot; pending = '';
+          s = s.slice(0, ti).trim();
+          if (!s) return;
+        }
       }
+
+      function push(room, dep, rent, jeonse, cnt) {
+        room = leaseRoom(room) || pending || '전체';
+        var one = { room: room, deposit: dep, rent: rent || 0, jeonse: !!jeonse };
+        var n = cnt || 1;
+        if (n <= 1) {
+          var k = one.room + '|' + one.deposit + '|' + one.rent;
+          if (!seen[k]) { seen[k] = 1; rows.push(one); }
+        } else {
+          for (var i = 1; i <= n; i++) {
+            var x = { room: room + ' ' + i, deposit: dep, rent: rent || 0, jeonse: !!jeonse };
+            var kk = x.room + '|' + x.deposit + '|' + x.rent;
+            if (!seen[kk]) { seen[kk] = 1; rows.push(x); }
+          }
+        }
+      }
+
+      var pairs = leasePairs(s);
+      if (pairs.length) {
+        var prev = 0;
+        lastFloor = '';
+        pairs.forEach(function (c) {
+          var label = s.slice(prev, c.at);
+          var f = leaseFloorOf(label);
+          var room = '';
+          if (f.floor) { room = (f.floor + (f.use ? ' ' + f.use : '')).trim(); lastFloor = f.floor; }
+          else if (f.use) { room = (lastFloor ? lastFloor + ' ' + f.use : f.use).trim(); }
+          var cnt = leaseCount(s, c.end);
+          if (c.d != null || c.r != null) push(room, c.d, c.r, false, cnt.n);
+          prev = cnt.end;
+          pending = '';
+        });
+        var tail = s.slice(prev).trim();
+        if (tail && !/^[-–—·,/]+$/.test(tail)) pending = tail;
+        return;
+      }
+
+      /* 전세 — 숫자가 앞이든 뒤든 마지막 금액이 보증금 */
+      if (/전세/.test(s)) {
+        var clean = s.replace(/전세/g, ' ').replace(/\s+/g, ' ').trim();
+        var re = new RegExp(L_AMT, 'g'), all = [], mm;
+        while ((mm = re.exec(clean))) if (mm[0].trim()) all.push({ at: mm.index, tx: mm[0] });
+        var last = all[all.length - 1];
+        if (last) {
+          var label = clean.slice(0, last.at) + ' ' + clean.slice(last.at + last.tx.length);
+          var fl = leaseFloorOf(label);
+          var rm = fl.floor ? (fl.floor + (fl.use ? ' ' + fl.use : '')).trim() : fl.use;
+          var d = leaseAmt(last.tx);
+          if (d != null) push(rm, d, 0, true, 1);
+          pending = '';
+          return;
+        }
+      }
+      /* 금액이 없는 층·호실 줄 → 다음 줄 금액에 붙인다 */
+      pending = (pending ? pending + ' ' : '') + leaseRoom(s);
     });
-    var td = t.match(/total[^\n]{0,6}?보\s*[-–—:：·]?\s*([\d,.]+)\s*(억|천만|백만|만|천)?/i);
-    var tm = t.match(/total[^\n]{0,40}?월\s*[-–—:：·]?\s*([\d,.]+)\s*(억|천만|백만|만|천)?/i);
-    var totD = td ? wonTok(td[1] + (td[2] || '')) : null;
-    var totM = tm ? wonTok(tm[1] + (tm[2] || '')) : null;
-    if (totD == null && rows.length) totD = rows.reduce(function (a, r) { return a + (r.deposit || 0); }, 0) || null;
-    if (totM == null && rows.length) totM = rows.reduce(function (a, r) { return a + (r.monthly || 0); }, 0) || null;
-    return { rows: rows, deposit: totD, monthly: totM };
+
+    var sd = 0, sr = 0;
+    rows.forEach(function (r) { sd += r.deposit || 0; sr += r.rent || 0; });
+    if (!rows.length && total) { sd = total.d || 0; sr = total.m || 0; }
+    return { rows: rows, total: total, sumDep: Math.round(sd * 100) / 100, sumRent: Math.round(sr * 100) / 100 };
+  }
+
+  /* 매물 문자 전체에서 임대차 줄만 골라낸다(가격·주소·전화 줄은 건너뛴다) */
+  function leaseLines(raw) {
+    return String(raw || '').split(/\r?\n+/).map(function (x) { return x.trim(); }).filter(function (s) {
+      if (!s) return false;
+      if (/(매가|매매|대출|융자|급매|연락|☎|010-|면적|평당|준공|지분)/.test(s)) return false;
+      if (/^(?:total|합계|총계)(?:\s|[-–—:：,]|$)/i.test(s)) return true;
+      if (!/\/|전세|(?:보증금|보)\s*[-–—:：·]?\s*(?:\d|천|억|만)/.test(s)) return false;
+      var T = leaseTable(s);
+      if (T.total) return true;
+      var one = T.rows[0];
+      /* 「12/3」 같은 날짜·전화번호는 뺀다 */
+      return !!(one && one.deposit != null && (one.deposit >= 50 || one.room !== '전체'));
+    });
+  }
+
+  /* parse() 가 쓰는 모양 — 예전과 같이 원 단위 */
+  function leaseOf(text) {
+    var T = leaseTable(text);
+    return {
+      rows: T.rows.map(function (r) {
+        return { floor: r.room, use: '', deposit: r.deposit != null ? Math.round(r.deposit * 1e4) : null, monthly: r.rent ? Math.round(r.rent * 1e4) : null, jeonse: !!r.jeonse };
+      }),
+      deposit: T.sumDep ? Math.round(T.sumDep * 1e4) : null,
+      monthly: T.sumRent ? Math.round(T.sumRent * 1e4) : null,
+      total: T.total
+    };
   }
 
   /* ---------- 주소 ---------- */
@@ -516,5 +687,8 @@
     };
   }
 
-  g.KTS_PARSE = { parse: parse, parseMoney: parseMoney, parseArea: parseArea, normAddr: normAddr, normUrl: normUrl, cleanToken: cleanToken, hosil: hoSil, invest: investOf };
+  /* 397 — 임대차 표준 파서도 함께 내보낸다. listing/gold.js · poster.js 가 이 한 벌을 쓴다(파서 통일) */
+  g.KTS_PARSE = { parse: parse, parseMoney: parseMoney, parseArea: parseArea, normAddr: normAddr, normUrl: normUrl,
+    cleanToken: cleanToken, hosil: hoSil, invest: investOf,
+    lease: leaseTable, leaseLines: leaseLines, leaseAmt: leaseAmt, leaseOf: leaseOf };
 })(window);
