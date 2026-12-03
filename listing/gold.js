@@ -17,6 +17,10 @@
     org: '#e85d00', white: '#ffffff'
   };
   var LAND = { W: 1920, H: 1080 }, PORT = { W: 1080, H: 1920 };
+  /* 389번 — 위치 그림 배율. 브이월드 그림 API는 18이 끝이라, 받은 그림 가운데를 MAG배로 당겨 보여 준다
+     (지적·지적항공 17 → 실효 19, 위성 16 → 실효 19). 저장용 지적선 그림(cadVector)은 바로 19로 그린다. */
+  var ZOOM = { map: 18, cad: 18, air: 18, vec: 19 }, MAG = 2;
+  function magOf(src) { return /^https?:\/\/api\.vworld\.kr\/req\/image/.test(String(src || '')) ? MAG : 1; }
   var ICONS = {
     land: ['M4 7l8-4 8 4v10l-8 4-8-4z', 'M4 7l8 4 8-4M12 11v10'],
     zone: ['M12 3l9 5-9 5-9-5z', 'M3 13l9 5 9-5M3 17l9 5 9-5'],
@@ -115,35 +119,95 @@
   }
 
   /* ---------------- 층별 임대차 ---------------- */
+  /* 391번 — 한 줄 임대차 읽기. 금액은 모두 만원 단위로 돌려준다.
+     · 「201호 500/35」「201 500/35」(호 없음) · 「303호 2,000/20」 · 「402호 500/-」
+     · 「203호 전세 6,000」「203 6000만원 전세」(숫자 뒤 전세) · 「203 전세 6천」「1억2천 전세」
+     · 「보500 월30」「보증금 500 월세 30」
+     · 「제목 1층상가 500/30 2」 → 끝의 작은 수는 같은 조건의 실 수(2실로 펼쳐 합계에 넣는다) */
+  var L_AMT = '(\\d[\\d,]*(?:\\.\\d+)?\\s*억(?:\\s*\\d[\\d,]*\\s*천?)?(?:\\s*만)?(?:\\s*원)?|\\d[\\d,]*(?:\\.\\d+)?\\s*천(?:\\s*만)?(?:\\s*원)?|\\d[\\d,]*(?:\\.\\d+)?(?:\\s*만)?(?:\\s*원)?)';
+  function leaseAmt(tok) {
+    var s = String(tok == null ? '' : tok).replace(/[\s,]/g, '');
+    if (!s) return null;
+    var won = /원$/.test(s) && !/만원$/.test(s);
+    s = s.replace(/원$/, '');
+    var v = 0, m = s.match(/^([\d.]+)억(\d+)?(천)?(만)?$/);
+    if (m) {
+      v = parseFloat(m[1]) * 10000;
+      if (m[2]) v += parseFloat(m[2]) * (m[3] ? 1000 : 1);
+      return Math.round(v);
+    }
+    m = s.match(/^([\d.]+)천(만)?$/);
+    if (m) return Math.round(parseFloat(m[1]) * 1000);
+    m = s.match(/^([\d.]+)(만)?$/);
+    if (!m) return null;
+    v = parseFloat(m[1]);
+    if (!isFinite(v)) return null;
+    if (won && v >= 1e5) v = v / 1e4;          /* 「5,000,000원」 = 500만 */
+    return Math.round(v * 100) / 100;
+  }
+  function leaseRoom(s) {
+    var r = String(s || '').replace(/^\s*(?:제목|호실|임대)\s*[:：]?\s*/, '').replace(/[·:：,\-–—]+\s*$/, '').replace(/^[·:：,\-–—•\s]+/, '').trim();
+    if (/^\d{2,4}$/.test(r)) r += '호';              /* 「201」 → 「201호」 */
+    return r;
+  }
+  function parseLeaseLine(ln) {
+    var s = String(ln || '').replace(/\s+/g, ' ').replace(/[＼／]/g, '/').trim();
+    if (!s) return null;
+    var jeonse = /전세/.test(s);
+    var body = s.replace(/전세/g, ' ').replace(/\s+/g, ' ').trim();
+    var room = '', dep = null, rent = null, cnt = 1, m;
+    /* 1) 보증금/월세 */
+    /* 방 이름과 금액 사이는 공백이거나 숫자가 아닌 글자여야 한다(「201500/35」처럼 숫자를 쪼개지 않게) */
+    m = body.match(new RegExp('^(.*?)(?:^|\\s|(?=\\D))' + L_AMT + '\\s*\\/\\s*(?:-|' + L_AMT + ')?\\s*(?:\\s(\\d{1,2})\\s*(?:실|개|칸|호실)?)?\\s*$'));
+    if (m) {
+      room = m[1]; dep = leaseAmt(m[2]); rent = m[3] ? leaseAmt(m[3]) : 0;
+      if (m[4]) cnt = Math.max(1, Math.min(20, parseInt(m[4], 10)));
+    }
+    /* 2) 보 … 월 … */
+    if (dep == null) {
+      m = body.match(new RegExp('^(.*?)(?:보증금|보)\\s*[-:：]?\\s*' + L_AMT + '\\s*[/·,]?\\s*(?:(?:월세|월)\\s*[-:：]?\\s*' + L_AMT + ')?'));
+      if (m) { room = m[1]; dep = leaseAmt(m[2]); rent = m[3] ? leaseAmt(m[3]) : 0; }
+    }
+    /* 3) 전세 — 숫자가 앞이든 뒤든 마지막 금액을 보증금으로 */
+    if (dep == null && jeonse) {
+      var re = new RegExp(L_AMT, 'g'), all = [], mm;
+      while ((mm = re.exec(body))) { if (mm[0].trim()) all.push({ at: mm.index, tx: mm[0] }); }
+      /* 「203 전세」처럼 호실 번호 하나뿐이면 금액이 아니다 — 금액은 언제나 마지막 숫자 */
+      var last = all[all.length - 1];
+      if (last && !(all.length === 1 && /^\s*\d{2,4}\s*$/.test(last.tx) && last.at === 0)) {
+        dep = leaseAmt(last.tx);
+        room = body.slice(0, last.at) + ' ' + body.slice(last.at + last.tx.length);
+        rent = 0;
+      }
+    }
+    if (dep == null || !isFinite(dep)) return { free: s };
+    room = leaseRoom(room) || '—';
+    var row = { room: room, deposit: dep, rent: rent || 0, jeonse: jeonse && !(rent > 0) };
+    if (cnt <= 1) return row;
+    var rows = [];
+    for (var i = 1; i <= cnt; i++) rows.push({ room: room + ' ' + i, deposit: dep, rent: rent || 0, jeonse: row.jeonse });
+    return rows;
+  }
   function parseLeaseText(txt) {
     var out = [];
     String(txt || '').split(/\n+/).forEach(function (ln) {
-      var s = String(ln).replace(/\s+/g, ' ').trim();
-      if (!s) return;
-      var jeonse = /전세/.test(s);
-      var m = s.match(/^(.*?)\s*(\d[\d,]*)\s*(?:만)?\s*\/\s*-?\s*(\d[\d,]*)?\s*(?:만)?\s*$/);
-      var room = '', dep = null, rent = null;
-      if (m) {
-        room = m[1].replace(/[·:]+$/, '').trim();
-        dep = parseFloat(m[2].replace(/,/g, ''));
-        rent = m[3] != null && m[3] !== '' ? parseFloat(m[3].replace(/,/g, '')) : 0;
-      } else {
-        var mj = s.match(/^(.*?)\s*전세\s*(\d[\d,]*)\s*(?:만)?\s*$/);
-        if (mj) { out.push({ room: mj[1].replace(/[·:]+$/, '').trim() || '—', deposit: parseFloat(mj[2].replace(/,/g, '')), rent: 0, jeonse: true }); return; }
-        var m2 = s.match(/^(.*?)\s*(?:보\s*)(\d[\d,]*)\s*(?:만)?\s*(?:[/·,\s]+월\s*(\d[\d,]*))?/);
-        if (m2) {
-          room = m2[1].replace(/[·:]+$/, '').trim();
-          dep = parseFloat(m2[2].replace(/,/g, ''));
-          rent = m2[3] ? parseFloat(m2[3].replace(/,/g, '')) : 0;
-        } else {
-          var m3 = s.match(/^([^\d]+?)\s*(\d[\d,]*)\s*(?:만)?\s*$/);
-          if (m3 && jeonse) { room = m3[1].trim(); dep = parseFloat(m3[2].replace(/,/g, '')); rent = 0; }
-        }
-      }
-      if (dep == null) { out.push({ free: s }); return; }
-      out.push({ room: room || '—', deposit: dep, rent: rent || 0, jeonse: jeonse && !(rent > 0) });
+      var r = parseLeaseLine(ln);
+      if (!r) return;
+      if (Array.isArray(r)) out.push.apply(out, r); else out.push(r);
     });
     return out;
+  }
+  /* 문자 전체에서 임대차 줄만 골라낸다(가격·주소·전화 줄은 건너뛴다) */
+  function leaseLinesOf(raw) {
+    return String(raw || '').split(/\r?\n+/).filter(function (ln) {
+      var s = ln.trim();
+      if (!s || /(매가|매매|대출|융자|급매|연락|☎|010-|면적|평당|준공)/.test(s)) return false;
+      if (!/\//.test(s) && !/전세/.test(s) && !/(보증금|보)\s*\d/.test(s)) return false;
+      var r = parseLeaseLine(s);
+      if (!r) return false;
+      var one = Array.isArray(r) ? r[0] : r;
+      return one.deposit != null && one.deposit >= 50;   /* 「12/3」 같은 날짜는 뺀다 */
+    });
   }
   function leasesOf(it) {
     var rows = [];
@@ -208,6 +272,21 @@
     var p = String(addr || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
     return p.slice(0, 2).join(' ');
   }
+  /* 389번 — 저장된 명함이 없으면(이름이 비었거나 예시 이름 「김중계」) 케이티에스 · 대표 김태수 · 010-2002-2899
+     한 벌을 통째로 쓴다. 남의 이름에 대표 번호가 섞여 찍히지 않게 칸별로 섞지 않는다. */
+  var BROKER0 = { org: '케이티에스', title: '대표', name: '김태수', phone: '010-2002-2899' };
+  function brokerOf(me) {
+    me = me || {};
+    var nm = String(me.name || '').trim();
+    var saved = nm && !/^(김중계|홍길동|이름|중개사)$/.test(nm);
+    var b = saved ? { org: me.org || '', title: me.title || '', name: nm, phone: me.phone || '' } : {
+      org: BROKER0.org, title: BROKER0.title, name: BROKER0.name, phone: BROKER0.phone
+    };
+    if (!b.org) b.org = b.name;
+    if (!b.phone) b.phone = BROKER0.phone;
+    b.tagline = '교환급매물.com · KTS 원클릭';
+    return b;
+  }
   function model(it, me) {
     it = it || {};
     me = me || {};
@@ -256,17 +335,20 @@
 
     var photos = (it.photos || []).filter(Boolean).slice(0, 6);
     /* 좌표가 있으면 지도·지적도·지적항공도 주소를 여기서 만든다 — 사진이 없을 때 칸을 비우지 않는다 */
-    var mp = it.map || '', cd2 = it.cad || '', ja = it.jijukAir || '';
-    if (it.lat && it.lon && window.KTS_GB && (!mp || !cd2 || !ja)) {
+    /* 389번 — 위치 그림은 대상 필지와 앞 도로가 크게 보이도록 예전(위성 16 · 지적 17)보다 2단계 더 당긴다.
+       좌표로 만든 그림 주소는 저장돼 있어도 새 배율로 다시 만들고, 손으로 바꾼 그림(data:)만 그대로 둔다. */
+    function own(u) { return /^data:/.test(String(u || '')) ? u : ''; }
+    var mp = own(it.map), cd2 = own(it.cad), ja = own(it.jijukAir);
+    if (it.lat && it.lon) {
+      var cen = (+it.lon).toFixed(6) + ',' + (+it.lat).toFixed(6);
+      var VW = 'https://api.vworld.kr/req/image?service=image&request=getmap&key=0C4AD93D-75D2-447B-B533-C5ADDD4A5B2F&domain=autooneclick.com&format=png&crs=EPSG:4326&center=' + cen;
       try {
-        if (!mp) mp = KTS_GB.mapUrl(it.lat, it.lon);
-        if (!cd2) cd2 = KTS_GB.cadUrl(it.lat, it.lon);
-        if (!ja) ja = KTS_GB.jijukAirUrl(it.lat, it.lon, 1400, 940, 17);
+        if (!mp) mp = window.KTS_GB ? KTS_GB.mapUrl(it.lat, it.lon, 1000, 700, ZOOM.map) : VW + '&basemap=PHOTO_HYBRID&zoom=' + ZOOM.map + '&size=1000,700';
+        if (!cd2) cd2 = window.KTS_GB ? KTS_GB.cadUrl(it.lat, it.lon, 1000, 700, ZOOM.cad) : VW + '&basemap=GRAPHIC_WHITE&layers=lp_pa_cbnd_bonbun,lp_pa_cbnd_bubun&zoom=' + ZOOM.cad + '&size=1000,700';
+        if (!ja) ja = window.KTS_GB ? KTS_GB.jijukAirUrl(it.lat, it.lon, 1024, 1024, ZOOM.air) : VW + '&basemap=PHOTO_HYBRID&layers=lp_pa_cbnd_bonbun,lp_pa_cbnd_bubun&zoom=' + ZOOM.air + '&size=1024,1024';
       } catch (e) { }
-    } else if (it.lat && it.lon && (!mp || !cd2)) {
-      var VW = '0C4AD93D-75D2-447B-B533-C5ADDD4A5B2F';
-      if (!mp) mp = 'https://api.vworld.kr/req/image?service=image&request=getmap&key=' + VW + '&domain=autooneclick.com&format=png&basemap=PHOTO_HYBRID&center=' + (+it.lon).toFixed(6) + ',' + (+it.lat).toFixed(6) + '&zoom=16&size=1000,700&crs=EPSG:4326';
-      if (!cd2) cd2 = 'https://api.vworld.kr/req/image?service=image&request=getmap&key=' + VW + '&domain=autooneclick.com&format=png&basemap=GRAPHIC_WHITE&layers=lp_pa_cbnd_bonbun,lp_pa_cbnd_bubun&center=' + (+it.lon).toFixed(6) + ',' + (+it.lat).toFixed(6) + '&zoom=17&size=1000,700&crs=EPSG:4326';
+    } else {
+      mp = mp || it.map || ''; cd2 = cd2 || it.cad || ''; ja = ja || it.jijukAir || '';
     }
     var sub = it.subtitle || [
       builtY ? builtY + '년 준공' : '',
@@ -291,10 +373,7 @@
       photos: photos,
       map: mp, cad: cd2, jijukAir: ja,
       lat: it.lat || null, lon: it.lon || null,
-      broker: {
-        org: me.org || '케이티에스', title: me.title || '대표', name: me.name || '김태수',
-        phone: me.phone || '010-2002-2899', tagline: '교환급매물.com · KTS 원클릭'
-      }
+      broker: brokerOf(me)
     };
   }
 
@@ -321,6 +400,22 @@
       P.cards.push({ k: 'c3', x: pad, y: 1318, w: W - pad * 2, h: 512 });
       P.foot = { x: 0, y: 1830, w: W, h: 90 };
       P.leaseCap = 12;
+    }
+    /* 389번 — 층별 임대차가 없으면 03 칸을 내용만큼 줄이고, 남는 높이는
+       가로 = 01·02 카드에, 세로 = 사진 칸에 나눠 줘서 빈 여백이 남지 않게 한다 */
+    var L = m && m.leases;
+    if (L && !L.rows.length) {
+      var c1 = P.cards[0], c2 = P.cards[1], c3 = P.cards[2];
+      var need = L.totalOnly ? 150 : 112;
+      var extra = c3.h - need;
+      if (extra > 0) {
+        if (land) {
+          var e1 = Math.round(extra * 0.55), e2 = extra - e1;
+          c1.h += e1; c2.y += e1; c2.h += e2; c3.y += extra; c3.h = need;
+        } else {
+          P.media.h += extra; c1.y += extra; c2.y += extra; c3.y += extra; c3.h = need;
+        }
+      }
     }
     return P;
   }
@@ -401,28 +496,34 @@
         { k: 'cad', x: M.x + M.w / 2 + gap / 2, y: M.y, w: M.w / 2 - gap / 2, h: M.h }
       ]
     };
-    var hasMap = !!(m.cad || m.map);
-    /* 세로형 1장 — 사진 옆에 지도를 나란히 (가로로 넓은 사진이 좌우 여백 없이 크게) */
-    if (!land && n === 1 && hasMap) {
-      var pw = Math.round(M.w * 0.62);
-      return { photos: [{ k: 0, x: M.x, y: M.y, w: pw, h: M.h }], map: { x: M.x + pw + gap, y: M.y, w: M.w - pw - gap, h: M.h } };
-    }
-    var cols = land ? (n <= 2 ? 1 : 2) : (n <= 1 ? 1 : (n <= 2 ? 2 : 3));
-    var rows = Math.ceil(n / cols);
-    var cw = (M.w - gap * (cols - 1)) / cols;
-    var maxH = cw * 0.78;
-    var availH = M.h - gap * (rows - 1);
-    var ch = Math.min(availH / rows, maxH);
-    var gridH = rows * ch + gap * (rows - 1);
-    var leftover = M.h - gridH;
-    var mapBox = null;
-    if (leftover >= 120 && hasMap) mapBox = { x: M.x, y: M.y + gridH + gap, w: M.w, h: leftover - gap };
-    var top = M.y + (mapBox ? 0 : Math.max(0, leftover / 2));
+    /* 389번 — bizcard/premium.js 의 1~5장 배치 원칙을 그대로 따른다:
+         1장 전면 · 2장 1+1 · 3장 1+2 · 4장 1+3 · 5장 1+4 (큰 대표 1장 + 작은 N장)
+       6장은 2×3 고르게. 칸은 사진 영역을 남김없이 나눠 쓰므로 빈 검은 칸이 생기지 않는다.
+       가로(오른쪽 세로 기둥) = 대표 위 / 작은 사진 아래 줄, 세로(가로로 넓은 띠) = 대표 왼쪽 / 작은 사진 오른쪽. */
     var photos = [];
-    for (var i = 0; i < n; i++) {
-      photos.push({ k: i, x: M.x + (i % cols) * (cw + gap), y: top + Math.floor(i / cols) * (ch + gap), w: cw, h: ch });
+    function cell(k, x, y, w, h) { photos.push({ k: k, x: x, y: y, w: w, h: h }); }
+    function grid(k0, cnt, x, y, w, h, cols) {
+      var rows = Math.ceil(cnt / cols);
+      for (var r = 0, k = k0; r < rows; r++) {
+        var inRow = Math.min(cols, k0 + cnt - k);          /* 마지막 줄이 덜 차면 그 줄만 넓게 나눈다 */
+        var cw = (w - gap * (inRow - 1)) / inRow, rh = (h - gap * (rows - 1)) / rows;
+        for (var c = 0; c < inRow; c++, k++) cell(k, x + c * (cw + gap), y + r * (rh + gap), cw, rh);
+      }
     }
-    return { photos: photos, map: mapBox };
+    if (n === 1) { cell(0, M.x, M.y, M.w, M.h); return { photos: photos, map: null }; }
+    if (n >= 6) { grid(0, 6, M.x, M.y, M.w, M.h, land ? 2 : 3); return { photos: photos, map: null }; }
+    var small = n - 1;
+    if (land) {
+      var bigH = Math.round((M.h - gap) * (small === 1 ? 0.6 : 0.64));
+      cell(0, M.x, M.y, M.w, bigH);
+      grid(1, small, M.x, M.y + bigH + gap, M.w, M.h - bigH - gap, small === 4 ? 2 : small);
+    } else {
+      var bigW = Math.round((M.w - gap) * (small === 1 ? 0.56 : 0.6));
+      cell(0, M.x, M.y, bigW, M.h);
+      var sx = M.x + bigW + gap, sw = M.w - bigW - gap;
+      grid(1, small, sx, M.y, sw, M.h, small >= 3 ? 2 : 1);
+    }
+    return { photos: photos, map: null };
   }
 
   function mediaDom(m, P) {
@@ -434,7 +535,7 @@
       R0.locs.forEach(function (b, bi) {
         var src = b.k === 'jijukair' ? (m.jijukAir || m.cad || m.map) : (m.cad || m.map);
         h += '<div class="pb-slot" data-slot="' + b.k + '" style="' + abs(b.x, b.y, b.w, b.h) + 'border-radius:12px;overflow:hidden;background:#eef3f9">';
-        if (src) h += '<img src="' + esc(src) + '" alt="' + lbls[bi] + '" style="width:100%;height:100%;object-fit:cover;display:block" onerror="this.style.display=\'none\'">';
+        if (src) h += '<img src="' + esc(src) + '" alt="' + lbls[bi] + '" style="width:100%;height:100%;object-fit:cover;display:block;transform:scale(' + magOf(src) + ');transform-origin:50% 50%" onerror="this.style.display=\'none\'">';
         else h += '<div style="position:absolute;inset:0;display:grid;place-items:center;color:#8296ad;font-size:20px;font-weight:800;text-align:center;line-height:1.5">주소를 넣으면<br>' + (bi ? '지도' : '지적항공도') + '가 자동으로 붙습니다</div>';
         h += '<span style="position:absolute;left:12px;bottom:12px;font-size:14px;font-weight:900;color:#ffd9b3;background:rgba(11,21,38,.84);padding:4px 10px;border-radius:7px">' + lbls[bi] + '</span>';
         h += '</div>';
@@ -453,7 +554,7 @@
       var msrc = m.cad || m.map;
       h += '<div class="pb-slot" data-slot="cad" style="' + abs(R.map.x, R.map.y, R.map.w, R.map.h) + 'border-radius:12px;overflow:hidden;background:#eef3f9">';
       h += '<div style="position:absolute;inset:0;display:grid;place-items:center;color:#8296ad;font-size:16px;font-weight:800">지적도 · 참고</div>';
-      if (msrc) h += '<img src="' + esc(msrc) + '" alt="지적도" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block" onerror="this.style.display=\'none\'">';
+      if (msrc) h += '<img src="' + esc(msrc) + '" alt="지적도" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transform:scale(' + magOf(msrc) + ');transform-origin:50% 50%" onerror="this.style.display=\'none\'">';
       h += '<span style="position:absolute;left:12px;bottom:12px;font-size:13px;font-weight:900;color:#ffd9b3;background:rgba(11,21,38,.84);padding:4px 10px;border-radius:7px">지적도 · 참고</span></div>';
     }
     return h;
@@ -514,11 +615,11 @@
     var h = cardHead(cd, '03', '임대차 현황', L.rows.length ? '총 ' + L.rows.length + '실 · 보증금 ' + eok(L.sumDep * 1e4) + ' · 월 ' + eok(L.sumRent * 1e4) : (L.totalOnly ? '보증금 ' + eok(L.sumDep * 1e4) + ' · 월 ' + eok(L.sumRent * 1e4) : '임대차 자료 없음'), land);
     if (!L.rows.length) {
       if (L.totalOnly) {
-        var ty0 = Math.round(cd.h * 0.36);
+        var ty0 = 62;
         h += '<div class="edt" ' + ed('lease') + ' style="' + abs(24, ty0, cd.w - 48, 44) + 'font-size:30px;line-height:44px;font-weight:900;color:' + C.val + ';white-space:nowrap;overflow:hidden">보증금 ' + esc(won(L.sumDep * 1e4)) + ' · 월세 ' + esc(won(L.sumRent * 1e4)) + '</div>';
         h += '<div style="' + abs(24, ty0 + 54, cd.w - 48, 22) + 'font-size:12px;line-height:22px;color:#7d8b9d">층별 내역은 [⋯] → 「임대차 직접 입력」에서 줄마다 넣으면 표로 채워집니다.</div>';
       } else {
-        h += '<div style="' + abs(24, 84, cd.w - 48, 32) + 'font-size:18px;font-weight:800;color:#7d8b9d">임대차 자료가 없습니다 — [⋯] → 「임대차 직접 입력」</div>';
+        h += '<div style="' + abs(24, 66, cd.w - 48, 32) + 'font-size:18px;font-weight:800;line-height:32px;color:#7d8b9d">임대차 자료가 없습니다 — [⋯] → 「임대차 직접 입력」</div>';
       }
       return h;
     }
@@ -585,12 +686,12 @@
     x.restore();
     return true;
   }
-  function cover(x, img, dx, dy, dw, dh, radius) {
+  function cover(x, img, dx, dy, dw, dh, radius, mag) {
     if (!img || !((img.naturalWidth || 0) + (img.width || 0))) return false;
     x.save();
     if (radius) { rr(x, dx, dy, dw, dh, radius); x.clip(); } else { x.beginPath(); x.rect(dx, dy, dw, dh); x.clip(); }
     var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
-    var s = Math.max(dw / iw, dh / ih), w = iw * s, h = ih * s;
+    var s = Math.max(dw / iw, dh / ih) * (mag || 1), w = iw * s, h = ih * s;
     x.drawImage(img, dx + (dw - w) / 2, dy + (dh - h) / 2, w, h);
     x.restore();
     return true;
@@ -718,7 +819,8 @@
   function drawLoc(x, b, lbl, im) {
     x.save(); x.fillStyle = '#eef3f9'; rr(x, b.x, b.y, b.w, b.h, 12); x.fill();
     rr(x, b.x, b.y, b.w, b.h, 12); x.clip();
-    if (im) cover(x, im, b.x, b.y, b.w, b.h, 0);
+    /* 지적선 그림(캔버스)은 이미 19로 그렸고, 브이월드 그림(18)만 MAG배 당긴다 */
+    if (im) cover(x, im, b.x, b.y, b.w, b.h, 0, (im.tagName === 'IMG' && magOf(im.src) > 1) ? MAG : 1);
     else {
       x.strokeStyle = '#dbe3ee'; x.lineWidth = 1.5;
       for (var gx = 0; gx < b.w; gx += 44) { x.beginPath(); x.moveTo(b.x + gx, b.y); x.lineTo(b.x + gx, b.y + b.h); x.stroke(); }
@@ -784,10 +886,10 @@
     drawHeadBand(x, cd, '03', '임대차 현황', L.rows.length ? '총 ' + L.rows.length + '실 · 보증금 ' + eok(L.sumDep * 1e4) + ' · 월 ' + eok(L.sumRent * 1e4) : (L.totalOnly ? '보증금 ' + eok(L.sumDep * 1e4) + ' · 월 ' + eok(L.sumRent * 1e4) : '임대차 자료 없음'), land);
     if (!L.rows.length) {
       if (L.totalOnly) {
-        var tyC = cd.y + Math.round(cd.h * 0.36);
+        var tyC = cd.y + 62;
         t(x, '보증금 ' + won(L.sumDep * 1e4) + ' · 월세 ' + won(L.sumRent * 1e4), cd.x + 24, tyC + 30, 30, 900, C.val, 'left', cd.w - 48);
         t(x, '층별 내역은 [⋯] → 「임대차 직접 입력」에서 줄마다 넣으면 표로 채워집니다.', cd.x + 24, tyC + 64, 12, 500, '#7d8b9d', 'left', cd.w - 48);
-      } else t(x, '임대차 자료가 없습니다 — [⋯] → 「임대차 직접 입력」', cd.x + 24, cd.y + 100, 18, 800, '#7d8b9d', 'left', cd.w - 48);
+      } else t(x, '임대차 자료가 없습니다 — [⋯] → 「임대차 직접 입력」', cd.x + 24, cd.y + 88, 18, 800, '#7d8b9d', 'left', cd.w - 48);
       return;
     }
     var rows = L.rows, over = rows.length > cap;
@@ -862,13 +964,16 @@
     k = k || 2;
     var P = plan(m, o);
     return new Promise(function (res) {
-      var jobs = m.photos.map(function (s) { return loadImg(s, true); })
-        .concat([loadImg(m.map, true), loadImg(m.cad, true), loadImg(m.jijukAir, true)]);
+      /* 브이월드 그림 API는 CORS 머리글을 주지 않아 캔버스에 못 들어간다(콘솔 오류만 남는다) —
+         그 주소는 아예 부르지 않고 지적선 그림(cadVector)으로 그린다. 사진이 있으면 위치 그림은 쓰지 않는다. */
+      function loc(u) { return (!m.photos.length && u && magOf(u) === 1) ? loadImg(u, !/^data:/.test(u)) : Promise.resolve(null); }
+      var jobs = m.photos.map(function (s) { return loadImg(s, !/^data:/.test(String(s))); })
+        .concat([loc(m.map), loc(m.cad), loc(m.jijukAir)]);
       Promise.all(jobs).then(function (imgs) {
         var air = imgs[imgs.length - 1], cad = imgs[imgs.length - 2], map = imgs[imgs.length - 3];
         var photos = imgs.slice(0, imgs.length - 3);
         var vecJob = (!m.photos.length && m.lat && m.lon && g.KTS_BRIEF && KTS_BRIEF.cadVector)
-          ? KTS_BRIEF.cadVector(m.lat, m.lon, 900, 600, 17) : Promise.resolve(null);
+          ? KTS_BRIEF.cadVector(m.lat, m.lon, 1000, 700, ZOOM.vec) : Promise.resolve(null);
         vecJob.then(function (vcv) {
           var cv = document.createElement('canvas');
           cv.width = Math.round(P.W * k); cv.height = Math.round(P.H * k);
@@ -890,6 +995,6 @@
   g.KTS_GOLD = {
     model: model, plan: plan, dom: dom, draw: draw, renderCanvas: renderCanvas,
     mosaic: mosaic, eok: eok, won: won, num: num, parseMoney: parseMoney, leasesOf: leasesOf,
-    parseLeaseText: parseLeaseText, clip: clip, measure: measure, font: font, esc: esc, C: C, FONT: FONT
+    parseLeaseText: parseLeaseText, parseLeaseLine: parseLeaseLine, leaseLinesOf: leaseLinesOf, clip: clip, measure: measure, font: font, esc: esc, C: C, FONT: FONT
   };
 })(window);

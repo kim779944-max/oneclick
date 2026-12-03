@@ -60,7 +60,7 @@
   }
 
   /* ---------------- 그리기 ---------------- */
-  function buildModel() { M = G.model(IT, me()); }
+  function buildModel() { if (IT.photos) IT.photos = IT.photos.filter(Boolean).slice(0, 6); M = G.model(IT, me()); }
   function render() {
     buildModel();
     var wrap = $('#pwrap');
@@ -403,16 +403,27 @@
   }
   function closeTools() { $('#sheet').hidden = true; }
 
-  function addPhotos(files) {
-    var list = Array.prototype.slice.call(files || []).slice(0, 6 - ((IT.photos || []).length));
-    if (!list.length) { toast('사진은 6장까지 넣습니다'); return; }
-    IT.photos = IT.photos || [];
-    var left = list.length;
-    list.forEach(function (f) {
+  /* 389번 — 사진은 줄이는 데 걸리는 시간이 제각각이라, 끝난 순서(push)가 아니라
+     고른 순서(인덱스) 자리에 넣고 모두 끝난 뒤 한 번에 붙인다. 앞의 1장이 대표 사진. */
+  function shrinkAll(files, max, done) {
+    var list = Array.prototype.slice.call(files || []).slice(0, Math.max(0, max));
+    var out = new Array(list.length), left = list.length;
+    if (!left) { done([]); return; }
+    list.forEach(function (f, i) {
       shrink(f, function (data) {
-        IT.photos.push(data);
-        if (--left <= 0) { saveItem(); redraw(); toast('사진을 넣었습니다 — ' + IT.photos.length + '장 배치로 자동 정리됐습니다'); }
+        out[i] = data || '';
+        if (--left <= 0) done(out.filter(Boolean));
       });
+    });
+  }
+  function addPhotos(files) {
+    IT.photos = (IT.photos || []).filter(Boolean);
+    var room = 6 - IT.photos.length;
+    if (room <= 0 || !(files && files.length)) { toast('사진은 6장까지 넣습니다'); return; }
+    shrinkAll(files, room, function (list) {
+      IT.photos = IT.photos.concat(list).slice(0, 6);
+      saveItem(); redraw(); openTools();
+      toast('사진을 넣었습니다 — ' + IT.photos.length + '장 배치로 자동 정리됐습니다');
     });
   }
 
@@ -460,9 +471,11 @@
     document.body.appendChild(d);
     entryPhotos = [];
     $('#enPhoto').addEventListener('change', function () {
-      Array.prototype.slice.call(this.files || []).forEach(function (f) {
-        if (entryPhotos.length >= 6) return;
-        shrink(f, function (data) { entryPhotos.push(data); paintThumbs(); });
+      var inp = this;
+      shrinkAll(inp.files, 6 - entryPhotos.length, function (list) {
+        entryPhotos = entryPhotos.concat(list).slice(0, 6);
+        paintThumbs();
+        try { inp.value = ''; } catch (e) { }
       });
     });
     function paintThumbs() {
@@ -494,6 +507,22 @@
       realInvest: p.invest || null, tags: p.tags || [], hosil: p.hosil || [],
       photos: entryPhotos.slice(0, 6), lat: null, lon: null, gb: null, gbSt: 'none'
     };
+    /* 391번 — 문자 속 임대차 줄(「201 500/35」「203 6000만원 전세」「1층상가 500/30 2」…)을 골라
+       층별 표로 넣고, 보증금·월세 합계도 그 표로 맞춘다 */
+    if (raw) {
+      var lines = G.leaseLinesOf(raw);
+      var rows = G.parseLeaseText(lines.join('\n')).filter(function (r) { return r.deposit != null; });
+      if (rows.length) {
+        it.leaseText = lines.join('\n');
+        var sd = 0, sr = 0;
+        rows.forEach(function (r) { sd += r.deposit || 0; sr += r.rent || 0; });
+        it.deposit = Math.round(sd * 1e4); it.monthly = Math.round(sr * 1e4) || null;
+      } else if (p.lease && p.lease.length) {
+        it.leases = p.lease.map(function (r) {
+          return { room: [r.floor, r.use].filter(Boolean).join(' '), deposit: r.deposit, rent: r.monthly };
+        });
+      }
+    }
     var btn = $('#enGo'); btn.disabled = true; btn.textContent = '주소로 4대 공부 받는 중…';
     var job = (window.KTS_GB && it.addr) ? KTS_GB.lookup(it.addr, null, { hosil: it.hosil }) : Promise.resolve(null);
     job.then(function (gb) {
@@ -521,7 +550,8 @@
     redraw();
   }
   function boot() {
-    var id = qs('id');
+    /* 388번 — 매물장(bizcard)은 ?item= 으로, 물건장(listing)은 ?id= 으로 연다 — 둘 다 받는다 */
+    var id = qs('id') || qs('item');
     var L = items();
     IT = id ? findItem(id) : null;
     if (!IT) {
