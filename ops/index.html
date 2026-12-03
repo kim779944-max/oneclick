@@ -566,7 +566,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
 
   <!-- 지휘창 — 쓴 그대로 inbox/ 로 올리고 outbox/ 결과와 짝지어 본다 -->
   <section class="card deck" id="deck">
-    <div class="ph">🏛️ 지휘창 <span class="sub">대표님 지시 → inbox/ · 지니 회수 → outbox/</span></div>
+    <div class="ph">지휘창 <span class="sub">대표님 지시 → inbox/ · 지니 회수 → outbox/</span></div>
     <div class="in">
       <textarea id="cmdText" placeholder="지시를 원문 그대로 쓰세요. 예) 물건표 사진 순서가 뒤섞이는 것부터 고쳐." aria-label="지시 입력"></textarea>
       <div class="row">
@@ -1623,7 +1623,8 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
       items.forEach(function(it, idx){
         var outTxt = idx < head.length ? (texts[idx] || '') : '';
         var st = cmdStatus(!!it.outFile, outTxt);
-        var title = it.k.replace(/^\d{8}-\d{6}-?/, '').replace(/-/g, ' ') || '지시';
+        var fname = String(it.inFile.name || '').replace(/\.md$/i, '').replace(/^\d{8}-\d{6}-?/, '');
+        var title = fname.replace(/-/g, ' ').trim() || '지시';
         var led = st.k === 'done' ? 'g' : st.k === 'fail' ? 'o' : st.k === 'run' ? 'b' : 'a';
         var w = document.createElement('div'); w.className = 'cmdwrap';
         var hd = document.createElement('button'); hd.type = 'button'; hd.className = 'hd';
@@ -1665,7 +1666,8 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
       var now = new Date();
       var firstLine = text.split('\n').filter(function(x){ return x.trim(); })[0] || '지시';
       var title = firstLine.replace(/[\\\/:*?"<>|#\[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24) || '지시';
-      var name = stampOf(now) + '-' + title + '.md';
+      /* 파일 이름에는 띄어쓰기 대신 '-' — 내용(원문)은 그대로 둔다 */
+      var name = stampOf(now) + '-' + (title.replace(/\s+/g, '-') || '지시') + '.md';
       var body = '지시 시각: ' + now.getFullYear() + '.' + pad2(now.getMonth()+1) + '.' + pad2(now.getDate()) + ' ' +
         pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + '\n\n' + text + '\n';
       var r = await fetch('https://api.github.com/repos/' + REPO + '/contents/inbox/' + encodeURIComponent(name), {
