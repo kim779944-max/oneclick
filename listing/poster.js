@@ -13,6 +13,7 @@
   var $ = function (s) { return document.querySelector(s); };
   var STATE = 'kts_poster_last';
   var IT = null, M = null, orient = 'land', scale = 1, zoom = 1, pvOpen = false, busy = false;
+  var view = 'input', lastIn = null, shareFile = null;
 
   function LS(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
   function LSSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
@@ -35,11 +36,12 @@
   /* ---------------- 매물 읽기·저장 ---------------- */
   function items() { return LS('kts_bc_items', []) || []; }
   function findItem(id) { var l = items(); for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
-  function saveItem() {
-    if (!IT) return;
+  function saveItem(it) {
+    it = it || IT;
+    if (!it) return;
     var l = items(), hit = -1;
-    for (var i = 0; i < l.length; i++) if (l[i].id === IT.id) hit = i;
-    if (hit >= 0) l[hit] = IT; else l.unshift(IT);
+    for (var i = 0; i < l.length; i++) if (l[i].id === it.id) hit = i;
+    if (hit >= 0) l[hit] = it; else l.unshift(it);
     LSSet('kts_bc_items', l.slice(0, 200));
   }
 
@@ -50,6 +52,8 @@
   }
   function render() {
     var pwrap = $('#pwrap');
+    shareFile = null;                                  /* 내용이 바뀌면 공유용 그림도 새로 만든다 */
+    $('#acts').hidden = !IT;
     if (!IT) {
       pwrap.style.width = ''; pwrap.style.height = '';
       pwrap.innerHTML = '<div class="blank"><b>매물 문자 또는 주소를 붙여넣으세요</b>'
@@ -257,50 +261,84 @@
     var t = String((IT && IT.title) || '물건표').replace(/[\\/:*?"<>|]/g, '').slice(0, 24);
     return t + (orient === 'port' ? '_세로' : '_가로');
   }
+  function canvas() { return G.renderCanvas(M, orient, 2); }
+  function download(blob, ext) {
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = fileName() + ext;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+  function pngBlob() {
+    return canvas().then(function (cv) {
+      return new Promise(function (ok, no) { cv.toBlob(function (b) { if (b) ok(b); else no(new Error('toBlob')); }, 'image/png'); });
+    });
+  }
+  function failed() { toast('만들지 못했습니다 — 사진을 줄여 다시 시도해 주세요', 3600); }
   function savePng() {
     if (!M) { toast('먼저 물건표를 만들어 주세요'); return; }
     toast('이미지를 만드는 중…', 4000);
-    G.renderCanvas(M, orient, 2).then(function (cv) {
-      cv.toBlob(function (b) {
-        if (!b) { toast('저장하지 못했습니다'); return; }
-        var url = URL.createObjectURL(b);
-        var a = document.createElement('a');
-        a.href = url; a.download = fileName() + '.png';
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) { } }, 6000);
-        toast('PNG를 저장했습니다 — 카톡·문자로 그대로 보내세요', 3400);
-      }, 'image/png');
-    }).catch(function () { toast('이미지를 만들지 못했습니다 — 사진을 줄여 다시 시도해 주세요', 3600); });
+    pngBlob().then(function (b) {
+      download(b, '.png');
+      toast('PNG를 저장했습니다 — 카톡·문자로 그대로 보내세요', 3400);
+    }).catch(failed);
+  }
+  /* 물건표 한 장을 담은 PDF 파일 — 인쇄 창·팝업 없이 바로 저장된다 */
+  function pdfBlob(cv) {
+    var bin = atob(cv.toDataURL('image/jpeg', 0.93).split(',')[1]);
+    var img = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) img[i] = bin.charCodeAt(i);
+    var long = 841.89, k = long / Math.max(cv.width, cv.height);
+    var w = (cv.width * k).toFixed(2), h = (cv.height * k).toFixed(2);
+    var draw = 'q ' + w + ' 0 0 ' + h + ' 0 0 cm /I Do Q';
+    var parts = [], at = 0, xref = [];
+    function put(x) { parts.push(x); at += x.length; }
+    function obj(n, body) { xref[n] = at; put(n + ' 0 obj\n' + body); }
+    put('%PDF-1.4\n');
+    obj(1, '<</Type/Catalog/Pages 2 0 R>>\nendobj\n');
+    obj(2, '<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n');
+    obj(3, '<</Type/Page/Parent 2 0 R/MediaBox[0 0 ' + w + ' ' + h + ']/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>\nendobj\n');
+    obj(4, '<</Type/XObject/Subtype/Image/Width ' + cv.width + '/Height ' + cv.height + '/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ' + img.length + '>>\nstream\n');
+    put(img); put('\nendstream\nendobj\n');
+    obj(5, '<</Length ' + draw.length + '>>\nstream\n' + draw + '\nendstream\nendobj\n');
+    var start = at;
+    put('xref\n0 6\n0000000000 65535 f \n' + xref.slice(1).map(function (n) { return ('000000000' + n).slice(-10) + ' 00000 n \n'; }).join('')
+      + 'trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n' + start + '\n%%EOF');
+    return new Blob(parts, { type: 'application/pdf' });
   }
   function savePdf() {
     if (!M) { toast('먼저 물건표를 만들어 주세요'); return; }
     toast('PDF를 만드는 중…', 4000);
-    G.renderCanvas(M, orient, 2).then(function (cv) {
-      var data = cv.toDataURL('image/png');
-      var wmm = 297, hmm = orient === 'port' ? 297 : 167;
-      var w = window.open('', '_blank');
-      if (!w) { toast('팝업이 막혔습니다 — PNG로 저장해 주세요', 3200); return; }
-      w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + fileName() + '</title>'
-        + '<style>@page{size:' + wmm + 'mm ' + hmm + 'mm;margin:0}html,body{margin:0;padding:0}'
-        + 'img{width:' + wmm + 'mm;height:' + hmm + 'mm;object-fit:contain;display:block}</style></head>'
-        + '<body><img src="' + data + '"></body></html>');
-      w.document.close();
-      setTimeout(function () { try { w.focus(); w.print(); } catch (e) { } }, 700);
-      toast('인쇄 창에서 「PDF로 저장」을 고르세요', 3600);
+    canvas().then(function (cv) {
+      download(pdfBlob(cv), '.pdf');
+      toast('PDF를 저장했습니다', 3000);
+    }).catch(failed);
+  }
+  function share() {
+    if (!M) { toast('먼저 물건표를 만들어 주세요'); return; }
+    if (shareFile) { sendShare(shareFile); return; }
+    toast('공유할 이미지를 만드는 중…', 4000);
+    pngBlob().then(function (b) {
+      shareFile = new File([b], fileName() + '.png', { type: 'image/png' });
+      sendShare(shareFile);
+    }).catch(failed);
+  }
+  function sendShare(f) {
+    if (!(navigator.share && navigator.canShare && navigator.canShare({ files: [f] }))) {
+      download(f, '.png');
+      toast('이 브라우저는 바로 공유가 안 돼 이미지로 저장했습니다 — 카톡에 붙여 보내세요', 3800);
+      return;
+    }
+    navigator.share({ files: [f], title: (IT && IT.title) || '물건표' }).catch(function (e) {
+      if (e && e.name === 'AbortError') return;          /* 사용자가 공유 창을 닫음 */
+      /* 이미지를 만드는 사이 누름이 만료된 폰 — 그림은 준비됐으니 다시 누르면 바로 열린다 */
+      toast('이미지가 준비됐습니다 — [공유하기]를 한 번 더 눌러 주세요', 4000);
     });
   }
 
   /* ---------------- 미리보기 ---------------- */
   function openPv() {
     if (!M) { toast('먼저 물건표를 만들어 주세요'); return; }
-    pvOpen = true; zoom = 1;
-    $('#pv').hidden = false;
-    renderPv();
-    $('#pvScroll').scrollTop = 0;
-  }
-  function closePv() {
-    pvOpen = false; $('#pv').hidden = true;
-    render();
+    go('pv');
   }
   function paintZoom() {
     if (!M) return;
@@ -313,6 +351,69 @@
     $('#pvStage').style.width = Math.round(P.W * s) + 'px';
     $('#pvStage').style.height = Math.round(P.H * s) + 'px';
     $('#pvPct').textContent = Math.round(zoom * 100) + '%';
+  }
+
+  /* ---------------- 화면 단계 (401) ----------------
+     입력·목록 → 결과 → 미리보기. 단계마다 브라우저 기록을 하나씩 쌓아
+     화면의 [← 이전]과 폰의 뒤로가기가 똑같이 한 단계씩만 돌아간다. */
+  function go(v) {
+    if (!history.state || history.state.kts !== v) history.pushState({ kts: v }, '');
+    paint(v);
+  }
+  function paint(v) {
+    if (!IT) v = 'input';
+    var from = view;
+    view = v;
+    pvOpen = v === 'pv';
+    $('#pv').hidden = !pvOpen;
+    document.body.classList.toggle('v-input', v === 'input' && !!IT);
+    $('#entry').classList.toggle('fold', v !== 'input');
+    $('#enFold').textContent = v === 'input' ? '접기' : '펼치기';
+    if (v === 'input') {
+      if (lastIn && IT && lastIn.id === IT.id && !$('#enRaw').value && !entryPhotos.length) {
+        $('#enRaw').value = lastIn.text; entryPhotos = lastIn.photos.slice(); paintThumbs();
+      }
+      paintList();
+    }
+    if (pvOpen) zoom = 1;
+    render();
+    if (pvOpen) $('#pvScroll').scrollTop = 0;
+    else if (from !== 'pv') window.scrollTo(0, 0);
+  }
+  function onPop(e) {
+    /* 수정 칸·도구 시트가 떠 있으면 그것만 닫고 단계는 그대로 둔다 */
+    if (!$('#edov').hidden || !$('#sheet').hidden) {
+      if (!$('#edov').hidden) closeEditor();
+      closeTools();
+      history.pushState({ kts: view }, '');
+      return;
+    }
+    paint((e.state && e.state.kts) || 'input');
+  }
+  function leave() {
+    var t = setTimeout(function () { location.href = '../bizcard/#/list'; }, 500);   /* 돌아갈 화면이 없을 때만 */
+    window.addEventListener('pagehide', function () { clearTimeout(t); }, { once: true });
+    if (document.referrer.indexOf(location.origin + '/') === 0) history.back();
+  }
+  function clearEntry() {
+    lastIn = null; entryPhotos = []; $('#enRaw').value = ''; paintThumbs();
+  }
+  function openItem(id) {
+    IT = findItem(id);
+    if (!IT) { toast('매물을 찾지 못했습니다'); return; }
+    LSSet(STATE, id);
+    go('result');
+    if (IT.addr && (!IT.gb || !IT.gb.char) && !busy) lookup(false);
+  }
+  function paintList() {
+    var l = items().slice(0, 30), box = $('#enList');
+    box.hidden = !l.length;
+    box.innerHTML = '<b>만든 물건표</b>' + l.map(function (it) {
+      return '<button type="button" data-id="' + G.esc(it.id) + '"><span>' + G.esc(it.title || '매물') + '</span><small>' + G.esc(it.addr || '주소 미입력') + '</small></button>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) {
+      b.addEventListener('click', function () { openItem(b.getAttribute('data-id')); });
+    });
   }
 
   /* ---------------- 입구 (그 자리 1화면) ---------------- */
@@ -350,11 +451,14 @@
 
   /* 문자·주소 → 매물 한 건. 4대 공부는 따로 받아 오므로 화면은 먼저 선다. */
   function make() {
-    if (busy) return;
     var raw = (($('#enRaw') && $('#enRaw').value) || '').trim();
     var addrIn = (($('#enAddr') && $('#enAddr').value) || '').trim();
     var text = raw || addrIn;
     if (!text) { toast('매물 문자나 주소를 넣어 주세요'); note('매물 문자나 주소를 넣어 주세요', 'warn'); return; }
+
+    /* 뒤로 왔다가 그대로 다시 누르면 같은 물건표를 연다(중복으로 쌓지 않는다) */
+    if (lastIn && lastIn.text === text && lastIn.photos.join() === entryPhotos.join() && findItem(lastIn.id)) { openItem(lastIn.id); return; }
+    if (busy) return;
 
     var p = { addr: '', tags: [] };
     if (window.KTS_PARSE) { try { p = KTS_PARSE.parse(text); } catch (e) { } }
@@ -390,12 +494,11 @@
     }
 
     IT = it; saveItem(); LSSet(STATE, IT.id);
+    lastIn = { id: it.id, text: text, photos: entryPhotos };
     entryPhotos = []; paintThumbs();
     if (($('#enRaw') || {}).value) $('#enRaw').value = '';
     if ((window.innerWidth || 390) < 620) setOrient('port');
-    render();
-    var en = $('#entry'); if (en) en.classList.add('fold');
-    var fo = $('#enFold'); if (fo) fo.textContent = '펼치기';
+    go('result');
     toast('물건표를 세웠습니다 — 4대 공부를 채우는 중…', 3200);
     note('주소로 좌표·4대 공부를 받는 중…');
     setTimeout(function () { try { $('#stage').scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { } }, 80);
@@ -411,28 +514,32 @@
     var GB = window.KTS_GB2 || window.KTS_GB;
     if (!GB || !GB.lookup) return Promise.resolve(false);
     busy = true;
+    var it = IT;                                       /* 받는 동안 다른 물건표로 옮겨도 섞이지 않게 */
     var btn = $('#enGo'); if (btn) btn.disabled = true;
     note('4대 공부·좌표를 받는 중… (브이월드가 느리면 좌표·건축물대장부터 먼저 채웁니다)');
     var cached = (!force && IT.lat && IT.lon) ? { lat: IT.lat, lon: IT.lon } : null;
-    return GB.lookup(IT.addr, cached, { hosil: IT.hosil || [], pnu: IT.pnu || '', cache: !force })
+    return GB.lookup(it.addr, cached, { hosil: it.hosil || [], pnu: it.pnu || '', cache: !force })
       .then(function (gb) {
         if (gb) {
-          IT.gb = gb; IT.gbSt = gb.st || 'none';
-          if (gb.lat) IT.lat = gb.lat;
-          if (gb.lon) IT.lon = gb.lon;
-          if (gb.pnu) IT.pnu = gb.pnu;
-          if (gb.map) IT.map = gb.map;
-          if (gb.cad) IT.cad = gb.cad;
-          if (gb.jijukAir) IT.jijukAir = gb.jijukAir;
-          if (gb.exposM2) IT.exposM2 = gb.exposM2;
-          if (gb.hosil && gb.hosil.length) IT.hosil = gb.hosil;
-          if (!IT.kind && gb.char && gb.char.lndcgrCodeNm) IT.kind = gb.char.lndcgrCodeNm;
-          if (!IT.title) {
+          if (IT && IT.id === it.id) it = IT;
+          it.gb = gb; it.gbSt = gb.st || 'none';
+          if (gb.lat) it.lat = gb.lat;
+          if (gb.lon) it.lon = gb.lon;
+          if (gb.pnu) it.pnu = gb.pnu;
+          if (gb.map) it.map = gb.map;
+          if (gb.cad) it.cad = gb.cad;
+          if (gb.jijukAir) it.jijukAir = gb.jijukAir;
+          if (gb.exposM2) it.exposM2 = gb.exposM2;
+          if (gb.hosil && gb.hosil.length) it.hosil = gb.hosil;
+          if (!it.kind && gb.char && gb.char.lndcgrCodeNm) it.kind = gb.char.lndcgrCodeNm;
+          if (!it.title) {
             var bn = (gb.bld && gb.bld.items && gb.bld.items[0] && String(gb.bld.items[0].bldNm || '').trim()) || '';
-            if (bn) IT.title = bn;
-            else if (gb.char && gb.char.lndcgrCodeNm) IT.title = (String(gb.addr || IT.addr).split(' ').slice(-2).join(' ') || '') + ' ' + gb.char.lndcgrCodeNm;
+            if (bn) it.title = bn;
+            else if (gb.char && gb.char.lndcgrCodeNm) it.title = (String(gb.addr || it.addr).split(' ').slice(-2).join(' ') || '') + ' ' + gb.char.lndcgrCodeNm;
           }
-          saveItem(); redraw();
+          saveItem(it);
+          if (!IT || IT.id !== it.id) return false;
+          redraw();
           if (gb.st !== 'OK' || !$('#entry') || $('#entry').classList.contains('fold')) {
             toast(gb.st === 'OK' ? '4대 공부·권리분석까지 채웠습니다' : '일부 칸은 정부 서버 점검 중입니다 — 나머지는 그대로 완성됐습니다', 3000);
           }
@@ -455,7 +562,7 @@
     h += '<div class="grp"><b>사진 (0~6장 · 앞의 1장이 대표)</b><div class="row">'
       + '<label class="btn sm file">사진 넣기<input type="file" id="tPhoto" accept="image/*" multiple></label>'
       + ((IT.photos && IT.photos.length) ? '<button class="btn sm" id="tPhotoClear">사진 비우기</button>' : '')
-      + '</div><p class="note">올린 사진은 잘라내지 않고 원본 비율 그대로 담습니다. 1장이면 꽉, 2~6장이면 정해진 배치로 검은 빈칸 없이 채우고, 0장이면 지적항공도 + 일반지도로 마감합니다.</p></div>';
+      + '</div><p class="note">올린 사진은 여백 없이 칸을 꽉 채웁니다(비율이 다르면 가장자리만 살짝 잘립니다). 0장이면 지적항공도 + 일반지도로 마감합니다.</p></div>';
 
     h += '<div class="grp"><b>임대차 직접 입력 (382)</b>'
       + '<div class="two">'
@@ -546,11 +653,7 @@
       closeTools(); redraw(); toast('매물을 불러왔습니다');
     });
     $('#tNew').addEventListener('click', function () {
-      closeTools();
-      var en = $('#entry'); if (en) en.classList.remove('fold');
-      var fo = $('#enFold'); if (fo) fo.textContent = '접기';
-      try { $('#enRaw').focus(); } catch (e) { }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      closeTools(); clearEntry(); history.back();      /* 결과 → 입력 단계 */
     });
     $('#sheet').hidden = false;
   }
@@ -595,15 +698,12 @@
     setOrient(orient);
     if (IT) {
       LSSet(STATE, IT.id);
-      var en = $('#entry'); if (en) en.classList.add('fold');
-      var fo = $('#enFold'); if (fo) fo.textContent = '펼치기';
       /* 주소는 있는데 4대 공부가 비어 있으면 조용히 한 번 채운다 */
       if (IT.addr && (!IT.gb || !IT.gb.char)) setTimeout(function () { lookup(false); }, 500);
     }
 
     $('#btnBack').addEventListener('click', function () {
-      if (history.length > 1) history.back();
-      else location.href = '../bizcard/#/list';
+      if (view === 'input') leave(); else history.back();
     });
     Array.prototype.forEach.call(document.querySelectorAll('#oswitch button'), function (b) {
       b.addEventListener('click', function () { setOrient(b.getAttribute('data-o')); });
@@ -612,17 +712,21 @@
     $('#btnTools').addEventListener('click', openTools);
     $('#shX').addEventListener('click', closeTools);
     $('#sheet').addEventListener('click', function (e) { if (e.target === this) closeTools(); });
-    $('#pvClose').addEventListener('click', closePv);
+    $('#pvClose').addEventListener('click', function () { history.back(); });
     $('#pvIn').addEventListener('click', function () { zoom = Math.min(3, zoom + 0.2); paintZoom(); });
     $('#pvOut').addEventListener('click', function () { zoom = Math.max(0.5, zoom - 0.2); paintZoom(); });
     $('#pvFit').addEventListener('click', function () { zoom = 1; paintZoom(); });
-    $('#pvPng').addEventListener('click', savePng);
-    $('#pvPdf').addEventListener('click', savePdf);
+    [['Png', savePng], ['Pdf', savePdf], ['Share', share]].forEach(function (a) {
+      $('#pv' + a[0]).addEventListener('click', a[1]);
+      $('#ac' + a[0]).addEventListener('click', a[1]);
+    });
+    $('#enClear').addEventListener('click', clearEntry);
+    window.addEventListener('popstate', onPop);
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
       if (!$('#edov').hidden) { $('#edta').blur(); return; }
       if (!$('#sheet').hidden) closeTools();
-      else if (pvOpen) closePv();
+      else if (pvOpen) history.back();
     });
     window.addEventListener('resize', function () {
       clearTimeout(boot._rz);
@@ -645,8 +749,15 @@
       }
     }, { passive: false });
 
-    render();
     paintThumbs();
+    /* 새로 들어온 화면이면 결과 아래에 「입력」 단계를 깔아 둔다 — 뒤로가 쇼룸으로 튕기지 않는다(401) */
+    var st = history.state && history.state.kts;
+    if (!st) {
+      history.replaceState({ kts: 'input' }, '');
+      if (IT) history.pushState({ kts: 'result' }, '');
+      st = IT ? 'result' : 'input';
+    }
+    paint(st);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
