@@ -475,7 +475,7 @@
       title: p.title || '', addr: p.addr || '', kind: p.kind || '',
       areaM2: p.areaM2 || null, areaP: p.areaP || null, landM2: p.landM2 || null, buildM2: p.buildM2 || null,
       price: p.price || null, deposit: p.deposit || null, monthly: p.monthly || null, loan: p.loan || null,
-      interest: p.interest || null, realInvest: p.invest || null,
+      interest: p.interest || null, realInvest: p.invest || null, zone: p.zone || '', sender: p.sender || '',
       tags: p.tags || [], hosil: p.hosil || [], raw: text,
       photos: entryPhotos.slice(0, 6), lat: null, lon: null, gb: null, gbSt: 'none'
     };

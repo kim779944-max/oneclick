@@ -157,6 +157,7 @@
       deposit: p.deposit || null, monthly: p.monthly || null, loan: p.loan || null,
       lease: p.lease || null, interest: p.interest || null,
       tags: p.tags || [], phone: p.phone || '', raw: p.raw || '', note: '',
+      sender: p.sender || '', zone: p.zone || '',
       photos: [], lat: null, lon: null, pnu: '', gb: null, gbSt: 'none'
     };
   }
@@ -1129,15 +1130,24 @@
     if (!items.length) h += '<div class="empty">이 분류에 매물이 없습니다.</div>';
 
     items.forEach(function (it) {
+      var gbTxt = it.gb ? '4대 공부 ✓' : (it.addr ? (it.gbSt === 'err' || it.gbSt === 'notfound' ? '주소 확인 필요' : '4대 공부 받는 중') : '소재지 미정');
+      var sender = it.sender || '';
       h += '<div class="row" data-id="' + it.id + '">'
         + '<a class="rth" href="#/item/' + it.id + '">' + thumb(it) + (it.demo ? '<i class="dm">예시</i>' : '') + '</a>'
         + '<a class="rbd" href="#/item/' + it.id + '">'
+        + (sender ? '<span class="from">' + esc(sender) + '</span>' : '')
         + '<b>' + esc(it.title || '매물') + '</b>'
         + '<span class="pr">' + esc(it.dealType !== '매매' && it.deposit ? '보증 ' + money(it.deposit) + (it.monthly ? ' / 월 ' + money(it.monthly) : '') : money(it.price))
         + (pyPrice(it) ? ' <i>평당 ' + money(pyPrice(it)) + '</i>' : '') + '</span>'
-        + '<span class="sub">' + areaLine(it) + ' · ' + esc(it.addr || '소재지 미정') + '</span>'
+        + '<span class="sub">' + areaLine(it) + ' · ' + esc(it.addr || '소재지 미정') + ' · ' + gbTxt + '</span>'
         + '</a>'
         + '<button class="star' + (it.starred ? ' on' : '') + '" data-star="' + it.id + '" aria-label="별표">' + (it.starred ? IC.starOn : IC.star) + '</button>'
+        + '<div class="racts" data-id="' + it.id + '">'
+        + '<button type="button" data-act="share">보내기</button>'
+        + '<button type="button" data-act="poster">A4 포스터</button>'
+        + '<button type="button" data-act="detail">상세</button>'
+        + '<button type="button" class="del" data-act="del">버리기</button>'
+        + '</div>'
         + '</div>';
     });
 
@@ -1157,6 +1167,26 @@
     });
 
     $('#btnPaste').addEventListener('click', function () { go('#/new'); });
+    /* 407번 — 매물장 리스트에서 보내기·버리기·A4 포스터·상세를 바로 실행 */
+    $$('#v-list .racts').forEach(function (bar) {
+      bar.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-act]');
+        if (!b) return;
+        e.preventDefault(); e.stopPropagation();
+        var it = byId(bar.getAttribute('data-id'));
+        if (!it) return;
+        var act = b.getAttribute('data-act');
+        if (act === 'share') { shareItem(it); return; }
+        if (act === 'poster') { window.open(posterUrl(it.id), '_blank'); return; }
+        if (act === 'detail') { go('#/item/' + it.id); return; }
+        if (act === 'del') {
+          var nm = it.title || '이 매물';
+          if (!window.confirm('「' + nm + '」을(를) 매물장에서 버릴까요?')) return;
+          S.items = S.items.filter(function (x) { return x.id !== it.id });
+          save(); toast('매물장에서 버렸습니다'); viewList();
+        }
+      });
+    });
     $$('#filter .chip').forEach(function (b) {
       b.addEventListener('click', function () { filter = b.getAttribute('data-f'); viewList(); });
     });
@@ -1260,22 +1290,33 @@
     h += '<div class="step"><i>1</i><b>받은 매물 문자를 그대로 붙여넣으세요</b></div>';
     h += '<textarea id="raw" class="ta" placeholder="예)&#10;[한빛부동산] 가평 북면 목동리 271 임야 1,200평 매매 3억8천 보전관리 010-2345-6789"></textarea>';
     h += '<div class="ta-row"><button class="btn sm" id="btnClip">' + IC.copy + ' 붙여넣기</button><button class="btn sm" id="btnClear">지우기</button></div>';
+    h += '<button class="advbtn" id="btnAdv" type="button">⋯ 사진 · AI 보정 (필요할 때만)</button>';
+    h += '<div class="advbox" id="advBox" hidden><div class="advh"><b>사진 · AI 보정</b><button class="icob" id="advX" type="button" aria-label="닫기">✕</button></div>';
     h += newPhotoBox();
-    h += '<button class="big" id="btnParse">5초 만에 매물장 만들기</button>';
+    h += '<p class="tiny">Gemini 열쇠는 「요금」 화면에서 넣습니다. 여기서는 사진만 붙이면 됩니다.</p></div>';
+    h += '<button class="big" id="btnParse">한 번에 매물장 만들기</button>';
     h += '<p class="tiny">소재지는 4대 공부(토지·건축물·지적·이용계획)까지 자동으로 붙습니다. 사진은 물건표에 그대로 들어갑니다.</p>';
     $('#v-new').innerHTML = h;
     bindNewPhotos();
 
-    /* 안드로이드 [공유]로 들어온 문자는 곧바로 물건표로 (pending 을 바로 세팅해야 다시 그려도 살아남는다) */
+    /* 407번 — 문자 수집기·공유로 들어온 매물은 묻지 않고 곧바로 매물장에 담는다(복사·붙여넣기 0).
+       담은 뒤 매물장으로 보내고, 이상하면 거기서 고치면 된다. */
     var shared = LS.get(K.shared, '');
     if (shared) {
       LS.set(K.shared, '');
-      $('#raw').value = shared;
       if (g.KTS_PARSE) {
-        pending = g.KTS_PARSE.parse(shared);
-        viewNewPreview();
-        return;
+        try {
+          pending = g.KTS_PARSE.parse(shared);
+          var auto = commitPending(false);
+          if (auto) {
+            toast('문자에서 매물 1건을 바로 담았습니다 — 누르면 4대 공부·물건표', 2800);
+            go('#/list');
+            return;
+          }
+        } catch (e) { }
+        pending = null;
       }
+      $('#raw').value = shared;
     }
 
     $('#btnClip').addEventListener('click', function () {
@@ -1286,6 +1327,14 @@
     });
     $('#btnClear').addEventListener('click', function () { $('#raw').value = ''; });
     $('#btnParse').addEventListener('click', doParse);
+    /* 407번 — 복잡한 칸은 평소 숨김. 버튼으로 열었다가 X로 닫는다 */
+    if ($('#btnAdv')) $('#btnAdv').addEventListener('click', function () {
+      var b = $('#advBox'); if (b) b.hidden = false;
+      bindNewPhotos();
+    });
+    if ($('#advX')) $('#advX').addEventListener('click', function () {
+      var b = $('#advBox'); if (b) b.hidden = true;
+    });
   }
 
   function doParse() {
@@ -1429,6 +1478,29 @@
     box.innerHTML = gbPrevHtml(pv);
   }
 
+  /* 407번 — 담기 동작을 화면 밖에서도 부를 수 있게 꺼냈다.
+     문자 수집기에서 문자를 그대로 받으면 화면 확인 없이 바로 매물장에 담는다. */
+  function commitPending(toPoster) {
+    if (!pending) return null;
+    var p = pending;
+    var it = baseItem(p);
+    if (p._gbIt && p._gbIt.gb) g.KTS_PARCEL && KTS_PARCEL.apply(it, p._gbIt.gb);
+    /* 별표는 당사자가 직접 누를 때만 — 새 매물이 명함에 저절로 올라가지 않는다 */
+    it.starred = false;
+    it.photos = (typeof newPhotos !== 'undefined' && newPhotos ? newPhotos.slice(0, NEW_PH_MAX) : []);
+    S.items.push(it);
+    clearTimeout(saveTimer);
+    try { localStorage.setItem(K.items, JSON.stringify(S.items)); } catch (e) {
+      it.photos = []; toast('사진이 너무 커서 사진 없이 담았습니다 — 물건표에서 다시 넣어 주세요', 3600);
+      try { localStorage.setItem(K.items, JSON.stringify(S.items)); } catch (e2) { }
+    }
+    save();
+    /* 저장 시점에 한 번 더 — 등록 화면에서 이미 받았으면 캐시에서 즉시(같은 지번 재조회 없음) */
+    if (g.KTS_PARCEL && it.addr) KTS_PARCEL.ensure(it).then(function () { KTS_PARCEL.putItem(it); });
+    pending = null; newPhotos = [];
+    return it;
+  }
+
   function viewNewPreview() {
     var p = pending;
     var h = '';
@@ -1453,29 +1525,15 @@
       KTS_PARCEL.ensure(pv, { onUpdate: function () { syncGbPrev(pv); } }).then(function () { syncGbPrev(pv); });
     }
     function commit(toPoster) {
-      var it = baseItem(p);
-      if (p._gbIt && p._gbIt.gb) g.KTS_PARCEL && KTS_PARCEL.apply(it, p._gbIt.gb);
-      /* 별표는 당사자가 직접 누를 때만 — 새 매물이 명함에 저절로 올라가지 않는다 */
-      it.starred = false;
-      it.photos = newPhotos.slice(0, NEW_PH_MAX);
-      S.items.push(it);
-      /* 물건표(/listing/poster.html)는 같은 저장소(kts_bc_items)를 읽는다 — 넘어가기 전에 바로 써 둔다 */
-      clearTimeout(saveTimer);
-      try { localStorage.setItem(K.items, JSON.stringify(S.items)); } catch (e) {
-        it.photos = []; toast('사진이 너무 커서 사진 없이 담았습니다 — 물건표에서 다시 넣어 주세요', 3600);
-        try { localStorage.setItem(K.items, JSON.stringify(S.items)); } catch (e2) { }
-      }
-      save();
-      /* 저장 시점에 한 번 더 — 등록 화면에서 이미 받았으면 캐시에서 즉시(같은 지번 재조회 없음) */
-      if (g.KTS_PARCEL && it.addr) KTS_PARCEL.ensure(it).then(function () { KTS_PARCEL.putItem(it); });
-      pending = null; newPhotos = [];
-      if (toPoster) {
-        toast('물건표로 넘어갑니다 — 사진 ' + it.photos.length + '장', 2000);
-        setTimeout(function () { location.href = posterUrl(it.id); }, 220);
+      var it = commitPending(true);
+      if (!it) return;
+      if (!toPoster) {
+        toast('매물장에 담았습니다 — 명함에 올리려면 매물장에서 ★를 누르세요', 3200);
+        setTimeout(function () { go('#/item/' + it.id); }, 220);
         return;
       }
-      toast('매물장에 담았습니다 — 명함에 올리려면 매물장에서 ★를 누르세요', 3200);
-      setTimeout(function () { go('#/item/' + it.id); }, 220);
+      toast('물건표로 넘어갑니다 — 사진 ' + it.photos.length + '장', 2000);
+      setTimeout(function () { location.href = posterUrl(it.id); }, 220);
     }
     $('#btnPoster').addEventListener('click', function () { commit(true); });
     $('#btnSave').addEventListener('click', function () { commit(false); });
@@ -1541,7 +1599,7 @@
 
     var gb = it.gb || {};
     var jiga = jigaPerM2(gb);
-    var zone = zoneName(gb);
+    var zone = zoneName(gb) || it.zone || '';
     var pr = priceOf(it);
     var owner = true;                       /* 이 화면은 주인(중개사) 화면 */
     var cover = it.cover || 0;
@@ -2501,6 +2559,10 @@
       location.hash = S.me ? '#/new' : '#/setup';
       render();
       if (S.me) toast('공유한 문자를 물건표로 만드는 중입니다');
+    } else if (LS.get(K.shared, '')) {
+      /* 407번 — 수집기·공유가 저장소에 넣어 둔 문자도 앱을 열면 바로 처리한다(화면 묻지 않음) */
+      location.hash = S.me ? '#/new' : '#/setup';
+      render();
     }
 
     /* 357 — 검수용 예시(데모) 매물은 자동으로 지운다. 진짜 내 매물만 남는다 */

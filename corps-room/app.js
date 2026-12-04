@@ -23,11 +23,11 @@
      · 기본은 bg/{테마}.jpg (1536×864 실사)
      · 대표님이 자기 사진으로 바꾸면 이 브라우저(localStorage)에만 저장 */
   var BG_SRC = {
-    pharaoh: 'bg/pharaoh.jpg',
-    hanbok: 'bg/hanbok.jpg',
-    factory: 'bg/factory.jpg',
-    village: 'bg/village.jpg',
-    three: 'bg/three.jpg'
+    pharaoh: 'bg/pharaoh_w.jpg',
+    hanbok: 'bg/hanbok_w.jpg',
+    factory: 'bg/factory_w.jpg',
+    village: 'bg/village_w.jpg',
+    three: 'bg/three_w.jpg'
   };
   function bgMap() {
     try { var v = JSON.parse(lsGet(LS.bg) || '{}'); return (v && typeof v === 'object') ? v : {}; } catch (e) { return {}; }
@@ -366,7 +366,7 @@
     $('#bossState').textContent = state.running ? '회의를 지켜보고 있습니다' : '상황판을 보고 있습니다';
     var pic = $('#bossPic');
     if (state.face) pic.innerHTML = '<img alt="내 얼굴" src="' + state.face + '">';
-    else pic.innerHTML = '<span class="av">' + avatar(boss, 58) + '</span>';
+    else pic.innerHTML = photoAv(0, 58) || ('<span class="av">' + avatar(boss, 58) + '</span>');
 
     var grid = $('#advGrid'); grid.innerHTML = '';
     for (var i = 1; i <= 4; i++) {
@@ -375,7 +375,7 @@
         var b = document.createElement('button');
         b.type = 'button';
         b.className = 'adv' + (st === 'speaking' ? ' speaking' : (st === 'done' ? ' done' : ''));
-        b.innerHTML = '<div class="hp"><span class="avbox">' + avatar(p, 42) + '</span>'
+        b.innerHTML = '<div class="hp"><span class="avbox">' + (photoAv(i, 42) || avatar(p, 42)) + '</span>'
           + '<div style="min-width:0"><div class="nm">' + esc(p.n) + '</div><div class="rl">' + esc(p.r) + '</div></div></div>'
           + '<div class="line">' + esc(p.line) + '</div>'
           + '<div class="foot"><span class="led ' + (st === 'speaking' ? 'o live' : st === 'done' ? 'g' : 'a') + '"></span>'
@@ -387,6 +387,32 @@
       })(i);
     }
     $('#deco').innerHTML = decoSVG(state.theme);
+    renderCrew(th);
+  }
+
+  /* 403 — 테마 5왕국 전부 실사(여성 5인) + 가슴 이름표.
+     단체 실사 한 장에서 다섯 사람이 가지런히 서 있으므로, 가슴 높이에 이름만 작게 얹는다.
+     people[0] = 대표(가운데 여왕), 나머지 4명이 참모 — 그림의 좌→우 순서와 맞춘다. */
+  var CREW_X = [50.0, 11.5, 30.0, 69.5, 88.0];
+  var AV_POS = [50, 1, 25, 75, 98];
+  function renderCrew(th) {
+    var box = $('#crewline');
+    if (!box) return;
+    var src = (bgMap()[state.theme]) || BG_SRC[state.theme] || '';
+    var ppl = (th.people || []).slice(0, 5);
+    var h = '<img src="' + esc(src) + '" alt="' + esc(th.name) + ' 실사 인물" loading="lazy">';
+    ppl.forEach(function (p, i) {
+      h += '<span class="ctag" style="left:' + CREW_X[i] + '%">' + esc(p.n) + '</span>';
+    });
+    box.innerHTML = h;
+  }
+
+  /* 403 — 카드 초상도 실사로: 단체 실사에서 그 사람 위치를 잘라 쓴다 */
+  function photoAv(i, size) {
+    var src = (bgMap()[state.theme]) || BG_SRC[state.theme] || '';
+    if (!src) return '';
+    var fixed = AV_POS[i] == null ? 50 : AV_POS[i];
+    return '<span class="pav" style="width:' + size + 'px;height:' + size + 'px;background-image:url(\'' + src + '\');background-size:480% auto;background-position:' + fixed + '% 18%"></span>';
   }
 
   function renderExamples() {

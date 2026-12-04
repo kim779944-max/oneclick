@@ -213,7 +213,10 @@
     if (Array.isArray(it.leases) && it.leases.length) {
       it.leases.forEach(function (l) {
         var dep = l.deposit != null ? (+l.deposit > 1e6 ? Math.round(+l.deposit / 1e4) : +l.deposit) : null;
-        var rent = l.rent != null ? (+l.rent > 1e5 ? Math.round(+l.rent / 1e4) : +l.rent) : (l.monthly != null ? +l.monthly : 0);
+        /* 406 수리 — 표준 파서(parse.js)는 monthly(원)로 주는데 여기서는 rent(만원)만 읽어
+           35만 원이 350,000만 원으로 1만 배 부풀었다. monthly·rent 둘 다 받고 원→만원으로 맞춘다 */
+        var rentRaw = (l.rent != null) ? +l.rent : (l.monthly != null ? +l.monthly : 0);
+        var rent = rentRaw > 1e5 ? Math.round(rentRaw / 1e4) : rentRaw;
         rows.push({ room: String(l.room || l.name || '').trim() || '—', deposit: dep || 0, rent: rent || 0, jeonse: /전세/.test(String(l.use || '')) && !rent });
       });
     } else if (it.leaseText) {
