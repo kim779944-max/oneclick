@@ -401,8 +401,9 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     .panel{animation:none}
   }
   /* ───── 396 회의실: 살아 있는 배경 영상 + 자세 4종 인물 배지 ───── */
-  .bgvid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;
+  .bgvid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;
     opacity:0;transition:opacity 1.1s ease}
+  #bgStill{z-index:0}
   .bgvid.on{opacity:1}
   .bgvid.off{display:none}
 
@@ -511,10 +512,19 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
         <div class="stagewrap" id="stagewrap">
           <button class="zoomout" id="zoomOut">✕ 닫기</button>
           <div class="stage" id="stage">
-            <!-- 396: 방은 한 장(살아 움직이는 영상) 그대로, 사람만 각자 자세로 바뀐다 -->
-            <video class="bgvid off" id="bgVid" muted autoplay loop playsinline preload="auto"
+            <!-- 396: 방은 한 장(살아 움직이는 영상) 그대로, 사람만 각자 자세로 바뀐다
+                 398: 상태(대기/작업/보고)마다 그 장면의 영상이 이어서 재생된다(정방향+역방향 무한 루프) -->
+            <video class="bgvid off" id="bgVid" data-scene="idle" muted autoplay loop playsinline preload="auto"
               poster="room_idle.jpg" aria-hidden="true" tabindex="-1">
-              <source src="room_bg.mp4" type="video/mp4">
+              <source src="room_idle.mp4" type="video/mp4">
+            </video>
+            <video class="bgvid off" id="bgVidWork" data-scene="work" muted autoplay loop playsinline preload="auto"
+              poster="room_work.jpg" aria-hidden="true" tabindex="-1">
+              <source src="room_work.mp4" type="video/mp4">
+            </video>
+            <video class="bgvid off" id="bgVidReport" data-scene="report" muted autoplay loop playsinline preload="auto"
+              poster="room_report.jpg" aria-hidden="true" tabindex="-1">
+              <source src="room_report.mp4" type="video/mp4">
             </video>
             <div class="shot on" id="bgStill" style="background-image:url('room_idle.jpg')"></div>
             <div class="vig"></div>
@@ -783,15 +793,15 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   }
 
   /* ── 회의실 그리기 (396) ──
-     · 배경은 한 장(살아 움직이는 영상 room_bg.mp4, 실패·사진 교체 시 스틸)
+     · 배경은 상태별 살아 움직이는 영상(room_idle/work/report.mp4, 실패·사진 교체 시 그 .jpg 스틸)
      · 대표님은 늘 누운 컷 고정 · 대기 팀 안마 · 가동 팀 앉아서 작업 · 완료 팀 서서 보고 + 보고 말풍선 */
   function drawStage(){
-    /* 배경 */
-    var bg = PHOTO.bg || 'room_idle.jpg';
+    /* 배경 — 지금 상태(대기/작업/보고)의 영상이 재생되고, 그 .jpg가 포스터·폴백 */
+    var bgScene = (SCENE === 'work' || SCENE === 'report') ? SCENE : 'idle';
+    var bg = PHOTO.bg || ('room_' + bgScene + '.jpg');
     var still = $('#bgStill');
     if (still) still.style.backgroundImage = "url('" + bg + "')";
-    var v = $('#bgVid');
-    if (v) v.classList.toggle('off', !!PHOTO.bg || VID_FAIL);
+    videoPlay(bgScene);
 
     /* 상태 집계 */
     var cnt = {idle:0, work:0, report:0};
@@ -1245,20 +1255,46 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   $('#toCrm').onclick = function(){ location.href = '../crm/'; };
   $('#apAll').onclick = function(){ ackAllReports(); };
 
-  /* ── 영상 배경(room_bg.mp4) — 실패하면 스틸로 폴백 ── */
-  var VID_FAIL = false, VID_ON = false;
+  /* ── 영상 배경(room_idle/work/report.mp4) ──
+     · 상태에 맞는 영상 하나만 재생하고 나머지는 1.1초 페이드로 넘긴다
+     · 영상이 없거나 실패·자동재생 차단이면 그 상태의 스틸(.jpg)이 그대로 남는다 */
+  var VID_FAIL = false, VID_ON = false, BGV = [], VID_FAILS = {};
+  function bgVideos(){
+    if (!BGV.length) BGV = [$('#bgVid'), $('#bgVidWork'), $('#bgVidReport')].filter(function(v){ return !!v; });
+    return BGV;
+  }
+  function videoStop(v){ v.classList.remove('on'); try { v.pause(); } catch(e){} }
+  function videoPlay(scene){
+    var vs = bgVideos(); if (!vs.length) return;
+    if (PHOTO.bg || VID_FAIL){                      /* 대표님이 넣은 사진이 있으면 영상은 숨긴다 */
+      vs.forEach(function(v){ v.classList.remove('on'); v.classList.add('off'); try { v.pause(); } catch(e){} });
+      return;
+    }
+    vs.forEach(function(v){
+      var s = v.getAttribute('data-scene') || 'idle';
+      if (s === scene && !VID_FAILS[s]){
+        v.classList.remove('off'); v.classList.add('on');
+        try { var pr = v.play(); if (pr && pr.catch) pr.catch(function(){}); } catch(e){}
+      } else {
+        videoStop(v);
+      }
+    });
+  }
   function videoInit(){
-    var v = $('#bgVid'); if (!v) return;
+    var vs = bgVideos();
     var reduce = false;
     try { reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch(e){}
-    if (reduce){ VID_FAIL = true; v.classList.add('off'); return; }
-    var fail = function(){ VID_FAIL = true; v.classList.remove('on'); v.classList.add('off'); };
-    v.addEventListener('error', fail);
-    var srcEl = v.querySelector('source');
-    if (srcEl) srcEl.addEventListener('error', fail);
-    v.addEventListener('playing', function(){ VID_ON = true; v.classList.remove('off'); v.classList.add('on'); });
+    if (!vs.length || reduce){ VID_FAIL = true; vs.forEach(function(v){ videoStop(v); v.classList.add('off'); }); return; }
+    vs.forEach(function(v){
+      var s = v.getAttribute('data-scene') || 'idle';
+      var fail = function(){ VID_FAILS[s] = true; v.classList.remove('on'); v.classList.add('off'); };
+      v.addEventListener('error', fail);
+      var srcEl = v.querySelector('source');
+      if (srcEl) srcEl.addEventListener('error', fail);
+      v.addEventListener('playing', function(){ VID_ON = true; });
+    });
     /* 폰이 데이터 절약·저전력으로 자동재생을 막으면 스틸 그대로 */
-    try { var pr = v.play(); if (pr && pr.catch) pr.catch(function(){}); } catch(e){}
+    videoPlay(SCENE);
   }
 
   /* 다른 스크립트(챗·지휘창·설정)에서 쓰는 공개 손잡이 */
