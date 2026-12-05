@@ -656,14 +656,17 @@
 
   function ensureFont(lines){
     if(!(document.fonts && document.fonts.load)) return Promise.resolve();
-    var sample='가나다라마바사아자차카타파하 부동산 임대차 계약서 보증금 0123456789';
+    var sample='';
+    for(var i=0;i<lines.length;i++){ sample += (lines[i].text||'')+' '; }
+    if(sample.length>3000) sample=sample.slice(0,3000);
+    sample += ' 가나다라마바사아자차카타파하 0123456789';
     var jobs=[];
     ['400','500','700','800'].forEach(function(w){
       try{ jobs.push(document.fonts.load(w+' 40px "Noto Sans KR"', sample).catch(function(){})); }catch(e){}
     });
     return Promise.race([
       Promise.all(jobs).then(function(){ return document.fonts.ready; }).catch(function(){}),
-      new Promise(function(r){ setTimeout(r,5000); })
+      new Promise(function(r){ setTimeout(r,6000); })
     ]);
   }
 
