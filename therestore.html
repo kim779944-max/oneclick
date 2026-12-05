@@ -358,6 +358,29 @@
   }
   function pxAt(d,W,x,y){ var p=(y*W+x)*4; return [d[p],d[p+1],d[p+2]]; }
 
+  /* 줄 상자 좌우로 실제 글자 잉크가 닿는 데까지 넓힌다 */
+  function inkExtent(d,W,H,it){
+    var bh=Math.max(2,it.y1-it.y0);
+    var ya=Math.max(0,it.y0-Math.round(bh*0.35)), yb=Math.min(H,it.y1+Math.round(bh*0.35));
+    var bg=it.bg;
+    function has(x){
+      for(var y=ya;y<yb;y++){
+        var p=(y*W+x)*4;
+        if(cdist([d[p],d[p+1],d[p+2]],bg)>58) return true;
+      }
+      return false;
+    }
+    var gap=Math.max(2,Math.round(bh*0.6));
+    var cap=Math.min(Math.round((it.x1-it.x0)*1.4)+8, Math.round(bh*14)+8);
+    var a=it.x0, g=0, lo=Math.max(0,it.x0-cap);
+    while(a>lo && g<=gap){ if(has(a-1)){a--;g=0;} else {a--;g++;} }
+    a+=g;
+    var b=it.x1; g=0; var hi=Math.min(W-1,it.x1+cap);
+    while(b<hi && g<=gap){ if(has(b)){b++;g=0;} else {b++;g++;} }
+    b-=g;
+    return [a,b];
+  }
+
   /* 줄 상자 바깥 고리에서 그 셀의 바탕색을 잰다 (글자색에 휘둘리지 않게) */
   function cellBg(d,W,H,it){
     var bw=it.x1-it.x0, bh=it.y1-it.y0;
@@ -455,11 +478,9 @@
     for(i=0;i<items.length;i++){
       it=items[i];
       var bw=it.x1-it.x0, bh=it.y1-it.y0;
-      var n=Math.max(1,String(it.L.text).trim().length);
-      var half=Math.max(bw/2+bh*0.6, n*0.62*bh+bh*0.4);
-      half=Math.min(half, bw*0.5+Math.max(bhmed*2.5, bh*2.0));
-      var cxb=(it.x0+it.x1)/2;
-      var A=Math.max(ux0,Math.round(cxb-half)), B=Math.min(ux1,Math.round(cxb+half));
+      var ext=inkExtent(d,W,H,it);
+      var pad=Math.max(3,Math.round(bh*0.35));
+      var A=Math.max(ux0,ext[0]-pad), B=Math.min(ux1,ext[1]+pad);
       var dy=Math.round(Math.max(3,Math.min(bh*1.0,bhmed*4)));
       var C=Math.max(uy0,it.y0-dy), E=Math.min(uy1,it.y1+dy);
       if(window.__dbg) $('#note').textContent='③ 지우기 '+(i+1)+'/'+items.length;
