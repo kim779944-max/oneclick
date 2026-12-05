@@ -3,7 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>법률·행정 서류 및 증빙 자동 편집기 (고소장·소장·답변서·의견서·소명이유서·청구서)</title>
+  <title>더양식 · 법률서류 — 상황 한 칸으로 고소장·소장·소명서 | KTS 원클릭</title>
+  <meta name="description" content="상황 설명 한 칸과 증빙 사진·PDF만 넣으면 고소장·소장·답변서·의견서·소명이유서·내용증명이 서고, 증빙은 본문 뒤에 빠짐없이 붙습니다. 미리보기에서 글자를 눌러 고치고 PDF·이미지·한글(.hwpx)로 저장합니다.">
+  <meta name="theme-color" content="#0B1526">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="../icon.png">
+  <link rel="canonical" href="https://autooneclick.com/theform/legal.html">
   <!-- PDF.js (PDF 페이지를 이미지로 변환해 증빙으로 붙일 때 사용) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
@@ -469,6 +474,17 @@
       opacity:0;transition:.22s;z-index:300;max-width:88vw;text-align:center}
     .ktstoast.on{opacity:1;transform:translate(-50%,0)}
     @media print{ .ktspv{display:none!important} }
+    /* 412 — 폰에서는 편집칸 높이 제한을 풀고 버튼을 한 줄에 꽉 채운다 */
+    @media (max-width:640px){
+      .editor-pane{max-height:none!important;overflow:visible!important}
+      .ktsbar .ttl{font-size:12.5px}
+      .ktsbar select{flex:1;min-width:140px}
+      .ktsbar .go{width:100%}
+      .kts-one .big{width:100%;flex:none}
+      .ktspv .bt button{flex:1 1 40%}
+      .ktspv .sc{padding:8px}
+      .a4-page{zoom:.62}
+    }
 </style>
 </head>
 <body>
@@ -1323,6 +1339,14 @@
 (function(){
   'use strict';
   var $ = function(s){ return document.querySelector(s); };
+  /* 412 — API 키 입력란은 화면에서 완전히 없앤다(원클릭 백엔드/무료 열쇠만 사용) */
+  (function(){
+    var k=document.getElementById('geminiApiKey');
+    if(k){ var c=k.closest('.card'); if(c) c.remove(); }
+    Array.prototype.forEach.call(document.querySelectorAll('.card'), function(cd){
+      if(/Gemini API 키/.test(cd.textContent||'')) cd.remove();
+    });
+  })();
   function toast(m){ var t=$('#ktsToast'); if(!t) return; t.textContent=m; t.classList.add('on');
     clearTimeout(t._t); t._t=setTimeout(function(){ t.classList.remove('on'); }, 2600); }
   function today(){ var d=new Date(); return d.getFullYear()+'. '+String(d.getMonth()+1).padStart(2,'0')+'. '+String(d.getDate()).padStart(2,'0')+'.'; }
@@ -1354,6 +1378,33 @@
     if(!v) return '';
     return '금 ' + v.toLocaleString('ko-KR') + '원';
   }
+  /* 412 — 상황 설명만 보고 서류 종류를 먼저 고른다 (세무 소명서가 기본값으로 남지 않게) */
+  function inferType(text){
+    var t = String(text||'');
+    if(/고소|처벌|형사/.test(t)) return 'complaint';
+    if(/내용증명|지급명령|청구서|최고장/.test(t)) return 'demand';
+    if(/답변서|준비서면|피고.*답변/.test(t)) return 'answer';
+    if(/과세|세무|소명|국세|부가세|종합소득/.test(t)) return 'tax_explain';
+    if(/소장|대여금|청구의 소|손해배상|원고|피고|소송/.test(t)) return 'civil_suit';
+    if(/의견서|진정|민원|소명서/.test(t)) return 'opinion';
+    return null;
+  }
+  function resetDoc(type){
+    var tpl = DOC_TEMPLATES[type]; if(!tpl) return null;
+    if(!appState.docs[type]) appState.docs[type] = {};
+    var keep = (appState.docs[type] && appState.docs[type].evidences) || [];
+    appState.docs[type] = {
+      meta: Object.assign({}, tpl.defaultData),
+      sections: Object.assign({}, (tpl.defaultData && tpl.defaultData.sections) || {}),
+      docDate: today(),
+      recipient: tpl.defaultRecipient || (tpl.defaultData && tpl.defaultData.recipient) || '',
+      evidences: keep
+    };
+    appState.currentType = type;
+    var sel=document.getElementById('docTypeSelect'); if(sel) sel.value=type;
+    return appState.docs[type];
+  }
+
   function baseFill(text){
     var tpl=getCurrentTpl(), doc=getCurrentDoc(), n=numbersIn(text);
     if(!doc.docDate || doc.docDate==='-') doc.docDate=today();
@@ -1373,8 +1424,9 @@
     });
     var lines=text.split(/\n+/).map(function(x){return x.trim();}).filter(Boolean);
     tpl.sections.forEach(function(sec,i){
-      if(doc.sections[sec.id] && doc.sections[sec.id].trim().length>4 && !/작성|입력/.test(doc.sections[sec.id])) return;
-      doc.sections[sec.id] = lines[i] || (i===0 ? text : '');
+      var cur = doc.sections[sec.id];
+      if(cur && cur.trim().length>4 && !/작성|입력|예시/.test(cur)) return;
+      doc.sections[sec.id] = (i===0 ? text : (lines[i-1] || ''));
     });
     doc.evidences.forEach(function(ev,i){
       if(!ev.title || /첨부자료|증빙\s*$/.test(ev.title)) ev.title = '증빙자료 ' + (i+1);
@@ -1438,6 +1490,15 @@
   if(go) go.addEventListener('click', function(){
     var text=($('#ktsCase').value||'').trim();
     if(!text){ toast('상황을 먼저 한두 줄 적어 주세요'); $('#ktsCase').focus(); return; }
+    var want = inferType(text);
+    if(want && want !== appState.currentType){
+      resetDoc(want);                     /* 종류가 다르면 그 양식으로 새로 세운다 */
+      renderEditorForm();
+    } else {
+      var d0=getCurrentDoc();             /* 같은 종류면 본문만 새로 채운다(증빙은 유지) */
+      d0.sections = {};
+      d0.docDate = today();
+    }
     baseFill(text);                       /* 먼저 기본 모드로 서류를 세운다 */
     go.disabled=true; go.textContent='AI가 정리하는 중…';
     aiFill(text, function(ok, why){

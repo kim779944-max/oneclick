@@ -329,15 +329,16 @@ function parseInput(kind){
   state.items = [];
   state.numbers = [];
   if(!text){ toast('외울 것을 먼저 넣어 주세요'); return false; }
-  /* 숫자 뽑기 — 2자리씩(홀수 자리는 마지막 1자리) */
-  var digits = (text.match(/\d+/g) || []).join('');
+  /* 숫자 뽑기 — 연도(4자리)가 여럿이면 연도만, 아니면 모든 숫자를 2자리씩 */
+  var years = text.match(/\b\d{4}\b/g) || [];
+  var digits = (years.length >= 2 ? years.join('') : (text.match(/\d+/g) || []).join(''));
   if(kind==='num' || (kind==='auto' && /^[\d\s\-.,·\/]+$/.test(text))){
     state.numbers = splitNumbers(digits);
   } else {
     state.numbers = splitNumbers(digits).slice(0, 40);
   }
   /* 목록 뽑기 */
-  var lines = text.split(/\n|,|·|;|\//).map(function(s){return s.trim();}).filter(function(s){ return s && !/^[\d\s\-.,]+$/.test(s); });
+  var lines = text.split(/\n|,|;|\//).map(function(s){return s.trim();}).filter(function(s){ return s && !/^[\d\s\-.,]+$/.test(s); });
   state.items = lines.slice(0, 30);
   return true;
 }
