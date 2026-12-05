@@ -435,6 +435,7 @@
       ux0=Math.min(ux0,it.x0); uy0=Math.min(uy0,it.y0);
       ux1=Math.max(ux1,it.x1); uy1=Math.max(uy1,it.y1);
       it.bg=cellBg(d,W,H,it);
+      if(lumOf(it.bg)>195 && satOf(it.bg)<45) it.bg=[255,255,255];
       it.bold=(it.L.font_weight==='bold');
     }
     ux0=Math.max(0,ux0-25); uy0=Math.max(0,uy0-25); ux1=Math.min(W,ux1+25); uy1=Math.min(H,uy1+25);
@@ -446,7 +447,7 @@
       var bw=it.x1-it.x0, bh=it.y1-it.y0;
       var n=Math.max(1,String(it.L.text).trim().length);
       var half=Math.max(bw/2+bh*0.6, n*0.62*bh+bh*0.4);
-      half=Math.min(half, bw*0.5+bhmed*2.5);
+      half=Math.min(half, bw*0.5+Math.max(bhmed*2.5, bh*2.0));
       var cxb=(it.x0+it.x1)/2;
       var A=Math.max(ux0,Math.round(cxb-half)), B=Math.min(ux1,Math.round(cxb+half));
       var dy=Math.round(Math.max(3,Math.min(bh*1.0,bhmed*4)));
@@ -512,6 +513,12 @@
       ctx.textAlign='left';
       ctx.fillStyle=lumOf(it.bg)<165 ? '#ffffff' : '#141821';
       ctx.fillText(it.L.text, tx, baseY);
+      if(it.bold){
+        ctx.lineWidth=Math.max(1, size*0.055);
+        ctx.strokeStyle=ctx.fillStyle;
+        ctx.lineJoin='round';
+        ctx.strokeText(it.L.text, tx, baseY);
+      }
       if(typeof it.L.conf==='number' && it.L.conf<0.55) low.push([it.x0,it.y0,it.x1,it.y1]);
     }
     return {count:items.length, low:low};
