@@ -27,7 +27,9 @@
     hanbok: 'bg/hanbok_w.jpg',
     factory: 'bg/factory_w.jpg',
     village: 'bg/village_w.jpg',
-    three: 'bg/three_w.jpg'
+    three: 'bg/three_w.jpg',
+    chaebol: 'bg/chaebol_w.jpg',
+    rome: 'bg/rome_w.jpg'
   };
   function bgMap() {
     try { var v = JSON.parse(lsGet(LS.bg) || '{}'); return (v && typeof v === 'object') ? v : {}; } catch (e) { return {}; }
@@ -40,7 +42,9 @@
     else { st.style.backgroundImage = ''; st.classList.remove('hasbg'); }
   }
 
-  /* ─────────────────────────── 테마 5종 ─────────────────────────── */
+  /* ─────────────────────────── 테마 7종 (411) ───────────────────────────
+     실사 배경은 테마마다 '대장(남자) 1 + 신하(여자) 4'가 각자 일하는 장면.
+     삼국지만 예외로, 얼굴만 봐도 알아보는 실존 캐릭터(유비·제갈량·조운·관우·장비)로 맞춘다. */
   var THEMES = {
     pharaoh: {
       name: '파라오 왕국', board: '파라오 왕국 상황판',
@@ -92,13 +96,35 @@
       people: [
         { n: '유비', r: '대표 · 최종 결정', line: '인의로 사람을 모읍니다', hat: 'liubei', robe: '#C9A227', robe2: '#8A6A12', skin: '#E7BE95', beard: 'short', bg: ['#2A1618', '#120E14'] },
         { n: '제갈량', r: '군사 · 전략', line: '셈이 서기 전엔 움직이지 않습니다', hat: 'zhuge', robe: '#E9E6DC', robe2: '#BDB8A8', skin: '#EBC7A2', beard: '', bg: ['#2A1618', '#120E14'] },
-        { n: '미축', r: '재정 · 자금', line: '군량과 곳간을 맡습니다', hat: 'noble', robe: '#2E8B74', robe2: '#1E5F4F', skin: '#E3B78C', beard: 'short', bg: ['#2A1618', '#120E14'] },
+        { n: '조운', r: '군량 · 자금', line: '군량과 뒷수를 책임집니다', hat: 'warhelm', robe: '#8E97A8', robe2: '#5C6678', skin: '#E3B78C', beard: '', bg: ['#2A1618', '#120E14'] },
         { n: '관우', r: '대장군 · 영업', line: '한 번 약속하면 반드시 지킵니다', hat: 'guan', robe: '#2E7D4F', robe2: '#1B5232', skin: '#C97A5E', beard: 'long', bg: ['#2A1618', '#120E14'] },
         { n: '장비', r: '선봉 · 기술', line: '앞에서 부딪혀 길을 냅니다', hat: 'zhang', robe: '#2A2A33', robe2: '#16161C', skin: '#D8A276', beard: 'wild', bg: ['#2A1618', '#120E14'] }
       ]
+    },
+    chaebol: {
+      name: '재벌 회장실', board: '회장실 상황판',
+      bossTitle: '회장', greeting: '결재는 서두르지 않되, 미루지도 않습니다. 오늘 무엇을 정리할까요, 회장님.',
+      people: [
+        { n: '회장', r: '대표 · 최종 결정', line: '그룹의 모든 결재는 여기서', hat: 'exec', robe: '#26303F', robe2: '#151C26', skin: '#E3B58C', beard: 'short', bg: ['#131A26', '#0A0F18'] },
+        { n: '비서실장', r: '비서실장 · 전략', line: '일정과 우선순위를 정리합니다', hat: 'hair', robe: '#1E2634', robe2: '#121822', skin: '#EBC7A2', beard: '', bg: ['#131A26', '#0A0F18'] },
+        { n: '재무이사', r: '재무이사 · 자금', line: '숫자로만 말합니다', hat: 'hair', robe: '#2B3648', robe2: '#1A2230', skin: '#E7BE96', beard: '', bg: ['#131A26', '#0A0F18'] },
+        { n: '영업본부장', r: '영업본부장 · 영업', line: '첫 계약을 끝까지 끌고 갑니다', hat: 'hair', robe: '#232D3C', robe2: '#141B26', skin: '#DFAF86', beard: '', bg: ['#131A26', '#0A0F18'] },
+        { n: '전략기획', r: '전략기획 · 기술', line: '새 판을 그립니다', hat: 'hair', robe: '#303B4E', robe2: '#1C2431', skin: '#E9C4A0', beard: '', bg: ['#131A26', '#0A0F18'] }
+      ]
+    },
+    rome: {
+      name: '로마 제국', board: '로마 제국 상황판',
+      bossTitle: '황제', greeting: '로마는 하루아침에 세워지지 않았습니다. 오늘 무엇을 명하시겠습니까, 황제.',
+      people: [
+        { n: '황제', r: '대표 · 최종 결정', line: '원로원의 결정은 여기서', hat: 'laurel', robe: '#6B2B3A', robe2: '#3E1622', skin: '#E3B58C', beard: 'short', bg: ['#241A1C', '#120E14'] },
+        { n: '아우구스타', r: '원로원 · 전략', line: '법과 관례를 먼저 봅니다', hat: 'hair', robe: '#E6DDC4', robe2: '#B9AE90', skin: '#EBC7A2', beard: '', bg: ['#241A1C', '#120E14'] },
+        { n: '쿠스토스', r: '재무관 · 자금', line: '금고와 세금을 셉니다', hat: 'hair', robe: '#8E3B2E', robe2: '#5E241B', skin: '#E7BE96', beard: '', bg: ['#241A1C', '#120E14'] },
+        { n: '레가투스', r: '군단장 · 영업', line: '접경의 판을 읽습니다', hat: 'hair', robe: '#C9A227', robe2: '#8A6A12', skin: '#DFAF86', beard: '', bg: ['#241A1C', '#120E14'] },
+        { n: '아르키텍투스', r: '건축관 · 기술', line: '만들고 고치는 일을 맡습니다', hat: 'hair', robe: '#3E6FB0', robe2: '#2A4C7C', skin: '#E9C4A0', beard: '', bg: ['#241A1C', '#120E14'] }
+      ]
     }
   };
-  var THEME_ORDER = ['pharaoh', 'hanbok', 'factory', 'village', 'three'];
+  var THEME_ORDER = ['pharaoh', 'hanbok', 'factory', 'village', 'three', 'chaebol', 'rome'];
   var ROLE_KEYS = ['strategy', 'money', 'sales', 'tech'];
 
   /* ─────────────────────────── 상태 ─────────────────────────── */
@@ -320,6 +346,10 @@
   function T() { return THEMES[state.theme]; }
   function P(i) { return T().people[i]; }
 
+  function swOf(k) {
+    return ({ pharaoh: '#E0B25A', hanbok: '#E4572E', factory: '#38BDF8', village: '#7BC96F',
+      three: '#E23B3B', chaebol: '#D9C07A', rome: '#8E3B2E' })[k] || '#E0B25A';
+  }
   function renderThemeChips() {
     var box = $('#themeChips'); box.innerHTML = '';
     THEME_ORDER.forEach(function (k) {
@@ -328,7 +358,7 @@
       b.type = 'button'; b.className = 'tchip';
       b.setAttribute('aria-pressed', String(k === state.theme));
       b.innerHTML = '<span class="av">' + avatar(th.people[0], 26) + '</span>'
-        + '<span>' + esc(th.name) + '</span><span class="sw" style="background:' + (k === 'pharaoh' ? '#E0B25A' : k === 'hanbok' ? '#E4572E' : k === 'factory' ? '#38BDF8' : k === 'village' ? '#7BC96F' : '#E23B3B') + '"></span>';
+        + '<span>' + esc(th.name) + '</span><span class="sw" style="background:' + swOf(k) + '"></span>';
       b.onclick = function () { setTheme(k); };
       box.appendChild(b);
     });
@@ -357,7 +387,7 @@
     $('#boardSub').textContent = '대표 1 · 참모 4 · ' + (state.running ? '회의 중' : '대기');
     $('#bheadNm').textContent = th.name;
     $('#bheadSt').textContent = state.running ? '참모들이 토론하고 있습니다' : '모두 자리에서 대기';
-    $('#brandMk').textContent = state.theme === 'factory' ? '⚙' : state.theme === 'three' ? '⚔' : state.theme === 'village' ? '⌂' : state.theme === 'hanbok' ? '☯' : '◈';
+    $('#brandMk').textContent = ({ factory: '⚙', three: '⚔', village: '⌂', hanbok: '☯', chaebol: '♛', rome: '︎✶' })[state.theme] || '◈';
 
     var boss = P(0);
     $('#bossName').textContent = '김태수 대표';
@@ -390,29 +420,40 @@
     renderCrew(th);
   }
 
-  /* 403 — 테마 5왕국 전부 실사(여성 5인) + 가슴 이름표.
-     단체 실사 한 장에서 다섯 사람이 가지런히 서 있으므로, 가슴 높이에 이름만 작게 얹는다.
-     people[0] = 대표(가운데 여왕), 나머지 4명이 참모 — 그림의 좌→우 순서와 맞춘다. */
-  var CREW_X = [50.0, 11.5, 30.0, 69.5, 88.0];
-  var AV_POS = [50, 1, 25, 75, 98];
+  /* 411 — 테마 7왕국: 대장(남자) 1 + 신하(여자) 4가 각자 일하는 실사.
+     사람마다 서 있는 자리가 달라서 이름표 좌표를 테마별로 둔다. people[0] = 대장, 나머지 4명이 참모. */
+  var CREW_POS = {
+    pharaoh: [50, 9, 27, 72, 88],
+    hanbok:  [38, 6, 17, 55, 78],
+    factory: [42, 7, 21, 62, 87],
+    village: [40, 8, 20, 58, 80],
+    three:   [62, 22, 92, 78, 38],
+    chaebol: [47, 8, 24, 68, 90],
+    rome:    [42, 10, 22, 65, 85]
+  };
+  var CREW_Y = { pharaoh: 62, hanbok: 60, factory: 58, village: 62, three: 62, chaebol: 64, rome: 64 };
+  function crewX(i) {
+    var a = CREW_POS[state.theme] || CREW_POS.pharaoh;
+    return a[i] == null ? 50 : a[i];
+  }
   function renderCrew(th) {
     var box = $('#crewline');
     if (!box) return;
     var src = (bgMap()[state.theme]) || BG_SRC[state.theme] || '';
     var ppl = (th.people || []).slice(0, 5);
+    var ty = CREW_Y[state.theme] == null ? 62 : CREW_Y[state.theme];
     var h = '<img src="' + esc(src) + '" alt="' + esc(th.name) + ' 실사 인물" loading="lazy">';
     ppl.forEach(function (p, i) {
-      h += '<span class="ctag" style="left:' + CREW_X[i] + '%">' + esc(p.n) + '</span>';
+      h += '<span class="ctag" style="left:' + crewX(i) + '%;top:' + ty + '%">' + esc(p.n) + '</span>';
     });
     box.innerHTML = h;
   }
 
-  /* 403 — 카드 초상도 실사로: 단체 실사에서 그 사람 위치를 잘라 쓴다 */
+  /* 403·411 — 카드 초상도 같은 실사에서 그 사람 자리를 잘라 쓴다 */
   function photoAv(i, size) {
     var src = (bgMap()[state.theme]) || BG_SRC[state.theme] || '';
     if (!src) return '';
-    var fixed = AV_POS[i] == null ? 50 : AV_POS[i];
-    return '<span class="pav" style="width:' + size + 'px;height:' + size + 'px;background-image:url(\'' + src + '\');background-size:480% auto;background-position:' + fixed + '% 18%"></span>';
+    return '<span class="pav" style="width:' + size + 'px;height:' + size + 'px;background-image:url(\'' + src + '\');background-size:480% auto;background-position:' + crewX(i) + '% 14%"></span>';
   }
 
   function renderExamples() {

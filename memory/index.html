@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>모든 기억법 스튜디오 — 외울 것을 장면으로 바꿔 주는 원클릭 | KTS</title>
+<meta name="description" content="숫자·단어·법조문·이름을 넣으면 가장 잘 맞는 기억법을 골라 5대 기억법(숫자 연상·기억의 궁전·스토리·두문자·망각곡선 복습)으로 바로 바꿔 주는 원클릭 기억법 스튜디오.">
+<meta name="theme-color" content="#0B1526">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../icon.png">
+<link rel="canonical" href="https://autooneclick.com/memory/">
+<style>
+  :root{--navy:#0b1526;--navy2:#0f1c30;--panel:#112039;--line:#22324e;--line2:#2c4062;
+    --ink:#e9effb;--ink2:#b9c7db;--ink3:#8496b0;--org:#ff6b00;--org2:#ffa347;--gold:#e0b25a;--ok:#22c55e}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--navy);color:var(--ink);
+    font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:15px;line-height:1.45;
+    -webkit-font-smoothing:antialiased;word-break:keep-all;min-height:100vh}
+  body{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+  .top{position:sticky;top:0;z-index:40;background:rgba(8,15,29,.95);backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line)}
+  .top .in{max-width:1080px;margin:0 auto;padding:10px 14px;display:flex;align-items:center;gap:10px}
+  .back{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 12px;border-radius:9px;
+    border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--ink2);font-weight:800;font-size:12.5px;cursor:pointer}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:900;font-size:14px;letter-spacing:-.3px}
+  .brand .mk{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--navy2);
+    border:1px solid var(--line2);color:var(--org2);font-size:14px}
+  .brand em{font-style:normal;color:var(--org2)}
+  .grow{flex:1}
+  .chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 11px;border-radius:999px;
+    border:1px solid var(--line2);background:rgba(255,255,255,.03);color:var(--ink2);font-size:11.5px;font-weight:800}
+  main{max-width:1080px;margin:0 auto;padding:14px}
+  .hero{padding:6px 4px 14px}
+  .hero h1{margin:0;font-size:clamp(20px,4.6vw,30px);line-height:1.22;letter-spacing:-.9px}
+  .hero h1 em{font-style:normal;color:var(--org2)}
+  .hero p{margin:9px 0 0;color:var(--ink3);font-size:12.5px;line-height:1.6}
+  .card{background:linear-gradient(180deg,#101e33,#0d1929);border:1px solid var(--line);border-radius:14px;
+    box-shadow:0 18px 40px -28px #000;margin-bottom:12px;overflow:hidden}
+  .card .hd{display:flex;align-items:center;gap:8px;padding:10px 13px;border-bottom:1px solid var(--line);
+    font-size:12.5px;font-weight:900;color:#dbe6f7}
+  .card .hd .sub{margin-left:auto;font-weight:700;font-size:10.5px;color:var(--ink3)}
+  .card .bd{padding:12px 13px}
+  textarea{width:100%;min-height:96px;resize:vertical;border-radius:11px;border:1px solid var(--line2);
+    background:#0a1424;color:var(--ink);font:inherit;font-size:14px;line-height:1.6;padding:11px}
+  .row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 14px;
+    border-radius:11px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);
+    font-size:13.5px;font-weight:800;cursor:pointer}
+  .btn.sm{min-height:34px;font-size:12px;padding:0 11px;border-radius:9px}
+  .btn.main{background:linear-gradient(180deg,#ffa347,#f2700a);border-color:#ff8a2b;color:#1a0a00}
+  .btn.ghost{background:transparent}
+  .btn.on{border-color:var(--org);background:rgba(255,107,0,.15);color:#ffd9b3}
+  .chipsel{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0 11px;border-radius:999px;
+    border:1px solid var(--line2);background:rgba(255,255,255,.03);color:var(--ink2);font-size:12px;font-weight:800;cursor:pointer}
+  .chipsel.on{border-color:var(--org);background:rgba(255,107,0,.16);color:#ffd9b3}
+  .note{margin:8px 2px 0;font-size:11px;color:var(--ink3);line-height:1.55}
+  .rec{margin-top:11px;border:1px solid rgba(255,107,0,.45);background:rgba(255,107,0,.08);border-radius:12px;padding:11px 12px}
+  .rec b{color:#ffd9b3;font-size:13px}
+  .rec p{margin:5px 0 9px;font-size:12px;color:var(--ink2);line-height:1.55}
+  .tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 10px 0;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex:none;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line2);
+    background:rgba(255,255,255,.03);color:var(--ink2);font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
+  .tab.on{border-color:var(--org);background:rgba(255,107,0,.18);color:#ffd9b3}
+  .pane{display:none;padding:12px 13px 14px}
+  .pane.on{display:block}
+  .scenes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px}
+  .scene{position:relative;border-radius:12px;padding:11px 11px 10px;border:1px solid rgba(255,255,255,.14);
+    min-height:112px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+  .scene .num{font-size:26px;font-weight:900;letter-spacing:-1px;line-height:1;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.45)}
+  .scene .em{font-size:30px;line-height:1;position:absolute;right:9px;top:8px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+  .scene .tx{font-size:11.5px;line-height:1.4;color:#fff;font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,.55)}
+  .scene .arw{position:absolute;right:8px;bottom:7px;font-size:10px;color:rgba(255,255,255,.7);font-weight:800}
+  .seqbar{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+  .playbox{margin-top:10px;border-radius:14px;border:1px solid var(--line2);background:#08101e;overflow:hidden}
+  .playbox .stage{position:relative;aspect-ratio:16/10;display:grid;place-items:center;text-align:center;padding:16px}
+  .playbox .stage .big{font-size:60px;line-height:1}
+  .playbox .stage .n2{font-size:40px;font-weight:900;letter-spacing:-2px}
+  .playbox .stage .t2{font-size:14px;font-weight:800;margin-top:8px;color:#fff}
+  .playbox .foot{display:flex;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid var(--line)}
+  .dots{display:flex;gap:4px;margin-left:auto}
+  .dots i{width:6px;height:6px;border-radius:50%;background:#334a6d}
+  .dots i.on{background:var(--org)}
+  .palace{display:grid;gap:8px}
+  .place{display:grid;grid-template-columns:28px minmax(0,1fr);gap:9px;align-items:center;
+    border:1px solid var(--line);border-radius:11px;padding:8px 10px;background:rgba(255,255,255,.02)}
+  .place .no{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--navy2);
+    border:1px solid var(--line2);color:var(--gold);font-weight:900;font-size:12px}
+  .place input{width:100%;border:1px solid var(--line2);border-radius:8px;background:#0a1424;color:var(--ink);
+    font:inherit;font-size:13px;padding:7px 9px}
+  .place .lab{font-size:11px;color:var(--ink3);font-weight:800}
+  .story{border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02);padding:12px;font-size:14px;line-height:1.85}
+  .story b{color:var(--org2)}
+  .acro{display:flex;flex-wrap:wrap;gap:6px}
+  .acro span{display:inline-flex;align-items:center;justify-content:center;min-width:38px;min-height:38px;padding:0 10px;
+    border-radius:10px;background:rgba(255,107,0,.14);border:1px solid rgba(255,107,0,.4);color:#ffd9b3;
+    font-size:16px;font-weight:900;letter-spacing:.5px}
+  .lines{margin-top:10px;display:grid;gap:6px}
+  .lines div{font-size:12.5px;color:var(--ink2);display:flex;gap:8px;align-items:center}
+  .lines b{color:#ffd9b3;min-width:34px;text-align:center;font-size:14px}
+  .quiz{border:1px solid var(--line);border-radius:12px;padding:12px;background:rgba(255,255,255,.02)}
+  .quiz .q{font-size:15px;font-weight:900;margin-bottom:8px}
+  .quiz .a{font-size:13px;color:var(--ok);font-weight:800}
+  .quiz .a.hide{visibility:hidden}
+  .sched{display:grid;gap:6px;margin-top:10px}
+  .sched div{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--ink2)}
+  .sched b{color:#ffd9b3}
+  .exrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+  .ex{min-height:32px;padding:0 11px;border-radius:999px;border:1px dashed var(--line2);background:transparent;
+    color:var(--ink2);font-size:11.5px;font-weight:700;cursor:pointer}
+  .ex:hover{border-color:var(--org);color:#ffd9b3}
+  .pv{position:fixed;inset:0;z-index:90;background:rgba(3,7,15,.94);display:none;flex-direction:column}
+  .pv.on{display:flex}
+  .pv .h{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line2)}
+  .pv .h b{font-size:13.5px}
+  .pv .zoom{margin-left:auto;display:flex;align-items:center;gap:6px}
+  .pv .zoom button{min-width:38px;height:38px;border-radius:9px;border:1px solid var(--line2);background:rgba(255,255,255,.05);
+    color:var(--ink);font-size:17px;font-weight:800;cursor:pointer}
+  .pv .zoom span{min-width:52px;text-align:center;font-size:12px;font-weight:800;color:var(--gold)}
+  .pv .sc{flex:1;overflow:auto;padding:14px}
+  .pv .stage2{width:100%;max-width:900px;margin:0 auto;transform-origin:top center;
+    background:#0b1526;border:1px solid var(--line2);border-radius:14px;padding:16px}
+  .pv .b{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line2);flex-wrap:wrap}
+  .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,12px);
+    background:rgba(10,18,32,.97);border:1px solid var(--org);color:#ffd9b3;border-radius:12px;padding:9px 14px;
+    font-size:12.5px;font-weight:800;opacity:0;pointer-events:none;transition:.22s;z-index:120;max-width:88vw;text-align:center}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .foot{max-width:1080px;margin:0 auto;padding:4px 16px 20px;color:var(--ink3);font-size:11px;line-height:1.6}
+  @media(max-width:520px){ .scene{min-height:104px} .scene .num{font-size:23px} }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="in">
+    <button class="back" id="backBtn" type="button" aria-label="이전 화면">← 이전</button>
+    <div class="brand"><span class="mk">🧠</span><span><em>원클릭</em> 기억법 스튜디오</span></div>
+    <div class="grow"></div>
+    <span class="chip" id="cntChip">5대 기억법 · 1~100 장면</span>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>외울 것을 넣으면<br><em>맞는 기억법</em>을 골라 장면으로 바꿉니다</h1>
+    <p>숫자·연도·단어·법조문·사람 이름 무엇이든 넣어 보세요. 5대 기억법 중 가장 잘 맞는 것을 자동으로 추천하고, 그 자리에서 외울 장면으로 만들어 드립니다. 설치는 없습니다.</p>
+  </section>
+
+  <section class="card">
+    <div class="hd">① 외울 것 넣기 <span class="sub">한 줄에 하나씩 넣으면 더 정확합니다</span></div>
+    <div class="bd">
+      <textarea id="src" spellcheck="false" placeholder="예) 1866 병인양요 · 1876 강화도조약 · 1919 3·1운동&#10;또는 36-48-99 처럼 숫자만&#10;또는 사과, 지갑, 우산, 열쇠 처럼 단어 목록"></textarea>
+      <div class="row" style="margin-top:9px">
+        <button type="button" class="chipsel on" data-kind="auto">자동 판단</button>
+        <button type="button" class="chipsel" data-kind="num">숫자·연도</button>
+        <button type="button" class="chipsel" data-kind="word">단어 목록</button>
+        <button type="button" class="chipsel" data-kind="exam">시험 암기</button>
+        <button type="button" class="chipsel" data-kind="name">사람 이름</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button type="button" class="btn main" id="goBtn">기억법 추천받기</button>
+        <button type="button" class="btn ghost sm" id="clearBtn">비우기</button>
+      </div>
+      <div class="rec" id="rec" hidden></div>
+      <p class="note">외운 내용은 서버로 보내지 않고 이 기기 안에서만 처리합니다. 사이트는 결제를 받지 않습니다.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-m="num" type="button">① 숫자 연상</button>
+      <button class="tab" data-m="palace" type="button">② 기억의 궁전</button>
+      <button class="tab" data-m="story" type="button">③ 스토리 연결</button>
+      <button class="tab" data-m="acro" type="button">④ 두문자</button>
+      <button class="tab" data-m="quiz" type="button">⑤ 망각곡선 복습</button>
+    </div>
+
+    <!-- ① 숫자 연상 -->
+    <div class="pane on" id="pane-num">
+      <div class="row" style="justify-content:space-between">
+        <b style="font-size:13px">숫자를 넣으면 그 자리에서 장면 카드가 섭니다</b>
+        <span class="note" style="margin:0" id="numHint">00~99 고정 사전 · 100은 만점 과녁</span>
+      </div>
+      <div class="scenes" id="scenes" style="margin-top:10px"></div>
+      <div class="seqbar">
+        <button type="button" class="btn sm main" id="playBtn">▶ 연속 재생</button>
+        <button type="button" class="btn sm" id="slowBtn">속도 1.2초</button>
+        <button type="button" class="btn sm" id="pvSceneBtn">확대 미리보기</button>
+      </div>
+      <div class="playbox" id="playbox" hidden>
+        <div class="stage" id="stage"></div>
+        <div class="foot">
+          <button type="button" class="btn sm" id="prevBtn">←</button>
+          <button type="button" class="btn sm" id="nextBtn">→</button>
+          <button type="button" class="btn sm ghost" id="stopBtn">멈춤</button>
+          <div class="dots" id="dots"></div>
+        </div>
+      </div>
+      <p class="note">두 자리씩 끊어 읽습니다. 1866처럼 네 자리면 <b>18 · 66</b>으로 나눠 장면 두 개를 이어 붙입니다. 세 자리(365)는 <b>3 · 65</b>로 읽습니다.</p>
+    </div>
+
+    <!-- ② 기억의 궁전 -->
+    <div class="pane" id="pane-palace">
+      <div class="row" style="justify-content:space-between">
+        <b style="font-size:13px">내 집 동선 10곳에 하나씩 붙입니다</b>
+        <button type="button" class="btn sm" id="palaceReset">기본 동선</button>
+      </div>
+      <div class="palace" id="palace" style="margin-top:10px"></div>
+      <p class="note">장소는 바꿔도 됩니다(내 방·사무실·매장 동선). 걷는 순서대로 10곳을 정하고, 그 자리에 외울 것을 하나씩 크게 얹어 보세요. 집에 돌아와 같은 순서로 다시 걸으면 그대로 떠오릅니다.</p>
+    </div>
+
+    <!-- ③ 스토리 연결 -->
+    <div class="pane" id="pane-story">
+      <div class="row" style="justify-content:space-between">
+        <b style="font-size:13px">단어를 한 편의 이야기로 엮습니다</b>
+        <button type="button" class="btn sm" id="storyRebuild">다시 엮기</button>
+      </div>
+      <div class="story" id="story" style="margin-top:10px">단어 목록을 넣고 [기억법 추천받기]를 누르면 이야기가 섭니다.</div>
+      <div class="lines" id="storyLines"></div>
+      <p class="note">이야기는 짧고 이상할수록 잘 외워집니다. 웃기거나 과장된 장면일수록 오래 남습니다.</p>
+    </div>
+
+    <!-- ④ 두문자 -->
+    <div class="pane" id="pane-acro">
+      <div class="row" style="justify-content:space-between">
+        <b style="font-size:13px">긴 문장·목록을 앞글자로 압축합니다</b>
+        <button type="button" class="btn sm" id="acroToggle">초성 ↔ 첫글자</button>
+      </div>
+      <div class="acro" id="acro" style="margin-top:10px"></div>
+      <div class="lines" id="acroLines"></div>
+      <p class="note">법조문·목록은 <b>초성</b>(ㄷㅎㅁㄱ), 영어·고유명사는 <b>첫 글자</b>가 잘 맞습니다.</p>
+    </div>
+
+    <!-- ⑤ 망각곡선 -->
+    <div class="pane" id="pane-quiz">
+      <div class="row" style="justify-content:space-between">
+        <b style="font-size:13px">1일 · 3일 · 7일 복습 퀴즈</b>
+        <button type="button" class="btn sm main" id="quizNew">퀴즈 만들기</button>
+      </div>
+      <div class="quiz" id="quiz" style="margin-top:10px">
+        <div class="q">아직 퀴즈가 없습니다 — [퀴즈 만들기]를 누르세요.</div>
+      </div>
+      <div class="sched" id="sched"></div>
+      <p class="note">처음 외운 날을 기준으로 다음 날·3일 뒤·7일 뒤에 같은 것을 다시 꺼내 봅니다. 맞히면 간격이 늘고, 틀리면 그날 다시 시작합니다.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="hd">수험생 · 자격증 과목별 원클릭 예시 <span class="sub">누르면 바로 채워집니다</span></div>
+    <div class="bd">
+      <div class="exrow" id="exRow"></div>
+      <p class="note">예시는 그대로 외우는 것이 아니라 <b>내 과목으로 바꿔 쓰는 틀</b>입니다. 예를 들어 공인중개사 민법 조문 번호, 한국사 연표, 영어 단어, 세무사 세법 숫자를 넣으면 같은 방식으로 장면이 섭니다.</p>
+    </div>
+  </section>
+</main>
+
+<p class="foot">KTS 원클릭 · 모든 기억법 스튜디오 — 1~100 숫자 장면은 한 번 만들어 둔 고정 사전이라 추가 비용 없이 즉시 나옵니다. 외운 내용은 이 브라우저(localStorage)에만 남습니다.</p>
+
+<!-- 확대 미리보기 -->
+<div class="pv" id="pv" role="dialog" aria-modal="true" aria-label="확대 미리보기">
+  <div class="h">
+    <button type="button" class="btn sm" id="pvBack">← 뒤로가기</button>
+    <b>확대 미리보기</b>
+    <div class="zoom">
+      <button type="button" id="zOut" aria-label="축소">−</button>
+      <span id="zPct">100%</span>
+      <button type="button" id="zIn" aria-label="확대">+</button>
+      <button type="button" class="btn sm" id="zFit" style="min-width:52px">맞춤</button>
+    </div>
+  </div>
+  <div class="sc" id="pvScroll"><div class="stage2" id="pvStage"></div></div>
+  <div class="b">
+    <button type="button" class="btn main" id="saveImg">이미지 저장</button>
+    <button type="button" class="btn" id="savePdf">PDF 저장</button>
+    <button type="button" class="btn" id="closePv">닫기</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ===== 1~100 고정 연상 사전 (외부 생성 없이 즉시) ===== */
+var DICT = {1:"일직 일어난 아침, 기지개 켜는 모습",2:"이빨 닦으며 거품 무는 모습",3:"삼겹살을 불판에 탁 올리는 소리",4:"사과를 한입 크게 베어 무는 장면",5:"오이지를 쩍 벌리고 앉은 모습",6:"육개장 국물을 숟가락으로 뜨는 장면",7:"칠판에 분필로 굵게 선 긋는 소리",8:"팔을 번쩍 들어 만세 부르는 모습",9:"구두를 신고 문밖으로 성큼 나서는 장면",10:"십자가 모양으로 두 팔을 쭉 뻗는 자세",11:"일일이 체크하며 서류에 도장 찍는 모습",12:"일어나서 이불 개는 아침 풍경",13:"일어서 삼분 만에 세수 끝내는 장면",14:"일하다가 사탕 하나 까먹는 모습",15:"일찍 오는 손님 맞이하러 문 여는 장면",16:"일곱 여섯 번은 넘게 고개 끄덕이는 모습 (연상용: 열여섯 소녀가 자전거 타는 장면)",17:"열일곱 고등학생이 교복 깃 세우는 장면",18:"열여덟 청춘이 운동장을 전력 질주하는 장면",19:"열아홉 수험생이 시계 보며 숨 고르는 장면",20:"스무 살 성인이 되어 건배잔 드는 장면",21:"이불 일으켜 세우는 모습",22:"이리저리 이동하며 발놀림 맞추는 장면",23:"이미 삼일째 밤새운 눈빛",24:"이십사 시간 환하게 켜진 편의점 간판",25:"이제 오후 시작이라며 커피 내리는 장면",26:"이상하게 육수가 진한 국물 맛보는 장면",27:"이번 칠일만 버티자며 주먹 쥐는 모습",28:"이리저리 팔 흔들며 길 안내하는 장면",29:"이구동성으로 다 함께 \"네!\" 외치는 장면",30:"서른 살 직장인이 출근길에 서류 가방 고쳐 매는 장면",31:"삼일절 태극기가 바람에 펄럭이는 장면",32:"삼단 이동식 선반을 쓱 밀어 넣는 모습",33:"삼삼오오 모여 웃음꽃 피우는 장면",34:"삼십사도 폭염에 부채질하는 모습",35:"삼겹살 오백 그램 추가 주문하는 장면",36:"삼십육계 줄행랑치듯 뒤돌아 뛰는 장면",37:"삼일 칠일 내내 비 오는 창밖 풍경",38:"삼십팔 선 넘어 북쪽을 바라보는 장면",39:"삼단 구성으로 차곡차곡 쌓아 올리는 모습",40:"마흔 살 관록으로 여유롭게 미소 짓는 장면",41:"사원 일동이 한자리에 모여 박수 치는 장면",42:"사거리 신호등 앞에서 이쪽저쪽 살피는 모습",43:"사과 삼십 개를 바구니에 수북이 담는 장면",44:"사방팔방 사기 충만한 현장 분위기",45:"사십오도 각도로 기울어진 경사로",46:"사장님이 육포를 안주로 내오는 장면",47:"사다리 타고 칠 층까지 단번에 올라가는 장면",48:"사팔눈으로 상대를 뚫어지게 노려보는 장면",49:"사계절 구석구석 돌아보는 답사 풍경",50:"쉰 번 넘게 되풀이하며 손에 익히는 장면",51:"오늘 일과표를 벽에 딱 붙이는 장면",52:"오랜만에 이미용실 거울 앞에 앉는 모습",53:"오른손에 삼지창 들 듯 집게 잡는 장면",54:"오후 사시 햇살이 창가에 길게 드리운 모습",55:"오고 오며 반갑게 인사 나누는 장면",56:"오리 육십 마리가 줄지어 걷는 장면",57:"오늘 칠일째 이어지는 현장 점검",58:"오른쪽 팔에 완장 차고 지휘하는 모습",59:"오래된 구옥 대문을 삐걱 열며 들어서는 장면",60:"예순 번째 생일상에 촛불 환히 켜진 장면",61:"육십 일 동안 기록한 노트를 넘기는 장면",62:"육군 이등병이 각 잡혀 경례하는 모습",63:"육십삼 빌딩 전망대에서 내려다보는 야경",64:"육개장 사발을 두 손으로 조심스레 옮기는 장면",65:"육십오 세 어르신이 지팡이 짚고 산책하는 모습",66:"육중 육천 톤급 대형 선박이 출항하는 장면",67:"육성으로 칠십 명에게 구호 외치는 장면",68:"육중한 팔뚝으로 무거운 상자 번쩍 드는 모습",69:"육십구 번 버스 창가에 기대앉은 모습",70:"일흔 살 노장이 훈수 두며 껄껄 웃는 장면",71:"칠십 일 밤낮을 지새운 프로젝트 마감 장면",72:"칠십 이 도 각도로 꺾인 파이프 이음새",73:"칠십 삼일 차 일기에 마지막 줄 적는 장면",74:"칠십 사 층 높이에서 밧줄 타고 내려오는 장면",75:"칠십 오 퍼센트 할인 팻말이 걸린 매장 풍경",76:"칠십 육 번 국도를 따라 시원하게 달리는 차",77:"칠칠맞게 젓가락질 잘하는 모습",78:"칠십 팔 킬로그램 무게를 저울에 재는 장면",79:"칠십 구 개 상자가 창고에 가지런히 쌓인 모습",80:"여든 해 세월이 담긴 낡은 앨범 펼치는 장면",81:"팔십 일 넘게 이어진 기록을 갱신하는 장면",82:"팔이 이렇게 길었나 싶게 멀리 뻗는 동작",83:"팔십 삼 세 장인이 정으로 나무 다듬는 장면",84:"팔십 사 분 만에 퍼즐 한 판 완성하는 모습",85:"팔십 오 마력 엔진 소리가 힘차게 울리는 장면",86:"팔자걸음으로 육중한 몸을 흔들며 걷는 모습",87:"팔십 칠 번 타석에 들어서 방망이 휘두르는 장면",88:"팔팔 끓는 솥단지에서 김이 모락모락 나는 장면",89:"팔십 구 개 열쇠 꾸러미에서 하나 고르는 모습",90:"아흔 살 어르신이 돋보기로 신문 읽는 장면",91:"구십 일 만에 고향 집 마당에 들어서는 장면",92:"구십 이 도 기울어진 사다리를 단단히 고정하는 모습",93:"구십 삼 번 국도 휴게소에서 어묵 꼬치 먹는 장면",94:"구십 사 학번 동창들이 오랜만에 모여 웃는 장면",95:"구십 오 퍼센트 확률로 성공하는 승부수 장면",96:"구십 육 층 엘리베이터가 순식간에 올라가는 모습",97:"구십 칠 도 열기로 뜨겁게 달궈진 철판",98:"구십 팔 킬로미터 속도로 고속도로를 달리는 장면",99:"구십 구 단을 외우듯 빠른 속도로 계산하는 모습",100:"백점 만점 과녁 정중앙에 화살이 꽂히는 장면"};
+
+/* 장면마다 붙는 그림(이모지) — 사전에 없는 숫자는 색 카드로 나옵니다 */
+var EMO = [[/선박|배|출항|항구/,'🚢'],[/과녁|화살|백점/,'🎯'],[/불|솥|끓/,'🍲'],[/커피/,'☕'],[/태극기|삼일절/,'🇰🇷'],
+ [/자전거/,'🚲'],[/교복|학생|수험/,'🎒'],[/시계/,'⏰'],[/운동장|질주|달리/,'🏃'],[/건배|잔/,'🥂'],[/편의점/,'🏪'],
+ [/도장|서류|서명/,'🖨️'],[/이불/,'🛏️'],[/세수|물/,'🚿'],[/사탕|과자/,'🍬'],[/문|손님/,'🚪'],[/기지개|아침/,'🌅'],
+ [/이빨|양치/,'🪥'],[/삼겹살|불판|고기/,'🥓'],[/사과/,'🍎'],[/오이/,'🥒'],[/육개장|국물/,'🍜'],[/칠판|분필/,'🖍️'],
+ [/만세|팔/,'🙌'],[/구두|신발/,'👞'],[/십자가|두 팔/,'✝️'],[/돈|금고|세금|예산/,'💰'],[/계약|약속|도장/,'📝'],
+ [/지도|지리/,'🗺️'],[/법|조문|판례/,'⚖️'],[/영어|단어/,'🔤'],[/역사|연표/,'📜'],[/의사|병원/,'🩺'],
+ [/축구|공/,'⚽'],[/비행기/,'✈️'],[/기차/,'🚆'],[/산|등산/,'⛰️'],[/바다/,'🌊'],[/꽃/,'🌸'],[/별/,'⭐'],
+ [/해|태양/,'☀️'],[/달/,'🌙'],[/개|강아지/,'🐶'],[/고양이/,'🐱'],[/책|도서/,'📚'],[/음악|노래/,'🎵'],
+ [/전화|휴대폰/,'📱'],[/컴퓨터|노트북/,'💻'],[/열쇠/,'🔑'],[/지갑/,'👛'],[/우산/,'☂️'],[/가방/,'👜']];
+function emoOf(txt, n){
+  for (var i=0;i<EMO.length;i++) if (EMO[i][0].test(txt)) return EMO[i][1];
+  var pool=['📌','🔶','🔷','🟠','🟡','🟢','🟣','🔺','🔹','🧩'];
+  return pool[n % pool.length];
+}
+var GRAD=['#7c2d12,#c2410c','#1e3a8a,#2563eb','#14532d,#16a34a','#4c1d95,#7c3aed','#7f1d1d,#b91c1c',
+  '#0c4a6e,#0284c7','#713f12,#ca8a04','#134e4a,#0d9488','#581c87,#a21caf','#3730a3,#4338ca'];
+function gradOf(n){ return GRAD[n % GRAD.length]; }
+
+/* ===== 공통 ===== */
+function $(s){ return document.querySelector(s); }
+function $$(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+var toastT;
+function toast(m){ var t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(function(){t.classList.remove('on');},2400); }
+function LS(k,d){ try{ var v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch(e){return d;} }
+function LSSet(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+
+var state = { kind:'auto', method:'num', items:[], numbers:[], story:'', acroMode:'cho', quiz:null };
+
+/* ===== 초성 ===== */
+var CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+function choSung(ch){
+  var c=ch.charCodeAt(0);
+  if(c>=0xAC00 && c<=0xD7A3) return CHO[Math.floor((c-0xAC00)/588)];
+  if(/[a-zA-Z]/.test(ch)) return ch.toUpperCase();
+  if(/[0-9]/.test(ch)) return ch;
+  return '';
+}
+
+/* ===== 입력 해석 ===== */
+function parseInput(kind){
+  var raw = $('#src').value || '';
+  var text = raw.trim();
+  state.items = [];
+  state.numbers = [];
+  if(!text){ toast('외울 것을 먼저 넣어 주세요'); return false; }
+  /* 숫자 뽑기 — 2자리씩(홀수 자리는 마지막 1자리) */
+  var digits = (text.match(/\d+/g) || []).join('');
+  if(kind==='num' || (kind==='auto' && /^[\d\s\-.,·\/]+$/.test(text))){
+    state.numbers = splitNumbers(digits);
+  } else {
+    state.numbers = splitNumbers(digits).slice(0, 40);
+  }
+  /* 목록 뽑기 */
+  var lines = text.split(/\n|,|·|;|\//).map(function(s){return s.trim();}).filter(function(s){ return s && !/^[\d\s\-.,]+$/.test(s); });
+  state.items = lines.slice(0, 30);
+  return true;
+}
+function splitNumbers(digits){
+  var out=[], i=0;
+  while(i<digits.length && out.length<20){
+    var two = digits.substr(i,2);
+    if(two.length===2){ out.push(parseInt(two,10)); i+=2; }
+    else { out.push(parseInt(digits[i],10)); i+=1; }
+  }
+  return out;
+}
+
+/* ===== 추천 ===== */
+function recommend(){
+  var kind = state.kind;
+  var t = ($('#src').value||'').trim();
+  if(kind==='auto'){
+    if(/^\s*[\d\s\-.,·\/]+$/.test(t) && /\d{2}/.test(t)) kind='num';
+    else if(state.items.length>=4 && /\d/.test(t)) kind='exam';
+    else if(state.items.length>=4) kind='word';
+    else if(/[가-힣]{2,4}\s*,/.test(t)) kind='name';
+    else kind='exam';
+  }
+  var M = {
+    num:['① 숫자 연상','숫자·연도는 두 자리씩 끊어 장면으로 바꾸면 가장 빨리 굳습니다. 1~100 고정 사전이 이미 준비돼 있습니다.','num'],
+    word:['③ 스토리 연결','서로 상관없는 단어는 한 편의 이상한 이야기로 엮을 때 순서까지 같이 외워집니다.','story'],
+    exam:['② 기억의 궁전 + ⑤ 복습 퀴즈','목록·법조문은 집 동선에 하나씩 얹고, 1·3·7일 뒤에 꺼내 보는 것이 가장 오래 남습니다.','palace'],
+    name:['④ 두문자','사람 이름·긴 목록은 앞글자(초성)만 뽑아 리듬으로 외우면 빠집니다.','acro']
+  }[kind] || ['① 숫자 연상','숫자부터 장면으로 바꿔 보세요.','num'];
+  var box = $('#rec');
+  box.hidden = false;
+  box.innerHTML = '<b>추천 · '+M[0]+'</b><p>'+M[1]+'</p>'
+    + '<div class="row"><button type="button" class="btn sm main" id="recGo">'+M[0].replace(/^[①-⑤]\s*/,'')+'로 만들기</button>'
+    + '<button type="button" class="btn sm ghost" id="recAll">5가지 전부 보기</button></div>';
+  $('#recGo').onclick = function(){ setMethod(M[2]); };
+  $('#recAll').onclick = function(){ setMethod('num'); toast('아래 탭에서 5가지 기억법을 모두 볼 수 있습니다'); };
+  setMethod(M[2], true);
+}
+
+/* ===== 방법 탭 ===== */
+function setMethod(m, silent){
+  state.method = m;
+  $$('#tabs .tab').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-m')===m); });
+  $$('.pane').forEach(function(p){ p.classList.toggle('on', p.id==='pane-'+m); });
+  if(m==='num') renderScenes();
+  if(m==='palace') renderPalace();
+  if(m==='story') renderStory();
+  if(m==='acro') renderAcro();
+  if(m==='quiz') renderQuiz();
+  if(!silent) try{ document.querySelector('.card:nth-of-type(2)').scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){}
+}
+
+/* ===== ① 장면 카드 ===== */
+function sceneCard(n){
+  var txt = DICT[n] || ('숫자 '+n+'의 고정 장면');
+  return '<div class="scene" style="background:linear-gradient(135deg,'+gradOf(n)+')">'
+    + '<span class="num">'+String(n).padStart(2,'0')+'</span>'
+    + '<span class="em">'+emoOf(txt,n)+'</span>'
+    + '<span class="tx">'+esc(txt)+'</span></div>';
+}
+function renderScenes(){
+  var box = $('#scenes');
+  if(!state.numbers.length){
+    box.innerHTML = '<div class="note" style="grid-column:1/-1">위에 숫자나 연도를 넣고 [기억법 추천받기]를 누르면 장면 카드가 섭니다. 예) 1866 · 36-48-99</div>';
+    return;
+  }
+  box.innerHTML = state.numbers.map(sceneCard).join('');
+  $('#numHint').textContent = state.numbers.length + '개 장면 · 00~99 고정 사전';
+}
+
+/* ===== 연속 재생 ===== */
+var play = { i:0, timer:null, ms:1200 };
+function startPlay(){
+  if(!state.numbers.length){ toast('먼저 숫자를 넣어 주세요'); return; }
+  $('#playbox').hidden = false;
+  play.i = 0; drawPlay(); tick();
+  if(play.timer) clearInterval(play.timer);
+  play.timer = setInterval(function(){ play.i = (play.i+1) % state.numbers.length; drawPlay(); }, play.ms);
+  $('#dots').innerHTML = state.numbers.map(function(_,k){ return '<i class="'+(k===0?'on':'')+'"></i>'; }).join('');
+  toast('연속 재생 — 두 자리씩 장면이 이어집니다');
+}
+function tick(){}
+function drawPlay(){
+  var n = state.numbers[play.i], txt = DICT[n]||'';
+  var st=$('#stage');
+  st.style.background = 'linear-gradient(135deg,'+gradOf(n)+')';
+  st.innerHTML = '<div><div class="big">'+emoOf(txt,n)+'</div><div class="n2">'+String(n).padStart(2,'0')+'</div><div class="t2">'+esc(txt)+'</div></div>';
+  $$('#dots i').forEach(function(d,k){ d.classList.toggle('on', k===play.i); });
+}
+function stopPlay(){ if(play.timer) clearInterval(play.timer); play.timer=null; $('#playbox').hidden=true; }
+
+/* ===== ② 기억의 궁전 ===== */
+var DEFAULT_PLACES = ['현관문','신발장','거실 소파','거실 TV','주방 냉장고','식탁','화장실 세면대','침실 침대','옷장','베란다'];
+function places(){ return LS('kts_mem_places', DEFAULT_PLACES.slice()); }
+function renderPalace(){
+  var P = places(), items = state.items.slice();
+  var h='';
+  for(var i=0;i<10;i++){
+    h += '<div class="place"><span class="no">'+(i+1)+'</span><div>'
+      + '<div class="lab">'+esc(items[i]||'— 비어 있음 —')+'</div>'
+      + '<input data-p="'+i+'" value="'+esc(P[i]||'')+'" placeholder="장소 (예: 현관문)" aria-label="'+(i+1)+'번 장소">'
+      + '</div></div>';
+  }
+  $('#palace').innerHTML = h;
+  $$('#palace input').forEach(function(inp){
+    inp.addEventListener('change', function(){
+      var P2 = places(); P2[+inp.getAttribute('data-p')] = inp.value; LSSet('kts_mem_places', P2);
+      toast('장소를 저장했습니다');
+    });
+  });
+}
+
+/* ===== ③ 스토리 ===== */
+var CONN = ['그러다가','그런데 갑자기','그 순간','그러자','바로 그때','한참 뒤에','그러고 나서','결국'];
+var VERB = ['들고','던지고','감싸고','밟고','열고','숨기고','먹고','던졌다'];
+function buildStory(){
+  var it = state.items.slice();
+  if(it.length<2){ state.story=''; return; }
+  var s = '아침에 <b>'+esc(it[0])+'</b>을(를) 들고 집을 나섰다. ';
+  for(var i=1;i<it.length;i++){
+    var c = CONN[(i-1)%CONN.length], v = VERB[(i-1)%VERB.length];
+    s += c + ' <b>' + esc(it[i]) + '</b>이(가) 나타났다. 나는 그걸 ' + v + ' ';
+    if(i===it.length-1) s += '그렇게 마지막까지 기억해 냈다.';
+  }
+  state.story = s;
+}
+function renderStory(){
+  buildStory();
+  $('#story').innerHTML = state.story || '단어를 2개 이상 넣고 [기억법 추천받기]를 누르면 이야기가 섭니다.';
+  $('#storyLines').innerHTML = state.items.map(function(t,i){
+    return '<div><b>'+(i+1)+'</b><span>'+esc(t)+'</span></div>';
+  }).join('');
+}
+
+/* ===== ④ 두문자 ===== */
+function renderAcro(){
+  var it = state.items.length ? state.items : ($('#src').value||'').split(/\n/).filter(Boolean);
+  if(!it.length){ $('#acro').innerHTML='<span class="note">목록이나 문장을 넣어 주세요</span>'; $('#acroLines').innerHTML=''; return; }
+  var out=[], lines='';
+  it.forEach(function(t,i){
+    var key = state.acroMode==='cho'
+      ? t.split('').map(choSung).filter(Boolean).slice(0,6).join('')
+      : t.replace(/\s/g,'').slice(0,2).toUpperCase();
+    out.push(key);
+    lines += '<div><b>'+esc(key)+'</b><span>'+esc(t)+'</span></div>';
+  });
+  $('#acro').innerHTML = out.map(function(k){ return '<span>'+esc(k)+'</span>'; }).join('');
+  $('#acroLines').innerHTML = lines;
+}
+
+/* ===== ⑤ 망각곡선 ===== */
+function dayStr(off){ var d=new Date(); d.setDate(d.getDate()+off); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function newQuiz(){
+  var it = state.items.slice();
+  if(it.length<1){ toast('외울 것을 먼저 넣어 주세요'); return; }
+  var i = Math.floor(Math.random()*it.length);
+  state.quiz = { prompt: it[i], answer: it[i], idx:i, total: it.length, n:0 };
+  renderQuiz();
+  LSSet('kts_mem_sched', [{d:dayStr(1), label:'1일 뒤'},{d:dayStr(3), label:'3일 뒤'},{d:dayStr(7), label:'7일 뒤'}]);
+  toast('퀴즈를 만들었습니다 — 1·3·7일 뒤에 다시 보세요');
+}
+function renderQuiz(){
+  var q = state.quiz, box=$('#quiz');
+  if(!q){
+    box.innerHTML = state.items.length
+      ? '<div class="q">'+esc(state.items[0])+' 외 '+Math.max(0,state.items.length-1)+'개가 준비돼 있습니다 — [퀴즈 만들기]를 누르세요.</div>'
+      : '<div class="q">아직 퀴즈가 없습니다 — [퀴즈 만들기]를 누르세요.</div>';
+  } else {
+    box.innerHTML = '<div class="q">'+q.idx+1+' / '+q.total+' · '+esc(q.prompt)+'</div>'
+      + '<div class="a hide" id="qa">'+esc(q.answer)+'</div>'
+      + '<div class="row" style="margin-top:9px"><button type="button" class="btn sm main" id="qShow">정답 보기</button>'
+      + '<button type="button" class="btn sm" id="qNext">다음</button></div>';
+    $('#qShow').onclick = function(){ $('#qa').classList.remove('hide'); };
+    $('#qNext').onclick = newQuiz;
+  }
+  var S = LS('kts_mem_sched', null);
+  $('#sched').innerHTML = S ? S.map(function(s){ return '<div><b>'+s.label+'</b><span>'+s.d+'</span></div>'; }).join('')
+    + '<div><b>오늘</b><span>'+dayStr(0)+' · 처음 외운 날</span></div>' : '';
+}
+
+/* ===== 확대 미리보기 ===== */
+var zoom=1;
+function pvStageHtml(){
+  if(state.method==='num'){
+    return '<h3 style="margin:0 0 10px;font-size:16px">숫자 연상 장면 · '+state.numbers.length+'개</h3>'
+      + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px">'
+      + state.numbers.map(sceneCard).join('') + '</div>';
+  }
+  if(state.method==='palace'){
+    var P=places();
+    return '<h3 style="margin:0 0 10px;font-size:16px">기억의 궁전 · 내 동선</h3><div class="palace">'
+      + P.map(function(p,i){ return '<div class="place"><span class="no">'+(i+1)+'</span><div><div class="lab">'+esc(state.items[i]||'—')+'</div><input value="'+esc(p)+'" readonly></div></div>'; }).join('')
+      + '</div>';
+  }
+  if(state.method==='story') return '<h3 style="margin:0 0 10px;font-size:16px">스토리 연결</h3><div class="story">'+state.story+'</div>';
+  if(state.method==='acro') return '<h3 style="margin:0 0 10px;font-size:16px">두문자</h3><div class="acro">'+$('#acro').innerHTML+'</div>';
+  return '<h3 style="margin:0 0 10px;font-size:16px">복습 퀴즈</h3>'+$('#quiz').innerHTML;
+}
+function openPv(){
+  $('#pvStage').innerHTML = pvStageHtml();
+  zoom=1; paintZoom();
+  $('#pv').classList.add('on');
+}
+function paintZoom(){ $('#pvStage').style.transform='scale('+zoom+')'; $('#zPct').textContent=Math.round(zoom*100)+'%'; }
+function closePv(){ $('#pv').classList.remove('on'); }
+function saveImg(){
+  var node=$('#pvStage');
+  if(window.html2canvas){
+    html2canvas(node,{backgroundColor:(getComputedStyle(document.body).backgroundColor||'#0b1526'),scale:2}).then(function(c){
+      var a=document.createElement('a'); a.href=c.toDataURL('image/png'); a.download='기억법_'+state.method+'.png'; a.click();
+      toast('이미지로 저장했습니다');
+    }).catch(function(){ toast('이미지 저장이 막혔습니다 — PDF 저장을 써 주세요'); });
+    return;
+  }
+  var s=new XMLSerializer().serializeToString(node);
+  var svg='<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><foreignObject width="100%" height="100%">'
+    + '<div xmlns="http://www.w3.org/1999/xhtml">'+s+'</div></foreignObject></svg>';
+  var img=new Image();
+  img.onload=function(){
+    var c=document.createElement('canvas'); c.width=900; c.height=1200;
+    var x=c.getContext('2d'); x.fillStyle='#0b1526'; x.fillRect(0,0,c.width,c.height); x.drawImage(img,0,0);
+    var a=document.createElement('a'); a.href=c.toDataURL('image/png'); a.download='기억법.png'; a.click();
+  };
+  img.onerror=function(){ toast('이미지 저장이 막혔습니다 — PDF 저장을 써 주세요'); };
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+function savePdf(){ toast('인쇄 창에서 「PDF로 저장」을 고르세요'); setTimeout(function(){ window.print(); }, 500); }
+
+/* ===== 예시 ===== */
+var EX = [
+  ['한국사 연표','1866 병인양요, 1876 강화도조약, 1894 갑오개혁, 1910 국권피탈, 1919 3·1운동, 1945 광복'],
+  ['공인중개사 민법','민법 제186조, 제187조, 제188조, 제189조, 제190조, 제191조'],
+  ['영어 단어 10개','abandon, benefit, crucial, derive, elaborate, fragile, generate, hesitate, imply, justify'],
+  ['세법 숫자','부가세 10%, 소득세 6%·15%·24%·35%, 법인세 9%·19%, 증여세 10%·20%·30%'],
+  ['자격증 목록','위험물, 전기기능사, 소방설비, 산업안전, 품질관리, 정보처리']
+];
+function renderEx(){
+  $('#exRow').innerHTML = EX.map(function(e,i){ return '<button type="button" class="ex" data-i="'+i+'">'+esc(e[0])+'</button>'; }).join('');
+  $$('#exRow .ex').forEach(function(b){
+    b.onclick=function(){
+      var e=EX[+b.getAttribute('data-i')];
+      $('#src').value=e[1];
+      state.kind='auto';
+      $$('[data-kind]').forEach(function(c){ c.classList.toggle('on', c.getAttribute('data-kind')==='auto'); });
+      run();
+    };
+  });
+}
+
+/* ===== 실행 ===== */
+function run(){
+  if(!parseInput(state.kind)) return;
+  recommend();
+  $('#cntChip').textContent = state.numbers.length + '장면 · ' + state.items.length + '항목';
+}
+function boot(){
+  renderEx();
+  renderScenes();
+  $$('[data-kind]').forEach(function(b){
+    b.onclick=function(){
+      state.kind=b.getAttribute('data-kind');
+      $$('[data-kind]').forEach(function(c){ c.classList.toggle('on', c===b); });
+    };
+  });
+  $$('#tabs .tab').forEach(function(b){ b.onclick=function(){ setMethod(b.getAttribute('data-m')); }; });
+  $('#goBtn').onclick = run;
+  $('#clearBtn').onclick = function(){ $('#src').value=''; state.numbers=[]; state.items=[]; $('#rec').hidden=true; renderScenes(); renderPalace(); renderStory(); renderAcro(); renderQuiz(); toast('비웠습니다'); };
+  $('#playBtn').onclick = startPlay;
+  $('#stopBtn').onclick = stopPlay;
+  $('#prevBtn').onclick = function(){ if(!state.numbers.length) return; play.i=(play.i-1+state.numbers.length)%state.numbers.length; drawPlay(); };
+  $('#nextBtn').onclick = function(){ if(!state.numbers.length) return; play.i=(play.i+1)%state.numbers.length; drawPlay(); };
+  $('#slowBtn').onclick = function(){ play.ms = play.ms===1200?900:1200; $('#slowBtn').textContent='속도 '+(play.ms/1000).toFixed(1)+'초'; if(play.timer) startPlay(); };
+  $('#pvSceneBtn').onclick = openPv;
+  $('#palaceReset').onclick = function(){ LSSet('kts_mem_places', DEFAULT_PLACES.slice()); renderPalace(); };
+  $('#storyRebuild').onclick = renderStory;
+  $('#acroToggle').onclick = function(){ state.acroMode = state.acroMode==='cho'?'first':'cho'; $('#acroToggle').textContent = state.acroMode==='cho'?'초성 ↔ 첫글자':'첫글자 ↔ 초성'; renderAcro(); };
+  $('#quizNew').onclick = newQuiz;
+  $('#zIn').onclick = function(){ zoom=Math.min(3,zoom+.2); paintZoom(); };
+  $('#zOut').onclick = function(){ zoom=Math.max(.5,zoom-.2); paintZoom(); };
+  $('#zFit').onclick = function(){ zoom=1; paintZoom(); };
+  $('#closePv').onclick = closePv;
+  $('#pvBack').onclick = closePv;
+  $('#saveImg').onclick = saveImg;
+  $('#savePdf').onclick = savePdf;
+  $('#backBtn').onclick = function(){ if(history.length>1) history.back(); else location.href='/'; };
+  renderPalace(); renderStory(); renderAcro(); renderQuiz();
+}
+boot();
+</script>
+<script src="../shared/back.js?v=20261129a" defer></script>
+</body>
+</html>

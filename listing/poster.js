@@ -559,6 +559,13 @@
     if (!IT) { toast('먼저 물건표를 만들어 주세요'); return; }
     var b = $('#shBody');
     var h = '';
+    /* 410 — 가독성: 글자 크기를 한 번에 키우거나 줄인다(저장본도 같은 배율) */
+    var tsc = G.textScale ? G.textScale() : 1;
+    h += '<div class="grp"><b>글자 크기 · 가독성 (410)</b><div class="row">'
+      + '<button class="btn sm' + (tsc < 1.06 ? ' main' : '') + '" data-ts="1">보통</button>'
+      + '<button class="btn sm' + (tsc >= 1.06 && tsc < 1.18 ? ' main' : '') + '" data-ts="1.12">크게</button>'
+      + '<button class="btn sm' + (tsc >= 1.18 ? ' main' : '') + '" data-ts="1.24">아주 크게</button>'
+      + '</div><p class="note">아이콘도 같이 커지고 또렷해집니다. 화면·이미지 저장·PDF가 모두 같은 크기로 나옵니다.</p></div>';
     h += '<div class="grp"><b>사진 (0~6장 · 앞의 1장이 대표)</b><div class="row">'
       + '<label class="btn sm file">사진 넣기<input type="file" id="tPhoto" accept="image/*" multiple></label>'
       + ((IT.photos && IT.photos.length) ? '<button class="btn sm" id="tPhotoClear">사진 비우기</button>' : '')
@@ -597,6 +604,17 @@
 
     h += '<div class="grp"><div class="row"><button class="btn sm" id="tNew">새 매물 (문자·주소)</button></div></div>';
     b.innerHTML = h;
+
+    /* 410 — 글자 크기 버튼 */
+    Array.prototype.forEach.call(b.querySelectorAll('[data-ts]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var z = parseFloat(btn.getAttribute('data-ts')) || 1;
+        if (G.setTextScale) G.setTextScale(z);
+        LSSet('kts_poster_textsize', z);
+        redraw(); openTools();
+        toast('글자 크기 ' + (z < 1.06 ? '보통' : z < 1.18 ? '크게' : '아주 크게') + '로 바꿨습니다');
+      });
+    });
 
     var tp = $('#tPhoto');
     if (tp) tp.addEventListener('change', function () { addPhotos(this.files); });
@@ -694,6 +712,8 @@
     }
 
     orient = LS('kts_poster_orient', (window.innerWidth || 390) < 620 ? 'port' : 'land');
+    /* 410 — 지난번에 고른 글자 크기를 그대로 복원 */
+    if (G.setTextScale) G.setTextScale(LS('kts_poster_textsize', 1));
     bindEntry();
     setOrient(orient);
     if (IT) {

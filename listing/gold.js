@@ -20,6 +20,10 @@
   /* 389번 — 위치 그림 배율. 브이월드 그림 API는 18이 끝이라, 받은 그림 가운데를 MAG배로 당겨 보여 준다
      (지적·지적항공 17 → 실효 19, 위성 16 → 실효 19). 저장용 지적선 그림(cadVector)은 바로 19로 그린다. */
   var ZOOM = { map: 18, cad: 18, air: 18, vec: 19 }, MAG = 2;
+  /* 410 — 가독성 글자 크기 조절(보통 1 / 크게 1.12 / 아주 크게 1.24). 저장본도 같은 배율로 그린다. */
+  var TSCALE = 1;
+  function setTextScale(z) { z = +z; TSCALE = (isFinite(z) && z >= 0.85 && z <= 1.4) ? z : 1; return TSCALE; }
+  function textScale() { return TSCALE; }
   function magOf(src) { return /^https?:\/\/api\.vworld\.kr\/req\/image/.test(String(src || '')) ? MAG : 1; }
   var ICONS = {
     land: ['M4 7l8-4 8 4v10l-8 4-8-4z', 'M4 7l8 4 8-4M12 11v10'],
@@ -462,6 +466,7 @@
     return out;
   }
   function fitBox(s, w, h, max, min, weight, maxLines) {
+    if (TSCALE !== 1) { max = max * TSCALE; min = min * TSCALE; }   /* 410 — 글자 크기 배율 */
     var size = Math.round(max), lines, lh, f;
     min = Math.min(size, min);
     w *= 0.97;                                                 /* 화면 글자는 캔버스 측정값보다 2~3% 넓게 그려진다 */
@@ -559,7 +564,8 @@
     /* 이름표 + 곁들임 한 줄, 그 아래 큰 값 */
     function cell(c, x, y, w, h, vMax, key, vColor) {
       var ls = Math.max(17, Math.min(23, Math.round(h * 0.24))), lh = Math.round(ls * 1.4), off = 0;
-      if (c.ic) { ico(c.ic, x, y + (lh - ls) / 2, ls); off = ls + 6; }
+      /* 410 — 아이콘은 글자보다 조금 크게(1.26배) 그리고 획도 두껍게 해서 또렷하게 */
+      if (c.ic) { var isz = Math.round(ls * 1.26); ico(c.ic, x, y + (lh - isz) / 2, isz); off = isz + 7; }
       var lw = Math.min(w - off, Math.ceil(measure(c.lab, font(ls, 800)) * 1.04) + 1);
       txt(c.lab, x + off, y, lw, lh, ls, 12, 800, C.lab);
       var nx = off + lw + 10;
@@ -716,7 +722,7 @@
     if (p.t === 'box') return '<div style="' + abs(p.x, p.y, p.w, Math.max(1, p.h)) + 'box-sizing:border-box;background:' + p.fill + ';'
       + (p.r ? 'border-radius:' + p.r + 'px;' : '') + (p.stroke ? 'border:1.5px solid ' + p.stroke + ';' : '')
       + (p.shadow ? 'box-shadow:0 12px 30px rgba(3,10,22,.32);' : '') + '"></div>';
-    if (p.t === 'ico') return '<svg viewBox="0 0 24 24" fill="none" stroke="#c9a24a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="' + abs(p.x, p.y, p.size, p.size) + '">'
+    if (p.t === 'ico') return '<svg viewBox="0 0 24 24" fill="none" stroke="#b8860b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="' + abs(p.x, p.y, p.size, p.size) + 'filter:drop-shadow(0 1px 0 rgba(255,255,255,.85))">'
       + iconPaths(p.k).map(function (d) { return '<path d="' + d + '"/>'; }).join('') + '</svg>';
     var f = p.f, pt = Math.max(0, Math.round((p.h - f.lines.length * f.lh) / 2));
     return '<div' + (p.ed ? ' class="edt" data-edit="' + p.ed + '"' : '') + ' style="' + abs(p.x, p.y, p.w, p.h) + 'box-sizing:border-box;padding-top:' + pt + 'px;font-size:' + f.size
@@ -820,7 +826,7 @@
     var ps = iconPaths(k);
     x.save();
     x.translate(px, py); x.scale(size / 24, size / 24);
-    x.strokeStyle = color || '#c9a24a'; x.lineWidth = 1.7; x.lineCap = 'round'; x.lineJoin = 'round';
+    x.strokeStyle = color || '#b8860b'; x.lineWidth = 2.05; x.lineCap = 'round'; x.lineJoin = 'round';
     ps.forEach(function (d) { try { x.stroke(new Path2D(d)); } catch (e) { } });
     x.restore();
   }
@@ -927,6 +933,7 @@
   g.KTS_GOLD = {
     model: model, plan: plan, dom: dom, draw: draw, renderCanvas: renderCanvas,
     mosaic: mosaic, eok: eok, won: won, num: num, parseMoney: parseMoney, leasesOf: leasesOf,
+    setTextScale: setTextScale, textScale: textScale,
     parseLeaseText: parseLeaseText, parseLeaseLine: parseLeaseLine, leaseLinesOf: leaseLinesOf, clip: clip, measure: measure, font: font, esc: esc, C: C, FONT: FONT
   };
 })(window);
