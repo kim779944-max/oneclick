@@ -592,6 +592,12 @@
       });
     }).catch(function(err){
       var code=(err&&err.code)||'fail';
+      if(err && err.message && !err.code){
+        setBusy(false); setPill('warn','처리 오류');
+        $('#note').textContent='처리 오류: '+err.message;
+        toast('복원 중 오류: '+err.message);
+        return;
+      }
       progress(0.8);
       var c2=addDisclaimer(cleanRestore(base));
       showResult(c2); progressDone(); setBusy(false);
