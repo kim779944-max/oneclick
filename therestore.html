@@ -467,6 +467,16 @@
       ux0=Math.min(ux0,it.x0); uy0=Math.min(uy0,it.y0);
       ux1=Math.max(ux1,it.x1); uy1=Math.max(uy1,it.y1);
       it.bg=cellBg(d,W,H,it);
+      var boxLum=[];
+      var stepX=Math.max(1,Math.floor((it.x1-it.x0)/40)), stepY=Math.max(1,Math.floor((it.y1-it.y0)/20));
+      for(var yy=it.y0;yy<it.y1;yy+=stepY){
+        for(var xx=it.x0;xx<it.x1;xx+=stepX){
+          var pp2=(yy*W+xx)*4;
+          boxLum.push(d[pp2]*0.299+d[pp2+1]*0.587+d[pp2+2]*0.114);
+        }
+      }
+      var medLum=medNum(boxLum);
+      if(medLum>170 && lumOf(it.bg)<170) it.bg=[255,255,255];
       if(lumOf(it.bg)>195 && satOf(it.bg)<45) it.bg=[255,255,255];
       it.bold=(it.L.font_weight==='bold');
     }
