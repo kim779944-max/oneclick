@@ -496,6 +496,18 @@
       var A=Math.max(ux0,ext[0]-pad), B=Math.min(ux1,ext[1]+pad);
       var dy=Math.round(Math.max(3,Math.min(bh*1.2,bhmed*4)));
       var C=Math.max(uy0,it.y0-dy), E=Math.min(uy1,it.y1+dy);
+      (function(){
+        function rowInk(yy){
+          for(var xx=A;xx<B;xx++){
+            var pp=(yy*W+xx)*4;
+            if(cdist([d[pp],d[pp+1],d[pp+2]],it.bg)>58) return true;
+          }
+          return false;
+        }
+        var up=0,dn=0;
+        while(C>uy0 && up<Math.round(bh*2.2) && rowInk(C-1)){ C--; up++; }
+        while(E<uy1 && dn<Math.round(bh*2.2) && rowInk(E)){ E++; dn++; }
+      })();
       if(window.__dbg) $('#note').textContent='③ 지우기 '+(i+1)+'/'+items.length;
       for(y=C;y<E;y++){
         var R=[],G=[],B2=[], cc;
