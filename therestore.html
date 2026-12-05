@@ -198,6 +198,7 @@
 <script>
 (function(){
   'use strict';
+  if(/[?&]dbg=1/.test(location.search)) window.__dbg=1;
   var $=function(s){return document.querySelector(s);};
   function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove('on');},3400);}
   var DISCLAIM='보이는 대로 복원한 것이며 실제와 다를 수 있습니다. 중요 계약·금액은 반드시 확인하세요.';
@@ -422,6 +423,7 @@
       hs.push(y1-y0);
     }
     if(!items.length) return {count:0, low:[]};
+    if(window.__dbg) $('#note').textContent='② 상자 '+items.length+'개 · 바탕색 재는 중';
     var bhmed=medNum(hs.slice());
     var ux0=W, uy0=H, ux1=0, uy1=0, it;
     for(i=0;i<items.length;i++){
@@ -433,6 +435,7 @@
     }
     ux0=Math.max(0,ux0-25); uy0=Math.max(0,uy0-25); ux1=Math.min(W,ux1+25); uy1=Math.min(H,uy1+25);
 
+    if(window.__dbg) $('#note').textContent='③ 지우기 시작 · 상자 '+items.length+'개';
     /* 3) 글자 자리를 셀 바탕색으로 지운다 — 양끝까지 넉넉히 덮어 잔상이 남지 않게 */
     for(i=0;i<items.length;i++){
       it=items[i];
@@ -444,6 +447,7 @@
       var A=Math.max(ux0,Math.round(cxb-half)), B=Math.min(ux1,Math.round(cxb+half));
       var dy=Math.round(Math.max(3,Math.min(bh*1.0,bhmed*4)));
       var C=Math.max(uy0,it.y0-dy), E=Math.min(uy1,it.y1+dy);
+      if(window.__dbg && (i%6===0)) $('#note').textContent='③ 지우기 '+(i+1)+'/'+items.length;
       for(y=C;y<E;y++){
         var R=[],G=[],B2=[], cc;
         for(x=Math.max(0,A-18);x<Math.max(0,A-1);x++){ cc=pxAt(d,W,x,y); if(cdist(cc,it.bg)<55){R.push(cc[0]);G.push(cc[1]);B2.push(cc[2]);} }
@@ -458,6 +462,7 @@
       }
     }
 
+    if(window.__dbg) $('#note').textContent='④ 티끌 지우기 · 남은 점 '+ (function(){var n=0;for(var q=0;q<allow.length;q++){} return '';})();
     /* 4) 남은 글자 티끌(작고 어두운 덩어리)만 지운다 — 글자 상자 주변만 본다 */
     var maxArea=Math.round(90*bhmed), maxWp=Math.round(6*bhmed), maxHp=Math.round(3.5*bhmed);
     var allow=new Uint8Array(W*H);
@@ -472,6 +477,7 @@
         for(x=ra;x<rb;x++) allow[rowOff+x]=1;
       }
     }
+    if(window.__dbg) $('#note').textContent='④ 티끌 지우기 · 후보 찾는 중';
     var mask=new Uint8Array(W*H), seen=new Uint8Array(W*H), seeds=[];
     for(y=uy0;y<uy1;y++){
       var off=y*W;
@@ -525,6 +531,7 @@
       }
     }
 
+    if(window.__dbg) $('#note').textContent='⑤ 정자 쓰기';
     ctx.putImageData(img,0,0);
 
     /* 5) 정자로 다시 쓴다 — 제목·머리글은 800 굵기 */
