@@ -550,7 +550,18 @@
       var al=(it.L.align==='center'||it.L.align==='right')?it.L.align:'left';
       var tw2=m.width;
       var sx=1;
-      if(tw2>bw2*1.02 && tw2>0){ sx=Math.max(0.62, bw2*1.02/tw2); }
+      if(tw2>bw2*1.02 && tw2>0){
+        sx=bw2*1.02/tw2;
+        if(sx<0.62){
+          size=Math.max(5,size*(sx/0.62));
+          sx=0.62;
+          ctx.font=fw+' '+size.toFixed(1)+'px '+FONT;
+          m=ctx.measureText(it.L.text);
+          asc=m.actualBoundingBoxAscent||size*0.72; desc=m.actualBoundingBoxDescent||size*0.18;
+          baseY=it.y0+(bh2+asc-desc)/2;
+          tw2=m.width;
+        }
+      }
       var visW=tw2*sx;
       var tx = al==='center' ? it.x0+(bw2-visW)/2 : (al==='right' ? it.x1-visW : it.x0);
       ctx.textBaseline='alphabetic';
