@@ -371,6 +371,20 @@
 
   function drawTextLine(ctx, text, x0, y0, w, h, fg, weight, align){
     var fw = weight==='bold'?'800':(weight==='medium'?'500':'400');
+    /* 세로쓰기(세로로 긴 칸)는 글자를 한 자씩 아래로 쌓는다 */
+    var chars=Array.from(text.replace(/\s+/g,' ').trim());
+    if(h>w*2.2 && chars.length>1){
+      var step=h/chars.length;
+      var vs=Math.min(step*0.92, w*0.95);
+      ctx.font=fw+' '+vs+'px '+FONT;
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillStyle='rgb('+fg[0]+','+fg[1]+','+fg[2]+')';
+      for(var ci=0; ci<chars.length; ci++){
+        ctx.fillText(chars[ci], x0+w/2, y0+step*(ci+0.5));
+      }
+      ctx.textAlign='left';
+      return;
+    }
     var F=100;
     ctx.font=fw+' '+F+'px '+FONT;
     var m=ctx.measureText(text);
@@ -392,48 +406,90 @@
   function restoreBox(ctx, L, W, H, low){
     var b=L&&L.box_2d;
     if(!b||b.length<4||!L.text) return;
-    var x0=Math.max(0,Math.floor(b[1]/1000*W)-1), x1=Math.min(W,Math.ceil(b[3]/1000*W)+1);
-    var y0=Math.max(0,Math.floor(b[0]/1000*H)-1), y1=Math.min(H,Math.ceil(b[2]/1000*H)+1);
-    var w=x1-x0, h=y1-y0;
-    if(w<4||h<4) return;
+    var mx0=Math.max(0,Math.floor(b[1]/1000*W)), mx1=Math.min(W,Math.ceil(b[3]/1000*W));
+    var my0=Math.max(0,Math.floor(b[0]/1000*H)), my1=Math.min(H,Math.ceil(b[2]/1000*H));
+    var mw=mx1-mx0, mh=my1-my0;
+    if(mw<4||mh<4) return;
 
+    /* 모델 칸 위아래로 넉넉히 뜬 창에서 원본 글자의 진짜 범위를 잰다 */
+    var padX=Math.max(2,Math.round(mw*0.10)), padY=Math.max(4,Math.round(mh*0.85));
+    var x0=Math.max(0,mx0-padX), x1=Math.min(W,mx1+padX);
+    var y0=Math.max(0,my0-padY), y1=Math.min(H,my1+padY);
+    var w=x1-x0, h=y1-y0;
     var img=ctx.getImageData(x0,y0,w,h), a=img.data, n=w*h, i, x, y;
-    var bg=hex2rgb(L.bg_color)||ringMedian(a,w,h);
+
+    /* 바탕색은 모델 칸의 테두리에서 잰다 */
+    var mi=ctx.getImageData(mx0,my0,mw,mh), meas=ringMedian(mi.data,mw,mh), mbg=hex2rgb(L.bg_color);
+    var bg=meas;
+    if(mbg && dist(mbg,meas)>70) bg=mbg;
     var fg=hex2rgb(L.text_color)||detectInk(a,w,h,bg);
     if(dist(fg,bg)<45){ fg=detectInk(a,w,h,bg); }
     if(dist(fg,bg)<45){ return; }
 
-    /* 잉크(글자) 픽셀 표시 */
+    /* 잉크(글자) 픽셀 */
     var ink=new Uint8Array(n);
     for(i=0;i<n;i++){
       var p=[a[i*4],a[i*4+1],a[i*4+2]];
-      if(dist(p,bg)>40 && dist(p,fg)<dist(p,bg)) ink[i]=1;
+      if(dist(p,bg)>30 && dist(p,fg)<dist(p,bg)) ink[i]=1;
     }
-    /* 표·선 보호: 가로/세로로 꽉 찬 줄 */
+    /* 표·선 보호: 창 안에서 가로/세로로 꽉 찬 줄 */
     var rowC=new Int32Array(h), colC=new Int32Array(w);
     for(y=0;y<h;y++){ for(x=0;x<w;x++){ if(ink[y*w+x]){ rowC[y]++; colC[x]++; } } }
     var pr=new Uint8Array(h), pc=new Uint8Array(w);
-    for(y=0;y<h;y++){ if(rowC[y]>=w*0.72){ pr[Math.max(0,y-1)]=1; pr[y]=1; pr[Math.min(h-1,y+1)]=1; } }
-    for(x=0;x<w;x++){ if(colC[x]>=h*0.72){ pc[Math.max(0,x-1)]=1; pc[x]=1; pc[Math.min(w-1,x+1)]=1; } }
-
-    /* 글자 자리만 바탕색으로 덮기 (표선·도장·사진 색은 보존) */
     for(y=0;y<h;y++){
+      if(rowC[y] < w*0.35) continue;
+      var run=0, best=0;
+      for(x=0;x<w;x++){ if(ink[y*w+x]){ run++; if(run>best) best=run; } else run=0; }
+      if(best>=w*0.80){ pr[Math.max(0,y-1)]=1; pr[y]=1; pr[Math.min(h-1,y+1)]=1; }   /* 표의 가로선만 */
+    }
+    for(x=0;x<w;x++){
+      if(colC[x] < h*0.35) continue;
+      var run2=0, best2=0;
+      for(y=0;y<h;y++){ if(ink[y*w+x]){ run2++; if(run2>best2) best2=run2; } else run2=0; }
+      if(best2>=h*0.80){ pc[Math.max(0,x-1)]=1; pc[x]=1; pc[Math.min(w-1,x+1)]=1; }   /* 표의 세로선만 */
+    }
+
+    /* 모델 칸의 세로 가운데에서 시작해, 빈 줄 두 개를 만날 때까지 그 글자 줄만 따라간다 */
+    var cy=Math.min(h-1,Math.max(0,Math.round((my0+my1)/2)-y0));
+    var inkRow=function(yy){ return (yy>=0&&yy<h&&!pr[yy])?rowC[yy]:0; };
+    var top=cy, bot=cy, guard=0;
+    while(top>0 && guard++<h){ if(inkRow(top)||inkRow(top-1)){ top--; } else if(inkRow(top-2)){ top-=2; } else break; }
+    guard=0;
+    while(bot<h-1 && guard++<h){ if(inkRow(bot)||inkRow(bot+1)){ bot++; } else if(inkRow(bot+2)){ bot+=2; } else break; }
+
+    /* 그 줄 안에서 좌우 잉크 범위 */
+    var tx0=w, tx1=-1, ty0=bot, ty1=top;
+    for(y=top;y<=bot;y++){
+      if(pr[y]) continue;
       for(x=0;x<w;x++){
+        if(pc[x]) continue;
+        if(ink[y*w+x]){ if(x<tx0)tx0=x; if(x>tx1)tx1=x; if(y<ty0)ty0=y; if(y>ty1)ty1=y; }
+      }
+    }
+    if(tx1<0 || ty1<ty0){ tx0=0; tx1=w-1; ty0=top; ty1=bot; }
+    /* 모델 칸 밖으로 너무 번지면 모델 칸 쪽으로 되돌린다 */
+    var gx=Math.round(w*0.22), gy=Math.round(h*0.34);
+    tx0=Math.max(tx0,Math.min(tx0,w-1)); tx1=Math.min(tx1,w-1);
+    if(tx1-tx0 > mw*1.6){ tx0=Math.max(0,(mx0-x0)-padX); tx1=Math.min(w-1,(mx1-x0)+padX); }
+
+    /* 이 줄의 사각형만 바탕색으로 덮는다 (표선·도장·사진 색은 보존) */
+    var ex0=Math.max(0,tx0-2), ex1=Math.min(w-1,tx1+2), ey0=Math.max(0,ty0-2), ey1=Math.min(h-1,ty1+2);
+    for(y=ey0;y<=ey1;y++){
+      if(pr[y]) continue;
+      for(x=ex0;x<=ex1;x++){
+        if(pc[x]) continue;
         i=y*w+x;
-        if(pr[y]||pc[x]) continue;
         var q=[a[i*4],a[i*4+1],a[i*4+2]];
         var sat=Math.max(q[0],q[1],q[2])-Math.min(q[0],q[1],q[2]);
         if(sat>70 && dist(q,fg)>70) continue;      /* 도장·로고·사진 색 */
-        if(dist(q,bg)>26 || (dist(q,fg)<dist(q,bg))){ a[i*4]=bg[0]; a[i*4+1]=bg[1]; a[i*4+2]=bg[2]; }
+        a[i*4]=bg[0]; a[i*4+1]=bg[1]; a[i*4+2]=bg[2];
       }
     }
     ctx.putImageData(img,x0,y0);
 
-    drawTextLine(ctx, L.text, x0, y0, w, h, fg, L.font_weight, L.align);
-
-    if(typeof L.conf==='number' && L.conf<0.6){
-      low.push([x0,y0,x1,y1]);
-    }
+    var bx=x0+tx0, by=y0+ty0, bw=(tx1-tx0)+1, bh=(ty1-ty0)+1;
+    if(typeof L.conf==='number' && L.conf<0.6){ low.push([bx,by,bx+bw,by+bh]); }
+    return {L:L,bx:bx,by:by,bw:bw,bh:bh,fg:fg};
   }
 
   function markLow(ctx, boxes){
@@ -509,9 +565,19 @@
       if(!lines.length) throw {code:'no_lines'};
       progress(0.72,'글자 '+lines.length+'줄을 찾았습니다 — 원본 배경 위에 다시 쓰는 중…');
       return ensureFont(lines).then(function(){
-        var low=[];
+        var low=[], seen=[], jobs=[];
         var ctx=work.getContext('2d',{willReadFrequently:true});
-        lines.forEach(function(L){ try{ restoreBox(ctx,L,work.width,work.height,low); }catch(e){} });
+        lines.forEach(function(L){
+          /* 같은 글자가 두 번 잡히면 한 번만 그린다 */
+          for(var si=0;si<seen.length;si++){
+            var S=seen[si];
+            if(S.t===L.text && Math.abs(S.x-L.box_2d[1])<80 && Math.abs(S.y-L.box_2d[0])<40) return;
+          }
+          seen.push({t:L.text,x:L.box_2d[1],y:L.box_2d[0]});
+          try{ var jb=restoreBox(ctx,L,work.width,work.height,low); if(jb) jobs.push(jb); }catch(e){}
+        });
+        /* 지우기를 모두 끝낸 뒤 글자를 그린다 — 뒤 칸의 지우기가 앞 글자를 덮지 않게 */
+        jobs.forEach(function(jb){ drawTextLine(ctx, jb.L.text, jb.bx, jb.by, jb.bw, jb.bh, jb.fg, jb.L.font_weight, jb.L.align); });
         if(low.length) markLow(ctx, low);
         var c=addDisclaimer(work);
         showResult(c); progressDone();

@@ -111,7 +111,7 @@ export async function onRequestOptions() {
 
 export async function onRequestPost(context) {
   const { request, env } = context;
-  const key = env.GEMINI_API_KEY;
+  const key = env.GEMINI_API_KEY || env.GEMINI_KEY || env.GOOGLE_API_KEY || env.GOOGLE_GENAI_API_KEY;
   if (!key) {
     return json(
       {
