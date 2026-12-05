@@ -390,11 +390,15 @@
     ctx.font=fw+' 100px '+FONT;
     var m=ctx.measureText(text);
     var ink=(m.actualBoundingBoxAscent||72)+(m.actualBoundingBoxDescent||18);
-    var size=100*bh/Math.max(1,ink);
+    if(!(ink>18)) ink=90;
+    var size=100*bh/ink;
+    var cap=Math.max(12,bh*1.6);
+    if(!isFinite(size)||size>cap) size=cap;
     if(size<5) size=5;
     ctx.font=fw+' '+size.toFixed(1)+'px '+FONT;
     m=ctx.measureText(text);
     if(bw>0 && m.width>bw*1.15){ size=size*bw*1.15/m.width; }
+    if(!isFinite(size)||size>cap) size=cap;
     if(size<5) size=5;
     return size;
   }
