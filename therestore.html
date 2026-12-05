@@ -458,30 +458,43 @@
       }
     }
 
-    /* 4) 남은 글자 티끌(작고 어두운 덩어리)만 지운다 — 표 긴 선·도장·사진은 건드리지 않는다 */
+    /* 4) 남은 글자 티끌(작고 어두운 덩어리)만 지운다 — 글자 상자 주변만 본다 */
     var maxArea=Math.round(90*bhmed), maxWp=Math.round(6*bhmed), maxHp=Math.round(3.5*bhmed);
-    var area=(ux1-ux0+1)*(uy1-uy0+1);
-    var mask=new Uint8Array(W*H), seen=new Uint8Array(W*H), seeds=[];
-    for(y=uy0;y<uy1;y++){
-      for(x=ux0;x<ux1;x++){
-        p=(y*W+x)*4;
-        r=d[p]; g=d[p+1]; b=d[p+2];
-        mx=r>g?(r>b?r:b):(g>b?g:b); mn=r<g?(r<b?r:b):(g<b?g:b);
-        if(r*0.299+g*0.587+b*0.114<205 && (mx-mn)<70){ var idx=y*W+x; mask[idx]=1; seeds.push(idx); }
+    var allow=new Uint8Array(W*H);
+    for(i=0;i<items.length;i++){
+      it=items[i];
+      var ax=Math.round(bhmed*2.2), ay=Math.round(bhmed*1.3);
+      var ra=Math.max(ux0,Math.min(it.x0, Math.round((it.x0+it.x1)/2 - (it.x1-it.x0)/2 - ax)));
+      var rb=Math.min(ux1,Math.max(it.x1, Math.round((it.x0+it.x1)/2 + (it.x1-it.x0)/2 + ax)));
+      var rc=Math.max(uy0,it.y0-ay), rd=Math.min(uy1,it.y1+ay);
+      for(y=rc;y<rd;y++){
+        var rowOff=y*W;
+        for(x=ra;x<rb;x++) allow[rowOff+x]=1;
       }
     }
-    var stack=new Int32Array(Math.max(1024,maxArea*4));
-    for(var si=0;si<seeds.length;si++){
+    var mask=new Uint8Array(W*H), seen=new Uint8Array(W*H), seeds=[];
+    for(y=uy0;y<uy1;y++){
+      var off=y*W;
+      for(x=ux0;x<ux1;x++){
+        if(!allow[off+x]) continue;
+        p=(off+x)*4;
+        r=d[p]; g=d[p+1]; b=d[p+2];
+        mx=r>g?(r>b?r:b):(g>b?g:b); mn=r<g?(r<b?r:b):(g<b?g:b);
+        if(r*0.299+g*0.587+b*0.114<205 && (mx-mn)<70){ mask[off+x]=1; seeds.push(off+x); }
+      }
+    }
+    var stack=new Int32Array(Math.max(4096,maxArea*4+16));
+    for(var si=0;si<seeds.length && si<400000;si++){
       var s0=seeds[si];
       if(seen[s0]) continue;
-      var sp=0, comp=[], minx=W, maxx=0, miny=H, maxy=0;
+      var sp=0, comp=[], minx=W, maxx=0, miny=H, maxy=0, overflow=false;
       stack[sp++]=s0; seen[s0]=1;
       while(sp>0){
         var cur=stack[--sp]; comp.push(cur);
         var cy0=(cur/W)|0, cx0=cur-cy0*W;
         if(cx0<minx)minx=cx0; if(cx0>maxx)maxx=cx0;
         if(cy0<miny)miny=cy0; if(cy0>maxy)maxy=cy0;
-        if(comp.length>maxArea+40) break;
+        if(comp.length>maxArea+40){ overflow=true; break; }
         var nb=[cur-1,cur+1,cur-W,cur+W];
         for(var k2=0;k2<4;k2++){
           var nx=nb[k2];
@@ -492,7 +505,7 @@
           if(sp<stack.length) stack[sp++]=nx;
         }
       }
-      if(comp.length<=maxArea && (maxx-minx+1)<=maxWp && (maxy-miny+1)<=maxHp){
+      if(!overflow && comp.length<=maxArea && (maxx-minx+1)<=maxWp && (maxy-miny+1)<=maxHp){
         var ring=[];
         for(var ci=0;ci<comp.length;ci++){
           var q=comp[ci], qy=(q/W)|0, qx=q-qy*W;
@@ -504,10 +517,10 @@
             ring.push([d[pp],d[pp+1],d[pp+2]]);
           }
         }
-        var rc=ring.length?medianColor(ring):[255,255,255];
+        var rc2=ring.length?medianColor(ring):[255,255,255];
         for(var cj=0;cj<comp.length;cj++){
           var qq=comp[cj]*4;
-          d[qq]=rc[0]; d[qq+1]=rc[1]; d[qq+2]=rc[2]; d[qq+3]=255;
+          d[qq]=rc2[0]; d[qq+1]=rc2[1]; d[qq+2]=rc2[2]; d[qq+3]=255;
         }
       }
     }
