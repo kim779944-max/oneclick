@@ -299,7 +299,7 @@
         blocks.push({
           html: '<div class="st-reason">'
             + '<b class="st-rt"><span>' + (i + 1) + ')</span> <span contenteditable="true" data-st="reason:' + i + ':title">' + esc(r.title || '') + '</span></b>'
-            + '<span class="st-rb" contenteditable="true" data-st="reason:' + i + ':body">' + (r.body ? nl2br(r.body) : '<i class="st-blank">[ 내용 ]</i>') + '</span>'
+            + ' <span class="st-rb" contenteditable="true" data-st="reason:' + i + ':body">' + (r.body ? nl2br(r.body) : '<i class="st-blank">[ 내용 ]</i>') + '</span>'
             + '</div>'
         });
       });
