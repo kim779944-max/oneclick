@@ -93,6 +93,8 @@ curl -s -X POST https://autooneclick.com/api/vision-qa   -H 'Content-Type: appli
   ```
 - 판정 기준: ① 글자·표 겹침/잘림 ② 표 괘선·머리글 바탕 지워짐 ③ 빈 칸에 자리표시자 없음 ④ 버튼 겹침·잘림 ⑤ 사진 늘어남/찌그러짐 ⑥ 한글 깨짐(□, ㅁㄴㅇ)
 - `불합격`이면 defects 를 **고치지 말고 그대로** builder 에게 넘긴다.
+- **스크린샷은 화면 전체(full page)로 찍는다.** 화면에 보이는 부분만 찍으면 "아래가 잘렸다"는 잘못된 판정이 나온다(2026-12-06 실측).
+- 주소는 `oneclick-4ex.pages.dev`(autooneclick.com 의 `/api/*` 는 405) + 브라우저 `User-Agent` 필수(없으면 403).
 
 ### 기록
 `.claude/last-verify.json` 에 두 단계를 모두 남긴다.

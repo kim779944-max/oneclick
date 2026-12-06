@@ -90,10 +90,13 @@
 | 2차 | 제미나이 비전 (`POST /api/vision-qa`) | 1차 스크린샷의 겹침·잘림·표 괘선 소실·사진 왜곡·한글 깨짐 | `verdict: "합격"` |
 
 ```bash
-curl -s -X POST https://autooneclick.com/api/vision-qa -H 'Content-Type: application/json' \
+curl -s -X POST https://oneclick-4ex.pages.dev/api/vision-qa \
+  -H 'Content-Type: application/json' -H 'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0' \
   -d "{\"image\":\"$(base64 -w0 output/verify_20261206/1st_물건표.png)\",\"mimeType\":\"image/png\",\"goal\":\"물건표 7칸\"}"
 ```
 - 비전 열쇠는 서버(`GEMINI_API_KEY`)에만. 클라이언트·저장소에 쓰지 않는다.
+- **주소는 `oneclick-4ex.pages.dev`**: `autooneclick.com/api/*` 는 GitHub Pages 라 405가 난다(정적 사이트). 브라우저 안에서는 상대경로 `/api/...` 가 동작한다.
+- PC 스크립트로 부를 때는 브라우저와 같은 `User-Agent` 를 넣는다(없으면 Cloudflare가 403).
 - `불합격` 이면 `defects` 를 그대로 builder 에게 넘긴다(검수자는 고치지 않는다).
 - 2차를 못 돌렸으면(키 미등록 등) `state: "검수 대기"` + 사유 한 줄. **1차 통과만으로 완료 처리 금지.**
 - 기록: `.claude/last-verify.json` 에 `first`·`second` 둘 다 남긴다.
