@@ -340,30 +340,53 @@
     return h;
   }
 
+  function heightOf(items, host) {
+    var wrap = document.createElement('div');
+    wrap.innerHTML = '<div class="st-body"></div>';
+    host.appendChild(wrap);
+    var el = wrap.firstChild;
+    el.innerHTML = items.map(function (b) { return b.html; }).join('');
+    var h = el.scrollHeight;
+    host.removeChild(wrap);
+    return h;
+  }
+
   function paginate(blocks) {
     var host = measureHost();
     var pages = [], cur = null, curEl = null;
+    function newPage() {
+      cur = { items: [] };
+      pages.push(cur);
+      var wrap = document.createElement('div');
+      wrap.innerHTML = '<div class="st-body"></div>';
+      host.appendChild(wrap);
+      curEl = wrap.firstChild;
+    }
     blocks.forEach(function (b) {
-      if (!cur) {
-        cur = { html: '' };
-        pages.push(cur);
-        var wrap = document.createElement('div');
-        wrap.innerHTML = '<div class="st-body"></div>';
-        host.appendChild(wrap);
-        curEl = wrap.firstChild;
-      }
+      if (!cur) newPage();
       var prev = curEl.innerHTML;
       curEl.innerHTML = prev + b.html;
-      if (curEl.scrollHeight > MAXH && prev) {
-        cur.html = prev;
-        cur = { html: b.html };
-        pages.push(cur);
+      if (curEl.scrollHeight > MAXH && cur.items.length) {
+        curEl.innerHTML = prev;
+        newPage();
         curEl.innerHTML = b.html;
+        cur.items.push(b);
+      } else {
+        cur.items.push(b);
       }
     });
-    if (pages.length && !pages[pages.length - 1].html && pages.length > 1) pages.pop();
+    /* 마지막 쪽이 거의 비면(서명만 남는 경우) 앞 쪽 블록을 끌어내려 함께 둔다 */
+    while (pages.length > 1) {
+      var last = pages[pages.length - 1], prevP = pages[pages.length - 2];
+      if (!last.items.length) { pages.pop(); continue; }
+      if (prevP.items.length < 2) break;
+      if (heightOf(last.items, host) > MAXH * 0.38) break;
+      last.items.unshift(prevP.items.pop());
+    }
     host.innerHTML = '';
-    return pages;
+    return pages.map(function (p) {
+      return { html: p.items.map(function (b) { return b.html; }).join('') };
+    });
   }
 
   function renderStructured() {
@@ -536,7 +559,6 @@
   function applyAiDoc(j) {
     var s = ensure(), d = doc();
     if (!j) return;
-    if (j.title) s.title = j.title;
     if (j.charge) s.charge = j.charge;
     if (j.recipient) s.recipient = j.recipient;
     if (j.purpose) s.purpose = j.purpose;
@@ -555,6 +577,7 @@
         }
       });
     }
+    d.docDate = today();
     s.on = true;
     saveState();
     renderEditor();
@@ -902,6 +925,29 @@
   };
 
   /* ---------- 시작 ---------- */
+  /* 업로드 사진을 1600px·JPEG 로 줄여 저장 용량과 전송량을 줄인다 */
+  function compressEvidence() {
+    var d = doc(), jobs = [];
+    d.evidences.forEach(function (ev) {
+      if (ev.imageDataUrl && ev.imageDataUrl.length > 450000) {
+        jobs.push(resizeDataUrl(ev.imageDataUrl, 1600).then(function (r) {
+          ev.imageDataUrl = 'data:' + r.mimeType + ';base64,' + r.data;
+        }));
+      }
+    });
+    if (!jobs.length) return Promise.resolve();
+    return Promise.all(jobs).then(function () {
+      saveState(); renderEditor(); window.renderPreviewPages();
+    });
+  }
+  var _hf = window.handleFiles;
+  if (typeof _hf === 'function') {
+    window.handleFiles = function (list) {
+      return Promise.resolve(_hf(list)).then(function () { return compressEvidence(); });
+    };
+    try { handleFiles = window.handleFiles; } catch (e) {}
+  }
+
   function boot() {
     var pane = $('#editorPane');
     if (pane && !$('#structCard')) {
