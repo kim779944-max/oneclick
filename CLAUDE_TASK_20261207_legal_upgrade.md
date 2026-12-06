@@ -86,7 +86,7 @@ claude -p "/goal 더양식 문서자동작성기 — 고소장·내용증명 6�
   {no:'08', cat:'docauto', t:'문서자동작성기', s:'고소장 · 내용증명 · 소장 6종', ks:['legal','complaint','demand']}
   ```
 - `CHIPS` 에 `{c:'docauto', t:'문서자동작성기'}` 추가, `HOME_SETS`/`TILE_CAT`/`TILE_NM` 에 `docauto` 반영(타일로 보일지 행으로 보일지는 기존 set2와 같은 방식으로).
-- `CAT_ALIAS`: `doc` 은 이미 `set2` 로 가 있습니다. **옛 주소 호환이 우선**이므로 `doc:'docauto'` 로 바꾸지 말고, `docauto` 를 새로 넣되 `?g=doc`·`#cat-doc`·`#cat-realty` 같은 옛 진입은 404 없이 **문서자동작성기 구역으로** 가게 합니다(둘 중 하나만: `CAT_ALIAS.doc='docauto'` 로 바꾸고 set2 는 `contract`·`theform`·`sign`·`viewer` 만 남김 — 이쪽 권장).
+- `CAT_ALIAS`: `doc:'set2'` → **`doc:'docauto'`** 로 한 줄만 바꿉니다. 그러면 옛 주소(`?g=doc`, `#cat-doc`)가 404 없이 문서자동작성기 구역으로 갑니다. `realty`·`realty2` 는 그대로 두고, `set2` 의 `ks`(`contract`·`theform`·`sign`·`viewer`)도 그대로 둡니다(`legal` 은 원래 없었으므로 손댈 것이 없음).
 - 쇼룸 상세(`detail.html?k=complaint`)가 빈 화면이 되지 않도록 `catalog.json` 필드를 빠짐없이 채웁니다.
 
 ### A-3. `/theform/` 입구
