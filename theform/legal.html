@@ -9,6 +9,7 @@
   <meta name="robots" content="noindex">
   <link rel="icon" href="../icon.png">
   <link rel="canonical" href="https://autooneclick.com/theform/legal.html">
+  <link rel="stylesheet" href="css/legal-struct.css?v=20261206a">
   <!-- PDF.js (PDF 페이지를 이미지로 변환해 증빙으로 붙일 때 사용) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
@@ -522,7 +523,7 @@
         <div class="hint">① 상황 설명을 적고 ② 증빙 사진·PDF를 넣고 ③ [한 방에 만들기]를 누르면 메타·본문·증빙 명칭·입증 취지를 한 번에 채웁니다. 증빙은 본문 뒤에 <b>빠짐없이 전부</b> A4로 이어 붙습니다. AI 열쇠가 없어도 <b>적힌 내용 그대로 정리하는 기본 모드</b>로 먼저 서고, 나중에 글자만 고치면 됩니다.</div>
       </div>
 
-      <div class="card">
+      <div class="card" id="cardMeta">
         <div class="card-title">1. 당사자 및 사건 기본 정보</div>
         <div id="metaFieldsContainer"></div>
         <div class="field-row">
@@ -535,7 +536,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="cardSec">
         <div class="card-title">2. 본문 섹션 내용</div>
         <div id="sectionsContainer"></div>
       </div>
@@ -1637,6 +1638,8 @@
     out += hwPara(doc.recipient||'', 2, 2);
     return out + '</hs:sec>';
   }
+  /* 421 — 정밀 본문(hwpx)을 만들 수 있게 문단 도구를 열어 둔다 */
+  window.__ktsHw = { para: hwPara };
   $('#ktsHwp').addEventListener('click', function(){
     var need=['version.xml','settings.xml','META-INF__manifest.xml','META-INF__container.xml','META-INF__container.rdf','Contents__content.hpf','Contents__header.xml','sec_prefix.xml'];
     toast('한글 파일을 만드는 중…');
@@ -1644,6 +1647,7 @@
       .then(function(txt){
         var map={}; need.forEach(function(n,i){ map[n]=txt[i]; });
         var doc=getCurrentDoc();
+        var sec = (window.__ktsStructSection && window.__ktsStructSection(map['sec_prefix.xml'], doc)) || buildHwpxSection(map['sec_prefix.xml'], doc);
         var files=[
           {name:'mimetype', data:'application/hwp+zip'},
           {name:'version.xml', data:map['version.xml']},
@@ -1653,7 +1657,7 @@
           {name:'META-INF/container.rdf', data:map['META-INF__container.rdf']},
           {name:'Contents/content.hpf', data:map['Contents__content.hpf']},
           {name:'Contents/header.xml', data:map['Contents__header.xml']},
-          {name:'Contents/section0.xml', data:buildHwpxSection(map['sec_prefix.xml'], doc)}
+          {name:'Contents/section0.xml', data:sec}
         ];
         var blob=zipStore(files);
         var a=document.createElement('a');
@@ -1679,6 +1683,7 @@
   console.log('[KTS] 더양식 법률서류 (412) 준비됨');
 })();
 </script>
+<script src="js/legal-struct.js?v=20261206a"></script>
 
 </body>
 </html>
