@@ -425,37 +425,11 @@
     return size;
   }
 
-  /* 표 괘선(긴 수평·수직선)을 찾아 보호한다 — 글자를 지울 때 표 테두리가 사라지지 않게 */
-  function buildLineMask(d,W,H){
-    var mask=new Uint8Array(W*H), x, y, run, k;
-    function dark(i){ return (d[i]*0.299+d[i+1]*0.587+d[i+2]*0.114)<150; }
-    var minH=Math.max(24, Math.round(W*0.20)), minV=Math.max(16, Math.round(H*0.06));
-    for(y=0;y<H;y++){
-      run=0;
-      for(x=0;x<W;x++){
-        if(dark((y*W+x)*4)) run++;
-        else { if(run>minH){ for(k=x-run;k<x;k++) mask[y*W+k]=1; } run=0; }
-      }
-      if(run>minH){ for(k=W-run;k<W;k++) mask[y*W+k]=1; }
-    }
-    for(x=0;x<W;x++){
-      run=0;
-      for(y=0;y<H;y++){
-        if(dark((y*W+x)*4)) run++;
-        else { if(run>minV){ for(k=y-run;k<y;k++) mask[k*W+x]=1; } run=0; }
-      }
-      if(run>minV){ for(k=H-run;k<H;k++) mask[k*W+x]=1; }
-    }
-    return mask;
-  }
-
   /* 원본을 지우고 같은 자리·같은 크기·굵기로 정자를 다시 쓴다 */
   function polishCanvas(canvas, lines){
     var ctx=canvas.getContext('2d',{willReadFrequently:true});
     var W=canvas.width, H=canvas.height;
     var img=ctx.getImageData(0,0,W,H), d=img.data, i, x, y, c, p, r, g, b, mx, mn;
-    var orig=new Uint8Array(d);                 /* 표 괘선 복원용 원본 */
-    var mask=buildLineMask(d,W,H);              /* 긴 수평·수직선은 지우지 않는다 */
     /* 1) 종이를 하얗게 (표선·도장·사진은 어둡거나 색이 있어 남는다) */
     for(i=0;i<d.length;i+=4){
       r=d[i]; g=d[i+1]; b=d[i+2];
@@ -518,9 +492,9 @@
       it=items[i];
       var bw=it.x1-it.x0, bh=it.y1-it.y0;
       var ext=inkExtent(d,W,H,it);
-      var pad=Math.max(3,Math.round(bh*0.32));
+      var pad=Math.max(3,Math.round(bh*0.35));
       var A=Math.max(ux0,ext[0]-pad), B=Math.min(ux1,ext[1]+pad);
-      var dy=Math.round(Math.max(3,Math.min(bh*1.15,bhmed*3.2)));
+      var dy=Math.round(Math.max(3,Math.min(bh*1.2,bhmed*4)));
       var C=Math.max(uy0,it.y0-dy), E=Math.min(uy1,it.y1+dy);
       (function(){
         function rowInk(yy){
@@ -531,25 +505,21 @@
           return false;
         }
         var up=0,dn=0;
-        while(C>uy0 && up<Math.round(bh*1.6) && rowInk(C-1)){ C--; up++; }
-        while(E<uy1 && dn<Math.round(bh*1.6) && rowInk(E)){ E++; dn++; }
+        while(C>uy0 && up<Math.round(bh*2.2) && rowInk(C-1)){ C--; up++; }
+        while(E<uy1 && dn<Math.round(bh*2.2) && rowInk(E)){ E++; dn++; }
       })();
       if(window.__dbg) $('#note').textContent='③ 지우기 '+(i+1)+'/'+items.length;
       for(y=C;y<E;y++){
         var R=[],G=[],B2=[], cc;
         for(x=Math.max(0,A-18);x<Math.max(0,A-1);x++){ cc=pxAt(d,W,x,y); if(cdist(cc,it.bg)<55){R.push(cc[0]);G.push(cc[1]);B2.push(cc[2]);} }
         for(x=Math.min(W-1,B+1);x<Math.min(W,B+18);x++){ cc=pxAt(d,W,x,y); if(cdist(cc,it.bg)<55){R.push(cc[0]);G.push(cc[1]);B2.push(cc[2]);} }
-        var col=it.bg;
-        if(R.length>=3){
-          var sb=[medNum(R),medNum(G),medNum(B2)];
-          /* 옆에서 잰 색이 이 줄의 바탕색과 맞을 때만 쓴다(파란 머리글·표 밖 흰 여백에 휘둘리지 않게) */
-          if(cdist(sb,it.bg)<48) col=sb;
+        var col;
+        if(R.length<3){ col=(lumOf(it.bg)>195&&satOf(it.bg)<45)?[255,255,255]:it.bg; }
+        else{
+          col=[medNum(R),medNum(G),medNum(B2)];
+          if(lumOf(col)>195 && satOf(col)<45) col=[255,255,255];
         }
-        if(lumOf(col)>195 && satOf(col)<16) col=[255,255,255];
-        for(x=A;x<B;x++){
-          if(mask[y*W+x]) continue;                 /* 표 괘선은 남긴다 */
-          p=(y*W+x)*4; d[p]=col[0]; d[p+1]=col[1]; d[p+2]=col[2]; d[p+3]=255;
-        }
+        for(x=A;x<B;x++){ p=(y*W+x)*4; d[p]=col[0]; d[p+1]=col[1]; d[p+2]=col[2]; d[p+3]=255; }
       }
     }
 
@@ -573,7 +543,6 @@
         for(x=qa;x<qb;x++){
           p=(y*W+x)*4; r=d[p]; g=d[p+1]; b=d[p+2];
           mx=r>g?(r>b?r:b):(g>b?g:b); mn=r<g?(r<b?r:b):(g<b?g:b);
-          if(mask[y*W+x]) continue;
           if((r*0.299+g*0.587+b*0.114)<205 && (mx-mn)<70){ d[p]=lr; d[p+1]=lg; d[p+2]=lb; d[p+3]=255; }
         }
       }
@@ -637,16 +606,6 @@
       ctx.restore();
       if(typeof it.L.conf==='number' && it.L.conf<0.55) low.push([it.x0,it.y0,it.x1,it.y1]);
     }
-    /* 6) 괘선 복원 — 새 글자를 쓴 뒤 원본 표 테두리를 되살린다 */
-    var out=ctx.getImageData(0,0,W,H), od=out.data;
-    for(y=0;y<H;y++){
-      for(x=0;x<W;x++){
-        if(!mask[y*W+x]) continue;
-        p=(y*W+x)*4;
-        od[p]=orig[p]; od[p+1]=orig[p+1]; od[p+2]=orig[p+2]; od[p+3]=255;
-      }
-    }
-    ctx.putImageData(out,0,0);
     return {count:items.length, low:low};
   }
 
