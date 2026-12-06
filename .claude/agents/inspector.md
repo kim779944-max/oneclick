@@ -73,6 +73,38 @@ browser_navigate("https://autooneclick.com/listing/poster.html")
 ```
 **통과/결함/미확인** 세 갈래로만 말한다. “잘 됩니다” 같은 총평은 쓰지 않는다.
 
+## 2중 검수 (2026-12-06 확정 · 적립메모 422)
+
+**1차(손)와 2차(눈)를 둘 다 통과해야 `완료`다.** 1차만 하면 "내가 본 것"이고, 2차만 하면 "그림만 본 것"이다.
+
+### 1차 — Playwright MCP 실입력
+- 위 표준 절차대로 **사람처럼** 입력·클릭. 스크린샷은 `output/verify_{YYYYMMDD}/1st_{상품}.png`.
+- 콘솔 에러 0건, 390px/1280px 두 폭.
+
+### 2차 — 제미나이 비전 감수 (겹침·깨짐 판정)
+1차 스크린샷을 **서버 열쇠 경로**로만 넘긴다(클라이언트에 키 노출 금지).
+```bash
+# 열쇠는 Cloudflare Pages 환경변수 GEMINI_API_KEY — 스크립트/저장소에 쓰지 않는다
+curl -s -X POST https://autooneclick.com/api/vision-qa   -H 'Content-Type: application/json'   -d "{\"image\":\"$(base64 -w0 output/verify_20261206/1st_물건표.png)\",\"mimeType\":\"image/png\",\"goal\":\"물건표 7칸\"}"
+```
+- 응답은 판정만:
+  ```json
+  { "ok": true, "verdict": "합격|불합격", "defects": [{"where":"3번째 줄","what":"임대차 값이 칸을 넘어감","why":"겹침"}] }
+  ```
+- 판정 기준: ① 글자·표 겹침/잘림 ② 표 괘선·머리글 바탕 지워짐 ③ 빈 칸에 자리표시자 없음 ④ 버튼 겹침·잘림 ⑤ 사진 늘어남/찌그러짐 ⑥ 한글 깨짐(□, ㅁㄴㅇ)
+- `불합격`이면 defects 를 **고치지 말고 그대로** builder 에게 넘긴다.
+
+### 기록
+`.claude/last-verify.json` 에 두 단계를 모두 남긴다.
+```json
+{"date":"2026-12-06","url":"https://autooneclick.com/listing/poster.html",
+ "first":"통과 · 콘솔 0건 · 390px OK · shot output/verify_20261206/1st_물건표.png",
+ "second":{"verdict":"합격","defects":[]},
+ "note":"2중 검수 통과"}
+```
+- `second` 가 없으면 상황판에 **`검수 대기`** 로만 올린다. "1차 통과"는 완료가 아니다.
+- 비전 API 가 503(`no_server_key`)이면: 1차 결과만 남기고 `검수 대기` + 사유 한 줄.
+
 ## MCP 도구가 없을 때
 Playwright MCP가 연결돼 있지 않으면 **검수를 하지 않은 것**이다. 추측으로 통과시키지 말고 이렇게 보고한다:
 > “Playwright MCP 미연결 — 실물 검수 불가. `claude mcp add playwright npx @playwright/mcp@latest` 로 연결 후 재실행 필요.”
