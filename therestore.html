@@ -487,13 +487,7 @@
     var orig=new Uint8Array(d);                     /* 괘선 복원용 원본 */
     var mask=buildLineMask(d,W,H);
 
-    /* 1) 종이만 하얗게 (아주 밝은 무채색만) */
-    for(i=0;i<d.length;i+=4){
-      r=d[i]; g=d[i+1]; b=d[i+2];
-      mx=r>g?(r>b?r:b):(g>b?g:b);
-      mn=r<g?(r<b?r:b):(g<b?g:b);
-      if(mn>226 && mx-mn<14){ d[i]=255; d[i+1]=255; d[i+2]=255; }
-    }
+    /* 종이 하얗게는 글자 상자가 있는 범위 안에서만 한다(사진 밝은 부분 보호) */
 
     /* 2) 줄 상자 → 픽셀 (같은 줄이 두 번 잡히면 한 번만) */
     var items=[], hs=[];
@@ -523,9 +517,21 @@
     if(!items.length) return {count:0, low:[]};
     if(window.__dbg) $('#note').textContent='② 상자 '+items.length+'개 · 바탕색 재는 중';
     var bhmed=medNum(hs.slice());
+    var ux0=W, uy0=H, ux1=0, uy1=0;
     for(i=0;i<items.length;i++){
       items[i].bg=cellBg(d,W,H,items[i]);
       items[i].bold=(items[i].L.font_weight==='bold');
+      ux0=Math.min(ux0,items[i].x0); uy0=Math.min(uy0,items[i].y0);
+      ux1=Math.max(ux1,items[i].x1); uy1=Math.max(uy1,items[i].y1);
+    }
+    ux0=Math.max(0,ux0-30); uy0=Math.max(0,uy0-24); ux1=Math.min(W,ux1+30); uy1=Math.min(H,uy1+24);
+    /* 글자 영역 안의 종이만 하얗게 (사진·표 색은 그대로) */
+    for(y=uy0;y<uy1;y++){
+      for(x=ux0;x<ux1;x++){
+        p=(y*W+x)*4; r=d[p]; g=d[p+1]; b=d[p+2];
+        mx=r>g?(r>b?r:b):(g>b?g:b); mn=r<g?(r<b?r:b):(g<b?g:b);
+        if(mn>232 && mx-mn<16){ d[p]=255; d[p+1]=255; d[p+2]=255; }
+      }
     }
 
     /* 3) 글자 잉크만 지운다 — 행마다 그 행의 바탕색으로, 괘선은 건너뛴다 */
@@ -539,9 +545,13 @@
       var win=Math.max(14, Math.round(bw*0.35));
       var xa=Math.max(0,A-win), xb=Math.min(W,B+win);
       var rowBgs=[];
-      var lim=Math.max(4,Math.round(bh*0.85));
+      var lim=Math.max(3,Math.round(bh*0.30));
       function rowInk(yy){
-        for(var xx=A;xx<B;xx++){ var pp=(yy*W+xx)*4; if(mask[yy*W+xx]) continue; if(cdist([d[pp],d[pp+1],d[pp+2]],it.bg)>60) return true; }
+        for(var xx=A;xx<B;xx++){
+          var pp=(yy*W+xx)*4; if(mask[yy*W+xx]) continue;
+          var q=[d[pp],d[pp+1],d[pp+2]];
+          if(satOf(q)<=34 && cdist(q,it.bg)>50) return true;
+        }
         return false;
       }
       var ya=it.y0, yb=it.y1, up=0, dn=0;
@@ -553,7 +563,9 @@
         for(x=A;x<B;x++){
           if(mask[y*W+x]) continue;
           p=(y*W+x)*4;
-          if(cdist([d[p],d[p+1],d[p+2]],rowbg)>60){ d[p]=rowbg[0]; d[p+1]=rowbg[1]; d[p+2]=rowbg[2]; d[p+3]=255; }
+          var cc=[d[p],d[p+1],d[p+2]];
+          if(satOf(cc)>34) continue;                        /* 파란 머리글 같은 색 바탕은 건드리지 않는다 */
+          if(cdist(cc,rowbg)>50){ d[p]=rowbg[0]; d[p+1]=rowbg[1]; d[p+2]=rowbg[2]; d[p+3]=255; }
         }
       }
       /* 글자색은 줄 전체 바탕색 중 하나로 고른다(파란 머리글 판정) */
