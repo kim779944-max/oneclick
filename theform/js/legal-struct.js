@@ -626,6 +626,29 @@
       });
   }
 
+  /* PDF 인쇄: 남는 종이에 어두운 바탕·안내문이 찍히지 않게 인쇄 직전에만 흰 바탕으로 */
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t || !t.closest || !t.closest('#ktsPdf')) return;
+    try {
+      document.documentElement.style.setProperty('background', '#ffffff', 'important');
+      document.body.style.setProperty('background', '#ffffff', 'important');
+      var pane = document.getElementById('previewPane');
+      if (pane) pane.style.setProperty('background', '#ffffff', 'important');
+      var ts = document.getElementById('ktsToast');
+      if (ts) ts.style.setProperty('display', 'none', 'important');
+    } catch (x) {}
+    setTimeout(function () {
+      try {
+        document.documentElement.style.removeProperty('background');
+        document.body.style.removeProperty('background');
+        var pane2 = document.getElementById('previewPane');
+        if (pane2) pane2.style.removeProperty('background');
+        var ts2 = document.getElementById('ktsToast');
+        if (ts2) ts2.style.removeProperty('display');
+      } catch (x) {}
+    }, 3500);
+  }, true);
+
   /* '한 방에 만들기'는 정밀 모드에서 증빙 판독으로 돌린다 */
   document.addEventListener('click', function (e) {
     var t = e.target; if (!t || !t.closest) return;
