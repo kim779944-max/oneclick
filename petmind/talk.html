@@ -96,7 +96,8 @@ body.pvon .toast{bottom:auto;top:64px}
 .conf em{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.7}
 .aires.low .ail b{color:var(--gold)}
 .aiadv{margin:9px 0 0;font-size:14px;line-height:1.6}
-.aireason{margin:4px 0 0;font-size:12.5px;color:var(--ink2)}
+.aireason{margin:4px 0 0;font-size:12.5px;color:var(--ink2);word-break:keep-all;overflow-wrap:anywhere}
+.aiadv{word-break:keep-all}
 .aisig{margin-top:10px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--org);background:rgba(255,107,0,.14);color:var(--org2);font-size:14px;font-weight:900}
 .aisum{font-size:13px;line-height:1.6;color:var(--ink2);margin-bottom:6px}
 .aisum b{color:var(--org2)}
@@ -148,7 +149,7 @@ body.pvon .toast{bottom:auto;top:64px}
   </section>
 
   <section class="card" id="aiCard">
-    <h2><i>AI</i>지금 상태 보기 <span style="font-weight:700;color:var(--ink2);font-size:12px">사진 1장 + 3초 소리 숫자</span></h2>
+    <h2><i>AI</i>지금 상태 보기 <span style="font-weight:700;color:var(--ink2);font-size:12px">사진 1장 + 3초 소리 크기</span></h2>
     <button type="button" class="aibtn" id="aiBtn">AI로 상태 보기 (3초)</button>
     <div class="aimsg" id="aiMsg" role="status" aria-live="polite"></div>
     <div class="aires" id="aiRes" hidden>
@@ -455,7 +456,7 @@ function aiShow(j, audioF){
   aiMsg('');
   $('aiRes').hidden = false; $('aiRes').classList.toggle('low', low);
   $('aiLabel').textContent = low ? '판단 어려움 — 다른 각도에서 다시' : j.label;
-  $('aiConfT').textContent = '신뢰도 ' + j.confidence + (low ? ' (40 미만)' : '');
+  $('aiConfT').textContent = '신뢰도 ' + j.confidence + '%' + (low ? ' (40% 미만)' : '');
   $('aiConf').style.width = j.confidence + '%';
   $('aiAdv').textContent = low ? '반려동물의 얼굴·몸 전체가 보이게, 밝은 곳에서 다시 찍어 주세요.' : j.advice;
   $('aiReason').textContent = (low && j.label !== '동물 안 보임' ? '가장 가까운 추정: ' + j.label + ' · ' : '') + (j.reason ? '근거: ' + j.reason : '');
@@ -487,7 +488,7 @@ function aiRender(){
   $('aiLogSum').textContent = ALOG.length + '건 (최근 40건 보관)';
   $('aiLogBody').innerHTML = ALOG.map(function(x){
     var rc = x.react ? (x.react.yes ? '반응 있음' : '반응 없음') + ' · 움직임 ' + (x.react.motion == null ? '-' : x.react.motion + '%') + ' · 소리 ' + (x.react.sound == null ? '-' : x.react.sound + '%') : (x.signal ? '재는 중…' : '-');
-    return '<tr><td>' + hms(x.t).slice(0, 5) + '</td><td>' + (x.pet === 'cat' ? '🐱 ' : '🐶 ') + x.label + ' (' + x.conf + ')</td><td>' + (x.signal || '-') + '</td><td>' + rc + '</td></tr>';
+    return '<tr><td>' + hms(x.t).slice(0, 5) + '</td><td>' + (x.pet === 'cat' ? '🐱 ' : '🐶 ') + x.label + ' (' + x.conf + '%)</td><td>' + (x.signal || '-') + '</td><td>' + rc + '</td></tr>';
   }).join('') || '<tr><td colspan="4">아직 기록이 없습니다.</td></tr>';
   /* 같은 상황(상태+신호) 3회 이상이면 요약 */
   var g = {};
