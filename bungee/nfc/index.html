@@ -39,7 +39,7 @@ button{font-family:inherit;cursor:pointer}
 .mi{display:flex;flex-direction:column;gap:4px;padding:9px;border-radius:12px;border:1px solid var(--line);background:#12203c;min-width:0}
 .mi .em{font-size:22px;line-height:1}
 .mi b{font-size:13px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mi .pr{font-size:12px;font-weight:900;color:var(--org2)}
+.mi .pr{font-size:12px;font-weight:900;color:var(--org2);margin-bottom:4px}
 .qty{display:flex;align-items:center;gap:6px;margin-top:2px}
 .qty button{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--navy);color:var(--ink);font-size:16px;font-weight:900}
 .qty span{flex:1;text-align:center;font-weight:900;font-variant-numeric:tabular-nums}
@@ -63,7 +63,7 @@ button{font-family:inherit;cursor:pointer}
 .nsel{display:flex;align-items:center;gap:6px;margin-top:7px}
 .nsel span{font-size:12px;color:var(--ink2)}
 .nsel button{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:#12203c;color:var(--ink);font-weight:900}
-.nsel b{min-width:34px;text-align:center;font-size:14px}
+.nsel b{min-width:52px;text-align:center;font-size:14px;padding:5px 8px;border-radius:8px;border:1px solid var(--org);background:rgba(255,107,0,.12);color:var(--org2)}
 /* 사장님·주방 */
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .kpi{border:1px solid var(--line);border-radius:11px;padding:7px 8px;background:var(--navy)}
@@ -78,7 +78,7 @@ button{font-family:inherit;cursor:pointer}
 .empty{font-size:12px;color:var(--ink2);padding:6px 0}
 .board{display:grid;grid-template-columns:1fr;gap:8px}
 @media (min-width:600px){.board{grid-template-columns:1fr 1fr}}
-.oc{border:1px solid var(--line);border-radius:12px;background:var(--navy);padding:9px 10px;min-width:0}
+.oc{border:1px solid var(--line);border-radius:12px;background:var(--navy);padding:10px 12px 12px;min-width:0}
 .oc.new{border-color:var(--org2);animation:pulse 1.4s ease-in-out 2}
 .oc .h{display:flex;align-items:center;gap:6px;margin-bottom:5px}
 .oc .seat{font-size:12px;font-weight:900;color:var(--navy);background:var(--gold);border-radius:6px;padding:1px 7px;white-space:nowrap}
@@ -92,9 +92,11 @@ button{font-family:inherit;cursor:pointer}
 .oc li span{color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .oc .ft{display:flex;align-items:center;gap:6px;margin-top:6px;border-top:1px dashed var(--line);padding-top:6px}
 .oc .ft b{flex:1;font-size:13px;color:var(--org2);font-variant-numeric:tabular-nums}
-.oc .ft button{padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:#12203c;color:var(--ink);font-weight:900;font-size:11.5px}
+.oc .ft button{padding:9px 14px;border-radius:10px;border:0;background:linear-gradient(135deg,var(--org),var(--org2));color:var(--navy);font-weight:900;font-size:13px}
 .ownerhint{font-size:11px;color:var(--ink2);margin-top:6px}
-.ownerhint a{color:var(--org2)}
+.ownerhint{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.ownerhint span{flex:1 1 100%;font-size:11px;color:var(--ink2)}
+.obtn{display:inline-block;padding:8px 12px;border-radius:9px;border:1px solid var(--org);background:rgba(255,107,0,.14);color:var(--org2);font-size:12px;font-weight:900;text-decoration:none}
 /* 영수증 미리보기 — 확대 · 뒤로 · 저장 */
 .pv{position:fixed;inset:0;z-index:60;background:rgba(5,10,20,.86);display:none;flex-direction:column}
 .pv.on{display:flex}
@@ -106,6 +108,7 @@ button{font-family:inherit;cursor:pointer}
 .pv .ft{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--navy2);border-top:1px solid var(--line)}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--navy2);border:1px solid var(--org);color:var(--ink);font-size:12.5px;font-weight:800;padding:9px 14px;border-radius:999px;opacity:0;transition:.25s;z-index:70;pointer-events:none;max-width:calc(100vw - 30px);text-align:center}
 .toast.on{opacity:1}
+body.pvon .toast{bottom:auto;top:64px}   /* 미리보기 중 알림이 저장 단추를 가리지 않게 위로 */
 @media print{body *{visibility:hidden}#printRc,#printRc *{visibility:visible}#printRc{position:absolute;left:0;top:0;width:100%}}
 #printRc{display:none}
 @media print{#printRc{display:block}#printRc img{width:80mm}}
@@ -172,7 +175,7 @@ button{font-family:inherit;cursor:pointer}
     <div class="sec">
       <h3>좌석별 주문 카드</h3>
       <div class="board" id="board"></div>
-      <div class="ownerhint">다른 탭에서 <a href="?view=owner" target="_blank" rel="noopener">사장님 화면만 열기</a> → 이 탭에서 주문하면 그 탭에도 바로 뜹니다(같은 기기 안 · 서버 없음). <button type="button" id="btnReset" class="btn" style="padding:5px 9px;font-size:11px;margin-left:4px">시연 처음으로</button></div>
+      <div class="ownerhint"><a class="obtn" href="?view=owner" target="_blank" rel="noopener">사장님 화면만 새 탭으로</a><button type="button" id="btnReset" class="obtn">시연 처음으로</button><span>새 탭에도 주문이 바로 뜹니다(같은 기기 안 · 서버 없음)</span></div>
     </div>
   </section>
 </div>
@@ -301,7 +304,7 @@ function renderCalc(){
     var per = tableSum / nSplit, per10 = Math.ceil(per / 10) * 10;
     $('nVal').textContent = nSplit + '명';
     h += '<div class="l"><span>나눌 인원</span><b>'+nSplit+'명</b></div>';
-    h += '<div class="l big"><span>1인당 (10원 올림)</span><b>'+won(per10)+'</b></div>';
+    h += '<div class="l big"><span>1인당 결제 금액</span><b>'+won(per10)+'</b></div><div class="l"><span style="font-size:11px">10원 단위 올림 적용</span></div>';
     if (per10 * nSplit !== tableSum) h += '<div class="l"><span>올림 차액(마지막 사람 덜 냄)</span><b>'+won(per10 * nSplit - tableSum)+'</b></div>';
   }
   $('calc').innerHTML = h;
@@ -366,7 +369,7 @@ function rcCanvas(){
   g.fillText(new Date(r.t).toLocaleString('ko-KR'), W / 2, 120);
   g.strokeStyle = '#999'; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(pad, 142); g.lineTo(W - pad, 142); g.stroke(); g.setLineDash([]);
   var y = 180; g.font = '500 20px ' + F; g.fillStyle = '#111';
-  r.lines.forEach(function(x){ g.textAlign = 'left'; g.fillText(x.n + ' ×' + x.q, pad, y); g.textAlign = 'right'; g.fillText(won(x.a), W - pad, y); y += lh; });
+  r.lines.forEach(function(x){ g.textAlign = 'left'; g.fillText(x.n, pad, y); g.textAlign = 'right'; g.fillStyle = '#555'; g.fillText(x.q + '개', W - 190, y); g.fillStyle = '#111'; g.fillText(won(x.a), W - pad, y); y += lh; });
   g.strokeStyle = '#999'; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(pad, y - 10); g.lineTo(W - pad, y - 10); g.stroke(); g.setLineDash([]);
   y += 24;
   var ML = {each:'개별 결제', all:'일괄 결제', split:'N빵 결제'};
@@ -385,10 +388,10 @@ function pvApply(){ var img = $('pvImg'); img.style.width = Math.round((img.natu
 function openRc(){
   var c = rcCanvas(); pvUrl = c.toDataURL('image/png');
   var img = $('pvImg'); img.onload = pvFit; img.src = pvUrl;
-  $('pv').classList.add('on');
+  $('pv').classList.add('on'); document.body.classList.add('pvon');
   try{ history.pushState({pv:1}, ''); }catch(e){}
 }
-function closeRc(viaUi){ if (!$('pv').classList.contains('on')) return; $('pv').classList.remove('on'); if (viaUi && history.state && history.state.pv) history.back(); }
+function closeRc(viaUi){ if (!$('pv').classList.contains('on')) return; $('pv').classList.remove('on'); document.body.classList.remove('pvon'); if (viaUi && history.state && history.state.pv) history.back(); }
 window.addEventListener('popstate', function(){ closeRc(false); });
 $('pvBack').onclick = $('pvClose').onclick = function(){ closeRc(true); };
 $('pvIn').onclick = function(){ pvZ = Math.min(3, pvZ * 1.25); pvApply(); };
