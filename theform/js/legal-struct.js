@@ -112,6 +112,21 @@
   };
   function T() { return TYPES[appState.currentType] || TYPES.complaint; }
 
+  /* 당사자 칸 — 기본은 개인(성명·주민번호·계좌·주소·연락처). 기관이 상대인 서류는 dFields 로 바꾼다 */
+  var P_FIELDS = [
+    { k: 'name', l: '성명' },
+    { k: 'rrn', l: '주민번호', e: '주민(생년)번호', opt: 1 },
+    { k: 'account', l: '계좌', opt: 1 },
+    { k: 'address', l: '주소' },
+    { k: 'contact', l: '연락처' }
+  ];
+  TYPES.tax_explain.dFields = [
+    { k: 'name', l: '기관명' },
+    { k: 'dept', l: '담당 부서', e: '담당 부서(과·팀)', opt: 1 },
+    { k: 'address', l: '주소' },
+    { k: 'contact', l: '연락처' }
+  ];
+  function fieldsOf(group) { var t = T(); return (group === 'D' ? t.dFields : t.cFields) || P_FIELDS; }
   function blankField() { return { name: '', rrn: '', account: '', address: '', contact: '' }; }
   function blankStruct(type) {
     var t = TYPES[type] || TYPES.complaint;
@@ -188,10 +203,7 @@
       + (idx > 0 ? '<button type="button" class="small danger" data-stdel="party:' + group + ':' + idx + '">삭제</button>' : '')
       + '</div>'
       + '<div class="st-pgrid">'
-      + partyFieldHTML(group, idx, 'name', '성명')
-      + partyFieldHTML(group, idx, 'rrn', '주민(생년)번호')
-      + partyFieldHTML(group, idx, 'account', '계좌')
-      + partyFieldHTML(group, idx, 'contact', '연락처')
+      + fieldsOf(group).filter(function (f) { return f.k !== 'address'; }).map(function (f) { return partyFieldHTML(group, idx, f.k, f.e || f.l); }).join('')
       + '</div>'
       + partyFieldHTML(group, idx, 'address', '주소')
       + '</div>';
@@ -268,11 +280,7 @@
         + '<span contenteditable="true" data-st="party:' + group + ':' + idx + ':' + field + '" title="눌러서 바로 고치세요">'
         + (v ? ph(esc(v)) : '<i class="st-blank">[ ' + label.replace(/ :$/, '') + ' 기재 ]</i>') + '</span></div>';
     }
-    return line('name', '성명 :')
-      + line('rrn', '주민번호 :')
-      + line('account', '계좌 :')
-      + line('address', '주소 :')
-      + line('contact', '연락처 :');
+    return fieldsOf(group).map(function (f) { return line(f.k, f.l + ' :'); }).join('');
   }
 
   /* 424 — 끝머리 수신처: 미기재([ … ])면 표준 서식 문구를 회색 자리표시로, 내용증명은 '수 신 인 : … 귀하' */
@@ -451,7 +459,20 @@
 
   /* 기존 렌더러를 감싼다 (정밀 모드면 새 렌더러) */
   var legacyRender = window.renderPreviewPages;
+  /* 안내문 굵은 글씨 — 고른 서류 종류의 실제 칸 이름으로 맞춘다(소명이유서에 '고소취지'가 나오지 않게) */
+  function headWord(h) {
+    var w = String(h || '').replace(/^d+.s*/, '').replace(/s*(.*)s*$/, '').trim();
+    var parts = w.split(' ');
+    return parts.every(function (x) { return x.length === 1; }) ? parts.join('') : w;
+  }
+  function updHint() {
+    var el = document.getElementById('ktsHintParts'); if (!el) return;
+    var t = T(), ty = appState.currentType;
+    el.textContent = headWord(t.partyHeading).replace(/표시$/, '표') + '·' + headWord(t.purposeHeading) + '·' + headWord(t.factsHeading)
+      + ((ty === 'complaint' || ty === 'demand') ? ' ①~⑥ 6단' : '') + '·입증방법 표';
+  }
   window.renderPreviewPages = function () {
+    try { updHint(); } catch (e) {}
     try {
       var s = ensure();
       if (s && s.on !== false) { renderStructured(); return; }
@@ -593,7 +614,7 @@
     if (j.recipient) s.recipient = j.recipient;
     if (j.purpose) s.purpose = j.purpose;
     if (Array.isArray(j.complainants) && j.complainants.length) s.complainants = j.complainants.map(function (p) { return { name: p.name || '', rrn: p.rrn || '', account: p.account || '', address: p.address || '', contact: p.contact || '' }; });
-    if (Array.isArray(j.accused) && j.accused.length) s.accused = j.accused.map(function (p) { return { name: p.name || '', rrn: p.rrn || '', account: p.account || '', address: p.address || '', contact: p.contact || '' }; });
+    if (Array.isArray(j.accused) && j.accused.length) s.accused = j.accused.map(function (p) { return { name: p.name || '', rrn: p.rrn || '', account: p.account || '', address: p.address || '', contact: p.contact || '', dept: p.dept || '' }; });
     if (Array.isArray(j.facts) && j.facts.length) s.facts = j.facts.map(function (f) { return { label: f.label || '', title: f.title || '', body: f.body || '' }; });
     if (Array.isArray(j.reasons) && j.reasons.length) s.reasons = j.reasons.map(function (r) { return { title: r.title || '', body: r.body || '' }; });
     if (Array.isArray(j.notes)) s.notes = j.notes.filter(Boolean).map(String);
@@ -762,6 +783,12 @@
     });
   }
 
+  function partyDocxCell(p, group) {
+    return fieldsOf(group).map(function (f) {
+      if (f.opt && !p[f.k]) return '';
+      return wP(f.l + ' : ' + (p[f.k] || '[  ' + f.l + '  ]'), { sz: 19, after: 0 });
+    }).join('');
+  }
   function buildDocx(s, d) {
     var t = T();
     var rels = [];      // {id, target}
@@ -775,19 +802,11 @@
     body += wP(t.partyHeading, { bold: true, sz: 22, after: 60 });
     var partyRows = [];
     s.complainants.forEach(function (p, i) {
-      var cell = wP('성명 : ' + (p.name || '[  성명  ]'), { sz: 19, after: 0 })
-        + (p.rrn ? wP('주민번호 : ' + p.rrn, { sz: 19, after: 0 }) : '')
-        + (p.account ? wP('계좌 : ' + p.account, { sz: 19, after: 0 }) : '')
-        + wP('주소 : ' + (p.address || '[  주소  ]'), { sz: 19, after: 0 })
-        + wP('연락처 : ' + (p.contact || '[  연락처  ]'), { sz: 19, after: 0 });
+      var cell = partyDocxCell(p, 'C');
       partyRows.push(wCell(wP(t.pLabel + ' ' + (i + 1) + (t.pRole || ''), { bold: true, sz: 19, align: 'center', after: 0 }), { w: 2200, shade: 'F1F5F9' }) + wCell(cell, { w: 7000 }));
     });
     s.accused.forEach(function (p, i) {
-      var cell = wP('성명 : ' + (p.name || '[  성명  ]'), { sz: 19, after: 0 })
-        + (p.rrn ? wP('주민번호 : ' + p.rrn, { sz: 19, after: 0 }) : '')
-        + (p.account ? wP('계좌 : ' + p.account, { sz: 19, after: 0 }) : '')
-        + wP('주소 : ' + (p.address || '[  주소  ]'), { sz: 19, after: 0 })
-        + wP('연락처 : ' + (p.contact || '[  연락처  ]'), { sz: 19, after: 0 });
+      var cell = partyDocxCell(p, 'D');
       partyRows.push(wCell(wP(t.dLabel + ' ' + (i + 1), { bold: true, sz: 19, align: 'center', after: 0 }), { w: 2200, shade: 'F1F5F9' }) + wCell(cell, { w: 7000 }));
     });
     body += wTable(partyRows, [2200, 7000]);
@@ -950,6 +969,11 @@
       out += hp.para('   주소 : ' + (p.address || '') + '   연락처 : ' + (p.contact || '') + (p.account ? '   계좌 : ' + p.account : ''), 2, 2);
     });
     s.accused.forEach(function (p, i) {
+      if (t.dFields) {
+        out += hp.para(t.dLabel + ' ' + (i + 1) + ' : ' + (p.name || '') + (p.dept ? '  (' + p.dept + ')' : ''), 2, 2);
+        out += hp.para('   주소 : ' + (p.address || '') + '   연락처 : ' + (p.contact || ''), 2, 2);
+        return;
+      }
       out += hp.para(t.dLabel + ' ' + (i + 1) + ' : ' + (p.name || '') + '  (' + (p.rrn || '') + ')', 2, 2);
       out += hp.para('   주소 : ' + (p.address || '') + '   연락처 : ' + (p.contact || '') + (p.account ? '   계좌 : ' + p.account : ''), 2, 2);
     });
