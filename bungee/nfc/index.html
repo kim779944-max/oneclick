@@ -296,7 +296,8 @@ function renderCalc(){
   var tableSum = unpaid().reduce(function(a, o){ return a + remain(o); }, 0);
   var h = '<div class="l"><span>테이블 '+table+' 미결제 합계</span><b>'+won(tableSum)+'</b></div>';
   if (payMode === 'each'){
-    h += SEATS.map(function(s){ return '<div class="l"><span>'+(s===seat?'▶ ':'')+s+' 몫</span><b>'+won(seatShare(s))+'</b></div>'; }).join('');
+    var paidAll = function(s){ return S.orders.some(function(o){ return o.seats.indexOf(s) >= 0; }) && seatShare(s) === 0; };
+    h += SEATS.map(function(s){ return '<div class="l"><span>'+(s===seat?'▶&nbsp; ':'')+s+' 몫</span><b>'+won(seatShare(s))+(paidAll(s)?' <small style="color:#e0b25a">(결제완료)</small>':'')+'</b></div>'; }).join('');
     h += '<div class="l big"><span>'+seat+' 개별 결제</span><b>'+won(seatShare(seat))+'</b></div>';
   } else if (payMode === 'all'){
     h += '<div class="l big"><span>'+seat+'이(가) 한 번에 결제</span><b>'+won(tableSum)+'</b></div>';
@@ -356,7 +357,7 @@ $('clock').textContent = hhmm(Date.now());
 /* ---------- 영수증 — 확대 미리보기 · 뒤로 · PNG/PDF 저장 ---------- */
 function rcCanvas(){
   var r = lastRc, W = 600, pad = 34, lh = 34;
-  var H = 330 + r.lines.length * lh + (r.mode === 'split' ? 40 : 0);
+  var H = 350 + r.lines.length * lh + (r.mode === 'split' ? 40 : 0);
   var c = document.createElement('canvas'); c.width = W; c.height = H;
   var g = c.getContext('2d');
   var F = '"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
@@ -376,9 +377,9 @@ function rcCanvas(){
   g.font = '900 24px ' + F; g.textAlign = 'left'; g.fillStyle = '#0b1526'; g.fillText(ML[r.mode], pad, y);
   g.textAlign = 'right'; g.fillStyle = '#ff6b00'; g.fillText(won(r.amt), W - pad, y);
   if (r.mode === 'split'){ y += 40; g.font = '700 20px ' + F; g.fillStyle = '#333'; g.textAlign = 'left'; g.fillText(r.n + '명 · 1인당', pad, y); g.textAlign = 'right'; g.fillText(won(Math.ceil(r.amt / r.n / 10) * 10), W - pad, y); }
-  y += 50; g.textAlign = 'center'; g.font = '700 16px ' + F; g.fillStyle = '#b00';
+  y += 66; g.textAlign = 'center'; g.font = '700 16px ' + F; g.fillStyle = '#b00';
   g.fillText('※ 실제 결제·실제 매장 연동 아님(시연) — 돈이 나가지 않았습니다', W / 2, y);
-  g.font = '500 14px ' + F; g.fillStyle = '#777'; g.fillText('autooneclick.com · 번개알바 좌석별 스마트 오더', W / 2, y + 28);
+  g.font = '600 16px ' + F; g.fillStyle = '#555'; g.fillText('autooneclick.com · 번개알바 좌석별 스마트 오더', W / 2, y + 30);
   return c;
 }
 var pvZ = 1, pvUrl = '';
