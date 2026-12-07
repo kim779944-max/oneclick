@@ -1,0 +1,1694 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>더양식 · 법률서류 — 상황 한 칸으로 고소장·소장·소명서 | KTS 원클릭</title>
+  <meta name="description" content="상황 설명 한 칸과 증빙 사진·PDF만 넣으면 고소장·소장·답변서·의견서·소명이유서·내용증명이 서고, 증빙은 본문 뒤에 빠짐없이 붙습니다. 미리보기에서 글자를 눌러 고치고 PDF·이미지·한글(.hwpx)로 저장합니다.">
+  <meta name="theme-color" content="#0B1526">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="../icon.png">
+  <link rel="canonical" href="https://autooneclick.com/theform/legal.html">
+  <link rel="stylesheet" href="css/legal-struct.css?v=20261206a">
+  <!-- PDF.js (PDF 페이지를 이미지로 변환해 증빙으로 붙일 때 사용) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    /* =========================================================================
+       [스타일 설정 영역] 화면 UI 및 A4 인쇄/PDF 출력 레이아웃 스타일
+       ========================================================================= */
+    :root {
+      --bg-app: #eef2f6;
+      --bg-panel: #ffffff;
+      --ink-main: #0f172a;
+      --ink-sub: #475569;
+      --accent: #1e3a8a;
+      --accent-soft: #eff6ff;
+      --border: #cbd5e1;
+      --danger: #b91c1c;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: var(--bg-app);
+      color: var(--ink-main);
+      line-height: 1.5;
+    }
+
+    /* 상단 툴바 */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 18px;
+      background: #0f172a;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+
+    .topbar-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .topbar h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+
+    .doc-type-select {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button, .btn-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--ink-main);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    button:hover, .btn-label:hover {
+      background: #f1f5f9;
+    }
+
+    button.primary {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #ffffff;
+    }
+
+    button.primary:hover {
+      background: #1d4ed8;
+    }
+
+    button.accent {
+      background: #0f766e;
+      border-color: #0f766e;
+      color: #ffffff;
+    }
+
+    button.accent:hover {
+      background: #115e59;
+    }
+
+    button.danger {
+      background: #fff1f2;
+      border-color: #fecdd3;
+      color: var(--danger);
+    }
+
+    button.small {
+      padding: 4px 8px;
+      font-size: 11.5px;
+    }
+
+    /* 2단 작업 화면 */
+    .workspace {
+      display: grid;
+      grid-template-columns: 450px 1fr;
+      gap: 16px;
+      padding: 16px;
+      max-width: 1700px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 1100px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* 좌측 편집 패널 */
+    .editor-pane {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      max-height: calc(100vh - 82px);
+      overflow-y: auto;
+    }
+
+    .card {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+      background: #fafcff;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent);
+      margin: 0 0 8px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .field-row {
+      margin-bottom: 8px;
+    }
+
+    .field-row label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 3px;
+    }
+
+    input[type="text"], textarea, select {
+      width: 100%;
+      padding: 7px 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 12.5px;
+      color: var(--ink-main);
+      background: #ffffff;
+    }
+
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    .dropzone {
+      border: 2px dashed #93c5fd;
+      background: var(--accent-soft);
+      border-radius: 8px;
+      padding: 14px;
+      text-align: center;
+      font-size: 12px;
+      color: #1e3a8a;
+      cursor: pointer;
+    }
+
+    .dropzone.dragover {
+      background: #dbeafe;
+      border-color: #2563eb;
+    }
+
+    .ev-item-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 8px;
+      margin-top: 8px;
+      background: #ffffff;
+    }
+
+    .ev-item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .ev-thumb {
+      width: 44px;
+      height: 58px;
+      object-fit: cover;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    /* 우측 A4 미리보기 패널 */
+    .preview-pane {
+      background: #64748b;
+      border-radius: 10px;
+      padding: 18px;
+      max-height: calc(100vh - 82px);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .a4-page {
+      width: 210mm;
+      min-height: 297mm;
+      background: #ffffff;
+      color: #0f172a;
+      padding: 16mm 15mm;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+      position: relative;
+    }
+
+    .a4-title {
+      text-align: center;
+      font-size: 20pt;
+      font-weight: 700;
+      letter-spacing: 6px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #0f172a;
+      margin-bottom: 14px;
+    }
+
+    .a4-h2 {
+      font-size: 11pt;
+      font-weight: 700;
+      margin: 12px 0 6px 0;
+      padding-left: 8px;
+      border-left: 3.5px solid #1e3a8a;
+    }
+
+    .a4-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 10px;
+      font-size: 9.2pt;
+    }
+
+    .a4-table th, .a4-table td {
+      border: 1px solid #cbd5e1;
+      padding: 5px 7px;
+      vertical-align: middle;
+    }
+
+    .a4-table th {
+      background: #1e3a8a;
+      color: #ffffff;
+      text-align: center;
+    }
+
+    .a4-table td.lbl {
+      width: 24%;
+      background: #f1f5f9;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .a4-sec-body {
+      font-size: 9.6pt;
+      white-space: pre-line;
+      text-align: justify;
+      margin-bottom: 8px;
+    }
+
+    .a4-sign {
+      margin-top: 16px;
+      text-align: right;
+      font-size: 10.5pt;
+      line-height: 1.8;
+    }
+
+    .a4-to {
+      margin-top: 12px;
+      font-size: 12pt;
+      font-weight: 700;
+    }
+
+    .ev-page-hdr {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-left: 5px solid #1e3a8a;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+    }
+
+    .ev-badge {
+      display: inline-block;
+      background: #1e3a8a;
+      color: #ffffff;
+      font-size: 9.5pt;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 3px;
+      margin-right: 6px;
+    }
+
+    .ev-single-img {
+      display: block;
+      max-width: 100%;
+      max-height: 220mm;
+      margin: 0 auto;
+      border: 1px solid #cbd5e1;
+      object-fit: contain;
+    }
+
+    .ev-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .ev-grid-cell {
+      border: 1px solid #cbd5e1;
+      padding: 6px;
+      text-align: center;
+    }
+
+    .ev-grid-cell img {
+      display: block;
+      max-width: 100%;
+      max-height: 200mm;
+      margin: 0 auto;
+      object-fit: contain;
+    }
+
+    .page-num-foot {
+      position: absolute;
+      bottom: 8mm;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 8.5pt;
+      color: #64748b;
+    }
+
+    /* 인쇄/PDF 저장 시 에디터 숨기고 A4 페이지만 출력 */
+    @media print {
+      body { background: #ffffff; }
+      .topbar, .editor-pane { display: none !important; }
+      .workspace { display: block; padding: 0; max-width: none; }
+      .preview-pane {
+        background: #ffffff;
+        padding: 0;
+        max-height: none;
+        overflow: visible;
+        display: block;
+      }
+      .a4-page {
+        width: 100%;
+        min-height: auto;
+        box-shadow: none;
+        padding: 0;
+        page-break-after: always;
+      }
+      .a4-page:last-child {
+        page-break-after: auto;
+      }
+    }
+  
+    /* ===== KTS 원클릭 · 딥네이비/오렌지 틀 (412) ===== */
+    :root{ --bg-app:#0b1526; --bg-panel:#112039; --ink-main:#e9effb; --ink-sub:#b9c7db;
+      --accent:#ff6b00; --accent-soft:rgba(255,107,0,.12); --border:#2c4062; --danger:#ff6b6b; }
+    body{background:radial-gradient(1200px 600px at 85% -10%,rgba(255,107,0,.10),transparent 60%),#0b1526;color:var(--ink-main)}
+    .topbar{background:rgba(8,15,29,.96);border-bottom:1px solid #22324e;padding:8px 12px}
+    .ktsbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%}
+    .ktsbar .bkt{display:inline-flex;align-items:center;min-height:34px;padding:0 12px;border-radius:9px;
+      border:1px solid #2c4062;background:rgba(255,255,255,.04);color:#b9c7db;font-weight:800;font-size:12.5px;cursor:pointer}
+    .ktsbar .ttl{font-weight:900;font-size:14px;letter-spacing:-.3px;white-space:nowrap}
+    .ktsbar .ttl em{font-style:normal;color:#ffa347}
+    .ktsbar .grow{flex:1}
+    .ktsbar select{background:#12233c;border:1px solid #2c4062;color:#e9effb;border-radius:9px;padding:7px 10px;font-size:12.5px;font-weight:800}
+    .ktsbar .go{min-height:38px;padding:0 14px;border-radius:10px;border:1px solid #ff8a2b;
+      background:linear-gradient(180deg,#ffa347,#f2700a);color:#1a0a00;font-weight:900;font-size:13px;cursor:pointer}
+    .card{background:linear-gradient(180deg,#101e33,#0d1929);border:1px solid #22324e;border-radius:13px;color:#e9effb}
+    .card-title{color:#ffd9b3;font-weight:900;border-bottom:1px solid #22324e;padding-bottom:8px}
+    .field-row label,.field-row span{color:#b9c7db}
+    .field-row input,.field-row textarea,.field-row select{background:#0a1424;border:1px solid #2c4062;color:#e9effb;border-radius:8px}
+    .sec-item,.evidence-item{background:rgba(255,255,255,.02);border:1px solid #22324e;border-radius:10px}
+    button{background:#12233c;border-color:#2c4062;color:#e9effb}
+    button:hover{background:#18304f}
+    button.primary{background:linear-gradient(180deg,#ffa347,#f2700a);border-color:#ff8a2b;color:#1a0a00}
+    button.accent{background:#0f766e;border-color:#0f766e}
+    .preview-pane{background:transparent}
+    .a4-page{background:#fff;color:#111827}
+    .dropzone{border:1.5px dashed #35507a;border-radius:10px;color:#9fb0c8;background:rgba(255,255,255,.02)}
+    .kts-one{border:1.5px solid rgba(255,107,0,.55);background:linear-gradient(180deg,rgba(255,107,0,.10),rgba(255,107,0,.03));
+      border-radius:13px;padding:12px 13px;margin-bottom:12px}
+    .kts-one b{display:block;font-size:13.5px;color:#ffd9b3;margin-bottom:7px}
+    .kts-one textarea{width:100%;min-height:86px;border-radius:10px;border:1px solid #35507a;background:#0a1424;
+      color:#e9effb;font:inherit;font-size:13.5px;line-height:1.6;padding:10px}
+    .kts-one .r{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px;align-items:center}
+    .kts-one .big{flex:1;min-width:160px;min-height:44px;border-radius:11px;border:1px solid #ff8a2b;
+      background:linear-gradient(180deg,#ffa347,#f2700a);color:#1a0a00;font-weight:900;font-size:14px;cursor:pointer}
+    .kts-one .sm2{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border-radius:10px;
+      border:1px solid #2c4062;background:#12233c;color:#dbe6f7;font-weight:800;font-size:12.5px;cursor:pointer}
+    .kts-one .hint{font-size:11px;color:#9fb0c8;margin-top:7px;line-height:1.55}
+    .kts-badge{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;color:#ffd9b3;
+      border:1px solid rgba(255,107,0,.45);background:rgba(255,107,0,.10);border-radius:999px;padding:3px 9px}
+    .ktspv{position:fixed;inset:0;z-index:200;background:rgba(3,7,15,.96);display:none;flex-direction:column}
+    .ktspv.on{display:flex}
+    .ktspv .hd{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid #22324e;flex-wrap:wrap}
+    .ktspv .hd b{font-size:13.5px;color:#fff}
+    .ktspv .zoom{margin-left:auto;display:flex;align-items:center;gap:6px}
+    .ktspv .zoom button{min-width:38px;height:38px;border-radius:9px;border:1px solid #2c4062;background:#12233c;color:#fff;font-weight:900;font-size:16px;cursor:pointer}
+    .ktspv .zoom span{min-width:52px;text-align:center;font-size:12px;font-weight:800;color:#e0b25a}
+    .ktspv .sc{flex:1;overflow:auto;padding:14px}
+    .ktspv .stage{transform-origin:top center;width:max-content;margin:0 auto}
+    .ktspv .bt{display:flex;gap:8px;padding:9px 12px;border-top:1px solid #22324e;flex-wrap:wrap}
+    .ktspv .bt button{min-height:42px;border-radius:11px;padding:0 14px;font-weight:900;font-size:13px;cursor:pointer;
+      border:1px solid #2c4062;background:#12233c;color:#e9effb}
+    .ktspv .bt button.main{border-color:#ff8a2b;background:linear-gradient(180deg,#ffa347,#f2700a);color:#1a0a00}
+    .ktstoast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,12px);background:rgba(10,18,32,.97);
+      border:1px solid #ff6b00;color:#ffd9b3;border-radius:12px;padding:9px 14px;font-size:12.5px;font-weight:800;
+      opacity:0;transition:.22s;z-index:300;max-width:88vw;text-align:center}
+    .ktstoast.on{opacity:1;transform:translate(-50%,0)}
+    @media print{
+      .ktspv,#ktsPv,.ktstoast{display:none!important;visibility:hidden!important}
+      html,body{background:#ffffff!important}
+      .workspace,.preview-pane,#previewPane,#ktsStage{background:#ffffff!important}
+      .a4-page{background:#ffffff!important}
+    }
+    /* 412 — 폰에서는 편집칸 높이 제한을 풀고 버튼을 한 줄에 꽉 채운다 */
+    @media (max-width:640px){
+      .editor-pane{max-height:none!important;overflow:visible!important}
+      .ktsbar .ttl{font-size:12.5px}
+      .ktsbar select{flex:1;min-width:140px}
+      .ktsbar .go{width:100%}
+      .kts-one .big{width:100%;flex:none}
+      .ktspv .bt button{flex:1 1 40%}
+      .ktspv .sc{padding:8px}
+      .a4-page{zoom:.62}
+    }
+</style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="ktsbar">
+      <button class="bkt" id="ktsBack" type="button" aria-label="이전 화면">← 이전</button>
+      <span class="ttl"><em>더양식</em> · 법률서류</span>
+      <select id="docTypeSelect" class="doc-type-select" title="서류 종류 선택" aria-label="서류 종류">
+        <option value="tax_explain">세무 소명이유서</option>
+        <option value="complaint">고소장 (형사)</option>
+        <option value="civil_suit">소장 (민사)</option>
+        <option value="answer">답변서 / 준비서면</option>
+        <option value="opinion">의견서 / 소명서</option>
+        <option value="demand">청구서 / 내용증명</option>
+      </select>
+      <span class="grow"></span>
+      <span class="kts-badge" id="ktsState">이 기기 안에서만 처리</span>
+      <button class="go" id="ktsPvBtn" type="button">미리보기 · 저장</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- 좌측 입력/편집 패널 -->
+    <section class="editor-pane" id="editorPane">
+      <div class="kts-one" id="ktsOne">
+        <b>한 방에 (1칸 원클릭) — 상황만 적으면 서류가 섭니다</b>
+        <textarea id="ktsCase" spellcheck="false" placeholder="예) 작년 3월에 지인에게 3천만 원을 빌려줬는데 갚지 않습니다. 카톡과 계좌이체 내역이 있습니다. 대여금 청구 소장을 만들고 싶습니다."></textarea>
+        <div class="r">
+          <label class="sm2">증빙 사진·PDF 넣기<input type="file" id="ktsFiles" accept=".pdf,image/*,.txt" multiple style="display:none"></label>
+          <span class="hint" id="ktsFileCnt" style="margin:0">0장</span>
+          <span style="flex:1"></span>
+          <button class="big" id="ktsGo" type="button">한 방에 만들기</button>
+        </div>
+        <div class="hint">① 증빙 사진·PDF를 넣고 ② (필요하면) 상황을 한두 줄 적고 ③ [한 방에 만들기]를 누르면 AI가 증빙을 읽어 <b>당사자 표·고소취지·범죄사실 가/나/다/라·고소이유·입증방법 표</b>를 세우고, 증빙은 <b>별지로 빠짐없이</b> A4에 붙입니다. 미리보기에서 글자를 눌러 그 자리에서 고치고 PDF·워드·한글로 저장하세요.</div>
+      </div>
+
+      <div class="card" id="cardMeta">
+        <div class="card-title">1. 당사자 및 사건 기본 정보</div>
+        <div id="metaFieldsContainer"></div>
+        <div class="field-row">
+          <label>작성일자</label>
+          <input type="text" id="docDate" oninput="syncAndRender()" />
+        </div>
+        <div class="field-row" style="margin-bottom:0">
+          <label>수신처 (관서 / 재판부 / 상대방)</label>
+          <input type="text" id="recipient" oninput="syncAndRender()" />
+        </div>
+      </div>
+
+      <div class="card" id="cardSec">
+        <div class="card-title">2. 본문 섹션 내용</div>
+        <div id="sectionsContainer"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>3. 입증자료(증빙) 첨부 및 1단/2단 배치</span>
+          <button type="button" class="small" onclick="addEmptyEvidence()">+ 빈 항목</button>
+        </div>
+        <div id="dropzone" class="dropzone" onclick="document.getElementById('evFileInput').click()">
+          PDF, JPG, PNG, TXT 파일을 이곳에 놓거나 클릭해 업로드하세요.<br />
+          (PDF는 페이지별 이미지로 자동 변환됩니다)
+        </div>
+        <input type="file" id="evFileInput" accept=".pdf,image/*,.txt" multiple style="display:none" onchange="handleFiles(this.files)" />
+        <div id="evidenceListContainer"></div>
+      </div>
+    </section>
+
+    <!-- 우측 A4 미리보기 패널 -->
+    <section class="preview-pane" id="previewPane"></section>
+  </main>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
+    /* =========================================================================
+       [양식 정의 영역: DOC_TEMPLATES]
+       고소장, 소장, 답변서, 의견서, 세무 소명이유서, 청구서 양식을 정의합니다.
+       원하는 서류 양식을 추가하거나 문구·증빙 접두어를 고치려면 이 객체를 수정하세요.
+       ========================================================================= */
+    const DOC_TEMPLATES = {
+      tax_explain: {
+        label: "세무 소명이유서",
+        title: "소 명 이 유 서",
+        evidencePrefix: "증빙 ",
+        evidenceStyle: "bracket", // [증빙 1] 형태
+        metaFields: [
+          { key: "submitter", label: "제출인(성명·생년월일)", placeholder: "예: 김현덕 (1979. 07. 23.)" },
+          { key: "address", label: "주소", placeholder: "예: 경기도 안산시 단원구 당곡2로 30..." },
+          { key: "contact", label: "연락처", placeholder: "예: 010-3733-7836" },
+          { key: "targetEntity", label: "대상 법인 / 사업자", placeholder: "예: 주식회사 드림스타트컨설팅 (267-88-03118)" },
+          { key: "noticeNo", label: "통지 관서 및 통지번호", placeholder: "예: 경기광주세무서 하남지서 / 하남지서-345252" },
+          { key: "issueAmount", label: "다투는 과세 내용 및 금액", placeholder: "예: 2024년 귀속 인정상여 342,919,014원" }
+        ],
+        sections: [
+          { id: "summary", heading: "1. 소명 요지", placeholder: "핵심 소명 취지와 적용 법령(예: 국세기본법 제14조 실질과세원칙)을 요약하세요." },
+          { id: "reason1", heading: "2. 과세처분(소득처분·부과) 대상이 아닌 이유", placeholder: "실질적 귀속·사용·책임이 제출인에게 없음을 구체적으로 적으세요." },
+          { id: "reason2", heading: "3. 실질 운영자·귀속자 및 자금·거래 경위", placeholder: "실제 거래 주체, 자금 흐름, 지시 내역 및 입증 자료를 정리하세요." },
+          { id: "timeline", heading: "4. 사건 경위 및 사실관계 요약", placeholder: "일자별 주요 경위와 첨부 증빙 번호를 연결해 적으세요." }
+        ],
+        defaultRecipient: "경기광주세무서장 귀하",
+        defaultData: {
+          submitter: "김현덕 (1979. 07. 23.)",
+          address: "경기도 안산시 단원구 당곡2로 30, 909동 103호",
+          contact: "010-3733-7836",
+          targetEntity: "주식회사 드림스타트컨설팅 (267-88-03118)",
+          noticeNo: "경기광주세무서 (하남지서) / 하남지서-345252 (2026. 10. 29.)",
+          issueAmount: "2024년 귀속 인정상여 342,919,014원 (예상세액 97,541,884원)",
+          sections: {
+            summary: "제출인은 형식상 명의만 대여하였을 뿐 실질적 사업 운영이나 자금 귀속과 무관하므로 실질과세원칙에 따라 해당 소득처분은 취소되어야 합니다.",
+            reason1: "명의대여 대가를 수령하거나 쟁점 금액을 사적으로 취득·사용한 사실이 없습니다.",
+            reason2: "실질 운영자의 지시·계좌 집행 내역, 대표자 변경 등기 및 확인서 등 증빙으로 실질 주체를 소명합니다.",
+            timeline: "• 2024. 01. 11. 법인 설립 초기 자금 입금 및 집행\n• 2024. 01. 18. 법인계좌 개설 및 계좌·OTP 전달\n• 2024. 10. 08. 대표이사 변경 (2024. 10. 10. 등기)"
+          },
+          recipient: "경기광주세무서장 (하남지서 법인팀) 귀하"
+        }
+      },
+
+      complaint: {
+        label: "고소장 (형사)",
+        title: "고   소   장",
+        evidencePrefix: "증 제",
+        evidenceStyle: "hojeung", // 증 제1호증 형태
+        metaFields: [
+          { key: "complainant", label: "고소인 성명·주민(생년)번호", placeholder: "성명, 생년월일/연락처" },
+          { key: "address", label: "고소인 주소", placeholder: "도로명 주소" },
+          { key: "contact", label: "연락처", placeholder: "휴대전화 번호" },
+          { key: "accused", label: "피고소인 성명(또는 불상)", placeholder: "성명, 연락처 또는 인적사항" },
+          { key: "charge", label: "고소 죄명", placeholder: "예: 사기죄, 횡령죄, 업무상배임죄 등" }
+        ],
+        sections: [
+          { id: "purpose", heading: "1. 고소 취지", placeholder: "피고소인을 ○○죄로 처벌하여 주시기 바랍니다." },
+          { id: "facts", heading: "2. 범죄사실", placeholder: "일시, 장소, 행위 태양, 피해 금액 및 인과관계를 육하원칙에 따라 기재하세요." },
+          { id: "reason", heading: "3. 고소 이유", placeholder: "기망·횡령·배임의 고의와 피해 발생 경위를 입증자료(증 제○호증)와 함께 설명하세요." }
+        ],
+        defaultRecipient: "○○경찰서장 (또는 ○○지방검찰청 검사장) 귀하",
+        defaultData: {
+          complainant: "",
+          address: "",
+          contact: "",
+          accused: "",
+          charge: "",
+          sections: {
+            purpose: "피고소인을 엄벌에 처하여 주시기 바랍니다.",
+            facts: "",
+            reason: ""
+          },
+          recipient: "○○경찰서장 귀하"
+        }
+      },
+
+      civil_suit: {
+        label: "소장 (민사)",
+        title: "소          장",
+        evidencePrefix: "갑 제",
+        evidenceStyle: "hojeung",
+        metaFields: [
+          { key: "plaintiff", label: "원고 성명(또는 법인명)", placeholder: "원고 성명/상호, 주소, 연락처" },
+          { key: "defendant", label: "피고 성명(또는 법인명)", placeholder: "피고 성명/상호, 주소, 연락처" },
+          { key: "caseName", label: "사건명", placeholder: "예: 대여금 청구의 소, 손해배상(기) 청구의 소" },
+          { key: "value", label: "소가 (청구금액)", placeholder: "예: 금 50,000,000원" }
+        ],
+        sections: [
+          { id: "claim", heading: "청 구 취 지", placeholder: "1. 피고는 원고에게 금 ○○원 및 이에 대한 소장 부본 송달 다음 날부터 다 갚는 날까지 연 ○%의 비율에 의한 돈을 지급하라.\n2. 소송비용은 피고가 부담한다.\n3. 제1항은 가집행할 수 있다." },
+          { id: "cause", heading: "청 구 원 인", placeholder: "1. 당사자 지위 및 계약·거래 경위\n2. 피고의 채무불이행 또는 불법행위 사실\n3. 손해액·청구액 산정 및 입증방법(갑 제1호증 이하)" }
+        ],
+        defaultRecipient: "○○지방법원 귀중",
+        defaultData: {
+          plaintiff: "",
+          defendant: "",
+          caseName: "",
+          value: "",
+          sections: {
+            claim: "",
+            cause: ""
+          },
+          recipient: "○○지방법원 귀중"
+        }
+      },
+
+      answer: {
+        label: "답변서 / 준비서면",
+        title: "답   변   서",
+        evidencePrefix: "을 제",
+        evidenceStyle: "hojeung",
+        metaFields: [
+          { key: "caseNo", label: "사건번호", placeholder: "예: 2026가단12345" },
+          { key: "caseName", label: "사건명", placeholder: "예: 대여금 청구의 소" },
+          { key: "plaintiff", label: "원고", placeholder: "원고 성명/상호" },
+          { key: "defendant", label: "피고 (제출인)", placeholder: "피고 성명/상호, 주소, 연락처" }
+        ],
+        sections: [
+          { id: "answerClaim", heading: "답 변 취 지", placeholder: "1. 원고의 청구를 기각한다.\n2. 소송비용은 원고가 부담한다." },
+          { id: "answerCause", heading: "답 변 원 인", placeholder: "원고 청구원인 사실에 대한 인정·부인 여부와 피고의 항변 사유를 을 제○호증과 함께 기재하세요." }
+        ],
+        defaultRecipient: "○○지방법원 민사제○단독 귀중",
+        defaultData: {
+          caseNo: "",
+          caseName: "",
+          plaintiff: "",
+          defendant: "",
+          sections: {
+            answerClaim: "1. 원고의 청구를 기각한다.\n2. 소송비용은 원고가 부담한다.",
+            answerCause: ""
+          },
+          recipient: "○○지방법원 귀중"
+        }
+      },
+
+      opinion: {
+        label: "의견서 / 소명서",
+        title: "의   견   서",
+        evidencePrefix: "증빙 ",
+        evidenceStyle: "bracket",
+        metaFields: [
+          { key: "submitter", label: "제출인 성명·연락처", placeholder: "성명, 생년월일, 연락처" },
+          { key: "address", label: "주소", placeholder: "제출인 주소" },
+          { key: "refNo", label: "사건번호 / 접수번호 / 안건명", placeholder: "관련 사건·민원·조사 번호" }
+        ],
+        sections: [
+          { id: "summary", heading: "1. 의견 요지", placeholder: "제출하려는 핵심 입장 및 요청 사항을 요약하세요." },
+          { id: "detail", heading: "2. 상세 의견 및 사실관계", placeholder: "구체적 사실관계, 법리·제도적 근거, 첨부 자료 설명을 기재하세요." }
+        ],
+        defaultRecipient: "○○기관장 귀하",
+        defaultData: {
+          submitter: "",
+          address: "",
+          refNo: "",
+          sections: {
+            summary: "",
+            detail: ""
+          },
+          recipient: "○○기관장 귀하"
+        }
+      },
+
+      demand: {
+        label: "청구서 / 내용증명",
+        title: "청   구   서",
+        evidencePrefix: "갑 제",
+        evidenceStyle: "hojeung",
+        metaFields: [
+          { key: "claimant", label: "청구인(발신인)", placeholder: "성명/상호, 주소, 연락처" },
+          { key: "counterparty", label: "피청구인(수신인)", placeholder: "성명/상호, 주소, 연락처" },
+          { key: "amount", label: "청구 금액 / 이행 요구사항", placeholder: "예: 금 ○○원 또는 ○○ 이행 요구" },
+          { key: "deadline", label: "이행 기한", placeholder: "예: 본 서면 도달일로부터 14일 이내" }
+        ],
+        sections: [
+          { id: "facts", heading: "1. 사실관계 및 발생 경위", placeholder: "계약·거래·분쟁 경위를 일자순으로 기재하세요." },
+          { id: "demandText", heading: "2. 청구 및 최고 사항", placeholder: "구체적인 지급·이행 방법(계좌번호, 기한 등)과 미이행 시 법적 조치 예고를 기재하세요." }
+        ],
+        defaultRecipient: "피청구인 귀하",
+        defaultData: {
+          claimant: "",
+          counterparty: "",
+          amount: "",
+          deadline: "",
+          sections: {
+            facts: "",
+            demandText: ""
+          },
+          recipient: "피청구인 귀하"
+        }
+      }
+    };
+
+    /* =========================================================================
+       [상태 관리 영역] 현재 선택된 문서 종류별 데이터 및 입증자료 목록
+       ========================================================================= */
+    const STORAGE_KEY = "legal_doc_builder_v1";
+
+    function createInitialState() {
+      const today = new Date().toISOString().slice(0, 10).replace(/-/g, ". ") + ".";
+      const docs = {};
+      for (const [key, tpl] of Object.entries(DOC_TEMPLATES)) {
+        docs[key] = {
+          meta: { ...tpl.defaultData },
+          sections: { ...(tpl.defaultData.sections || {}) },
+          docDate: today,
+          recipient: tpl.defaultData.recipient || tpl.defaultRecipient,
+          evidences: []
+        };
+      }
+      return {
+        currentType: "tax_explain",
+        docs
+      };
+    }
+
+    let appState = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.docs && DOC_TEMPLATES[parsed.currentType]) {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.warn("저장된 상태 불러오기 실패:", e);
+      }
+      return createInitialState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.warn("localStorage 용량 또는 저장 제한:", e);
+      }
+    }
+
+    function getCurrentTpl() {
+      return DOC_TEMPLATES[appState.currentType];
+    }
+
+    function getCurrentDoc() {
+      return appState.docs[appState.currentType];
+    }
+
+    function formatEvidenceLabel(idx) {
+      const tpl = getCurrentTpl();
+      const num = idx + 1;
+      if (tpl.evidenceStyle === "hojeung") {
+        return `${tpl.evidencePrefix}${num}호증`;
+      }
+      return `[${tpl.evidencePrefix}${num}]`;
+    }
+
+    /* =========================================================================
+       [UI 렌더링 영역] 좌측 폼 생성 및 우측 A4 미리보기 렌더링
+       ========================================================================= */
+    function renderEditorForm() {
+      const tpl = getCurrentTpl();
+      const doc = getCurrentDoc();
+      document.getElementById("docTypeSelect").value = appState.currentType;
+
+      // 1. 메타 필드
+      const metaContainer = document.getElementById("metaFieldsContainer");
+      metaContainer.innerHTML = "";
+      tpl.metaFields.forEach((f) => {
+        const div = document.createElement("div");
+        div.className = "field-row";
+        const val = doc.meta[f.key] || "";
+        div.innerHTML = `
+          <label>${escapeHtml(f.label)}</label>
+          <input type="text" data-meta-key="${f.key}" value="${escapeAttr(val)}" placeholder="${escapeAttr(f.placeholder || "")}" oninput="onMetaInput(this)" />
+        `;
+        metaContainer.appendChild(div);
+      });
+
+      document.getElementById("docDate").value = doc.docDate || "";
+      document.getElementById("recipient").value = doc.recipient || "";
+
+      // 2. 본문 섹션
+      const secContainer = document.getElementById("sectionsContainer");
+      secContainer.innerHTML = "";
+      tpl.sections.forEach((s) => {
+        const div = document.createElement("div");
+        div.className = "field-row";
+        const val = doc.sections[s.id] || "";
+        div.innerHTML = `
+          <label>${escapeHtml(s.heading)}</label>
+          <textarea data-sec-id="${s.id}" placeholder="${escapeAttr(s.placeholder || "")}" oninput="onSecInput(this)">${escapeHtml(val)}</textarea>
+        `;
+        secContainer.appendChild(div);
+      });
+
+      // 3. 증빙 리스트
+      renderEvidenceEditorList();
+    }
+
+    function renderEvidenceEditorList() {
+      const doc = getCurrentDoc();
+      const listEl = document.getElementById("evidenceListContainer");
+      listEl.innerHTML = "";
+
+      doc.evidences.forEach((ev, idx) => {
+        const label = formatEvidenceLabel(idx);
+        const box = document.createElement("div");
+        box.className = "ev-item-box";
+        const thumbHtml = ev.imageDataUrl
+          ? `<img class="ev-thumb" src="${ev.imageDataUrl}" alt="미리보기" />`
+          : `<div class="ev-thumb" style="display:flex;align-items:center;justify-content:center;font-size:10px;color:#64748b;">문서</div>`;
+
+        box.innerHTML = `
+          <div class="ev-item-head">
+            <div style="display:flex;align-items:center;gap:8px;">
+              ${thumbHtml}
+              <span>${escapeHtml(label)}</span>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button type="button" class="small" onclick="moveEvidence(${idx}, -1)" ${idx === 0 ? "disabled" : ""}>▲</button>
+              <button type="button" class="small" onclick="moveEvidence(${idx}, 1)" ${idx === doc.evidences.length - 1 ? "disabled" : ""}>▼</button>
+              <button type="button" class="small danger" onclick="removeEvidence(${idx})">삭제</button>
+            </div>
+          </div>
+          <div class="field-row">
+            <label>증빙 명칭</label>
+            <input type="text" value="${escapeAttr(ev.title || "")}" placeholder="예: 계좌 거래내역서, 계약서 사본 등" oninput="updateEvidenceField(${idx}, 'title', this.value)" />
+          </div>
+          <div class="field-row">
+            <label>입증 취지 / 설명</label>
+            <input type="text" value="${escapeAttr(ev.purpose || "")}" placeholder="예: 실질 자금 집행 사실 입증" oninput="updateEvidenceField(${idx}, 'purpose', this.value)" />
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select style="width:auto;" onchange="updateEvidenceField(${idx}, 'layout', this.value)">
+              <option value="single" ${ev.layout !== "two" ? "selected" : ""}>1단 배치 (전체 1장)</option>
+              <option value="two" ${ev.layout === "two" ? "selected" : ""}>2단 배치 (나란히 묶기)</option>
+            </select>
+            ${ev.textContent ? `<span style="font-size:11px;color:#0f766e;">텍스트 추출됨 (${ev.textContent.length}자)</span>` : ""}
+          </div>
+        `;
+        listEl.appendChild(box);
+      });
+    }
+
+    function renderPreviewPages() {
+      const tpl = getCurrentTpl();
+      const doc = getCurrentDoc();
+      const preview = document.getElementById("previewPane");
+      preview.innerHTML = "";
+
+      const pages = [];
+
+      // 본문 1페이지: 제목 + 기본사항 + 섹션
+      let p1Html = `<div class="a4-title">${escapeHtml(tpl.title)}</div>`;
+      p1Html += `<div class="a4-h2">기본 사항</div><table class="a4-table"><tbody>`;
+      tpl.metaFields.forEach((f) => {
+        const v = doc.meta[f.key] || "-";
+        p1Html += `<tr><td class="lbl">${escapeHtml(f.label)}</td><td contenteditable="true" data-meta="${f.key}" title="눌러서 바로 고치세요">${escapeHtml(v)}</td></tr>`;
+      });
+      p1Html += `</tbody></table>`;
+
+      tpl.sections.forEach((s) => {
+        const bodyVal = doc.sections[s.id] || "";
+        p1Html += `<div class="a4-h2">${escapeHtml(s.heading)}</div>`;
+        p1Html += `<div class="a4-sec-body" contenteditable="true" data-sec="${s.id}" title="눌러서 바로 고치세요">${escapeHtml(bodyVal)}</div>`;
+      });
+
+      // 입증자료 목록 표 (증빙이 있을 때 표시)
+      if (doc.evidences.length > 0) {
+        p1Html += `<div class="a4-h2">입증자료(첨부서류) 목록</div>`;
+        p1Html += `<table class="a4-table"><thead><tr><th style="width:14%">번호</th><th style="width:38%">서류 명칭</th><th style="width:48%">입증 취지</th></tr></thead><tbody>`;
+        doc.evidences.forEach((ev, idx) => {
+          p1Html += `<tr>
+            <td style="text-align:center;font-weight:700;">${escapeHtml(formatEvidenceLabel(idx))}</td>
+            <td>${escapeHtml(ev.title || "(명칭 미입력)")}</td>
+            <td>${escapeHtml(ev.purpose || "")}</td>
+          </tr>`;
+        });
+        p1Html += `</tbody></table>`;
+      }
+
+      const primaryParty =
+        doc.meta.submitter || doc.meta.complainant || doc.meta.plaintiff ||
+        doc.meta.defendant || doc.meta.claimant || "";
+
+      p1Html += `
+        <div class="a4-sign">
+          ${escapeHtml(doc.docDate || "")}<br/>
+          제출인 : <b>${escapeHtml(primaryParty)}</b> &nbsp;&nbsp;(인)
+        </div>
+        <div class="a4-to">${escapeHtml(doc.recipient || "")}</div>
+      `;
+
+      pages.push(p1Html);
+
+      // 뒷부분: 입증자료 페이지 (1단 또는 2단 묶음)
+      let i = 0;
+      while (i < doc.evidences.length) {
+        const ev = doc.evidences[i];
+        const label = formatEvidenceLabel(i);
+
+        if (ev.layout === "two" && i + 1 < doc.evidences.length && doc.evidences[i + 1].layout === "two") {
+          const ev2 = doc.evidences[i + 1];
+          const label2 = formatEvidenceLabel(i + 1);
+          const bodyHtml = `
+            <div class="ev-page-hdr">
+              <div><span class="ev-badge">${escapeHtml(label)} · ${escapeHtml(label2)}</span><b>${escapeHtml(ev.title || "첨부자료")} / ${escapeHtml(ev2.title || "첨부자료")}</b></div>
+              <div style="font-size:8.8pt;color:#334155;margin-top:3px;">${escapeHtml(ev.purpose || "")} ${ev2.purpose ? " / " + escapeHtml(ev2.purpose) : ""}</div>
+            </div>
+            <div class="ev-grid-2">
+              <div class="ev-grid-cell">
+                <div style="font-size:8.5pt;font-weight:700;color:#1e3a8a;margin-bottom:4px;">${escapeHtml(label)} ${escapeHtml(ev.title || "")}</div>
+                ${renderEvidenceContent(ev, true)}
+              </div>
+              <div class="ev-grid-cell">
+                <div style="font-size:8.5pt;font-weight:700;color:#1e3a8a;margin-bottom:4px;">${escapeHtml(label2)} ${escapeHtml(ev2.title || "")}</div>
+                ${renderEvidenceContent(ev2, true)}
+              </div>
+            </div>
+          `;
+          pages.push(bodyHtml);
+          i += 2;
+        } else {
+          const bodyHtml = `
+            <div class="ev-page-hdr">
+              <div><span class="ev-badge">${escapeHtml(label)}</span><b>${escapeHtml(ev.title || "첨부서류")}</b></div>
+              <div style="font-size:8.8pt;color:#334155;margin-top:3px;">입증 취지: ${escapeHtml(ev.purpose || "")}</div>
+            </div>
+            ${renderEvidenceContent(ev, false)}
+          `;
+          pages.push(bodyHtml);
+          i += 1;
+        }
+      }
+
+      const totalPages = pages.length;
+      pages.forEach((htmlContent, pIdx) => {
+        const pageDiv = document.createElement("div");
+        pageDiv.className = "a4-page";
+        pageDiv.innerHTML = `
+          ${htmlContent}
+          <div class="page-num-foot">- ${pIdx + 1} / ${totalPages} -</div>
+        `;
+        preview.appendChild(pageDiv);
+      });
+    }
+
+    function renderEvidenceContent(ev, isCompact) {
+      if (ev.imageDataUrl) {
+        const cls = isCompact ? "" : "ev-single-img";
+        return `<img class="${cls}" src="${ev.imageDataUrl}" alt="${escapeAttr(ev.title || "증빙")}" />`;
+      }
+      if (ev.textContent) {
+        return `<div style="white-space:pre-wrap;font-size:9pt;border:1px solid #cbd5e1;padding:10px;background:#fafafa;">${escapeHtml(ev.textContent)}</div>`;
+      }
+      return `<div style="padding:24px;border:1px dashed #cbd5e1;text-align:center;color:#64748b;font-size:9.5pt;">(이미지 또는 텍스트 파일이 연결되지 않은 증빙 항목입니다)</div>`;
+    }
+
+    function syncAndRender() {
+      const doc = getCurrentDoc();
+      doc.docDate = document.getElementById("docDate").value;
+      doc.recipient = document.getElementById("recipient").value;
+      saveState();
+      renderPreviewPages();
+    }
+
+    function onMetaInput(el) {
+      const key = el.getAttribute("data-meta-key");
+      getCurrentDoc().meta[key] = el.value;
+      saveState();
+      renderPreviewPages();
+    }
+
+    function onSecInput(el) {
+      const id = el.getAttribute("data-sec-id");
+      getCurrentDoc().sections[id] = el.value;
+      saveState();
+      renderPreviewPages();
+    }
+
+    /* =========================================================================
+       [파일 처리 영역] PDF/이미지/TXT 업로드 및 증빙 순서·배치 조작
+       ========================================================================= */
+    const dropzone = document.getElementById("dropzone");
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer && e.dataTransfer.files) {
+        handleFiles(e.dataTransfer.files);
+      }
+    });
+
+    async function handleFiles(fileList) {
+      const doc = getCurrentDoc();
+      for (const file of Array.from(fileList)) {
+        const lower = file.name.toLowerCase();
+        if (lower.endsWith(".pdf") && window.pdfjsLib) {
+          const buf = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+          for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+            const page = await pdf.getPage(pageNum);
+            const viewport = page.getViewport({ scale: 1.5 });
+            const canvas = document.createElement("canvas");
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            const ctx = canvas.getContext("2d");
+            await page.render({ canvasContext: ctx, viewport }).promise;
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+            doc.evidences.push({
+              title: `${file.name} (${pageNum}/${pdf.numPages}쪽)`,
+              purpose: "",
+              layout: "single",
+              imageDataUrl: dataUrl,
+              textContent: ""
+            });
+          }
+        } else if (file.type.startsWith("image/")) {
+          const dataUrl = await readFileAsDataUrl(file);
+          doc.evidences.push({
+            title: file.name,
+            purpose: "",
+            layout: "single",
+            imageDataUrl: dataUrl,
+            textContent: ""
+          });
+        } else {
+          const txt = await file.text();
+          doc.evidences.push({
+            title: file.name,
+            purpose: "",
+            layout: "single",
+            imageDataUrl: "",
+            textContent: txt
+          });
+        }
+      }
+      saveState();
+      renderEvidenceEditorList();
+      renderPreviewPages();
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function addEmptyEvidence() {
+      getCurrentDoc().evidences.push({
+        title: "",
+        purpose: "",
+        layout: "single",
+        imageDataUrl: "",
+        textContent: ""
+      });
+      saveState();
+      renderEvidenceEditorList();
+      renderPreviewPages();
+    }
+
+    function updateEvidenceField(idx, field, val) {
+      const ev = getCurrentDoc().evidences[idx];
+      if (!ev) return;
+      ev[field] = val;
+      saveState();
+      renderPreviewPages();
+    }
+
+    function moveEvidence(idx, delta) {
+      const arr = getCurrentDoc().evidences;
+      const target = idx + delta;
+      if (target < 0 || target >= arr.length) return;
+      const temp = arr[idx];
+      arr[idx] = arr[target];
+      arr[target] = temp;
+      saveState();
+      renderEvidenceEditorList();
+      renderPreviewPages();
+    }
+
+    function removeEvidence(idx) {
+      getCurrentDoc().evidences.splice(idx, 1);
+      saveState();
+      renderEvidenceEditorList();
+      renderPreviewPages();
+    }
+
+    /* =========================================================================
+       [Gemini AI 초안 생성 및 JSON 백업/복원]
+       ========================================================================= */
+    async function runAiAutoDraft() {
+      const apiKey = (window.KTS_AI && window.KTS_AI.key) || "";
+      if (!apiKey) {
+        alert("Gemini API 키를 먼저 입력해 주세요. (수동 입력 및 PDF 출력은 API 키 없이 바로 가능합니다.)");
+        return;
+      }
+
+      const tpl = getCurrentTpl();
+      const doc = getCurrentDoc();
+
+      const parts = [];
+      const promptText = `
+당신은 대한민국 법률·세무 서류 작성 보조자입니다.
+선택된 문서 양식: "${tpl.label}" (${tpl.title})
+입증자료 번호 형식: ${formatEvidenceLabel(0)} 부터 순차 부여
+
+현재 입력된 메타정보: ${JSON.stringify(doc.meta)}
+첨부된 입증자료 목록: ${JSON.stringify(doc.evidences.map((e, i) => ({
+        번호: formatEvidenceLabel(i),
+        명칭: e.title,
+        취지: e.purpose,
+        발췌텍스트: (e.textContent || "").slice(0, 800)
+      })))}
+
+위 자료를 바탕으로 다음 JSON 형식만으로 응답하세요:
+{
+  "sections": { ${tpl.sections.map((s) => `"${s.id}": "작성된 초안 문자열"`).join(", ")} },
+  "evidenceUpdates": [ { "index": 0, "title": "정리된 서류명", "purpose": "입증 취지" } ]
+}
+`;
+      parts.push({ text: promptText });
+
+      doc.evidences.forEach((ev) => {
+        if (ev.imageDataUrl && ev.imageDataUrl.startsWith("data:image/")) {
+          const [metaPart, b64] = ev.imageDataUrl.split(",");
+          const mimeType = metaPart.match(/data:(.*?);base64/)?.[1] || "image/jpeg";
+          parts.push({ inlineData: { mimeType, data: b64 } });
+        }
+      });
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig: { responseMimeType: "application/json" }
+            })
+          }
+        );
+        const data = await res.json();
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+        const parsed = JSON.parse(rawText);
+
+        if (parsed.sections) {
+          Object.assign(doc.sections, parsed.sections);
+        }
+        if (Array.isArray(parsed.evidenceUpdates)) {
+          parsed.evidenceUpdates.forEach((u) => {
+            if (typeof u.index === "number" && doc.evidences[u.index]) {
+              if (u.title) doc.evidences[u.index].title = u.title;
+              if (u.purpose) doc.evidences[u.index].purpose = u.purpose;
+            }
+          });
+        }
+
+        saveState();
+        renderEditorForm();
+        renderPreviewPages();
+        alert("AI 초안 생성이 완료되었습니다. 내용을 검토하고 수정해 주세요.");
+      } catch (err) {
+        console.error(err);
+        alert("AI 초안 생성 중 오류가 발생했습니다: " + err.message);
+      }
+    }
+
+    function exportProjectJson() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `서류작성_백업_${appState.currentType}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importProjectJson(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      file.text().then((txt) => {
+        try {
+          const parsed = JSON.parse(txt);
+          if (parsed && parsed.docs) {
+            appState = parsed;
+            saveState();
+            renderEditorForm();
+            renderPreviewPages();
+            alert("백업 파일을 불러왔습니다.");
+          }
+        } catch (e) {
+          alert("올바른 JSON 백업 파일이 아닙니다.");
+        }
+      });
+    }
+
+    function resetCurrentDoc() {
+      if (!confirm("현재 선택된 서류 양식의 입력 내용을 초기화할까요?")) return;
+      const fresh = createInitialState();
+      appState.docs[appState.currentType] = fresh.docs[appState.currentType];
+      saveState();
+      renderEditorForm();
+      renderPreviewPages();
+    }
+
+    document.getElementById("docTypeSelect").addEventListener("change", (e) => {
+      appState.currentType = e.target.value;
+      saveState();
+      renderEditorForm();
+      renderPreviewPages();
+    });
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, "&#39;");
+    }
+
+    // 초기 렌더링
+    renderEditorForm();
+    renderPreviewPages();
+  </script>
+
+<div class="ktspv" id="ktsPv" role="dialog" aria-modal="true" aria-label="확대 미리보기">
+  <div class="hd">
+    <button id="ktsPvBack" type="button" style="min-height:34px;padding:0 12px;border-radius:9px;border:1px solid #2c4062;background:#12233c;color:#b9c7db;font-weight:800;font-size:12.5px;cursor:pointer">← 뒤로가기</button>
+    <b>확대 미리보기</b>
+    <div class="zoom">
+      <button type="button" id="ktsZOut" aria-label="축소">−</button>
+      <span id="ktsZPct">100%</span>
+      <button type="button" id="ktsZIn" aria-label="확대">+</button>
+      <button type="button" id="ktsZFit" style="min-width:56px;font-size:12px">맞춤</button>
+    </div>
+  </div>
+  <div class="sc" id="ktsSc"><div class="stage" id="ktsStage"></div></div>
+  <div class="bt">
+    <button type="button" class="main" id="ktsPng">이미지 저장</button>
+    <button type="button" id="ktsPdf">PDF 저장</button>
+    <button type="button" id="ktsHwp">한글(.hwpx) 저장</button>
+    <button type="button" id="ktsJson">작업 백업(JSON)</button>
+    <button type="button" id="ktsClose">닫기</button>
+  </div>
+</div>
+<div class="ktstoast" id="ktsToast" role="status" aria-live="polite"></div>
+
+<script>
+/* =========================================================================
+   KTS 원클릭 이식분 (412) — 1칸 원클릭 · API키 숨김 · 확대 미리보기 · 클릭 수정
+   · PDF / 이미지(PNG) / 한글(.hwpx) 저장 · 첨부 전부 본문 뒤 병합
+   ========================================================================= */
+(function(){
+  'use strict';
+  var $ = function(s){ return document.querySelector(s); };
+  /* 412 — API 키 입력란은 화면에서 완전히 없앤다(원클릭 백엔드/무료 열쇠만 사용) */
+  (function(){
+    var k=document.getElementById('geminiApiKey');
+    if(k){ var c=k.closest('.card'); if(c) c.remove(); }
+    Array.prototype.forEach.call(document.querySelectorAll('.card'), function(cd){
+      if(/Gemini API 키/.test(cd.textContent||'')) cd.remove();
+    });
+  })();
+  function toast(m){ var t=$('#ktsToast'); if(!t) return; t.textContent=m; t.classList.add('on');
+    clearTimeout(t._t); t._t=setTimeout(function(){ t.classList.remove('on'); }, 2600); }
+  function today(){ var d=new Date(); return d.getFullYear()+'. '+String(d.getMonth()+1).padStart(2,'0')+'. '+String(d.getDate()).padStart(2,'0')+'.'; }
+
+  /* ---------- ① 파일 첨부 → 기존 증빙 파이프라인 재사용 ---------- */
+  var fc=$('#ktsFiles');
+  if(fc) fc.addEventListener('change', function(){
+    var n=(this.files||[]).length;
+    $('#ktsFileCnt').textContent = n ? (n+'장 넣는 중…') : '0장';
+    try{
+      if(typeof handleFiles==='function'){ handleFiles(this.files); }
+    }catch(e){ console.warn(e); }
+    setTimeout(function(){ var d=getCurrentDoc(); $('#ktsFileCnt').textContent=(d.evidences.length||0)+'장 첨부됨'; }, 2500);
+  });
+
+  /* ---------- ② 상황 설명 → 메타·본문·증빙 정리 (AI / 기본 모드) ---------- */
+  function numbersIn(t){
+    var out={}, m;
+    m=t.match(/([0-9][0-9,\.]*)\s*억/); if(m) out.eok=parseFloat(m[1].replace(/,/g,''));
+    m=t.match(/([0-9][0-9,\.]*)\s*만\s*원/); if(m) out.man=parseFloat(m[1].replace(/,/g,''));
+    m=t.match(/0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}/); if(m) out.tel=m[0];
+    m=t.match(/(\d{4})\s*년\s*(\d{1,2})\s*월/); if(m) out.date=m[0];
+    return out;
+  }
+  function amountText(t){
+    var n=numbersIn(t), v=0;
+    if(n.eok) v+=n.eok*1e8;
+    if(n.man) v+=n.man*1e4;
+    if(!v) return '';
+    return '금 ' + v.toLocaleString('ko-KR') + '원';
+  }
+  /* 412 — 상황 설명만 보고 서류 종류를 먼저 고른다 (세무 소명서가 기본값으로 남지 않게) */
+  function inferType(text){
+    var t = String(text||'');
+    if(/고소|처벌|형사/.test(t)) return 'complaint';
+    if(/내용증명|지급명령|청구서|최고장/.test(t)) return 'demand';
+    if(/답변서|준비서면|피고.*답변/.test(t)) return 'answer';
+    if(/과세|세무|소명|국세|부가세|종합소득/.test(t)) return 'tax_explain';
+    if(/소장|대여금|청구의 소|손해배상|원고|피고|소송/.test(t)) return 'civil_suit';
+    if(/의견서|진정|민원|소명서/.test(t)) return 'opinion';
+    return null;
+  }
+  function resetDoc(type){
+    var tpl = DOC_TEMPLATES[type]; if(!tpl) return null;
+    if(!appState.docs[type]) appState.docs[type] = {};
+    var keep = (appState.docs[type] && appState.docs[type].evidences) || [];
+    appState.docs[type] = {
+      meta: Object.assign({}, tpl.defaultData),
+      sections: Object.assign({}, (tpl.defaultData && tpl.defaultData.sections) || {}),
+      docDate: today(),
+      recipient: tpl.defaultRecipient || (tpl.defaultData && tpl.defaultData.recipient) || '',
+      evidences: keep
+    };
+    appState.currentType = type;
+    var sel=document.getElementById('docTypeSelect'); if(sel) sel.value=type;
+    return appState.docs[type];
+  }
+
+  function baseFill(text){
+    var tpl=getCurrentTpl(), doc=getCurrentDoc(), n=numbersIn(text);
+    if(!doc.docDate || doc.docDate==='-') doc.docDate=today();
+    if(!doc.recipient) doc.recipient=tpl.defaultRecipient||'';
+    else if(/^○/.test(doc.recipient)) doc.recipient=tpl.defaultRecipient||doc.recipient;
+    tpl.metaFields.forEach(function(f){
+      if(doc.meta[f.key] && !/^(○|-\s*$)/.test(String(doc.meta[f.key]))) return;
+      if(/연락|전화|휴대/.test(f.label) && n.tel) doc.meta[f.key]=n.tel;
+      if(/주소/.test(f.label) && /[가-힣]+(시|군|구)\s/.test(text)){
+        var a=text.match(/[가-힣]+(?:시|군|구)[^\n,]{0,40}/); if(a) doc.meta[f.key]=a[0].trim();
+      }
+      if(/금액|소가|청구/.test(f.label)){ var amt=amountText(text); if(amt) doc.meta[f.key]=amt; }
+      if(/성명|이름|원고|피고|고소인/.test(f.label) && !doc.meta[f.key]){
+        var nm=text.match(/[가-힣]{2,4}(?=\s*(?:씨|님|에게|이|가|은|는))/);
+        if(nm) doc.meta[f.key]=nm[0];
+      }
+    });
+    var lines=text.split(/\n+/).map(function(x){return x.trim();}).filter(Boolean);
+    tpl.sections.forEach(function(sec,i){
+      var cur = doc.sections[sec.id];
+      if(cur && cur.trim().length>4 && !/작성|입력|예시/.test(cur)) return;
+      doc.sections[sec.id] = (i===0 ? text : (lines[i-1] || '위 청구취지 및 사실관계와 같습니다.'));
+    });
+    doc.evidences.forEach(function(ev,i){
+      if(!ev.title || /첨부자료|증빙\s*$/.test(ev.title)) ev.title = '증빙자료 ' + (i+1);
+      if(!ev.purpose) ev.purpose = '본문의 사실관계를 뒷받침하는 자료입니다.';
+    });
+    saveState(); renderEditorForm(); renderPreviewPages();
+  }
+
+  function aiFill(text, onDone){
+    var cfg = window.KTS_AI || {};
+    var key = cfg.key;
+    if(!key){ onDone(false,'no-key'); return; }
+    var tpl=getCurrentTpl(), doc=getCurrentDoc();
+    var schema={
+      meta:{}, sections:{}, evidenceUpdates:[]
+    };
+    tpl.metaFields.forEach(function(f){ schema.meta[f.key]='값'; });
+    tpl.sections.forEach(function(s){ schema.sections[s.id]='본문'; });
+    var parts=[{ text:
+      '대한민국 법률·세무 서류 작성 보조자입니다. 아래 상황 설명과 첨부 증빙을 읽고 서류를 채우세요.\n'
+      + '문서 양식: '+tpl.label+' ('+tpl.title+')\n'
+      + '증빙 번호 형식: '+formatEvidenceLabel(0)+' 부터\n'
+      + '상황 설명:\n'+text+'\n\n'
+      + '증빙 목록: '+JSON.stringify(doc.evidences.map(function(e,i){return {no:i+1,title:e.title||'',file:e.fileName||''};}))+'\n\n'
+      + '아래 JSON 형식만으로 응답하세요(설명 없이 JSON만):\n'
+      + JSON.stringify(schema)
+      + '\n규칙: ① 모르는 값은 빈 문자열 ② 문체는 실제 법원·관서에 내는 정중한 서술체 ③ 금액·날짜·당사자는 상황 설명에 있는 것만 ④ evidenceUpdates 는 증빙마다 명칭과 입증 취지를 구체적으로.'
+    }];
+    doc.evidences.slice(0,4).forEach(function(ev){
+      if(ev.imageDataUrl && /^data:image\//.test(ev.imageDataUrl)){
+        var sp=ev.imageDataUrl.split(','), mime=(sp[0].match(/data:(.*?);base64/)||[])[1]||'image/jpeg';
+        parts.push({ inlineData:{ mimeType:mime, data:sp[1] } });
+      }
+    });
+    var models = (cfg.models&&cfg.models.length)? cfg.models : ['gemini-flash-lite-latest'];
+    var i=0;
+    function tryModel(){
+      if(i>=models.length){ onDone(false,'fail'); return; }
+      var mdl=models[i++];
+      fetch((cfg.endpoint||'https://generativelanguage.googleapis.com/v1beta/models/')+mdl+':generateContent?key='+encodeURIComponent(key),{
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ contents:[{parts:parts}], generationConfig:{ responseMimeType:'application/json', temperature:0.4 } })
+      }).then(function(r){ return r.json(); }).then(function(d){
+        var raw=(d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts||[]).map(function(p){return p.text||'';}).join('');
+        if(!raw) throw new Error('empty');
+        var j=JSON.parse(raw.replace(/^```json/,'').replace(/```$/,'').trim());
+        if(j.meta) Object.keys(j.meta).forEach(function(k){ if(j.meta[k]) doc.meta[k]=j.meta[k]; });
+        if(j.sections) Object.keys(j.sections).forEach(function(k){ if(j.sections[k]) doc.sections[k]=j.sections[k]; });
+        if(Array.isArray(j.evidenceUpdates)) j.evidenceUpdates.forEach(function(u){
+          var idx=(typeof u.index==='number')?u.index:(parseInt(u.no,10)-1);
+          if(doc.evidences[idx]){ if(u.title) doc.evidences[idx].title=u.title; if(u.purpose) doc.evidences[idx].purpose=u.purpose; }
+        });
+        saveState(); renderEditorForm(); renderPreviewPages();
+        onDone(true, mdl);
+      }).catch(function(){ tryModel(); });
+    }
+    tryModel();
+  }
+
+  var go=$('#ktsGo');
+  if(go) go.addEventListener('click', function(){
+    var text=($('#ktsCase').value||'').trim();
+    if(!text){ toast('상황을 먼저 한두 줄 적어 주세요'); $('#ktsCase').focus(); return; }
+    var want = inferType(text);
+    if(want && want !== appState.currentType){
+      resetDoc(want);                     /* 종류가 다르면 그 양식으로 새로 세운다 */
+      renderEditorForm();
+    } else {
+      var d0=getCurrentDoc();             /* 같은 종류면 본문만 새로 채운다(증빙은 유지) */
+      d0.sections = {};
+      d0.docDate = today();
+    }
+    baseFill(text);                       /* 먼저 기본 모드로 서류를 세운다 */
+    go.disabled=true; go.textContent='AI가 정리하는 중…';
+    aiFill(text, function(ok, why){
+      go.disabled=false; go.textContent='한 방에 만들기';
+      if(ok){ toast('AI가 메타·본문·증빙까지 채웠습니다 — 미리보기에서 글자를 눌러 고치세요'); }
+      else if(why==='no-key'){ toast('기본 모드로 서류를 세웠습니다 (AI 열쇠가 없어 적힌 내용 그대로 정리)'); }
+      else { toast('기본 모드로 세웠습니다 — 미리보기에서 글자를 눌러 고치면 됩니다'); }
+      openPv();
+    });
+  });
+
+  /* ---------- ③ 미리보기에서 글자 클릭 즉시 수정 ---------- */
+  var previewPane=$('#previewPane');
+  previewPane.addEventListener('blur', function(e){
+    var el=e.target;
+    if(!el || !el.getAttribute) return;
+    var doc=getCurrentDoc();
+    if(el.getAttribute('data-sec')){
+      doc.sections[el.getAttribute('data-sec')] = el.innerText.replace(/\u00a0/g,' ').trim();
+      saveState(); renderEditorForm(); toast('고친 내용을 반영했습니다');
+    } else if(el.getAttribute('data-meta')){
+      doc.meta[el.getAttribute('data-meta')] = el.innerText.replace(/\u00a0/g,' ').trim();
+      saveState(); renderEditorForm(); toast('고친 내용을 반영했습니다');
+    }
+  }, true);
+
+  /* ---------- ④ 확대 미리보기 ---------- */
+  var pv=$('#ktsPv'), zoom=1, home=previewPane.parentNode;
+  function openPv(){
+    renderPreviewPages();
+    $('#ktsStage').appendChild(previewPane);
+    previewPane.style.display='block';
+    zoom=1; paint();
+    pv.classList.add('on');
+  }
+  function closePv(){
+    pv.classList.remove('on');
+    home.appendChild(previewPane);
+    previewPane.style.display='';
+    $('#ktsStage').style.transform='';
+  }
+  function paint(){ $('#ktsStage').style.transform='scale('+zoom+')'; $('#ktsZPct').textContent=Math.round(zoom*100)+'%'; }
+  $('#ktsPvBtn').addEventListener('click', openPv);
+  $('#ktsPvBack').addEventListener('click', closePv);
+  $('#ktsClose').addEventListener('click', closePv);
+  $('#ktsZIn').addEventListener('click', function(){ zoom=Math.min(2.4, zoom+0.15); paint(); });
+  $('#ktsZOut').addEventListener('click', function(){ zoom=Math.max(0.4, zoom-0.15); paint(); });
+  $('#ktsZFit').addEventListener('click', function(){ zoom=1; paint(); });
+  if($('#ktsBack')) $('#ktsBack').addEventListener('click', function(){ try{ history.back(); }catch(e){ location.href='/'; } });
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape' && pv.classList.contains('on')) closePv(); });
+
+  /* ---------- ⑤ 저장: PDF ---------- */
+  $('#ktsPdf').addEventListener('click', function(){
+    closePv();
+    toast('인쇄 창에서 「PDF로 저장」을 고르세요');
+    setTimeout(function(){ window.print(); }, 400);
+  });
+
+  /* ---------- ⑥ 저장: 이미지(PNG) ---------- */
+  function loadCanvasLib(cb){
+    if(window.html2canvas) return cb(true);
+    var s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+    s.onload=function(){ cb(!!window.html2canvas); };
+    s.onerror=function(){ cb(false); };
+    document.head.appendChild(s);
+  }
+  $('#ktsPng').addEventListener('click', function(){
+    loadCanvasLib(function(ok){
+      if(!ok){ toast('이미지 저장 도구를 불러오지 못했습니다 — PDF 저장을 써 주세요'); return; }
+      var pages=previewPane.querySelectorAll('.a4-page');
+      if(!pages.length){ toast('먼저 서류를 만들어 주세요'); return; }
+      var i=0;
+      (function next(){
+        if(i>=pages.length){ toast('이미지로 저장했습니다 ('+pages.length+'장)'); return; }
+        html2canvas(pages[i], { backgroundColor:'#ffffff', scale:2 }).then(function(c){
+          var a=document.createElement('a');
+          a.href=c.toDataURL('image/png');
+          a.download='법률서류_'+(i+1)+'.png'; a.click();
+          i++; setTimeout(next, 400);
+        }).catch(function(){ toast('이미지 저장이 막혔습니다 — PDF 저장을 써 주세요'); });
+      })();
+    });
+  });
+
+  /* ---------- ⑦ 저장: 한글(.hwpx) ---------- */
+  var CRC=(function(){ var t=new Uint32Array(256); for(var n=0;n<256;n++){ var c=n; for(var k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
+  function crc32(u8){ var c=0xFFFFFFFF; for(var i=0;i<u8.length;i++) c=CRC[(c^u8[i])&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+  function zipStore(files){
+    var parts=[], central=[], off=0, enc=new TextEncoder();
+    files.forEach(function(f){
+      var name=enc.encode(f.name), data=typeof f.data==='string'?enc.encode(f.data):f.data;
+      var crc=crc32(data), lh=new DataView(new ArrayBuffer(30));
+      lh.setUint32(0,0x04034b50,true); lh.setUint16(4,20,true); lh.setUint16(6,0,true);
+      lh.setUint16(8,0,true); lh.setUint16(10,0,true); lh.setUint16(12,0x21,true);
+      lh.setUint32(14,crc,true); lh.setUint32(18,data.length,true); lh.setUint32(22,data.length,true);
+      lh.setUint16(26,name.length,true); lh.setUint16(28,0,true);
+      parts.push(new Uint8Array(lh.buffer), name, data);
+      var ch=new DataView(new ArrayBuffer(46));
+      ch.setUint32(0,0x02014b50,true); ch.setUint16(4,20,true); ch.setUint16(6,20,true);
+      ch.setUint16(8,0,true); ch.setUint16(10,0,true); ch.setUint16(12,0,true); ch.setUint16(14,0x21,true);
+      ch.setUint32(16,crc,true); ch.setUint32(20,data.length,true); ch.setUint32(24,data.length,true);
+      ch.setUint16(28,name.length,true); ch.setUint16(30,0,true); ch.setUint16(32,0,true);
+      ch.setUint16(34,0,true); ch.setUint16(36,0,true); ch.setUint32(38,0,true); ch.setUint32(42,off,true);
+      central.push(new Uint8Array(ch.buffer), name);
+      off += 30+name.length+data.length;
+    });
+    var csize=central.reduce(function(a,b){return a+b.length;},0);
+    var eocd=new DataView(new ArrayBuffer(22));
+    eocd.setUint32(0,0x06054b50,true); eocd.setUint16(8,files.length,true); eocd.setUint16(10,files.length,true);
+    eocd.setUint32(12,csize,true); eocd.setUint32(16,off,true);
+    return new Blob(parts.concat(central,[new Uint8Array(eocd.buffer)]),{type:'application/hwp+zip'});
+  }
+  function xe(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  function hwPara(text, charPr, paraPr){
+    var lines=String(text==null?'':text).split('\n');
+    return lines.map(function(ln){
+      return '<hp:p paraPrIDRef="'+paraPr+'" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">'
+        + '<hp:run charPrIDRef="'+charPr+'">'+(ln===''?'<hp:t/>':'<hp:t>'+xe(ln)+'</hp:t>')+'</hp:run></hp:p>';
+    }).join('');
+  }
+  function buildHwpxSection(prefix, doc){
+    var tpl=getCurrentTpl();
+    var out=prefix;
+    out += hwPara(tpl.title, 1, 1);                       /* 제목 크게·가운데 */
+    out += hwPara('', 2, 2);
+    tpl.metaFields.forEach(function(f){ out += hwPara(f.label+' : '+(doc.meta[f.key]||''), 2, 2); });
+    out += hwPara('', 2, 2);
+    tpl.sections.forEach(function(s){
+      out += hwPara(s.heading, 1, 2);
+      out += hwPara(doc.sections[s.id]||'', 2, 2);
+      out += hwPara('', 2, 2);
+    });
+    if(doc.evidences.length){
+      out += hwPara('입증자료(첨부서류) 목록', 1, 2);
+      doc.evidences.forEach(function(ev,i){
+        out += hwPara(formatEvidenceLabel(i)+'  '+(ev.title||'')+' — '+(ev.purpose||''), 2, 2);
+      });
+      out += hwPara('', 2, 2);
+    }
+    out += hwPara(doc.docDate||'', 2, 2);
+    out += hwPara('제출인 : '+(doc.meta.submitter||doc.meta.complainant||doc.meta.plaintiff||doc.meta.defendant||'')+'  (인)', 2, 2);
+    out += hwPara(doc.recipient||'', 2, 2);
+    return out + '</hs:sec>';
+  }
+  /* 421 — 정밀 본문(hwpx)을 만들 수 있게 문단 도구를 열어 둔다 */
+  window.__ktsHw = { para: hwPara };
+  $('#ktsHwp').addEventListener('click', function(){
+    var need=['version.xml','settings.xml','META-INF__manifest.xml','META-INF__container.xml','META-INF__container.rdf','Contents__content.hpf','Contents__header.xml','sec_prefix.xml'];
+    toast('한글 파일을 만드는 중…');
+    Promise.all(need.map(function(n){ return fetch('tpl/'+n).then(function(r){ if(!r.ok) throw new Error(n); return r.text(); }); }))
+      .then(function(txt){
+        var map={}; need.forEach(function(n,i){ map[n]=txt[i]; });
+        var doc=getCurrentDoc();
+        var sec = (window.__ktsStructSection && window.__ktsStructSection(map['sec_prefix.xml'], doc)) || buildHwpxSection(map['sec_prefix.xml'], doc);
+        var files=[
+          {name:'mimetype', data:'application/hwp+zip'},
+          {name:'version.xml', data:map['version.xml']},
+          {name:'settings.xml', data:map['settings.xml']},
+          {name:'META-INF/manifest.xml', data:map['META-INF__manifest.xml']},
+          {name:'META-INF/container.xml', data:map['META-INF__container.xml']},
+          {name:'META-INF/container.rdf', data:map['META-INF__container.rdf']},
+          {name:'Contents/content.hpf', data:map['Contents__content.hpf']},
+          {name:'Contents/header.xml', data:map['Contents__header.xml']},
+          {name:'Contents/section0.xml', data:sec}
+        ];
+        var blob=zipStore(files);
+        var a=document.createElement('a');
+        a.href=URL.createObjectURL(blob);
+        a.download='법률서류_'+getCurrentTpl().label.replace(/\s/g,'')+'.hwpx';
+        a.click();
+        setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+        toast('한글(.hwpx) 파일로 저장했습니다 — 한글에서 열어 고칠 수 있습니다');
+      }).catch(function(){ toast('한글 양식을 불러오지 못했습니다(인터넷 확인) — PDF 저장을 써 주세요'); });
+  });
+
+  /* ---------- ⑧ JSON 백업 ---------- */
+  $('#ktsJson').addEventListener('click', function(){
+    try{ exportProjectJson(); toast('작업 파일(JSON)로 저장했습니다'); }catch(e){ toast('백업에 실패했습니다'); }
+  });
+
+  /* ---------- ⑨ 문서 종류를 바꾸면 패널 문구도 바뀐다 ---------- */
+  var sel=$('#docTypeSelect');
+  if(sel) sel.addEventListener('change', function(){ setTimeout(function(){ renderPreviewPages(); }, 60); });
+
+  /* 첫 화면 안내 */
+  setTimeout(function(){ try{ renderPreviewPages(); }catch(e){} }, 300);
+  console.log('[KTS] 더양식 법률서류 (412) 준비됨');
+})();
+</script>
+<script src="js/legal-struct.js?v=20261206a"></script>
+
+</body>
+</html>

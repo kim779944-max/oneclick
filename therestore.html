@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>더복원 — 흐린 글자 한 번에 자동 복원 | KTS 원클릭</title>
+<meta name="description" content="버튼 한 번으로 흐린 글자를 AI가 읽어, 원본 배경·표·굵기·색 그대로 정자 텍스트로 덮어씁니다. 확대 미리보기에서 확인하고 이미지·PDF로 저장하세요.">
+<meta name="theme-color" content="#0B1526">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon.png">
+<link rel="canonical" href="https://autooneclick.com/therestore.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--navy:#0b1526;--navy2:#0f1c30;--panel:#112039;--line:#22324e;--line2:#2c4062;
+    --ink:#e9effb;--ink2:#b9c7db;--ink3:#8496b0;--org:#ff6b00;--org2:#ffa347;--gold:#e0b25a;--ok:#22c55e}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--navy);color:var(--ink);
+    font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:15px;line-height:1.45;
+    -webkit-font-smoothing:antialiased;word-break:keep-all;min-height:100vh}
+  body{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+  .top{position:sticky;top:0;z-index:40;background:rgba(8,15,29,.95);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .top .in{max-width:1080px;margin:0 auto;padding:10px 14px;display:flex;align-items:center;gap:10px}
+  .back{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 12px;border-radius:9px;
+    border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--ink2);font-weight:800;font-size:12.5px;cursor:pointer}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:900;font-size:14px;letter-spacing:-.3px}
+  .brand .mk{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--navy2);
+    border:1px solid var(--line2);color:var(--org2);font-size:14px}
+  .brand em{font-style:normal;color:var(--org2)}
+  .grow{flex:1}
+  .pill{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 10px;border-radius:999px;
+    border:1px solid var(--line2);background:rgba(255,255,255,.03);color:var(--ink2);font-size:11px;font-weight:800}
+  .pill i{width:7px;height:7px;border-radius:50%;background:var(--ink3);display:inline-block}
+  .pill.ok i{background:var(--ok)}
+  .pill.warn i{background:var(--org)}
+  main{max-width:1080px;margin:0 auto;padding:14px}
+  .hero h1{margin:6px 0 0;font-size:clamp(20px,4.6vw,30px);line-height:1.22;letter-spacing:-.9px}
+  .hero h1 em{font-style:normal;color:var(--org2)}
+  .hero p{margin:9px 0 0;color:var(--ink3);font-size:12.5px;line-height:1.6}
+  .card{background:linear-gradient(180deg,#101e33,#0d1929);border:1px solid var(--line);border-radius:14px;
+    box-shadow:0 18px 40px -28px #000;margin-bottom:12px;overflow:hidden}
+  .card .hd{display:flex;align-items:center;gap:8px;padding:10px 13px;border-bottom:1px solid var(--line);
+    font-size:12.5px;font-weight:900;color:#dbe6f7}
+  .card .hd .sub{margin-left:auto;font-weight:700;font-size:10.5px;color:var(--ink3)}
+  .card .bd{padding:12px 13px}
+  .drop{border:1.5px dashed #35507a;border-radius:13px;background:rgba(255,255,255,.02);padding:22px 14px;
+    text-align:center;cursor:pointer;transition:.18s}
+  .drop:hover{border-color:var(--org);background:rgba(255,107,0,.06)}
+  .drop b{display:block;font-size:14.5px;margin-bottom:6px}
+  .drop span{font-size:12px;color:var(--ink3)}
+  .row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 15px;
+    border-radius:11px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);
+    font-size:13.5px;font-weight:800;cursor:pointer}
+  .btn.sm{min-height:36px;font-size:12px;padding:0 12px;border-radius:9px}
+  .btn.main{background:linear-gradient(180deg,#ffa347,#f2700a);border-color:#ff8a2b;color:#1a0a00}
+  .btn.big{min-height:52px;font-size:15.5px;border-radius:13px;padding:0 20px}
+  .btn.ghost{background:transparent}
+  .btn:disabled{opacity:.5;cursor:default}
+  .note{margin:8px 2px 0;font-size:11px;color:var(--ink3);line-height:1.55}
+  .stage{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line2);background:#08101e;
+    display:grid;place-items:center;min-height:220px}
+  .stage canvas,.stage img{display:block;max-width:100%;height:auto}
+  .empty{color:var(--ink3);font-size:12.5px;padding:34px 14px;text-align:center;line-height:1.7}
+  .cmp{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  @media(max-width:640px){.cmp{grid-template-columns:1fr}}
+  .cmp figure{margin:0}
+  .cmp figcaption{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;color:var(--ink2);margin:0 0 6px}
+  .cmp figcaption i{width:7px;height:7px;border-radius:50%;background:var(--ink3);display:inline-block}
+  .cmp figcaption.aft i{background:var(--org)}
+  .acts{display:flex;gap:7px;flex-wrap:wrap;margin-top:11px}
+  .pv{position:fixed;inset:0;z-index:90;background:rgba(3,7,15,.95);display:none;flex-direction:column}
+  .pv.on{display:flex}
+  .pv .h{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line2);flex-wrap:wrap}
+  .pv .h b{font-size:13.5px}
+  .pv .zoom{margin-left:auto;display:flex;align-items:center;gap:6px}
+  .pv .zoom button{min-width:38px;height:38px;border-radius:9px;border:1px solid var(--line2);background:rgba(255,255,255,.05);
+    color:var(--ink);font-size:17px;font-weight:800;cursor:pointer}
+  .pv .zoom span{min-width:52px;text-align:center;font-size:12px;font-weight:800;color:var(--gold)}
+  .pv .sc{flex:1;overflow:auto;padding:14px;display:flex;align-items:flex-start;justify-content:center}
+  .pv .sc img{transform-origin:top center;border-radius:8px;background:#fff}
+  .pv .b{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line2);flex-wrap:wrap}
+  .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,12px);
+    background:rgba(10,18,32,.97);border:1px solid var(--org);color:#ffd9b3;border-radius:12px;padding:9px 14px;
+    font-size:12.5px;font-weight:800;opacity:0;pointer-events:none;transition:.22s;z-index:120;max-width:88vw;text-align:center}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .foot{max-width:1080px;margin:0 auto;padding:4px 16px 20px;color:var(--ink3);font-size:11px;line-height:1.6}
+  .warnbar{border:1px solid rgba(255,163,71,.5);background:rgba(255,163,71,.1);color:#ffd9b3;border-radius:11px;
+    padding:9px 11px;font-size:11.5px;font-weight:700;line-height:1.55;margin-bottom:11px}
+  .modes{display:flex;gap:7px;flex-wrap:wrap;margin-top:11px}
+  .mode{flex:1;min-width:150px;text-align:left;border:1px solid var(--line2);border-radius:12px;background:rgba(255,255,255,.02);
+    padding:10px 11px;cursor:pointer;color:var(--ink)}
+  .mode.on{border-color:var(--org);background:rgba(255,107,0,.12)}
+  .mode b{display:block;font-size:12.5px;margin-bottom:3px}
+  .mode span{font-size:10.5px;color:var(--ink3);line-height:1.45}
+  .progress{height:6px;border-radius:99px;background:#16253c;overflow:hidden;margin-top:10px;display:none}
+  .progress.on{display:block}
+  .progress i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#ffa347,#f2700a);transition:width .25s}
+  .stat{margin-top:9px;font-size:11.5px;font-weight:800;color:var(--ink2)}
+  .stat em{font-style:normal;color:var(--org2)}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="in">
+    <button class="back" id="backBtn" type="button" aria-label="이전 화면">← 이전</button>
+    <div class="brand"><span class="mk">🔎</span><span><em>더복원</em> · 흐린 문서·사진 복원기</span></div>
+    <div class="grow"></div>
+    <span class="pill" id="statePill"><i></i><span id="statePillTx">AI 서버 대기</span></span>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>흐린 글자를 버튼 한 번에<br><em>원본 그대로</em> 살립니다</h1>
+    <p>AI가 사진 속 글자 줄을 읽어, 표·선·도장·배경색은 원본 픽셀 그대로 두고 흐린 글자만 같은 자리·굵기·색·크기의 정자로 덮어씁니다. 결과 맨 아래에는 반드시 확인 안내 문구가 붙습니다.</p>
+  </section>
+
+  <section class="card">
+    <div class="hd">① 복원할 사진 넣기 <span class="sub">계약서·영수증·문서·오래된 사진</span></div>
+    <div class="bd">
+      <label class="drop" id="drop">
+        <b>사진을 누르거나 여기로 끌어다 놓으세요</b>
+        <span>JPG · PNG · HEIC · PDF 첫 장 · 휴대폰 사진 그대로</span>
+        <input type="file" id="file" accept="image/*,.pdf" hidden>
+      </label>
+      <div class="modes" id="modes">
+        <button type="button" class="mode on" data-mode="ai">
+          <b>✨ AI 자동 글자 복원</b>
+          <span>흐린 글자를 AI가 읽어 원본 배경·표·굵기·색 그대로 정자로 덮어씁니다. 확신이 낮은 곳은 노란 표시.</span>
+        </button>
+        <button type="button" class="mode" data-mode="clean">
+          <b>선명 복원만</b>
+          <span>업스케일 · 노이즈 제거 · 대비 · 샤픈만. 표·선·배경색은 원본 픽셀 그대로.</span>
+        </button>
+      </div>
+      <div class="row" style="margin-top:11px">
+        <button type="button" class="btn main big" id="runBtn" disabled>✨ AI 자동 글자 복원</button>
+        <button type="button" class="btn sm ghost" id="rotL">↺ 90°</button>
+        <button type="button" class="btn sm ghost" id="rotR">↻ 90°</button>
+        <button type="button" class="btn sm ghost" id="resetBtn">원본으로</button>
+      </div>
+      <div class="progress" id="prog"><i></i></div>
+      <p class="note" id="note">사진을 넣고 [✨ AI 자동 글자 복원]만 누르면 끝입니다. 세워야 하는 사진은 ↺·↻로 먼저 돌려 주세요.</p>
+      <div class="stat" id="stat" hidden></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="hd">② 결과 <span class="sub" id="sizeTag">—</span></div>
+    <div class="bd">
+      <div class="warnbar">보이는 대로 복원한 것이며 실제와 다를 수 있습니다. 중요 계약·금액은 반드시 확인하세요.</div>
+      <div class="cmp">
+        <figure>
+          <figcaption><i></i>원본</figcaption>
+          <div class="stage" id="stageA"><div class="empty">사진을 넣으면 여기에 원본이 보입니다.</div></div>
+        </figure>
+        <figure>
+          <figcaption class="aft"><i></i>복원 결과</figcaption>
+          <div class="stage" id="stageB"><div class="empty">[✨ AI 자동 글자 복원]을 누르면 결과가 섭니다.</div></div>
+        </figure>
+      </div>
+      <div class="acts">
+        <button type="button" class="btn" id="pvBtn" disabled>확대 미리보기</button>
+        <button type="button" class="btn main" id="pngBtn" disabled>이미지 저장</button>
+        <button type="button" class="btn" id="pdfBtn" disabled>PDF 저장</button>
+      </div>
+      <p class="note">복원은 원본을 덮지 않습니다. 원본 파일은 그대로 두고, 결과만 새 파일로 저장합니다.</p>
+    </div>
+  </section>
+</main>
+
+<p class="foot">KTS 원클릭 · 더복원 — 결과 이미지 맨 아래 고정 문구: “보이는 대로 복원한 것이며 실제와 다를 수 있습니다. 중요 계약·금액은 반드시 확인하세요.”</p>
+
+<div class="pv" id="pv" role="dialog" aria-modal="true" aria-label="확대 미리보기">
+  <div class="h">
+    <button type="button" class="btn sm" id="pvBack">← 뒤로가기</button>
+    <b>확대 미리보기</b>
+    <div class="zoom">
+      <button type="button" id="zOut" aria-label="축소">−</button>
+      <span id="zPct">100%</span>
+      <button type="button" id="zIn" aria-label="확대">+</button>
+      <button type="button" class="btn sm" id="zFit" style="min-width:52px">맞춤</button>
+    </div>
+  </div>
+  <div class="sc" id="pvSc"><img id="pvImg" alt="복원 결과 확대"></div>
+  <div class="b">
+    <button type="button" class="btn main" id="pvPng">이미지 저장</button>
+    <button type="button" class="btn" id="pvPdf">PDF 저장</button>
+    <button type="button" class="btn" id="pvClose">닫기</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  'use strict';
+  if(/[?&]dbg=1/.test(location.search)) window.__dbg=1;
+  var $=function(s){return document.querySelector(s);};
+  function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove('on');},3400);}
+  var DISCLAIM='보이는 대로 복원한 것이며 실제와 다를 수 있습니다. 중요 계약·금액은 반드시 확인하세요.';
+  var FONT='"Noto Sans KR","Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+  var API_BASES=['/api/restore','https://oneclick-4ex.pages.dev/api/restore'];
+  var srcCanvas=null, srcName='', outCanvas=null, rotated=0, mode='ai', busy=false;
+
+  /* ---------- 파일 → 캔버스 ---------- */
+  function loadFile(f){
+    if(!f) return;
+    srcName=(f.name||'복원').replace(/\.[^.]+$/,'');
+    if(/pdf$/i.test(f.type||f.name)){ toast('PDF는 첫 장을 이미지로 바꿔 복원합니다 — PDF 저장은 결과에서'); }
+    if(/heic/i.test(f.type||f.name)){ toast('HEIC는 휴대폰에서 JPG로 저장한 뒤 넣어 주세요'); }
+    var img=new Image();
+    img.onload=function(){
+      var MAX=2600, w=img.naturalWidth, h=img.naturalHeight, k=Math.min(1, MAX/Math.max(w,h));
+      var c=document.createElement('canvas'); c.width=Math.round(w*k); c.height=Math.round(h*k);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      srcCanvas=c; rotated=0; drawSrc();
+      $('#runBtn').disabled=false;
+      $('#sizeTag').textContent=c.width+' × '+c.height+' px';
+      toast('사진을 넣었습니다 — [✨ AI 자동 글자 복원]을 누르세요');
+    };
+    img.onerror=function(){ toast('이 사진은 브라우저에서 열 수 없습니다 — JPG·PNG로 저장해 다시 넣어 주세요'); };
+    img.src=URL.createObjectURL(f);
+  }
+  function drawSrc(){
+    var st=$('#stageA'); st.innerHTML='';
+    if(!srcCanvas) return;
+    var c=rotateCanvas(srcCanvas, rotated);
+    st.appendChild(c);
+  }
+  function rotateCanvas(c, deg){
+    if(!deg){ var cp=document.createElement('canvas'); cp.width=c.width; cp.height=c.height; cp.getContext('2d').drawImage(c,0,0); return cp; }
+    var r=deg*Math.PI/180, w=c.width, h=c.height;
+    var out=document.createElement('canvas');
+    out.width=Math.abs(Math.round(w*Math.cos(r)))+Math.abs(Math.round(h*Math.sin(r)));
+    out.height=Math.abs(Math.round(w*Math.sin(r)))+Math.abs(Math.round(h*Math.cos(r)));
+    var x=out.getContext('2d'); x.translate(out.width/2,out.height/2); x.rotate(r); x.drawImage(c,-w/2,-h/2);
+    return out;
+  }
+
+  /* ---------- 화질 보정(선명 복원) ---------- */
+  function upscale(c, factor){
+    if(Math.abs(factor-1)<0.01){ return rotateCanvas(c,0); }
+    var out=document.createElement('canvas'); out.width=Math.round(c.width*factor); out.height=Math.round(c.height*factor);
+    var x=out.getContext('2d'); x.imageSmoothingEnabled=true; x.imageSmoothingQuality='high';
+    x.drawImage(c,0,0,out.width,out.height); return out;
+  }
+  function autoLevels(c, lo, hi){
+    var x=c.getContext('2d',{willReadFrequently:true}), d=x.getImageData(0,0,c.width,c.height), a=d.data;
+    var hist=new Uint32Array(256), i, g;
+    for(i=0;i<a.length;i+=4){ g=(a[i]*0.299+a[i+1]*0.587+a[i+2]*0.114)|0; hist[g]++; }
+    var total=(a.length/4), acc=0, LOW=0, HIGH=255;
+    for(i=0;i<256;i++){ acc+=hist[i]; if(acc>total*(lo||0.02)){ LOW=i; break; } }
+    acc=0; for(i=255;i>=0;i--){ acc+=hist[i]; if(acc>total*(hi||0.02)){ HIGH=i; break; } }
+    if(HIGH<=LOW){ LOW=0; HIGH=255; }
+    var scale=255/(HIGH-LOW);
+    for(i=0;i<a.length;i+=4){
+      a[i]=Math.max(0,Math.min(255,(a[i]-LOW)*scale));
+      a[i+1]=Math.max(0,Math.min(255,(a[i+1]-LOW)*scale));
+      a[i+2]=Math.max(0,Math.min(255,(a[i+2]-LOW)*scale));
+    }
+    x.putImageData(d,0,0); return c;
+  }
+  function denoise(c){
+    var x=c.getContext('2d',{willReadFrequently:true}), d=x.getImageData(0,0,c.width,c.height), a=d.data;
+    var w=c.width,h=c.height, out=new Uint8ClampedArray(a);
+    for(var y=1;y<h-1;y++){
+      for(var x2=1;x2<w-1;x2++){
+        var i=(y*w+x2)*4;
+        for(var ch=0;ch<3;ch++){
+          var v=[a[i+ch],a[i-4+ch],a[i+4+ch],a[i-w*4+ch],a[i+w*4+ch]].sort(function(p,q){return p-q;});
+          out[i+ch]=v[2];
+        }
+      }
+    }
+    d.data.set(out); x.putImageData(d,0,0); return c;
+  }
+  function unsharp(c, amount){
+    var x=c.getContext('2d',{willReadFrequently:true}), d=x.getImageData(0,0,c.width,c.height), a=d.data;
+    var w=c.width,h=c.height, out=new Uint8ClampedArray(a), k=amount==null?0.55:amount;
+    for(var y=1;y<h-1;y++){
+      for(var x2=1;x2<w-1;x2++){
+        var i=(y*w+x2)*4;
+        for(var ch=0;ch<3;ch++){
+          var sum=a[i-4+ch]+a[i+4+ch]+a[i-w*4+ch]+a[i+w*4+ch];
+          var blur=sum/4, v=a[i+ch]+(a[i+ch]-blur)*k;
+          out[i+ch]=v<0?0:v>255?255:v;
+        }
+      }
+    }
+    d.data.set(out); x.putImageData(d,0,0); return c;
+  }
+  function cleanRestore(base){
+    var c=base;
+    var factor=c.width<1200?2:(c.width<1800?1.6:1);
+    c=upscale(c,factor);
+    c=denoise(c);
+    c=autoLevels(c,0.02,0.02);
+    c=unsharp(c,0.6);
+    return c;
+  }
+  function progress(p, txt){
+    var el=$('#prog'); el.classList.add('on'); el.firstElementChild.style.width=Math.round(p*100)+'%';
+    if(txt) $('#note').textContent=txt;
+  }
+  function progressDone(){ var el=$('#prog'); el.firstElementChild.style.width='100%'; setTimeout(function(){ el.classList.remove('on'); el.firstElementChild.style.width='0%'; },500); }
+
+  /* ---------- 서버 호출 ---------- */
+  function callServer(canvas){
+    var b64=canvas.toDataURL('image/jpeg',0.9).split(',')[1];
+    var last=null;
+    function tryBase(i){
+      if(i>=API_BASES.length) return Promise.reject(last||{code:'server_unreachable'});
+      var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+      var timer=ctl?setTimeout(function(){ctl.abort();},110000):null;
+      return fetch(API_BASES[i],{
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({image:b64,mimeType:'image/jpeg'}),
+        signal:ctl?ctl.signal:undefined
+      }).then(function(r){
+        if(timer) clearTimeout(timer);
+        return r.text().then(function(t){
+          var j=null; try{ j=JSON.parse(t); }catch(e){}
+          if(r.ok && j && j.ok) return j;
+          var err={code:(j&&j.code)||('http_'+r.status), status:r.status, message:(j&&j.message)||''};
+          throw err;
+        });
+      }).catch(function(e){
+        if(timer) clearTimeout(timer);
+        if(e && (e.code==='http_404'||e.code==='http_405'||e.code==='no_server_key'||e.code==='server_unreachable'||e.name==='TypeError'||e.name==='AbortError')){
+          last=e; if(i+1<API_BASES.length) return tryBase(i+1);
+        }
+        throw e;
+      });
+    }
+    return tryBase(0);
+  }
+
+  /* ---------- 색·글자 복원 ---------- */
+  function hex2rgb(s){
+    if(typeof s!=='string') return null;
+    var m=s.trim().replace(/^#/,'');
+    if(m.length===3) m=m[0]+m[0]+m[1]+m[1]+m[2]+m[2];
+    if(!/^[0-9a-f]{6}$/i.test(m)) return null;
+    return [parseInt(m.slice(0,2),16),parseInt(m.slice(2,4),16),parseInt(m.slice(4,6),16)];
+  }
+  function lumOf(c){ return c[0]*0.299+c[1]*0.587+c[2]*0.114; }
+  function satOf(c){ return Math.max(c[0],c[1],c[2])-Math.min(c[0],c[1],c[2]); }
+  function cdist(a,b){ var dr=a[0]-b[0],dg=a[1]-b[1],db=a[2]-b[2]; return Math.sqrt(dr*dr+dg*dg+db*db); }
+  function medNum(v){ if(!v.length) return 0; v.sort(function(a,b){return a-b;}); return v[v.length>>1]; }
+  function medianColor(list){
+    var R=[],G=[],B=[];
+    for(var i=0;i<list.length;i++){ R.push(list[i][0]); G.push(list[i][1]); B.push(list[i][2]); }
+    return [medNum(R),medNum(G),medNum(B)];
+  }
+  function pxAt(d,W,x,y){ var p=(y*W+x)*4; return [d[p],d[p+1],d[p+2]]; }
+
+  /* 줄 상자 좌우로 실제 글자 잉크가 닿는 데까지 넓힌다 */
+  function inkExtent(d,W,H,it){
+    var bh=Math.max(2,it.y1-it.y0);
+    var ya=Math.max(0,it.y0-Math.round(bh*0.8)), yb=Math.min(H,it.y1+Math.round(bh*0.8));
+    var bg=it.bg;
+    function has(x){
+      for(var y=ya;y<yb;y++){
+        var p=(y*W+x)*4;
+        if(cdist([d[p],d[p+1],d[p+2]],bg)>58) return true;
+      }
+      return false;
+    }
+    var gap=Math.max(2,Math.round(bh*0.9));
+    var cap=Math.min(Math.round((it.x1-it.x0)*1.4)+8, Math.round(bh*14)+8);
+    var a=it.x0, g=0, lo=Math.max(0,it.x0-cap);
+    while(a>lo && g<=gap){ if(has(a-1)){a--;g=0;} else {a--;g++;} }
+    a+=g;
+    var b=it.x1; g=0; var hi=Math.min(W-1,it.x1+cap);
+    while(b<hi && g<=gap){ if(has(b)){b++;g=0;} else {b++;g++;} }
+    b-=g;
+    return [a,b];
+  }
+
+  /* 줄 상자 바깥 고리에서 그 셀의 바탕색을 잰다 (글자색에 휘둘리지 않게) */
+  function cellBg(d,W,H,it){
+    var bw=it.x1-it.x0, bh=it.y1-it.y0;
+    var ax0=Math.max(0,Math.floor(it.x0-bw*0.18)), ax1=Math.min(W,Math.ceil(it.x1+bw*0.18));
+    var ay0=Math.max(0,Math.floor(it.y0-bh*0.65)), ay1=Math.min(H,Math.ceil(it.y1+bh*0.65));
+    var hist={}, best=0, bestKey=null, x, y, c, k, key;
+    for(y=ay0;y<ay1;y++){
+      for(x=ax0;x<ax1;x++){
+        if(x>=it.x0&&x<it.x1&&y>=it.y0&&y<it.y1) continue;
+        c=pxAt(d,W,x,y);
+        key=((c[0]>>4)<<8)|((c[1]>>4)<<4)|(c[2]>>4);
+        hist[key]=(hist[key]||0)+1;
+        if(hist[key]>best){ best=hist[key]; bestKey=key; }
+      }
+    }
+    if(bestKey==null) return [255,255,255];
+    var mode=[((bestKey>>8)&15)*16+8, ((bestKey>>4)&15)*16+8, (bestKey&15)*16+8];
+    var list=[];
+    for(y=ay0;y<ay1;y++){
+      for(x=ax0;x<ax1;x++){
+        if(x>=it.x0&&x<it.x1&&y>=it.y0&&y<it.y1) continue;
+        c=pxAt(d,W,x,y);
+        if(cdist(c,mode)<36) list.push(c);
+      }
+    }
+    return list.length<6 ? mode : medianColor(list);
+  }
+
+  function fitFontPx(ctx,text,fw,bw,bh){
+    ctx.font=fw+' 100px '+FONT;
+    var m=ctx.measureText(text);
+    var ink=(m.actualBoundingBoxAscent||72)+(m.actualBoundingBoxDescent||18);
+    if(!(ink>18)) ink=90;
+    var size=100*bh/ink;
+    var cap=Math.max(12,bh*1.6);
+    if(!isFinite(size)||size>cap) size=cap;
+    if(size<5) size=5;
+    ctx.font=fw+' '+size.toFixed(1)+'px '+FONT;
+    m=ctx.measureText(text);
+    if(!isFinite(size)||size>cap) size=cap;
+    if(size<5) size=5;
+    return size;
+  }
+
+  /* 원본을 지우고 같은 자리·같은 크기·굵기로 정자를 다시 쓴다 */
+  function polishCanvas(canvas, lines){
+    var ctx=canvas.getContext('2d',{willReadFrequently:true});
+    var W=canvas.width, H=canvas.height;
+    var img=ctx.getImageData(0,0,W,H), d=img.data, i, x, y, c, p, r, g, b, mx, mn;
+    /* 1) 종이를 하얗게 (표선·도장·사진은 어둡거나 색이 있어 남는다) */
+    for(i=0;i<d.length;i+=4){
+      r=d[i]; g=d[i+1]; b=d[i+2];
+      mx=r>g?(r>b?r:b):(g>b?g:b);
+      mn=r<g?(r<b?r:b):(g<b?g:b);
+      if(mn>222 && mx-mn<18){ d[i]=255; d[i+1]=255; d[i+2]=255; }
+    }
+    /* 2) 줄 상자 → 픽셀 */
+    var items=[], hs=[];
+    for(var li=0; li<lines.length; li++){
+      var L=lines[li], bb=L.box_2d;
+      if(!bb||bb.length<4||!L.text||!String(L.text).replace(/\s+/g,'')) continue;
+      var x0=Math.max(0,Math.floor(bb[1]/1000*W)), x1=Math.min(W,Math.ceil(bb[3]/1000*W));
+      var y0=Math.max(0,Math.floor(bb[0]/1000*H)), y1=Math.min(H,Math.ceil(bb[2]/1000*H));
+      if(x1-x0<6||y1-y0<4) continue;
+      var dup=false;
+      for(var di=0;di<items.length;di++){
+        var o=items[di];
+        var ix=Math.max(0,Math.min(x1,o.x1)-Math.max(x0,o.x0));
+        var iy=Math.max(0,Math.min(y1,o.y1)-Math.max(y0,o.y0));
+        var inter=ix*iy;
+        var uni=(x1-x0)*(y1-y0)+(o.x1-o.x0)*(o.y1-o.y0)-inter;
+        if(uni>0 && inter/uni>0.45){ dup=true; break; }
+        var t1=String(L.text||'').replace(/\s+/g,''), t2=String(o.L.text||'').replace(/\s+/g,'');
+        var nearX=Math.abs((x0+x1)/2-(o.x0+o.x1)/2) < Math.max(60,(x1-x0));
+        var nearY=Math.abs((y0+y1)/2-(o.y0+o.y1)/2) < Math.max(24,(y1-y0)*2.5);
+        if(t1 && t2 && nearX && nearY && (t1===t2 || (t1.length>6 && (t1.indexOf(t2)>=0 || t2.indexOf(t1)>=0)))){ dup=true; break; }
+      }
+      if(dup) continue;
+      items.push({L:L,x0:x0,y0:y0,x1:x1,y1:y1});
+      hs.push(y1-y0);
+    }
+    if(!items.length) return {count:0, low:[]};
+    if(window.__dbg) $('#note').textContent='② 상자 '+items.length+'개 · 바탕색 재는 중';
+    var bhmed=medNum(hs.slice());
+    var ux0=W, uy0=H, ux1=0, uy1=0, it;
+    for(i=0;i<items.length;i++){
+      it=items[i];
+      ux0=Math.min(ux0,it.x0); uy0=Math.min(uy0,it.y0);
+      ux1=Math.max(ux1,it.x1); uy1=Math.max(uy1,it.y1);
+      it.bg=cellBg(d,W,H,it);
+      var boxLum=[];
+      var stepX=Math.max(1,Math.floor((it.x1-it.x0)/40)), stepY=Math.max(1,Math.floor((it.y1-it.y0)/20));
+      for(var yy=it.y0;yy<it.y1;yy+=stepY){
+        for(var xx=it.x0;xx<it.x1;xx+=stepX){
+          var pp2=(yy*W+xx)*4;
+          boxLum.push(d[pp2]*0.299+d[pp2+1]*0.587+d[pp2+2]*0.114);
+        }
+      }
+      var medLum=medNum(boxLum);
+      if(satOf(it.bg)<25 && lumOf(it.bg)<170) it.bg=[255,255,255];
+      if(lumOf(it.bg)>195 && satOf(it.bg)<45) it.bg=[255,255,255];
+      it.bold=(it.L.font_weight==='bold');
+    }
+    ux0=Math.max(0,ux0-25); uy0=Math.max(0,uy0-25); ux1=Math.min(W,ux1+25); uy1=Math.min(H,uy1+25);
+
+    if(window.__dbg) $('#note').textContent='③ 지우기 시작 · 상자 '+items.length+'개';
+    /* 3) 글자 자리를 셀 바탕색으로 지운다 — 양끝까지 넉넉히 덮어 잔상이 남지 않게 */
+    for(i=0;i<items.length;i++){
+      it=items[i];
+      var bw=it.x1-it.x0, bh=it.y1-it.y0;
+      var ext=inkExtent(d,W,H,it);
+      var pad=Math.max(3,Math.round(bh*0.35));
+      var A=Math.max(ux0,ext[0]-pad), B=Math.min(ux1,ext[1]+pad);
+      var dy=Math.round(Math.max(3,Math.min(bh*1.2,bhmed*4)));
+      var C=Math.max(uy0,it.y0-dy), E=Math.min(uy1,it.y1+dy);
+      (function(){
+        function rowInk(yy){
+          for(var xx=A;xx<B;xx++){
+            var pp=(yy*W+xx)*4;
+            if(cdist([d[pp],d[pp+1],d[pp+2]],it.bg)>58) return true;
+          }
+          return false;
+        }
+        var up=0,dn=0;
+        while(C>uy0 && up<Math.round(bh*2.2) && rowInk(C-1)){ C--; up++; }
+        while(E<uy1 && dn<Math.round(bh*2.2) && rowInk(E)){ E++; dn++; }
+      })();
+      if(window.__dbg) $('#note').textContent='③ 지우기 '+(i+1)+'/'+items.length;
+      for(y=C;y<E;y++){
+        var R=[],G=[],B2=[], cc;
+        for(x=Math.max(0,A-18);x<Math.max(0,A-1);x++){ cc=pxAt(d,W,x,y); if(cdist(cc,it.bg)<55){R.push(cc[0]);G.push(cc[1]);B2.push(cc[2]);} }
+        for(x=Math.min(W-1,B+1);x<Math.min(W,B+18);x++){ cc=pxAt(d,W,x,y); if(cdist(cc,it.bg)<55){R.push(cc[0]);G.push(cc[1]);B2.push(cc[2]);} }
+        var col;
+        if(R.length<3){ col=(lumOf(it.bg)>195&&satOf(it.bg)<45)?[255,255,255]:it.bg; }
+        else{
+          col=[medNum(R),medNum(G),medNum(B2)];
+          if(lumOf(col)>195 && satOf(col)<45) col=[255,255,255];
+        }
+        for(x=A;x<B;x++){ p=(y*W+x)*4; d[p]=col[0]; d[p+1]=col[1]; d[p+2]=col[2]; d[p+3]=255; }
+      }
+    }
+
+    /* 4) 남은 글자 티끌 지우기 — 글자 주변만, 줄 단위로 (사진처럼 어두운 덩어리는 건너뜀) */
+    for(i=0;i<items.length;i++){
+      it=items[i];
+      if(window.__dbg) $('#note').textContent='④ 티끌 '+(i+1)+'/'+items.length;
+      var qa=Math.max(ux0,it.x0-Math.round(bhmed*1.6)), qb=Math.min(ux1,it.x1+Math.round(bhmed*1.6));
+      var qc=Math.max(uy0,it.y0-Math.round(bhmed*1.2)), qd=Math.min(uy1,it.y1+Math.round(bhmed*1.2));
+      for(y=qc;y<qd;y++){
+        var darkCount=0, total=qb-qa, iL=[], iG=[], iB=[];
+        for(x=qa;x<qb;x++){
+          p=(y*W+x)*4; r=d[p]; g=d[p+1]; b=d[p+2];
+          mx=r>g?(r>b?r:b):(g>b?g:b); mn=r<g?(r<b?r:b):(g<b?g:b);
+          if((r*0.299+g*0.587+b*0.114)<205 && (mx-mn)<70) darkCount++;
+          else { iL.push(r); iG.push(g); iB.push(b); }
+        }
+        if(total<=0 || darkCount>total*0.35 || iL.length<4) continue;
+        var lr=medNum(iL), lg=medNum(iG), lb=medNum(iB);
+        if(lr*0.299+lg*0.587+lb*0.114>195 && Math.max(lr,lg,lb)-Math.min(lr,lg,lb)<45){ lr=255; lg=255; lb=255; }
+        for(x=qa;x<qb;x++){
+          p=(y*W+x)*4; r=d[p]; g=d[p+1]; b=d[p+2];
+          mx=r>g?(r>b?r:b):(g>b?g:b); mn=r<g?(r<b?r:b):(g<b?g:b);
+          if((r*0.299+g*0.587+b*0.114)<205 && (mx-mn)<70){ d[p]=lr; d[p+1]=lg; d[p+2]=lb; d[p+3]=255; }
+        }
+      }
+    }
+
+    if(window.__dbg) $('#note').textContent='⑤ 정자 쓰기';
+    ctx.putImageData(img,0,0);
+
+    /* 4-2) 지운 자리 주변의 사진 얼룩까지 종이색으로 고르게 */
+    for(y=uy0;y<uy1;y++){
+      var off2=y*W;
+      for(x=ux0;x<ux1;x++){
+        p=(off2+x)*4; r=d[p]; g=d[p+1]; b=d[p+2];
+        mx=r>g?(r>b?r:b):(g>b?g:b); mn=r<g?(r<b?r:b):(g<b?g:b);
+        if(r*0.299+g*0.587+b*0.114>210 && (mx-mn)<22){ d[p]=255; d[p+1]=255; d[p+2]=255; }
+      }
+    }
+
+    /* 5) 정자로 다시 쓴다 — 제목·머리글은 800 굵기 */
+    var low=[];
+    for(i=0;i<items.length;i++){
+      it=items[i];
+      var bw2=it.x1-it.x0, bh2=it.y1-it.y0;
+      var fw=it.bold?'800':(it.L.font_weight==='medium'?'600':'400');
+      if(window.__dbg) $('#note').textContent='⑤ 쓰기 '+(i+1)+'/'+items.length;
+      var size=fitFontPx(ctx,it.L.text,fw,bw2,bh2);
+      ctx.font=fw+' '+size.toFixed(1)+'px '+FONT;
+      var m=ctx.measureText(it.L.text);
+      var asc=m.actualBoundingBoxAscent||size*0.72, desc=m.actualBoundingBoxDescent||size*0.18;
+      var baseY=it.y0+(bh2+asc-desc)/2;
+      var al=(it.L.align==='center'||it.L.align==='right')?it.L.align:'left';
+      var tw2=m.width;
+      var sx=1;
+      if(tw2>bw2*1.02 && tw2>0){
+        sx=bw2*1.02/tw2;
+        if(sx<0.62){
+          size=Math.max(5,size*(sx/0.62));
+          sx=0.62;
+          ctx.font=fw+' '+size.toFixed(1)+'px '+FONT;
+          m=ctx.measureText(it.L.text);
+          asc=m.actualBoundingBoxAscent||size*0.72; desc=m.actualBoundingBoxDescent||size*0.18;
+          baseY=it.y0+(bh2+asc-desc)/2;
+          tw2=m.width;
+        }
+      }
+      var visW=tw2*sx;
+      var tx = al==='center' ? it.x0+(bw2-visW)/2 : (al==='right' ? it.x1-visW : it.x0);
+      ctx.textBaseline='alphabetic';
+      ctx.textAlign='left';
+      ctx.fillStyle=(lumOf(it.bg)<165 && satOf(it.bg)>35) ? '#ffffff' : '#141821';
+      ctx.save();
+      ctx.translate(tx,baseY);
+      if(sx!==1) ctx.scale(sx,1);
+      ctx.fillText(it.L.text, 0, 0);
+      if(it.bold){
+        ctx.lineWidth=Math.max(1, size*0.055);
+        ctx.strokeStyle=ctx.fillStyle;
+        ctx.lineJoin='round';
+        ctx.strokeText(it.L.text, 0, 0);
+      }
+      ctx.restore();
+      if(typeof it.L.conf==='number' && it.L.conf<0.55) low.push([it.x0,it.y0,it.x1,it.y1]);
+    }
+    return {count:items.length, low:low};
+  }
+
+  function markLow(ctx, boxes){
+    boxes.forEach(function(b){
+      ctx.save();
+      ctx.strokeStyle='rgba(255,180,0,.85)';
+      ctx.lineWidth=Math.max(1.5, ctx.canvas.width/900);
+      ctx.setLineDash([6,4]);
+      ctx.strokeRect(b[0]-2,b[1]-2,(b[2]-b[0])+4,(b[3]-b[1])+4);
+      ctx.restore();
+    });
+  }
+
+  function addDisclaimer(canvas){
+    var x=canvas.getContext('2d');
+    var h=Math.max(38, Math.round(canvas.height*0.045));
+    x.fillStyle='rgba(8,15,29,.88)';
+    x.fillRect(0, canvas.height-h, canvas.width, h);
+    x.fillStyle='#ffd9b3';
+    var fs=Math.max(11, Math.min(22, Math.round(h*0.4)));
+    x.font='700 '+fs+'px '+FONT;
+    x.textAlign='center'; x.textBaseline='middle';
+    x.fillText(DISCLAIM, canvas.width/2, canvas.height-h/2, canvas.width-24);
+    x.textAlign='left';
+    return canvas;
+  }
+
+  /* ---------- 실행 ---------- */
+  function showResult(c){
+    outCanvas=c;
+    var st=$('#stageB'); st.innerHTML=''; st.appendChild(c);
+    ['#pvBtn','#pngBtn','#pdfBtn'].forEach(function(s){ $(s).disabled=false; });
+    $('#sizeTag').textContent=c.width+' × '+c.height+' px';
+  }
+  function setPill(state, txt){
+    var el=$('#statePill'); el.classList.remove('ok','warn');
+    if(state) el.classList.add(state);
+    $('#statePillTx').textContent=txt;
+  }
+  function setBusy(on, label){
+    busy=on;
+    var btn=$('#runBtn'); btn.disabled=on||!srcCanvas;
+    btn.textContent=on?label:(mode==='ai'?'✨ AI 자동 글자 복원':'선명 복원하기');
+  }
+
+  function run(){
+    if(busy) return;
+    if(!srcCanvas){ toast('먼저 사진을 넣어 주세요'); return; }
+    var base=rotateCanvas(srcCanvas, rotated);
+    setBusy(true, mode==='ai'?'AI가 글자를 읽는 중…':'복원하는 중…');
+    $('#stat').hidden=true;
+    progress(0.1);
+
+    if(mode==='clean'){
+      setTimeout(function(){
+        var c=addDisclaimer(cleanRestore(base));
+        progress(0.9); showResult(c); progressDone();
+        setBusy(false); toast('선명 복원을 마쳤습니다 — 확대 미리보기로 확인하세요');
+        $('#note').textContent='사진을 넣고 [선명 복원하기]만 누르면 끝입니다.';
+      },60);
+      return;
+    }
+
+    /* AI 모드: 업스케일 → /api/restore → 글자 자리만 덮어쓰기 */
+    var longSide=Math.max(base.width,base.height);
+    var factor=longSide<1500 ? Math.min(3, 1800/longSide) : 1;
+    var work=upscale(base, factor);
+    progress(0.22,'AI가 글자 줄을 읽고 있습니다 — 보통 10~30초 걸립니다…');
+
+    var t0=Date.now();
+    callServer(work).then(function(res){
+      var lines=(res.lines||[]).filter(function(L){ return L && L.text && L.box_2d; });
+      if(!lines.length) throw {code:'no_lines'};
+      progress(0.72,'글자 '+lines.length+'줄을 찾았습니다 — 원본 배경 위에 다시 쓰는 중…');
+      return ensureFont(lines).then(function(){
+        var done=polishCanvas(work, lines);
+        var low=done.low||[];
+        if(low.length) markLow(work.getContext('2d'), low);
+        var c=addDisclaimer(work);
+        showResult(c); progressDone();
+        setBusy(false);
+        setPill('ok','AI 연결됨 · '+res.model);
+        var sec=((Date.now()-t0)/1000).toFixed(1);
+        var st=$('#stat'); st.hidden=false;
+        st.innerHTML='<em>'+done.count+'줄</em> 복원 · 배경·표·사진은 원본 그대로'+(low.length?' · 노란 표시 '+low.length+'곳은 직접 확인':'')+' · '+sec+'초';
+        $('#note').textContent='마음에 안 드는 곳이 있으면 [원본으로] → 사진을 더 밝게 다시 찍어 넣어 보세요.';
+        toast(low.length? ('글자 '+lines.length+'줄을 다시 썼습니다 — 노란 표시 '+low.length+'곳은 직접 확인하세요')
+                        : ('글자 '+lines.length+'줄을 원본 자리에 그대로 다시 썼습니다'));
+      });
+    }).catch(function(err){
+      var code=(err&&err.code)||'fail';
+      if(err && err.message && !err.code){
+        setBusy(false); setPill('warn','처리 오류');
+        $('#note').textContent='처리 오류: '+err.message;
+        toast('복원 중 오류: '+err.message);
+        return;
+      }
+      progress(0.8);
+      var c2=addDisclaimer(cleanRestore(base));
+      showResult(c2); progressDone(); setBusy(false);
+      var msg;
+      if(code==='no_server_key'){ setPill('warn','서버 열쇠 대기'); msg='AI 서버 열쇠가 아직 등록되지 않았습니다 — 이번엔 선명 복원으로 했습니다'; }
+      else if(code==='upstream_error'){ setPill('warn','AI 응답 실패'); msg='AI가 글자를 못 읽었습니다 — 이번엔 선명 복원으로 했습니다'; }
+      else if(code==='no_lines'){ setPill('warn','글자를 못 찾음'); msg='사진에서 글자를 찾지 못했습니다 — 이번엔 선명 복원으로 했습니다'; }
+      else if(code==='http_404'||code==='http_405'||code==='server_unreachable'||code==='not_function'){ setPill('warn','AI 서버 미배포'); msg='AI 서버가 아직 이 주소에 없습니다 — 이번엔 선명 복원으로 했습니다'; }
+      else { setPill('warn','AI 연결 실패'); msg='AI 연결이 안 됐습니다 — 이번엔 선명 복원으로 했습니다'; }
+      toast(msg);
+      $('#stat').hidden=false; $('#stat').textContent='선명 복원 결과 · AI 다시 쓰기는 서버 연결 후 자동으로 됩니다';
+      $('#note').textContent='사진을 넣고 버튼만 누르면 됩니다. AI가 안 되면 선명 복원까지는 항상 됩니다.';
+    });
+  }
+
+  function ensureFont(lines){
+    if(!(document.fonts && document.fonts.load)) return Promise.resolve();
+    var sample='';
+    for(var i=0;i<lines.length;i++){ sample += (lines[i].text||'')+' '; }
+    if(sample.length>3000) sample=sample.slice(0,3000);
+    sample += ' 가나다라마바사아자차카타파하 0123456789';
+    var jobs=[];
+    ['400','500','700','800'].forEach(function(w){
+      try{ jobs.push(document.fonts.load(w+' 40px "Noto Sans KR"', sample).catch(function(){})); }catch(e){}
+    });
+    return Promise.race([
+      Promise.all(jobs).then(function(){ return document.fonts.ready; }).catch(function(){}),
+      new Promise(function(r){ setTimeout(r,6000); })
+    ]);
+  }
+
+  /* ---------- 저장 ---------- */
+  function fileName(ext){ var d=new Date(); return (srcName||'복원')+'_복원_'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'.'+ext; }
+  function savePng(){
+    if(!outCanvas) return;
+    var a=document.createElement('a'); a.href=outCanvas.toDataURL('image/png'); a.download=fileName('png'); a.click();
+    toast('이미지(PNG)로 저장했습니다');
+  }
+  function savePdf(){
+    if(!outCanvas) return;
+    var w=window.open('','_blank');
+    if(!w){ toast('팝업이 막혔습니다 — 이미지 저장을 써 주세요'); return; }
+    w.document.write('<html><head><title>'+fileName('pdf')+'</title><style>@page{margin:10mm}body{margin:0}img{width:100%}</style></head><body><img src="'+outCanvas.toDataURL('image/png')+'"></body></html>');
+    w.document.close();
+    setTimeout(function(){ w.focus(); w.print(); },500);
+    toast('인쇄 창에서 「PDF로 저장」을 고르세요');
+  }
+
+  /* ---------- 확대 미리보기 ---------- */
+  var zoom=1;
+  function openPv(){
+    if(!outCanvas){ toast('먼저 복원하기를 눌러 주세요'); return; }
+    $('#pvImg').src=outCanvas.toDataURL('image/png');
+    zoom=1; paint(); $('#pv').classList.add('on');
+  }
+  function paint(){ $('#pvImg').style.transform='scale('+zoom+')'; $('#zPct').textContent=Math.round(zoom*100)+'%'; }
+  function closePv(){ $('#pv').classList.remove('on'); }
+
+  /* ---------- 연결 ---------- */
+  $('#drop').addEventListener('click', function(){ $('#file').click(); });
+  $('#file').addEventListener('change', function(){ loadFile(this.files&&this.files[0]); });
+  ['dragenter','dragover'].forEach(function(ev){ $('#drop').addEventListener(ev,function(e){ e.preventDefault(); $('#drop').style.borderColor='#ff6b00'; }); });
+  ['dragleave','drop'].forEach(function(ev){ $('#drop').addEventListener(ev,function(e){ e.preventDefault(); $('#drop').style.borderColor=''; }); });
+  $('#drop').addEventListener('drop', function(e){ if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+  $('#modes').addEventListener('click', function(e){
+    var b=e.target.closest('.mode'); if(!b||busy) return;
+    mode=b.getAttribute('data-mode');
+    Array.prototype.forEach.call(this.querySelectorAll('.mode'), function(x){ x.classList.toggle('on', x===b); });
+    var btn=$('#runBtn');
+    btn.textContent = mode==='ai' ? '✨ AI 자동 글자 복원' : '선명 복원하기';
+    btn.classList.toggle('main', true);
+    $('#note').textContent = mode==='ai'
+      ? '사진을 넣고 [✨ AI 자동 글자 복원]만 누르면 끝입니다. AI가 글자 줄을 찾아 원본 배경 위에 정자로 다시 씁니다.'
+      : '업스케일·노이즈 제거·대비·샤픈만 합니다. 표·선·도장·배경색은 원본 픽셀 그대로 둡니다.';
+  });
+  $('#runBtn').addEventListener('click', run);
+  $('#rotL').addEventListener('click', function(){ if(busy) return; rotated=(rotated+270)%360; drawSrc(); toast('원본을 90° 돌렸습니다 (결과에도 그대로 적용)'); });
+  $('#rotR').addEventListener('click', function(){ if(busy) return; rotated=(rotated+90)%360; drawSrc(); toast('원본을 90° 돌렸습니다'); });
+  $('#resetBtn').addEventListener('click', function(){
+    if(busy) return;
+    rotated=0; drawSrc();
+    if(outCanvas){ outCanvas=null; $('#stageB').innerHTML='<div class="empty">[✨ AI 자동 글자 복원]을 누르면 결과가 섭니다.</div>'; ['#pvBtn','#pngBtn','#pdfBtn'].forEach(function(s){$(s).disabled=true;}); $('#stat').hidden=true; }
+    toast('원본으로 되돌렸습니다');
+  });
+  $('#pvBtn').addEventListener('click', openPv);
+  $('#pngBtn').addEventListener('click', savePng);
+  $('#pdfBtn').addEventListener('click', savePdf);
+  $('#pvPng').addEventListener('click', savePng);
+  $('#pvPdf').addEventListener('click', savePdf);
+  $('#pvClose').addEventListener('click', closePv);
+  $('#pvBack').addEventListener('click', closePv);
+  $('#zIn').addEventListener('click', function(){ zoom=Math.min(4,zoom+.25); paint(); });
+  $('#zOut').addEventListener('click', function(){ zoom=Math.max(.4,zoom-.25); paint(); });
+  $('#zFit').addEventListener('click', function(){ zoom=1; paint(); });
+  $('#backBtn').addEventListener('click', function(){ if(history.length>1) history.back(); else location.href='/'; });
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape'&&$('#pv').classList.contains('on')) closePv(); });
+})();
+</script>
+<script src="shared/back.js?v=20261129a" defer></script>
+</body>
+</html>

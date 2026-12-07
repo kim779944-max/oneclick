@@ -427,6 +427,9 @@
     if (m0) return [m0[1]].concat(splitGlued(m0[2], depth + 1));
     var m = t.match(/^([\uAC00-\uD7A3]{1,10}?(?:읍|면|동|리))(\d{1,5}(?:-\d{1,5})?)$/);
     if (m) return [m[1]].concat(splitGlued(m[2], depth + 1));
+    /* 406번 — 「동두천동산46-74」처럼 동·리가 산 지번과 붙어 쓴 경우 「동두천동」 + 「산46-74」로 나눈다 */
+    var ms = t.match(/^([\uAC00-\uD7A3]{1,10}?(?:읍|면|동|리))(산)(\d{1,5}(?:-\d{1,5})?)$/);
+    if (ms) return [ms[1]].concat(splitGlued(ms[2] + ms[3], depth + 1));
     var m2 = t.match(/^([\uAC00-\uD7A3]{2,8}?(?:시|군))(.+)$/);
     if (m2 && /(읍|면|동|리|\d)/.test(m2[2])) return [m2[1]].concat(splitGlued(m2[2], depth + 1));
     var m3 = t.match(/^([\uAC00-\uD7A3]{1,8}?(?:읍|면))([\uAC00-\uD7A3].*)$/);
@@ -473,7 +476,7 @@
       var seen = 0;                                  /* 읍면/동리 단계 수 */
       while (j < tokens.length && guard++ < 6) {
         var t = tokens[j];
-        if (/^\d{1,5}(-\d{1,5})?$/.test(t)) { parts.push(t); break; }      /* 번지 */
+        if (/^산?\d{1,5}(-\d{1,5})?$/.test(t)) { parts.push(t); break; }      /* 번지 (산46-74 포함) */
         if (/^[가-힣]{1,7}(시|군)$/.test(t) && seen === 0) { parts.push(t); j++; seen = 1; continue; }
         if (/^[가-힣]{1,7}구$/.test(t) && seen <= 1) { parts.push(t); j++; seen = 2; continue; }
         if (/^[가-힣]{1,7}(읍|면)$/.test(t) && seen <= 2) { parts.push(t); j++; seen = 3; continue; }
@@ -514,6 +517,7 @@
       while (j < tokens.length && guard++ < 4) {
         var t = tokens[j];
         if (/^\d{1,5}(-\d{1,5})?$/.test(t)) { parts.push(t); hasNo = true; break; }
+        if (/^산\d{1,5}(-\d{1,5})?$/.test(t)) { parts.push(t); hasNo = true; break; }   /* 406 — 산 지번 */
         if (/^[가-힣0-9]{1,7}(읍|면|동|리|\d가)$/.test(t)) { parts.push(t); j++; continue; }
         if (/^[가-힣]{1,8}\d{1,5}(-\d{1,5})?$/.test(t)) { parts.push(t); hasNo = true; break; }
         break;
@@ -526,29 +530,81 @@
     return bare;
   }
 
+  /* 407번 — 「권선구 호매실동」처럼 시를 빼고 구만 적은 주소를 시로 보정한다.
+     같은 이름의 구가 여러 시에 있어도, 대표적인 조합만 붙여도 4대 공부 조회가 살아난다. */
+  var GU_PARENT = {
+    '권선구': '수원시', '장안구': '수원시', '팔달구': '수원시', '영통구': '수원시',
+    '분당구': '성남시', '수정구': '성남시', '중원구': '성남시',
+    '만안구': '안양시', '동안구': '안양시', '상록구': '안산시', '단원구': '안산시',
+    '덕양구': '고양시', '일산동구': '고양시', '일산서구': '고양시',
+    '처인구': '용인시', '기흥구': '용인시', '수지구': '용인시',
+    '원미구': '부천시', '소사구': '부천시', '오정구': '부천시',
+    '상당구': '청주시', '서원구': '청주시', '흥덕구': '청주시', '청원구': '청주시',
+    '동남구': '천안시', '서북구': '천안시', '완산구': '전주시', '덕진구': '전주시',
+    '남구': '', '북구': '', '동구': '', '서구': '', '중구': ''
+  };
   function normAddr(a) {
     if (!a) return '';
+    a = String(a).replace(/\s+/g, ' ').trim();
     var first = a.split(' ')[0];
     if (SIDO_FULL[first]) a = a.replace(first, SIDO_FULL[first]);
-    return a.replace(/\s+/g, ' ').trim();
+    var parts = a.split(' ');
+    /* 「권선구 …」 → 「수원시 권선구 …」 (앞에 시·도가 없을 때만) */
+    if (parts.length > 1 && /구$/.test(parts[0]) && GU_PARENT[parts[0]]) {
+      parts.unshift(GU_PARENT[parts[0]]);
+      a = parts.join(' ');
+    }
+    /* 「수원 화성시…」처럼 시·도 없이 시 이름만 있는 경우 대비: 이미 시도가 있으면 그대로 */
+    return a;
   }
 
-  /* ---------- 종류·특징·연락처 ---------- */
-  function kindOf(text) {
-    for (var i = 0; i < KINDS.length; i++) if (KINDS[i][1] && KINDS[i][0].test(text)) return KINDS[i][1];
-    return '';
-  }
-
-  function tagsOf(text) {
-    var out = [];
-    for (var i = 0; i < TAGS.length; i++) if (TAGS[i][1].test(text) && out.indexOf(TAGS[i][0]) < 0) out.push(TAGS[i][0]);
-    return out;
+  /* 407번 — 카드 상단에 보여 줄 「보낸 사람」. [한빛부동산] 같은 머리표 + 번호 */
+  function senderOf(text) {
+    var s = String(text || '');
+    var name = '';
+    var m = s.match(/^\s*[\[【〔(（]\s*([가-힣A-Za-z0-9·&\s]{1,20}?)\s*[\]】〕)）]/);
+    if (m) name = m[1].trim();
+    if (!name) {
+      var m2 = s.match(/([가-힣]{2,10}(?:부동산|공인중개사?|공인중개사무소))\s*(?:\d|$)/);
+      if (m2) name = m2[1];
+    }
+    var ph = phoneOf(s);
+    return [name, ph].filter(Boolean).join(' ');
   }
 
   function phoneOf(text) {
     var m = String(text).match(/(0\d{1,2})[-\s.]?(\d{3,4})[-\s.]?(\d{4})/);
     if (!m) return '';
     return m[1] + '-' + m[2] + '-' + m[3];
+  }
+
+  function kindOf(text) {
+    for (var i = 0; i < KINDS.length; i++) if (KINDS[i][1] && KINDS[i][0].test(text)) return KINDS[i][1];
+    return '';
+  }
+
+  /* 406번 — 주소 조회(토지이용계획) 전이나 실패 시에도 문자에 적힌 용도지역을 폴백으로 쓴다.
+     「도시지역 자연녹지」처럼 대분류만 적혀도 자연녹지지역을 먼저 잡는다. */
+  var ZONE_WORDS = ['제1종전용주거지역', '제2종전용주거지역', '제1종일반주거지역', '제2종일반주거지역', '제3종일반주거지역',
+    '준주거지역', '중심상업지역', '일반상업지역', '근린상업지역', '유통상업지역', '전용공업지역', '일반공업지역', '준공업지역',
+    '보전녹지지역', '생산녹지지역', '자연녹지지역', '보전관리지역', '생산관리지역', '계획관리지역', '농림지역', '자연환경보전지역'];
+  function zoneOfText(text) {
+    var s = String(text || '');
+    for (var i = 0; i < ZONE_WORDS.length; i++) if (s.indexOf(ZONE_WORDS[i]) >= 0) return ZONE_WORDS[i];
+    var m = s.match(/자연녹지|보전녹지|생산녹지|계획관리|생산관리|보전관리|자연환경보전|농림지역/);
+    if (!m) {
+      var m2 = s.match(/도시지역|관리지역/);
+      return m2 ? m2[0] : '';
+    }
+    var w = m[0];
+    if (/(녹지)$/.test(w)) return w + '지역';
+    return w;
+  }
+
+  function tagsOf(text) {
+    var out = [];
+    for (var i = 0; i < TAGS.length; i++) if (TAGS[i][1].test(text) && out.indexOf(TAGS[i][0]) < 0) out.push(TAGS[i][0]);
+    return out;
   }
 
   /* ---------- 전체 ---------- */
@@ -681,6 +737,7 @@
       landM2: mk.landM2 || null, buildM2: mk.buildM2 || null, floor: mk.floor || null, loan: mk.loan || null,
       tags: tags, phone: phone, title: title, region: region,
       lease: lease.rows.length ? lease.rows : null, interest: mk.interest || null,
+      zone: zoneOfText(text), sender: senderOf(text),
       hosil: hoSil(text), invest: investOf(text),
       exposM2: exposM2, gongyuM2: gongyuM2, landShareM2: landShareM2, bunyangM2: bunyangM2,
       raw: text, missing: missing

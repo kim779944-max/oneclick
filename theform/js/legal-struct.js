@@ -1,0 +1,1006 @@
+/* =========================================================================
+   더양식 정밀 법률서류 (421) — 당사자 표 · 항목별 본문 · 증빙 별지 · docx
+   · 증빙만 올려도 AI가 메모·증빙을 읽어 고소장을 세운다
+   · 미리보기에서 글자를 눌러 그 자리에서 고친다
+   · PDF / 이미지 / 한글(.hwpx) / 워드(.docx) 로 저장
+   ========================================================================= */
+(function () {
+  'use strict';
+
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  function doc() { return getCurrentDoc(); }
+  function tpl() { return getCurrentTpl(); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+  function toast(m) {
+    var t = $('#ktsToast'); if (!t) return;
+    t.textContent = m; t.classList.add('on');
+    clearTimeout(t._t); t._t = setTimeout(function () { t.classList.remove('on'); }, 3200);
+  }
+  function today() { var d = new Date(); return d.getFullYear() + '. ' + String(d.getMonth() + 1).padStart(2, '0') + '. ' + String(d.getDate()).padStart(2, '0') + '.'; }
+  function nl2br(s) { return esc(s).replace(/\n/g, '<br/>'); }
+  /* 증빙 번호: AI가 묶어 준 번호(증 제1호증-1)를 우선 쓰고, 없으면 자동 번호 */
+  function evLabel(i) {
+    var ev = doc().evidences[i];
+    return (ev && ev.no) ? ev.no : formatEvidenceLabel(i);
+  }
+
+  /* ---------- 서류별 머리말 ---------- */
+  var TYPES = {
+    complaint: {
+      partyHeading: '1. 당사자 표시', pLabel: '고소인', dLabel: '피고소인', pRole: '(피해자)',
+      purposeHeading: '2. 고 소 취 지', factsHeading: '3. 범 죄 사 실', reasonsHeading: '4. 고소이유 및 상세 경위',
+      evHeading: '5. 입 증 방 법 (첨부 서류 목록)', noPrefix: '증 제', noSuffix: '호증',
+      chargeHint: '예: 형법 제347조 제1항(사기)', recipientHint: '예: 서울중앙지방검찰청 검사장 귀하',
+      factsDefault: [
+        { label: '가', title: '당사자의 지위 및 배경', body: '' },
+        { label: '나', title: '기망행위', body: '' },
+        { label: '다', title: '범의 및 변제능력 결여', body: '' },
+        { label: '라', title: '재물 편취', body: '' }
+      ],
+      reasonsDefault: [
+        { title: '약정 체결 및 담보 제공의 외관 형성', body: '' },
+        { title: '약정 기한 도과 및 전면 불이행', body: '' },
+        { title: '수사의 필요성', body: '' }
+      ]
+    },
+    civil_suit: {
+      partyHeading: '1. 당사자 표시', pLabel: '원고', dLabel: '피고', pRole: '',
+      purposeHeading: '2. 청 구 취 지', factsHeading: '3. 청 구 원 인', reasonsHeading: '4. 입증 및 보충 설명',
+      evHeading: '5. 입 증 방 법 (첨부 서류 목록)', noPrefix: '갑 제', noSuffix: '호증',
+      chargeHint: '예: 대여금 청구의 소', recipientHint: '예: 서울중앙지방법원 귀중',
+      factsDefault: [
+        { label: '1', title: '당사자 지위 및 계약·거래 경위', body: '' },
+        { label: '2', title: '피고의 채무불이행 또는 불법행위', body: '' },
+        { label: '3', title: '손해액·청구액 산정', body: '' }
+      ],
+      reasonsDefault: [{ title: '입증자료 설명', body: '' }]
+    },
+    answer: {
+      partyHeading: '1. 당사자 표시', pLabel: '원고', dLabel: '피고(제출인)', pRole: '',
+      purposeHeading: '1. 답 변 취 지', factsHeading: '2. 답 변 원 인', reasonsHeading: '3. 보충 설명',
+      evHeading: '4. 입 증 방 법 (첨부 서류 목록)', noPrefix: '을 제', noSuffix: '호증',
+      chargeHint: '예: 2026가단12345 대여금 청구의 소', recipientHint: '예: 서울중앙지방법원 귀중',
+      factsDefault: [
+        { label: '1', title: '원고 청구원인에 대한 인정·부인', body: '' },
+        { label: '2', title: '피고의 항변 사유', body: '' }
+      ],
+      reasonsDefault: [{ title: '입증자료 설명', body: '' }]
+    },
+    opinion: {
+      partyHeading: '1. 제출인 표시', pLabel: '제출인', dLabel: '상대방', pRole: '',
+      purposeHeading: '1. 의 견 요 지', factsHeading: '2. 상세 의견 및 사실관계', reasonsHeading: '3. 근거 및 요청 사항',
+      evHeading: '4. 입 증 방 법 (첨부 서류 목록)', noPrefix: '증빙 ', noSuffix: '',
+      chargeHint: '예: 의견서', recipientHint: '예: ○○기관장 귀하',
+      factsDefault: [{ label: '1', title: '사실관계', body: '' }],
+      reasonsDefault: [{ title: '요청 사항', body: '' }]
+    },
+    demand: {
+      partyHeading: '1. 당사자 표시', pLabel: '청구인(발신인)', dLabel: '피청구인(수신인)', pRole: '',
+      purposeHeading: '1. 청 구 요 지', factsHeading: '2. 사실관계 및 발생 경위', reasonsHeading: '3. 최고 및 이행 요구',
+      evHeading: '4. 입 증 방 법 (첨부 서류 목록)', noPrefix: '갑 제', noSuffix: '호증',
+      chargeHint: '예: 대여금 반환 청구', recipientHint: '예: 피청구인 귀하',
+      factsDefault: [{ label: '1', title: '거래 경위', body: '' }],
+      reasonsDefault: [{ title: '이행 기한 및 미이행 시 조치', body: '' }]
+    },
+    tax_explain: {
+      partyHeading: '1. 제출인 표시', pLabel: '제출인', dLabel: '과세관청', pRole: '',
+      purposeHeading: '1. 소 명 요 지', factsHeading: '2. 소 명 이 유', reasonsHeading: '3. 추가 소명 및 요청',
+      evHeading: '4. 입 증 방 법 (첨부 서류 목록)', noPrefix: '증빙 ', noSuffix: '',
+      chargeHint: '예: 2024년 귀속 인정상여 342,919,014원', recipientHint: '예: 경기광주세무서장 귀하',
+      factsDefault: [
+        { label: '1', title: '과세처분 대상이 아닌 이유', body: '' },
+        { label: '2', title: '실질 운영자·귀속자', body: '' },
+        { label: '3', title: '사건 경위 및 사실관계', body: '' }
+      ],
+      reasonsDefault: [{ title: '요청 사항', body: '' }]
+    }
+  };
+  function T() { return TYPES[appState.currentType] || TYPES.complaint; }
+
+  function blankField() { return { name: '', rrn: '', account: '', address: '', contact: '' }; }
+  function blankStruct(type) {
+    var t = TYPES[type] || TYPES.complaint;
+    var td = DOC_TEMPLATES[type] || DOC_TEMPLATES.complaint;
+    return {
+      on: true,
+      title: td.title,
+      charge: '',
+      recipient: td.defaultRecipient || '',
+      purpose: '',
+      complainants: [blankField()],
+      accused: [blankField()],
+      facts: JSON.parse(JSON.stringify(t.factsDefault)),
+      reasons: JSON.parse(JSON.stringify(t.reasonsDefault)),
+      notes: []
+    };
+  }
+  function ensure() {
+    var d = doc();
+    if (!d.struct) d.struct = blankStruct(appState.currentType);
+    var s = d.struct;
+    if (!Array.isArray(s.facts)) s.facts = [];
+    if (!Array.isArray(s.reasons)) s.reasons = [];
+    if (!Array.isArray(s.complainants)) s.complainants = [blankField()];
+    if (!Array.isArray(s.accused)) s.accused = [blankField()];
+    if (!Array.isArray(s.notes)) s.notes = [];
+    if (!d.docDate) d.docDate = today();
+    return s;
+  }
+
+  /* ---------- 값 넣기/빼기 ---------- */
+  function setPath(path, val) {
+    var s = ensure(), d = doc(), p = path.split(':');
+    if (p[0] === 'party') {
+      var arr = p[1] === 'C' ? s.complainants : s.accused;
+      var item = arr[+p[2]] || (arr[+p[2]] = blankField());
+      item[p[3]] = val;
+    } else if (p[0] === 'fact') {
+      var f = s.facts[+p[1]] || (s.facts[+p[1]] = { label: '', title: '', body: '' });
+      f[p[2]] = val;
+    } else if (p[0] === 'reason') {
+      var r = s.reasons[+p[1]] || (s.reasons[+p[1]] = { title: '', body: '' });
+      r[p[2]] = val;
+    } else if (p[0] === 'docDate') { d.docDate = val; }
+    else { s[p[0]] = val; }
+    saveState();
+  }
+  function getPath(path) {
+    var s = ensure(), d = doc(), p = path.split(':');
+    if (p[0] === 'party') { var it = (p[1] === 'C' ? s.complainants : s.accused)[+p[2]] || {}; return it[p[3]] || ''; }
+    if (p[0] === 'fact') { var f = s.facts[+p[1]] || {}; return f[p[2]] || ''; }
+    if (p[0] === 'reason') { var r = s.reasons[+p[1]] || {}; return r[p[2]] || ''; }
+    if (p[0] === 'docDate') return d.docDate || '';
+    return s[p[0]] || '';
+  }
+
+  /* ---------- 편집 화면 ---------- */
+  function partyFieldHTML(group, idx, field, label) {
+    var path = 'party:' + group + ':' + idx + ':' + field;
+    return '<div class="st-pf"><label>' + label + '</label><input type="text" data-st="' + path + '" value="' + esc(getPath(path)) + '" /></div>';
+  }
+  function partyBlockHTML(group, idx) {
+    var isC = group === 'C';
+    var head = isC ? T().pLabel : T().dLabel;
+    return '<div class="st-party">'
+      + '<div class="st-party-hd"><b>' + head + ' ' + (idx + 1) + '</b>'
+      + (idx > 0 ? '<button type="button" class="small danger" data-stdel="party:' + group + ':' + idx + '">삭제</button>' : '')
+      + '</div>'
+      + '<div class="st-pgrid">'
+      + partyFieldHTML(group, idx, 'name', '성명')
+      + partyFieldHTML(group, idx, 'rrn', '주민(생년)번호')
+      + partyFieldHTML(group, idx, 'account', '계좌')
+      + partyFieldHTML(group, idx, 'contact', '연락처')
+      + '</div>'
+      + partyFieldHTML(group, idx, 'address', '주소')
+      + '</div>';
+  }
+  function itemBlockHTML(kind, idx) {
+    var isFact = kind === 'fact';
+    var it = isFact ? (ensure().facts[idx] || {}) : (ensure().reasons[idx] || {});
+    var n = isFact ? ensure().facts.length : ensure().reasons.length;
+    return '<div class="st-item">'
+      + '<div class="st-item-hd">'
+      + (isFact
+        ? '<input class="st-lbl" type="text" data-st="fact:' + idx + ':label" value="' + esc(it.label || '') + '" placeholder="가" />'
+        : '<span class="st-no">' + (idx + 1) + ')</span>')
+      + '<input class="st-ttl" type="text" data-st="' + kind + ':' + idx + ':title" value="' + esc(it.title || '') + '" placeholder="항목 제목" />'
+      + '<span class="st-mv">'
+      + '<button type="button" class="small" data-stmv="' + kind + ':' + idx + ':-1" ' + (idx === 0 ? 'disabled' : '') + '>▲</button>'
+      + '<button type="button" class="small" data-stmv="' + kind + ':' + idx + ':1" ' + (idx === n - 1 ? 'disabled' : '') + '>▼</button>'
+      + '<button type="button" class="small danger" data-stdel="' + kind + ':' + idx + '">삭제</button>'
+      + '</span>'
+      + '</div>'
+      + '<textarea data-st="' + kind + ':' + idx + ':body" placeholder="' + (isFact ? '날짜·금액·계좌·증빙번호를 넣어 사실관계를 적으세요.' : '판단 근거와 관련 증빙을 적으세요.') + '">' + esc(it.body || '') + '</textarea>'
+      + '</div>';
+  }
+
+  function renderEditor() {
+    var host = $('#structBody'); if (!host) return;
+    var s = ensure(), d = doc(), t = T();
+    var evCount = d.evidences.length;
+    var h = '';
+    h += '<div class="st-row2">'
+      + '<div class="st-pf"><label>죄명 / 사건명</label><input type="text" data-st="charge" value="' + esc(s.charge) + '" placeholder="' + esc(t.chargeHint) + '" /></div>'
+      + '<div class="st-pf"><label>작성일자</label><input type="text" data-st="docDate" value="' + esc(d.docDate || '') + '" /></div>'
+      + '</div>';
+    h += '<div class="st-pf"><label>수신처 (관서·법원·상대방)</label><input type="text" data-st="recipient" value="' + esc(s.recipient) + '" placeholder="' + esc(t.recipientHint) + '" /></div>';
+    h += '<div class="st-sec"><b>' + t.partyHeading + '</b>' + (s.complainants.length > 1 ? '' : '') + '</div>';
+    s.complainants.forEach(function (_, i) { h += partyBlockHTML('C', i); });
+    h += '<button type="button" class="small" data-stadd="party:C">+ ' + t.pLabel + ' 추가</button>';
+    s.accused.forEach(function (_, i) { h += partyBlockHTML('A', i); });
+    h += '<button type="button" class="small" data-stadd="party:A">+ ' + t.dLabel + ' 추가</button>';
+    h += '<div class="st-sec"><b>' + t.purposeHeading + '</b></div>';
+    h += '<textarea data-st="purpose" placeholder="' + esc(t.pLabel) + '는 ' + (appState.currentType === 'complaint' ? '피고소인을 ○○죄로 고소하오니 처벌하여 주시기 바랍니다.' : '상대방에게 청구·요청하는 취지를 한 문단으로 적으세요.') + '">' + esc(s.purpose) + '</textarea>';
+    h += '<div class="st-sec"><b>' + t.factsHeading + '</b></div>';
+    s.facts.forEach(function (_, i) { h += itemBlockHTML('fact', i); });
+    h += '<button type="button" class="small" data-stadd="fact">+ 항목 추가</button>';
+    h += '<div class="st-sec"><b>' + t.reasonsHeading + '</b></div>';
+    s.reasons.forEach(function (_, i) { h += itemBlockHTML('reason', i); });
+    h += '<button type="button" class="small" data-stadd="reason">+ 항목 추가</button>';
+    h += '<div class="st-sec"><b>' + t.evHeading.replace(/ \\(.*\\)/, '') + '</b> <span class="st-dim">증빙 ' + evCount + '장 · 별지 자동 첨부</span></div>';
+    if (evCount) {
+      h += '<div class="st-evlist">';
+      d.evidences.forEach(function (ev, i) { h += '<span>' + esc(evLabel(i)) + ' ' + esc(ev.title || '증빙') + '</span>'; });
+      h += '</div>';
+    } else {
+      h += '<div class="st-dim">아직 증빙이 없습니다. 위 [증빙 사진·PDF 넣기]로 사진을 넣으면 별지로 붙습니다.</div>';
+    }
+    if (s.notes && s.notes.length) {
+      h += '<div class="st-notes"><b>확인·보완할 것</b><ul>' + s.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></div>';
+    }
+    host.innerHTML = h;
+    var c1 = $('#cardMeta'), c2 = $('#cardSec');
+    if (c1) c1.style.display = 'none';
+    if (c2) c2.style.display = 'none';
+  }
+
+  /* ---------- 미리보기 (A4 쪽 나눔) ---------- */
+  var PAGE_W_MM = 210, PAD_MM = 16;
+  var mmpx = function (mm) { return mm * (96 / 25.4); };
+  var MAXH = mmpx(297) - mmpx(PAD_MM) * 2 - mmpx(9);
+
+  function partyCellHTML(item, group, idx) {
+    function line(field, label, prefix) {
+      var v = item[field] || '';
+      return '<div class="st-pl"><span class="st-pfx">' + label + '</span>'
+        + '<span contenteditable="true" data-st="party:' + group + ':' + idx + ':' + field + '" title="눌러서 바로 고치세요">'
+        + (v ? esc(v) : '<i class="st-blank">[ ' + label.replace(/ :$/, '') + ' 기재 ]</i>') + '</span></div>';
+    }
+    return line('name', '성명 :')
+      + line('rrn', '주민번호 :')
+      + line('account', '계좌 :')
+      + line('address', '주소 :')
+      + line('contact', '연락처 :');
+  }
+
+  function buildBlocks(s, d) {
+    var t = T(), blocks = [];
+    blocks.push({
+      html: '<div class="a4-title">' + esc(s.title || tpl().title) + '</div>'
+        + (s.charge ? '<div class="st-subline">' + esc(s.charge) + '</div>' : ''),
+      keep: true
+    });
+    /* 당사자 표 */
+    var rows = '';
+    s.complainants.forEach(function (p, i) {
+      rows += '<tr><td class="st-c1">' + esc(t.pLabel) + ' ' + (i + 1) + (t.pRole || '') + '</td><td class="st-c2">' + partyCellHTML(p, 'C', i) + '</td></tr>';
+    });
+    s.accused.forEach(function (p, i) {
+      rows += '<tr><td class="st-c1">' + esc(t.dLabel) + ' ' + (i + 1) + '</td><td class="st-c2">' + partyCellHTML(p, 'A', i) + '</td></tr>';
+    });
+    blocks.push({
+      html: '<div class="a4-h2">' + esc(t.partyHeading) + '</div>'
+        + '<table class="a4-table st-ptable"><colgroup><col style="width:22%"/><col style="width:78%"/></colgroup><tbody>' + rows + '</tbody></table>'
+    });
+    /* 취지 */
+    blocks.push({
+      html: '<div class="a4-h2">' + esc(t.purposeHeading) + '</div>'
+        + '<div class="a4-sec-body" contenteditable="true" data-st="purpose" title="눌러서 바로 고치세요">' + (s.purpose ? nl2br(s.purpose) : '<i class="st-blank">[ 취지를 적어 주세요 ]</i>') + '</div>'
+    });
+    /* 사실 */
+    blocks.push({ html: '<div class="a4-h2">' + esc(t.factsHeading) + '</div>' });
+    s.facts.forEach(function (f, i) {
+      blocks.push({
+        html: '<div class="st-fact">'
+          + '<b class="st-fl"><span contenteditable="true" data-st="fact:' + i + ':label">' + esc(f.label || '') + '</span>. </b>'
+          + '<b class="st-ft"><span contenteditable="true" data-st="fact:' + i + ':title">' + esc(f.title || '') + '</span></b> '
+          + '<span class="st-fb" contenteditable="true" data-st="fact:' + i + ':body">' + (f.body ? nl2br(f.body) : '<i class="st-blank">[ 내용 ]</i>') + '</span>'
+          + '</div>'
+      });
+    });
+    /* 이유 */
+    if (s.reasons.length) {
+      blocks.push({ html: '<div class="a4-h2">' + esc(t.reasonsHeading) + '</div>' });
+      s.reasons.forEach(function (r, i) {
+        blocks.push({
+          html: '<div class="st-reason">'
+            + '<b class="st-rt"><span>' + (i + 1) + ')</span> <span contenteditable="true" data-st="reason:' + i + ':title">' + esc(r.title || '') + '</span></b>'
+            + ' <span class="st-rb" contenteditable="true" data-st="reason:' + i + ':body">' + (r.body ? nl2br(r.body) : '<i class="st-blank">[ 내용 ]</i>') + '</span>'
+            + '</div>'
+        });
+      });
+    }
+    /* 증빙 목록 */
+    var evRows = '';
+    d.evidences.forEach(function (ev, i) {
+      evRows += '<tr><td class="st-c1">' + esc(evLabel(i)) + '</td><td class="st-c2">' + esc(ev.title || '증빙자료') + '</td><td class="st-c3">' + esc(ev.purpose || '') + '</td></tr>';
+    });
+    if (evRows) {
+      blocks.push({
+        html: '<div class="a4-h2">' + esc(t.evHeading) + '</div>'
+          + '<table class="a4-table st-etable"><colgroup><col style="width:22%"/><col style="width:30%"/><col style="width:48%"/></colgroup>'
+          + '<thead><tr><th>증 호 증</th><th>서 류 명</th><th>주요 입증 취지</th></tr></thead><tbody>' + evRows + '</tbody></table>'
+      });
+    }
+    /* 서명 */
+    var signNames = s.complainants.filter(function (p) { return p.name; }).map(function (p) { return p.name + ' (인)'; }).join(' &nbsp;&nbsp; ');
+    var signLabel = appState.currentType === 'complaint' ? '고 소 인' : (appState.currentType === 'civil_suit' ? '원 고' : '제출인');
+    blocks.push({
+      html: '<div class="a4-sign">' + esc(d.docDate || today()) + '<br/>'
+        + (signNames ? signLabel + ' &nbsp; ' + signNames : signLabel + ' : ____________________ (인)')
+        + '</div>'
+        + '<div class="a4-to">' + esc(s.recipient || tpl().defaultRecipient || '') + '</div>'
+    });
+    return blocks;
+  }
+
+  function measureHost() {
+    var h = document.getElementById('stMeasure');
+    if (!h) {
+      h = document.createElement('div');
+      h.id = 'stMeasure';
+      h.className = 'a4-page st-measure';
+      document.body.appendChild(h);
+    }
+    h.innerHTML = '';
+    return h;
+  }
+
+  function heightOf(items, host) {
+    var wrap = document.createElement('div');
+    wrap.innerHTML = '<div class="st-body"></div>';
+    host.appendChild(wrap);
+    var el = wrap.firstChild;
+    el.innerHTML = items.map(function (b) { return b.html; }).join('');
+    var h = el.scrollHeight;
+    host.removeChild(wrap);
+    return h;
+  }
+
+  function paginate(blocks) {
+    var host = measureHost();
+    var pages = [], cur = null, curEl = null;
+    function newPage() {
+      cur = { items: [] };
+      pages.push(cur);
+      var wrap = document.createElement('div');
+      wrap.innerHTML = '<div class="st-body"></div>';
+      host.appendChild(wrap);
+      curEl = wrap.firstChild;
+    }
+    blocks.forEach(function (b) {
+      if (!cur) newPage();
+      var prev = curEl.innerHTML;
+      curEl.innerHTML = prev + b.html;
+      if (curEl.scrollHeight > MAXH && cur.items.length) {
+        curEl.innerHTML = prev;
+        newPage();
+        curEl.innerHTML = b.html;
+        cur.items.push(b);
+      } else {
+        cur.items.push(b);
+      }
+    });
+    /* 마지막 쪽이 거의 비면(서명만 남는 경우) 앞 쪽 블록을 끌어내려 함께 둔다 */
+    while (pages.length > 1) {
+      var last = pages[pages.length - 1], prevP = pages[pages.length - 2];
+      if (!last.items.length) { pages.pop(); continue; }
+      if (prevP.items.length < 2) break;
+      if (heightOf(last.items, host) > MAXH * 0.38) break;
+      last.items.unshift(prevP.items.pop());
+    }
+    host.innerHTML = '';
+    return pages.map(function (p) {
+      return { html: p.items.map(function (b) { return b.html; }).join('') };
+    });
+  }
+
+  function renderStructured() {
+    var s = ensure(), d = doc();
+    var preview = $('#previewPane');
+    preview.innerHTML = '';
+    var pages = paginate(buildBlocks(s, d));
+    /* 증빙 별지 — 1장 = 1쪽 */
+    var evPages = [];
+    d.evidences.forEach(function (ev, i) {
+      var label = evLabel(i);
+      var head = '<div class="ev-page-hdr">'
+        + '<div><span class="ev-badge">' + esc(label) + '</span><b contenteditable="true" data-st="evtitle:' + i + '" title="눌러서 바로 고치세요">' + esc(ev.title || '첨부서류') + '</b></div>'
+        + '<div class="st-evp" contenteditable="true" data-st="evpurpose:' + i + '" title="눌러서 바로 고치세요">입증 취지: ' + esc(ev.purpose || '') + '</div>'
+        + '</div>';
+      var body = '';
+      if (ev.imageDataUrl) body = '<img class="ev-single-img" src="' + ev.imageDataUrl + '" alt="' + esc(ev.title || '증빙') + '" />';
+      else if (ev.textContent) body = '<div class="st-evtext">' + nl2br(ev.textContent) + '</div>';
+      evPages.push(head + body);
+    });
+    var total = pages.length + evPages.length;
+    pages.forEach(function (p, i) {
+      var div = document.createElement('div');
+      div.className = 'a4-page';
+      div.innerHTML = p.html + '<div class="page-num-foot">- ' + (i + 1) + ' / ' + total + ' -</div>';
+      preview.appendChild(div);
+    });
+    evPages.forEach(function (html, i) {
+      var div = document.createElement('div');
+      div.className = 'a4-page';
+      div.innerHTML = html + '<div class="page-num-foot">- ' + (pages.length + i + 1) + ' / ' + total + ' -</div>';
+      preview.appendChild(div);
+    });
+  }
+
+  /* 기존 렌더러를 감싼다 (정밀 모드면 새 렌더러) */
+  var legacyRender = window.renderPreviewPages;
+  window.renderPreviewPages = function () {
+    try {
+      var s = ensure();
+      if (s && s.on !== false) { renderStructured(); return; }
+    } catch (e) { console.warn('[KTS] 정밀 렌더 실패', e); }
+    if (legacyRender) legacyRender();
+  };
+  /* 전역 이름도 바꿔 둔다 (다른 스크립트가 이름으로 부를 때) */
+  try { renderPreviewPages = window.renderPreviewPages; } catch (e) {}
+
+  /* ---------- 편집 이벤트 ---------- */
+  document.addEventListener('input', function (e) {
+    var el = e.target; if (!el || !el.getAttribute) return;
+    var path = el.getAttribute('data-st');
+    if (!path) return;
+    if (el.closest && el.closest('#previewPane')) return;   /* 미리보기 안쪽은 blur 에서 반영 */
+    if (/^ev(title|purpose):/.test(path)) return;
+    setPath(path, el.value);
+    scheduleRender();
+  });
+  document.addEventListener('change', function (e) {
+    var el = e.target; if (!el || !el.getAttribute) return;
+    var path = el.getAttribute('data-st');
+    if (path && !/^ev(title|purpose):/.test(path)) { setPath(path, el.value); scheduleRender(); }
+    if (el.id === 'evFileInput' || el.id === 'ktsFiles') setTimeout(function () { renderEditor(); }, 2700);
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t || !t.closest) return;
+    var add = t.closest('[data-stadd]');
+    if (add) {
+      var s = ensure(), what = add.getAttribute('data-stadd');
+      if (what === 'party:C') s.complainants.push(blankField());
+      else if (what === 'party:A') s.accused.push(blankField());
+      else if (what === 'fact') s.facts.push({ label: '', title: '', body: '' });
+      else if (what === 'reason') s.reasons.push({ title: '', body: '' });
+      saveState(); renderEditor(); renderPreviewPages(); return;
+    }
+    var del = t.closest('[data-stdel]');
+    if (del) {
+      var key = del.getAttribute('data-stdel').split(':'), s2 = ensure();
+      if (key[0] === 'party') { (key[1] === 'C' ? s2.complainants : s2.accused).splice(+key[2], 1); if (!(key[1] === 'C' ? s2.complainants : s2.accused).length) (key[1] === 'C' ? s2.complainants : s2.accused).push(blankField()); }
+      else if (key[0] === 'fact') s2.facts.splice(+key[1], 1);
+      else if (key[0] === 'reason') s2.reasons.splice(+key[1], 1);
+      saveState(); renderEditor(); renderPreviewPages(); return;
+    }
+    var mv = t.closest('[data-stmv]');
+    if (mv) {
+      var k = mv.getAttribute('data-stmv').split(':'), arr = (k[0] === 'fact' ? ensure().facts : ensure().reasons);
+      var i = +k[1], j = i + (+k[2]);
+      if (j >= 0 && j < arr.length) { var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp; }
+      saveState(); renderEditor(); renderPreviewPages(); return;
+    }
+  });
+
+  /* 미리보기 글자 눌러 고치기 */
+  $('#previewPane').addEventListener('blur', function (e) {
+    var el = e.target; if (!el || !el.getAttribute) return;
+    var path = el.getAttribute('data-st'); if (!path) return;
+    var txt = (el.innerText || '').replace(/\u00a0/g, ' ').replace(/\s+$/, '');
+    if (/^ev(title|purpose):/.test(path)) {
+      var p = path.split(':'), i = +p[1], ev = doc().evidences[i];
+      if (ev) { if (p[0] === 'evtitle') ev.title = txt; else ev.purpose = txt.replace(/^입증 취지:\s*/, ''); saveState(); }
+      return;
+    }
+    if (/^party:/.test(path)) {
+      var q = path.split(':');
+      setPath(path, txt.replace(/^\[.*?\]$/, ''));
+    } else {
+      setPath(path, txt);
+    }
+    saveState(); renderEditor();
+    toast('고친 내용을 반영했습니다');
+  }, true);
+
+  var _r = null;
+  function scheduleRender() {
+    if (_r) clearTimeout(_r);
+    _r = setTimeout(function () { _r = null; legacySafeRender(); }, 260);
+  }
+  function legacySafeRender() {
+    try { renderStructured(); } catch (e) { console.warn(e); }
+  }
+
+  /* ---------- AI: 증빙만으로 자동 작성 ---------- */
+  var API_BASES = ['/api/legal', 'https://oneclick-4ex.pages.dev/api/legal'];
+
+  function resizeDataUrl(dataUrl, maxpx) {
+    return new Promise(function (resolve) {
+      var img = new Image();
+      img.onload = function () {
+        var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        var sc = Math.min(1, maxpx / Math.max(w, h));
+        if (sc >= 1 && dataUrl.length < 400000) { resolve({ mimeType: 'image/jpeg', data: dataUrl.split(',')[1] || '' }); return; }
+        var c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(w * sc)); c.height = Math.max(1, Math.round(h * sc));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        var out = c.toDataURL('image/jpeg', 0.82);
+        resolve({ mimeType: 'image/jpeg', data: out.split(',')[1] || '' });
+      };
+      img.onerror = function () { resolve({ mimeType: 'image/jpeg', data: (dataUrl || '').split(',')[1] || '' }); };
+      img.src = dataUrl;
+    });
+  }
+
+  function callLegal(payload) {
+    var last = null;
+    function tryBase(i) {
+      if (i >= API_BASES.length) return Promise.reject(last || { code: 'server_unreachable' });
+      var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var timer = ctl ? setTimeout(function () { ctl.abort(); }, 170000) : null;
+      return fetch(API_BASES[i], {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload), signal: ctl ? ctl.signal : undefined
+      }).then(function (r) {
+        if (timer) clearTimeout(timer);
+        return r.text().then(function (t) {
+          var j = null; try { j = JSON.parse(t); } catch (e) {}
+          if (r.ok && j && j.ok) return j;
+          var err = { code: (j && j.code) || ('http_' + r.status), status: r.status, message: (j && j.message) || '' };
+          throw err;
+        });
+      }).catch(function (e) {
+        if (timer) clearTimeout(timer);
+        if (e && (e.code === 'http_404' || e.code === 'http_405' || e.code === 'no_server_key' || e.code === 'server_unreachable' || e.name === 'TypeError' || e.name === 'AbortError')) {
+          last = e; if (i + 1 < API_BASES.length) return tryBase(i + 1);
+        }
+        throw e;
+      });
+    }
+    return tryBase(0);
+  }
+
+  function applyAiDoc(j) {
+    var s = ensure(), d = doc();
+    if (!j) return;
+    if (j.charge) s.charge = j.charge;
+    if (j.recipient) s.recipient = j.recipient;
+    if (j.purpose) s.purpose = j.purpose;
+    if (Array.isArray(j.complainants) && j.complainants.length) s.complainants = j.complainants.map(function (p) { return { name: p.name || '', rrn: p.rrn || '', account: p.account || '', address: p.address || '', contact: p.contact || '' }; });
+    if (Array.isArray(j.accused) && j.accused.length) s.accused = j.accused.map(function (p) { return { name: p.name || '', rrn: p.rrn || '', account: p.account || '', address: p.address || '', contact: p.contact || '' }; });
+    if (Array.isArray(j.facts) && j.facts.length) s.facts = j.facts.map(function (f) { return { label: f.label || '', title: f.title || '', body: f.body || '' }; });
+    if (Array.isArray(j.reasons) && j.reasons.length) s.reasons = j.reasons.map(function (r) { return { title: r.title || '', body: r.body || '' }; });
+    if (Array.isArray(j.notes)) s.notes = j.notes.filter(Boolean).map(String);
+    if (Array.isArray(j.evidence)) {
+      j.evidence.forEach(function (ev) {
+        var idx = (typeof ev.fileIndex === 'number') ? ev.fileIndex : null;
+        if (idx != null && d.evidences[idx]) {
+          if (ev.title) d.evidences[idx].title = ev.title;
+          if (ev.no) d.evidences[idx].no = ev.no;
+          if (ev.purpose) d.evidences[idx].purpose = ev.purpose;
+        }
+      });
+    }
+    d.docDate = today();
+    s.on = true;
+    saveState();
+    renderEditor();
+    renderPreviewPages();
+  }
+
+  var aiBusy = false;
+  function autoDraft() {
+    if (aiBusy) { toast('이미 증빙을 읽고 있습니다 — 잠시만 기다려 주세요'); return; }
+    var d = doc();
+    var memo = ($('#ktsCase') && $('#ktsCase').value || '').trim();
+    var src = d.evidences.filter(function (ev) { return ev.imageDataUrl; });
+    if (!src.length) { toast('먼저 증빙 사진·PDF를 넣어 주세요 (증빙 사진·PDF 넣기)'); return; }
+    if (src.length > 8) src = src.slice(0, 8);
+    aiBusy = true;
+    var btn = $('#ktsGo'), lbl = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'AI가 증빙을 읽는 중…'; }
+    var badge = $('#ktsState'); if (badge) badge.textContent = 'AI가 증빙을 읽고 있습니다…';
+    toast('증빙 ' + src.length + '장을 읽고 있습니다 — 보통 30~60초 걸립니다');
+
+    Promise.all(src.map(function (ev) { return resizeDataUrl(ev.imageDataUrl, 1400); }))
+      .then(function (files) {
+        return callLegal({ docType: appState.currentType, memo: memo, files: files });
+      })
+      .then(function (res) {
+        applyAiDoc(res.doc);
+        var n = (res.doc.facts || []).length, e = (res.doc.evidence || []).length;
+        toast('서류를 세웠습니다 — 항목 ' + n + '개 · 증빙 ' + e + '건 (AI ' + res.model + ')');
+        if (badge) badge.textContent = 'AI ' + res.model + ' 로 작성';
+        if (typeof openPv === 'function') { try { openPv(); } catch (e2) {} }
+        else if ($('#ktsPvBtn')) $('#ktsPvBtn').click();
+      })
+      .catch(function (err) {
+        var code = (err && err.code) || 'fail';
+        var msg = code === 'no_server_key' ? 'AI 열쇠가 아직 서버에 없습니다 — 수동으로 적은 뒤 저장해 주세요'
+          : code === 'no_files' ? '증빙 사진을 먼저 넣어 주세요'
+            : code === 'too_large' ? '증빙이 너무 많습니다 — 8장 이하로 나눠 주세요'
+              : code === 'upstream_error' ? 'AI가 서류를 쓰지 못했습니다 — 다시 한 번 눌러 주세요'
+                : 'AI 연결이 안 됐습니다 — 잠시 뒤 다시 해 주세요';
+        toast(msg);
+        if (badge) badge.textContent = 'AI 연결 실패';
+      })
+      .then(function () {
+        aiBusy = false;
+        if (btn) { btn.disabled = false; btn.textContent = lbl || '한 방에 만들기'; }
+      });
+  }
+
+  /* PDF 인쇄: 남는 종이에 어두운 바탕·안내문이 찍히지 않게 인쇄 직전에만 흰 바탕으로 */
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t || !t.closest || !t.closest('#ktsPdf')) return;
+    try {
+      document.documentElement.style.setProperty('background', '#ffffff', 'important');
+      document.body.style.setProperty('background', '#ffffff', 'important');
+      var pane = document.getElementById('previewPane');
+      if (pane) pane.style.setProperty('background', '#ffffff', 'important');
+      var ts = document.getElementById('ktsToast');
+      if (ts) ts.style.setProperty('display', 'none', 'important');
+    } catch (x) {}
+    setTimeout(function () {
+      try {
+        document.documentElement.style.removeProperty('background');
+        document.body.style.removeProperty('background');
+        var pane2 = document.getElementById('previewPane');
+        if (pane2) pane2.style.removeProperty('background');
+        var ts2 = document.getElementById('ktsToast');
+        if (ts2) ts2.style.removeProperty('display');
+      } catch (x) {}
+    }, 3500);
+  }, true);
+
+  /* '한 방에 만들기'는 정밀 모드에서 증빙 판독으로 돌린다 */
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t || !t.closest) return;
+    if (t.closest('#ktsGo')) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      autoDraft();
+      return;
+    }
+    if (t.closest('#ktsAiBtn')) { e.preventDefault(); autoDraft(); }
+  }, true);
+
+  /* ---------- 저장: 워드(.docx) ---------- */
+  var CRC = (function () { var t = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u8) { var c = 0xFFFFFFFF; for (var i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zipStore(files) {
+    var parts = [], central = [], off = 0, enc = new TextEncoder();
+    files.forEach(function (f) {
+      var name = enc.encode(f.name), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data;
+      var crc = crc32(data), lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0, true);
+      lh.setUint16(8, 0, true); lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true);
+      lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true);
+      lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+      parts.push(new Uint8Array(lh.buffer), name, data);
+      var ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
+      ch.setUint16(8, 0, true); ch.setUint16(10, 0, true); ch.setUint16(12, 0, true); ch.setUint16(14, 0x21, true);
+      ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true);
+      ch.setUint16(28, name.length, true); ch.setUint16(30, 0, true); ch.setUint16(32, 0, true);
+      ch.setUint16(34, 0, true); ch.setUint16(36, 0, true); ch.setUint32(38, 0, true); ch.setUint32(42, off, true);
+      central.push(new Uint8Array(ch.buffer), name);
+      off += 30 + name.length + data.length;
+    });
+    var csize = central.reduce(function (a, b) { return a + b.length; }, 0);
+    var eocd = new DataView(new ArrayBuffer(22));
+    eocd.setUint32(0, 0x06054b50, true); eocd.setUint16(8, files.length, true); eocd.setUint16(10, files.length, true);
+    eocd.setUint32(12, csize, true); eocd.setUint32(16, off, true);
+    return new Blob(parts.concat(central, [new Uint8Array(eocd.buffer)]), { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  }
+
+  function wx(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function wP(text, o) {
+    o = o || {};
+    var runs = String(text == null ? '' : text).split('\n').map(function (ln, i) {
+      return (i ? '<w:r><w:br/></w:r>' : '') + '<w:r><w:rPr>' + (o.bold ? '<w:b/>' : '') + (o.color ? '<w:color w:val="' + o.color + '"/>' : '')
+        + '<w:sz w:val="' + (o.sz || 20) + '"/></w:rPr><w:t xml:space="preserve">' + wx(ln) + '</w:t></w:r>';
+    }).join('');
+    return '<w:p><w:pPr>' + (o.align ? '<w:jc w:val="' + o.align + '"/>' : '')
+      + '<w:spacing w:before="' + (o.before == null ? 0 : o.before) + '" w:after="' + (o.after == null ? 80 : o.after) + '"/>'
+      + '<w:ind w:left="' + (o.indent || 0) + '" w:hanging="0"/>'
+      + '</w:pPr>' + runs + '</w:p>';
+  }
+  function wCell(content, o) {
+    o = o || {};
+    return '<w:tc><w:tcPr><w:tcW w:w="' + (o.w || 2000) + '" w:type="dxa"/>'
+      + (o.shade ? '<w:shd w:val="clear" w:color="auto" w:fill="' + o.shade + '"/>' : '')
+      + '<w:vAlign w:val="center"/></w:tcPr>' + content + '</w:tc>';
+  }
+  function wTable(rows, widths) {
+    var grid = '<w:tblGrid>' + widths.map(function (w) { return '<w:gridCol w:w="' + w + '"/>'; }).join('') + '</w:tblGrid>';
+    var body = rows.map(function (r) { return '<w:tr>' + r + '</w:tr>'; }).join('');
+    return '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders>'
+      + '<w:top w:val="single" w:sz="4" w:color="888888"/><w:left w:val="single" w:sz="4" w:color="888888"/>'
+      + '<w:bottom w:val="single" w:sz="4" w:color="888888"/><w:right w:val="single" w:sz="4" w:color="888888"/>'
+      + '<w:insideH w:val="single" w:sz="4" w:color="888888"/><w:insideV w:val="single" w:sz="4" w:color="888888"/>'
+      + '</w:tblBorders></w:tblPr>' + grid + body + '</w:tbl>';
+  }
+  function dataUrlToBytes(u) {
+    var b = atob((u || '').split(',')[1] || '');
+    var arr = new Uint8Array(b.length);
+    for (var i = 0; i < b.length; i++) arr[i] = b.charCodeAt(i);
+    return arr;
+  }
+  function imgSize(src) {
+    return new Promise(function (res) {
+      var im = new Image();
+      im.onload = function () { res({ w: im.naturalWidth || 600, h: im.naturalHeight || 800 }); };
+      im.onerror = function () { res({ w: 600, h: 800 }); };
+      im.src = src;
+    });
+  }
+
+  function buildDocx(s, d) {
+    var t = T();
+    var rels = [];      // {id, target}
+    var media = [];     // {name, bytes, mime}
+    var ridN = 10;
+    var body = '';
+
+    body += wP(s.title || tpl().title, { align: 'center', bold: true, sz: 40, after: 120 });
+    if (s.charge) body += wP(s.charge, { align: 'center', sz: 20, after: 200 });
+
+    body += wP(t.partyHeading, { bold: true, sz: 22, after: 60 });
+    var partyRows = [];
+    s.complainants.forEach(function (p, i) {
+      var cell = wP('성명 : ' + (p.name || '[  성명  ]'), { sz: 19, after: 0 })
+        + (p.rrn ? wP('주민번호 : ' + p.rrn, { sz: 19, after: 0 }) : '')
+        + (p.account ? wP('계좌 : ' + p.account, { sz: 19, after: 0 }) : '')
+        + wP('주소 : ' + (p.address || '[  주소  ]'), { sz: 19, after: 0 })
+        + wP('연락처 : ' + (p.contact || '[  연락처  ]'), { sz: 19, after: 0 });
+      partyRows.push(wCell(wP(t.pLabel + ' ' + (i + 1) + (t.pRole || ''), { bold: true, sz: 19, align: 'center', after: 0 }), { w: 2200, shade: 'F1F5F9' }) + wCell(cell, { w: 7000 }));
+    });
+    s.accused.forEach(function (p, i) {
+      var cell = wP('성명 : ' + (p.name || '[  성명  ]'), { sz: 19, after: 0 })
+        + (p.rrn ? wP('주민번호 : ' + p.rrn, { sz: 19, after: 0 }) : '')
+        + (p.account ? wP('계좌 : ' + p.account, { sz: 19, after: 0 }) : '')
+        + wP('주소 : ' + (p.address || '[  주소  ]'), { sz: 19, after: 0 })
+        + wP('연락처 : ' + (p.contact || '[  연락처  ]'), { sz: 19, after: 0 });
+      partyRows.push(wCell(wP(t.dLabel + ' ' + (i + 1), { bold: true, sz: 19, align: 'center', after: 0 }), { w: 2200, shade: 'F1F5F9' }) + wCell(cell, { w: 7000 }));
+    });
+    body += wTable(partyRows, [2200, 7000]);
+    body += wP('', { after: 60 });
+
+    body += wP(t.purposeHeading, { bold: true, sz: 22, after: 60 });
+    body += wP(s.purpose || '', { sz: 20, after: 120 });
+
+    body += wP(t.factsHeading, { bold: true, sz: 22, after: 60 });
+    s.facts.forEach(function (f) {
+      var head = (f.label ? f.label + '. ' : '') + (f.title || '');
+      body += wP(head, { bold: true, sz: 20, after: 20 });
+      body += wP(f.body || '', { sz: 20, after: 100 });
+    });
+
+    if (s.reasons.length) {
+      body += wP(t.reasonsHeading, { bold: true, sz: 22, after: 60 });
+      s.reasons.forEach(function (r, i) {
+        body += wP((i + 1) + ') ' + (r.title || ''), { bold: true, sz: 20, after: 20 });
+        body += wP(r.body || '', { sz: 20, after: 100 });
+      });
+    }
+
+    if (d.evidences.length) {
+      body += wP(t.evHeading, { bold: true, sz: 22, after: 60 });
+      var evRows = [wCell(wP('증 호 증', { bold: true, sz: 19, color: 'FFFFFF', align: 'center', after: 0 }), { w: 2000, shade: '1E3A8A' })
+        + wCell(wP('서 류 명', { bold: true, sz: 19, color: 'FFFFFF', align: 'center', after: 0 }), { w: 2800, shade: '1E3A8A' })
+        + wCell(wP('주요 입증 취지', { bold: true, sz: 19, color: 'FFFFFF', align: 'center', after: 0 }), { w: 4400, shade: '1E3A8A' })];
+      d.evidences.forEach(function (ev, i) {
+        evRows.push(wCell(wP(evLabel(i), { sz: 18, align: 'center', after: 0 }), { w: 2000 })
+          + wCell(wP(ev.title || '', { sz: 18, after: 0 }), { w: 2800 })
+          + wCell(wP(ev.purpose || '', { sz: 18, after: 0 }), { w: 4400 }));
+      });
+      body += wTable(evRows, [2000, 2800, 4400]);
+      body += wP('', { after: 60 });
+    }
+
+    body += wP(d.docDate || today(), { align: 'right', sz: 20, after: 40 });
+    var names = s.complainants.filter(function (p) { return p.name; }).map(function (p) { return p.name + '  (인)'; }).join('   ');
+    var signLabel = appState.currentType === 'complaint' ? '고 소 인' : (appState.currentType === 'civil_suit' ? '원 고' : '제출인');
+    body += wP(signLabel + '   ' + (names || '____________________  (인)'), { align: 'right', sz: 20, after: 200 });
+    body += wP(s.recipient || tpl().defaultRecipient || '', { align: 'center', bold: true, sz: 24, after: 200 });
+
+    /* 증빙 별지 — 이미지 삽입 */
+    var jobs = d.evidences.map(function (ev, i) {
+      if (!ev.imageDataUrl) return Promise.resolve('');
+      return imgSize(ev.imageDataUrl).then(function (sz) {
+        var maxW = 6000000; // 16.6cm in EMU
+        var maxH = 8200000;
+        var cx = maxW, cy = Math.round(maxW * sz.h / sz.w);
+        if (cy > maxH) { cy = maxH; cx = Math.round(maxH * sz.w / sz.h); }
+        var name = 'image' + (i + 1) + '.jpg';
+        media.push({ name: name, bytes: dataUrlToBytes(ev.imageDataUrl) });
+        var rid = 'rId' + (ridN++);
+        rels.push({ id: rid, target: 'media/' + name });
+        return '<w:p><w:pPr><w:pStyle w:val="Normal"/><w:pageBreakBefore/><w:jc w:val="left"/><w:spacing w:after="60"/></w:pPr>'
+          + '<w:r><w:rPr><w:b/><w:sz w:val="18"/></w:rPr><w:t xml:space="preserve">[' + wx(formatEvidenceLabel(i)) + '] ' + wx(ev.title || '') + '</w:t></w:r></w:p>'
+          + wP('입증 취지 : ' + (ev.purpose || ''), { sz: 17, after: 80 })
+          + '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="0"/></w:pPr><w:r><w:drawing>'
+          + '<wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="' + cx + '" cy="' + cy + '"/>'
+          + '<wp:docPr id="' + (100 + i) + '" name="Picture ' + (i + 1) + '"/>'
+          + '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+          + '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+          + '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+          + '<pic:nvPicPr><pic:cNvPr id="' + (100 + i) + '" name="' + name + '"/><pic:cNvPicPr/></pic:nvPicPr>'
+          + '<pic:blipFill><a:blip r:embed="' + rid + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+          + '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm>'
+          + '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>'
+          + '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+      });
+    });
+
+    return Promise.all(jobs).then(function (imgs) {
+      body += imgs.join('');
+      var sect = '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
+        + '<w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417" w:header="720" w:footer="720" w:gutter="0"/>'
+        + '</w:sectPr>';
+      var documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+        + 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+        + 'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">'
+        + '<w:body>' + body + sect + '</w:body></w:document>';
+
+      var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        + '<Default Extension="xml" ContentType="application/xml"/>'
+        + '<Default Extension="jpg" ContentType="image/jpeg"/>'
+        + '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+        + '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+        + '</Types>';
+
+      var rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+        + '</Relationships>';
+
+      var docRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        + '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+        + rels.map(function (r) { return '<Relationship Id="' + r.id + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="' + r.target + '"/>'; }).join('')
+        + '</Relationships>';
+
+      var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        + '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        + '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Malgun Gothic" w:eastAsia="맑은 고딕" w:hAnsi="Malgun Gothic"/><w:sz w:val="20"/></w:rPr></w:rPrDefault>'
+        + '<w:pPrDefault><w:pPr><w:spacing w:after="80" w:line="288" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
+        + '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
+        + '</w:styles>';
+
+      var files = [
+        { name: '[Content_Types].xml', data: contentTypes },
+        { name: '_rels/.rels', data: rootRels },
+        { name: 'word/document.xml', data: documentXml },
+        { name: 'word/_rels/document.xml.rels', data: docRels },
+        { name: 'word/styles.xml', data: styles }
+      ];
+      media.forEach(function (m) { files.push({ name: 'word/media/' + m.name, data: m.bytes }); });
+      return zipStore(files);
+    });
+  }
+
+  function saveDocx() {
+    var s = ensure(), d = doc();
+    toast('워드(.docx) 파일을 만드는 중…');
+    buildDocx(s, d).then(function (blob) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (appState.currentType === 'complaint' ? '고소장' : (tpl().label || '법률서류').replace(/\s/g, '')) + '_' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.docx';
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+      toast('워드(.docx)로 저장했습니다 — 한글·워드에서 열어 고칠 수 있습니다');
+    }).catch(function (e) {
+      console.warn(e);
+      toast('워드 저장이 막혔습니다 — PDF 저장을 써 주세요');
+    });
+  }
+
+  /* ---------- 저장 버튼 연결 ---------- */
+  function addDocxButton() {
+    var bt = $('#ktsPv .bt'); if (!bt || $('#ktsDocx')) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.id = 'ktsDocx'; b.textContent = '워드(.docx) 저장';
+    var hwp = $('#ktsHwp');
+    if (hwp && hwp.parentNode) hwp.parentNode.insertBefore(b, hwp); else bt.appendChild(b);
+    b.addEventListener('click', function () { saveDocx(); });
+  }
+
+  /* ---------- 한글(hwpx) 정밀 본문 ---------- */
+  window.__ktsStructSection = function (prefix, d0) {
+    var s = ensure(), hp = window.__ktsHw;
+    if (!hp) return null;
+    var t = T(), out = prefix;
+    out += hp.para(s.title || tpl().title, 1, 1);
+    out += hp.para('', 2, 2);
+    if (s.charge) out += hp.para(s.charge, 2, 2);
+    out += hp.para(t.partyHeading, 1, 2);
+    s.complainants.forEach(function (p, i) {
+      out += hp.para(t.pLabel + ' ' + (i + 1) + ' : ' + (p.name || '') + '  (' + (p.rrn || '') + ')', 2, 2);
+      out += hp.para('   주소 : ' + (p.address || '') + '   연락처 : ' + (p.contact || '') + (p.account ? '   계좌 : ' + p.account : ''), 2, 2);
+    });
+    s.accused.forEach(function (p, i) {
+      out += hp.para(t.dLabel + ' ' + (i + 1) + ' : ' + (p.name || '') + '  (' + (p.rrn || '') + ')', 2, 2);
+      out += hp.para('   주소 : ' + (p.address || '') + '   연락처 : ' + (p.contact || '') + (p.account ? '   계좌 : ' + p.account : ''), 2, 2);
+    });
+    out += hp.para('', 2, 2);
+    out += hp.para(t.purposeHeading, 1, 2);
+    out += hp.para(s.purpose || '', 2, 2);
+    out += hp.para('', 2, 2);
+    out += hp.para(t.factsHeading, 1, 2);
+    s.facts.forEach(function (f) {
+      out += hp.para((f.label ? f.label + '. ' : '') + (f.title || ''), 1, 2);
+      out += hp.para(f.body || '', 2, 2);
+    });
+    if (s.reasons.length) {
+      out += hp.para(t.reasonsHeading, 1, 2);
+      s.reasons.forEach(function (r, i) { out += hp.para((i + 1) + ') ' + (r.title || ''), 1, 2); out += hp.para(r.body || '', 2, 2); });
+    }
+    if (d0.evidences.length) {
+      out += hp.para(t.evHeading, 1, 2);
+      d0.evidences.forEach(function (ev, i) { out += hp.para(evLabel(i) + '  ' + (ev.title || '') + ' — ' + (ev.purpose || ''), 2, 2); });
+    }
+    out += hp.para('', 2, 2);
+    out += hp.para(d0.docDate || today(), 2, 2);
+    var names = s.complainants.filter(function (p) { return p.name; }).map(function (p) { return p.name + ' (인)'; }).join('  ');
+    out += hp.para((appState.currentType === 'complaint' ? '고 소 인' : '제출인') + ' : ' + names, 2, 2);
+    out += hp.para(s.recipient || '', 2, 2);
+    return out + '</hs:sec>';
+  };
+
+  /* ---------- 시작 ---------- */
+  /* 업로드 사진을 1600px·JPEG 로 줄여 저장 용량과 전송량을 줄인다 */
+  function compressEvidence() {
+    var d = doc(), jobs = [];
+    d.evidences.forEach(function (ev) {
+      if (ev.imageDataUrl && ev.imageDataUrl.length > 450000) {
+        jobs.push(resizeDataUrl(ev.imageDataUrl, 1600).then(function (r) {
+          ev.imageDataUrl = 'data:' + r.mimeType + ';base64,' + r.data;
+        }));
+      }
+    });
+    if (!jobs.length) return Promise.resolve();
+    return Promise.all(jobs).then(function () {
+      saveState(); renderEditor(); window.renderPreviewPages();
+    });
+  }
+  var _hf = window.handleFiles;
+  if (typeof _hf === 'function') {
+    window.handleFiles = function (list) {
+      return Promise.resolve(_hf(list)).then(function () { return compressEvidence(); });
+    };
+    try { handleFiles = window.handleFiles; } catch (e) {}
+  }
+
+  function boot() {
+    var pane = $('#editorPane');
+    if (pane && !$('#structCard')) {
+      var card = document.createElement('div');
+      card.className = 'card';
+      card.id = 'structCard';
+      card.innerHTML = '<div class="card-title"><span>당사자 · 항목별 본문 (AI가 증빙에서 채웁니다)</span>'
+        + '<button type="button" class="small st-ai" id="ktsAiBtn">증빙 읽고 자동 작성</button></div>'
+        + '<div id="structBody"></div>';
+      pane.insertBefore(card, pane.firstChild);
+    }
+    addDocxButton();
+    var dz = $('#dropzone');
+    if (dz) dz.addEventListener('drop', function () { setTimeout(function () { renderEditor(); }, 2700); });
+    ensure();
+    renderEditor();
+    try { window.renderPreviewPages(); } catch (e) { console.warn(e); }
+    console.log('[KTS] 더양식 정밀 엔진(421) 준비됨');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else setTimeout(boot, 50);
+
+  /* 문서 종류를 바꾸면 그 양식의 정밀 구조로 새로 세운다 */
+  var sel = $('#docTypeSelect');
+  if (sel) sel.addEventListener('change', function () {
+    setTimeout(function () {
+      var d = doc();
+      if (!d.struct) d.struct = blankStruct(appState.currentType);
+      renderEditor(); window.renderPreviewPages();
+    }, 80);
+  });
+
+})();

@@ -12,11 +12,13 @@
 
   /* ── 상태 ─────────────────────────────────────────────────── */
   function emptyCell() {
-    return { name: '', price: '', barcode: '', event: 'none', custom: '', color: '#E8322B', shape: 'band', img: null, useOrig: false, period: '', usePeriod: false, band: '' };
+    return { name: '', price: '', barcode: '', event: 'none', custom: '', color: '#E8322B', shape: 'band', bs: 1, img: null, useOrig: false, period: '', usePeriod: false, band: '' };
   }
   /* 355번 — 행사 띠·배지 도형 이름 */
-  const SHAPE_NAME = { band: '가로띠', round: '둥근 띠', diag: '사선 띠', ribbon: '리본', circle: '원형 배지', star: '별 배지', bolt: '번개 배지', bubble: '말풍선' };
-  const BADGE_SHAPES = { circle: 1, star: 1, bolt: 1, bubble: 1 };
+  const SHAPE_NAME = { band: '가로띠', round: '둥근 띠', diag: '사선 띠', ribbon: '리본', zig: '지그재그 줄', circle: '원형 배지', ellipse: '타원 배지', moon: '반달 배지', star: '별 배지', bolt: '번개 배지', bubble: '말풍선' };
+  const BADGE_SHAPES = { circle: 1, ellipse: 1, moon: 1, star: 1, bolt: 1, bubble: 1 };
+  /* 402번 — 행사 도형 크기(0.7~1.5배) */
+  function clampBs(v) { var n = parseFloat(v); if (!isFinite(n)) n = 1; return Math.max(0.7, Math.min(1.5, Math.round(n * 100) / 100)); }
   let state = {
     cells: Array.from({ length: CELLN }, emptyCell),
     images: {},          // id -> {o:원본 dataURL, c:누끼 dataURL}
@@ -799,6 +801,7 @@
     if (hasStrip) {
       const strip = document.createElement('div');
       strip.className = 'strip s-' + shape + (badge ? ' badge' : '');
+      strip.style.setProperty('--bs', String(clampBs(c.bs)));
       if (band) {
         strip.classList.add('img');
         strip.style.backgroundImage = 'url("' + band.o + '")';
@@ -1418,11 +1421,29 @@
     const c = state.cells[state.sel[0]] || emptyCell();
     return c.shape || 'band';
   }
+  function bsOf(mode) {
+    if (mode === 'cell' && editIdx >= 0) return clampBs(state.cells[editIdx].bs);
+    const c = state.cells[state.sel[0]] || emptyCell();
+    return clampBs(c.bs);
+  }
   function paintShapePicker() {
     const cur = shapeOf(shapeTarget);
     $$('#shapeGrid .shape-opt').forEach(function (b) {
       b.setAttribute('aria-pressed', String(b.dataset.s === cur));
     });
+    const sl = $('#shapeSize');
+    if (sl) { sl.value = String(Math.round(bsOf(shapeTarget) * 100)); paintShapeSizeLabel(); }
+  }
+  function paintShapeSizeLabel() {
+    const sl = $('#shapeSize'), lb = $('#shapeSizeVal');
+    if (!sl || !lb) return;
+    lb.textContent = (Math.round(parseInt(sl.value, 10) || 100) / 100).toFixed(2) + '배';
+  }
+  function applyShapeSize(v) {
+    const bs = clampBs((parseInt(v, 10) || 100) / 100);
+    if (shapeTarget === 'cell' && editIdx >= 0) editCell(function (c) { c.bs = bs; });
+    else updateSelected(function (c) { c.bs = bs; });
+    paintShapeSizeLabel();
   }
   function openShapePicker(target) {
     shapeTarget = target || 'sel';
@@ -1444,6 +1465,11 @@
       closeModal('modalShape');
       toast('행사 모양을 ' + (SHAPE_NAME[s] || '가로띠') + '로 바꿨습니다');
     });
+    const sl = $('#shapeSize');
+    if (sl) {
+      sl.addEventListener('input', function () { applyShapeSize(sl.value); });
+      sl.addEventListener('change', function () { applyShapeSize(sl.value); });
+    }
   }
 
   /* ── 341번: 미리보기 칸을 누를 때만 뜨는 「칸 고치기」 창 ──────────
