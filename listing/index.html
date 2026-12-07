@@ -465,23 +465,25 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
       var irows = [];
       if (ic) {
         irows.push(['건물명', U(ic.buildingName)]);
-        irows.push(['분양면적 · 건평', '분양 ' + pyT(ic.bunyangPyeong) + ' · 건평 ' + pyT(ic.grossPyeong)]);
+        irows.push(['분양면적', pyT(ic.bunyangPyeong)]);
+        irows.push(['건평·연면적', pyT(ic.grossPyeong)]);
         irows.push(['대지지분', pyT(ic.siteSharePyeong)]);
-        irows.push(['가격(2단)', '<b>매매 ' + (has(ic.salePrice) ? eok(ic.salePrice) : (has(p.sale) ? eok(p.sale) : UNK)) + '</b><br>분양가 ' + (has(ic.bunyangPrice) ? eok(ic.bunyangPrice) + (ic.bunyangReported ? ' (신고)' : '') : UNK)]);
+        irows.push(['매매가 / 분양가', '<b>매매 ' + (has(ic.salePrice) ? eok(ic.salePrice) : (has(p.sale) ? eok(p.sale) : UNK)) + '</b><br>분양가 ' + (has(ic.bunyangPrice) ? eok(ic.bunyangPrice) + (ic.bunyangReported ? ' (신고)' : '') : UNK)]);
         var ln = ic.leaseNow || {}, fl = ic.fullLease || {};
-        irows.push(['현재 임대', ic.leaseNow ? '보증금 ' + (has(ln.deposit) ? ekT(ln.deposit) : UNK) + ' / 월 ' + (has(ln.rent) ? num(ln.rent) + '만' : UNK) : UNK]);
+        irows.push(['현재 임대', ic.leaseNow ? '보증금 ' + (has(ln.deposit) ? ekT(ln.deposit) : UNK) + '<br>월세 ' + (has(ln.rent) ? num(ln.rent) + '만' : UNK) : UNK]);
         irows.push(['공실', (ic.vacancy || []).length ? esc(ic.vacancy.join(' · ')) : '없음 또는 미확인']);
-        irows.push(['만실 예상', ic.fullLease ? esc(fl.sale || '미확인') + ' / 월 ' + (has(fl.rent) ? num(fl.rent) + '만' : UNK) : UNK]);
+        irows.push(['만실 예상', ic.fullLease ? '보증금 ' + esc(fl.sale || '미확인') + '<br>월세 ' + (has(fl.rent) ? num(fl.rent) + '만' : UNK) : UNK]);
       }
       if (ld) {
         var pcs = ld.parcels || [];
-        irows.push(['필지', pcs.length ? esc(pcs[0]) + (has(ld.parcelCount) && ld.parcelCount > 1 ? ' 외 ' + (ld.parcelCount - 1) + '필지' : '') + (pcs.length > 1 ? '<br><small>' + esc(pcs.join(' · ')) + '</small>' : '') : (has(ld.parcelCount) ? '총 ' + ld.parcelCount + '필지' : UNK)]);
+        irows.push(['필지', pcs.length ? esc(pcs[0]) + (has(ld.parcelCount) && ld.parcelCount > 1 ? ' 외 ' + (ld.parcelCount - 1) + '필지' : '') + (pcs.length > 1 ? '<br><small>' + esc(pcs.join(' · ')) + (has(ld.parcelCount) && ld.parcelCount > pcs.length ? ' · 나머지 ' + (ld.parcelCount - pcs.length) + '필지는 문자에 번지 없음(공부로 확인)' : '') + '</small>' : '') : (has(ld.parcelCount) ? '총 ' + ld.parcelCount + '필지' : UNK)]);
         irows.push(['전체면적', pyT(ld.totalPyeong)]);
-        irows.push(['대지 / 건물', '대 ' + pyT(ld.landPyeong) + ' / 건 ' + pyT(ld.buildPyeong)]);
+        irows.push(['대지', pyT(ld.landPyeong)]);
+        irows.push(['건물·주택', pyT(ld.buildPyeong)]);
         if (has(ld.farmPyeong)) irows.push(['개간(전·답)', pyT(ld.farmPyeong)]);
       }
       if ((l.special || []).length) irows.push(['특이사항', esc(l.special.join(' · '))]);
-      incomeHtml = '<section class="panel income block"><div class="sectitle">' + I('layers') + '<h2>' + (ic ? '수익형 개요' : '필지 개요') + '</h2><span class="tag">' + (ic ? '분양가와 매매가 따로' : '평(㎡)') + '</span></div>' +
+      incomeHtml = '<section class="panel income block"><div class="sectitle">' + I('layers') + '<h2>' + (ic ? '수익형 개요' : '필지 개요') + '</h2><span class="tag">' + (ic ? '분양가와 매매가 따로' : '면적 단위 평·㎡') + '</span></div>' +
         '<table class="spec"><tbody>' + irows.map(function (s) { return '<tr><th scope="row">' + s[0] + '</th><td>' + s[1] + '</td></tr>'; }).join('') + '</tbody></table></section>';
     }
     var calcHtml = '<details class="calc noprint"><summary>계산식·숫자 검증 보기</summary><ul>' +
