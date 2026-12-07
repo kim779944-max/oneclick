@@ -118,6 +118,7 @@ body.docopen .doc .bar #backb{display:none}
  background:rgba(255,107,0,.12);color:#FFD9A6;font-size:10.5px;font-weight:800;line-height:1.45}
 #vtool .psnote b{color:#fff}
 body.parsed #vtool .psnote{display:block}
+#vtool .psnote{word-break:keep-all}
 /* 하단 고정 바 — 페이지 이동 · 더편집 · 이미지로 저장 */
 #pbar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:39;background:rgba(10,17,40,.97);
  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);
@@ -331,9 +332,9 @@ body.docopen .toast{font-size:11px;padding:6px 12px;border-radius:999px;white-sp
 /* 고정 행/열 — 움직이는 머리글 칸이 아래 칸을 덮도록 */
 table.xl td.fy,table.xl td.fx{position:relative;z-index:2;background-clip:padding-box}
 table.xl td.fy.fx{z-index:3}
-table.xl.fyon td.fy{box-shadow:inset 0 -2px 0 #FFA347}
+table.xl.fyon td.fy{box-shadow:inset 0 -2px 0 #FFA347,0 -8px 0 #fff}   /* 고정 머리글 위로 흰 띠 — 뒤 행 글자가 비쳐 잘려 보이지 않게 */
 table.xl.fxon td.fx{box-shadow:inset -2px 0 0 #FFA347}
-table.xl.fyon.fxon td.fy.fx{box-shadow:inset -2px -2px 0 #FFA347}
+table.xl.fyon.fxon td.fy.fx{box-shadow:inset -2px -2px 0 #FFA347,0 -8px 0 #fff}
 /* 슬라이드 카드 */
 .ppsheet.slides{position:relative;width:794px;padding:0;background:transparent;color:#111}
 .ppsheet.slides .sldhd{display:flex;align-items:center;gap:8px;height:40px;padding:0 6px;color:#E9EFFB;font-size:15px}
@@ -1742,7 +1743,7 @@ function xlFreezeSync(){
     if (!tb._fy){ tb._fy = [...tb.querySelectorAll('td.fy,th.fy')]; tb._fx = [...tb.querySelectorAll('td.fx,th.fx')]; }
     const fyH = tb._fy.length ? Math.max(...tb._fy.map(c => c.offsetTop + c.offsetHeight)) : 0;
     const fxW = tb._fx.length ? Math.max(...tb._fx.map(c => c.offsetLeft + c.offsetWidth)) : 0;
-    const dy = Math.max(0, Math.min(vy - ty + 3 / z, tb.offsetHeight - fyH));   /* 위 막대 바로 밑에 붙어 글자 윗부분이 잘려 보이지 않게 3px 띄움 */
+    const dy = Math.max(0, Math.min(vy - ty, tb.offsetHeight - fyH));
     const dx = Math.max(0, Math.min(vx - tx, tb.offsetWidth - fxW));
     tb.classList.toggle('fyon', dy > 0.5); tb.classList.toggle('fxon', dx > 0.5);
     const set = new Set([...tb._fy, ...tb._fx]);
