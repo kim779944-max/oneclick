@@ -61,8 +61,8 @@
     },
     answer: {
       partyHeading: '1. 당사자 표시', pLabel: '원고', dLabel: '피고(제출인)', pRole: '',
-      purposeHeading: '1. 답 변 취 지', factsHeading: '2. 답 변 원 인', reasonsHeading: '3. 보충 설명',
-      evHeading: '4. 입 증 방 법 (첨부 서류 목록)', noPrefix: '을 제', noSuffix: '호증',
+      purposeHeading: '2. 답 변 취 지', factsHeading: '3. 답 변 원 인', reasonsHeading: '4. 보충 설명',
+      evHeading: '5. 입 증 방 법 (첨부 서류 목록)', noPrefix: '을 제', noSuffix: '호증',
       chargeHint: '예: 2026가단12345 대여금 청구의 소', recipientHint: '예: 서울중앙지방법원 귀중',
       factsDefault: [
         { label: '1', title: '원고 청구원인에 대한 인정·부인', body: '' },
@@ -72,16 +72,16 @@
     },
     opinion: {
       partyHeading: '1. 제출인 표시', pLabel: '제출인', dLabel: '상대방', pRole: '',
-      purposeHeading: '1. 의 견 요 지', factsHeading: '2. 상세 의견 및 사실관계', reasonsHeading: '3. 근거 및 요청 사항',
-      evHeading: '4. 입 증 방 법 (첨부 서류 목록)', noPrefix: '증빙 ', noSuffix: '',
+      purposeHeading: '2. 의 견 요 지', factsHeading: '3. 상세 의견 및 사실관계', reasonsHeading: '4. 근거 및 요청 사항',
+      evHeading: '5. 입 증 방 법 (첨부 서류 목록)', noPrefix: '증빙 ', noSuffix: '',
       chargeHint: '예: 의견서', recipientHint: '예: ○○기관장 귀하',
       factsDefault: [{ label: '1', title: '사실관계', body: '' }],
       reasonsDefault: [{ title: '요청 사항', body: '' }]
     },
     demand: {
       partyHeading: '1. 당사자 표시', pLabel: '청구인(발신인)', dLabel: '피청구인(수신인)', pRole: '',
-      purposeHeading: '1. 청 구 요 지', factsHeading: '2. 사실관계 및 발생 경위', reasonsHeading: '3. 최고 및 이행 요구',
-      evHeading: '4. 입 증 방 법 (첨부 서류 목록)', noPrefix: '갑 제', noSuffix: '호증',
+      purposeHeading: '2. 청 구 요 지', factsHeading: '3. 사실관계 및 발생 경위', reasonsHeading: '4. 최고 및 이행 요구',
+      evHeading: '5. 입 증 방 법 (첨부 서류 목록)', noPrefix: '갑 제', noSuffix: '호증',
       chargeHint: '예: 대여금 반환 청구', recipientHint: '예: 피청구인 귀하',
       factsDefault: [ /* 424 — 6단 구조 ①~⑤ (⑥은 최고 첫 항목) */
         { label: '1', title: '① 약정의 시점과 장소', body: '' },
@@ -97,8 +97,8 @@
     },
     tax_explain: {
       partyHeading: '1. 제출인 표시', pLabel: '제출인', dLabel: '과세관청', pRole: '',
-      purposeHeading: '1. 소 명 요 지', factsHeading: '2. 소 명 이 유', reasonsHeading: '3. 추가 소명 및 요청',
-      evHeading: '4. 입 증 방 법 (첨부 서류 목록)', noPrefix: '증빙 ', noSuffix: '',
+      purposeHeading: '2. 소 명 요 지', factsHeading: '3. 소 명 이 유', reasonsHeading: '4. 추가 소명 및 요청',
+      evHeading: '5. 입 증 방 법 (첨부 서류 목록)', noPrefix: '증빙 ', noSuffix: '',
       chargeHint: '예: 2024년 귀속 인정상여 342,919,014원', recipientHint: '예: 경기광주세무서장 귀하',
       factsDefault: [
         { label: '1', title: '과세처분 대상이 아닌 이유', body: '' },
@@ -334,12 +334,12 @@
     }
     /* 서명 */
     var signNames = s.complainants.filter(function (p) { return p.name; }).map(function (p) { return p.name + ' (인)'; }).join(' &nbsp;&nbsp; ');
-    var signLabel = appState.currentType === 'complaint' ? '고 소 인' : (appState.currentType === 'civil_suit' ? '원 고' : '제출인');
+    var signLabel = appState.currentType === 'complaint' ? '고 소 인' : (appState.currentType === 'civil_suit' ? '원 고' : (appState.currentType === 'demand' ? '발 신 인' : '제출인'));
     blocks.push({
       html: '<div class="a4-sign">' + esc(d.docDate || today()) + '<br/>'
         + (signNames ? signLabel + ' &nbsp; ' + signNames : signLabel + ' : ____________________ (인)')
         + '</div>'
-        + '<div class="a4-to">' + esc(s.recipient || tpl().defaultRecipient || '') + '</div>'
+        + '<div class="a4-to">' + (appState.currentType === 'demand' ? '수 신 인 : ' : '') + esc(s.recipient || tpl().defaultRecipient || '') + (appState.currentType === 'demand' && !/귀하\s*$/.test(s.recipient || '') ? ' 귀하' : '') + '</div>'
     });
     return blocks;
   }
@@ -816,7 +816,7 @@
 
     body += wP(d.docDate || today(), { align: 'right', sz: 20, after: 40 });
     var names = s.complainants.filter(function (p) { return p.name; }).map(function (p) { return p.name + '  (인)'; }).join('   ');
-    var signLabel = appState.currentType === 'complaint' ? '고 소 인' : (appState.currentType === 'civil_suit' ? '원 고' : '제출인');
+    var signLabel = appState.currentType === 'complaint' ? '고 소 인' : (appState.currentType === 'civil_suit' ? '원 고' : (appState.currentType === 'demand' ? '발 신 인' : '제출인'));
     body += wP(signLabel + '   ' + (names || '____________________  (인)'), { align: 'right', sz: 20, after: 200 });
     body += wP(s.recipient || tpl().defaultRecipient || '', { align: 'center', bold: true, sz: 24, after: 200 });
 

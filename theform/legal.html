@@ -9,7 +9,7 @@
   <meta name="robots" content="noindex">
   <link rel="icon" href="../icon.png">
   <link rel="canonical" href="https://autooneclick.com/theform/legal.html">
-  <link rel="stylesheet" href="css/legal-struct.css?v=20261206a">
+  <link rel="stylesheet" href="css/legal-struct.css?v=20261207a">
   <!-- PDF.js (PDF 페이지를 이미지로 변환해 증빙으로 붙일 때 사용) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
@@ -492,6 +492,9 @@
       .a4-page{zoom:.62}
     }
     /* 424 — 손글씨·판례 안내(지우지 말 것) */
+    /* 424 2차 검수 fix — 출력 때 [ … 기재 ] 안내 글자를 밑줄 빈칸으로 (손으로 채워 넣을 자리) */
+    body.kts-blankout .st-blank{color:transparent!important;border-bottom:1px solid #64748b;display:inline-block;min-width:9em}
+    #ktsBlank[aria-pressed="true"]{background:#ff6b00;color:#0b1526;border-color:#ff6b00}
     .kts-warn{display:inline-block;margin-top:4px;color:#ffa347;font-weight:800}
     .ktspv .ktsdisc{margin:0;padding:6px 12px;font-size:11.5px;line-height:1.45;color:#b9c7db;background:#0f1c30;border-top:1px solid #22324e}
 </style>
@@ -1328,6 +1331,7 @@
     <button type="button" class="main" id="ktsPng">이미지 저장</button>
     <button type="button" id="ktsPdf">PDF 저장</button>
     <button type="button" id="ktsHwp">한글(.hwpx) 저장</button>
+    <button type="button" id="ktsBlank" aria-pressed="false" title="[ … 기재 ] 안내 글자를 지우고 밑줄 빈칸으로 출력">자리표시자 → 빈칸</button>
     <button type="button" id="ktsJson">작업 백업(JSON)</button>
     <button type="button" id="ktsClose">닫기</button>
   </div>
@@ -1678,6 +1682,17 @@
       }).catch(function(){ toast('한글 양식을 불러오지 못했습니다(인터넷 확인) — PDF 저장을 써 주세요'); });
   });
 
+  /* ---------- 424 자리표시자 → 빈칸 출력 토글 (PNG·PDF 화면 출력에 반영) ---------- */
+  (function(){
+    var b=$('#ktsBlank'); if(!b) return;
+    b.addEventListener('click', function(){
+      var on=!document.body.classList.contains('kts-blankout');
+      document.body.classList.toggle('kts-blankout', on);
+      b.setAttribute('aria-pressed', on?'true':'false');
+      toast(on?'[ … 기재 ] 안내 글자를 밑줄 빈칸으로 출력합니다':'자리표시자를 다시 보여 줍니다');
+    });
+  })();
+
   /* ---------- ⑧ JSON 백업 ---------- */
   $('#ktsJson').addEventListener('click', function(){
     try{ exportProjectJson(); toast('작업 파일(JSON)로 저장했습니다'); }catch(e){ toast('백업에 실패했습니다'); }
@@ -1692,7 +1707,7 @@
   console.log('[KTS] 더양식 법률서류 (412) 준비됨');
 })();
 </script>
-<script src="js/legal-struct.js?v=20261207b"></script>
+<script src="js/legal-struct.js?v=20261207c"></script>
 <script>
 /* 424 — 1터치 딥링크: legal.html?t=complaint | ?t=demand … (6종 밖의 값은 무시, 없으면 지금처럼) */
 (function(){
