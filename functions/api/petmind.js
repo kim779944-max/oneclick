@@ -90,7 +90,11 @@ export async function onRequestPost({ request, env }) {
   const audio = body.audio && typeof body.audio === 'object' ? body.audio : null;
 
   let last = '';
-  for (const model of MODELS) {
+  /* 제미나이가 잠깐 바쁠 때(503) 한 바퀴 더 — 모델 순서대로 최대 2바퀴 */
+  const tries = MODELS.concat(MODELS.slice(0, 2));
+  for (let i = 0; i < tries.length; i++) {
+    const model = tries[i];
+    if (i >= MODELS.length) await new Promise((r) => setTimeout(r, 800));
     try {
       const o = await ask(key, model, b64, species, prev, audio);
       const label = LABELS.indexOf(o.label) >= 0 ? o.label : '동물 안 보임';
