@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1526">
-<title>AI 펫 소통 — 소리·움직임 반응 시연 · 동물 번역기</title>
-<meta name="description" content="강아지·고양이를 고르고 마이크·카메라를 켜면 소리 크기와 움직임에 반응해 신호음을 내고 기록을 쌓는 시연. 실제 동물의 뜻을 번역하지 않으며, 녹음·영상은 저장·전송하지 않습니다.">
+<title>AI 펫 소통 — 상태 보기·클리커·휘슬 · 동물 번역기</title>
+<meta name="description" content="강아지·고양이를 고르고 카메라·마이크를 켜면 AI가 사진 1장과 소리 숫자로 지금 상태(편안·놀이 요청·경계·불안 등)와 신뢰도를 알려 주고, 클리커·휘슬 신호와 반응을 기록합니다. 녹음·영상은 저장하지 않습니다.">
 <link rel="icon" href="../icon.png">
 <style>
 /* 원클릭 토큰 — 딥네이비 · 오렌지 (CLAUDE.md 1장) */
@@ -82,7 +82,25 @@ table.log col.c1{width:22%}table.log col.c2{width:24%}table.log col.c3{width:30%
 .pv .ft{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--navy2);border-top:1px solid var(--line)}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--navy2);border:1px solid var(--org);color:var(--ink);font-size:12.5px;font-weight:800;padding:9px 14px;border-radius:999px;opacity:0;transition:.25s;z-index:70;pointer-events:none;max-width:calc(100vw - 30px);text-align:center}
 .toast.on{opacity:1}
-body.pvon .toast{bottom:auto;top:64px}   /* 미리보기 중 알림이 저장 단추를 가리지 않게 위로 */
+body.pvon .toast{bottom:auto;top:64px}
+.aibtn{display:block;width:100%;min-height:52px;border-radius:12px;border:0;background:linear-gradient(135deg,var(--org),var(--org2));color:var(--navy);font-size:16px;font-weight:900}
+.aibtn:disabled{background:#2a3954;color:#8796ae}
+.aimsg{margin-top:8px;font-size:13px;color:var(--org2);line-height:1.6;word-break:keep-all}
+.aimsg:empty{display:none}
+.aires{margin-top:10px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--navy)}
+.ail{display:flex;align-items:baseline;gap:10px}
+.ail b{flex:1;font-size:20px;font-weight:900}
+.ail span{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.conf{position:relative;height:12px;margin-top:8px;border-radius:999px;background:#12203c;border:1px solid var(--line);overflow:hidden}
+.conf i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,var(--gold),var(--org));transition:width .3s}
+.conf em{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.7}
+.aires.low .ail b{color:var(--gold)}
+.aiadv{margin:9px 0 0;font-size:14px;line-height:1.6}
+.aireason{margin:4px 0 0;font-size:12.5px;color:var(--ink2)}
+.aisig{margin-top:10px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--org);background:rgba(255,107,0,.14);color:var(--org2);font-size:14px;font-weight:900}
+.aisum{font-size:13px;line-height:1.6;color:var(--ink2);margin-bottom:6px}
+.aisum b{color:var(--org2)}
+.aisum:empty{display:none}   /* 미리보기 중 알림이 저장 단추를 가리지 않게 위로 */
 #printLog{display:none}
 @media print{body *{visibility:hidden}#printLog,#printLog *{visibility:visible}#printLog{display:block;position:absolute;left:0;top:0;width:100%}#printLog img{width:180mm}}
 </style>
@@ -90,13 +108,13 @@ body.pvon .toast{bottom:auto;top:64px}   /* 미리보기 중 알림이 저장 �
 <body>
 <div class="top">
   <a href="./">← 동물 번역기</a>
-  <b>AI 펫 소통 — 시연</b>
+  <b>AI 펫 소통</b>
   <a href="https://autooneclick.com/" target="_blank" rel="noopener">쇼룸</a>
 </div>
 <div class="wrap">
   <div class="honest" role="note">
-    이 화면은 <b>소리·움직임에 반응해 신호음을 내는 시연</b>입니다. <b>실제 동물의 뜻을 번역하지 않습니다.</b>
-    <small>마이크·카메라는 버튼을 누를 때만 켜지고, <b>녹음·영상은 저장하지도 보내지도 않습니다</b>(이 기기 안에서 크기만 잽니다).</small>
+    <b>AI 상태 보기</b>를 누르면 카메라 <b>사진 1장</b>과 <b>소리 숫자 3개</b>(크기·최고·떨림 — 녹음 아님)를 AI에 보내 지금 상태를 <b>추정</b>합니다. 동물의 말을 번역하는 것이 아니며, 애매하면 <b>“판단 어려움”</b>이라고 그대로 말합니다.
+    <small>마이크·카메라는 버튼을 누를 때만 켜집니다. 사진은 분석에만 쓰고 저장하지 않으며, 녹음·영상은 만들지 않습니다.</small>
   </div>
 
   <section class="card">
@@ -129,14 +147,35 @@ body.pvon .toast{bottom:auto;top:64px}   /* 미리보기 중 알림이 저장 �
     <label class="auto"><input type="checkbox" id="autoOn" checked><span>기준을 넘으면 신호음 자동 반응 — 큰 소리 → <b>진정</b> · 움직임 → <b>이리와</b></span></label>
   </section>
 
+  <section class="card" id="aiCard">
+    <h2><i>AI</i>지금 상태 보기 <span style="font-weight:700;color:var(--ink2);font-size:12px">사진 1장 + 3초 소리 숫자</span></h2>
+    <button type="button" class="aibtn" id="aiBtn">AI로 상태 보기 (3초)</button>
+    <div class="aimsg" id="aiMsg" role="status" aria-live="polite"></div>
+    <div class="aires" id="aiRes" hidden>
+      <div class="ail"><b id="aiLabel">—</b><span id="aiConfT">신뢰도 0</span></div>
+      <div class="conf"><i id="aiConf"></i><em style="left:40%"></em></div>
+      <p class="aiadv" id="aiAdv"></p>
+      <p class="aireason" id="aiReason"></p>
+      <button type="button" class="aisig" id="aiSig" hidden>추천 신호 내기</button>
+    </div>
+  </section>
+
   <section class="card">
-    <h2><i>③</i>신호음 4종</h2>
+    <h2><i>③</i>신호 4종 · 클리커·휘슬</h2>
     <div class="sigs" id="sigs"></div>
     <div class="big" id="bigNow"><span class="face" id="bigFace">🐶</span><div><b id="bigT">대기 중</b><span id="bigS">신호음을 누르거나 마이크·카메라를 켜 보세요.</span></div></div>
   </section>
 
+  <section class="card" id="aiLogCard">
+    <h2><i>④</i>AI 기록 — 상태 → 신호 → 반응(5초)</h2>
+    <div class="logh"><b id="aiLogSum">0건</b><button type="button" id="aiLogClear">지우기</button><button type="button" class="p" id="aiLogView">기록 보기</button></div>
+    <div class="aisum" id="aiSum"></div>
+    <table class="log" id="aiLogTable" hidden><colgroup><col style="width:17%"><col style="width:27%"><col style="width:22%"><col style="width:34%"></colgroup>
+      <thead><tr><th>시각</th><th>상태(신뢰도)</th><th>신호</th><th>반응 5초</th></tr></thead><tbody id="aiLogBody"></tbody></table>
+  </section>
+
   <section class="card">
-    <h2><i>④</i>반응 기록</h2>
+    <h2><i>⑤</i>신호음 기록</h2>
     <div class="logh"><b id="logSum">0건</b><button type="button" id="logClear">지우기</button><button type="button" class="p" id="logSave">기록 저장</button></div>
     <table class="log"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"></colgroup>
       <thead><tr><th>시각</th><th>계기</th><th>신호음</th><th style="text-align:right">강도</th></tr></thead><tbody id="logBody"></tbody></table>
@@ -160,12 +199,15 @@ body.pvon .toast{bottom:auto;top:64px}   /* 미리보기 중 알림이 저장 �
 var $ = function(id){ return document.getElementById(id); };
 var pet = 'dog';
 var SIG = [
-  {k:'good', n:'기분좋음', d:'올라가는 짧은 소리 두 번', f:[[620,1240,.16],[700,1400,.16]], w:'sine'},
-  {k:'no',   n:'싫어요',   d:'낮고 짧게 끊는 소리',     f:[[230,200,.14],[230,200,.14]], w:'square'},
+  {k:'clicker', n:'클리커', d:'딸깍 — 잘한 행동 바로 표시', src:'audio/clicker.mp3'},
+  {k:'whistle', n:'휘슬',   d:'삐— 부르기·주의 돌리기',   src:'audio/whistle.mp3'},
   {k:'calm', n:'진정',     d:'천천히 내려가는 부드러운 소리', f:[[520,330,.9]], w:'sine'},
   {k:'come', n:'이리와',   d:'높낮이 두 음 반복',       f:[[880,880,.12],[660,660,.12],[880,880,.12],[660,660,.12]], w:'triangle'}
 ];
-var FACE = {dog:{good:'🐶',no:'🐕',calm:'🐕‍🦺',come:'🐾'}, cat:{good:'😺',no:'😾',calm:'🐈',come:'🐾'}};
+var FACE = {dog:{clicker:'🐶',whistle:'🐕',calm:'🐕‍🦺',come:'🐾'}, cat:{clicker:'😺',whistle:'🙀',calm:'🐈',come:'🐾'}};
+/* 클리커·휘슬은 실제 소리 파일 — iPhone 도 탭한 뒤 <audio> 로 재생된다 */
+var SAMPLE = {};
+SIG.forEach(function(x){ if (x.src){ var a = new Audio(x.src); a.preload = 'auto'; SAMPLE[x.k] = a; } });
 function toast(m){ var t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(function(){ t.classList.remove('on'); }, 2200); }
 
 /* ---------- ① 강아지 / 고양이 ---------- */
@@ -186,7 +228,9 @@ function play(k, why, lvl){
   var s = SIG.filter(function(x){ return x.k === k; })[0]; if (!s) return;
   var a = audio();
   var mul = pet === 'cat' ? 1.35 : 1;
-  if (a){
+  if (s.src && SAMPLE[s.k]){
+    try{ var el = SAMPLE[s.k]; el.currentTime = 0; el.playbackRate = pet === 'cat' ? 1.15 : 1; var pr = el.play(); if (pr && pr.catch) pr.catch(function(){}); }catch(e){}
+  } else if (a){
     var t = a.currentTime + 0.02;
     s.f.forEach(function(seg){
       var o = a.createOscillator(), g = a.createGain();
@@ -200,8 +244,9 @@ function play(k, why, lvl){
   setTimeout(function(){ [].forEach.call($('sigs').children, function(x){ x.classList.remove('play'); }); }, 900);
   $('bigFace').textContent = FACE[pet][k];
   $('bigT').textContent = '“' + s.n + '” 신호음';
-  $('bigS').textContent = (why === '수동' ? '직접 눌렀습니다' : why + ' 감지 → 자동 반응') + (a ? '' : ' · 이 브라우저는 소리를 낼 수 없습니다');
+  $('bigS').textContent = (why === '수동' ? '직접 눌렀습니다' : (why === 'AI 추천' ? 'AI 추천 신호 — 다음 5초 반응을 잽니다' : why + ' 감지 → 자동 반응')) + (a || s.src ? '' : ' · 이 브라우저는 소리를 낼 수 없습니다');
   addLog(why, s.n, lvl);
+  watchReaction(k);
 }
 $('sigs').innerHTML = SIG.map(function(s){ return '<button type="button" class="sig" data-k="' + s.k + '"><b>' + s.n + '</b><small>' + s.d + '</small></button>'; }).join('');
 $('sigs').addEventListener('click', function(e){ var b = e.target.closest('button[data-k]'); if (b) play(b.dataset.k, '수동', null); });
@@ -356,6 +401,106 @@ $('pvPdf').onclick = function(){
   setTimeout(function(){ try{ window.print(); }catch(e){ toast('인쇄 창이 열리지 않습니다 — [PNG 저장]을 써 주세요'); } document.title = t; }, 60);
 };
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closePv(true); });
+
+/* ---------- AI 상태 보기 (432) — 사진 1장 + 3초 소리 숫자 → /api/petmind ---------- */
+var API = /pages\.dev$|^localhost$|^127\./.test(location.hostname) ? '/api/petmind' : 'https://oneclick-4ex.pages.dev/api/petmind';
+var AKEY = 'kts_pet_log_v1';
+var SIGNAME = {clicker:'클리커', whistle:'휘슬', calm:'진정', come:'이리와', none:'지켜보기'};
+var lastAi = null, watch = null;
+function aiLoad(){ try{ var v = JSON.parse(localStorage.getItem(AKEY) || '[]'); return Array.isArray(v) ? v : []; }catch(e){ return []; } }
+function aiSave(a){ try{ localStorage.setItem(AKEY, JSON.stringify(a.slice(0, 40))); }catch(e){} }
+var ALOG = aiLoad();
+function aiMsg(t){ $('aiMsg').textContent = t || ''; }
+function micLevelNow(){
+  if (!mic) return null;
+  mic.an.getFloatTimeDomainData(mic.buf);
+  var s = 0, z = 0, pk = 0, b = mic.buf;
+  for (var i = 0; i < b.length; i++){ s += b[i] * b[i]; if (Math.abs(b[i]) > pk) pk = Math.abs(b[i]); if (i && (b[i] >= 0) !== (b[i - 1] >= 0)) z++; }
+  var lv = function(v){ return Math.max(0, Math.min(100, Math.round((20 * Math.log10(v + 1e-6) + 60) / 50 * 100))); };
+  return {rms: lv(Math.sqrt(s / b.length)), peak: lv(pk), zcr: Math.round(z / b.length * 100 * 4)};
+}
+function ensure(btn, isOn){ return new Promise(function(res){ if (isOn()) return res(true); btn.onclick(); var n = 0, t = setInterval(function(){ n++; var msgEl = btn === $('camBtn') ? $('camMsg') : $('micMsg'); if (isOn()){ clearInterval(t); res(true); } else if (msgEl.textContent || n > 60){ clearInterval(t); res(false); } }, 100); }); }
+function frameJpeg(){
+  var v = $('vid'); if (!v.videoWidth) return null;
+  var s = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
+  c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s);
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.8);
+}
+$('aiBtn').onclick = async function(){
+  var btn = this; btn.disabled = true; $('aiRes').hidden = true; aiMsg('카메라·마이크를 켜는 중…');
+  try{
+    var camOk = await ensure($('camBtn'), function(){ return !!cam; });
+    if (!camOk){ aiMsg('카메라/마이크 권한이 없습니다 — 주소창 왼쪽 자물쇠에서 카메라를 허용한 뒤 다시 눌러 주세요.'); return; }
+    var micOk = await ensure($('micBtn'), function(){ return !!mic; });
+    await new Promise(function(r){ setTimeout(r, 400); });
+    aiMsg(micOk ? '3초 동안 소리 숫자를 잽니다… 반려동물이 화면에 보이게 해 주세요.' : '마이크 권한이 없어 사진만 보냅니다 — 3초 뒤 찍습니다.');
+    var acc = {n: 0, rms: 0, peak: 0, zcr: 0};
+    await new Promise(function(r){
+      var t0 = Date.now(), t = setInterval(function(){ var m = micLevelNow(); if (m){ acc.n++; acc.rms += m.rms; acc.zcr += m.zcr; if (m.peak > acc.peak) acc.peak = m.peak; } if (Date.now() - t0 >= 3000){ clearInterval(t); r(); } }, 60);
+    });
+    var img = frameJpeg();
+    if (!img){ aiMsg('카메라 화면을 아직 받지 못했습니다 — 잠시 뒤 다시 눌러 주세요.'); return; }
+    var audioF = acc.n ? {rms: Math.round(acc.rms / acc.n), peak: acc.peak, zcr: Math.min(100, Math.round(acc.zcr / acc.n)), seconds: 3} : null;
+    aiMsg('AI가 보는 중…');
+    var r = await fetch(API, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({species: pet, prev: lastAi ? lastAi.label : '', image: img, audio: audioF})});
+    var j = await r.json().catch(function(){ return {ok:false, code:'bad'}; });
+    if (!j.ok){ aiMsg(j.code === 'no_key' ? 'AI 열쇠가 없습니다 — 사장님이 서버에 열쇠를 넣으면 바로 동작합니다.' : (j.code === 'quota' ? 'AI 사용 한도가 다 찼습니다 — 잠시 뒤 다시 눌러 주세요.' : 'AI 분석을 하지 못했습니다 — 잠시 뒤 다시 눌러 주세요.')); return; }
+    aiShow(j, audioF);
+  }catch(e){ aiMsg('AI 분석을 하지 못했습니다(인터넷 확인) — 잠시 뒤 다시 눌러 주세요.'); }
+  finally{ btn.disabled = false; }
+};
+function aiShow(j, audioF){
+  var low = j.confidence < 40;
+  aiMsg('');
+  $('aiRes').hidden = false; $('aiRes').classList.toggle('low', low);
+  $('aiLabel').textContent = low ? '판단 어려움 — 다른 각도에서 다시' : j.label;
+  $('aiConfT').textContent = '신뢰도 ' + j.confidence + (low ? ' (40 미만)' : '');
+  $('aiConf').style.width = j.confidence + '%';
+  $('aiAdv').textContent = low ? '반려동물의 얼굴·몸 전체가 보이게, 밝은 곳에서 다시 찍어 주세요.' : j.advice;
+  $('aiReason').textContent = (low && j.label !== '동물 안 보임' ? '가장 가까운 추정: ' + j.label + ' · ' : '') + (j.reason ? '근거: ' + j.reason : '');
+  var sg = low ? 'none' : j.signal;
+  $('aiSig').hidden = sg === 'none'; $('aiSig').dataset.k = sg; $('aiSig').textContent = '추천 신호 내기 — ' + (SIGNAME[sg] || sg);
+  lastAi = {t: Date.now(), pet: pet, label: low ? '판단 어려움' : j.label, conf: j.confidence, signal: null, react: null, audio: audioF};
+  ALOG.unshift(lastAi); ALOG = ALOG.slice(0, 40); aiSave(ALOG); aiRender();
+}
+$('aiSig').onclick = function(){ play(this.dataset.k, 'AI 추천', null); };
+/* 신호 뒤 5초 동안 움직임·소리 최고값을 재서 '반응'으로 남긴다 */
+function watchReaction(sigKey){
+  if (!lastAi || Date.now() - lastAi.t > 120000 || lastAi.signal) return;
+  lastAi.signal = SIGNAME[sigKey] || sigKey;
+  var mv = 0, sd = 0, t0 = Date.now();
+  clearInterval(watch);
+  watch = setInterval(function(){
+    var c = +$('camVal').textContent || 0; if (c > mv) mv = c;
+    var m = micLevelNow(); if (m && m.peak > sd) sd = m.peak;
+    if (Date.now() - t0 >= 5000){
+      clearInterval(watch);
+      var yes = (cam && mv >= +$('camRange').value) || (mic && sd >= +$('micRange').value);
+      lastAi.react = {motion: cam ? mv : null, sound: mic ? sd : null, yes: !!yes};
+      aiSave(ALOG); aiRender();
+    }
+  }, 150);
+  aiSave(ALOG); aiRender();
+}
+function aiRender(){
+  $('aiLogSum').textContent = ALOG.length + '건 (최근 40건 보관)';
+  $('aiLogBody').innerHTML = ALOG.map(function(x){
+    var rc = x.react ? (x.react.yes ? '반응 있음' : '반응 없음') + ' · 움직임 ' + (x.react.motion == null ? '-' : x.react.motion + '%') + ' · 소리 ' + (x.react.sound == null ? '-' : x.react.sound + '%') : (x.signal ? '재는 중…' : '-');
+    return '<tr><td>' + hms(x.t).slice(0, 5) + '</td><td>' + (x.pet === 'cat' ? '🐱 ' : '🐶 ') + x.label + ' (' + x.conf + ')</td><td>' + (x.signal || '-') + '</td><td>' + rc + '</td></tr>';
+  }).join('') || '<tr><td colspan="4">아직 기록이 없습니다.</td></tr>';
+  /* 같은 상황(상태+신호) 3회 이상이면 요약 */
+  var g = {};
+  ALOG.forEach(function(x){ if (!x.signal || !x.react || x.label === '판단 어려움') return; var k = x.label + '→' + x.signal; g[k] = g[k] || {n: 0, y: 0}; g[k].n++; if (x.react.yes) g[k].y++; });
+  var lines = Object.keys(g).filter(function(k){ return g[k].n >= 3; }).map(function(k){
+    var p = k.split('→'), r = g[k];
+    return r.y * 2 > r.n ? '<b>' + p[0] + '</b>일 때 <b>' + p[1] + '</b> — ' + r.n + '번 중 ' + r.y + '번, 이 신호에 반응이 있었습니다.' : p[0] + '일 때 ' + p[1] + ' — ' + r.n + '번 중 ' + r.y + '번만 반응(다른 신호도 시도해 보세요).';
+  });
+  $('aiSum').innerHTML = lines.join('<br>');
+}
+$('aiLogView').onclick = function(){ var t = $('aiLogTable'); t.hidden = !t.hidden; this.textContent = t.hidden ? '기록 보기' : '기록 접기'; };
+$('aiLogClear').onclick = function(){ if (!ALOG.length) return; if (!confirm('AI 기록 ' + ALOG.length + '건을 지울까요?')) return; ALOG = []; lastAi = null; aiSave(ALOG); aiRender(); };
+aiRender();
 renderLog();
 })();
 </script>
