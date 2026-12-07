@@ -524,7 +524,10 @@
   }
 
   /* ---------- AI: 증빙만으로 자동 작성 ---------- */
-  var API_BASES = ['/api/legal', 'https://oneclick-4ex.pages.dev/api/legal'];
+  /* 424 — autooneclick.com(GitHub Pages)은 /api/* 가 405 → 콘솔 에러. 거기서는 pages.dev 를 먼저 부른다 */
+  var API_BASES = /pages\.dev$|^localhost$|^127\./.test(location.hostname)
+    ? ['/api/legal', 'https://oneclick-4ex.pages.dev/api/legal']
+    : ['https://oneclick-4ex.pages.dev/api/legal', '/api/legal'];
 
   function resizeDataUrl(dataUrl, maxpx) {
     return new Promise(function (resolve) {
