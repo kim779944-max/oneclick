@@ -528,6 +528,7 @@
         <div class="r">
           <label class="sm2">증빙 사진·PDF 넣기<input type="file" id="ktsFiles" accept=".pdf,image/*,.txt" multiple style="display:none"></label>
           <span class="hint" id="ktsFileCnt" style="margin:0">0장</span>
+          <button class="sm2" id="ktsReset" type="button" title="이전 첨부서류(증빙)와 입력 내용을 모든 서류 종류에서 한 번에 비웁니다">초기화</button>
           <span style="flex:1"></span>
           <button class="big" id="ktsGo" type="button">한 방에 만들기</button>
         </div>
@@ -1492,6 +1493,26 @@
     }
     tryModel();
   }
+
+  /* ---------- 초기화 — 이전 첨부서류 + 입력 내용 한 번에 비우기 ---------- */
+  var rs=$('#ktsReset');
+  if(rs) rs.addEventListener('click', function(){
+    if(!confirm('이전 첨부서류와 입력 내용을 모두 비울까요?\n(모든 서류 종류의 당사자·본문·증빙이 지워지며 되돌릴 수 없습니다)')) return;
+    var cur = appState.currentType;
+    var fresh = createInitialState();
+    Object.keys(fresh.docs).forEach(function(k){ fresh.docs[k].docDate = today(); });
+    fresh.currentType = DOC_TEMPLATES[cur] ? cur : fresh.currentType;
+    appState = fresh;
+    saveState();
+    $('#ktsCase').value = '';
+    var f1=$('#ktsFiles'); if(f1) f1.value='';
+    var f2=document.getElementById('evFileInput'); if(f2) f2.value='';
+    $('#ktsFileCnt').textContent = '0장';
+    var sel=document.getElementById('docTypeSelect'); if(sel) sel.value=appState.currentType;
+    renderEditorForm();
+    renderPreviewPages();
+    toast('첨부서류와 입력 내용을 모두 비웠습니다');
+  });
 
   var go=$('#ktsGo');
   if(go) go.addEventListener('click', function(){
