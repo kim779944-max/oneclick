@@ -90,6 +90,22 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
           <label>공시지가<input name="f.landPrice"></label><label>공시지가 단위<input name="f.landPriceUnit" placeholder="원/㎡"></label>
           <label class="w">배후 상권<input name="f.behind"></label>
         </div></div>
+      <div class="box" id="incomeBox"><h2>4-2. 수익형(상가·빌딩) · 다필지 토지</h2>
+        <p class="note">문자에서 넘어오면 자동으로 찹니다. 면적은 <b>평</b>, 금액은 <b>만원</b>. 분양가(신고)와 매매가는 따로 적습니다 — 섞이면 체크리스트에 ⚠ 가 뜹니다.</p>
+        <div class="g" style="margin-top:10px">
+          <label class="w">건물명<input name="i.buildingName"></label>
+          <label>분양면적(평)<input name="i.bunyangPyeong" type="number" step="0.1" inputmode="decimal"></label><label>건평·연면적(평)<input name="i.grossPyeong" type="number" step="0.1" inputmode="decimal"></label>
+          <label>대지지분(평)<input name="i.siteSharePyeong" type="number" step="0.1" inputmode="decimal"></label><label>공실<input name="i.vacancy" placeholder="지상 1층·지하 1층"></label>
+          <label>현재 임대 보증금(만)<input name="i.leaseDep" type="number" inputmode="decimal"></label><label>현재 임대 월세(만)<input name="i.leaseRent" type="number" inputmode="decimal"></label>
+          <label>만실 예상 보증금·가격(표기)<input name="i.fullSale" placeholder="6~7억"></label><label>만실 예상 월세(만)<input name="i.fullRent" type="number" inputmode="decimal"></label>
+          <label>분양가(만)<input name="i.bunyangPrice" type="number" inputmode="decimal"></label><label>매매가·입금가(만)<input name="i.salePrice" type="number" inputmode="decimal"></label>
+          <label class="ck w"><input type="checkbox" name="i.bunyangReported">분양가는 신고가(신고)</label>
+          <label class="w">특이사항<input name="i.special" placeholder="수수료 무 · 하자무 · 주인거주"></label>
+          <label class="w">필지(대표지번 먼저 · 띄어쓰기로 구분)<input name="d.parcels" placeholder="수당리 679-3 679-4 679-13 산54-2"></label>
+          <label>총 필지수<input name="d.parcelCount" type="number" inputmode="numeric"></label><label>전체면적(평)<input name="d.totalPyeong" type="number" step="0.1" inputmode="decimal"></label>
+          <label>대지(평)<input name="d.landPyeong" type="number" step="0.1" inputmode="decimal"></label><label>건물·주택(평)<input name="d.buildPyeong" type="number" step="0.1" inputmode="decimal"></label>
+          <label>개간 전·답(평)<input name="d.farmPyeong" type="number" step="0.1" inputmode="decimal"></label>
+        </div></div>
       <div class="box"><h2>5. 층별 임대차 · 투자 포인트</h2>
         <label>층별 임대차 — 한 줄에 <b>호실,업종,보증금,월세</b> (공용은 보증금·월세 비움 · 7줄 넘으면 인쇄 2장)<textarea name="leases"></textarea></label>
         <label style="margin-top:10px">투자 포인트 — 한 줄에 <b>제목|부제</b> (감정가 대비 줄은 숫자로 자동 생성)<textarea name="points" style="min-height:80px"></textarea></label>
@@ -143,6 +159,14 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
     ['name', 'title', 'office', 'regno', 'phone', 'email', 'address'].forEach(function (k) { el('b.' + k).value = has(b[k]) ? b[k] : ''; });
     el('leases').value = (l.leases || []).map(function (r) { return [r.room, r.use || '', has(r.deposit) ? r.deposit : '', has(r.rent) ? r.rent : ''].join(','); }).join('\n');
     el('points').value = (l.points || []).map(function (x) { return x.t + '|' + (x.s || ''); }).join('\n');
+    var ic = l.income || {}, ld = l.land || {}, ln = ic.leaseNow || {}, fl = ic.fullLease || {};
+    var iv = { buildingName: ic.buildingName, bunyangPyeong: ic.bunyangPyeong, grossPyeong: ic.grossPyeong, siteSharePyeong: ic.siteSharePyeong,
+      vacancy: (ic.vacancy || []).join('·'), leaseDep: ln.deposit, leaseRent: ln.rent, fullSale: fl.sale, fullRent: fl.rent,
+      bunyangPrice: ic.bunyangPrice, salePrice: ic.salePrice, special: (l.special || []).join(' · ') };
+    Object.keys(iv).forEach(function (k) { el('i.' + k).value = has(iv[k]) ? iv[k] : ''; });
+    el('i.bunyangReported').checked = !!ic.bunyangReported;
+    var dv = { parcels: (ld.parcels || []).join(' '), parcelCount: ld.parcelCount, totalPyeong: ld.totalPyeong, landPyeong: ld.landPyeong, buildPyeong: ld.buildPyeong, farmPyeong: ld.farmPyeong };
+    Object.keys(dv).forEach(function (k) { el('d.' + k).value = has(dv[k]) ? dv[k] : ''; });
     PHOTOS = (l.photos || []).slice(0, 4); drawPhotos(); push();
   }
   function read() {
@@ -163,6 +187,20 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
     l.points = el('points').value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) { var a = s.split('|'); return { icon: 'bulb', t: a[0].trim(), s: (a[1] || '').trim() }; });
     (BASE && BASE.points || []).forEach(function (x, i) { if (l.points[i] && x.icon) l.points[i].icon = x.icon; });
     l.photos = PHOTOS.slice(0, 4);
+    /* 438 — 수익형·다필지 블록(값이 하나도 없으면 빼서 기존 매물장과 똑같이) */
+    var ic = { buildingName: sv(el('i.buildingName').value), bunyangPyeong: nv(el('i.bunyangPyeong').value), grossPyeong: nv(el('i.grossPyeong').value),
+      siteSharePyeong: nv(el('i.siteSharePyeong').value), bunyangPrice: nv(el('i.bunyangPrice').value), salePrice: nv(el('i.salePrice').value),
+      bunyangReported: el('i.bunyangReported').checked };
+    var vac = sv(el('i.vacancy').value); ic.vacancy = vac ? vac.split(/\s*[·,]\s*/).filter(Boolean) : null;
+    var ld0 = nv(el('i.leaseDep').value), lr0 = nv(el('i.leaseRent').value); ic.leaseNow = (ld0 != null || lr0 != null) ? { deposit: ld0, rent: lr0 } : null;
+    var fs0 = sv(el('i.fullSale').value), fr0 = nv(el('i.fullRent').value); ic.fullLease = (fs0 || fr0 != null) ? { sale: fs0, rent: fr0 } : null;
+    var anyI = ['buildingName', 'bunyangPyeong', 'grossPyeong', 'siteSharePyeong', 'bunyangPrice', 'salePrice', 'vacancy', 'leaseNow', 'fullLease'].some(function (k) { return has(ic[k]); });
+    if (anyI) l.income = ic; else delete l.income;
+    var spc = sv(el('i.special').value); if (spc) l.special = spc.split(/\s*[·,]\s*/).filter(Boolean); else delete l.special;
+    var pc = sv(el('d.parcels').value);
+    var ld = { parcels: pc ? pc.split(/\s+(?=산?\d|[가-힣]+[리동]\s)/).filter(Boolean) : null, parcelCount: nv(el('d.parcelCount').value), totalPyeong: nv(el('d.totalPyeong').value),
+      landPyeong: nv(el('d.landPyeong').value), buildPyeong: nv(el('d.buildPyeong').value), farmPyeong: nv(el('d.farmPyeong').value) };
+    if (Object.keys(ld).some(function (k) { return has(ld[k]); })) l.land = ld; else delete l.land;
     return l;
   }
   function checks(l) {
@@ -173,8 +211,16 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
       ['층별 표 월세 합계 = 표기 월세', !has(p.rent) || c.rent == null ? null : p.rent === c.rent, c.rent != null ? c.rent.toLocaleString('ko-KR') + '만' : '—'],
       ['계산 수익률 ↔ 표기 차이 0.3%p 이하', !has(p.yield) || c.y == null ? null : Math.abs(p.yield - c.y) <= 0.3, c.y != null ? c.y.toFixed(2) + '%' : '미확인'],
       ['감정가 ≥ 매매가(저평가 문구 조건)', c.gap == null ? null : c.gap >= 0, c.gap != null ? c.gap.toFixed(1) + '%' : '미확인'],
-      ['금리·대출액 모두 있음 → 월 이자', c.mi != null ? true : false, c.mi != null ? (Math.round(c.mi * 10) / 10).toLocaleString('ko-KR') + '만' : '미확인']
+      ['금리·대출액 모두 있음 → 월 이자', c.mi != null ? true : false, c.mi != null ? (Math.round(c.mi * 10) / 10).toLocaleString('ko-KR') + '만' : '미확인'],
+      saleVsBunyang(l)
     ];
+  }
+  /* 438 — 매매가 ≠ 분양가: 분양가(신고)를 매매가로 잘못 옮기지 않았는지 */
+  function saleVsBunyang(l) {
+    var ic = l.income || {}, p = l.price || {}, bp = ic.bunyangPrice, sp = has(ic.salePrice) ? ic.salePrice : p.sale;
+    if (!has(bp)) return ['매매가 ≠ 분양가(분양가가 매매가로 섞이지 않음)', null, '분양가 없음'];
+    var ok = has(sp) && Number(sp) !== Number(bp) && (!has(p.sale) || Number(p.sale) !== Number(bp));
+    return ['매매가 ≠ 분양가(분양가가 매매가로 섞이지 않음)', has(sp) ? ok : null, '분양 ' + Number(bp).toLocaleString('ko-KR') + '만 · 매매 ' + (has(sp) ? Number(sp).toLocaleString('ko-KR') + '만' : '미확인')];
   }
   function push() {
     var l = read();
