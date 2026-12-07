@@ -56,7 +56,11 @@
       var sents = splitSent(ln.slice(bullet.length)), kept = [], dropped = false;
       sents.forEach(function (x) {
         if (BLANK_RE.test(x) || SHELL_RE.test(x)) { dropped = true; return; }
-        if (dropped || !kept.length && x !== sents[0]) x = x.replace(CONN_RE, '');
+        if (dropped || !kept.length && x !== sents[0]) {
+          x = x.replace(CONN_RE, '');
+          /* 436 r3 — 앞 문장이 빠져 가리킬 곳이 없어진 지시어를 푼다(같은 날 · 위 돈 → 돈) */
+          x = x.replace(/(같은|그)\s*날\s*/g, '').replace(/(위|그)\s*(돈|금원|금액)/g, '$2').replace(/^위와\s*같이\s*/, '');
+        }
         dropped = false;
         kept.push(x);
       });
@@ -77,8 +81,13 @@
     ['complainants', 'accused'].forEach(function (k) {
       s[k] = (s[k] || []).map(function (p) { var q = {}; Object.keys(p || {}).forEach(function (f) { q[f] = sweepVal(p[f]); }); return q; });
     });
-    s.facts = (s.facts || []).map(function (f) { return { label: f.label || '', title: f.title || '', body: sweepText(f.body) }; });
-    s.reasons = (s.reasons || []).map(function (r) { return { title: r.title || '', body: sweepText(r.body) }; });
+    /* 436 r3 — 내용 없는 소항목은 출력에서 뺀다. 단 고소장·내용증명 6단(①~⑥ 제목)은 서류 골격이라 남긴다 */
+    var six = /^[①②③④⑤⑥]/;
+    s.facts = (s.facts || []).map(function (f) { return { label: f.label || '', title: f.title || '', body: sweepText(f.body) }; })
+      .filter(function (f) { return f.body || six.test(String(f.title).trim()); });
+    s.reasons = (s.reasons || []).map(function (r) { return { title: r.title || '', body: sweepText(r.body) }; })
+      .filter(function (r) { return r.body || six.test(String(r.title).trim()); });
+    s.accused.forEach(function (p) { if (!p.name && (s.complainants.length || 1) && appState.currentType === 'complaint') p.name = '성명불상'; });
     return { s: s, d: d };
   }
   /* 문서 상태 전체(JSON 저장용) — 현재 서류만 정리본으로 바꾼 사본 */
@@ -357,7 +366,7 @@
         + '<span contenteditable="true" data-st="party:' + group + ':' + idx + ':' + field + '" title="눌러서 바로 고치세요">'
         + (v ? ph(esc(v)) : (SWEEP ? '' : '<i class="st-blank st-slot">[ ' + label.replace(/ :$/, '') + ' 기재 ]</i>')) + '</span></div>';
     }
-    return fieldsOf(group).filter(function (f) { return !(SWEEP && f.opt && !item[f.k]); }).map(function (f) { return line(f.k, f.l + ' :'); }).join('');
+    return fieldsOf(group).filter(function (f) { return !(SWEEP && f.k !== 'name' && !item[f.k]); }).map(function (f) { return line(f.k, f.l + ' :'); }).join('');
   }
 
   /* 424 — 끝머리 수신처: 미기재([ … ])면 표준 서식 문구를 회색 자리표시로, 내용증명은 '수 신 인 : … 귀하' */
@@ -888,7 +897,7 @@
 
   function partyDocxCell(p, group) {
     return fieldsOf(group).map(function (f) {
-      if (f.opt && !p[f.k]) return '';
+      if (f.k !== 'name' && !p[f.k]) return '';   /* 436 r3 — 빈 줄은 콜론만 남기지 않고 뺀다 */
       return wP(f.l + ' : ' + (p[f.k] || ''), { sz: 19, after: 0 });
     }).join('');
   }
@@ -1070,16 +1079,19 @@
     out += hp.para(t.partyHeading, 1, 2);
     s.complainants.forEach(function (p, i) {
       out += hp.para(t.pLabel + ' ' + (i + 1) + ' : ' + (p.name || '') + (p.rrn ? '  (' + p.rrn + ')' : ''), 2, 2);
-      out += hp.para('   주소 : ' + (p.address || '') + '   연락처 : ' + (p.contact || '') + (p.account ? '   계좌 : ' + p.account : ''), 2, 2);
+      var l2 = [p.address ? '주소 : ' + p.address : '', p.contact ? '연락처 : ' + p.contact : '', p.account ? '계좌 : ' + p.account : ''].filter(Boolean).join('   ');
+      if (l2) out += hp.para('   ' + l2, 2, 2);
     });
     s.accused.forEach(function (p, i) {
       if (t.dFields) {
         out += hp.para(t.dLabel + ' ' + (i + 1) + ' : ' + (p.name || '') + (p.dept ? '  (' + p.dept + ')' : ''), 2, 2);
-        out += hp.para('   주소 : ' + (p.address || '') + '   연락처 : ' + (p.contact || ''), 2, 2);
+        var l3 = [p.address ? '주소 : ' + p.address : '', p.contact ? '연락처 : ' + p.contact : ''].filter(Boolean).join('   ');
+        if (l3) out += hp.para('   ' + l3, 2, 2);
         return;
       }
       out += hp.para(t.dLabel + ' ' + (i + 1) + ' : ' + (p.name || '') + (p.rrn ? '  (' + p.rrn + ')' : ''), 2, 2);
-      out += hp.para('   주소 : ' + (p.address || '') + '   연락처 : ' + (p.contact || '') + (p.account ? '   계좌 : ' + p.account : ''), 2, 2);
+      var l4 = [p.address ? '주소 : ' + p.address : '', p.contact ? '연락처 : ' + p.contact : '', p.account ? '계좌 : ' + p.account : ''].filter(Boolean).join('   ');
+      if (l4) out += hp.para('   ' + l4, 2, 2);
     });
     out += hp.para('', 2, 2);
     out += hp.para(t.purposeHeading, 1, 2);
