@@ -96,10 +96,11 @@
     (document.head || document.documentElement).appendChild(st);
   } catch (e) {}
 
-  var bar = null, timer = 0, deferred = null;
+  var bar = null, timer = 0, deferred = null, padOld = null;
 
   function kill() {
     if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+    if (padOld !== null) { try { document.body.style.paddingBottom = padOld; } catch (e) {} padOld = null; }
     bar = null; clearTimeout(timer);
   }
   function close(remember) {
@@ -170,6 +171,8 @@
     if (go) bar.appendChild(go);
     bar.appendChild(x);
     document.body.appendChild(bar);
+    /* 438 — 띠가 떠 있는 동안 맨 아래 내용(버튼)이 띠 밑에 깔리지 않게 그만큼 아래 여백을 준다 */
+    try { padOld = document.body.style.paddingBottom; document.body.style.paddingBottom = (bar.offsetHeight + 8) + 'px'; } catch (e) {}
     timer = setTimeout(function () { kill() }, 30000);   /* 30초 뒤 스스로 접힘 — 화면을 오래 가리지 않는다 */
   }
 
