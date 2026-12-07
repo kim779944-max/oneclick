@@ -338,6 +338,7 @@
         html: '<div class="a4-h2">' + esc(t.evHeading) + '</div>'
           + '<table class="a4-table st-etable"><colgroup><col style="width:22%"/><col style="width:30%"/><col style="width:48%"/></colgroup>'
           + '<thead><tr><th>증 호 증</th><th>서 류 명</th><th>주요 입증 취지</th></tr></thead><tbody>' + evRows + '</tbody></table>'
+          + '<p class="st-evnote">※ 위 증빙 ' + d.evidences.length + '건은 본문 뒤에 증빙 별지로 한 장씩 이어 붙습니다(쪽 번호는 별지 포함 전체 기준).</p>'
       });
     }
     /* 서명 */
@@ -435,13 +436,13 @@
     pages.forEach(function (p, i) {
       var div = document.createElement('div');
       div.className = 'a4-page';
-      div.innerHTML = p.html + '<div class="page-num-foot">- ' + (i + 1) + ' / ' + total + ' -' + (evPages.length ? ' <small>(본문 ' + pages.length + '쪽 · 증빙 별지 ' + evPages.length + '쪽)</small>' : '') + '</div>';
+      div.innerHTML = p.html + '<div class="page-num-foot">- ' + (i + 1) + ' / ' + total + ' -' + '</div>';
       preview.appendChild(div);
     });
     evPages.forEach(function (html, i) {
       var div = document.createElement('div');
       div.className = 'a4-page';
-      div.innerHTML = html + '<div class="page-num-foot">- ' + (pages.length + i + 1) + ' / ' + total + ' - <small>(증빙 별지 ' + (i + 1) + ' / ' + evPages.length + ')</small></div>';
+      div.innerHTML = html + '<div class="page-num-foot">- ' + (pages.length + i + 1) + ' / ' + total + ' -</div>';
       preview.appendChild(div);
     });
   }
