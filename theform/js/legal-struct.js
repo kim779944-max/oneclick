@@ -22,7 +22,83 @@
   }
   function today() { var d = new Date(); return d.getFullYear() + '. ' + String(d.getMonth() + 1).padStart(2, '0') + '. ' + String(d.getDate()).padStart(2, '0') + '.'; }
   /* 424 — 본문 안의 '[ … 기재 ]' 같은 자리표시자도 회색 표시 + [자리표시자 → 빈칸] 출력 대상으로 */
-  function ph(h) { return String(h).replace(/\[ [^\[\]<>\n]{1,60} \]/g, function (m) { return '<i class="st-blank">' + m + '</i>'; }); }
+  function ph(h) {
+    return String(h)
+      .replace(/\[ [^\[\]<>\n]{1,60} \]/g, function (m) { return '<i class="st-blank st-slot" title="눌러서 채우세요">' + m + '</i>'; })
+      .replace(/_{2,}/g, function (m) { return '<i class="st-slot" title="눌러서 채우세요">' + m + '</i>'; });
+  }
+
+  /* ---------- 436 빈칸 정리 — 저장 5경로 공통(서버 없이 결정적으로) ----------
+     규칙: ① 빈칸(____ · [ … ] · ○○)이 남은 문장은 통째로 뺀다
+           ② 내용 없는 껍데기 문장(위와 같은 경위로 … 등)도 뺀다
+           ③ 남은 문장은 이어 붙이고, 앞 문장이 빠져 붕 뜬 접속어(이후·그리고…)는 떼어 낸다
+           ④ 출력물에 빈 표식 0건 · 표 구조는 그대로(값만 비움)
+           ⑤ 없는 숫자·날짜는 절대 지어내지 않는다(빼기만 한다) */
+  var BLANK_RE = /_{2,}|\[[^\[\]\n]{0,60}\]|○○/;
+  var SHELL_RE = /^(위와\s*같은\s*경위로|위와\s*같은\s*사유로\s*알게|위\s*청구취지\s*및\s*사실관계와\s*같습니다|위와\s*같습니다|이상과\s*같습니다|상기와\s*같습니다|(?:에서|에게|으로|경위로|와|과|을|를)\s)/;
+  var CONN_RE = /^(이후|그\s*후|그\s*뒤|그리고|또한|그러나|하지만|그런데|따라서|그러므로|이에)\s*,?\s+/;
+  function fixDates(t) {
+    return String(t)
+      .replace(/(\d{4}\s*년\s*\d{1,2}\s*월)\s*_{2,}\s*일(경?)/g, '$1$2')
+      .replace(/(\d{4}\s*년)\s*_{2,}\s*월\s*_{2,}\s*일(경?)/g, '$1$2');
+  }
+  function splitSent(t) {
+    return String(t).replace(/((?:다|요|음|함|됨|임|오|까|니다)[.!?])\s*/g, '$1\u0001').split('\u0001')
+      .map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+  function sweepText(t) {
+    if (!t) return '';
+    var lines = fixDates(t).split('\n'), out = [];
+    lines.forEach(function (ln) {
+      if (!ln.trim()) { if (out.length && out[out.length - 1] !== '') out.push(''); return; }
+      var bm = ln.match(/^\s*(?:[•\-·▪※]|\d{1,2}[.)]|[가-하][.)]|[①-⑳])\s*/), bullet = bm ? bm[0] : '';
+      var sents = splitSent(ln.slice(bullet.length)), kept = [], dropped = false;
+      sents.forEach(function (x) {
+        if (BLANK_RE.test(x) || SHELL_RE.test(x)) { dropped = true; return; }
+        if (dropped || !kept.length && x !== sents[0]) x = x.replace(CONN_RE, '');
+        dropped = false;
+        kept.push(x);
+      });
+      if (kept.length) out.push(bullet + kept.join(' '));
+    });
+    while (out.length && out[out.length - 1] === '') out.pop();
+    return out.join('\n').trim();
+  }
+  function sweepVal(v) { v = String(v == null ? '' : v).trim(); return BLANK_RE.test(v) ? '' : v; }
+  function sweepStruct(s0, d0) {
+    var s = JSON.parse(JSON.stringify(s0 || {})), d = {
+      docDate: sweepVal(d0.docDate) || today(), recipient: sweepVal(d0.recipient), meta: d0.meta, sections: d0.sections,
+      evidences: (d0.evidences || []).map(function (ev) { var e = Object.assign({}, ev); e.title = sweepVal(e.title); e.purpose = sweepText(e.purpose); return e; })
+    };
+    s.charge = sweepVal(s.charge);
+    s.recipient = sweepVal(s.recipient);
+    s.purpose = sweepText(s.purpose);
+    ['complainants', 'accused'].forEach(function (k) {
+      s[k] = (s[k] || []).map(function (p) { var q = {}; Object.keys(p || {}).forEach(function (f) { q[f] = sweepVal(p[f]); }); return q; });
+    });
+    s.facts = (s.facts || []).map(function (f) { return { label: f.label || '', title: f.title || '', body: sweepText(f.body) }; });
+    s.reasons = (s.reasons || []).map(function (r) { return { title: r.title || '', body: sweepText(r.body) }; });
+    return { s: s, d: d };
+  }
+  /* 문서 상태 전체(JSON 저장용) — 현재 서류만 정리본으로 바꾼 사본 */
+  function sweepState(st) {
+    var c = JSON.parse(JSON.stringify(st)), cur = c.docs[c.currentType];
+    if (cur && cur.struct) { var r = sweepStruct(cur.struct, cur); cur.struct = r.s; cur.evidences = r.d.evidences; cur.recipient = r.d.recipient; }
+    return c;
+  }
+  window.sweepEmpty = function (text) { return sweepText(text); };
+  window.__ktsSweep = { text: sweepText, struct: sweepStruct, state: sweepState, BLANK_RE: BLANK_RE };
+  var SWEEP = false;   /* true = 출력용(빈칸 없는) 화면으로 그린다 */
+  window.__ktsSweepRender = function (on) { SWEEP = !!on; try { renderStructured(); } catch (e) { console.warn(e); } };
+
+  /* 436 — 날짜·장소·경위 빈칸 슬롯(본문이 비어 있을 때만, 저장되지 않는 안내 틀) */
+  var SLOT_TPL = {
+    complaint: ['범행 일시는 ____년 __월 __일경입니다. 범행 장소는 ____입니다.',
+      '고소인은 ____년 __월 __일경 피고소인을 처음 만났습니다. 처음 만난 곳은 ____입니다. 고소인은 ____ 경위로 피고소인을 알게 되었습니다.'],
+    demand: ['약정 일시는 ____년 __월 __일경입니다. 약정 장소는 ____입니다.',
+      '청구인은 ____년 __월 __일경 피청구인을 처음 만났습니다. 처음 만난 곳은 ____입니다. 청구인은 ____ 경위로 피청구인을 알게 되었습니다.']
+  };
+  function slotTpl(i) { var a = SLOT_TPL[appState.currentType]; return (a && a[i]) || ''; }
   function nl2br(s) { return ph(esc(s)).replace(/\n/g, '<br/>'); }
   /* 증빙 번호: AI가 묶어 준 번호(증 제1호증-1)를 우선 쓰고, 없으면 자동 번호 */
   function evLabel(i) {
@@ -224,7 +300,7 @@
       + '<button type="button" class="small danger" data-stdel="' + kind + ':' + idx + '">삭제</button>'
       + '</span>'
       + '</div>'
-      + '<textarea data-st="' + kind + ':' + idx + ':body" placeholder="' + (isFact ? '날짜·금액·계좌·증빙번호를 넣어 사실관계를 적으세요.' : '판단 근거와 관련 증빙을 적으세요.') + '">' + esc(it.body || '') + '</textarea>'
+      + '<textarea data-st="' + kind + ':' + idx + ':body" placeholder="' + esc(isFact ? (slotTpl(idx) || '날짜·금액·계좌·증빙번호를 넣어 사실관계를 적으세요.') : '판단 근거와 관련 증빙을 적으세요.') + '">' + esc(it.body || '') + '</textarea>'
       + '</div>';
   }
 
@@ -278,7 +354,7 @@
       var v = item[field] || '';
       return '<div class="st-pl"><span class="st-pfx">' + label.replace(/ :$/, '') + '</span><span class="st-col">:</span>'
         + '<span contenteditable="true" data-st="party:' + group + ':' + idx + ':' + field + '" title="눌러서 바로 고치세요">'
-        + (v ? ph(esc(v)) : '<i class="st-blank">[ ' + label.replace(/ :$/, '') + ' 기재 ]</i>') + '</span></div>';
+        + (v ? ph(esc(v)) : (SWEEP ? '' : '<i class="st-blank st-slot">[ ' + label.replace(/ :$/, '') + ' 기재 ]</i>')) + '</span></div>';
     }
     return fieldsOf(group).map(function (f) { return line(f.k, f.l + ' :'); }).join('');
   }
@@ -288,6 +364,7 @@
     var ty = appState.currentType, raw = String(r || '').trim();
     var blank = !raw || /^\[.*\]$/.test(raw);
     var std = ty === 'complaint' ? '○○경찰서장 귀하' : (ty === 'demand' ? '○○○ 귀하' : '○○ 귀중');
+    if (blank && SWEEP) return ty === 'demand' ? '수 신 인 : ' : '';
     var v = blank ? '<i class="st-blank" title="눌러서 바로 고치세요">' + std + '</i>' : esc(raw) + (ty === 'demand' && !/(귀하|귀중)\s*$/.test(raw) ? ' 귀하' : '');
     return (ty === 'demand' ? '수 신 인 : ' : '') + v;
   }
@@ -313,7 +390,7 @@
     /* 취지 */
     blocks.push({
       html: '<div class="a4-h2">' + esc(t.purposeHeading) + '</div>'
-        + '<div class="a4-sec-body" contenteditable="true" data-st="purpose" title="눌러서 바로 고치세요">' + (s.purpose ? nl2br(s.purpose) : '<i class="st-blank">[ 취지를 적어 주세요 ]</i>') + '</div>'
+        + '<div class="a4-sec-body" contenteditable="true" data-st="purpose" title="눌러서 바로 고치세요">' + (s.purpose ? nl2br(s.purpose) : (SWEEP ? '' : '<i class="st-blank st-slot">[ 취지를 적어 주세요 ]</i>')) + '</div>'
     });
     /* 사실 */
     blocks.push({ html: '<div class="a4-h2">' + esc(t.factsHeading) + '</div>' });
@@ -322,7 +399,7 @@
         html: '<div class="st-fact">'
           + '<b class="st-fl"><span contenteditable="true" data-st="fact:' + i + ':label">' + esc(f.label || '') + '</span>' + (/^\d+$/.test(String(f.label || '').trim()) ? ')' : '.') + ' </b>'
           + '<b class="st-ft"><span contenteditable="true" data-st="fact:' + i + ':title">' + esc(f.title || '') + '</span></b> '
-          + '<span class="st-fb" contenteditable="true" data-st="fact:' + i + ':body">' + (f.body ? nl2br(f.body) : '<i class="st-blank">[ 내용 ]</i>') + '</span>'
+          + '<span class="st-fb" contenteditable="true" data-st="fact:' + i + ':body">' + (f.body ? nl2br(f.body) : (SWEEP ? '' : (slotTpl(i) ? nl2br(slotTpl(i)) : '<i class="st-blank st-slot">[ 내용 ]</i>'))) + '</span>'
           + '</div>'
       });
     });
@@ -333,7 +410,7 @@
         blocks.push({
           html: '<div class="st-reason">'
             + '<b class="st-rt"><span>' + (i + 1) + ')</span> <span contenteditable="true" data-st="reason:' + i + ':title">' + esc(r.title || '') + '</span></b>'
-            + ' <span class="st-rb" contenteditable="true" data-st="reason:' + i + ':body">' + (r.body ? nl2br(r.body) : '<i class="st-blank">[ 내용 ]</i>') + '</span>'
+            + ' <span class="st-rb" contenteditable="true" data-st="reason:' + i + ':body">' + (r.body ? nl2br(r.body) : (SWEEP ? '' : '<i class="st-blank st-slot">[ 내용 ]</i>')) + '</span>'
             + '</div>'
         });
       });
@@ -355,7 +432,7 @@
     var signNames = s.complainants.filter(function (p) { return p.name; }).map(function (p) { return p.name + ' (인)'; }).join(' &nbsp;&nbsp; ');
     var signLabel = appState.currentType === 'complaint' ? '고 소 인' : (appState.currentType === 'civil_suit' ? '원 고' : (appState.currentType === 'demand' ? '발 신 인' : '제출인'));
     var signHtml = '<div class="a4-sign">' + esc(d.docDate || today()) + '<br/>'
-        + (signNames ? signLabel + ' &nbsp; ' + signNames : signLabel + ' : ____________________ (인)')
+        + (signNames ? signLabel + ' &nbsp; ' + signNames : signLabel + ' : ' + (SWEEP ? '<span class="st-signsp"></span>' : '____________________') + ' (인)')
         + '</div>';
     var toHtml = '<div class="a4-to">' + toLine(s.recipient || tpl().defaultRecipient || '') + '</div>';
     /* 424 — 내용증명은 수신인 표시를 날짜·발신인 날인 위에(표준 서식 순서), 나머지는 날인 아래 관서·법원 */
@@ -426,6 +503,7 @@
 
   function renderStructured() {
     var s = ensure(), d = doc();
+    if (SWEEP) { var sw = sweepStruct(s, d); s = sw.s; d = sw.d; }
     var preview = $('#previewPane');
     preview.innerHTML = '';
     var pages = paginate(buildBlocks(s, d));
@@ -545,6 +623,30 @@
     saveState(); renderEditor();
     toast('고친 내용을 반영했습니다');
   }, true);
+
+  /* 436 — 빈칸 슬롯: 누르면 빈칸 글자가 통째로 선택돼 바로 덮어쓰고, 채우면 표시가 사라진다 */
+  $('#previewPane').addEventListener('click', function (e) {
+    var sl = e.target && e.target.closest && e.target.closest('.st-slot');
+    if (!sl || !/^(_{2,}|\[.*\])$/.test((sl.textContent || '').trim())) return;
+    try { var rg = document.createRange(); rg.selectNodeContents(sl); var se = window.getSelection(); se.removeAllRanges(); se.addRange(rg); } catch (er) {}
+  });
+  $('#previewPane').addEventListener('input', function () {
+    Array.prototype.forEach.call(document.querySelectorAll('#previewPane .st-slot'), function (sl) {
+      if (!BLANK_RE.test(sl.textContent || '')) sl.classList.add('st-filled');
+    });
+  });
+  if (typeof window.exportProjectJson === 'function') {
+    window.exportProjectJson = function () {   /* 436 — 저장(JSON)도 빈칸 정리본으로 */
+      var data = sweepState(appState);
+      var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '법률서류_' + (tpl().label || '').replace(/\s|\//g, '') + '_' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.json';
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    };
+    try { exportProjectJson = window.exportProjectJson; } catch (e) {}
+  }
 
   var _r = null;
   function scheduleRender() {
@@ -786,7 +888,7 @@
   function partyDocxCell(p, group) {
     return fieldsOf(group).map(function (f) {
       if (f.opt && !p[f.k]) return '';
-      return wP(f.l + ' : ' + (p[f.k] || '[  ' + f.l + '  ]'), { sz: 19, after: 0 });
+      return wP(f.l + ' : ' + (p[f.k] || ''), { sz: 19, after: 0 });
     }).join('');
   }
   function buildDocx(s, d) {
@@ -847,7 +949,7 @@
     body += wP(d.docDate || today(), { align: 'right', sz: 20, after: 40 });
     var names = s.complainants.filter(function (p) { return p.name; }).map(function (p) { return p.name + '  (인)'; }).join('   ');
     var signLabel = appState.currentType === 'complaint' ? '고 소 인' : (appState.currentType === 'civil_suit' ? '원 고' : (appState.currentType === 'demand' ? '발 신 인' : '제출인'));
-    body += wP(signLabel + '   ' + (names || '____________________  (인)'), { align: 'right', sz: 20, after: 200 });
+    body += wP(signLabel + '   ' + (names || '                    (인)'), { align: 'right', sz: 20, after: 200 });
     body += wP(s.recipient || tpl().defaultRecipient || '', { align: 'center', bold: true, sz: 24, after: 200 });
 
     /* 증빙 별지 — 이미지 삽입 */
@@ -930,7 +1032,7 @@
   }
 
   function saveDocx() {
-    var s = ensure(), d = doc();
+    var sw = sweepStruct(ensure(), doc()), s = sw.s, d = sw.d;   /* 436 — 빈칸 정리본으로 */
     toast('워드(.docx) 파일을 만드는 중…');
     buildDocx(s, d).then(function (blob) {
       var a = document.createElement('a');
@@ -957,7 +1059,8 @@
 
   /* ---------- 한글(hwpx) 정밀 본문 ---------- */
   window.__ktsStructSection = function (prefix, d0) {
-    var s = ensure(), hp = window.__ktsHw;
+    var sw = sweepStruct(ensure(), d0), s = sw.s, hp = window.__ktsHw;   /* 436 — 빈칸 정리본으로 */
+    d0 = sw.d;
     if (!hp) return null;
     var t = T(), out = prefix;
     out += hp.para(s.title || tpl().title, 1, 1);
@@ -965,7 +1068,7 @@
     if (s.charge) out += hp.para(s.charge, 2, 2);
     out += hp.para(t.partyHeading, 1, 2);
     s.complainants.forEach(function (p, i) {
-      out += hp.para(t.pLabel + ' ' + (i + 1) + ' : ' + (p.name || '') + '  (' + (p.rrn || '') + ')', 2, 2);
+      out += hp.para(t.pLabel + ' ' + (i + 1) + ' : ' + (p.name || '') + (p.rrn ? '  (' + p.rrn + ')' : ''), 2, 2);
       out += hp.para('   주소 : ' + (p.address || '') + '   연락처 : ' + (p.contact || '') + (p.account ? '   계좌 : ' + p.account : ''), 2, 2);
     });
     s.accused.forEach(function (p, i) {
@@ -974,7 +1077,7 @@
         out += hp.para('   주소 : ' + (p.address || '') + '   연락처 : ' + (p.contact || ''), 2, 2);
         return;
       }
-      out += hp.para(t.dLabel + ' ' + (i + 1) + ' : ' + (p.name || '') + '  (' + (p.rrn || '') + ')', 2, 2);
+      out += hp.para(t.dLabel + ' ' + (i + 1) + ' : ' + (p.name || '') + (p.rrn ? '  (' + p.rrn + ')' : ''), 2, 2);
       out += hp.para('   주소 : ' + (p.address || '') + '   연락처 : ' + (p.contact || '') + (p.account ? '   계좌 : ' + p.account : ''), 2, 2);
     });
     out += hp.para('', 2, 2);

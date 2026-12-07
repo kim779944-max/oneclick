@@ -496,6 +496,14 @@
     /* 424 — 손글씨·판례 안내(지우지 말 것) */
     /* 424 2차 검수 fix — 출력 때 [ … 기재 ] 안내 글자를 밑줄 빈칸으로 (손으로 채워 넣을 자리) */
     body.kts-blankout .st-blank{color:transparent!important;border-bottom:1px solid #64748b;display:inline-block;min-width:9em}
+    /* 436 — 빈칸 슬롯: 노란 점선 밑줄 + '빈칸' 표시, 채우면 사라짐(저장물에는 나오지 않음) */
+    .a4-page .st-slot{color:#92400e;background:#fff7d6;border-bottom:2px dotted #e0b25a;padding:0 2px;border-radius:2px;font-style:normal;cursor:text}
+    .a4-page .st-slot::after{content:'빈칸';display:inline-block;margin-left:3px;padding:0 3px;border-radius:3px;background:#e0b25a;color:#0b1526;font-size:7pt;font-weight:800;line-height:1.4;vertical-align:1px;user-select:none}
+    .a4-page .st-slot.st-filled{color:inherit;background:none;border-bottom:0}
+    .a4-page .st-slot.st-filled::after{display:none}
+    .st-signsp{display:inline-block;min-width:12em}
+    @media print{ .a4-page .st-slot::after{display:none} }
+    #ktsBlank{display:none!important}
     #ktsBlank[aria-pressed="true"]{background:#ff6b00;color:#0b1526;border-color:#ff6b00}
     .kts-warn{display:inline-block;margin-top:4px;color:#ffa347;font-weight:800}
     .ktspv .ktsdisc{margin:0;padding:6px 12px;font-size:11.5px;line-height:1.45;color:#b9c7db;background:#0f1c30;border-top:1px solid #22324e}
@@ -1581,10 +1589,18 @@
   document.addEventListener('keydown', function(e){ if(e.key==='Escape' && pv.classList.contains('on')) closePv(); });
 
   /* ---------- ⑤ 저장: PDF ---------- */
+  /* 436 — 저장 5경로는 모두 빈칸 정리본(sweepEmpty)으로 출력한다 */
+  function sweepOn(on){ try{ if(window.__ktsSweepRender) window.__ktsSweepRender(on); }catch(e){ console.warn(e); } }
+  function stamp(){ var d=new Date(); return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0'); }
+  function fileBase(){ return '문서자동작성기_'+(getCurrentTpl().label||'법률서류').replace(/\s|\//g,'')+'_'+stamp(); }
   $('#ktsPdf').addEventListener('click', function(){
     closePv();
+    sweepOn(true);
+    var t0=document.title; document.title=fileBase();
+    var done=false, back=function(){ if(done) return; done=true; document.title=t0; sweepOn(false); };
+    window.addEventListener('afterprint', back, { once:true });
     toast('인쇄 창에서 「PDF로 저장」을 고르세요');
-    setTimeout(function(){ window.print(); }, 400);
+    setTimeout(function(){ window.print(); setTimeout(back, 1500); }, 400);
   });
 
   /* ---------- ⑥ 저장: 이미지(PNG) ---------- */
@@ -1599,17 +1615,18 @@
   $('#ktsPng').addEventListener('click', function(){
     loadCanvasLib(function(ok){
       if(!ok){ toast('이미지 저장 도구를 불러오지 못했습니다 — PDF 저장을 써 주세요'); return; }
+      sweepOn(true);
       var pages=previewPane.querySelectorAll('.a4-page');
-      if(!pages.length){ toast('먼저 서류를 만들어 주세요'); return; }
-      var i=0;
+      if(!pages.length){ sweepOn(false); toast('먼저 서류를 만들어 주세요'); return; }
+      var i=0, base=fileBase();
       (function next(){
-        if(i>=pages.length){ toast('이미지로 저장했습니다 ('+pages.length+'장)'); return; }
+        if(i>=pages.length){ sweepOn(false); toast('이미지로 저장했습니다 ('+pages.length+'장)'); return; }
         html2canvas(pages[i], { backgroundColor:'#ffffff', scale:2 }).then(function(c){
           var a=document.createElement('a');
           a.href=c.toDataURL('image/png');
-          a.download='법률서류_'+(i+1)+'.png'; a.click();
+          a.download=base+'_'+(i+1)+'.png'; a.click();
           i++; setTimeout(next, 400);
-        }).catch(function(){ toast('이미지 저장이 막혔습니다 — PDF 저장을 써 주세요'); });
+        }).catch(function(){ sweepOn(false); toast('이미지 저장이 막혔습니다 — PDF 저장을 써 주세요'); });
       })();
     });
   });
@@ -1698,7 +1715,7 @@
         var blob=zipStore(files);
         var a=document.createElement('a');
         a.href=URL.createObjectURL(blob);
-        a.download='법률서류_'+getCurrentTpl().label.replace(/\s/g,'')+'.hwpx';
+        a.download=fileBase()+'.hwpx';
         a.click();
         setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
         toast('한글(.hwpx) 파일로 저장했습니다 — 한글에서 열어 고칠 수 있습니다');
@@ -1730,7 +1747,7 @@
   console.log('[KTS] 더양식 법률서류 (412) 준비됨');
 })();
 </script>
-<script src="js/legal-struct.js?v=20261207g"></script>
+<script src="js/legal-struct.js?v=20261208a"></script>
 <script>
 /* 424 — 1터치 딥링크: legal.html?t=complaint | ?t=demand … (6종 밖의 값은 무시, 없으면 지금처럼) */
 (function(){
