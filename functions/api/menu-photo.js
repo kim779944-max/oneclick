@@ -28,7 +28,8 @@ export async function onRequestOptions() {
 
 export async function onRequestPost({ request, env }) {
   const key = env.GEMINI_API_KEY || env.GEMINI_KEY || env.GOOGLE_API_KEY;
-  if (!key) return json({ ok: false, code: 'no_key', message: '사진 생성 열쇠가 없습니다' }, 503);
+  /* 실패도 200 + ok:false 로 돌려준다(브라우저 콘솔에 빨간 에러를 남기지 않게) */
+  if (!key) return json({ ok: false, code: 'no_key', message: '사진 생성 열쇠가 없습니다' });
   let body;
   try { body = await request.json(); } catch (e) { return json({ ok: false, code: 'bad_request', message: 'JSON 본문이 필요합니다.' }, 400); }
   const name = String(body.name || '').trim().slice(0, 40);
@@ -60,5 +61,18 @@ export async function onRequestPost({ request, env }) {
       lastErr = 'fetch_failed';
     }
   }
-  return json({ ok: false, code: 'upstream_error', message: '사진을 만들지 못했습니다', detail: lastErr }, 502);
+  /* Imagen(예측 API)도 한 번 시도 */
+  for (const im of ['imagen-4.0-fast-generate-001', 'imagen-4.0-generate-001']) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${im}:predict?key=${encodeURIComponent(key)}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1, aspectRatio: '1:1' } }),
+      });
+      if (!r.ok) { lastErr += ',' + im + '_' + r.status; continue; }
+      const d = await r.json();
+      const p = d.predictions && d.predictions[0];
+      if (p && p.bytesBase64Encoded) return json({ ok: true, model: im, mimeType: p.mimeType || 'image/png', data: p.bytesBase64Encoded });
+    } catch (e) { lastErr += ',' + im + '_fetch'; }
+  }
+  return json({ ok: false, code: lastErr.indexOf('429') >= 0 ? 'quota' : 'upstream_error', message: '사진을 만들지 못했습니다', detail: lastErr });
 }
