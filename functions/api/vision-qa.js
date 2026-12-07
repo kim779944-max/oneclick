@@ -1,7 +1,8 @@
 /**
  * KTS 원클릭 — 2차 검수(비전 감수) 서버 다리  · POST /api/vision-qa
  *   { image: "<base64 또는 dataURL>", mimeType?: "image/png", goal?: "물건표 7칸" }
- * → { ok, model, verdict: "합격"|"불합격", defects: [{ where, what, why }] }
+ * → { ok, model, verdict: "합격"|"불합격", defects: [{ where, what, why }], fixes: [{ where, what, how }] }
+ *   fixes = 고칠 점 3개 이상 필수(424 · 대표님 2026-12-07 04:36). 3개 미만이면 1회 재요청, 그래도 모자라면 code:'no_fixes'.
  *
  * 쓰임: inspector(PC 클로드 코드)가 Playwright 로 찍은 스크린샷을 넘겨
  *       겹침·잘림·표 괘선 소실·사진 왜곡을 판정받는다(422 · 2중 검수 2차).
@@ -34,9 +35,22 @@ const SCHEMA = {
         propertyOrdering: ['where', 'what', 'why'],
       },
     },
+    fixes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          where: { type: 'string' }, // 화면 어디 (예: 3쪽 범죄사실 ④ 둘째 문단)
+          what: { type: 'string' }, // 지금 무엇이 문제/아쉬운지
+          how: { type: 'string' }, // 어떻게 고칠지 (구체적 문구·여백·정렬까지)
+        },
+        required: ['where', 'what', 'how'],
+        propertyOrdering: ['where', 'what', 'how'],
+      },
+    },
   },
-  required: ['verdict', 'defects'],
-  propertyOrdering: ['verdict', 'defects'],
+  required: ['verdict', 'defects', 'fixes'],
+  propertyOrdering: ['verdict', 'defects', 'fixes'],
 };
 
 function json(body, status = 200) {
@@ -61,7 +75,14 @@ function prompt(goal) {
 [금지]
 - 디자인 취향·색상 선호는 결함이 아니다.
 - 화면에 없는 기능을 상상해 결함으로 적지 마라.
-- 각 결함은 화면에서 짚을 수 있는 위치(where)와 증상(what), 이유(why)로만 적어라.`;
+- 각 결함은 화면에서 짚을 수 있는 위치(where)와 증상(what), 이유(why)로만 적어라.
+
+[필수 — 대표님 지시 2026-12-07 04:36]
+verdict 가 무엇이든, 이 화면에서 **고칠 점·개선할 점을 정확히 3개 이상** 적출해 fixes 에 넣으세요.
+'없음', '문제 없음', '개선할 점 없음'은 금지입니다.
+눈에 띄는 결함이 2개 이하면, 실전 문서 품질을 높이는 개선으로 3개를 채우세요.
+(예: 문단 길이·항목 순서·금액 표기 통일·자리표시자 문구·표 칸 여백·자간·버튼 위치·안내문 위치)
+각 항목은 where(화면 위치) / what(지금 상태) / how(고칠 방법)로 구체적으로 쓰세요.`;
 }
 
 async function ask(key, model, b64, mime, goal) {
@@ -72,7 +93,7 @@ async function ask(key, model, b64, mime, goal) {
       responseMimeType: 'application/json',
       responseSchema: SCHEMA,
       temperature: 0,
-      maxOutputTokens: 4096,
+      maxOutputTokens: 6144,
     },
   };
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -113,11 +134,28 @@ export async function onRequestPost(context) {
   if (b64.length > 14 * 1024 * 1024) return json({ ok: false, code: 'too_large', message: '스크린샷이 너무 큽니다(10MB 초과).' }, 413);
   const mime = /^image\/(png|jpeg|webp)$/.test(body.mimeType || '') ? body.mimeType : 'image/png';
 
+  const realFixes = (arr) =>
+    (Array.isArray(arr) ? arr : []).filter(
+      (f) => f && String(f.what || '').trim() && String(f.how || '').trim() && !/^(없음|문제 ?없음|개선할 점 없음)$/.test(String(f.what).trim())
+    );
+
   let last = null;
   for (const model of MODELS) {
     try {
-      const out = await ask(key, model, b64, mime, body.goal);
-      return json({ ok: true, model, verdict: out.verdict, defects: out.defects || [] });
+      let out = await ask(key, model, b64, mime, body.goal);
+      let fixes = realFixes(out.fixes);
+      if (fixes.length < 3) {
+        // 1회 재요청 — 고칠 점 3개는 필수다
+        out = await ask(key, model, b64, mime, (body.goal || '') + ' — 앞선 답에 fixes 가 3개 미만이었다. 반드시 3개 이상 적출하라.');
+        fixes = realFixes(out.fixes);
+      }
+      if (fixes.length < 3) {
+        return json(
+          { ok: false, code: 'no_fixes', model, verdict: out.verdict, defects: out.defects || [], fixes, message: '고칠 점 3개를 받지 못했습니다(재요청 1회 포함).' },
+          502
+        );
+      }
+      return json({ ok: true, model, verdict: out.verdict, defects: out.defects || [], fixes });
     } catch (e) {
       last = e;
       if (e.status === 400 || e.status === 401 || e.status === 403) break;

@@ -35,16 +35,16 @@
       purposeHeading: '2. 고 소 취 지', factsHeading: '3. 범 죄 사 실', reasonsHeading: '4. 고소이유 및 상세 경위',
       evHeading: '5. 입 증 방 법 (첨부 서류 목록)', noPrefix: '증 제', noSuffix: '호증',
       chargeHint: '예: 형법 제347조 제1항(사기)', recipientHint: '예: 서울중앙지방검찰청 검사장 귀하',
-      factsDefault: [
-        { label: '가', title: '당사자의 지위 및 배경', body: '' },
-        { label: '나', title: '기망행위', body: '' },
-        { label: '다', title: '범의 및 변제능력 결여', body: '' },
-        { label: '라', title: '재물 편취', body: '' }
+      factsDefault: [ /* 424 — 6단 구조 ①~⑤ (⑥은 고소이유 첫 항목) */
+        { label: '가', title: '① 범행의 시점과 장소', body: '' },
+        { label: '나', title: '② 관계 및 알게 된 경위', body: '' },
+        { label: '다', title: '③ 약정·거래 조건', body: '' },
+        { label: '라', title: '④ 범죄라고 인식한 이유 — 기망의 고의, 처음부터 변제·이행할 의사와 능력의 결여, 상습성·계획성, 피해 규모', body: '' },
+        { label: '마', title: '⑤ 현 상태 — 미변제액, 피해 지속, 연락 회피, 추가 피해 우려', body: '' }
       ],
       reasonsDefault: [
-        { title: '약정 체결 및 담보 제공의 외관 형성', body: '' },
-        { title: '약정 기한 도과 및 전면 불이행', body: '' },
-        { title: '수사의 필요성', body: '' }
+        { title: '⑥ 관련 판례 및 법리', body: '' },
+        { title: '수사의 필요성과 처벌 희망', body: '' }
       ]
     },
     civil_suit: {
@@ -83,8 +83,17 @@
       purposeHeading: '1. 청 구 요 지', factsHeading: '2. 사실관계 및 발생 경위', reasonsHeading: '3. 최고 및 이행 요구',
       evHeading: '4. 입 증 방 법 (첨부 서류 목록)', noPrefix: '갑 제', noSuffix: '호증',
       chargeHint: '예: 대여금 반환 청구', recipientHint: '예: 피청구인 귀하',
-      factsDefault: [{ label: '1', title: '거래 경위', body: '' }],
-      reasonsDefault: [{ title: '이행 기한 및 미이행 시 조치', body: '' }]
+      factsDefault: [ /* 424 — 6단 구조 ①~⑤ (⑥은 최고 첫 항목) */
+        { label: '1', title: '① 약정의 시점과 장소', body: '' },
+        { label: '2', title: '② 관계 및 알게 된 경위', body: '' },
+        { label: '3', title: '③ 약정·거래 조건', body: '' },
+        { label: '4', title: '④ 위법·불이행이라고 인식한 이유 — 기망, 허위 약속, 변제 회피, 상습성, 피해 규모', body: '' },
+        { label: '5', title: '⑤ 현 상태 — 미지급 금액, 최고 이력, 연락 상태', body: '' }
+      ],
+      reasonsDefault: [
+        { title: '⑥ 관련 판례 및 법리', body: '' },
+        { title: '최고 및 미이행 시 조치', body: '' }
+      ]
     },
     tax_explain: {
       partyHeading: '1. 제출인 표시', pLabel: '제출인', dLabel: '과세관청', pRole: '',
@@ -128,6 +137,13 @@
     if (!Array.isArray(s.accused)) s.accused = [blankField()];
     if (!Array.isArray(s.notes)) s.notes = [];
     if (!d.docDate) d.docDate = today();
+    /* 424 — 본문이 아직 비어 있는 고소장·내용증명은 새 6단 제목으로 갈아 끼운다(쓴 글자는 건드리지 않음) */
+    var ty = appState.currentType;
+    if ((ty === 'complaint' || ty === 'demand') && !s.v6) {
+      var empty = s.facts.concat(s.reasons).every(function (x) { return !String((x && x.body) || '').trim(); });
+      if (empty) { var t6 = TYPES[ty]; s.facts = JSON.parse(JSON.stringify(t6.factsDefault)); s.reasons = JSON.parse(JSON.stringify(t6.reasonsDefault)); }
+      s.v6 = 1;
+    }
     return s;
   }
 
@@ -603,6 +619,7 @@
         return callLegal({ docType: appState.currentType, memo: memo, files: files });
       })
       .then(function (res) {
+        window.__KTS_LEGAL_GUARD = res.guard || null; /* 424 — 검수용: 서버가 지운 판례번호 수 */
         applyAiDoc(res.doc);
         var n = (res.doc.facts || []).length, e = (res.doc.evidence || []).length;
         toast('서류를 세웠습니다 — 항목 ' + n + '개 · 증빙 ' + e + '건 (AI ' + res.model + ')');

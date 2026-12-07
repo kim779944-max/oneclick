@@ -27,7 +27,8 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Task, mcp__playwright__*
     "미리보기에서 글자를 눌러 고쳐지고 그 값이 저장됨",
     "PDF·이미지·한글(.hwpx)·워드(.docx) 저장이 실제로 파일을 만듦",
     "콘솔 에러 0건 · 390px 가로 스크롤 0",
-    "1차 스크린샷 + 2차 비전 감수 판정 '합격'"
+    "1차 스크린샷 + 2차 비전 감수 판정 '합격'",
+    "2차 fixes 3개 적출 → 3개 모두 반영 → 재감수 합격"
   ],
   "fail_notes": []
 }
@@ -40,8 +41,9 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Task, mcp__playwright__*
   b. push     — git add/commit/push (커밋 메시지에 적립메모 번호)
   c. 배포 대기 — 라이브 URL 200 확인
   d. inspector 1차 — Playwright MCP로 실입력·실클릭·콘솔·390px·스크린샷
-  e. inspector 2차 — 스크린샷을 제미나이 비전(2감수)에 넣어 겹침·잘림·깨짐 판정
-  f. 둘 다 통과면 종료, 아니면 결함을 fail_notes 에 적고 회전 N+1
+  e. inspector 2차 — /api/vision-qa 로 verdict + fixes(고칠 점 3개 이상) 적출
+  f. builder 가 fixes 3개를 모두 반영 → 1차 재검수(콘솔·390px·캡처) → 2차 재감수
+  g. "합격 + fixes 3개 반영" 이면 종료, 아니면 fail_notes 에 적고 회전 N+1
 ```
 
 ### 1차 검수 (사람처럼 만진다)
@@ -54,11 +56,14 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Task, mcp__playwright__*
 - 프롬프트는 판정만 시킨다:
   ```
   이 화면은 실제 서비스 화면 캡처다. 다음 결함만 찾아 JSON으로 답하라.
-  { "verdict": "합격|불합격", "defects": [{"where":"...", "what":"...", "why":"..."}] }
+  { "verdict": "합격|불합격", "defects": [{"where":"...", "what":"...", "why":"..."}],
+    "fixes": [{"where":"...", "what":"...", "how":"..."}]   // 3개 이상 필수, '없음' 금지 (424)
+  }
   판정 기준: ① 글자·표가 겹치거나 잘림 ② 표 괘선·머리글 바탕이 지워짐 ③ 빈 칸에 자리표시자 없이 비어 있음
   ④ 미리보기·저장 버튼이 잘리거나 눌리지 않게 겹침 ⑤ 사진이 늘어나거나 찌그러짐
   ```
 - `verdict` 가 `불합격` 이면 defects 를 builder 에게 그대로 넘긴다.
+- `verdict` 와 상관없이 **fixes 3개는 항상 builder 에게 넘겨 모두 반영**한다. 합격만으로 완료 처리 금지(424).
 
 ## 3) 끝낼 때
 - `ops/status.json` 의 해당 트랙: `완료`(2차까지 통과) 또는 `검수 대기`(3회전 초과, 막힌 이유 한 줄)

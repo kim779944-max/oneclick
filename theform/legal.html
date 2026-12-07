@@ -491,6 +491,9 @@
       .ktspv .sc{padding:8px}
       .a4-page{zoom:.62}
     }
+    /* 424 — 손글씨·판례 안내(지우지 말 것) */
+    .kts-warn{display:inline-block;margin-top:4px;color:#ffa347;font-weight:800}
+    .ktspv .ktsdisc{margin:0;padding:6px 12px;font-size:11.5px;line-height:1.45;color:#b9c7db;background:#0f1c30;border-top:1px solid #22324e}
 </style>
 </head>
 <body>
@@ -498,7 +501,7 @@
   <header class="topbar">
     <div class="ktsbar">
       <button class="bkt" id="ktsBack" type="button" aria-label="이전 화면">← 이전</button>
-      <span class="ttl"><em>더양식</em> · 법률서류</span>
+      <span class="ttl"><em>문서자동작성기</em> · 더양식</span>
       <select id="docTypeSelect" class="doc-type-select" title="서류 종류 선택" aria-label="서류 종류">
         <option value="tax_explain">세무 소명이유서</option>
         <option value="complaint">고소장 (형사)</option>
@@ -525,7 +528,7 @@
           <span style="flex:1"></span>
           <button class="big" id="ktsGo" type="button">한 방에 만들기</button>
         </div>
-        <div class="hint">① 증빙 사진·PDF를 넣고 ② (필요하면) 상황을 한두 줄 적고 ③ [한 방에 만들기]를 누르면 AI가 증빙을 읽어 <b>당사자 표·고소취지·범죄사실 가/나/다/라·고소이유·입증방법 표</b>를 세우고, 증빙은 <b>별지로 빠짐없이</b> A4에 붙입니다. 미리보기에서 글자를 눌러 그 자리에서 고치고 PDF·워드·한글로 저장하세요.</div>
+        <div class="hint">① 증빙 사진·PDF를 넣고 ② (필요하면) 상황을 한두 줄 적고 ③ [한 방에 만들기]를 누르면 AI가 증빙을 읽어 <b>당사자 표·고소취지·범죄사실 ①~⑥ 6단·입증방법 표</b>를 세우고, 증빙은 <b>별지로 빠짐없이</b> A4에 붙입니다. 미리보기에서 글자를 눌러 그 자리에서 고치고 PDF·워드·한글로 저장하세요.<br><b class="kts-warn">손글씨로 적힌 날짜·금액은 AI가 잘못 읽을 수 있습니다 — 미리보기에서 직접 확인하세요. 판례 사건번호는 확인된 것만 기재됩니다.</b></div>
       </div>
 
       <div class="card" id="cardMeta">
@@ -1320,6 +1323,7 @@
     </div>
   </div>
   <div class="sc" id="ktsSc"><div class="stage" id="ktsStage"></div></div>
+  <p class="ktsdisc" id="ktsDisc">손글씨 날짜·금액은 AI가 잘못 읽을 수 있으니 직접 확인하세요 · 판례 사건번호는 확인된 것만 기재됩니다(없는 번호는 자동 제거) · 제출 전 내용 확인은 작성자 책임입니다.</p>
   <div class="bt">
     <button type="button" class="main" id="ktsPng">이미지 저장</button>
     <button type="button" id="ktsPdf">PDF 저장</button>
@@ -1688,7 +1692,23 @@
   console.log('[KTS] 더양식 법률서류 (412) 준비됨');
 })();
 </script>
-<script src="js/legal-struct.js?v=20261206a"></script>
+<script src="js/legal-struct.js?v=20261207a"></script>
+<script>
+/* 424 — 1터치 딥링크: legal.html?t=complaint | ?t=demand … (6종 밖의 값은 무시, 없으면 지금처럼) */
+(function(){
+  var t = ''; try { t = String(new URLSearchParams(location.search).get('t') || ''); } catch(e){}
+  if (['tax_explain','complaint','civil_suit','answer','opinion','demand'].indexOf(t) < 0) return;
+  function go(){
+    var sel = document.getElementById('docTypeSelect'); if (!sel) return;
+    if (sel.value !== t || appState.currentType !== t) {
+      sel.value = t;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(go, 120); });
+  else setTimeout(go, 120);
+})();
+</script>
 
 </body>
 </html>

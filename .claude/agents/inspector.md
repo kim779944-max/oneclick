@@ -81,18 +81,26 @@ browser_navigate("https://autooneclick.com/listing/poster.html")
 - 위 표준 절차대로 **사람처럼** 입력·클릭. 스크린샷은 `output/verify_{YYYYMMDD}/1st_{상품}.png`.
 - 콘솔 에러 0건, 390px/1280px 두 폭.
 
-### 2차 — 제미나이 비전 감수 (겹침·깨짐 판정)
-1차 스크린샷을 **서버 열쇠 경로**로만 넘긴다(클라이언트에 키 노출 금지).
+### 2차 검수 (비전 감수 + 고칠 점 3개 적출) — 424 개정 (대표님 2026-12-07 04:36)
+1. 1차 전체화면 캡처를 /api/vision-qa 로 넘긴다.
+2. verdict 와 상관없이 fixes 3개를 받는다. fixes 가 3개 미만이면 그 검수는 무효다(다시 부른다).
+3. fixes 3개를 그대로 builder 에게 넘긴다. **검수자는 고치지 않는다.**
+4. builder 가 3개를 모두 반영하면 1차(콘솔·390px·캡처)부터 다시 한다.
+5. 같은 화면을 다시 찍어 2차 재감수한다. 이때도 fixes 3개를 새로 받아 반영한다.
+6. "합격 + fixes 3개 반영" 이 확인되어야 그때 완료다. 합격만으로 완료 처리 금지.
+
 ```bash
 # 열쇠는 Cloudflare Pages 환경변수 GEMINI_API_KEY — 스크립트/저장소에 쓰지 않는다
-curl -s -X POST https://autooneclick.com/api/vision-qa   -H 'Content-Type: application/json'   -d "{\"image\":\"$(base64 -w0 output/verify_20261206/1st_물건표.png)\",\"mimeType\":\"image/png\",\"goal\":\"물건표 7칸\"}"
+curl -s -X POST https://oneclick-4ex.pages.dev/api/vision-qa -H 'Content-Type: application/json'   -H 'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0'   -d "{\"image\":\"$(base64 -w0 output/verify_20261206/1st_물건표.png)\",\"mimeType\":\"image/png\",\"goal\":\"물건표 7칸\"}"
 ```
-- 응답은 판정만:
+- 응답:
   ```json
-  { "ok": true, "verdict": "합격|불합격", "defects": [{"where":"3번째 줄","what":"임대차 값이 칸을 넘어감","why":"겹침"}] }
+  { "ok": true, "verdict": "합격|불합격",
+    "defects": [{"where":"3번째 줄","what":"임대차 값이 칸을 넘어감","why":"겹침"}],
+    "fixes":   [{"where":"…","what":"…","how":"…"}, {…}, {…}] }
   ```
+  `ok:false, code:"no_fixes"` 면 서버가 1회 재요청까지 했는데도 3개 미만이었다는 뜻 → 다시 부른다.
 - 판정 기준: ① 글자·표 겹침/잘림 ② 표 괘선·머리글 바탕 지워짐 ③ 빈 칸에 자리표시자 없음 ④ 버튼 겹침·잘림 ⑤ 사진 늘어남/찌그러짐 ⑥ 한글 깨짐(□, ㅁㄴㅇ)
-- `불합격`이면 defects 를 **고치지 말고 그대로** builder 에게 넘긴다.
 - **스크린샷은 화면 전체(full page)로 찍는다.** 화면에 보이는 부분만 찍으면 "아래가 잘렸다"는 잘못된 판정이 나온다(2026-12-06 실측).
 - 주소는 `oneclick-4ex.pages.dev`(autooneclick.com 의 `/api/*` 는 405) + 브라우저 `User-Agent` 필수(없으면 403).
 
@@ -101,7 +109,7 @@ curl -s -X POST https://autooneclick.com/api/vision-qa   -H 'Content-Type: appli
 ```json
 {"date":"2026-12-06","url":"https://autooneclick.com/listing/poster.html",
  "first":"통과 · 콘솔 0건 · 390px OK · shot output/verify_20261206/1st_물건표.png",
- "second":{"verdict":"합격","defects":[]},
+ "second":{"verdict":"합격","defects":[],"fixes":[{"where":"…","what":"…","how":"…","done":true}]},
  "note":"2중 검수 통과"}
 ```
 - `second` 가 없으면 상황판에 **`검수 대기`** 로만 올린다. "1차 통과"는 완료가 아니다.
