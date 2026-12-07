@@ -21,7 +21,9 @@
     clearTimeout(t._t); t._t = setTimeout(function () { t.classList.remove('on'); }, 3200);
   }
   function today() { var d = new Date(); return d.getFullYear() + '. ' + String(d.getMonth() + 1).padStart(2, '0') + '. ' + String(d.getDate()).padStart(2, '0') + '.'; }
-  function nl2br(s) { return esc(s).replace(/\n/g, '<br/>'); }
+  /* 424 — 본문 안의 '[ … 기재 ]' 같은 자리표시자도 회색 표시 + [자리표시자 → 빈칸] 출력 대상으로 */
+  function ph(h) { return String(h).replace(/\[ [^\[\]<>\n]{1,60} \]/g, function (m) { return '<i class="st-blank">' + m + '</i>'; }); }
+  function nl2br(s) { return ph(esc(s)).replace(/\n/g, '<br/>'); }
   /* 증빙 번호: AI가 묶어 준 번호(증 제1호증-1)를 우선 쓰고, 없으면 자동 번호 */
   function evLabel(i) {
     var ev = doc().evidences[i];
@@ -264,7 +266,7 @@
       var v = item[field] || '';
       return '<div class="st-pl"><span class="st-pfx">' + label.replace(/ :$/, '') + '</span><span class="st-col">:</span>'
         + '<span contenteditable="true" data-st="party:' + group + ':' + idx + ':' + field + '" title="눌러서 바로 고치세요">'
-        + (v ? esc(v) : '<i class="st-blank">[ ' + label.replace(/ :$/, '') + ' 기재 ]</i>') + '</span></div>';
+        + (v ? ph(esc(v)) : '<i class="st-blank">[ ' + label.replace(/ :$/, '') + ' 기재 ]</i>') + '</span></div>';
     }
     return line('name', '성명 :')
       + line('rrn', '주민번호 :')
@@ -344,12 +346,12 @@
     /* 서명 */
     var signNames = s.complainants.filter(function (p) { return p.name; }).map(function (p) { return p.name + ' (인)'; }).join(' &nbsp;&nbsp; ');
     var signLabel = appState.currentType === 'complaint' ? '고 소 인' : (appState.currentType === 'civil_suit' ? '원 고' : (appState.currentType === 'demand' ? '발 신 인' : '제출인'));
-    blocks.push({
-      html: '<div class="a4-sign">' + esc(d.docDate || today()) + '<br/>'
+    var signHtml = '<div class="a4-sign">' + esc(d.docDate || today()) + '<br/>'
         + (signNames ? signLabel + ' &nbsp; ' + signNames : signLabel + ' : ____________________ (인)')
-        + '</div>'
-        + '<div class="a4-to">' + toLine(s.recipient || tpl().defaultRecipient || '') + '</div>'
-    });
+        + '</div>';
+    var toHtml = '<div class="a4-to">' + toLine(s.recipient || tpl().defaultRecipient || '') + '</div>';
+    /* 424 — 내용증명은 수신인 표시를 날짜·발신인 날인 위에(표준 서식 순서), 나머지는 날인 아래 관서·법원 */
+    blocks.push({ html: appState.currentType === 'demand' ? toHtml + signHtml : signHtml + toHtml });
     return blocks;
   }
 
