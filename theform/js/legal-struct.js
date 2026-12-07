@@ -87,7 +87,15 @@
       .filter(function (f) { return f.body || six.test(String(f.title).trim()); });
     s.reasons = (s.reasons || []).map(function (r) { return { title: r.title || '', body: sweepText(r.body) }; })
       .filter(function (r) { return r.body || six.test(String(r.title).trim()); });
-    s.accused.forEach(function (p) { if (!p.name && (s.complainants.length || 1) && appState.currentType === 'complaint') p.name = '성명불상'; });
+    /* 436 r3 fixes — 상대방 인적사항이 미상이면 표준 표기 '불상'(고소장 성명은 '성명불상'), 빈 입증 취지는 기본 문구 */
+    var unk = { complaint: 1, civil_suit: 1, demand: 1, answer: 1 }[appState.currentType];
+    s.accused.forEach(function (p) {
+      if (!unk) return;
+      if (!p.name) p.name = appState.currentType === 'complaint' ? '성명불상' : '불상';
+      if (!p.address) p.address = '불상';
+      if (!p.contact) p.contact = '불상';
+    });
+    d.evidences.forEach(function (e) { if (!e.purpose) e.purpose = '본문 사실관계를 뒷받침하는 자료'; });
     return { s: s, d: d };
   }
   /* 문서 상태 전체(JSON 저장용) — 현재 서류만 정리본으로 바꾼 사본 */
@@ -406,7 +414,7 @@
     blocks.push({ html: '<div class="a4-h2">' + esc(t.factsHeading) + '</div>' });
     s.facts.forEach(function (f, i) {
       blocks.push({
-        html: '<div class="st-fact">'
+        html: '<div class="st-fact' + (SWEEP && !f.body ? ' st-empty' : '') + '">'
           + '<b class="st-fl"><span contenteditable="true" data-st="fact:' + i + ':label">' + esc(f.label || '') + '</span>' + (/^\d+$/.test(String(f.label || '').trim()) ? ')' : '.') + ' </b>'
           + '<b class="st-ft"><span contenteditable="true" data-st="fact:' + i + ':title">' + esc(f.title || '') + '</span></b> '
           + '<span class="st-fb" contenteditable="true" data-st="fact:' + i + ':body">' + (f.body ? nl2br(f.body) : (SWEEP ? '' : (slotTpl(i) ? nl2br(slotTpl(i)) : '<i class="st-blank st-slot">[ 내용 ]</i>'))) + '</span>'
