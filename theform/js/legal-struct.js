@@ -262,7 +262,7 @@
   function partyCellHTML(item, group, idx) {
     function line(field, label, prefix) {
       var v = item[field] || '';
-      return '<div class="st-pl"><span class="st-pfx">' + label + '</span>'
+      return '<div class="st-pl"><span class="st-pfx">' + label.replace(/ :$/, '') + '</span><span class="st-col">:</span>'
         + '<span contenteditable="true" data-st="party:' + group + ':' + idx + ':' + field + '" title="눌러서 바로 고치세요">'
         + (v ? esc(v) : '<i class="st-blank">[ ' + label.replace(/ :$/, '') + ' 기재 ]</i>') + '</span></div>';
     }
@@ -273,6 +273,14 @@
       + line('contact', '연락처 :');
   }
 
+  /* 424 — 끝머리 수신처: 미기재([ … ])면 표준 서식 문구를 회색 자리표시로, 내용증명은 '수 신 인 : … 귀하' */
+  function toLine(r) {
+    var ty = appState.currentType, raw = String(r || '').trim();
+    var blank = !raw || /^\[.*\]$/.test(raw);
+    var std = ty === 'complaint' ? '○○경찰서장 귀하' : (ty === 'demand' ? '○○○ 귀하' : '○○ 귀중');
+    var v = blank ? '<i class="st-blank" title="눌러서 바로 고치세요">' + std + '</i>' : esc(raw) + (ty === 'demand' && !/(귀하|귀중)\s*$/.test(raw) ? ' 귀하' : '');
+    return (ty === 'demand' ? '수 신 인 : ' : '') + v;
+  }
   function buildBlocks(s, d) {
     var t = T(), blocks = [];
     blocks.push({
@@ -302,7 +310,7 @@
     s.facts.forEach(function (f, i) {
       blocks.push({
         html: '<div class="st-fact">'
-          + '<b class="st-fl"><span contenteditable="true" data-st="fact:' + i + ':label">' + esc(f.label || '') + '</span>. </b>'
+          + '<b class="st-fl"><span contenteditable="true" data-st="fact:' + i + ':label">' + esc(f.label || '') + '</span>' + (/^\d+$/.test(String(f.label || '').trim()) ? ')' : '.') + ' </b>'
           + '<b class="st-ft"><span contenteditable="true" data-st="fact:' + i + ':title">' + esc(f.title || '') + '</span></b> '
           + '<span class="st-fb" contenteditable="true" data-st="fact:' + i + ':body">' + (f.body ? nl2br(f.body) : '<i class="st-blank">[ 내용 ]</i>') + '</span>'
           + '</div>'
@@ -339,7 +347,7 @@
       html: '<div class="a4-sign">' + esc(d.docDate || today()) + '<br/>'
         + (signNames ? signLabel + ' &nbsp; ' + signNames : signLabel + ' : ____________________ (인)')
         + '</div>'
-        + '<div class="a4-to">' + (appState.currentType === 'demand' ? '수 신 인 : ' : '') + esc(s.recipient || tpl().defaultRecipient || '') + (appState.currentType === 'demand' && !/귀하\s*$/.test(s.recipient || '') ? ' 귀하' : '') + '</div>'
+        + '<div class="a4-to">' + toLine(s.recipient || tpl().defaultRecipient || '') + '</div>'
     });
     return blocks;
   }
@@ -427,13 +435,13 @@
     pages.forEach(function (p, i) {
       var div = document.createElement('div');
       div.className = 'a4-page';
-      div.innerHTML = p.html + '<div class="page-num-foot">- ' + (i + 1) + ' / ' + total + ' -</div>';
+      div.innerHTML = p.html + '<div class="page-num-foot">- ' + (i + 1) + ' / ' + total + ' -' + (evPages.length ? ' <small>(본문 ' + pages.length + '쪽 · 증빙 별지 ' + evPages.length + '쪽)</small>' : '') + '</div>';
       preview.appendChild(div);
     });
     evPages.forEach(function (html, i) {
       var div = document.createElement('div');
       div.className = 'a4-page';
-      div.innerHTML = html + '<div class="page-num-foot">- ' + (pages.length + i + 1) + ' / ' + total + ' -</div>';
+      div.innerHTML = html + '<div class="page-num-foot">- ' + (pages.length + i + 1) + ' / ' + total + ' - <small>(증빙 별지 ' + (i + 1) + ' / ' + evPages.length + ')</small></div>';
       preview.appendChild(div);
     });
   }
