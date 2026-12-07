@@ -458,6 +458,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
       var spx = has(ic.salePrice) ? ic.salePrice : p.sale;
       chk.push(['매매가 ≠ 분양가(분양가가 매매가로 섞이지 않음)', has(spx) ? (Number(spx) !== Number(ic.bunyangPrice) && (!has(p.sale) || Number(p.sale) !== Number(ic.bunyangPrice))) : null]);
     }
+    var ekT = function (v) { v = Number(v); var e = Math.floor(v / 10000), m = Math.round(v % 10000); return e ? e + '억' + (m ? ' ' + num(m) + '만' : '') : num(m) + '만'; };
     var pyT = function (v) { return has(v) ? num(v) + '평 <small>(' + num(Math.round(v * 3.305785)) + '㎡)</small>' : UNK; };
     var incomeHtml = '';
     if (ic || ld || (l.special || []).length) {
@@ -468,7 +469,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
         irows.push(['대지지분', pyT(ic.siteSharePyeong)]);
         irows.push(['가격(2단)', '<b>매매 ' + (has(ic.salePrice) ? eok(ic.salePrice) : (has(p.sale) ? eok(p.sale) : UNK)) + '</b><br>분양가 ' + (has(ic.bunyangPrice) ? eok(ic.bunyangPrice) + (ic.bunyangReported ? ' (신고)' : '') : UNK)]);
         var ln = ic.leaseNow || {}, fl = ic.fullLease || {};
-        irows.push(['현재 임대', ic.leaseNow ? '보증금 ' + (has(ln.deposit) ? eok(ln.deposit) : UNK) + ' / 월 ' + (has(ln.rent) ? num(ln.rent) + '만' : UNK) : UNK]);
+        irows.push(['현재 임대', ic.leaseNow ? '보증금 ' + (has(ln.deposit) ? ekT(ln.deposit) : UNK) + ' / 월 ' + (has(ln.rent) ? num(ln.rent) + '만' : UNK) : UNK]);
         irows.push(['공실', (ic.vacancy || []).length ? esc(ic.vacancy.join(' · ')) : '없음 또는 미확인']);
         irows.push(['만실 예상', ic.fullLease ? esc(fl.sale || '미확인') + ' / 월 ' + (has(fl.rent) ? num(fl.rent) + '만' : UNK) : UNK]);
       }

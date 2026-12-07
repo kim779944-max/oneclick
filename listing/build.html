@@ -198,7 +198,7 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
     if (anyI) l.income = ic; else delete l.income;
     var spc = sv(el('i.special').value); if (spc) l.special = spc.split(/\s*[·,]\s*/).filter(Boolean); else delete l.special;
     var pc = sv(el('d.parcels').value);
-    var ld = { parcels: pc ? pc.split(/\s+(?=산?\d|[가-힣]+[리동]\s)/).filter(Boolean) : null, parcelCount: nv(el('d.parcelCount').value), totalPyeong: nv(el('d.totalPyeong').value),
+    var ld = { parcels: pc ? pc.split(/\s+/).reduce(function (a, t) { if (a.length && /^[가-힣]+$/.test(a[a.length - 1])) a[a.length - 1] += ' ' + t; else a.push(t); return a; }, []) : null, parcelCount: nv(el('d.parcelCount').value), totalPyeong: nv(el('d.totalPyeong').value),
       landPyeong: nv(el('d.landPyeong').value), buildPyeong: nv(el('d.buildPyeong').value), farmPyeong: nv(el('d.farmPyeong').value) };
     if (Object.keys(ld).some(function (k) { return has(ld[k]); })) l.land = ld; else delete l.land;
     return l;
