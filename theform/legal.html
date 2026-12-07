@@ -9,7 +9,7 @@
   <meta name="robots" content="noindex">
   <link rel="icon" href="../icon.png">
   <link rel="canonical" href="https://autooneclick.com/theform/legal.html">
-  <link rel="stylesheet" href="css/legal-struct.css?v=20261207d">
+  <link rel="stylesheet" href="css/legal-struct.css?v=20261208b">
   <!-- PDF.js (PDF 페이지를 이미지로 변환해 증빙으로 붙일 때 사용) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
@@ -452,7 +452,7 @@
     .kts-one .r{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px;align-items:center}
     .kts-one .big{flex:1;min-width:160px;min-height:44px;border-radius:11px;border:1px solid #ff8a2b;
       background:linear-gradient(180deg,#ffa347,#f2700a);color:#1a0a00;font-weight:900;font-size:14px;cursor:pointer}
-    .kts-one .sm2{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border-radius:10px;
+    .kts-one .sm2{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:10px;
       border:1px solid #2c4062;background:#12233c;color:#dbe6f7;font-weight:800;font-size:12.5px;cursor:pointer}
     .kts-one .hint{font-size:11.5px;color:#9fb0c8;margin-top:8px;line-height:1.75;word-break:keep-all}
     .kts-one .hint .st{display:block}
@@ -1621,7 +1621,10 @@
       var i=0, base=fileBase();
       (function next(){
         if(i>=pages.length){ sweepOn(false); toast('이미지로 저장했습니다 ('+pages.length+'장)'); return; }
-        html2canvas(pages[i], { backgroundColor:'#ffffff', scale:2 }).then(function(c){
+        /* 436 2차 fix — 폰 폭의 zoom(.62)·확대 배율(transform)은 html2canvas가 못 읽어 글자가 겹친다 → 복제본은 PC 폭·배율 1로 그린다 */
+        html2canvas(pages[i], { backgroundColor:'#ffffff', scale:2, windowWidth:1280,
+          onclone:function(d){ Array.prototype.forEach.call(d.querySelectorAll('.a4-page'), function(p){ p.style.zoom='1'; });
+            var st=d.getElementById('ktsStage'); if(st) st.style.transform='none'; } }).then(function(c){
           var a=document.createElement('a');
           a.href=c.toDataURL('image/png');
           a.download=base+'_'+(i+1)+'.png'; a.click();
@@ -1747,7 +1750,7 @@
   console.log('[KTS] 더양식 법률서류 (412) 준비됨');
 })();
 </script>
-<script src="js/legal-struct.js?v=20261208a"></script>
+<script src="js/legal-struct.js?v=20261208b"></script>
 <script>
 /* 424 — 1터치 딥링크: legal.html?t=complaint | ?t=demand … (6종 밖의 값은 무시, 없으면 지금처럼) */
 (function(){

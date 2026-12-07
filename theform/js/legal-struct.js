@@ -20,6 +20,7 @@
     t.textContent = m; t.classList.add('on');
     clearTimeout(t._t); t._t = setTimeout(function () { t.classList.remove('on'); }, 3200);
   }
+  function ymd() { var d = new Date(); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); }
   function today() { var d = new Date(); return d.getFullYear() + '. ' + String(d.getMonth() + 1).padStart(2, '0') + '. ' + String(d.getDate()).padStart(2, '0') + '.'; }
   /* 424 — 본문 안의 '[ … 기재 ]' 같은 자리표시자도 회색 표시 + [자리표시자 → 빈칸] 출력 대상으로 */
   function ph(h) {
@@ -356,7 +357,7 @@
         + '<span contenteditable="true" data-st="party:' + group + ':' + idx + ':' + field + '" title="눌러서 바로 고치세요">'
         + (v ? ph(esc(v)) : (SWEEP ? '' : '<i class="st-blank st-slot">[ ' + label.replace(/ :$/, '') + ' 기재 ]</i>')) + '</span></div>';
     }
-    return fieldsOf(group).map(function (f) { return line(f.k, f.l + ' :'); }).join('');
+    return fieldsOf(group).filter(function (f) { return !(SWEEP && f.opt && !item[f.k]); }).map(function (f) { return line(f.k, f.l + ' :'); }).join('');
   }
 
   /* 424 — 끝머리 수신처: 미기재([ … ])면 표준 서식 문구를 회색 자리표시로, 내용증명은 '수 신 인 : … 귀하' */
@@ -434,7 +435,7 @@
     var signHtml = '<div class="a4-sign">' + esc(d.docDate || today()) + '<br/>'
         + (signNames ? signLabel + ' &nbsp; ' + signNames : signLabel + ' : ' + (SWEEP ? '<span class="st-signsp"></span>' : '____________________') + ' (인)')
         + '</div>';
-    var toHtml = '<div class="a4-to">' + toLine(s.recipient || tpl().defaultRecipient || '') + '</div>';
+    var toHtml = '<div class="a4-to">' + toLine(SWEEP ? s.recipient : (s.recipient || tpl().defaultRecipient || '')) + '</div>';
     /* 424 — 내용증명은 수신인 표시를 날짜·발신인 날인 위에(표준 서식 순서), 나머지는 날인 아래 관서·법원 */
     blocks.push({ html: appState.currentType === 'demand' ? toHtml + signHtml : signHtml + toHtml });
     return blocks;
@@ -632,7 +633,7 @@
   });
   $('#previewPane').addEventListener('input', function () {
     Array.prototype.forEach.call(document.querySelectorAll('#previewPane .st-slot'), function (sl) {
-      if (!BLANK_RE.test(sl.textContent || '')) sl.classList.add('st-filled');
+      if (!BLANK_RE.test(sl.textContent || '')) { sl.classList.remove('st-slot', 'st-blank'); sl.classList.add('st-filled'); }
     });
   });
   if (typeof window.exportProjectJson === 'function') {
@@ -641,7 +642,7 @@
       var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = '법률서류_' + (tpl().label || '').replace(/\s|\//g, '') + '_' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.json';
+      a.download = '문서자동작성기_' + (tpl().label || '').replace(/\s|\//g, '') + '_' + ymd() + '.json';
       a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
     };
@@ -950,7 +951,7 @@
     var names = s.complainants.filter(function (p) { return p.name; }).map(function (p) { return p.name + '  (인)'; }).join('   ');
     var signLabel = appState.currentType === 'complaint' ? '고 소 인' : (appState.currentType === 'civil_suit' ? '원 고' : (appState.currentType === 'demand' ? '발 신 인' : '제출인'));
     body += wP(signLabel + '   ' + (names || '                    (인)'), { align: 'right', sz: 20, after: 200 });
-    body += wP(s.recipient || tpl().defaultRecipient || '', { align: 'center', bold: true, sz: 24, after: 200 });
+    body += wP(s.recipient || '', { align: 'center', bold: true, sz: 24, after: 200 });   /* 436 — 미기재면 ○○ 기본 문구를 넣지 않는다 */
 
     /* 증빙 별지 — 이미지 삽입 */
     var jobs = d.evidences.map(function (ev, i) {
@@ -965,7 +966,7 @@
         var rid = 'rId' + (ridN++);
         rels.push({ id: rid, target: 'media/' + name });
         return '<w:p><w:pPr><w:pStyle w:val="Normal"/><w:pageBreakBefore/><w:jc w:val="left"/><w:spacing w:after="60"/></w:pPr>'
-          + '<w:r><w:rPr><w:b/><w:sz w:val="18"/></w:rPr><w:t xml:space="preserve">[' + wx(formatEvidenceLabel(i)) + '] ' + wx(ev.title || '') + '</w:t></w:r></w:p>'
+          + '<w:r><w:rPr><w:b/><w:sz w:val="18"/></w:rPr><w:t xml:space="preserve">' + wx(evLabel(i)) + '  ' + wx(ev.title || '') + '</w:t></w:r></w:p>'
           + wP('입증 취지 : ' + (ev.purpose || ''), { sz: 17, after: 80 })
           + '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="0"/></w:pPr><w:r><w:drawing>'
           + '<wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="' + cx + '" cy="' + cy + '"/>'
@@ -1037,7 +1038,7 @@
     buildDocx(s, d).then(function (blob) {
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = (appState.currentType === 'complaint' ? '고소장' : (tpl().label || '법률서류').replace(/\s/g, '')) + '_' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.docx';
+      a.download = '문서자동작성기_' + (tpl().label || '법률서류').replace(/\s|\//g, '') + '_' + ymd() + '.docx';
       a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
       toast('워드(.docx)로 저장했습니다 — 한글·워드에서 열어 고칠 수 있습니다');
