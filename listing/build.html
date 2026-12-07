@@ -220,7 +220,8 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
     var ic = l.income || {}, p = l.price || {}, bp = ic.bunyangPrice, sp = has(ic.salePrice) ? ic.salePrice : p.sale;
     if (!has(bp)) return ['매매가 ≠ 분양가(분양가가 매매가로 섞이지 않음)', null, '분양가 없음'];
     var ok = has(sp) && Number(sp) !== Number(bp) && (!has(p.sale) || Number(p.sale) !== Number(bp));
-    return ['매매가 ≠ 분양가(분양가가 매매가로 섞이지 않음)', has(sp) ? ok : null, '분양 ' + Number(bp).toLocaleString('ko-KR') + '만 · 매매 ' + (has(sp) ? Number(sp).toLocaleString('ko-KR') + '만' : '미확인')];
+    var ek = function (v) { v = Number(v); var e = Math.floor(v / 10000), m = Math.round(v % 10000); return e ? e + '억' + (m ? ' ' + m.toLocaleString('ko-KR') + '만' : '') : m.toLocaleString('ko-KR') + '만'; };
+    return ['매매가 ≠ 분양가(분양가가 매매가로 섞이지 않음)', has(sp) ? ok : null, '분양 ' + ek(bp) + ' · 매매 ' + (has(sp) ? ek(sp) : '미확인')];
   }
   function push() {
     var l = read();
@@ -304,6 +305,9 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
       ho.value = ''; ho.textContent = '문자에서 넘어온 매물 · ' + (hand.title || '');
       s.insertBefore(ho, s.firstChild); s.value = '';                       // 예시 매물로 잘못 보이지 않게
       fill(hand);
+      /* 미리보기 창이 늦게 뜨면 넘긴 값이 묻히므로, 다 뜬 뒤에 한 번 더 보낸다(예시 매물이 남아 보이던 문제) */
+      if (!(PV.contentWindow && PV.contentWindow.KTS_LISTING)) PV.addEventListener('load', function () { setTimeout(push, 150); }, { once: true });
+      else setTimeout(push, 150);
       toast('문자에서 넘어온 매물로 채웠습니다 · 금액·사진만 확인하세요');
       return;
     }
