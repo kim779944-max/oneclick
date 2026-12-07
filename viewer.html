@@ -299,7 +299,9 @@ table.xl td.b{font-weight:900}
 .mfsheet .ft .all{color:#FFA24D;border-color:rgba(255,107,0,.55)}
 body.mfbusy #loader.on{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:58;width:min(320px,88vw);margin:0;padding:16px 14px;box-shadow:0 14px 40px rgba(0,0,0,.6)}
 body.mfbusy #loader .mascot{width:64px;height:64px}
-body.docopen .toast{bottom:calc(var(--pb,66px) + 14px)}
+body.docopen .toast{bottom:calc(var(--pb,66px) + 10px)}
+/* (427 검수 fix) 문서 위 알림은 작게·한 줄로 — 표·슬라이드 글자를 덜 가리고 누름을 막지 않게 */
+body.docopen .toast{font-size:11px;padding:6px 12px;border-radius:999px;white-space:nowrap;pointer-events:none;background:rgba(10,17,40,.88)}
 .mfdrag{outline:2px dashed #FFA24D!important;outline-offset:-4px;background:rgba(255,107,0,.08)}
 @media print{
   #mfMenu,#mfList,.mfhd,.mfmark,.mfend{display:none!important}
@@ -334,10 +336,10 @@ table.xl.fxon td.fx{box-shadow:inset -2px 0 0 #FFA347}
 table.xl.fyon.fxon td.fy.fx{box-shadow:inset -2px -2px 0 #FFA347}
 /* 슬라이드 카드 */
 .ppsheet.slides{position:relative;width:794px;padding:0;background:transparent;color:#111}
-.ppsheet.slides .sldhd{display:flex;align-items:center;gap:6px;height:30px;padding:0 2px;color:#E9EFFB;font-size:15px}
+.ppsheet.slides .sldhd{display:flex;align-items:center;gap:8px;height:40px;padding:0 6px;color:#E9EFFB;font-size:15px}
 .ppsheet.slides .sldhd b{font-size:17px;font-weight:900;color:#FFA347}
 .ppsheet.slides .sldhd span{font-weight:800;color:#B9C7DB}
-.ppsheet.slides .sldgo{margin-left:auto;font:900 15px/1 "Noto Sans KR","Malgun Gothic",sans-serif;padding:6px 14px;border-radius:999px;border:0;
+.ppsheet.slides .sldgo{margin-left:auto;font:900 18px/1 "Noto Sans KR","Malgun Gothic",sans-serif;padding:9px 20px;border-radius:999px;border:0;
  background:linear-gradient(135deg,#FF6B00,#FFA347);color:#0B1526;cursor:pointer}
 .sld{position:relative;width:794px;background:#fff;overflow:hidden;margin:0 0 16px;box-shadow:0 6px 20px rgba(0,0,0,.4);
  font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#111;line-height:1.18}
@@ -355,14 +357,14 @@ table.xl.fyon.fxon td.fy.fx{box-shadow:inset -2px -2px 0 #FFA347}
 #sldShow.on{display:flex}
 #sldShow .ssbar{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:8px 12px;background:#0F1C30;border-bottom:1px solid #22324E}
 #sldShow .ssbar b{font-size:15px;font-weight:900;color:#FFA347;font-variant-numeric:tabular-nums;white-space:nowrap}
-#sldShow .ssbar span{flex:1;min-width:0;font-size:11px;color:#B9C7DB;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sldShow .ssbar span{flex:1;min-width:0;font-size:12.5px;font-weight:700;color:#E9EFFB;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #sldShow .ssbar button{flex:0 0 auto;font:900 12px/1 "Noto Sans KR","Malgun Gothic",sans-serif;padding:8px 12px;border-radius:999px;border:1px solid #FF6B00;background:rgba(255,107,0,.14);color:#FFA347}
 #sldShow .ssstage{position:relative;flex:1;overflow:hidden;cursor:pointer}
 #sldShow .ssstage .sld{position:absolute;margin:0;transform-origin:0 0}
 body.sson{overflow:hidden}
 body.sson .kts-pwa,body.sson .toast{display:none!important}
 /* 구형 한글 — 글자만 */
-.ppsheet .hwptxt .hwpnote{margin:0 0 12px;padding:7px 10px;border:1px solid #FFA347;border-radius:6px;background:#FFF4EA;color:#7A3A00;font-size:8.6pt;line-height:1.5}
+.ppsheet .hwptxt .hwpnote{margin:0 0 8px;padding:4px 8px;border:1px solid #FFA347;border-radius:6px;background:#FFF4EA;color:#7A3A00;font-size:8.6pt;line-height:1.5}
 .ppsheet .hwptxt p.hc{padding-left:8px;border-left:2px solid #D5DEEA;color:#222}
 .ppsheet .hwptxt p.hgap{height:.6em;margin:0}
 @media print{ .sldgo,.sldnote,#sldShow{display:none!important} .sld{break-inside:avoid;box-shadow:none;margin:0 0 10px} }
@@ -1175,7 +1177,7 @@ function ppSheetMeasure(){
     PP.h = PP.realH = Math.max(1, PP.sheet.offsetHeight);
     PP.pageH = cards[0] ? cards[0].offsetHeight : 446;
     PP.sheet._pgs = cards.map(c => ({y: c.offsetTop, h: c.offsetHeight}));
-    PP.tops = cards.map(c => Math.max(0, c.offsetTop - 30));
+    PP.tops = cards.map(c => Math.max(0, c.offsetTop - 40));
     if (!PP.tops.length) PP.tops = [0];
     PP.pages = [{el: PP.sheet, w: PP.w, h: PP.h}];
     PP.scale.querySelectorAll('.ppmark').forEach(m => m.remove());
@@ -1740,7 +1742,7 @@ function xlFreezeSync(){
     if (!tb._fy){ tb._fy = [...tb.querySelectorAll('td.fy,th.fy')]; tb._fx = [...tb.querySelectorAll('td.fx,th.fx')]; }
     const fyH = tb._fy.length ? Math.max(...tb._fy.map(c => c.offsetTop + c.offsetHeight)) : 0;
     const fxW = tb._fx.length ? Math.max(...tb._fx.map(c => c.offsetLeft + c.offsetWidth)) : 0;
-    const dy = Math.max(0, Math.min(vy - ty, tb.offsetHeight - fyH));
+    const dy = Math.max(0, Math.min(vy - ty + 3 / z, tb.offsetHeight - fyH));   /* 위 막대 바로 밑에 붙어 글자 윗부분이 잘려 보이지 않게 3px 띄움 */
     const dx = Math.max(0, Math.min(vx - tx, tb.offsetWidth - fxW));
     tb.classList.toggle('fyon', dy > 0.5); tb.classList.toggle('fxon', dx > 0.5);
     const set = new Set([...tb._fy, ...tb._fx]);
