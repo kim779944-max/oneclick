@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
 <script src="master.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>KTS 더양식 — 내 종이 양식, 한 번 등록하면 값만 채워 바로 출력</title>
+<title>KTS 양식만들기 — 내 종이 양식, 한 번 등록하면 값만 채워 바로 출력</title>
 <meta name="description" content="거래명세서·견적서·근로계약서·동의서·신청서 같은 종이 양식을 사진 한 장으로 등록하고, 다음부터는 값만 채워 한글(.hwpx)·엑셀(.xlsx)·PDF로 바로 뽑습니다. 모든 처리는 이 기기 안에서만.">
 <meta name="theme-color" content="#0A1128">
 <link rel="icon" href="icon.png">
@@ -100,12 +100,18 @@ label.lb em{font-style:normal;color:var(--amber2);font-size:10px;margin-left:4px
  #printArea img{width:100%;display:block;page-break-after:always}
  @page{size:A4;margin:0}
 }
+
+/* 231·개선 2: 결과물 전/후 예시 1장 — 첫 화면 미리보기 */
+.baEx{margin:12px 0 0;padding:0;border:0;border-radius:14px;overflow:hidden;background:transparent}
+.baEx img{display:block;width:100%;height:auto}
+.baEx figcaption{padding:8px 12px;font-size:11.5px;line-height:1.5;color:#9DAEC5;background:#12203C;word-break:keep-all}
 </style>
+<link rel="manifest" href="/shared/pwa/theform_html.webmanifest"><link rel="canonical" href="https://autooneclick.com/theform/">
 </head><body>
 <div id="app">
 <header class="top">
  <div class="hd">
-  <div class="brand"><span class="mark">양</span>더양식 <small>KTS 원클릭</small></div>
+  <div class="brand"><span class="mark">양</span>양식만들기 <small>KTS 원클릭</small></div>
   <span class="sp"></span>
   <button class="keyb" id="keyBtn">AI 열쇠 · 없음</button>
  </div>
@@ -121,6 +127,11 @@ label.lb em{font-style:normal;color:var(--amber2);font-size:10px;margin-left:4px
   <h1>종이 양식 사진 한 장,<br><b>다음부터는 값만 채우면 끝</b></h1>
   <p>거래명세서·견적서·계약서처럼 매번 처음부터 만들던 양식을 내 전용 양식으로 등록해 두세요. 사진과 값은 이 기기 안에만 저장됩니다.</p>
  </div>
+ <!-- 231·개선 2: 결과물 전/후 예시 1장 -->
+ <figure class="baEx">
+  <img src="shared/examples/theform_before_after.svg" alt="전: 종이 표 사진, 후: 한글·엑셀 표 파일" loading="lazy" width="390" height="230">
+  <figcaption>예시 · 표 사진 한 장이 병합·열 너비 그대로 한글(.hwpx)/엑셀(.xlsx)로 나옵니다</figcaption>
+ </figure>
  <div class="card">
   <h2><span class="n">1</span>새 양식 사진 등록</h2>
   <p class="sub">종이를 어두운 바닥에 놓고 찍으면 기울기와 테두리를 자동으로 바로잡아 배경으로 깝니다.</p>
@@ -215,7 +226,7 @@ label.lb em{font-style:normal;color:var(--amber2);font-size:10px;margin-left:4px
  <div class="draft" id="qDraft"></div>
  <p class="kv" id="qInfo">자동 발송은 하지 않습니다. 사람이 확인하고 승인한 뒤에만 보냅니다.</p>
 </section>
-<p class="foot">더양식 · KTS 원클릭 · 서버 0 · 유료 API 0<br>모든 사진·양식·값은 이 기기 브라우저 안에만 저장됩니다.</p>
+<p class="foot">양식만들기 · KTS 원클릭 · 서버 0 · 유료 API 0<br>모든 사진·양식·값은 이 기기 브라우저 안에만 저장됩니다.</p>
 </main>
 <div class="bar"><button class="btn sec back" id="backBtn">이전</button><button class="btn pri" id="nextBtn">다음</button></div>
 </div>
@@ -1150,7 +1161,7 @@ async function buildHwpxDoc(st){
 }
 /* ===== converter.html 엔진 복사본 끝 ===== */
 
-/* ===================== 더양식 앱 ===================== */
+/* ===================== 양식만들기 앱 ===================== */
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 let tT; function toast(m){ const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => e.classList.remove('on'), 2600); }
 function busyOn(t){ $('#busyT').textContent = t; $('#busy').classList.add('on'); }
@@ -1701,7 +1712,7 @@ async function gemini(prompt, b64){
   }
   throw last || new Error('AI 실패');
 }
-const aiErr = e => e.message === 'NO_KEY' ? '오른쪽 위 [AI 열쇠]에 내 제미나이 무료 열쇠를 넣어 주세요' : (e.message === 'QUOTA' ? '오늘 무료 사용량을 다 썼습니다. 내일 다시 해 주세요' : 'AI 처리에 실패했습니다');
+const aiErr = e => e.message === 'NO_KEY' ? '오른쪽 위 [AI 열쇠]에 내 제미나이 무료 열쇠를 넣어 주세요' : (e.message === 'QUOTA' ? '오늘 무료 사용량을 다 썼습니다. 내일 다시 해 주세요' : '표 글자를 읽지 못했습니다 — 표가 화면에 꽉 차게 밝은 곳에서 다시 찍거나, [직접 입력]으로 빈칸을 채워 주세요');
 const bgB64 = () => { const c = document.createElement('canvas'), s = Math.min(1, 1600 / Math.max(bgW(), bgH())); c.width = Math.round(bgW() * s); c.height = Math.round(bgH() * s);
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(BG, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.9).split(',')[1]; };
 $('#aiFind').onclick = async () => {
@@ -1846,8 +1857,8 @@ function qDraft(){
   const n = $('#qName').value.trim(), t = $('#qTel').value.trim(), m = $('#qMsg').value.trim();
   let bad = false; [['#qName', n], ['#qTel', t], ['#qMsg', m]].forEach(([s, v]) => { $(s).style.borderColor = v ? '' : 'var(--red)'; if (!v) bad = true; });
   if (bad){ toast('빨간 칸을 채워 주세요'); return null; }
-  return {name:n, tel:t, msg:m, at:new Date().toISOString(), app:'더양식',
-    draft:`${n}님, 안녕하세요. KTS 원클릭 더양식입니다.\n남겨 주신 문의 "${m.slice(0, 60)}${m.length > 60 ? '…' : ''}" 잘 받았습니다.\n말씀하신 양식을 확인해 기본 양식으로 넣을 수 있는지 살펴보고, ${t} 으로 하루 안에 연락드리겠습니다.\n기다리시는 동안 기본 양식 5종은 지금 바로 무료로 쓰실 수 있습니다.`};
+  return {name:n, tel:t, msg:m, at:new Date().toISOString(), app:'양식만들기',
+    draft:`${n}님, 안녕하세요. KTS 원클릭 양식만들기입니다.\n남겨 주신 문의 "${m.slice(0, 60)}${m.length > 60 ? '…' : ''}" 잘 받았습니다.\n말씀하신 양식을 확인해 기본 양식으로 넣을 수 있는지 살펴보고, ${t} 으로 하루 안에 연락드리겠습니다.\n기다리시는 동안 기본 양식 5종은 지금 바로 무료로 쓰실 수 있습니다.`};
 }
 $('#qMake').onclick = () => { const q = qDraft(); if (!q) return; $('#qDraft').style.display = 'block'; $('#qDraft').textContent = '[답장 초안 · 아직 보내지 않음]\n' + q.draft; };
 $('#qSave').onclick = () => { const q = qDraft(); if (!q) return; const a = lsGet(LS_Q, []); a.push(q); lsSet(LS_Q, a);
@@ -1858,5 +1869,7 @@ window.TF = {go, openForm, dupForm, delForm, exportBlob, exportRaw, composite, o
   get CUR(){ return CUR; }, get VALS(){ return VALS; }, set VALS(v){ VALS = v; }, get SEL(){ return SEL; }, set SEL(v){ SEL = v; }, get UNDO(){ return UNDO; }, drawEditor, runCalc, saveVals, renderInputs};
 updKey(); go(1);
 </script>
-<script src="helper.js?v=20261122a"></script>
+<script src="helper.js?v=20261125c"></script>
+<script src="/shared/pwa-install.js?v=20261126" data-name="양식만들기" data-start="/theform.html" data-manifest="/shared/pwa/theform_html.webmanifest" defer></script>
+<script src="/shared/back.js?v=20261129a" defer></script>
 </body></html>

@@ -1,0 +1,139 @@
+/* ==========================================================================
+   주소 → 좌표·PNU·4대 공부 2중화 (392 · 397)
+   --------------------------------------------------------------------------
+   브이월드(api.vworld.kr)가 502·REFUSED_STREAM 으로 멈춰도 물건표가 서도록 갈래를 나눈다.
+     ① 좌표·PNU  — 카카오 주소검색(dapi.kakao.com) 먼저 → 브이월드 지오코더
+     ② 4대 공부  — 브이월드 NED(토지대장·공시지가·이용계획) · 공공데이터포털 건축HUB(건축물대장)
+        건축물대장은 브이월드와 무관하게 늘 따로 받는다.
+     ③ 지적도·지도 그림 — 브이월드 이미지 API. 실패하면 그림 칸만 「정부 서버 일시 점검 중」
+   · 한 번 받은 공부는 PNU 별로 이 기기에 저장해(7일) 서버가 멈춘 뒤에도 다시 쓴다.
+   · 브이월드 토지 3종이 응답하지 않으면 st:'PARTIAL' — 나머지 칸은 그대로 채운다.
+   ========================================================================== */
+(function (g) {
+  'use strict';
+
+  var KAKAO = '2f8d294507b9f6b2294bef46032ed3c9';     /* KTS교환연구소 REST 키 — 주소검색 전용 */
+  var CACHE = 'kts_gb_cache_v1', CACHE_DAYS = 7;
+  function LSR() { try { return JSON.parse(localStorage.getItem(CACHE) || '{}') || {}; } catch (e) { return {}; } }
+  function LSW(o) { try { localStorage.setItem(CACHE, JSON.stringify(o)); } catch (e) { } }
+
+  function dead(p, ms, fb) {
+    var t = new Promise(function (res) { setTimeout(function () { res(fb); }, ms); });
+    return Promise.race([p.catch(function () { return fb; }), t]);
+  }
+  function pad4(v) { v = String(v == null ? '' : v).replace(/[^\d]/g, ''); return ('0000' + v).slice(-4); }
+
+  /* 카카오 주소 → 좌표 + 법정동코드 + 번지 → PNU 19자리 */
+  function kakao(q) {
+    if (!q) return Promise.resolve(null);
+    var h = { Authorization: 'KakaoAK ' + KAKAO };
+    function get(u) { return fetch(u, { headers: h }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+    function toPnu(d) {
+      var a = d.address || {};
+      if (!a.b_code || !a.main_address_no) return '';
+      return a.b_code + (a.mountain_yn === 'Y' ? '2' : '1') + pad4(a.main_address_no) + pad4(a.sub_address_no || '0');
+    }
+    var q1 = 'https://dapi.kakao.com/v2/local/search/address.json?size=1&query=' + encodeURIComponent(q);
+    return get(q1).then(function (j) {
+      var d = j && j.documents && j.documents[0];
+      if (d) return { lat: +d.y, lon: +d.x, pnu: toPnu(d), addr: (d.address && d.address.address_name) || d.address_name || q, jibun: d.address_name || '' };
+      var q2 = 'https://dapi.kakao.com/v2/local/search/keyword.json?size=1&query=' + encodeURIComponent(q);
+      return get(q2).then(function (j2) {
+        var k = j2 && j2.documents && j2.documents[0];
+        if (!k) return null;
+        return { lat: +k.y, lon: +k.x, pnu: '', addr: k.address_name || q, jibun: k.address_name || '' };
+      });
+    });
+  }
+
+  function fromGB(gb) {
+    /* KTS_GB.lookup() 이 통째로 돌려준 결과를 같은 모양으로 */
+    var out = {
+      st: gb.st || 'ERR', lat: gb.lat, lon: gb.lon, pnu: gb.pnu || '', addr: gb.addr || '',
+      jibun: gb.jibun || '', char: gb.char || null, price: gb.price || null, use: gb.use || [],
+      toji: gb.toji || null, bld: gb.bld || null, expos: gb.expos || null,
+      hosil: gb.hosil || null, exposM2: gb.exposM2 || null, gongyuM2: gb.gongyuM2 || null
+    };
+    finish(out);
+    return out;
+  }
+
+  function finish(o) {
+    if (o.lat && o.lon) {
+      try {
+        o.map = KTS_GB.mapUrl(o.lat, o.lon);
+        o.cad = KTS_GB.cadUrl(o.lat, o.lon);
+        o.jijukAir = KTS_GB.jijukAirUrl(o.lat, o.lon, 1400, 940, 17);
+      } catch (e) { }
+    }
+    o.jiga = (o.char && +o.char.pblntfPclnd) || (o.price && +o.price.pblntfPclnd) || null;
+    o.vwOk = !!(o.char && (o.char.lndcgrCodeNm || o.char.lndpclAr));
+    if (!o.st || o.st === 'OK' || o.st === 'ERR') o.st = o.vwOk ? 'OK' : (o.lat && o.lon ? 'PARTIAL' : 'ERR');
+    return o;
+  }
+
+  function lookup(addr, cached, opts) {
+    opts = opts || {};
+    var key = String(addr || '').replace(/\s+/g, ' ').trim();
+    var store = LSR();
+    var hit = (!opts.force && store[key] && (Date.now() - (store[key].t || 0) < CACHE_DAYS * 864e5)) ? store[key].gb : null;
+
+    var first;
+    if (cached && cached.lat && cached.lon) first = Promise.resolve({ lat: +cached.lat, lon: +cached.lon, pnu: opts.pnu || '', addr: key });
+    else {
+      first = kakao(key).then(function (k) {
+        if (k) return k;
+        /* 카카오가 비면 브이월드 지오코더로 한 번 더 */
+        if (g.KTS_GB && KTS_GB.geocode) {
+          return dead(KTS_GB.geocode(key), 10000, null).then(function (p) {
+            return p ? { lat: p.lat, lon: p.lon, pnu: '', addr: p.text || key } : null;
+          });
+        }
+        return null;
+      });
+    }
+
+    return first.then(function (pt) {
+      if (!pt) {
+        /* 좌표조차 못 잡음 — 브이월드 통합 호출로 마지막 시도(있으면) */
+        if (g.KTS_GB && KTS_GB.lookup) {
+          return dead(KTS_GB.lookup(key), 15000, null).then(function (gb) { return gb ? fromGB(gb) : { st: 'NOT_FOUND' }; });
+        }
+        return { st: 'NOT_FOUND' };
+      }
+      var pnu = pt.pnu || opts.pnu || '';
+      var base = { lat: pt.lat, lon: pt.lon, pnu: pnu, addr: pt.addr || key, jibun: pt.jibun || '' };
+      if (!pnu && g.KTS_GB && KTS_GB.lookup) {
+        /* PNU 를 못 만들면 브이월드 통합 호출에 맡긴다 */
+        return dead(KTS_GB.lookup(key, base), 16000, null).then(function (gb) { return gb ? fromGB(gb) : finish(base); });
+      }
+      if (!pnu) return finish(base);
+
+      var G2 = g.KTS_GB || {};
+      var jobs = [
+        dead(Promise.resolve(G2.char ? G2.char(pnu) : null), 9000, null),
+        dead(Promise.resolve(G2.use ? G2.use(pnu) : []), 11000, []),
+        dead(Promise.resolve(G2.bld ? G2.bld(pnu) : null), 11000, { st: 'ERR' })
+      ];
+      return Promise.all(jobs).then(function (r) {
+        var o = {
+          st: 'OK', lat: base.lat, lon: base.lon, pnu: pnu, addr: base.addr, jibun: base.jibun,
+          char: r[0] || null, use: r[1] || [], bld: r[2] || null,
+          price: (r[0] && r[0].pblntfPclnd) ? { pblntfPclnd: r[0].pblntfPclnd } : null
+        };
+        if (!o.char && hit) {                    /* 브이월드가 죽었으면 지난번 값으로 채운다 */
+          o.char = hit.char || null; o.use = hit.use || []; o.price = hit.price || null;
+          o.toji = hit.toji || null; o.cached = 1;
+        }
+        if (!o.bld || o.bld.st === 'ERR') o.bld = (hit && hit.bld) || o.bld;
+        finish(o);
+        if (o.char) { try { store[key] = { t: Date.now(), gb: o }; LSW(store); } catch (e) { } }
+        return o;
+      });
+    }).catch(function () {
+      return hit ? finish(hit) : { st: 'ERR' };
+    });
+  }
+
+  g.KTS_GB2 = { lookup: lookup, kakao: kakao, pnuOf: function (q) { return kakao(q).then(function (k) { return k && k.pnu || ''; }); } };
+})(window);

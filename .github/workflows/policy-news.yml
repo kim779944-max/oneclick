@@ -1,0 +1,44 @@
+name: ⑥ 프롭테크·정책자금 공고 스크랩
+# 329번 ⑥ — 정책자금·소상공인·부동산 제도 공고를 매일 아침 모아 한 장으로 만든다.
+# 공개 RSS 만 쓰므로 시크릿이 필요 없다. 실패한 피드는 '이상'으로만 표시하고 계속 돈다.
+
+on:
+  schedule:
+    - cron: '50 21 * * *'      # 매일 06:50 KST
+  workflow_dispatch:
+    inputs:
+      days:
+        description: '최근 며칠 공고까지'
+        required: false
+        default: '3'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: policy-news
+  cancel-in-progress: true
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DAYS: ${{ inputs.days || '3' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 수집
+        run: |
+          python3 .github/workflows/scripts/policy_news.py
+          head -30 "news/$(date -u +%F).md"
+
+      - name: 공고 보관(30일)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: policy-news-${{ github.run_id }}
+          path: news/
+          retention-days: 30

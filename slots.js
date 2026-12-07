@@ -199,7 +199,12 @@
       S = load(); S.added = { ym: yymm(), n: ADD_N, code: String(code).trim().toUpperCase() }; save(S); changed();
       return true;
     }
-    function openAdd() {
+    /* 결제 단계 계좌이체 안내 — pay.js 한 벌을 그대로 씁니다(계좌 정보는 pay.js ACCOUNT 한 곳) */
+  function payAcct(label) {
+    try { if (w.KTSPay && w.KTSPay.accountHtml) return w.KTSPay.accountHtml({ label: label }); } catch (e) {}
+    return '<span class="ln">계좌이체는 문자로 계좌·금액을 보내 드립니다. 입금자명은 신청하신 성함으로 넣어 주세요. 입금 뒤 문자로 알리면 그 달 이용권 코드(KS+연월-4자리)를 받습니다.</span>';
+  }
+  function openAdd() {
       var body = '[KTS 원클릭] ' + LABEL + ' 칸 추가 신청합니다.';
       sheet('<h3><b>+ 칸 추가</b> · ' + esc(LABEL) + '</h3>' +
         '<p>무료 ' + FREE + '칸이 다 찼습니다(지금 ' + S.items.length + '칸). 5칸째부터는 칸 추가로 엽니다.</p>' +
@@ -209,7 +214,9 @@
         '<div class="ksl-sec"><b class="t">③ 카톡 친구 초대</b><span class="ln">1칸 추가 = 친구 3명 · 2칸 추가 = 친구 5명 <b style="color:#FFC98F">(확인 후 해금)</b><br>내 초대 링크 <code data-a="link">' + esc(refLink()) + '</code></span>' +
         '<button type="button" class="ksl-b g" style="margin-top:6px;width:100%" data-a="share">초대 링크 보내기</button>' +
         '<span class="ln" style="display:block;margin-top:5px;color:#7C8DA6">친구가 들어온 숫자는 자동으로 세지 않습니다. 대표님이 확인한 뒤 코드로 열어 드립니다.</span></div>' +
-        '<p class="ksl-note">금액은 문자로 안내드립니다 · 이 사이트에서는 결제하지 않습니다.</p>' +
+        '<div class="ksl-sec"><b class="t">결제 방법</b><span class="ln">① 크몽·스마트스토어 ② 계좌이체 ③ 이용권 코드 — 이 사이트에서는 카드 결제를 받지 않습니다.</span>' +
+        payAcct('칸 추가') + '</div>' +
+        '<p class="ksl-note">금액·부가세·입금 계좌는 결제 단계에서 안내합니다.</p>' +
         '<button type="button" class="ksl-b g" style="width:100%;margin-top:8px" data-a="close">닫기</button>',
         function (el, close) {
           el.querySelector('[data-a="go"]').onclick = function () {
@@ -440,6 +447,14 @@
     if (!t) { t = d.createElement('div'); t.className = 'kk-toast'; d.body.appendChild(t); }
     t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('on'); }, 2600);
   }
+  /* 이름 끝 받침에 맞춰 조사 고르기 — '더뷰을(를)' 같은 어색한 말이 나가지 않게 */
+  function josa(word, pair) {
+    var w = String(word || '').replace(/[\s~!?.,]+$/, '');
+    var ch = w.slice(-1), c = ch ? ch.charCodeAt(0) : 0;
+    var p = pair.split('/');
+    var jong = (c >= 0xAC00 && c <= 0xD7A3) ? ((c - 0xAC00) % 28) !== 0 : false;
+    return w + (jong ? p[0] : p[1]);
+  }
   var listeners = [];
   function changed() { try { listeners.forEach(function (f) { f(); }); } catch (e) {} }
   function onChange(f) { if (typeof f === 'function') listeners.push(f); }
@@ -515,7 +530,7 @@
       s.box[idx] = k;
       if (old && old !== k && !s.locked.some(function (x) { return x.id === old; })) {
         s.locked.push({ id: old, at: today() });
-        toast('칸을 바꿨습니다 · ' + info(old).nm + '은(는) 잠겼습니다(열쇠 1개로 부활)');
+        toast('칸을 바꿨습니다 · ' + josa(info(old).nm, '은/는') + ' 잠겼습니다(열쇠 1개로 부활)');
       } else { toast('칸을 바꿨습니다'); }
     }
     if (s.box.length > s.slots) s.box = s.box.slice(0, s.slots);
@@ -527,7 +542,7 @@
     if (!k) return;
     s.box.splice(+idx, 1);
     if (!s.locked.some(function (x) { return x.id === k; })) s.locked.push({ id: k, at: today() });
-    save(s); changed(); toast(info(k).nm + '을(를) 뺐습니다 · 잠김(열쇠 1개로 부활)');
+    save(s); changed(); toast(josa(info(k).nm, '을/를') + ' 뺐습니다 · 잠김(열쇠 1개로 부활)');
   }
   function revive(id) {
     var s = load();
@@ -535,7 +550,7 @@
     if (s.box.length >= s.slots) { toast('빈칸이 없습니다 · 칸을 바꾸거나 5칸째를 여세요'); return false; }
     s.keys--; s.locked = s.locked.filter(function (x) { return x.id !== String(id); });
     if (s.box.indexOf(String(id)) < 0) s.box.push(String(id));
-    save(s); changed(); toast('🔑 열쇠 1개를 써서 ' + info(id).nm + '을(를) 되살렸습니다');
+    save(s); changed(); toast('🔑 열쇠 1개를 써서 ' + josa(info(id).nm, '을/를') + ' 되살렸습니다');
     return true;
   }
   /* 5칸째 열기 — 설명서·미리보기 → "열까요?" → 열쇠 1개 */
@@ -655,7 +670,7 @@
       '<p class="kk-lead">' + (s.verified
         ? esc(s.name || '') + '님 · ' + s.slots + '칸 중 ' + s.box.length + '칸 사용 · 담은 도구는 계속 열립니다. 하루 무료 횟수만 지킵니다.'
         : '아직 본인 확인 전입니다. 박스에 담으려면 아래 [본인 간편인증]을 먼저 해 주세요.') + '</p>' +
-      (hint ? '<div class="kk-prev"><div class="ln" style="font-size:11px;color:#FFD9A6;font-weight:800">' + esc(info(hint).nm) + '은(는) 아직 박스에 없습니다.</div>' +
+      (hint ? '<div class="kk-prev"><div class="ln" style="font-size:11px;color:#FFD9A6;font-weight:800">' + esc(josa(info(hint).nm, '은/는')) + ' 아직 박스에 없습니다.</div>' +
         '<div class="ln" style="font-size:10.5px;color:#AFBDD0;margin-top:3px">박스에 담으면 다음부터 바로 열립니다. 지금은 1회 무료 시연까지 됩니다.</div></div>' : '') +
       '<div class="kk-grid">' + cells + '</div>' +
       (s.verified ? '' : '<button class="kk-b p" data-a="verify">본인 간편인증 · 🔑 열쇠 4개 받기</button>') +
@@ -663,6 +678,16 @@
       '<div class="kk-sec"><b class="t">열린 칸은 계속 씁니다</b><div class="ln">담긴 도구는 하루 무료 횟수 안에서 계속 열립니다. 더 쓸 때의 결제 안내는 도구 안 [그 이상 쓰기] 버튼 안쪽에만 있습니다.</div></div>' +
       '<button class="kk-b g" data-a="tab" data-t="key">🔑 열쇠 더 얻기 · 5인 초대</button>' +
       '<p class="kk-note">담기·잠금은 이 기기 브라우저에만 저장됩니다. 기기를 바꾸면 처음부터 다시 담습니다.</p>';
+  }
+
+  /* 결제 단계 계좌이체 안내 — pay.js 한 벌(계좌 정보는 pay.js ACCOUNT 한 곳) */
+  function payAcct(label) {
+    try { if (w.KTSPay && w.KTSPay.accountHtml) return w.KTSPay.accountHtml({ label: label }); } catch (e) {}
+    return '<div class="ln">계좌이체는 문자로 계좌·금액을 보내 드립니다. 입금자명은 신청하신 성함으로 넣어 주세요.</div>';
+  }
+  function openPay(opt) {
+    try { if (w.KTSPay) { w.KTSPay.open(opt || {}); return true; } } catch (e) {}
+    toast('결제 안내는 문자로 보내 드립니다 · ' + SMS); return false;
   }
 
   function panelKey(s) {
@@ -674,12 +699,14 @@
       '<div class="kk-prog"><i style="width:' + pct + '%"></i></div>' +
       '<button class="kk-b g" data-a="invite">초대 링크 보내기 (카톡·문자)</button>' +
       '<div class="ln" style="margin-top:6px;color:#7C8DA6">친구가 실제로 들어왔는지는 서버가 없어 자동으로 확인하지 못합니다. 지금은 "보낸 횟수"로 세고, 확인이 필요하면 대표님이 문자로 확인합니다.</div></div>' +
-      '<div class="kk-sec"><b class="t">② 열쇠 구입 · 문자 신청</b>' +
-      '<div class="ln">사이트에서는 결제하지 않습니다. 문자로 신청하시면 금액과 입금 안내를 보내 드리고, 이용권 코드(KS+연월-4자리)를 문자로 받습니다.</div>' +
-      '<a class="kk-b g" data-a="sms" href="sms:' + SMS + '?body=' + encodeURIComponent('[KTS 원클릭] 열쇠 구입 신청합니다.') + '">열쇠 구입 · 문자 신청</a>' +
+      '<div class="kk-sec"><b class="t">② 열쇠 구입 · 결제 방법</b>' +
+      '<div class="ln">① 크몽·스마트스토어에서 결제 → 받은 코드를 아래에 넣기<br>② 계좌이체 → 입금 후 문자로 알리면 그 달 코드를 보냅니다<br>③ 이미 코드가 있으면 아래에 바로 넣기</div>' +
+      payAcct('열쇠') +
+      '<a class="kk-b g" style="margin-top:7px" data-a="sms" href="sms:' + SMS + '?body=' + encodeURIComponent('[KTS 원클릭] 열쇠 구입 신청합니다.') + '">열쇠 구입 · 문자 신청</a>' +
+      '<button type="button" class="kk-b g" style="margin-top:6px" data-a="pay">결제 안내 자세히 (부가세·입금액)</button>' +
       '<div class="kk-row"><input data-a="code" placeholder="이용권 코드  예: KS2611-XXXX" autocomplete="off"><button class="kk-b p w" data-a="usecode">열쇠 받기</button></div></div>' +
       '<button class="kk-b g" data-a="tab" data-t="box">← 내 박스로</button>' +
-      '<p class="kk-note">열쇠 코드는 그 달에만 열립니다. 금액은 부가세 별도이며 문자로만 안내합니다.</p>';
+      '<p class="kk-note">열쇠 코드는 그 달에만 열립니다. 금액은 문자로 안내하고, 입금하실 때 부가세가 함께 붙습니다.</p>';
   }
 
   function panelVerify(s) {
@@ -714,6 +741,7 @@
         b.onclick = function () { if (revive(b.getAttribute('data-k'))) { close(); openPanel('box', opt); } };
       });
       on('[data-a="invite"]', function () { inviteShare(); });
+      on('[data-a="pay"]', function () { close(); openPay({ label: '열쇠' }); });
       on('[data-a="usecode"]', function () {
         var v = el.querySelector('[data-a="code"]').value, r = useCode(v);
         if (r === 'ok') { close(); toast('이용권 확인 · 🔑 열쇠 1개를 받았습니다'); openPanel('key'); }

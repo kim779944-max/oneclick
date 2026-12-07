@@ -135,8 +135,17 @@ details .in{padding-top:8px}
 .pl{font-size:12px;border:1px solid var(--line2);border-radius:999px;padding:5px 10px;background:var(--card2);color:var(--ink);cursor:pointer;font-family:inherit}
 .pl.far{border-color:var(--warn);color:var(--warn)}
 .mon{font-size:12px;color:var(--gray);margin:8px 0 0}
+/* 231·개선(캐시노트): 첫 화면 맨 위에 '이번 달 얼마' 한 숫자 */
+.month{margin:12px 0 0;padding:14px 16px 13px;border-radius:16px;border:1.5px solid var(--or);
+  background:linear-gradient(140deg,rgba(255,107,0,.20),rgba(15,27,51,.96) 66%)}
+.month .mLab{margin:0;display:flex;align-items:baseline;gap:6px;font-size:12.5px;font-weight:800;color:#FFD9A6;letter-spacing:-.2px}
+.month .mLab em{font-style:normal;margin-left:auto;color:var(--gray);font-weight:700;font-size:11.5px}
+.month .mNum{margin:4px 0 0;font-size:34px;line-height:1.12;font-weight:900;letter-spacing:-1.4px;color:#fff}
+.month .mNum i{font-style:normal;font-size:19px;font-weight:800;color:var(--or2);margin-left:3px}
+.month .mSub{margin:6px 0 0;font-size:12px;color:var(--ink2);line-height:1.5;word-break:keep-all}
+.month .mSub b{color:#fff}
 </style>
-</head>
+<link rel="manifest" href="/shared/pwa/gagebu.webmanifest"></head>
 <body>
 <header class="hd"><div class="wrap">
   <a class="back" href="https://autooneclick.com/">← 쇼룸</a>
@@ -144,6 +153,13 @@ details .in{padding-top:8px}
 </div></header>
 
 <main class="wrap">
+  <!-- 231·개선(캐시노트): 첫 화면 핵심 숫자 하나 — 이번 달 얼마 -->
+  <section class="month" id="monthBox" aria-label="이번 달 쓴 돈">
+    <p class="mLab"><span>이번 달 <b>쓴 돈</b></span><em id="mMonth"></em></p>
+    <p class="mNum" id="mTotal">0<i>원</i></p>
+    <p class="mSub" id="mSub">결제 문자를 붙여넣으면 여기에 한 달 합계가 바로 나옵니다</p>
+  </section>
+
   <!-- ① 기본은 한 줄: 오늘 품목 수 + 오늘 쓴 돈 + 한 줄 비교 -->
   <section class="one" id="oneBox" aria-live="polite">
     <div class="hd1"><b id="oneHead">오늘 <em>0품목</em> · 0원</b><small id="oneDate"></small></div>
@@ -228,7 +244,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){toast
 var CATS=[
  {k:'식자재',c:'#FFA24D',w:['양파','파','마늘','감자','고구마','당근','배추','무','상추','오이','호박','버섯','두부','계란','달걀','우유','쌀','밀가루','고기','돼지','소고기','닭','삼겹','목살','앞다리','생선','고등어','오징어','새우','김치','과일','사과','배','귤','바나나','딸기','토마토','식용유','간장','된장','고추장','설탕','소금','라면','빵','치즈','요거트','햄','어묵','콩나물','시금치','대파','쪽파','깻잎','참기름','식빵','만두']},
  {k:'생활용품',c:'#8FB8FF',w:['휴지','화장지','세제','샴푸','린스','비누','치약','칫솔','물티슈','키친타월','랩','호일','지퍼백','봉투','건전지','수세미','섬유유연제','마스크','기저귀','생리대']},
- {k:'외식·간식',c:'#FF8FA3',w:['커피','아메리카노','라떼','김밥','떡볶이','치킨','피자','햄버거','도시락','샌드위치','과자','아이스크림','음료','콜라','사이다','주스','맥주','소주']},
+ {k:'외식·간식',c:'#FF8FA3',w:['커피','아메리카노','라떼','김밥','떡볶이','치킨','피자','햄버거','도시락','샌드위치','과자','아이스크림','음료','콜라','사이다','주스','맥주','소주','스타벅스','투썸','이디야','메가커피','컴포즈','빽다방','파리바게뜨','뚜레쥬르','배스킨','던킨','맥도날드','롯데리아','맘스터치','서브웨이','교촌','비비큐','도미노','분식','국밥','백반','식당','카페']},
  {k:'교통',c:'#9FE3E3',w:['버스','지하철','택시','주유','기름','주차','톨게이트','교통']}
 ];
 var PLACE_W=['마트','시장','상회','상가','몰','쿠팡','편의점','하나로','농협','이마트','홈플러스','롯데','코스트코','트레이더스','노브랜드','다이소','정육','청과','수산','슈퍼','온라인','컬리','배민','도매','가게','점'];
@@ -322,6 +338,12 @@ function render(){
   var ym=dkey().slice(0,7), ms=0, mc=0;
   Object.keys(DB.days).forEach(function(d){ if(d.slice(0,7)===ym) DB.days[d].forEach(function(x){ ms+=x.price; mc++; }); });
   $('#monLine').textContent='이번 달 지금까지 '+mc+'건 · '+won(ms);
+  /* 231·개선(캐시노트): 첫 화면 맨 위 한 숫자 — 이번 달 얼마(누르면 상세로) */
+  $('#mMonth').textContent=(new Date().getMonth()+1)+'월';
+  $('#mTotal').innerHTML=fmt(ms)+'<i>원</i>';
+  $('#mSub').innerHTML = mc
+    ? ('<b>'+mc+'건</b> · 하루 평균 <b>'+won(Math.round(ms/(new Date().getDate())))+'</b>' + (T.length ? ' · 오늘 '+won(sum) : ''))
+    : '결제 문자를 붙여넣으면 여기에 한 달 합계가 바로 나옵니다';
   /* 자세히 표 */
   var tb=J.map(function(r){
     var x=r.it, o=r.other;
@@ -366,6 +388,8 @@ function parsePaySms(line){
   var am=s.match(/(\d{1,3}(?:,\d{3})+|\d+)\s*원/);
   if(!am) return {line:'',skip:'noamount'};
   var merchant=s.replace(am[0],' ').replace(/\s+/g,' ').trim();
+  /* 금액 뒤에 붙은 '결제완료·출금' 같은 상태말은 가맹점 이름이 아니므로 뗀다 */
+  merchant=merchant.replace(/\s*(결제완료|승인완료|결제|승인|출금|입금|사용|완료|정상)\s*$/,'').trim();
   return {line:(merchant||'카드 결제')+' '+am[1]+'원', pay:true, card:card, merchant:merchant||'카드 결제'};
 }
 function addLines(txt, asPrice){
@@ -411,6 +435,8 @@ window.__GAGEBU_API={parse:parse,parsePaySms:parsePaySms,norm:norm,addLines:addL
 load(); setOpen(DB.open); render();
 })();
 </script>
-<script src="../helper.js?v=20261122a"></script>
+<script src="../helper.js?v=20261125c"></script>
+<script src="/shared/pwa-install.js?v=20261126" data-name="가계부" data-start="/gagebu/" data-manifest="/shared/pwa/gagebu.webmanifest" defer></script>
+<script src="/shared/back.js?v=20261129a" defer></script>
 </body>
 </html>

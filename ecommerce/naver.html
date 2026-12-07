@@ -73,7 +73,7 @@
 </div>
 
 <nav class="banner"><div class="wrap">
-  <a href="../viewer.html">더 뷰</a><span>·</span><a href="../theform/">더양식</a><span>·</span><a href="../thedetail/">더상세</a><span>·</span><a class="all" href="../index.html">전체 보기</a>
+  <a href="../viewer.html">더 뷰</a><span>·</span><a href="../theform/">양식만들기</a><span>·</span><a href="../thedetail/">더상세</a><span>·</span><a class="all" href="../index.html">전체 보기</a>
 </div></nav>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -215,7 +215,8 @@ function draw(r){
   K.aiBadge();
 }
 function base(){ return K.safeName(S.res.inp.name); }
-function dlHtml(){ K.download(new Blob(['<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>' + K.esc(S.res.inp.name) + ' 상세</title></head><body style="max-width:860px;margin:0 auto;font-family:\'Malgun Gothic\',sans-serif;line-height:1.7">' + storyHtml(S.res.story, true) + '</body></html>'], { type: 'text/html;charset=utf-8' }), '스토어상세_' + base() + '.html'); }
+function dlHtml(){ K.download(new Blob(['<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>' + K.esc(S.res.inp.name) + ' 상세</title></head><body style="max-width:860px;margin:0 auto;font-family:\'Malgun Gothic\',sans-serif;line-height:1.7">' + storyHtml(S.res.story, true) + '<script src="/shared/back.js?v=20261129a" defer></script>
+</body></html>'], { type: 'text/html;charset=utf-8' }), '스토어상세_' + base() + '.html'); }
 function dlXlsx(){ K.download(KTS_XLSX.xlsxBlob('스마트스토어', HEAD, [exRow(S.res)]), '스마트스토어_등록_' + base() + '.xlsx'); }
 function dlCsv(){ K.download(K.csvBlob(HEAD, [exRow(S.res)]), '스마트스토어_등록_' + base() + '.csv'); }
 
@@ -268,7 +269,7 @@ async function boot(){
   await K.loadData(['fees', 'tags_ko', 'copy_ko', 'sample_products']);
   $('#inCat').innerHTML = Object.keys(K.D.tags_ko.categories).map(function(c){ return '<option>' + c + '</option>'; }).join('');
   K.shell(); K.tabs('#tabs');
-  K.gate('#btnGo', '#need', function(){ var m = []; if (!$('#inName').value.trim()) m.push('상품명'); if (!K.num($('#inCost').value)) m.push('매입가'); return m.length ? m.join('·') + '을(를) 넣어 주세요' : ''; });
+  K.gate('#btnGo', '#need', function(){ var m = []; if (!$('#inName').value.trim()) m.push('상품명'); if (!K.num($('#inCost').value)) m.push('매입가'); return m.length ? m.join('·') + ' — 넣어 주세요' : ''; });
   $('#inPhoto').addEventListener('change', async function(){ S.photos = await K.readPhotos(this.files, 6); $('#thumbs').innerHTML = S.photos.map(function(p){ return '<img src="' + p.url + '" alt="">'; }).join(''); });
   $('#btnGo').addEventListener('click', go); $('#btnCopy').addEventListener('click', curCopy); $('#btnDl').addEventListener('click', curDl);
   if (K.qs('sample') === '1'){
@@ -281,6 +282,6 @@ async function boot(){
 boot();
 })();
 </script>
-<script src="../helper.js?v=20261122a"></script>
+<script src="../helper.js?v=20261125c"></script>
 </body>
 </html>

@@ -1,0 +1,55 @@
+name: ② 라이브 404·에러 점검
+# 329번 ② — sitemap.xml 의 모든 주소를 실제로 열어 HTTP 200 인지 확인한다.
+# 깨진 링크가 있으면 실행이 빨간불이 되어 바로 보인다. 시크릿 불필요.
+
+on:
+  schedule:
+    - cron: '20 21 * * *'      # 매일 06:20 KST
+  workflow_dispatch:
+    inputs:
+      include_extra:
+        description: 'robots.txt·sitemap.xml 등 고정 주소도 검사 (true/false)'
+        required: false
+        default: 'true'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-404
+  cancel-in-progress: true
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 주소 목록 만들기
+        run: |
+          python3 .github/workflows/scripts/qa_404.py urls > urls.txt
+          wc -l urls.txt
+
+      - name: 한 개씩 열어 보기
+        run: |
+          : > report.tsv
+          while IFS= read -r u; do
+            [ -z "$u" ] && continue
+            code=$(curl -sSL -m 20 -o /dev/null -w '%{http_code}' "$u" || echo 000)
+            printf '%s\t%s\n' "$code" "$u" >> report.tsv
+          done < urls.txt
+          wc -l report.tsv
+
+      - name: 집계·판정
+        run: python3 .github/workflows/scripts/qa_404.py report report.tsv
+
+      - name: 보고서 보관(30일)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-404-${{ github.run_id }}
+          path: report.tsv
+          retention-days: 30

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<script>/* 2026-11-23 통합: 문서변환기 → 더양식(158) · 창업·세무 → 사업자 대출(162) */
+<script>/* 2026-11-23 통합: 문서변환기 → 양식만들기(158) · 창업·세무 → 사업자 대출(162) */
 (function(){var M={photo2doc:'theform',tax:'loan'},q=new URLSearchParams(location.search),k=q.get('k')||'theform';
  if(M[k]){q.set('k',M[k]);location.replace('detail.html?'+q.toString());}})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -29,9 +29,15 @@ body{background:radial-gradient(120% 50% at 50% -8%,#132A4E 0%,transparent 60%),
 .hd .sp{flex:1}
 .hd a{font-size:11.5px;font-weight:800;color:#9DAEC5;text-decoration:none;border:1px solid var(--line2);
   border-radius:999px;padding:6px 10px}
+.hd .q{flex:0 0 auto;width:44px;height:44px;padding:0;border-radius:12px;font-family:inherit;font-size:16px;font-weight:900;
+  line-height:1;cursor:pointer;border:1px solid var(--line2);background:var(--card2);color:var(--ink)}
+.hd .q:active{border-color:var(--amber)}
+#kts-helper-btn{display:none!important}   /* 고정 [도우미]는 머리글 [?]가 대신한다 — 도크를 가리지 않게 */
 .shop{display:flex;gap:13px;margin-top:8px;align-items:flex-start}
 .shop .ico{width:64px;height:64px;border-radius:16px;overflow:hidden;border:1px solid rgba(198,160,84,.4);flex:0 0 auto;background:#0B1730}
 .shop .ico img{width:100%;height:100%;object-fit:cover;display:block}
+.shop .ico svg{display:block;width:100%;height:100%}
+.others svg{width:36px;height:36px;flex:0 0 auto;border-radius:9px}
 .shop h1{margin:0;font-size:21px;line-height:1.28;letter-spacing:-.9px;font-weight:900;word-break:keep-all}
 .shop .sub{font-size:11.5px;color:var(--amber2);font-weight:800;margin-top:4px}
 .lead{font-size:13px;line-height:1.72;color:var(--ink2);margin:13px 0 0;word-break:keep-all}
@@ -113,15 +119,17 @@ h2.sec:before{content:"";width:5px;height:5px;border-radius:99px;background:var(
 .dockin.three a{padding:14px 6px;font-size:13.5px}
 .dockin.three a.cu{color:var(--amber2);border-color:rgba(255,107,0,.45)}
 </style>
+<link rel="canonical" href="https://autooneclick.com/detail.html">
 </head>
 <body>
-<a class="ktsRsv" href="https://autooneclick.com/#coupon" style="display:flex;align-items:center;gap:9px;margin:10px 12px 0;padding:9px 11px;border-radius:12px;border:1px solid rgba(255,107,0,.5);background:linear-gradient(100deg,rgba(255,107,0,.15),rgba(255,255,255,.02) 70%);text-decoration:none;color:#F3F6FA;line-height:1.35;-webkit-tap-highlight-color:transparent"><span style="flex:0 0 auto;font-size:9px;font-weight:900;color:#0B2C1B;background:#4ADE80;border-radius:999px;padding:3px 7px;letter-spacing:.02em">사전예약</span><span style="flex:1;min-width:0"><b style="display:block;font-size:11.5px;font-weight:900;letter-spacing:-.2px">현재 지역 <span style="color:#FFA24D">무료 세팅</span> 사전예약 중</b><i style="display:block;font-style:normal;font-size:10px;font-weight:700;color:#9FB0C8;margin-top:2px;letter-spacing:-.1px">업종·연락처 10초</i></span><span style="flex:0 0 auto;color:#FFA24D;font-weight:900;font-size:15px">→</span></a>
+<a class="ktsRsv" href="https://autooneclick.com/#coupon" style="display:flex;align-items:center;gap:6px;margin:8px 12px 0;padding:4px 9px;border-radius:999px;border:1px solid rgba(255,107,0,.38);background:rgba(255,107,0,.08);text-decoration:none;color:#C7D3E3;line-height:1.25;-webkit-tap-highlight-color:transparent"><span style="flex:0 0 auto;font-size:8.5px;font-weight:900;color:#0B2C1B;background:#4ADE80;border-radius:999px;padding:2px 6px;letter-spacing:.02em">사전예약</span><span style="flex:1;min-width:0;font-size:10.5px;font-weight:800;color:#AFBDD0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">현재 지역 <b style="color:#FFA24D;font-weight:900">무료 세팅</b> 사전예약 중</span><span style="flex:0 0 auto;color:#FFA24D;font-weight:900;font-size:12px">→</span></a>
 
 <div id="app">
   <div class="hd">
     <img src="icon.png" alt="">
     <b>KTS <span>원클릭</span></b>
     <div class="sp"></div>
+    <button class="q" id="helpBtn" type="button" aria-label="사용법 · 도우미 열기">?</button>
     <a href="index.html">← 전체 도구</a>
   </div>
   <div id="doc"></div>
@@ -136,10 +144,160 @@ h2.sec:before{content:"";width:5px;height:5px;border-radius:99px;background:var(
 
 <script src="master.js?v=20261121k"></script>
 <script src="products.js?v=20261123c"></script>
-<script src="slots.js?v=20261121k"></script>
+<script src="pay.js?v=20261128a"></script>
+<script src="slots.js?v=20261124c"></script>
 <script>
 const $ = s => document.querySelector(s);
 const BADGE = {NEW:'new', '무료':'free', PRO:'pro', '준비':'soon'};
+
+/* ============================================================================
+   2026-11-28 (U-5) — products.js 에 없는 도구(면적·4대 공부·전자명함·1호 통합 …)를
+   'k=area' 같은 주소로 들어와도 빈 카드가 아니라 안내 + 바로가기로 받아 준다.
+   ========================================================================== */
+/* KTS 원클릭 — 도구 아이콘 한 벌
+   · 딥네이비 바탕 위에서 한눈에 알아보는 기능별 선명한 색
+   · 굵기 1.7~2.4 · 둥근 모서리(rx 2~3) · 캡 round 로 전부 같은 손맛
+   · viewBox 0 0 24 24 안쪽 1~23까지 꽉 채워 그림 (프레임 꽉 찬 비율)
+   · 외부 파일 없이 이 글자만으로 그려집니다(도구 설명·원리 없음) */
+var KSICO = {
+  /* ── 1호 땅·공부 ── */
+  land: '<svg viewBox="0 0 24 24" fill="none"><path d="M2.6 6.4 9 3.6l6 2.8 6.4-2.8v13.2L15 19.6l-6-2.8-6.4 2.8z" fill="#123C66" stroke="#38BDF8" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 5.8a3.9 3.9 0 0 1 3.9 3.9c0 2.6-3.9 6.3-3.9 6.3S8.1 12.3 8.1 9.7A3.9 3.9 0 0 1 12 5.8z" fill="#FF7A1A"/><circle cx="12" cy="9.6" r="1.5" fill="#0A1224"/></svg>',
+  area: '<svg viewBox="0 0 24 24" fill="none"><path d="M2.6 13.2h8.2v8.2H2.6z" fill="#0E3B5E" stroke="#38BDF8" stroke-width="1.8" stroke-linejoin="round"/><path d="M2.6 13.2h8.2" stroke="#38BDF8" stroke-width="1.8"/><path d="M4.4 21.4 21.4 4.4" stroke="#FDE68A" stroke-width="2.6" stroke-linecap="round"/><path d="M12.6 11.2l2-2M15.4 8.4l2-2M9.8 14l2-2M18.2 5.6l2-2" stroke="#0A1224" stroke-width="1.4" stroke-linecap="round"/></svg>',
+  slope: '<svg viewBox="0 0 24 24" fill="none"><path d="M2.6 19.6 11.6 6.2l9.8 13.4z" fill="#34D399"/><path d="M5.8 19.6a6.2 6.2 0 0 1 3.6-5.4" stroke="#0A1224" stroke-width="1.8" stroke-linecap="round"/><circle cx="17.2" cy="15.4" r="2" fill="#FDE68A"/></svg>',
+  gongbu: '<svg viewBox="0 0 24 24" fill="none"><rect x="8.4" y="2.4" width="11.4" height="13.4" rx="2.2" fill="#7C3AED" opacity=".55"/><rect x="5.2" y="5.2" width="11.4" height="13.4" rx="2.2" fill="#8B5CF6" opacity=".8"/><rect x="2" y="8" width="11.4" height="13.4" rx="2.2" fill="#C4B5FD"/><path d="M4.8 12.2h5.8M4.8 15.4h5.8M4.8 18.6h3.6" stroke="#0A1224" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  /* ── 2호 계약·서명 ── */
+  contract: '<svg viewBox="0 0 24 24" fill="none"><rect x="3.4" y="2.6" width="17.2" height="18.8" rx="2.6" fill="#22D3EE"/><path d="M6.4 7h10.2M6.4 10.8h10.2M6.4 14.4h5.8" stroke="#0A1224" stroke-width="1.8" stroke-linecap="round"/><circle cx="16.4" cy="17.4" r="3.2" fill="#FF6B00"/><circle cx="16.4" cy="17.4" r="1.4" fill="#0A1224"/></svg>',
+  theform: '<svg viewBox="0 0 24 24" fill="none"><rect x="2.6" y="3" width="18.8" height="18" rx="2.6" fill="#FBBF24"/><path d="M2.6 8.6h18.8M2.6 14.2h18.8M9.2 3v18M15.4 3v18" stroke="#0A1224" stroke-width="1.6"/><path d="M14.6 21.6l1.4-3.6 3 3z" fill="#0A1224"/></svg>',
+  sign: '<svg viewBox="0 0 24 24" fill="none"><path d="M2.6 19.6c3 0 3.4-8.4 6-8.4s.8 6.4 3.8 6.4 2.6-4.6 4.6-4.6" stroke="#F472B6" stroke-width="2.6" stroke-linecap="round"/><path d="M17.4 2.8l3.8 3.8-7.6 7.6-4.4 1 1-4.4z" fill="#FDE68A"/><path d="M15.6 5.4l3 3" stroke="#0A1224" stroke-width="1.4" stroke-linecap="round"/></svg>',
+  viewer: '<svg viewBox="0 0 24 24" fill="none"><path d="M2 12S5.8 5.4 12 5.4 22 12 22 12s-3.8 6.6-10 6.6S2 12 2 12z" fill="#60A5FA"/><circle cx="12" cy="12" r="3.8" fill="#0A1224"/><circle cx="12" cy="12" r="1.9" fill="#DBEAFE"/><path d="M12 2.4v1.6M4.2 4.6l1.2 1.2M19.8 4.6l1.2 1.2" stroke="#93C5FD" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  /* ── 3호 영업·매물 ── */
+  bizcard: '<svg viewBox="0 0 24 24" fill="none"><rect x="2.2" y="5.6" width="19.6" height="12.8" rx="2.8" fill="#38BDF8"/><circle cx="8.2" cy="10.6" r="2.1" fill="#0A1224"/><path d="M5 16c.5-1.9 1.7-2.9 3.2-2.9s2.7 1 3.2 2.9" fill="#0A1224"/><path d="M13.8 10.2h5.4M13.8 13.4h4" stroke="#0A1224" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  listing: '<svg viewBox="0 0 24 24" fill="none"><rect x="12.4" y="4.6" width="8.4" height="17" rx="2.2" fill="#FDBA74" opacity=".75"/><rect x="3.2" y="2.4" width="13.6" height="19.2" rx="2.4" fill="#FB923C"/><rect x="5.4" y="4.8" width="9.2" height="3.6" rx="1.1" fill="#0A1224"/><path d="M5.4 17.8l3.6-4 3 3 2.6-2.4v4.8H5.4z" fill="#0A1224"/></svg>',
+  realty: '<svg viewBox="0 0 24 24" fill="none"><path d="M2.6 3.6h18.8l-7 8.6v6.6l-4.8 2.6v-9.2z" fill="#4ADE80"/><rect x="8.6" y="6.4" width="2.6" height="2.6" rx=".8" fill="#0A1224"/><rect x="12.4" y="6.4" width="2.6" height="2.6" rx=".8" fill="#0A1224"/></svg>',
+  exchange: '<svg viewBox="0 0 24 24" fill="none"><path d="M4.4 10.2a7.6 7.6 0 0 1 12.4-4.4" stroke="#C084FC" stroke-width="2.6" stroke-linecap="round"/><path d="M18.6 2.4l.6 4.4-4.4.4" fill="#C084FC"/><path d="M19.6 13.8a7.6 7.6 0 0 1-12.4 4.4" stroke="#F59E0B" stroke-width="2.6" stroke-linecap="round"/><path d="M5.4 21.6l-.6-4.4 4.4-.4" fill="#F59E0B"/></svg>',
+  /* ── 4호 옵션 ── */
+  hogang: '<svg viewBox="0 0 24 24" fill="none"><path d="M12.6 2.6l8.8 8.8-3 3-8.8-8.8z" fill="#F87171"/><path d="M10.6 8.6 2.8 16.4a2.2 2.2 0 0 0 0 3.1l1.7 1.7a2.2 2.2 0 0 0 3.1 0l7.8-7.8z" fill="#FCD34D"/></svg>',
+  redev: '<svg viewBox="0 0 24 24" fill="none"><rect x="2.6" y="12.2" width="7.6" height="9.2" rx="1.8" fill="#FBBF24"/><rect x="11.8" y="6.4" width="7.6" height="15" rx="1.8" fill="#F59E0B"/><path d="M18.4 2.6v3.4M18.4 3h3.4" stroke="#FDE68A" stroke-width="1.8" stroke-linecap="round"/><path d="M4.8 15.4h3.2M4.8 18.4h3.2M14 9.6h3.2M14 12.8h3.2M14 16h3.2" stroke="#0A1224" stroke-width="1.4" stroke-linecap="round"/></svg>',
+  loan: '<svg viewBox="0 0 24 24" fill="none"><circle cx="10.6" cy="13.4" r="7.6" fill="#34D399"/><path d="M7.2 9.8l1.9 7 1.5-5.2 1.5 5.2 1.9-7" stroke="#0A1224" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M16.6 5.4l2.6-2.6M19.2 2.8h2.2v2.2" stroke="#6EE7B7" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  /* ── 사업장 ── */
+  thedetail: '<svg viewBox="0 0 24 24" fill="none"><rect x="2.6" y="2.6" width="18.8" height="18.8" rx="2.8" fill="#1E3A8A"/><rect x="5" y="5" width="14" height="7.4" rx="1.6" fill="#FB923C"/><path d="M5 15.6h9.4M5 18.4h6.4" stroke="#93C5FD" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  seller: '<svg viewBox="0 0 24 24" fill="none"><path d="M3 7.2 12 3l9 4.2v9.6L12 21 3 16.8z" fill="#F97316"/><path d="M3 7.2 12 11.4l9-4.2M12 11.4V21" stroke="#0A1224" stroke-width="1.7" stroke-linejoin="round"/><circle cx="19" cy="6.4" r="3.4" fill="#4ADE80"/></svg>',
+  commerce: '<svg viewBox="0 0 24 24" fill="none"><path d="M3.4 9.4h17.2l-1.4 11H4.8z" fill="#F472B6"/><path d="M8.2 9.4V7a3.8 3.8 0 0 1 7.6 0v2.4" stroke="#F9A8D4" stroke-width="2.2" stroke-linecap="round"/><circle cx="9.4" cy="14" r="1.3" fill="#0A1224"/><circle cx="14.6" cy="14" r="1.3" fill="#0A1224"/></svg>',
+  keyword: '<svg viewBox="0 0 24 24" fill="none"><circle cx="10.2" cy="10.2" r="7" fill="#0C4A6E" stroke="#38BDF8" stroke-width="2"/><path d="M15.4 15.4 21 21" stroke="#38BDF8" stroke-width="2.6" stroke-linecap="round"/><path d="M7.6 7.4l2 5.6 2-4 2 4 2-5.6" stroke="#FDE68A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  sale: '<svg viewBox="0 0 24 24" fill="none"><path d="M2.6 3.4h8.8L21.8 13.8 13.8 21.8 2.6 10.6z" fill="#EF4444"/><circle cx="7.2" cy="8.2" r="1.7" fill="#FDE68A"/><path d="M12.4 10.6l3.6 3.6M16 10.6l-3.6 3.6" stroke="#FDE68A" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  gagebu: '<svg viewBox="0 0 24 24" fill="none"><rect x="3" y="2.6" width="18" height="18.8" rx="2.6" fill="#0EA5E9"/><rect x="6" y="5.6" width="12" height="4.6" rx="1.4" fill="#0A1224"/><path d="M7.4 13.4h2.4M12.2 13.4h2.4M16.8 13.4h1.8M7.4 17.6h2.4M12.2 17.6h2.4M16.8 17.6h1.8" stroke="#E0F2FE" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  interior: '<svg viewBox="0 0 24 24" fill="none"><rect x="3" y="9.4" width="18" height="9.4" rx="2.6" fill="#A78BFA"/><rect x="5" y="6.6" width="14" height="4" rx="1.8" fill="#C4B5FD"/><path d="M6.4 18.8v2M17.6 18.8v2" stroke="#A78BFA" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  homepage: '<svg viewBox="0 0 24 24" fill="none"><rect x="2.4" y="3.4" width="19.2" height="17.2" rx="2.6" fill="#0F766E"/><path d="M2.4 8.4h19.2" stroke="#5EEAD4" stroke-width="1.8"/><circle cx="5.4" cy="5.9" r="1" fill="#5EEAD4"/><circle cx="8.6" cy="5.9" r="1" fill="#5EEAD4"/><path d="M6 12h8M6 15.4h5" stroke="#99F6E4" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  thescan: '<svg viewBox="0 0 24 24" fill="none"><rect x="4.4" y="2.6" width="15.2" height="18.8" rx="2.2" fill="#E2E8F0"/><path d="M2 6.4V2.6h3.8M18.2 2.6H22v3.8M22 17.6v3.8h-3.8M5.8 21.4H2v-3.8" stroke="#22D3EE" stroke-width="2.2" stroke-linecap="round"/><path d="M7.8 8.4h8.4M7.8 12h8.4M7.8 15.6h5" stroke="#64748B" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  theeraser: '<svg viewBox="0 0 24 24" fill="none"><path d="M14.2 2.8 21.2 9.8 11 20H5.4l-2.6-2.6z" fill="#F9A8D4"/><path d="M9.6 7.4l7 7" stroke="#0A1224" stroke-width="1.8" stroke-linecap="round"/><path d="M2.6 20.4h18.8" stroke="#F472B6" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  /* ── 생활기록 ── */
+  organizer: '<svg viewBox="0 0 24 24" fill="none"><rect x="2.6" y="2.6" width="8" height="8" rx="2.2" fill="#60A5FA"/><rect x="13.4" y="2.6" width="8" height="8" rx="2.2" fill="#FBBF24"/><rect x="2.6" y="13.4" width="8" height="8" rx="2.2" fill="#34D399"/><rect x="13.4" y="13.4" width="8" height="8" rx="2.2" fill="#F472B6"/></svg>',
+  saycap: '<svg viewBox="0 0 24 24" fill="none"><rect x="2.6" y="6" width="14.8" height="12" rx="2.6" fill="#FB923C"/><circle cx="10" cy="12" r="3.4" fill="#0A1224"/><circle cx="10" cy="12" r="1.5" fill="#FDBA74"/><path d="M15 4.2h6.4v6.6H18l-2.4 2.2V10.8H15z" fill="#4ADE80"/></svg>',
+  navi: '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.4" fill="#1D4ED8"/><path d="M15.8 8.2l-2.4 6-5.4 1.6 2.4-6z" fill="#FDE68A"/><circle cx="12" cy="12" r="1.1" fill="#0A1224"/></svg>',
+  golf: '<svg viewBox="0 0 24 24" fill="none"><path d="M2.6 20.4c3.6-2.6 7.2-2.6 10.8 0 3.6 2.6 7.2 2.6 8 2.6H2.6z" fill="#22C55E" transform="translate(0,-2)"/><path d="M9 3.4v14.2" stroke="#E2E8F0" stroke-width="2.2" stroke-linecap="round"/><path d="M9.6 4.2 16.6 6.6 9.6 9z" fill="#EF4444"/><circle cx="15.4" cy="17.4" r="1.6" fill="#F8FAFC"/></svg>',
+  petmind: '<svg viewBox="0 0 24 24" fill="none"><ellipse cx="7" cy="8.4" rx="2.2" ry="2.6" fill="#FBBF24"/><ellipse cx="12" cy="6.6" rx="2.2" ry="2.6" fill="#FBBF24"/><ellipse cx="17" cy="8.4" rx="2.2" ry="2.6" fill="#FBBF24"/><path d="M12 11.6c3.6 0 6.6 2.6 6.6 5.4 0 2.2-2.6 3.6-6.6 3.6s-6.6-1.4-6.6-3.6c0-2.8 3-5.4 6.6-5.4z" fill="#F59E0B"/></svg>',
+  tongyeok: '<svg viewBox="0 0 24 24" fill="none"><path d="M2.6 5.4h10.8v7.4H7.6L4.4 15.6V12.8H2.6z" fill="#38BDF8"/><path d="M21.4 11.4H10.6v7.4h5.8l3.2 2.8v-2.8h1.8z" fill="#4ADE80"/></svg>',
+  /* ── 준비 중 ── */
+  append: '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.4" fill="#1E3A8A"/><path d="M12 7.4v9.2M7.4 12h9.2" stroke="#FBBF24" stroke-width="2.8" stroke-linecap="round"/></svg>',
+  youtube: '<svg viewBox="0 0 24 24" fill="none"><rect x="2" y="5" width="20" height="14" rx="4.4" fill="#EF4444"/><path d="M10 9.2l5.4 3.2L10 15.6z" fill="#FFF7ED"/></svg>',
+  travel: '<svg viewBox="0 0 24 24" fill="none"><rect x="3" y="7" width="18" height="14" rx="3" fill="#38BDF8"/><path d="M8.4 7V5.6A1.6 1.6 0 0 1 10 4h4a1.6 1.6 0 0 1 1.6 1.6V7" stroke="#7DD3FC" stroke-width="2" stroke-linecap="round"/><path d="M3 12.6h18" stroke="#0A1224" stroke-width="1.8"/><circle cx="8" cy="19.6" r="1.4" fill="#0A1224"/><circle cx="16" cy="19.6" r="1.4" fill="#0A1224"/></svg>',
+  /* 그 밖(목록에만 있는 키) */
+  hwp: '<svg viewBox="0 0 24 24" fill="none"><rect x="2.6" y="2.6" width="18.8" height="18.8" rx="2.8" fill="#2563EB"/><path d="M6.6 8h10.8M6.6 12h10.8M6.6 16h6" stroke="#DBEAFE" stroke-width="1.9" stroke-linecap="round"/></svg>'
+};
+
+function dIco(k, fallback){
+  if (window.KSICO && KSICO[k]) return KSICO[k];
+  return fallback || '';
+}
+const LOCAL_INFO = {
+  land: {nm:'1호 통합', sub:'면적 · 경사도 · 4대 공부를 한 화면에서', link:'land/', glyph:'◈', badge:'NEW',
+    blurb:'주소 하나로 필지를 담고, 담은 필지의 <b>면적·경사도·토지대장·건축물대장·토지이용계획·공시지가</b>를 한 화면에서 봅니다. 아래 [A4 1장 저장]을 거쳐 PDF·PNG로 받습니다.',
+    bullets:[['면적','필지 포함·제외를 눌러 면적(㎡·평) 자동 합산'],['경사도','담은 필지 안쪽만 계산 · 단면 보기'],['4대 공부','토지대장 · 건축물대장 · 토지이용계획 · 공시지가를 한 번에'],['저장','A4 1장 PDF·PNG (저장 전 확대 미리보기)']],
+    how:['주소·지번을 넣고 [찾기]를 누릅니다.','지도에서 필지를 누르면 담기고, 다시 누르면 뺍니다.','아래 [A4 1장 저장]에서 미리보기를 확인하고 PDF·PNG로 받습니다.'],
+    notes:['자료는 공공 데이터를 그때그때 읽어 옵니다 · 참고용.','경사도는 지형 타일에서 계산한 참고값입니다 — 인허가 판단은 원문 확인이 필요합니다.']},
+  area: {nm:'면적 그리기', sub:'필지 포함·제외 → 면적(㎡·평) 자동 합산', link:'area/', glyph:'▱', badge:'NEW',
+    blurb:'지도에서 필지를 눌러 담으면 <b>면적이 자동으로 합산</b>됩니다. 담은 필지의 주소·지번·지목·용도지역·면적·평·공시지가를 A4 한 장 표로 만들고, 지도 그림과 표 폭을 맞춰 인쇄합니다.',
+    bullets:[['담기','지도에서 필지를 누르면 담기 · 다시 누르면 빼기'],['합산','담은 필지 면적(㎡)과 평을 바로 계산'],['A4','지도 + 표(주소·지번·지목·용도지역·㎡·평·공시지가·합계)'],['저장','PDF·PNG 동시 (확대 미리보기)']],
+    how:['주소·지번으로 찾거나 지도를 움직여 필지를 고릅니다.','필지를 눌러 담습니다. 잘못 담았으면 다시 누릅니다.','[A4 1장]으로 미리보기를 열고 PDF·PNG로 받습니다.'],
+    notes:['면적은 공부상 면적과 지도 도형 면적이 다를 수 있습니다 — 계약·인허가에는 공부상 면적을 쓰십시오.']},
+  gongbu: {nm:'4대 공부', sub:'토지대장 · 건축물대장 · 토지이용계획 · 공시지가', link:'gongbu/', glyph:'▤', badge:'NEW',
+    blurb:'주소 하나로 <b>토지대장·건축물대장·토지이용계획·개별공시지가</b>를 한 화면에 모읍니다. 건폐율·용적률·허가일·위반건축물·층별현황까지 표로 보여 주고, 정부24 법정 서식 그대로 A4 가로 한 장으로 저장합니다.',
+    bullets:[['5탭','기본정보 · 토지대장 · 건축물대장 · 토지이용계획 · 공시지가'],['법정 서식','A4 가로(297×210mm) 표 그대로'],['짧은 주소','「신하리 162-9」처럼 짧게 넣어도 19자리 PNU부터 확정'],['저장','PDF·PNG 동시 (확대 미리보기)']],
+    how:['주소·지번을 넣습니다(짧은 주소도 됩니다).','탭을 넘겨 가며 4대 공부를 확인합니다.','[A4 저장]으로 미리보기를 확인하고 PDF·PNG로 받습니다.'],
+    notes:['자료는 공개 데이터를 그때그때 읽어 옵니다 · 참고용.','토지이용계획은 시·군 조례에 따라 달라집니다 — 최종 판단은 구청 확인이 필요합니다.']},
+  bizcard: {nm:'전자명함 · 매물장', sub:'문자 하나로 5초 매물장 · 내 명함 홈피', link:'bizcard/', glyph:'👤', badge:'무료',
+    blurb:'받은 문자를 붙여넣으면 <b>매물장 한 장</b>이 되고, 내 명함을 붙인 <b>단독 홈피</b>로 손님에게 보낼 수 있습니다. 주인 화면(편집·내보내기)과 손님 화면(저장·바로가기)이 나뉘어 있습니다.',
+    bullets:[['문자 파싱','주소·금액·면적을 문장에서 자동으로 집어냅니다'],['명함','상호·직책·이름·연락처를 크게'],['나누기','주인은 편집, 손님은 저장·바로가기만'],['무료','열쇠 없이 바로 열립니다']],
+    how:['[문자 붙여넣기]에 받은 매물 문자를 넣습니다.','값이 맞는지 확인하고 내 명함을 올립니다.','[보내기]로 링크를 만들어 손님에게 문자로 보냅니다.'],
+    notes:['손님에게는 주인용 편집·금액 메모가 보이지 않습니다.']},
+  thescan: {nm:'더스캔', sub:'서류·영수증 찍으면 바로 스캔', link:'thescan/', glyph:'▣', badge:'NEW',
+    blurb:'종이에 폰을 대고 찍으면 <b>경계를 찾아 자동으로 반듯하게</b> 만듭니다. 여러 장을 한 파일(PDF)로 묶거나, 장을 나누어 저장합니다.',
+    bullets:[['자동 보정','찍으면 네 모서리를 찾아 펴 줍니다'],['묶기','여러 장을 한 PDF로'],['저장','PDF·PNG'],['기기 안','파일은 서버로 보내지 않습니다']],
+    how:['[찍기]로 종이를 찍거나 사진첩에서 고릅니다.','필요 없는 장을 지우고 순서를 맞춥니다.','[전체 저장]으로 PDF로 받습니다.'],
+    notes:['어두운 곳에서는 조명을 켜고 찍으면 글자가 더 살아납니다.']},
+  theeraser: {nm:'더지우개', sub:'사진 글씨·얼룩 지우기', link:'theeraser/', glyph:'⌫', badge:'NEW',
+    blurb:'사진에서 <b>글씨·로고·얼룩</b>을 문질러 지웁니다. 지운 자리는 주변 색으로 메워 원본처럼 남습니다. 매물 사진의 개인정보를 가릴 때 씁니다.',
+    bullets:[['문지르기','지울 곳을 손가락으로 칠합니다'],['메우기','주변 색으로 자연스럽게 채움'],['저장','PNG·JPG'],['기기 안','사진은 서버로 가지 않습니다']],
+    how:['사진을 엽니다.','지울 곳을 문지릅니다.','[저장]으로 내려받습니다.'],
+    notes:['원본은 덮어쓰지 않습니다 — 새 파일로 저장됩니다.']},
+  seller: {nm:'원클릭 셀러', sub:'담기 → 올리기 → 발주', link:'seller/', glyph:'▦', badge:'NEW',
+    blurb:'도매 상품을 <b>담고, 상품명·태그·상세를 만들어 올리고, 발주서까지</b> 한 흐름으로 처리합니다.',
+    bullets:[['담기','상품 링크·사진을 모읍니다'],['만들기','상품명·키워드·상세 문구'],['발주','주문을 발주서로 정리']],
+    how:['상품을 담습니다.','상품명·태그·상세를 만듭니다.','주문이 들어오면 발주서로 정리합니다.'],
+    notes:['판매처 규정(금지어·상표)은 올리기 전에 한 번 더 확인하십시오.']},
+  homepage: {nm:'홈페이지', sub:'사장님 단독 홈페이지 — 준비 중', link:'', glyph:'🌐', badge:'준비', soon:true,
+    blurb:'사장님 가게의 <b>단독 홈페이지</b>를 만들어 드리는 상품입니다. 지금은 준비 중이고, 원하시면 [해주세요]에 적어 주시면 먼저 만듭니다.',
+    bullets:[['준비 중','문의로 순서를 앞당길 수 있습니다']], how:['쇼룸 [무료 이용권]이나 문자로 문의해 주세요.'], notes:[]}
+};
+
+function renderLocal(key, lp){
+  const lp_key = key;
+  document.title = lp.nm + ' — KTS 원클릭';
+  $('#doc').innerHTML = `
+    <div class="shop" style="margin-top:14px">
+      <div class="ico">${dIco(lp_key, lp.icon ? `<img src="${lp.icon}" alt="">` : '<b style="display:grid;place-items:center;width:100%;height:100%;font-size:26px;color:#FFA24D;line-height:1">' + (lp.glyph || '◆') + '</b>')}</div>
+      <div><h1>${lp.nm}</h1><div class="sub">${lp.sub}</div></div>
+    </div>
+    ${lp.badge ? `<div style="margin-top:9px"><span style="font-size:10px;font-weight:900;border-radius:999px;padding:3px 9px;color:#0B2C1B;background:${lp.badge==='준비'?'#FCD34D':(lp.badge==='무료'?'#4ADE80':'linear-gradient(90deg,#FF8A2B,#FFA24D)')}">${lp.badge}</span></div>` : ''}
+    <p class="lead">${lp.blurb}</p>
+    ${lp.link ? `<a class="lock" href="${lp.link}" rel="noopener"><span class="t"><b>${lp.soon ? '지금 열어 보기' : '바로 열기 — 설치·로그인 없이'}</b><span>${lp.sub}</span></span><em>열기 →</em></a>` : ''}
+    ${lp.bullets && lp.bullets.length ? `<h2 class="sec">무엇이 되나요</h2><table class="tbl"><tbody>${lp.bullets.map(([a,b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${lp.how && lp.how.length ? `<h2 class="sec">쓰는 순서</h2><div class="steps">${lp.how.map(t => `<div class="st"><div class="c">${t}</div></div>`).join('')}</div>` : ''}
+    ${lp.notes && lp.notes.length ? `<h2 class="sec">알아 두실 것</h2><ul class="notes">${lp.notes.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}
+    <h2 class="sec">다른 도구</h2>
+    <div class="others">
+      <a href="index.html"><b>쇼룸 홈</b><span>1호 땅·공부 → 4호 옵션까지 한눈에</span></a>
+      ${window.PRODUCTS.filter(x => x.status === 'live' && x.link).slice(0, 3).map(x => `<a href="${x.link}">${dIco(x.k, '<img src="' + x.icon + '" alt="">')}<div><b>${x.nm}</b><span>${x.sub}</span></div></a>`).join('')}
+    </div>
+    <div class="note-block"><p>이 화면은 도구 소개입니다. 실제 도구는 위 [바로 열기]로 들어가 씁니다 — 결제·회원가입 없이 열립니다.</p></div>`;
+}
+
+function renderMissing(key){
+  const LIST = [
+    ['land','1호 통합','면적+경사도+4대 공부를 한 화면에서'],
+    ['area','면적 그리기','필지 담아 면적(㎡·평) 합산 → A4 한 장'],
+    ['gongbu','4대 공부','토지대장·건축물대장·이용계획·공시지가'],
+    ['bizcard','전자명함·매물장','문자 하나로 매물장·내 명함 홈피'],
+    ['thescan','더스캔','서류·영수증 찍으면 바로 스캔'],
+    ['theeraser','더지우개','사진 글씨·얼룩 지우기'],
+    ['seller','원클릭 셀러','담기 → 올리기 → 발주']];
+  document.title = '도구 안내 — KTS 원클릭';
+  $('#doc').innerHTML = `
+    <div style="margin-top:16px;border:1px solid rgba(255,107,0,.4);border-radius:16px;padding:14px 15px;background:linear-gradient(150deg,rgba(255,107,0,.12),rgba(255,255,255,.015) 62%)">
+      <h1 style="margin:0;font-size:18px;font-weight:900;letter-spacing:-.6px">이 주소의 도구를 찾지 못했습니다</h1>
+      <p class="lead" style="margin:8px 0 0">주소 끝의 <b>?k=${escHtml(key)}</b> 가 지금 목록에 없습니다. 아래에서 고르시거나 쇼룸 홈으로 돌아가 주세요. (주소가 바뀐 도구는 <b>detail.html</b> 이 새 주소로 넘겨 줍니다.)</p>
+      <a class="lock" href="index.html" rel="noopener" style="margin-top:10px"><span class="t"><b>쇼룸 홈으로</b><span>1호 땅·공부 → 4호 옵션</span></span><em>홈 →</em></a>
+    </div>
+    <h2 class="sec">이런 도구를 찾으셨나요</h2>
+    <div class="others">
+      ${LIST.map(([k,nm,sub]) => `<a href="detail.html?k=${k}"><b>${nm}</b><span>${sub}</span></a>`).join('')}
+    </div>
+    <h2 class="sec">전체 도구</h2>
+    <div class="others">
+      ${window.PRODUCTS.filter(x => x.status === 'live' && x.link).map(x => `<a href="${x.link}">${dIco(x.k, '<img src="' + x.icon + '" alt="">')}<div><b>${x.nm}</b><span>${x.sub}</span></div></a>`).join('')}
+    </div>`;
+}
+function escHtml(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
 function faqFor(p){
   const base = [
@@ -156,8 +314,11 @@ function faqFor(p){
 function renderDetail(){
 const key = new URLSearchParams(location.search).get('k') || 'theform';
 const p = window.PRODUCTS.find(x => x.k === key);
-if (!p){
-  $('#doc').innerHTML = '<div class="missing">상품을 찾지 못했습니다.<br><a href="index.html" style="color:#FFA24D">전체 도구로 돌아가기</a></div>';
+const lp = (!p && LOCAL_INFO[key]) ? LOCAL_INFO[key] : null;
+if (lp){
+  renderLocal(key, lp);
+} else if (!p){
+  renderMissing(key);
 } else {
   document.title = p.nm + ' — KTS 원클릭';
   const pkgs = (p.price2 || '').split('·').map(s => s.trim()).filter(Boolean);
@@ -196,7 +357,7 @@ if (!p){
   $('#doc').innerHTML = `
     ${demo}
     <div class="shop">
-      <div class="ico"><img src="${p.icon}" alt=""></div>
+      <div class="ico">${dIco(p.k, '<img src="' + p.icon + '" alt="">')}</div>
       <div>
         <h1>${p.nm}</h1>
         <div class="sub">${p.sub}</div>
@@ -215,7 +376,8 @@ if (!p){
       </div>
       ${pkgs.slice(1).map(t => `<div class="pkgrow"><div class="n"><b>${t.split(' ')[0]}</b><span>${t}</span></div><div class="p">${t.split(' ')[0]}</div></div>`).join('')}
     </div>
-    <div class="note-block"><p>이 사이트에서는 결제하지 않고, 구매·문의는 문자로 안내드립니다.</p></div>
+    <div class="note-block"><p>이 사이트에서는 결제하지 않고, 구매·문의는 문자로 안내드립니다. 결제는 ① 크몽·스마트스토어 ② 계좌이체 ③ 이용권 코드 셋 중 하나입니다.</p>
+      <button type="button" class="paygo" data-nm="${p.nm}" data-amt="${(String(p.price).match(/([\d,]{3,})\s*원/)||[,''])[1]}" style="margin-top:7px;border:1px solid rgba(255,162,77,.5);background:rgba(255,107,0,.12);color:#FFC98F;border-radius:9px;padding:7px 11px;font-family:inherit;font-size:11.5px;font-weight:900;cursor:pointer">계좌이체 · 이용권 코드 안내</button></div>
 
     ${p.shot ? `<h2 class="sec">실제 화면</h2><div class="shot"><img src="${p.shot}" alt="${p.nm} 화면" loading="lazy"></div>` : ''}
 
@@ -245,6 +407,13 @@ if (!p){
   else { open.href = '#'; open.textContent = '출시 준비 중'; open.classList.add('soon'); }
   $('#btnBuy').href = 'sms:01020022899?&body=' + encodeURIComponent('[원클릭] ' + p.nm + ' 구매 문의드립니다 (' + p.price + ')');
   $('#btnAsk').href = 'sms:01020022899?&body=' + encodeURIComponent('[원클릭] ' + p.nm + ' 커스텀 의뢰드립니다 (원하는 기능: )');
+  /* 수익 구조 — 이 도구의 결제 안내(계좌이체·이용권 코드) */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.paygo') : null; if (!b) return;
+    e.preventDefault();
+    var amt = +(b.getAttribute('data-amt') || '').replace(/,/g, '') || 0;
+    if (window.KTSPay) KTSPay.open({ label: b.getAttribute('data-nm') || '이용권', amount: amt });
+  });
   const dv = document.getElementById('demoV'), ds = document.getElementById('demoSnd');
   if (dv && ds){
     ds.onclick = () => { dv.muted = !dv.muted; ds.textContent = dv.muted ? '🔇 소리 켜기' : '🔊 소리 끄기'; dv.play().catch(()=>{}); };
@@ -257,7 +426,7 @@ renderDetail();
 document.addEventListener('kts:catalog', () => { renderDetail(); });
 </script>
 
-<!-- 🔑 열쇠·내 박스 (1트랙 2026-11-21) -->
+<!-- 🔑 열쇠·내 박스 -->
 <script>
 (function(){
   var k = new URLSearchParams(location.search).get('k') || 'theform';
@@ -292,6 +461,18 @@ document.addEventListener('kts:catalog', () => { renderDetail(); });
   }, true);
 })();
 </script>
-<script src="helper.js?v=20261122a"></script>
+<script>
+/* 머리글 [?] — 고정 도우미 버튼을 대신한다(U-1: 도크·버튼을 가리지 않게) */
+(function(){
+  var b = document.getElementById('helpBtn'); if (!b) return;
+  b.onclick = function(){
+    if (window.KTS_HELPER && KTS_HELPER.open) { try { KTS_HELPER.open(0); return; } catch(e){} }
+    location.href = 'index.html';
+  };
+})();
+</script>
+<script src="helper.js?v=20261125c"></script>
+<script src="shared/visit.js?v=20261128a" defer></script>
+<script src="/shared/back.js?v=20261129a" defer></script>
 </body>
 </html>

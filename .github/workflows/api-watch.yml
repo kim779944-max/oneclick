@@ -1,0 +1,45 @@
+name: ① 실거래가 API 정상화 감시
+# 329번 ① — 공공데이터포털(data.go.kr) 실거래가 API 가 살아 있는지 6시간마다 확인한다.
+# 키는 GitHub Secrets(DATA_GO_KR_KEY)에만 둔다. 키가 없으면 실패 대신 '건너뜀'으로 기록한다.
+
+on:
+  schedule:
+    - cron: '5 */6 * * *'      # 6시간마다(매시 05분) — 하루 4회
+  workflow_dispatch:
+    inputs:
+      lawd_cd:
+        description: '법정동코드 5자리 (예: 41135 성남시 분당구)'
+        required: false
+        default: '41135'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      KEY: ${{ secrets.DATA_GO_KR_KEY }}
+      LAWD: ${{ inputs.lawd_cd || '41135' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 점검 실행
+        run: |
+          mkdir -p api-watch
+          python3 .github/workflows/scripts/api_watch.py api-watch/last.json
+
+      - name: 결과 보관(90일)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-watch-${{ github.run_id }}
+          path: api-watch/
+          retention-days: 90

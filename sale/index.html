@@ -178,7 +178,7 @@ h1 em{font-style:normal;color:var(--or)}
   .ktsShop span{display:block;font-size:10.5px;font-weight:700;color:#9FB0C8;margin-top:3px;letter-spacing:0}
   .ktsShop:active{transform:translateY(1px)}
 </style>
-</head>
+<link rel="manifest" href="/shared/pwa/sale.webmanifest"></head>
 <body>
 <div id="app">
   <header>
@@ -189,7 +189,7 @@ h1 em{font-style:normal;color:var(--or)}
       <div class="asof" id="asof">기준 11/17</div>
     </div>
   </header>
-<a class="ktsRsv" href="https://autooneclick.com/#coupon" style="display:flex;align-items:center;gap:9px;margin:10px 12px 0;padding:9px 11px;border-radius:12px;border:1px solid rgba(255,107,0,.5);background:linear-gradient(100deg,rgba(255,107,0,.15),rgba(255,255,255,.02) 70%);text-decoration:none;color:#F3F6FA;line-height:1.35;-webkit-tap-highlight-color:transparent"><span style="flex:0 0 auto;font-size:9px;font-weight:900;color:#0B2C1B;background:#4ADE80;border-radius:999px;padding:3px 7px;letter-spacing:.02em">사전예약</span><span style="flex:1;min-width:0"><b style="display:block;font-size:11.5px;font-weight:900;letter-spacing:-.2px">현재 지역 <span style="color:#FFA24D">무료 세팅</span> 사전예약 중</b><i style="display:block;font-style:normal;font-size:10px;font-weight:700;color:#9FB0C8;margin-top:2px;letter-spacing:-.1px">업종·연락처 10초</i></span><span style="flex:0 0 auto;color:#FFA24D;font-weight:900;font-size:15px">→</span></a>
+<a class="ktsRsv" href="https://autooneclick.com/#coupon" style="display:flex;align-items:center;gap:6px;margin:8px 12px 0;padding:4px 9px;border-radius:999px;border:1px solid rgba(255,107,0,.38);background:rgba(255,107,0,.08);text-decoration:none;color:#C7D3E3;line-height:1.25;-webkit-tap-highlight-color:transparent"><span style="flex:0 0 auto;font-size:8.5px;font-weight:900;color:#0B2C1B;background:#4ADE80;border-radius:999px;padding:2px 6px;letter-spacing:.02em">사전예약</span><span style="flex:1;min-width:0;font-size:10.5px;font-weight:800;color:#AFBDD0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">현재 지역 <b style="color:#FFA24D;font-weight:900">무료 세팅</b> 사전예약 중</span><span style="flex:0 0 auto;color:#FFA24D;font-weight:900;font-size:12px">→</span></a>
 
 
   <div class="hero">
@@ -198,7 +198,7 @@ h1 em{font-style:normal;color:var(--or)}
     <p class="lead"><b>도매 대용량·땡처리</b>부터 편의점 1+1까지 — 정가와 비교해 할인율 높은 순으로.</p>
   </div>
 
-  <a class="ktsShop" href="https://autooneclick.com/?from=sale" id="shopMore">더보기 · 원클릭 쇼룸 가기 →<span>더양식 · 더계약서 · 더뷰 · 더상세 한자리</span></a>
+  <a class="ktsShop" href="https://autooneclick.com/?from=sale" id="shopMore">더보기 · 원클릭 쇼룸 가기 →<span>양식만들기 · 표준계약서 · 더뷰 · 더상세 한자리</span></a>
 
   <div class="tabs" id="tabs"></div>
   <div class="filters" id="filters">
@@ -544,9 +544,11 @@ h1 em{font-style:normal;color:var(--or)}
     });
     var d = new Date();
     var hh = ('0' + d.getHours()).slice(-2), mm = ('0' + d.getMinutes()).slice(-2);
+    /* 발주서 날짜는 '주문하는 오늘'이다 — 데이터 기준일(asOfKo)을 쓰면 새벽에 하루 전 날짜가 찍힌다 */
+    var ymd = d.getFullYear() + '년 ' + (d.getMonth()+1) + '월 ' + d.getDate() + '일 (' + '일월화수목금토'[d.getDay()] + ')';
     var lines = [];
-    lines.push('[장보기 발주서] ' + D.asOfKo + ' ' + hh + ':' + mm);
-    lines.push('오늘의 특가 기준 · 매장 확인 후 결제');
+    lines.push('[장보기 발주서] ' + ymd + ' ' + hh + ':' + mm);
+    lines.push('오늘의 특가 기준 · 자료 ' + D.asOfKo.replace(/^\d{4}년\s*/, '') + ' · 매장 확인 후 결제');
     lines.push('────────────────────');
     var total = 0, save = 0, count = 0, orgTotal = 0, noOrg = 0;
     order.forEach(function(s){
@@ -648,7 +650,9 @@ h1 em{font-style:normal;color:var(--or)}
 
 <!-- 공통 UX (1트랙 2026-11-21) — 하루 무료 횟수 · [그 이상 쓰기] · 결과물 표기 -->
 <script>window.KTS_UX_CFG={tool:"sale",wm:["#sheet"],flow:1};</script>
-<script src="../ux.js?v=20261121k"></script>
-<script src="../helper.js?v=20261123a"></script>
+<script src="../ux.js?v=20261125a"></script>
+<script src="../helper.js?v=20261125c"></script>
+<script src="/shared/pwa-install.js?v=20261126" data-name="특가" data-start="/sale/" data-manifest="/shared/pwa/sale.webmanifest" defer></script>
+<script src="/shared/back.js?v=20261129a" defer></script>
 </body>
 </html>
