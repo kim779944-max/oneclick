@@ -44,6 +44,21 @@ button{font-family:inherit;cursor:pointer}
 .cam.on{display:flex}
 .cam video{width:120px;height:90px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#000;transform:scaleX(-1)}
 .cam p{margin:0;font-size:11px;color:var(--ink2);line-height:1.5}
+/* 441 — 전신 점선 프레임 · 정지화면 위 부위 동그라미 */
+.cam .vw{position:relative;flex:0 0 auto;line-height:0}
+.cam .vw::after{content:'';position:absolute;inset:5px;border:1.5px dashed var(--org2);border-radius:6px;pointer-events:none}
+.cam p b{display:block;margin-top:3px;font-size:12px;color:var(--org2);word-break:keep-all}
+.guide{margin:8px 0 0;font-size:12px;color:var(--ink2);line-height:1.55;word-break:keep-all}
+.guide b{color:var(--org2)}
+.shot{margin-top:10px}
+.shot canvas{display:block;width:100%;max-width:100%;height:auto;border-radius:10px;border:1px solid var(--line);background:#000}
+.shot small{display:block;margin-top:4px;font-size:11px;color:var(--ink2)}
+.parts{margin:8px 0 0;padding:0;list-style:none}
+.parts li{display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px;line-height:1.5;word-break:keep-all}
+.parts li:first-child{border-top:0}
+.parts li b{flex:0 0 3.4em;color:var(--org2);font-weight:900}
+.aiwarn{margin:8px 0 0;padding:8px 10px;border-radius:10px;border:1px solid var(--gold);background:rgba(224,178,90,.08);font-size:12.5px;color:var(--gold);line-height:1.55;word-break:keep-all}
+.retake{margin-top:8px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#12203c;color:var(--ink);font-size:14px;font-weight:800}
 .msg{margin-top:7px;font-size:11.5px;color:var(--org2);min-height:0}
 .auto{display:flex;align-items:flex-start;gap:8px;margin-top:8px;font-size:12px;color:var(--ink2);line-height:1.5}
 .auto span{flex:1;min-width:0;word-break:keep-all}
@@ -141,7 +156,7 @@ body.pvon .toast{bottom:auto;top:64px}
         <div class="meter"><i id="camBar"></i><em id="camTh"></em></div>
         <div class="st"><span>지금 <b id="camVal">0</b>%</span><span>반응 기준 <b id="camThV">18</b>%</span></div>
         <input type="range" id="camRange" min="4" max="60" value="18" aria-label="움직임 반응 기준">
-        <div class="cam" id="camBox"><video id="vid" playsinline muted></video><p>화면 속 밝기 변화로 움직임 크기만 잽니다. 영상은 저장·전송하지 않습니다.</p></div>
+        <div class="cam" id="camBox"><div class="vw"><video id="vid" playsinline muted></video></div><p>화면 속 밝기 변화로 움직임 크기만 잽니다. 영상은 저장·전송하지 않습니다.<b>머리부터 꼬리까지 전신이 다 보이게 찍어 주세요</b></p></div>
         <div class="msg" id="camMsg"></div>
       </div>
     </div>
@@ -151,12 +166,17 @@ body.pvon .toast{bottom:auto;top:64px}
   <section class="card" id="aiCard">
     <h2><i>AI</i>지금 상태 보기 <span style="font-weight:700;color:var(--ink2);font-size:12px">사진 1장 + 3초 소리 크기</span></h2>
     <button type="button" class="aibtn" id="aiBtn">AI로 상태 보기 (3초)</button>
+    <p class="guide">📸 <b>머리부터 꼬리까지 전신이 다 보이게</b> 찍어 주세요. 사진을 찍으면 카메라·마이크는 바로 꺼지고, 그 사진으로 귀·입·앞다리·꼬리를 짚어 드립니다.</p>
     <div class="aimsg" id="aiMsg" role="status" aria-live="polite"></div>
+    <div class="shot" id="shotBox" hidden><canvas id="shotCv" role="img" aria-label="찍은 사진과 부위 표시"></canvas><small>찍은 사진은 이 화면에만 보이고 저장·전송하지 않습니다(분석 1회 제외).</small></div>
     <div class="aires" id="aiRes" hidden>
       <div class="ail"><b id="aiLabel">—</b><span id="aiConfT">신뢰도 0</span></div>
       <div class="conf"><i id="aiConf"></i><em style="left:40%"></em></div>
       <p class="aiadv" id="aiAdv"></p>
       <p class="aireason" id="aiReason"></p>
+      <ul class="parts" id="aiParts"></ul>
+      <p class="aiwarn" id="aiWarn" hidden></p>
+      <button type="button" class="retake" id="aiRetake" hidden>다시 찍기</button>
       <button type="button" class="aisig" id="aiSig" hidden>추천 신호 내기</button>
     </div>
   </section>
@@ -429,7 +449,7 @@ function frameJpeg(){
   return c.toDataURL('image/jpeg', 0.8);
 }
 $('aiBtn').onclick = async function(){
-  var btn = this; btn.disabled = true; $('aiRes').hidden = true; aiMsg('카메라·마이크를 켜는 중…');
+  var btn = this; btn.disabled = true; $('aiRes').hidden = true; $('shotBox').hidden = true; aiMsg('카메라·마이크를 켜는 중…');
   try{
     var camOk = await ensure($('camBtn'), function(){ return !!cam; });
     if (!camOk){ aiMsg('카메라/마이크 권한이 없습니다 — 주소창 왼쪽 자물쇠에서 카메라를 허용한 뒤 다시 눌러 주세요.'); return; }
@@ -441,7 +461,10 @@ $('aiBtn').onclick = async function(){
       var t0 = Date.now(), t = setInterval(function(){ var m = micLevelNow(); if (m){ acc.n++; acc.rms += m.rms; acc.zcr += m.zcr; if (m.peak > acc.peak) acc.peak = m.peak; } if (Date.now() - t0 >= 3000){ clearInterval(t); r(); } }, 60);
     });
     var img = frameJpeg();
+    /* 441 — 사진을 확보한 즉시 카메라·마이크를 끈다(분석 중·결과 중 표시등 꺼짐) */
+    stopCam(); stopMic();
     if (!img){ aiMsg('카메라 화면을 아직 받지 못했습니다 — 잠시 뒤 다시 눌러 주세요.'); return; }
+    shotSrc = img; $('shotBox').hidden = false; drawParts(img, []);
     var audioF = acc.n ? {rms: Math.round(acc.rms / acc.n), peak: acc.peak, zcr: Math.min(100, Math.round(acc.zcr / acc.n)), seconds: 3} : null;
     aiMsg('AI가 보는 중…');
     var r = await fetch(API, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({species: pet, prev: lastAi ? lastAi.label : '', image: img, audio: audioF})});
@@ -451,6 +474,36 @@ $('aiBtn').onclick = async function(){
   }catch(e){ aiMsg('AI 분석을 하지 못했습니다(인터넷 확인) — 잠시 뒤 다시 눌러 주세요.'); }
   finally{ btn.disabled = false; }
 };
+/* 441 — 정지화면 위에 부위별 동그라미(좌표는 사진 기준 0~1000) */
+function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+var shotSrc = '', PART_ORDER = ['귀', '앞다리', '입', '꼬리'];
+function drawParts(src, parts){
+  return new Promise(function(res){
+    var im = new Image();
+    im.onload = function(){
+      var cv = $('shotCv'), box = $('shotBox'), dpr = Math.min(3, window.devicePixelRatio || 1);
+      var cw = Math.max(200, box.clientWidth || 320), ch = Math.round(cw * im.naturalHeight / im.naturalWidth);
+      cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+      var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.drawImage(im, 0, 0, cw, ch);
+      var F = '"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+      (parts || []).forEach(function(p){
+        var x = p.x / 1000 * cw, y = p.y / 1000 * ch, r = Math.max(10, p.r / 1000 * Math.min(cw, ch));
+        g.lineWidth = 3; g.strokeStyle = '#ff6b00';
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+        var t = p.part; g.font = '800 12px ' + F;
+        var tw = g.measureText(t).width + 10, tx = Math.min(cw - tw - 2, Math.max(2, x - tw / 2)), ty = y - r - 20;
+        if (ty < 2) ty = Math.min(ch - 20, y + r + 4);
+        g.fillStyle = 'rgba(11,21,38,.88)'; g.fillRect(tx, ty, tw, 18);
+        g.fillStyle = '#ffa347'; g.textBaseline = 'middle'; g.fillText(t, tx + 5, ty + 9.5);
+      });
+      res();
+    };
+    im.onerror = function(){ res(); };
+    im.src = src;
+  });
+}
+window.drawParts = function(src, parts){ $('shotBox').hidden = false; shotSrc = src; return drawParts(src, parts); };
 function aiShow(j, audioF){
   var low = j.confidence < 40;
   aiMsg('');
@@ -460,12 +513,40 @@ function aiShow(j, audioF){
   $('aiConf').style.width = j.confidence + '%';
   $('aiAdv').textContent = low ? '반려동물의 얼굴·몸 전체가 보이게, 밝은 곳에서 다시 찍어 주세요.' : j.advice;
   $('aiReason').textContent = (low && j.label !== '동물 안 보임' ? '가장 가까운 추정: ' + j.label + ' · ' : '') + (j.reason ? '근거: ' + j.reason : '');
+  /* 441 — 부위 풀이 목록 · 꼬리/귀/앞다리 빠짐 안내 · 다시 찍기 */
+  var none = j.label === '동물 안 보임';
+  var parts = none ? [] : (j.parts || []).slice().sort(function(a, b){ return PART_ORDER.indexOf(a.part) - PART_ORDER.indexOf(b.part); });
+  if (shotSrc) drawParts(shotSrc, parts);
+  $('aiParts').innerHTML = parts.map(function(p){ return '<li><b>' + esc(p.part) + '</b><span>' + esc(p.note || '') + '</span></li>'; }).join('');
+  var has = {}; parts.forEach(function(p){ has[p.part] = 1; });
+  var warn = [];
+  if (!none && !parts.length) warn.push('부위를 알아보지 못했습니다 — 전신이 보이게 다시 찍어 주세요.');
+  else if (!none){
+    if (!has['꼬리']) warn.push('꼬리가 화면 밖에 있어요 — 조금 뒤로 물러서 찍으면 더 정확해요.');
+    if (!has['귀']) warn.push('귀가 안 보여요 — 머리가 화면에 다 들어오게 찍어 주세요.');
+    if (!has['앞다리']) warn.push('앞다리가 안 보여요 — 몸 아래까지 보이게 찍어 주세요.');
+  }
+  $('aiWarn').hidden = !warn.length; $('aiWarn').innerHTML = warn.map(esc).join('<br>');
+  $('aiRetake').hidden = false;
   var sg = low ? 'none' : j.signal;
   $('aiSig').hidden = sg === 'none'; $('aiSig').dataset.k = sg; $('aiSig').textContent = '추천 신호 내기 — ' + (SIGNAME[sg] || sg);
-  lastAi = {t: Date.now(), pet: pet, label: low ? '판단 어려움' : j.label, conf: j.confidence, signal: null, react: null, audio: audioF};
+  lastAi = {t: Date.now(), pet: pet, label: low ? '판단 어려움' : j.label, conf: j.confidence, signal: null, react: null, audio: audioF, parts: parts.map(function(p){ return p.part; })};
   ALOG.unshift(lastAi); ALOG = ALOG.slice(0, 40); aiSave(ALOG); aiRender();
 }
-$('aiSig').onclick = function(){ play(this.dataset.k, 'AI 추천', null); };
+/* 추천 신호를 누르면 반응을 5초 재려고 그때만 다시 켜고, 다 재면 다시 끈다(441) */
+$('aiSig').onclick = async function(){
+  var k = this.dataset.k, wasCam = !!cam, wasMic = !!mic;
+  if (!wasCam) await ensure($('camBtn'), function(){ return !!cam; });
+  if (!wasMic) await ensure($('micBtn'), function(){ return !!mic; });
+  play(k, 'AI 추천', null);
+  setTimeout(function(){ if (!wasCam) stopCam(); if (!wasMic) stopMic(); }, 5300);
+};
+$('aiRetake').onclick = function(){
+  $('aiRes').hidden = true; $('aiWarn').hidden = true; $('aiParts').innerHTML = ''; $('shotBox').hidden = true; shotSrc = '';
+  var cv = $('shotCv'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+  if (!cam) $('camBtn').onclick();
+  aiMsg('카메라를 다시 켰습니다 — 전신이 보이게 맞춘 뒤 [AI로 상태 보기]를 눌러 주세요.');
+};
 /* 신호 뒤 5초 동안 움직임·소리 최고값을 재서 '반응'으로 남긴다 */
 function watchReaction(sigKey){
   if (!lastAi || Date.now() - lastAi.t > 120000 || lastAi.signal) return;
