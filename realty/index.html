@@ -329,6 +329,18 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
       }
     }
     m = s.match(RE_B_SALE); if(m){ var sl = wonNum(m[1]); if(sl) o.sale = sl; }
+    /* 455 — 「보증금 1억/800」「보증금 2500/100」: 슬래시 뒤 단위 없는 숫자는 월세(만 원). 보증금도 단위가 없으면 만 원 */
+    if(o.monthly == null){
+      m = s.match(/(?:보증금|보증|보)\s*[)\]）]?\s*[:：]?\s*((?:[\d,]+(?:\.\d+)?\s*(?:억|천만|백만|만|천)?\s*)+)\/\s*([\d,]{1,6})(?![\d,.]|\s*(?:억|평|㎡|층|호))/);
+      if(m){
+        var mo = parseFloat(String(m[2]).replace(/,/g, ''));
+        if(isFinite(mo) && mo > 0) o.monthly = mo * 1e4;
+        if(o.deposit == null){
+          var dv = /[억천만백]/.test(m[1]) ? wonNum(m[1]) : parseFloat(String(m[1]).replace(/,/g, '')) * 1e4;
+          if(dv) o.deposit = dv;
+        }
+      }
+    }
     return o;
   }
 
@@ -432,6 +444,8 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
     var t = String(raw || "").replace(/\r/g," ").replace(/\n/g," ");
     t = t.replace(/\[Web발신\]/g," ").replace(/\(광고\)/g," ");
     t = t.replace(/무료\s*수신거부[^.]*$/," ");
+    /* 455 — 「매가 7억5000」처럼 억 뒤에 단위 없이 붙인 1~4자리 숫자는 만 원(7억 5천만). 평·㎡·층 같은 단위가 붙으면 건드리지 않는다 */
+    t = t.replace(/(\d)\s*억\s*(\d{1,4})(?![\d,.]|\s*(?:만|천|백|억|평|㎡|m|%|층|호|년|개|세대|원|대(?=\s*\d)|필지|칸))/g, "$1억$2만");
     return t.replace(/\s+/g," ").trim();
   }
   function isRealty(raw){
@@ -445,6 +459,8 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
   }
   function hasDealWord(t){
     for(var i=0;i<DEAL_GATE.length;i++){ if(t.indexOf(DEAL_GATE[i]) > -1) return true; }
+    /* 455 — 「매가 7억5천」「매매가 12억」은 그 자체가 매매 표시(물건 명사가 없어도 매물) */
+    if(/(?:매매가|매가)\s*[:：]?\s*[\d,]+(?:\.\d+)?\s*억/.test(t)) return true;
     /* 302수리C — DEAL_GATE 낱말이 없어도 「=매23억」 같은 매 표시 + 물건 명사면 매물 */
     if(/(?:^|[\s=\/])매\s*[\d,]/.test(t) && hasKindNoun(t)) return true;
     /* 「융자9억3천 … /보)1억2천/월800」처럼 임대 조건을 붙여 보낸 상가·건물 문자 */
@@ -577,6 +593,10 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
     var b = briefOf(t);
     var areaTxt = areaOf(t) || (b.landM2 ? b.landM2.toLocaleString('ko-KR') + '㎡' : '');
     var priceTxt = (b.sale != null) ? wonText(b.sale) : priceOf(t);
+    /* 455 — 매매가 없이 보증금만 있으면(「보증금 1억/800 권리5천」) 첫 금액은 매매가가 아니라 임대 조건이다 */
+    if(b.sale == null && b.deposit && priceTxt && wonNum(priceTxt) === b.deposit){
+      priceTxt = '보 ' + wonText(b.deposit) + (b.monthly ? ' / 월 ' + wonText(b.monthly) : '');
+    }
     var l = {
       key: keyOf(String(text||"")), src: src || "문자", from: from || "", time: when || "",
       type: dealType(t) || (b.sale ? '매매' : ''), kind: kindOf(t), region: regionOf(t), price: priceTxt,
