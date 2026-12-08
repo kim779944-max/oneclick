@@ -298,6 +298,9 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
       var v = parseFloat(String(m[1]).replace(/,/g, ''));
       if(!isFinite(v)) continue;
       var u = m[2];
+      /* 455 — 「융자 5억 12억」: 앞 금액보다 같거나 큰 단위가 다시 나오면 다음 금액이다(더하지 않는다) */
+      var uv = u === '억' ? 1e8 : u === '천만' ? 1e7 : u === '백만' ? 1e6 : u === '만' ? 1e4 : (last >= 1e8 ? 1e7 : 1e3);
+      if(hit && uv >= last) break;
       if(u === '억'){ total += v * 1e8; last = 1e8; }
       else if(u === '천만'){ total += v * 1e7; last = 1e7; }
       else if(u === '백만'){ total += v * 1e6; last = 1e6; }
@@ -552,6 +555,8 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
     return res.length > 24 ? res.slice(0,24) : res;
   }
   function priceOf(t){
+    /* 455 — 관리비·권리금·융자·보증금 금액은 물건 가격이 아니다 */
+    t = String(t || '').replace(/(?:관리비|권리금|권리|융자금|융자|대출|보증금|보증|월세)\s*[:：)]?\s*[\d,]+(?:\.\d+)?\s*(?:억(?:\s*[\d,]+(?:\.\d+)?\s*(?:천만|백만|만|천))?|천만|백만|만|천)?(?:\s*\/\s*[\d,]+)?/g, ' ');
     var m = RE_PRICE1.exec(t);
     if(m){ return m[1] + "억" + (m[2] ? " " + m[2] + (m[3] === "천" ? "천만" : "만") : ""); }
     m = RE_PRICE2.exec(t);
@@ -606,7 +611,7 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
     var areaTxt = areaOf(t) || (b.landM2 ? b.landM2.toLocaleString('ko-KR') + '㎡' : '');
     var priceTxt = (b.sale != null) ? wonText(b.sale) : priceOf(t);
     /* 455 — 매매가 없이 보증금만 있으면(「보증금 1억/800 권리5천」) 첫 금액은 매매가가 아니라 임대 조건이다 */
-    if(b.sale == null && b.deposit && priceTxt && wonNum(priceTxt) === b.deposit){
+    if(b.sale == null && b.deposit && (!priceTxt || wonNum(priceTxt) === b.deposit)){
       priceTxt = '보 ' + wonText(b.deposit) + (b.monthly ? ' / 월 ' + wonText(b.monthly) : '');
     }
     var l = {
