@@ -48,10 +48,10 @@
     'font-family:inherit;font-size:10.5px;font-weight:900;cursor:pointer}' +
     '.kux-hid{display:none!important}' +
     '.kux-flowwrap{width:100%}' +
-    '.kux-flow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:9px 0 0;width:100%}' +
+    '.kux-flow{display:grid;grid-template-columns:1fr;gap:6px;margin:9px 0 0;width:100%}' +
     '.kux-flow button{font-family:inherit;font-size:11px;font-weight:900;border-radius:9px;padding:9px 4px;cursor:pointer;' +
     'border:1px solid #2E4370;background:#12203C;color:#DCE6F2}' +
-    '.kux-flow button.p{background:linear-gradient(180deg,#FF8A2B,#FF6B00);border-color:#FF6B00;color:#0A1224}' +
+    '.kux-flow button.p{background:linear-gradient(180deg,#FF8A2B,#FF6B00);border-color:#FF6B00;color:#0A1224;font-size:14px;padding:13px 8px}' +
     '.kux-full{position:fixed;inset:0;z-index:400;background:#070D1C;overflow:auto;font-family:inherit}' +
     '.kux-full .bar{position:sticky;top:0;left:auto;right:auto;bottom:auto;transform:none;width:auto;max-width:none;display:flex;align-items:center;gap:7px;padding:11px 14px;background:rgba(7,13,28,.96);border-bottom:1px solid #1B2946}' +
     '.kux-full .bar b{font-size:12px;font-weight:900;color:#F3F6FA;flex:1}' +
@@ -213,7 +213,7 @@
     return null;
   }
   function guideLine() {
-    return '결과물은 <b>[확인하기] → 전체뷰 → [저장] · [공유하기]</b> 순서로 받으세요.' +
+    return '<b>[확인하기]</b>를 누르면 크게 보이고, 그 화면 위에서 [저장(인쇄)] · [공유]를 누릅니다.' +
       (master() ? ' (대표님 화면 — 아래 파란 글씨 표시 없음)' : '');
   }
   /* 4버튼 막대를 붙일 자리.
@@ -247,10 +247,8 @@
     host.setAttribute('data-kux-flow', '1');
     var bar = d.createElement('div');
     bar.className = 'kux-flow';
-    bar.innerHTML = '<button type="button" class="p" data-f="check">확인하기</button>' +
-      '<button type="button" data-f="full">전체뷰</button>' +
-      '<button type="button" data-f="save">저장</button>' +
-      '<button type="button" data-f="share">공유하기</button>';
+    /* 11장 P2 — 같은 크기 4버튼 대신 [확인하기] 하나를 크게. 저장·공유는 확인 화면(전체뷰) 위 막대 안에 */
+    bar.innerHTML = '<button type="button" class="p" data-f="full">확인하기 — 크게 보고 저장·공유</button>';
     /* 첫 화면을 덮지 않도록 — 순서 안내는 결과가 생겨 이 4버튼이 붙을 때 같이 붙는다 */
     var mp = mountPoint(host);
     var put = function (el) { if (mp.before) mp.parent.insertBefore(el, mp.before); else mp.parent.appendChild(el); };
@@ -278,27 +276,33 @@
         var ov = d.createElement('div'); ov.className = 'kux-full';
         ov.innerHTML = '<div class="bar"><b>' + (CFG.toolTitle || '결과 전체뷰') + '</b>' +
           '<button type="button" data-x="print">저장(인쇄)</button>' +
+          '<button type="button" data-x="share">공유</button>' +
           '<button type="button" data-x="close">닫기 ✕</button></div>' +
           '<div class="body">' + host.innerHTML + '</div>';
         d.body.appendChild(ov);
         ov.addEventListener('click', function (ev) {
           var t = ev.target.closest ? ev.target.closest('[data-x]') : null;
           if (!t) return;
-          if (t.getAttribute('data-x') === 'close') { ov.remove(); d.body.classList.remove('kux-printfull'); }
+          var xa = t.getAttribute('data-x');
+          if (xa === 'close') { ov.remove(); d.body.classList.remove('kux-printfull'); }
+          else if (xa === 'share') shareNow();
           else printNow();
         });
         if (!master()) seal(ov.querySelector('.body'));
       } else if (f === 'save') {
         printNow();
       } else if (f === 'share') {
+        shareNow();
+      }
+    });
+    function shareNow() {
         var txt = (host.innerText || host.textContent || '').trim().slice(0, 400);
         if (w.navigator && w.navigator.share) {
           w.navigator.share({ title: CFG.toolTitle || 'KTS 원클릭', text: txt, url: w.location.href }).catch(function () {});
         } else if (w.navigator && w.navigator.clipboard) {
           w.navigator.clipboard.writeText(txt).then(function () { toastMsg('복사했습니다 — 카톡에 붙여 넣으세요'); }, function () {});
         }
-      }
-    });
+    }
   }
   function toastMsg(m) {
     var t = d.querySelector('.kux-toast');
