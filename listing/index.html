@@ -602,7 +602,9 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
       '</div>';
 
     /* 11장 P2 — 표 안 「미확인」 칸을 누르면 그 주소로 4대 공부를 바로 연다 */
-    Array.prototype.forEach.call(S.querySelectorAll('.overview span.unk'), function (u) {
+    Array.prototype.forEach.call(S.querySelectorAll('.overview tr'), function (tr) {
+      var th = tr.querySelector('th'), u = tr.querySelector('span.unk');
+      if (!u || !th || !/용도지역|준공|대지|연면적|구조|공시지가/.test(th.textContent)) return;   /* 공부로 확인되는 줄만, 줄마다 한 번 */
       var a = document.createElement('a'); a.className = 'unk unk-go'; a.href = gongbuHref;
       if (gongbuTarget.indexOf('_blank') > -1) { a.target = '_blank'; a.rel = 'noopener'; } else if (gongbuTarget.indexOf('_top') > -1) a.target = '_top';
       a.title = '4대 공부에서 확인'; a.innerHTML = '미확인<i class="unk-gi"> · 공부 확인 →</i>'; u.parentNode.replaceChild(a, u);
