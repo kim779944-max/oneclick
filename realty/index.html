@@ -221,7 +221,7 @@
   </footer>
 </div>
 
-<script src="/shared/addr.js?v=20261208a"></script>
+<script src="/shared/addr.js?v=20261208b"></script>
 <script>
 function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
 
@@ -897,6 +897,23 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
     try { sessionStorage.setItem("kts_poster_hand", JSON.stringify(toListing(x))); } catch(e){}
     location.href = "../listing/poster.html?from=realty";
   }
+  /* 440 — 4대 공부로 넘길 주소: 정리된 주소 → 지역+지번 → 원문 첫 줄 */
+  function gongbuAddr(x){
+    if(x.addr) return x.addr;
+    var parts = String((x.region || '') + ' ' + (x.jibun || '')).split(/\s+/).filter(function(v, i, a){ return v && a.indexOf(v) === i; });
+    if(x.jibun) return parts.join(' ');
+    var first = String(x.text || '').split(/\r?\n/)[0];
+    var ad = addrOf(first);
+    return ad ? ad.addr : '';
+  }
+  var VIEW_KEY = 'kts_realty_view_v1';
+  function saveView(){
+    try { sessionStorage.setItem(VIEW_KEY, JSON.stringify({ items: items, filter: filter, dupCount: dupCount, raw: $("raw").value, scrollY: window.scrollY || 0 })); } catch(e){}
+  }
+  function goGongbu(x){
+    saveView();
+    location.href = '../gongbu/?q=' + encodeURIComponent(gongbuAddr(x)) + '&from=realty&k=' + encodeURIComponent(x.key || '');
+  }
   function handTo(x){
     try { sessionStorage.setItem("kts_realty_hand", JSON.stringify(toListing(x))); }
     catch(e){ say("이 브라우저에서는 넘길 수 없습니다. JSON으로 복사해 [매물장 만들기]에 붙여넣어 주세요.", true); return; }
@@ -981,6 +998,15 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
     go3.type = "button";
     go3.onclick = function(){ handPoster(x); };
     c.appendChild(go3);
+
+    /* 440 — 이 매물 주소를 들고 4대 공부로(같은 탭) · 돌아오면 카드·필터·스크롤 그대로 */
+    var ga = gongbuAddr(x);
+    if(ga){
+      var go4 = el("button", "go2 ghost", "4대 공부 →");
+      go4.type = "button";
+      go4.onclick = function(){ goGongbu(x); };
+      c.appendChild(go4);
+    }
     return c;
   }
 
@@ -1126,7 +1152,20 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
   $("btnClear").onclick = function(){
     $("raw").value = ""; items = []; shown = []; dupCount = 0; filter = "전체";
     $("result").hidden = true; say("");
+    try { sessionStorage.removeItem(VIEW_KEY); } catch(e){}
   };
+  /* 440 — 4대 공부에서 돌아오면 정리해 둔 카드·필터·스크롤을 그대로 되살린다(이 브라우저 탭 안에서만) */
+  (function restoreView(){
+    if(/[?&](?:q|from)=/.test(location.search)) try { history.replaceState(null, '', location.pathname); } catch(e){}
+    var v = null;
+    try { v = JSON.parse(sessionStorage.getItem(VIEW_KEY) || 'null'); } catch(e){}
+    if(!v || !v.items || !v.items.length) return;
+    items = v.items; filter = v.filter || "전체"; dupCount = v.dupCount || 0;
+    if(v.raw) $("raw").value = v.raw;
+    render();
+    var y = +v.scrollY || 0;
+    requestAnimationFrame(function(){ window.scrollTo(0, y); setTimeout(function(){ window.scrollTo(0, y); }, 120); });
+  })();
   $("btnSample").onclick = function(){
     $("raw").value = SAMPLE;
     say("예시를 넣었습니다. [1초 정리]를 눌러 보세요.");

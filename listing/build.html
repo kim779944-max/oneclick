@@ -129,7 +129,7 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
       <h2>숫자 검증 체크리스트</h2>
       <ol class="chk" id="chk"></ol>
     </div>
-    <div class="acts noprint"><button class="btn or" type="button" id="save">매물장 저장(HTML 1개)</button><button class="btn" type="button" id="print">A4 인쇄</button></div>
+    <div class="acts noprint"><button class="btn or" type="button" id="save">매물장 저장(HTML 1개)</button><button class="btn" type="button" id="print">A4 인쇄</button><button class="btn" type="button" id="gongbu">4대 공부 →</button></div>
     <iframe id="pvf" src="index.html?preview=1" title="매물장 미리보기(390)"></iframe>
   </aside>
 </main>
@@ -286,6 +286,25 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
   document.getElementById('print').addEventListener('click', function () { try { PV.contentWindow.focus(); PV.contentWindow.print(); } catch (e) { window.open('index.html?m=' + encodeURIComponent(read().id), '_blank', 'noopener'); } });
 
   /* 매물수집기(realty)에서 넘어온 매물 — 문자 하나로 매물장 5초 완성 */
+  /* 440 — 4대 공부로 갔다가 돌아오면 쓰던 폼을 그대로(이 브라우저 탭 안에서만) */
+  var BACK_KEY = 'kts_build_back_v1';
+  function goGongbu(l) {
+    l = l || read();
+    var q = String(l.address || '').trim();
+    if (!q) { toast('주소 칸을 먼저 채워 주세요'); return; }
+    try { sessionStorage.setItem(BACK_KEY, JSON.stringify(l)); } catch (e) { }
+    location.href = '../gongbu/?q=' + encodeURIComponent(q) + '&from=build&m=' + encodeURIComponent(l.id || '');
+  }
+  document.getElementById('gongbu').addEventListener('click', function () { goGongbu(); });
+  /* 미리보기 칸 안의 [4대 공부]는 창 전체로 열리므로, 떠나기 직전 폼을 맡겨 둔다.
+     되살리기는 4대 공부가 돌려보낸 주소(?m=)로 들어왔을 때만 한다. */
+  window.addEventListener('pagehide', function () { try { sessionStorage.setItem(BACK_KEY, JSON.stringify(read())); } catch (e) { } });
+  function takeBack() {
+    var raw = null;
+    try { raw = sessionStorage.getItem(BACK_KEY); sessionStorage.removeItem(BACK_KEY); } catch (e) { }
+    if (!raw) return null;
+    try { var o = JSON.parse(raw); return o && (o.title || o.address) ? o : null; } catch (e) { return null; }
+  }
   function takeHand() {
     var raw = null;
     try { raw = sessionStorage.getItem('kts_realty_hand'); } catch (e) { }
@@ -298,6 +317,18 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
     SEEDS = a[0].listings || []; var s = document.getElementById('seed');
     s.innerHTML = SEEDS.map(function (l, i) { return '<option value="' + i + '">' + l.id + ' · ' + l.title + (l.private ? ' (비공개)' : '') + '</option>'; }).join('');
     s.addEventListener('change', function () { fill(SEEDS[+s.value]); });
+    var back = /[?&]m=/.test(location.search) ? takeBack() : null;
+    if (/[?&](?:m|from)=/.test(location.search)) try { history.replaceState(null, '', location.pathname); } catch (e) { }
+    if (back) {
+      var bo = document.createElement('option');
+      bo.value = ''; bo.textContent = '쓰던 매물 · ' + (back.title || back.address || '');
+      s.insertBefore(bo, s.firstChild); s.value = '';
+      fill(back);
+      if (!(PV.contentWindow && PV.contentWindow.KTS_LISTING)) PV.addEventListener('load', function () { setTimeout(push, 150); }, { once: true });
+      else setTimeout(push, 150);
+      toast('4대 공부에서 돌아왔습니다 · 쓰던 내용 그대로입니다');
+      return;
+    }
     var hand = takeHand();
     if (hand) {
       if ((!hand.broker || !hand.broker.name) && a[1]) hand.broker = a[1];   // 명함은 내 명함(예시)으로

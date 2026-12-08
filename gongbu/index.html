@@ -227,7 +227,7 @@ body.has-p .empty-hint{display:none!important}
 </style>
 <link rel="manifest" href="/shared/pwa/gongbu.webmanifest"></head><body><div id="app">
 <header>
-  <button class="back gb" type="button" id="goBack" aria-label="뒤로 가기" onclick="if(document.referrer&amp;&amp;history.length>1){history.back()}else{location.href='/'}">← 뒤로</button>
+  <button class="back gb" type="button" id="goBack" aria-label="뒤로 가기" onclick="ktsGoBack()">← 뒤로</button>
   <a class="back home" href="/">원클릭</a>
   <img class="hicon" src="/gongbu/icon-192.png" alt="" width="20" height="20">
   <span class="brand">KTS <i>4대 공부</i></span>
@@ -399,6 +399,7 @@ body.has-p .empty-hint{display:none!important}
   </div>
   <p class="pvhint">297×210mm A4 가로 · 두 손가락으로 확대 · Esc 닫기</p>
 </div>
+<script src="/shared/addr.js?v=20261208b"></script><!-- 440: 붙여 쓴 주소 정규화(realty·listing과 같은 규칙) -->
 <script src="../v/ktspdf.js?v=20261125a"></script><!-- 234번: 4대 공부 열람 결과 PDF 저장(기기 안에서 직접) -->
 <script>
 (function(){
@@ -1637,6 +1638,18 @@ function run(){
   var q=($('#q').value||'').trim();
   if(!q){ toast('주소나 지번을 한 줄 넣어 주세요'); return }
   if(S.busy) return;
+  /* 440 — 붙여 쓴 주소(당진시정미면수당리679-3)를 띄어 쓴 꼴로 고쳐 넣고 그 값으로 조회한다 */
+  if(window.KTS_ADDR){
+    var nq=KTS_ADDR.normalize(q);
+    if(nq!==q){ q=nq; $('#q').value=q }
+    /* 번지(숫자)가 하나도 없는 문장은 주소가 아니다 — 그럴듯한 곳을 지어내 조회하지 않는다 */
+    if(!KTS_ADDR.parse(q)&&!/\d/.test(q)){
+      setQ('주소 아님');
+      $('#tojiBody').innerHTML=state('err','주소가 아닌 문장으로 보입니다 — 지번까지 넣어 주세요(예: 당진시 정미면 수당리 679-3)');
+      toast('주소가 아닌 문장으로 보입니다 — 지번까지 넣어 주세요');
+      return;
+    }
+  }
   busy(true); setHead('조회 중'); setQ('주소 찾는 중');
   ['#cSum'].forEach(function(s){ $(s).classList.add('hide') });
   $('#tojiBody').innerHTML=state('ing','토지대장 조회 중…');
@@ -1981,6 +1994,24 @@ buildChips(); paintKeyState(); wireSang(); sangPaint(); updateNav();
 })();
 $('#dgk').value=(S.dgk&&S.dgk!==DG_DEF)?S.dgk:'';
 /* 주소 파라미터 지원: ?q=... */
+/* 440 — 어디서 왔는지(from) 알고, [← 뒤로]와 폰 뒤로가기 둘 다 그곳으로 돌려보낸다 */
+var KTS_FROM=(location.search.match(/[?&]from=([^&]*)/)||[])[1]||'';
+var KTS_M=decodeURIComponent((location.search.match(/[?&]m=([^&]*)/)||[])[1]||'');
+function ktsBackUrl(){
+  if(KTS_FROM==='realty') return '/realty/';
+  if(KTS_FROM==='listing') return '/listing/?m='+encodeURIComponent(KTS_M);
+  if(KTS_FROM==='build') return '/listing/build.html?m='+encodeURIComponent(KTS_M||'back');
+  return '';
+}
+window.ktsGoBack=function(){
+  var u=ktsBackUrl();
+  if(u){ location.replace(u); return }
+  if(document.referrer&&history.length>1){ history.back() } else { location.href='/' }
+};
+if(ktsBackUrl()){
+  try{ history.pushState({kts:1},'') }catch(e){}
+  window.addEventListener('popstate',function(){ location.replace(ktsBackUrl()) });
+}
 var pq=(location.search.match(/[?&]q=([^&]*)/)||[])[1];
 if(pq){ try{ $('#q').value=decodeURIComponent(pq.replace(/\+/g,' ')); run() }catch(e){} }
 window.__KTS_GB=function(){ return {pnu:S.pnu,jibun:S.jibun,area:S.area,

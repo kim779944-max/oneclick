@@ -527,6 +527,11 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
     var others = EMB ? [] : DB.listings.filter(function (x) { return !x.private && x.id !== l.id; }).slice(0, 3);
     /* 매물장 → 이어서 쓰는 세 가지(4대 공부는 주소를 넘겨 바로 조회) */
     var gongbuHref = ROOT + 'gongbu/' + (has(l.address) ? '?q=' + encodeURIComponent(l.address) : '');
+    /* 440 — 같은 탭으로 열고 돌아올 곳을 알려 준다(새 탭이면 뒤로가기가 사이트 밖으로 나갔다).
+       미리보기 칸(매물장 만들기) 안에서는 창 전체를, 저장한 HTML 파일에서는 지금처럼 새 탭을 쓴다. */
+    var PREV = qs.get('preview') === '1';
+    var gongbuTarget = EMB ? ' target="_blank" rel="noopener"' : (PREV ? ' target="_top"' : '');
+    if (!EMB && has(l.address)) gongbuHref += '&from=' + (PREV ? 'build' : 'listing') + '&m=' + encodeURIComponent(l.id || '');
     /* 사진 중심 카드: 사진이 없으면 지적항공도를 대표사진으로 */
     var mapImg = vwMap(l.lat, l.lng);
     var heroImg = photos[0] || mapImg;
@@ -576,7 +581,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
           '<div class="btnrow bbtns noprint"><a class="btn or" id="vcfBtn" href="broker.vcf" download role="button">' + I('down') + '연락처 저장</a>' +
           '<a class="btn" href="' + tel + '" role="button">' + I('phone') + '전화</a><a class="btn" href="' + esc(sms) + '" role="button">' + I('msg') + '문자</a></div></section>' +
         '<nav class="nextrow noprint" aria-label="이 매물로 이어서">' +
-          '<a class="or" href="' + esc(gongbuHref) + '" target="_blank" rel="noopener">' + I('bld') + '4대 공부</a>' +
+          '<a class="or" href="' + esc(gongbuHref) + '"' + gongbuTarget + '>' + I('bld') + '4대 공부</a>' +
           '<a href="poster.html?id=' + encodeURIComponent(l.id || '') + '" target="_blank" rel="noopener">' + I('print') + '한장짜리 물건표</a>' +
           '<a href="' + ROOT + 'bizcard/" target="_blank" rel="noopener">' + I('contact') + '전자명함</a>' +
           '<a href="' + ROOT + 'contract/" target="_blank" rel="noopener">' + I('stamp') + '5초 계약서</a></nav>' +
