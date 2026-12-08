@@ -237,13 +237,13 @@ function safeMime(m) {
   return 'image/jpeg';
 }
 
-async function askGemini(key, model, parts) {
+async function askGemini(key, model, parts, schema) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
   const body = {
     contents: [{ role: 'user', parts }],
     generationConfig: {
       responseMimeType: 'application/json',
-      responseSchema: SCHEMA,
+      responseSchema: schema || SCHEMA,
       temperature: 0.15,
       maxOutputTokens: 24576,
     },
@@ -288,6 +288,13 @@ function stripFakeCaseNos(doc, evidenceText) {
   return { doc, hit };
 }
 
+const REGI_PROMPT = `첨부한 부동산 매매계약서 사진에서 아래 값만 그대로 읽어 JSON 으로만 답하세요. 사진에 없는 값은 빈 문자열. 절대 지어내지 마세요.
+주민등록번호는 앞 6자리와 뒷자리 첫 1자리까지만(예: 800101-1******). 금액은 숫자만(원 단위, 콤마 없이). 날짜는 YYYY-MM-DD.`;
+const S = { type: 'string' };
+const REGI_SCHEMA = { type: 'object', properties: {
+  address: S, jibun: S, jimok: S, areaM2: S, building: S, buildingArea: S, contractDate: S, price: S, share: S,
+  sellerName: S, sellerRrn: S, sellerAddr: S, buyerName: S, buyerRrn: S, buyerAddr: S }, required: ['address'] };
+
 export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: CORS });
 }
@@ -318,6 +325,19 @@ export async function onRequestPost(context) {
   const memo = String((body && body.memo) || '').slice(0, 4000);
   const files = Array.isArray(body && body.files) ? body.files.slice(0, MAX_FILES) : [];
 
+  /* 456 — 매매계약서 사진 → 소유권이전등기 신청서 칸(값만 읽는다. 없으면 빈칸) */
+  if (docType === 'regi') {
+    const rp = [{ text: REGI_PROMPT }];
+    let n = 0;
+    for (const f of files) { const b64 = cleanBase64(f && f.data); if (!b64) continue; rp.push({ inlineData: { mimeType: safeMime(f && f.mimeType), data: b64 } }); n++; }
+    if (!n) return json({ ok: false, code: 'no_files', message: '계약서 사진을 먼저 넣어 주세요.' }, 400);
+    let le = null;
+    for (const model of MODELS) {
+      try { const doc = await askGemini(key, model, rp, REGI_SCHEMA); return json({ ok: true, model, doc }); }
+      catch (e) { le = e; if (e.status === 400 || e.status === 401 || e.status === 403) break; }
+    }
+    return json({ ok: false, code: 'upstream_error', message: '계약서를 읽지 못했습니다. 손으로 입력해 주세요.', detail: le ? String(le.message) : '' }, 502);
+  }
   const opt455 = { crime: String((body && body.crime) || '').slice(0, 20), style: String((body && body.style) || '').slice(0, 20), related: String((body && body.related) || '').slice(0, 600) };
   const parts = [{ text: buildPrompt(docType, memo, opt455) }];
   let total = 0;
