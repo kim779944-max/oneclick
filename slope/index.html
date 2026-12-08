@@ -369,6 +369,8 @@ details.adv .keyrow{margin-top:7px}
 .ps-pf{height:34mm;padding-top:1.5mm}
 .ps-foot{height:10mm;display:flex;align-items:flex-end;justify-content:space-between;gap:4mm;font-size:7.5pt;color:#4B5563;line-height:1.35}
 .ps-foot em{font-style:normal;font-weight:900;color:#111827;white-space:nowrap}
+/* 11장 P2 — 예시 지점 띠 */
+.demotag{position:absolute;left:8px;right:8px;top:8px;z-index:6;pointer-events:none;text-align:center;font-size:11.5px;font-weight:800;color:#FFE2C7;background:rgba(11,21,38,.78);border:1px dashed rgba(255,107,0,.7);border-radius:9px;padding:6px 8px;word-break:keep-all}
 </style><script>function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}</script>
 <link rel="manifest" href="/shared/pwa/slope.webmanifest"></head>
 <body>
@@ -405,8 +407,9 @@ details.adv .keyrow{margin-top:7px}
 
   <section class="card" id="mapCard">
     <h2><i>2</i>필지 경사도 지도<small id="demTag">5m 격자</small></h2>
-    <div class="vmode" id="vmode" role="group" aria-label="보기 전환"><button type="button" data-v="2d" class="on" aria-label="2D 지도"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>2D</button><button type="button" data-v="3d" aria-label="3D 지형"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19l6-9 4 5 3-4 7 8z"/></svg>3D</button><button type="button" data-v="arch" aria-label="건축·규제"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11z"/><path d="M9 20v-6h6v6"/></svg>규제</button></div>
+    <div class="vmode" id="vmode" role="group" aria-label="보기 전환"><button type="button" data-v="2d" class="on" aria-label="2D 지도"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>2D</button><button type="button" data-v="3d" aria-label="3D 지형"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19l6-9 4 5 3-4 7 8z"/></svg>3D</button><button type="button" data-v="arch" aria-label="건축 규제"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11z"/><path d="M9 20v-6h6v6"/></svg>건축 규제</button></div>
     <div class="mapwrap">
+      <div class="demotag" id="demoTag">예시 지점입니다 — 위에 지번을 넣으면 내 땅으로 바뀝니다</div>
       <canvas id="mapcv" width="360" height="392" aria-label="경사도 지도"></canvas>
       <canvas id="cv3d" class="hide" aria-label="3D 지형"></canvas>
       <div class="ui3d" id="ui3d">
@@ -445,7 +448,7 @@ details.adv .keyrow{margin-top:7px}
     <div class="ctl" id="ctl">
       <div class="pxrow" id="pxRow">
         <div class="pxseg" id="pxView" role="group" aria-label="보기"><button type="button" data-v="arrow" class="on">화살표</button><button type="button" data-v="px">픽셀</button></div>
-        <div class="pxseg" id="pxSub" role="group" aria-label="격자 밀도"><button type="button" data-s="3" class="on" aria-label="격자 밀도 3×3">3×3</button><button type="button" data-s="6" aria-label="격자 밀도 6×6">6×6</button></div>
+        <div class="pxseg" id="pxSub" role="group" aria-label="격자 밀도"><button type="button" data-s="3" class="on" aria-label="격자 보통">격자 보통</button><button type="button" data-s="6" aria-label="격자 촘촘히">격자 촘촘히</button></div>
       </div>
       <div class="pxtip hide" id="pxTip" role="status" aria-live="polite"></div>
       <div class="togs" id="togs" role="group" aria-label="지도 겹치기">
@@ -1468,6 +1471,8 @@ function paintResult(){
   $('#kRng').innerHTML=fmt(R.emax-R.emin,0)+'<small>m</small>';
   $('#kAsp').textContent=dirName(R.as)+' ('+fmt(R.as,0)+'°)';
   $('#addr').innerHTML='주소 <b>'+esc(S.addr)+'</b> · '+S.lat.toFixed(5)+', '+S.lon.toFixed(5);
+  /* 11장 P2 — 예시 필지가 「내 땅」으로 오해되지 않게 지도 위 흐린 띠 */
+  var dt=$('#demoTag'); if(dt) dt.style.display=/예시/.test(String(S.addr||''))?'':'none';
   $('#dist').innerHTML='반경 '+S.radius+'m 안에서 <b>15° 넘는 땅 '+fmt(R.g15p,0)+'%</b> · <b>25° 넘는 땅 '+fmt(R.g25p,0)+'%</b> · 평균 경사 '+pctOf(R.mean);
   var v=verdictOf(R.mean,R.p95,R.g15p,R.g25p);
   var vd=$('#vd'); vd.className='verdict'+(v.c?' '+v.c:'');
