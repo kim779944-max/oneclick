@@ -24,7 +24,8 @@ export async function onRequestOptions() {
 export async function onRequestPost({ request, env }) {
   const key = env.ALIGO_KEY, id = env.ALIGO_ID, sender = env.ALIGO_SENDER;
   if (!key || !id || !sender) {
-    return out({ ok: false, code: 'no_key', message: '서버에 알리고 열쇠가 아직 없습니다.' }, 503);
+    /* 200 으로 돌려준다 — 503 이면 브라우저가 콘솔에 오류를 찍는다(지시서 2-4: 키 없음은 정상 상태, 콘솔 0) */
+    return out({ ok: false, code: 'no_key', message: '서버에 알리고 열쇠가 아직 없습니다.' }, 200);
   }
   let form;
   try { form = await request.formData(); }
