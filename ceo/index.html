@@ -115,6 +115,65 @@
     <a class="tile" href="/land/?q=%EA%B2%BD%EA%B8%B0%EB%8F%84%20%EA%B0%80%ED%8F%89%EA%B5%B0%20%EC%A1%B0%EC%A2%85%EB%A9%B4%20%EC%8B%A0%ED%95%98%EB%A6%AC%20162-9"><span class="ic">🏞️</span><span class="go">↗</span><span class="nm">신하리</span><span class="sb">162-9 필지 — 면적·4대 공부</span></a>
   </nav>
 
+  <!-- 453·454 — 대표님 전용: 전체 상품 목록판 + 앱별 방문수 (손님 쇼룸에는 링크 없음) -->
+  <style>
+  .tabs{display:flex;gap:6px;margin:16px 0 10px}
+  .tabs button{flex:1;min-height:40px;border-radius:11px;border:1px solid var(--line2);background:#0d1830;color:var(--ink2);font-size:13px;font-weight:900}
+  .tabs button.on{background:linear-gradient(135deg,var(--orange),var(--orange2));color:#0b1526;border:0}
+  .pane{display:none}.pane.on{display:block}
+  .upd{font-size:11px;color:var(--ink3);margin:0 0 8px}
+  .plist{display:grid;gap:6px}
+  .prow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;border:1px solid var(--line);border-radius:11px;background:#0b1428;padding:8px 10px}
+  .prow .n{min-width:0}.prow .n b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prow .n span{display:block;font-size:10.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st{font-size:10.5px;font-weight:900;border-radius:999px;padding:3px 8px;white-space:nowrap}
+  .st.ok{color:#8FF0B4;border:1px solid rgba(34,197,94,.5);background:rgba(34,197,94,.1)}
+  .st.wait{color:#FFC48F;border:1px solid rgba(255,138,51,.55);background:rgba(255,138,51,.1)}
+  .st.hold{color:#A6B4CC;border:1px solid var(--line2)}
+  .prow a{font-size:12px;font-weight:900;color:var(--orange2);white-space:nowrap}
+  .vrow{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+  .vrow .bars{display:flex;gap:2px;align-items:flex-end;height:28px}
+  .vrow .bars i{flex:1;background:linear-gradient(180deg,var(--orange2),var(--orange));border-radius:2px 2px 0 0;min-height:1px}
+  .vrow .nums{font-size:10.5px;color:var(--ink2);text-align:right;white-space:nowrap}
+  .vrow .nums b{color:#fff;font-size:12px}
+  .vnote{font-size:11.5px;color:var(--ink2);border:1px dashed var(--line2);border-radius:10px;padding:10px;line-height:1.6}
+  </style>
+  <div class="tabs" role="tablist"><button type="button" class="on" data-tab="all">전체 상품</button><button type="button" data-tab="visit">방문수</button></div>
+  <section class="pane on" id="pAll"><p class="upd" id="pUpd">불러오는 중…</p><div class="plist" id="pList"></div></section>
+  <section class="pane" id="pVisit"><p class="upd" id="vUpd">불러오는 중…</p><div id="vList"></div></section>
+  <script>
+  (function(){
+    var $=function(s){return document.querySelector(s)};
+    function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+    document.querySelectorAll('.tabs button').forEach(function(b){b.addEventListener('click',function(){
+      document.querySelectorAll('.tabs button').forEach(function(x){x.classList.toggle('on',x===b)});
+      $('#pAll').classList.toggle('on',b.getAttribute('data-tab')==='all'); $('#pVisit').classList.toggle('on',b.getAttribute('data-tab')==='visit');
+      if(b.getAttribute('data-tab')==='visit') loadVisit();
+    })});
+    Promise.all([fetch('/catalog.json?ts='+Date.now()).then(function(r){return r.json()}), fetch('/ops/status.json?ts='+Date.now()).then(function(r){return r.json()}).catch(function(){return {tracks:[]}})]).then(function(a){
+      var cat=a[0], st=a[1], tr=st.tracks||[];
+      $('#pUpd').textContent='상품 '+cat.products.length+'종 · 상황판 갱신 '+String(st.updated||'').replace('T',' ').slice(0,16);
+      function stateOf(p){
+        var link=String(p.link||'').split('?')[0].replace(/\/$/,''); if(!link) return ['준비 중','hold'];
+        var hit=tr.filter(function(t){return t.url&&link&&t.url.indexOf(link)>-1});
+        if(p.status==='soon') return ['준비 중','hold']; if(p.status==='hold') return ['보류','hold'];
+        if(hit.some(function(t){return /대기|보류/.test(t.state)})) return [hit.filter(function(t){return /대기|보류/.test(t.state)})[0].state,'wait'];
+        return ['완료','ok'];
+      }
+      $('#pList').innerHTML=cat.products.map(function(p){var s=stateOf(p);return '<div class="prow"><div class="n"><b>'+esc(p.nm)+'</b><span>'+esc(p.sub||'')+'</span></div><span class="st '+s[1]+'">'+esc(s[0])+'</span>'+(p.link?'<a href="/'+esc(p.link)+'?admin=1">열기</a>':'<span></span>')+'</div>'}).join('');
+    }).catch(function(){ $('#pUpd').textContent='목록을 불러오지 못했습니다'; });
+    var NM={home:'쇼룸',slope:'경사도',realty:'매물정리',listing:'매물장',legal:'더양식',regi:'등기',sender:'문자발송',viewer:'더뷰',nfc:'스마트오더',petmind:'펫 소통'};
+    var vDone=false;
+    function loadVisit(){
+      if(vDone) return; vDone=true;
+      fetch('https://oneclick-4ex.pages.dev/api/visit?list=1',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
+        if(!j.ok){ $('#vUpd').textContent=''; $('#vList').innerHTML='<div class="vnote"><b>집계 저장소 미연결</b> — Cloudflare 대시보드 → Workers &amp; Pages → oneclick-4ex → Settings → Functions → KV namespace bindings → 이름 <b>VISITS</b> → 저장 → 재배포. 붙이는 순간부터 손님 방문만 셉니다(대표님 화면·?admin=1·봇 제외).</div>'; return; }
+        $('#vUpd').textContent='오늘 '+j.day+' (한국 시각) · 막대 = 최근 7일';
+        $('#vList').innerHTML=j.rows.map(function(r){var mx=Math.max.apply(null,r.days.concat([1]));return '<div class="vrow"><b>'+esc(NM[r.app]||r.app)+'</b><div class="bars">'+r.days.map(function(v){return '<i style="height:'+Math.round(v/mx*100)+'%" title="'+v+'"></i>'}).join('')+'</div><div class="nums">오늘 <b>'+r.today+'</b> · 어제 '+r.yesterday+'<br>7일 '+r.week+' · 누적 '+r.total+'</div></div>'}).join('');
+      }).catch(function(){ $('#vUpd').textContent='방문수를 불러오지 못했습니다(인터넷 확인)'; vDone=false; });
+    }
+    try{ localStorage.setItem('kts_admin','1'); }catch(e){}   /* 이 기기는 대표님 기기 — 손님 방문수에서 뺀다 */
+  })();
+  </script>
   <section class="card">
     <div class="hd"><span class="led"></span>홈 화면에 추가 — 한 번만 하면 끝</div>
     <div class="bd">
