@@ -330,6 +330,14 @@
           <button class="btn ghost" id="btnSkip" style="flex:1">건너뜀</button>
         </div>
         <div class="note">문자앱에서 <b>보내기</b>를 누른 뒤 이 화면으로 돌아와 <b>[보냄]</b>을 눌러 주세요. 누른 것만 기록에 남습니다.</div>
+        <!-- 452 — 사진이 있을 때만: 폰 문자앱은 글자만 넘어간다 -->
+        <div class="warn hide" id="smsPhotoWarn" style="margin-top:10px">
+          <b>웹 규격상 폰 문자앱에는 글자만 넘어갑니다. 사진은 열린 문자창의 + 버튼으로 붙여 주세요.</b>
+          <div class="row" style="margin-top:8px">
+            <button class="btn pri" id="btnSmsGo">그래도 열기</button>
+            <button class="btn" id="btnSmsNoPhoto">사진 빼고 보내기</button>
+          </div>
+        </div>
       </div>
       <div class="row" style="margin-top:10px">
         <button class="btn sm" id="btnPreview2">미리보기</button>
@@ -824,13 +832,16 @@ function renderPhoto(){
     $('#photoThumb').src=p.url; $('#photoName').textContent=p.name;
     const ok=p.bytes<=PHOTO_MAX;
     $('#photoSize').innerHTML='<b style="color:'+(ok?'var(--green)':'var(--amber)')+'">'+kb(p.bytes)+'KB / 300KB</b>';
-  }else{ $('#photoThumb').removeAttribute('src'); }
+  }else{ $('#photoThumb').removeAttribute('src'); const w=$('#smsPhotoWarn'); if(w) w.classList.add('hide'); }
   const line=$('#photoLine');
   if(line) line.innerHTML = p
     ? '<span class="chip g">사진 1장 · '+kb(p.bytes)+'KB · 그림문자(MMS)</span>'+(S.mode==='phone'?'<span class="chip a">폰 문자앱은 글자만</span>':'')
     : '<span class="chip">사진 없음 · 글자만</span>';
   autoRate(); summary(); save();
 }
+
+let smsPending=null;
+function hideSmsWarn(){ smsPending=null; const w=$('#smsPhotoWarn'); if(w) w.classList.add('hide'); }
 
 /* ---------- 452 알리고 MMS 발송(프록시 · 1명씩) ---------- */
 var API = /pages\.dev$|^localhost$|^127\./.test(location.hostname) ? '/api/send' : 'https://oneclick-4ex.pages.dev/api/send';
@@ -904,6 +915,7 @@ async function apiRun(){
 /* ---------- 화면 전환 ---------- */
 function go(n){
   S.step = Math.min(3, Math.max(1,n));
+  hideSmsWarn();
   ['#s1','#s2','#s3'].forEach((id,i)=>$(id).classList.toggle('hide', S.step!==i+1));
   $$('.step').forEach((el,i)=>{
     el.classList.toggle('on', S.step===i+1);
@@ -1079,7 +1091,7 @@ function bind(){
   $('#mNext').onclick=()=>{ const t=targets(); S.cur=(S.cur+1)%Math.max(1,t.length); renderPreview(); renderSend(); };
 
   $('#mode').onchange=()=>{
-    S.mode=$('#mode').value; save(); renderTestBadge(); renderPhoto();
+    S.mode=$('#mode').value; save(); renderTestBadge(); renderPhoto(); hideSmsWarn();
     $('#phoneCard').classList.toggle('hide', S.mode!=='phone');
     $('#apiCard').classList.toggle('hide', S.mode!=='api');
     $('#modeNote').innerHTML = S.mode==='phone'
@@ -1099,22 +1111,38 @@ function bind(){
   $('#btnPhotoRemove').onclick=removePhoto;
   $('#schedAt').onchange=()=>{ S.sched=$('#schedAt').value; schedWarned=false; updateSched(); save(); };
 
-  $('#btnMulti').onclick=()=>{
+  /* 452 — 사진이 붙어 있으면 문자앱을 열기 전에 안내 상자(사진이 없으면 지금 그대로) */
+  function viaSms(run){
+    if(!S.photo){ run(); return; }
+    smsPending = run;
+    const w=$('#smsPhotoWarn'); w.classList.remove('hide');
+    w.scrollIntoView({block:'nearest', behavior:'smooth'});
+  }
+  $('#btnSmsGo').onclick=()=>{ const f=smsPending; smsPending=null; if(f) f(); };
+  $('#btnSmsNoPhoto').onclick=()=>{ const f=smsPending; smsPending=null; removePhoto(); hideSmsWarn(); if(f) f(); };
+  $('#btnMulti').onclick=()=>viaSms(multiOpen);
+  document.addEventListener('click', e=>{   /* 상자 밖을 누르면 닫힘 */
+    const w=$('#smsPhotoWarn'); if(!w || w.classList.contains('hide')) return;
+    if(e.target.closest('#smsPhotoWarn,#btnOpenSms,#btnMulti')) return;
+    hideSmsWarn();
+  });
+  function multiOpen(){
     const t=targets().filter(r=>r.status!=='sent');
     if(!t.length){ alert('담을 대상이 없습니다.'); return; }
     const list=t.slice(0,20).map(r=>tel(r.phone)).join(',');
     const body=withOptout(fill(S.tpl.body,t[0]));
     if(!confirm('받는 사람 '+Math.min(20,t.length)+'명을 한 번에 문자앱에 담습니다.\n(안드로이드에서 여러 명 담기가 됩니다. 아이폰은 한 명씩 열립니다.)')) return;
     location.href='sms:'+list+'?body='+encodeURIComponent(body);
-  };
-  $('#btnOpenSms').onclick=()=>{
+  }
+  $('#btnOpenSms').onclick=()=>viaSms(openOne);
+  function openOne(){
     const r=curTarget(); if(!r) return;
     if(!isMobile(r.phone)){
       if(!confirm('이 번호는 유선입니다. 문자앱이 열려도 전송이 안 될 수 있습니다.\n그래도 열까요?')) return;
     }
     location.href = smsLink(r);
     setTimeout(()=>{ $('#btnSent').focus(); }, 800);
-  };
+  }
   $('#btnSent').onclick=()=>mark('sent');
   $('#btnFail').onclick=()=>mark('failed');
   $('#btnSkip').onclick=()=>mark('skip');
