@@ -479,7 +479,9 @@
     var t = T(), C = { g: 'C', list: s.complainants, label: t.pLabel, role: t.pRole || '' }, A = { g: 'A', list: s.accused, label: t.dLabel, role: '' };
     return t.recvFirst ? [A, C] : [C, A];
   }
-  function reasonHead(i, r) { return (T().reasonSections + i) + '. ' + (r.title || ''); }
+  /* 11장 P2 — 「5. ⑥ 법률적 평가」·「가. ① 범행의 시점」처럼 번호가 두 겹이 되지 않게(앞 번호 하나만) */
+  function one(t) { return String(t || '').replace(/^\s*[①-⑳]\s*/, ''); }
+  function reasonHead(i, r) { return (T().reasonSections + i) + '. ' + one(r.title); }
 
   function buildBlocks(s, d) {
     var t = T(), blocks = [];
@@ -512,7 +514,7 @@
       blocks.push({
         html: '<div class="st-fact' + (SWEEP && !f.body ? ' st-empty' : '') + '">'
           + '<b class="st-fl"><span contenteditable="true" data-st="fact:' + i + ':label">' + esc(f.label || '') + '</span>' + (/^\d+$/.test(String(f.label || '').trim()) ? ')' : '.') + ' </b>'
-          + '<b class="st-ft"><span contenteditable="true" data-st="fact:' + i + ':title">' + esc(f.title || '') + '</span></b> '
+          + '<b class="st-ft"><span contenteditable="true" data-st="fact:' + i + ':title">' + esc(f.label ? one(f.title) : (f.title || '')) + '</span></b> '
           + '<span class="st-fb" contenteditable="true" data-st="fact:' + i + ':body">' + (f.body ? nl2br(f.body) : (SWEEP ? '' : (slotTpl(i) ? nl2br(slotTpl(i)) : '<i class="st-blank st-slot">[ 내용 ]</i>'))) + '</span>'
           + '</div>'
       });
@@ -522,7 +524,7 @@
       /* 445 — 피해 상황·법률적 평가·결론(내용증명: 위반·요구·미이행 조치)을 각각 큰 제목으로. 제목은 고정 목록(446) */
       s.reasons.forEach(function (r, i) {
         blocks.push({
-          html: '<div class="a4-h2">' + (t.reasonSections + i) + '. <span contenteditable="true" data-st="reason:' + i + ':title" title="눌러서 바로 고치세요">' + esc(r.title || '') + '</span></div>'
+          html: '<div class="a4-h2">' + (t.reasonSections + i) + '. <span contenteditable="true" data-st="reason:' + i + ':title" title="눌러서 바로 고치세요">' + esc(one(r.title)) + '</span></div>'
             + '<div class="a4-sec-body st-rb" contenteditable="true" data-st="reason:' + i + ':body" title="눌러서 바로 고치세요">' + (r.body ? nl2br(r.body) : (SWEEP ? '' : '<i class="st-blank st-slot">[ 내용 ]</i>')) + '</div>'
         });
       });
@@ -1050,7 +1052,7 @@
 
     body += wP(t.factsHeading, { bold: true, sz: 22, after: 60 });
     s.facts.forEach(function (f) {
-      var head = (f.label ? f.label + '. ' : '') + (f.title || '');
+      var head = (f.label ? f.label + '. ' + one(f.title) : (f.title || ''));
       body += wP(head, { bold: true, sz: 20, after: 20 });
       body += wP(f.body || '', { sz: 20, after: 100 });
     });
@@ -1230,7 +1232,7 @@
     out += hp.para('', 2, 2);
     out += hp.para(t.factsHeading, 1, 2);
     s.facts.forEach(function (f) {
-      out += hp.para((f.label ? f.label + '. ' : '') + (f.title || ''), 1, 2);
+      out += hp.para((f.label ? f.label + '. ' + one(f.title) : (f.title || '')), 1, 2);
       out += hp.para(f.body || '', 2, 2);
     });
     if (s.reasons.length && t.reasonSections) {
@@ -1285,7 +1287,9 @@
       card.innerHTML = '<div class="card-title"><span>당사자 · 항목별 본문 (AI가 증빙에서 채웁니다)</span>'
         + '<button type="button" class="small st-ai" id="ktsAiBtn">증빙 읽고 자동 작성</button></div>'
         + '<div id="structBody"></div>';
-      pane.insertBefore(card, pane.firstChild);
+      /* 11장 P2 — [한 방에 만들기]가 긴 입력 카드 아래(폰 4,300px)로 밀리지 않게 그 뒤에 붙인다 */
+      var one = $('#ktsOne');
+      pane.insertBefore(card, one ? one.nextSibling : pane.firstChild);
     }
     addDocxButton();
     var dz = $('#dropzone');
