@@ -126,11 +126,16 @@
 
   /* ---------- 서류별 머리말 ---------- */
   var TYPES = {
+    /* 445 — 대표님 옛 고소장 결: 인적사항 → 고소취지 → 당사자 관계 및 사건 개요 → 피해 상황 → 법률적 평가 → 결론 및 요청사항 → 입증자료
+       → 무고 서약 → 「2025년 9월 2일 / 고소인 ○○○ (인) / ○○경찰서장 귀중」 */
     complaint: {
-      partyHeading: '1. 당사자 표시', pLabel: '고소인', dLabel: '피고소인', pRole: '(피해자)',
-      purposeHeading: '2. 고 소 취 지', factsHeading: '3. 범 죄 사 실', reasonsHeading: '4. 고소이유 및 상세 경위',
-      evHeading: '5. 입 증 방 법 (첨부 서류 목록)', noPrefix: '증 제', noSuffix: '호증',
-      chargeHint: '예: 형법 제347조 제1항(사기)', recipientHint: '예: 서울중앙지방검찰청 검사장 귀하',
+      partyHeading: '1. 고소인·피고소인 인적사항', pLabel: '고소인', dLabel: '피고소인', pRole: '(피해자)',
+      purposeHeading: '2. 고 소 취 지', factsHeading: '3. 당사자 관계 및 사건 개요', reasonsHeading: '4~6. 피해 상황 · 법률적 평가 · 결론 및 요청사항',
+      reasonSections: 4,   /* 이유 항목을 4·5·6 번 큰 제목으로(제목은 아래 고정 목록) */
+      evHeading: '7. 입 증 자 료 (첨부 서류 목록)', noPrefix: '증 제', noSuffix: '호증',
+      signLabel: '고 소 인', recipientStd: '○○경찰서장 귀중',
+      oath: '본 고소장에 기재한 내용은 고소인이 알고 있는 지식과 경험을 바탕으로 모두 사실대로 작성하였으며, 만일 허위사실을 고소하였을 때에는 형법 제156조 무고죄로 처벌받을 것임을 서약합니다.',
+      chargeHint: '예: 형법 제347조 제1항(사기)', recipientHint: '예: 평택경찰서장 귀중',
       factsDefault: [ /* 424 — 6단 구조 ①~⑤ (⑥은 고소이유 첫 항목) */
         { label: '가', title: '① 범행의 시점과 장소', body: '' },
         { label: '나', title: '② 관계 및 알게 된 경위', body: '' },
@@ -139,8 +144,9 @@
         { label: '마', title: '⑤ 현 상태 — 미변제액, 피해 지속, 연락 회피, 추가 피해 우려', body: '' }
       ],
       reasonsDefault: [
-        { title: '⑥ 관련 판례 및 법리', body: '' },
-        { title: '수사의 필요성과 처벌 희망', body: '' }
+        { title: '피해 상황', body: '' },
+        { title: '⑥ 법률적 평가 및 관련 법리', body: '' },
+        { title: '결론 및 요청사항', body: '' }
       ]
     },
     civil_suit: {
@@ -174,11 +180,16 @@
       factsDefault: [{ label: '1', title: '사실관계', body: '' }],
       reasonsDefault: [{ title: '요청 사항', body: '' }]
     },
+    /* 445 — 대표님 옛 내용증명 결: 맨 위 수신인 → 발신인 → 「제목 : ○○의 건」 → 번호 문단(사실 → 위반 → 7일 이내 요구 → 미이행 시 법적 조치·비용)
+       → 「본 내용증명은 … 증거자료」 → 날짜 → 발신인 ○○○ (인). 끝머리 수신처 없음 */
     demand: {
-      partyHeading: '1. 당사자 표시', pLabel: '청구인(발신인)', dLabel: '피청구인(수신인)', pRole: '',
-      purposeHeading: '2. 청 구 요 지', factsHeading: '3. 사실관계 및 발생 경위', reasonsHeading: '4. 최고 및 이행 요구',
-      evHeading: '5. 입 증 방 법 (첨부 서류 목록)', noPrefix: '갑 제', noSuffix: '호증',
-      chargeHint: '예: 대여금 반환 청구', recipientHint: '예: 피청구인 귀하',
+      partyHeading: '1. 수신인·발신인', pLabel: '발신인', dLabel: '수신인', pRole: '', recvFirst: true,
+      purposeHeading: '2. 통 지 요 지', factsHeading: '3. 사실관계', reasonsHeading: '4~6. 위반 사실 · 요구사항 · 미이행 시 조치',
+      reasonSections: 4, chargeAsSubject: true, noBottomRecipient: true,
+      evHeading: '7. 첨 부 서 류', noPrefix: '갑 제', noSuffix: '호증',
+      signLabel: '발 신 인', recipientStd: '○○○ 귀하',
+      oath: '본 내용증명은 향후 민사·형사 절차에서 증거자료로 제출될 것임을 알려드립니다.',
+      chargeHint: '제목 — 예: 대여금 반환 청구 및 법적 조치 예고', recipientHint: '예: 홍길동 귀하',
       factsDefault: [ /* 424 — 6단 구조 ①~⑤ (⑥은 최고 첫 항목) */
         { label: '1', title: '① 약정의 시점과 장소', body: '' },
         { label: '2', title: '② 관계 및 알게 된 경위', body: '' },
@@ -187,8 +198,26 @@
         { label: '5', title: '⑤ 현 상태 — 미지급 금액, 최고 이력, 연락 상태', body: '' }
       ],
       reasonsDefault: [
-        { title: '⑥ 관련 판례 및 법리', body: '' },
-        { title: '최고 및 미이행 시 조치', body: '' }
+        { title: '⑥ 위반·불이행 사실과 관련 법리', body: '' },
+        { title: '요구사항 — 본 통지 도달일로부터 7일 이내', body: '' },
+        { title: '미이행 시 법적 조치 및 비용 청구', body: '' }
+      ]
+    },
+    /* 445 — 대표님 옛 진정서 결: 진정인 → 피진정인 → 진정 취지 → 사건 경위 → 부당한 점 → 요청 사항(~할 것) → 날짜 → 진정인 ○○○ (인) → ○○경찰서장 귀중 */
+    petition: {
+      partyHeading: '1. 진정인·피진정인', pLabel: '진정인', dLabel: '피진정인', pRole: '',
+      purposeHeading: '2. 진 정 취 지', factsHeading: '3. 사건 경위', reasonsHeading: '4~5. 부당한 점 · 요청 사항',
+      reasonSections: 4,
+      evHeading: '6. 첨 부 자 료', noPrefix: '증 제', noSuffix: '호증',
+      signLabel: '진 정 인', recipientStd: '○○경찰서장 귀중',
+      chargeHint: '예: 사기 사건(2025형제○○○○) 재수사 요청', recipientHint: '예: 안산경찰서장 귀중',
+      factsDefault: [
+        { label: '1', title: '사건 경위', body: '' },
+        { label: '2', title: '쟁점 및 의혹', body: '' }
+      ],
+      reasonsDefault: [
+        { title: '부당한 점 및 근거', body: '' },
+        { title: '요청 사항', body: '' }
       ]
     },
     tax_explain: {
@@ -277,7 +306,19 @@
       if (empty) { var t6 = TYPES[ty]; s.facts = JSON.parse(JSON.stringify(t6.factsDefault)); s.reasons = JSON.parse(JSON.stringify(t6.reasonsDefault)); }
       s.v6 = 1;
     }
-    /* 446 — 어제까지 저장된 서류: 입력 문장이 올라간 소제목을 고정 목록으로 되돌린다(본문은 그대로 살림) */
+    /* 445 — 대표님 문서체로 바뀐 고정 제목: 옛 이유 제목을 새 칸으로 옮긴다(본문은 그대로) */
+    if (!s.v445 && TYPES[ty]) {
+      if (ty === 'complaint' || ty === 'demand') {
+        var REN = { '⑥ 관련 판례 및 법리': ty === 'demand' ? '⑥ 위반·불이행 사실과 관련 법리' : '⑥ 법률적 평가 및 관련 법리',
+          '수사의 필요성과 처벌 희망': '결론 및 요청사항', '최고 및 미이행 시 조치': '미이행 시 법적 조치 및 비용 청구' };
+        s.reasons.forEach(function (r) { if (r && REN[r.title]) r.title = REN[r.title]; });
+        s.reasons = fixedItems(s.reasons, TYPES[ty].reasonsDefault, 1);
+      }
+      if (ty === 'demand' && /청\s*구\s*서/.test(s.title || '') && DOC_TEMPLATES.demand) s.title = DOC_TEMPLATES.demand.title;
+      if (ty === 'complaint' && /^○.*귀하\s*$/.test(s.recipient || '')) s.recipient = TYPES.complaint.recipientStd;
+      s.v445 = 1;
+    }
+    /* 446 — 어제까지 저장된 서류:입력 문장이 올라간 소제목을 고정 목록으로 되돌린다(본문은 그대로 살림) */
     if (!s.v446 && TYPES[ty]) {
       var tt = TYPES[ty];
       var fixedT = tt.factsDefault.concat(tt.reasonsDefault).map(function (x) { return x.title; });
@@ -411,25 +452,47 @@
   function toLine(r) {
     var ty = appState.currentType, raw = String(r || '').trim();
     var blank = !raw || /^\[.*\]$/.test(raw);
-    var std = ty === 'complaint' ? '○○경찰서장 귀하' : (ty === 'demand' ? '○○○ 귀하' : '○○ 귀중');
+    var std = T().recipientStd || (ty === 'demand' ? '○○○ 귀하' : '○○ 귀중');
     if (blank && SWEEP) return ty === 'demand' ? '수 신 인 : ' : '';
     var v = blank ? '<i class="st-blank" title="눌러서 바로 고치세요">' + std + '</i>' : esc(raw) + (ty === 'demand' && !/(귀하|귀중)\s*$/.test(raw) ? ' 귀하' : '');
     return (ty === 'demand' ? '수 신 인 : ' : '') + v;
   }
+  /* 445 — 대표님 문서체 공통 도우미 */
+  function fmtDate(v) {   /* 2026. 12. 08. → 2026년 12월 8일 (대표님 서류 날짜 꼴) */
+    var m = String(v || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+    return m ? m[1] + '년 ' + (+m[2]) + '월 ' + (+m[3]) + '일' : String(v || '');
+  }
+  function signDate(d) { var v = d.docDate || today(); return T().signLabel ? fmtDate(v) : v; }
+  function chargeText(s) {   /* 내용증명은 「제목 : ○○의 건」 */
+    var c = String(s.charge || '').trim();
+    if (!c) return '';
+    return T().chargeAsSubject ? '제목 : ' + c + (/건\s*$/.test(c) ? '' : '의 건') : c;
+  }
+  function signLabelOf() {
+    var ty = appState.currentType;
+    return T().signLabel || (ty === 'civil_suit' ? '원 고' : '제출인');
+  }
+  /* 당사자 순서 — 내용증명은 수신인이 먼저 */
+  function partyGroups(s) {
+    var t = T(), C = { g: 'C', list: s.complainants, label: t.pLabel, role: t.pRole || '' }, A = { g: 'A', list: s.accused, label: t.dLabel, role: '' };
+    return t.recvFirst ? [A, C] : [C, A];
+  }
+  function reasonHead(i, r) { return (T().reasonSections + i) + '. ' + (r.title || ''); }
+
   function buildBlocks(s, d) {
     var t = T(), blocks = [];
+    var cl = chargeText(s);
     blocks.push({
       html: '<div class="a4-title">' + esc(s.title || tpl().title) + '</div>'
-        + (s.charge ? '<div class="st-subline">' + esc(s.charge) + '</div>' : ''),
+        + (cl ? '<div class="st-subline' + (t.chargeAsSubject ? ' st-subject' : '') + '">' + esc(cl) + '</div>' : ''),
       keep: true
     });
     /* 당사자 표 */
     var rows = '';
-    s.complainants.forEach(function (p, i) {
-      rows += '<tr><td class="st-c1">' + esc(t.pLabel) + ' ' + (i + 1) + (t.pRole || '') + '</td><td class="st-c2">' + partyCellHTML(p, 'C', i) + '</td></tr>';
-    });
-    s.accused.forEach(function (p, i) {
-      rows += '<tr><td class="st-c1">' + esc(t.dLabel) + ' ' + (i + 1) + '</td><td class="st-c2">' + partyCellHTML(p, 'A', i) + '</td></tr>';
+    partyGroups(s).forEach(function (G) {
+      G.list.forEach(function (p, i) {
+        rows += '<tr><td class="st-c1">' + esc(G.label) + ' ' + (i + 1) + G.role + '</td><td class="st-c2">' + partyCellHTML(p, G.g, i) + '</td></tr>';
+      });
     });
     blocks.push({
       html: '<div class="a4-h2">' + esc(t.partyHeading) + '</div>'
@@ -452,7 +515,15 @@
       });
     });
     /* 이유 */
-    if (s.reasons.length) {
+    if (s.reasons.length && t.reasonSections) {
+      /* 445 — 피해 상황·법률적 평가·결론(내용증명: 위반·요구·미이행 조치)을 각각 큰 제목으로. 제목은 고정 목록(446) */
+      s.reasons.forEach(function (r, i) {
+        blocks.push({
+          html: '<div class="a4-h2">' + (t.reasonSections + i) + '. <span contenteditable="true" data-st="reason:' + i + ':title" title="눌러서 바로 고치세요">' + esc(r.title || '') + '</span></div>'
+            + '<div class="a4-sec-body st-rb" contenteditable="true" data-st="reason:' + i + ':body" title="눌러서 바로 고치세요">' + (r.body ? nl2br(r.body) : (SWEEP ? '' : '<i class="st-blank st-slot">[ 내용 ]</i>')) + '</div>'
+        });
+      });
+    } else if (s.reasons.length) {
       blocks.push({ html: '<div class="a4-h2">' + esc(t.reasonsHeading) + '</div>' });
       s.reasons.forEach(function (r, i) {
         blocks.push({
@@ -478,13 +549,15 @@
     }
     /* 서명 */
     var signNames = s.complainants.filter(function (p) { return p.name; }).map(function (p) { return p.name + ' (인)'; }).join(' &nbsp;&nbsp; ');
-    var signLabel = appState.currentType === 'complaint' ? '고 소 인' : (appState.currentType === 'civil_suit' ? '원 고' : (appState.currentType === 'demand' ? '발 신 인' : '제출인'));
-    var signHtml = '<div class="a4-sign">' + esc(d.docDate || today()) + '<br/>'
+    var signLabel = signLabelOf();
+    var signHtml = (t.oath ? '<p class="st-oath">' + esc(t.oath) + '</p>' : '')
+      + '<div class="a4-sign">' + esc(signDate(d)) + '<br/>'
         + (signNames ? signLabel + ' &nbsp; ' + signNames : signLabel + ' : ' + (SWEEP ? '<span class="st-signsp"></span>' : '____________________') + ' (인)')
         + '</div>';
     var toHtml = '<div class="a4-to">' + toLine(SWEEP ? s.recipient : (s.recipient || tpl().defaultRecipient || '')) + '</div>';
     /* 424 — 내용증명은 수신인 표시를 날짜·발신인 날인 위에(표준 서식 순서), 나머지는 날인 아래 관서·법원 */
-    blocks.push({ html: appState.currentType === 'demand' ? toHtml + signHtml : signHtml + toHtml });
+    /* 445 — 내용증명은 수신인이 맨 위에 있으므로 끝머리 수신처를 찍지 않는다(대표님 서류 그대로) */
+    blocks.push({ html: t.noBottomRecipient ? signHtml : signHtml + toHtml });
     return blocks;
   }
 
@@ -950,17 +1023,15 @@
     var body = '';
 
     body += wP(s.title || tpl().title, { align: 'center', bold: true, sz: 40, after: 120 });
-    if (s.charge) body += wP(s.charge, { align: 'center', sz: 20, after: 200 });
+    if (chargeText(s)) body += wP(chargeText(s), { align: t.chargeAsSubject ? 'left' : 'center', bold: !!t.chargeAsSubject, sz: 20, after: 200 });
 
     body += wP(t.partyHeading, { bold: true, sz: 22, after: 60 });
     var partyRows = [];
-    s.complainants.forEach(function (p, i) {
-      var cell = partyDocxCell(p, 'C');
-      partyRows.push(wCell(wP(t.pLabel + ' ' + (i + 1) + (t.pRole || ''), { bold: true, sz: 19, align: 'center', after: 0 }), { w: 2200, shade: 'F1F5F9' }) + wCell(cell, { w: 7000 }));
-    });
-    s.accused.forEach(function (p, i) {
-      var cell = partyDocxCell(p, 'D');
-      partyRows.push(wCell(wP(t.dLabel + ' ' + (i + 1), { bold: true, sz: 19, align: 'center', after: 0 }), { w: 2200, shade: 'F1F5F9' }) + wCell(cell, { w: 7000 }));
+    partyGroups(s).forEach(function (G) {   /* 445 — 내용증명은 수신인 먼저 */
+      G.list.forEach(function (p, i) {
+        var cell = partyDocxCell(p, G.g === 'A' ? 'D' : 'C');
+        partyRows.push(wCell(wP(G.label + ' ' + (i + 1) + G.role, { bold: true, sz: 19, align: 'center', after: 0 }), { w: 2200, shade: 'F1F5F9' }) + wCell(cell, { w: 7000 }));
+      });
     });
     body += wTable(partyRows, [2200, 7000]);
     body += wP('', { after: 60 });
@@ -975,7 +1046,12 @@
       body += wP(f.body || '', { sz: 20, after: 100 });
     });
 
-    if (s.reasons.length) {
+    if (s.reasons.length && t.reasonSections) {
+      s.reasons.forEach(function (r, i) {
+        body += wP(reasonHead(i, r), { bold: true, sz: 22, after: 60 });
+        body += wP(r.body || '', { sz: 20, after: 120 });
+      });
+    } else if (s.reasons.length) {
       body += wP(t.reasonsHeading, { bold: true, sz: 22, after: 60 });
       s.reasons.forEach(function (r, i) {
         body += wP((i + 1) + ') ' + (r.title || ''), { bold: true, sz: 20, after: 20 });
@@ -997,11 +1073,12 @@
       body += wP('', { after: 60 });
     }
 
-    body += wP(d.docDate || today(), { align: 'right', sz: 20, after: 40 });
+    if (t.oath) body += wP(t.oath, { sz: 20, after: 160 });
+    body += wP(signDate(d), { align: 'right', sz: 20, after: 40 });
     var names = s.complainants.filter(function (p) { return p.name; }).map(function (p) { return p.name + '  (인)'; }).join('   ');
-    var signLabel = appState.currentType === 'complaint' ? '고 소 인' : (appState.currentType === 'civil_suit' ? '원 고' : (appState.currentType === 'demand' ? '발 신 인' : '제출인'));
+    var signLabel = signLabelOf();
     body += wP(signLabel + '   ' + (names || '                    (인)'), { align: 'right', sz: 20, after: 200 });
-    body += wP(s.recipient || '', { align: 'center', bold: true, sz: 24, after: 200 });   /* 436 — 미기재면 ○○ 기본 문구를 넣지 않는다 */
+    if (!t.noBottomRecipient) body += wP(s.recipient || '', { align: 'center', bold: true, sz: 24, after: 200 });   /* 436 — 미기재면 ○○ 기본 문구를 넣지 않는다 */
 
     /* 증빙 별지 — 이미지 삽입 */
     var jobs = d.evidences.map(function (ev, i) {
@@ -1116,13 +1193,16 @@
     var t = T(), out = prefix;
     out += hp.para(s.title || tpl().title, 1, 1);
     out += hp.para('', 2, 2);
-    if (s.charge) out += hp.para(s.charge, 2, 2);
+    if (chargeText(s)) out += hp.para(chargeText(s), 2, 2);
     out += hp.para(t.partyHeading, 1, 2);
-    s.complainants.forEach(function (p, i) {
-      out += hp.para(t.pLabel + ' ' + (i + 1) + ' : ' + (p.name || '') + (p.rrn ? '  (' + p.rrn + ')' : ''), 2, 2);
-      var l2 = [p.address ? '주소 : ' + p.address : '', p.contact ? '연락처 : ' + p.contact : '', p.account ? '계좌 : ' + p.account : ''].filter(Boolean).join('   ');
-      if (l2) out += hp.para('   ' + l2, 2, 2);
-    });
+    function hwC() {
+      s.complainants.forEach(function (p, i) {
+        out += hp.para(t.pLabel + ' ' + (i + 1) + ' : ' + (p.name || '') + (p.rrn ? '  (' + p.rrn + ')' : ''), 2, 2);
+        var l2 = [p.address ? '주소 : ' + p.address : '', p.contact ? '연락처 : ' + p.contact : '', p.account ? '계좌 : ' + p.account : ''].filter(Boolean).join('   ');
+        if (l2) out += hp.para('   ' + l2, 2, 2);
+      });
+    }
+    if (!t.recvFirst) hwC();   /* 445 — 내용증명은 수신인 먼저 */
     s.accused.forEach(function (p, i) {
       if (t.dFields) {
         out += hp.para(t.dLabel + ' ' + (i + 1) + ' : ' + (p.name || '') + (p.dept ? '  (' + p.dept + ')' : ''), 2, 2);
@@ -1134,6 +1214,7 @@
       var l4 = [p.address ? '주소 : ' + p.address : '', p.contact ? '연락처 : ' + p.contact : '', p.account ? '계좌 : ' + p.account : ''].filter(Boolean).join('   ');
       if (l4) out += hp.para('   ' + l4, 2, 2);
     });
+    if (t.recvFirst) hwC();
     out += hp.para('', 2, 2);
     out += hp.para(t.purposeHeading, 1, 2);
     out += hp.para(s.purpose || '', 2, 2);
@@ -1143,7 +1224,9 @@
       out += hp.para((f.label ? f.label + '. ' : '') + (f.title || ''), 1, 2);
       out += hp.para(f.body || '', 2, 2);
     });
-    if (s.reasons.length) {
+    if (s.reasons.length && t.reasonSections) {
+      s.reasons.forEach(function (r, i) { out += hp.para(reasonHead(i, r), 1, 2); out += hp.para(r.body || '', 2, 2); });
+    } else if (s.reasons.length) {
       out += hp.para(t.reasonsHeading, 1, 2);
       s.reasons.forEach(function (r, i) { out += hp.para((i + 1) + ') ' + (r.title || ''), 1, 2); out += hp.para(r.body || '', 2, 2); });
     }
@@ -1152,10 +1235,11 @@
       d0.evidences.forEach(function (ev, i) { out += hp.para(evLabel(i) + '  ' + (ev.title || '') + ' — ' + (ev.purpose || ''), 2, 2); });
     }
     out += hp.para('', 2, 2);
-    out += hp.para(d0.docDate || today(), 2, 2);
+    if (t.oath) { out += hp.para(t.oath, 2, 2); out += hp.para('', 2, 2); }
+    out += hp.para(signDate(d0), 2, 2);
     var names = s.complainants.filter(function (p) { return p.name; }).map(function (p) { return p.name + ' (인)'; }).join('  ');
-    out += hp.para((appState.currentType === 'complaint' ? '고 소 인' : '제출인') + ' : ' + names, 2, 2);
-    out += hp.para(s.recipient || '', 2, 2);
+    out += hp.para(signLabelOf() + ' : ' + names, 2, 2);
+    if (!t.noBottomRecipient) out += hp.para(s.recipient || '', 2, 2);
     return out + '</hs:sec>';
   };
 

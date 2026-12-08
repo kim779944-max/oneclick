@@ -9,7 +9,7 @@
   <meta name="robots" content="noindex">
   <link rel="icon" href="../icon.png">
   <link rel="canonical" href="https://autooneclick.com/theform/legal.html">
-  <link rel="stylesheet" href="css/legal-struct.css?v=20261208d">
+  <link rel="stylesheet" href="css/legal-struct.css?v=20261208g">
   <!-- PDF.js (PDF 페이지를 이미지로 변환해 증빙으로 붙일 때 사용) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
@@ -522,6 +522,7 @@
         <option value="answer">답변서 / 준비서면</option>
         <option value="opinion">의견서 / 소명서</option>
         <option value="demand">청구서 / 내용증명</option>
+        <option value="petition">진정서</option>
       </select>
       <span class="grow"></span>
       <span class="kts-badge" id="ktsState">이 기기 안에서만 처리</span>
@@ -647,7 +648,7 @@
           { id: "facts", heading: "2. 범죄사실", placeholder: "일시, 장소, 행위 태양, 피해 금액 및 인과관계를 육하원칙에 따라 기재하세요." },
           { id: "reason", heading: "3. 고소 이유", placeholder: "기망·횡령·배임의 고의와 피해 발생 경위를 입증자료(증 제○호증)와 함께 설명하세요." }
         ],
-        defaultRecipient: "○○경찰서장 (또는 ○○지방검찰청 검사장) 귀하",
+        defaultRecipient: "○○경찰서장 귀중",   /* 445 — 대표님 고소장은 끝머리 「○○경찰서장 귀중」 */
         defaultData: {
           complainant: "",
           address: "",
@@ -659,7 +660,7 @@
             facts: "",
             reason: ""
           },
-          recipient: "○○경찰서장 귀하"
+          recipient: "○○경찰서장 귀중"
         }
       },
 
@@ -750,7 +751,7 @@
 
       demand: {
         label: "청구서 / 내용증명",
-        title: "청   구   서",
+        title: "내   용   증   명",   /* 445 — 대표님 서류 제목 */
         evidencePrefix: "갑 제",
         evidenceStyle: "hojeung",
         metaFields: [
@@ -774,6 +775,34 @@
             demandText: ""
           },
           recipient: "피청구인 귀하"
+        }
+      },
+
+      /* 445 — 대표님 옛 진정서 결(진정인 → 피진정인 → 진정 취지 → 사건 경위 → 부당한 점 → 요청 사항 → ○○경찰서장 귀중) */
+      petition: {
+        label: "진정서",
+        title: "진   정   서",
+        evidencePrefix: "증 제",
+        evidenceStyle: "hojeung",
+        metaFields: [
+          { key: "petitioner", label: "진정인 성명·연락처", placeholder: "성명, 생년월일, 연락처" },
+          { key: "address", label: "진정인 주소", placeholder: "도로명 주소" },
+          { key: "respondent", label: "피진정인", placeholder: "성명/상호, 연락처, 소속" },
+          { key: "refNo", label: "사건번호(있으면)", placeholder: "예: 2025형제○○○○" }
+        ],
+        sections: [
+          { id: "purpose", heading: "1. 진정 취지", placeholder: "무엇을 바로잡아 달라는지 한 문단으로 적으세요." },
+          { id: "facts", heading: "2. 사건 경위", placeholder: "일자순으로 경위를 적으세요." },
+          { id: "request", heading: "3. 요청 사항", placeholder: "재수사·조사 요청 사항을 ~할 것. 꼴로 적으세요." }
+        ],
+        defaultRecipient: "○○경찰서장 귀중",
+        defaultData: {
+          petitioner: "",
+          address: "",
+          respondent: "",
+          refNo: "",
+          sections: { purpose: "", facts: "", request: "" },
+          recipient: "○○경찰서장 귀중"
         }
       }
     };
@@ -803,12 +832,21 @@
 
     let appState = loadState();
 
+    function fillMissingDocs(st) {
+      try {
+        const init = createInitialState();
+        for (const k of Object.keys(DOC_TEMPLATES)) if (!st.docs[k]) st.docs[k] = init.docs[k];
+      } catch (e) { console.warn(e); }
+      return st;
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && parsed.docs && DOC_TEMPLATES[parsed.currentType]) {
+            fillMissingDocs(parsed);   /* 445 — 진정서처럼 새로 생긴 종류를 옛 저장분에 채움 */
             return parsed;
           }
         }
@@ -1280,7 +1318,7 @@
         try {
           const parsed = JSON.parse(txt);
           if (parsed && parsed.docs) {
-            appState = parsed;
+            appState = fillMissingDocs(parsed);
             saveState();
             renderEditorForm();
             renderPreviewPages();
@@ -1399,12 +1437,13 @@
   /* 412 — 상황 설명만 보고 서류 종류를 먼저 고른다 (세무 소명서가 기본값으로 남지 않게) */
   function inferType(text){
     var t = String(text||'');
+    if(/진정서|진정인|재수사/.test(t)) return 'petition';   /* 445 */
     if(/고소|처벌|형사/.test(t)) return 'complaint';
     if(/내용증명|지급명령|청구서|최고장/.test(t)) return 'demand';
     if(/답변서|준비서면|피고.*답변/.test(t)) return 'answer';
     if(/과세|세무|소명|국세|부가세|종합소득/.test(t)) return 'tax_explain';
     if(/소장|대여금|청구의 소|손해배상|원고|피고|소송/.test(t)) return 'civil_suit';
-    if(/의견서|진정|민원|소명서/.test(t)) return 'opinion';
+    if(/의견서|민원|소명서/.test(t)) return 'opinion';
     return null;
   }
   function resetDoc(type){
@@ -1751,12 +1790,12 @@
 })();
 </script>
 <script src="/shared/addr.js?v=20261208b"></script>
-<script src="js/legal-struct.js?v=20261208f"></script>
+<script src="js/legal-struct.js?v=20261208g"></script>
 <script>
 /* 424 — 1터치 딥링크: legal.html?t=complaint | ?t=demand … (6종 밖의 값은 무시, 없으면 지금처럼) */
 (function(){
   var t = ''; try { t = String(new URLSearchParams(location.search).get('t') || ''); } catch(e){}
-  if (['tax_explain','complaint','civil_suit','answer','opinion','demand'].indexOf(t) < 0) return;
+  if (['tax_explain','complaint','civil_suit','answer','opinion','demand','petition'].indexOf(t) < 0) return;
   function go(){
     var sel = document.getElementById('docTypeSelect'); if (!sel) return;
     if (sel.value !== t || appState.currentType !== t) {
