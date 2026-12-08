@@ -79,7 +79,11 @@
   .area{font-size:12px; color:var(--muted)}
   .phone{margin-left:auto; font-size:12px; color:var(--muted); text-decoration:none}
   .sum{margin:7px 0 0; font-size:12.5px; color:#C3CDDF}
-  .spec1{margin:6px 0 0; font-size:12px; color:#9FB0C8}
+  .spec1{margin:6px 0 0; font-size:12px; color:#9FB0C8; line-height:1.6}
+  .spec1 + .spec1{margin-top:2px}
+  .nw{white-space:nowrap}                                   /* 439 2차 — 항목·지번이 줄 끝에서 쪼개지지 않게 */
+  details.raw p.plist{word-break:keep-all; white-space:normal; line-height:1.9}
+  body{padding-bottom:64px}                                 /* 439 2차 — 떠 있는 [?] 버튼이 마지막 카드를 가리지 않게 */
   .spec2{margin:3px 0 0; font-size:12px; color:var(--orange-soft)}
   .spec2.px b{font-size:15px;font-weight:900;color:var(--orange)}
   .spec2.px i{font-style:normal;margin-left:6px;padding:1px 6px;border:1px solid var(--line);border-radius:6px;color:var(--ink2)}
@@ -954,7 +958,14 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
     if(x.farmPyeong) spec1.push('개간 전 ' + pyText(x.farmPyeong));
     if(x.floorsText) spec1.push(x.floorsText);
     else if(x.floor) spec1.push(x.floor + '층');
-    if(spec1.length) c.appendChild(el("p","spec1", spec1.join(' · ')));
+    /* 439 2차 — 주소 줄(지번·건물명)과 면적·층 줄을 나누고, 항목은 중간에서 끊기지 않게 */
+    var nA = (x.jibun || x.addr ? 1 : 0) + (x.buildingName ? 1 : 0);
+    [spec1.slice(0, nA), spec1.slice(nA)].forEach(function(arr){
+      if(!arr.length) return;
+      var p1 = el("p","spec1");
+      arr.forEach(function(v, i){ if(i) p1.appendChild(document.createTextNode(' · ')); p1.appendChild(el("span","nw", v)); });
+      c.appendChild(p1);
+    });
     var spec2 = [];
     /* 438 — 가격 줄 · 임대 줄 · 특이 줄을 나눠 한눈에(분양가와 매매가는 같은 줄에 따로) */
     if(x.bunyangPrice && x.salePrice){
@@ -979,7 +990,10 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
     if(x.parcels && x.parcels.length > 1){
       var pd = el("details","raw");
       pd.appendChild(el("summary", null, "필지 목록 (" + (x.parcelCount || x.parcels.length) + "필지 · 문자에 적힌 " + x.parcels.length + "개)"));
-      pd.appendChild(el("p", null, x.parcels.join(' · ') + (x.parcelCount > x.parcels.length ? ' 외 ' + (x.parcelCount - x.parcels.length) + '필지(문자에 번지 없음)' : '')));
+      var pl = el("p","plist");
+      x.parcels.forEach(function(v, i){ if(i) pl.appendChild(document.createTextNode(' · ')); pl.appendChild(el("span","nw", v)); });
+      if(x.parcelCount > x.parcels.length) pl.appendChild(document.createTextNode(' 외 ' + (x.parcelCount - x.parcels.length) + '필지(문자에 번지 없음)'));
+      pd.appendChild(pl);
       c.appendChild(pd);
     }
 
