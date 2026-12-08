@@ -233,6 +233,33 @@
     </div>
   </div>
 
+  <!-- 452 — 사진 첨부(MMS) -->
+  <div class="card" id="photoCard">
+    <div class="ph">사진 첨부 <span class="sub">그림문자(MMS) · 300KB 이하 1장</span></div>
+    <div class="bd">
+      <input type="file" id="photo" accept="image/jpeg,image/png" class="hide">
+      <div class="drop" id="photoDrop" role="button" tabindex="0">
+        <div class="big">[사진 첨부 (MMS)]</div>
+        <div class="small">JPG·PNG 1장 · 300KB가 넘으면 자동으로 줄여서 넣습니다</div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn pri" id="btnPhoto">사진 첨부 (MMS)</button>
+        <button class="btn hide" id="btnPhotoRemove">사진 빼기</button>
+      </div>
+      <div id="photoPrev" class="hide" style="margin-top:10px;display:flex;gap:10px;align-items:center">
+        <img id="photoThumb" alt="첨부 사진 미리보기"
+             style="width:88px;height:88px;flex:none;border-radius:11px;object-fit:cover;border:1px solid var(--line2);background:#0a1327">
+        <div style="min-width:0">
+          <div style="font-size:12px;font-weight:800;overflow-wrap:anywhere" id="photoName">—</div>
+          <div class="hint" id="photoSize">—</div>
+          <div class="hint">· 사진은 <b>명단 전체에 같은 1장</b>이 붙습니다. 새로고침하면 지워집니다(명단·문구는 그대로).</div>
+        </div>
+      </div>
+      <div class="warn hide" id="photoWarn" style="margin-top:10px"></div>
+      <div class="note">· 폰 문자앱(sms:)은 웹 규격상 사진을 넘길 수 없습니다 — 사진은 열린 문자창에서 붙여 주세요.</div>
+    </div>
+  </div>
+
   <div class="card">
     <div class="ph">받는 사람이 보는 화면 <span class="sub">눌러서 크게 보기</span></div>
     <div class="bd">
@@ -276,9 +303,10 @@
       </div>
       <div class="row" style="margin-top:8px">
         <div style="flex:1"><label class="f">발송 간격(초)</label><input type="number" id="gap" value="5" min="1" max="120"></div>
-        <div style="flex:1"><label class="f">건당 요금(원, 대행사 기준)</label><input type="number" id="rate" value="33" min="0" max="1000"></div>
+        <div style="flex:1"><label class="f" id="rateLabel">건당 요금(원)</label><input type="number" id="rate" value="8" min="0" max="1000"></div>
       </div>
       <div class="note" id="modeNote"></div>
+      <div class="chips" id="photoLine"></div>
     </div>
   </div>
 
@@ -347,6 +375,7 @@
       <div class="kv"><span class="k">이번 발송 대상</span><span class="v" id="sumTargets">0건</span></div>
       <div class="kv"><span class="k">문자 구분</span><span class="v" id="sumKind">—</span></div>
       <div class="kv"><span class="k">예상 요금</span><span class="v" id="sumCost">0원</span></div>
+      <div class="note hide" id="sumPhotoNote">· 사진 1장이 붙어 건당 60원대(일반 8원대)입니다.</div>
       <div class="kv"><span class="k">무료 체험</span><span class="v">20건 (계정 연결 전)</span></div>
       <div class="note">요금은 대행사 단가에 따라 다릅니다. 위 <b>건당 요금</b>을 바꾸면 계산이 바로 바뀝니다. 부가세 별도.</div>
     </div>
@@ -411,7 +440,8 @@ const DEF_BODY =
 const S = {
   rows: [], tpl:{title:'주소 하나로 면적·공시지가·경사도', body:DEF_BODY},
   optout: [], logs: [], step:1, cur:0, zoom:1,
-  mode:'phone', gap:5, rate:33, sched:'', apiUrl:'', apiKey:''
+  mode:'phone', gap:5, rate:8, rateTouched:false, sched:'', apiUrl:'', apiKey:'',
+  photo:null   /* 452 — {blob,url,bytes,name} 메모리에만(localStorage 안 씀) */
 };
 
 /* ---------- 저장/불러오기 ---------- */
@@ -420,7 +450,7 @@ function save(){
     localStorage.setItem(KEY, JSON.stringify({
       rows:S.rows.map(r=>({name:r.name,ceo:r.ceo,phone:r.phone,addr:r.addr,status:r.status,note:r.note})),
       tpl:S.tpl, logs:S.logs.slice(-500), step:S.step, cur:S.cur,
-      mode:S.mode, gap:S.gap, rate:S.rate, sched:S.sched, apiUrl:S.apiUrl, apiKey:S.apiKey
+      mode:S.mode, gap:S.gap, rate:S.rate, rateTouched:S.rateTouched, sched:S.sched
     }));
     localStorage.setItem(OPTKEY, JSON.stringify(S.optout));
   }catch(e){}
@@ -432,8 +462,9 @@ function load(){
       S.rows = (o.rows||[]).map((r,i)=>({id:i+1,...r}));
       S.tpl = o.tpl || S.tpl;
       S.logs = o.logs||[]; S.cur = o.cur||0;
-      S.mode = o.mode||'phone'; S.gap=o.gap||5; S.rate=o.rate||33;
-      S.sched=o.sched||''; S.apiUrl=o.apiUrl||''; S.apiKey=o.apiKey||'';
+      S.mode = o.mode||'phone'; S.gap=o.gap||5;
+      S.rateTouched = !!o.rateTouched; S.rate = S.rateTouched ? (o.rate||0) : 8;   /* 452 — 직접 고친 단가만 유지 */
+      S.sched=o.sched||'';
     }
     S.optout = JSON.parse(localStorage.getItem(OPTKEY)||'[]');
   }catch(e){}
@@ -668,7 +699,8 @@ function summary(){
   const t = targets();
   const b = bytes(withOptout(fill(S.tpl.body,t[0]||{})));
   $('#sumTargets').textContent = t.length+'건';
-  $('#sumKind').textContent = b<=90?'SMS':(b<=2000?'LMS':'초과');
+  $('#sumKind').textContent = S.photo ? 'MMS' : (b<=90?'SMS':(b<=2000?'LMS':'초과'));
+  const pn=$('#sumPhotoNote'); if(pn) pn.classList.toggle('hide', !S.photo);
   $('#sumCost').textContent = (t.length*Number(S.rate||0)).toLocaleString('ko-KR')+'원';
 }
 let schedWarned = false;
@@ -713,6 +745,84 @@ function smsLink(r){
   const num = tel(r.phone);
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
   return 'sms:'+num+(isIOS?'&body=':'?body=')+encodeURIComponent(body);
+}
+
+/* ---------- 452 사진 첨부(MMS) ---------- */
+const PHOTO_MAX = 300*1024;
+function kb(n){ return Math.max(1, Math.round(n/1024)); }
+function loadImg(file){
+  if(window.createImageBitmap) return createImageBitmap(file).catch(()=>loadImgEl(file));
+  return loadImgEl(file);
+}
+function loadImgEl(file){
+  return new Promise((ok,no)=>{ const u=URL.createObjectURL(file), im=new Image();
+    im.onload=()=>{ ok(im); setTimeout(()=>URL.revokeObjectURL(u),1000); }; im.onerror=no; im.src=u; });
+}
+/* 긴 변 side 로 줄이고 흰 바탕에 합성 → JPEG(q). OffscreenCanvas 가 없으면 <canvas>+toBlob */
+function encodeJpeg(img, side, q){
+  const w0=img.width, h0=img.height, sc=Math.min(1, side/Math.max(w0,h0));
+  const w=Math.max(1,Math.round(w0*sc)), h=Math.max(1,Math.round(h0*sc));
+  if(typeof OffscreenCanvas!=='undefined'){
+    try{
+      const oc=new OffscreenCanvas(w,h), c=oc.getContext('2d');
+      c.fillStyle='#fff'; c.fillRect(0,0,w,h); c.drawImage(img,0,0,w,h);
+      return oc.convertToBlob({type:'image/jpeg', quality:q});
+    }catch(e){}
+  }
+  return new Promise(ok=>{
+    const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+    const c=cv.getContext('2d'); c.fillStyle='#fff'; c.fillRect(0,0,w,h); c.drawImage(img,0,0,w,h);
+    cv.toBlob(b=>ok(b),'image/jpeg',q);
+  });
+}
+async function shrinkPhoto(file){
+  if(file.size<=PHOTO_MAX) return file;                 /* 이미 300KB 이하면 그대로 */
+  const img = await loadImg(file);
+  for(const side of [1080,720]){
+    for(const q of [0.86,0.80,0.74,0.68,0.60]){
+      const b = await encodeJpeg(img, side, q);
+      if(b && b.size<=PHOTO_MAX) return b;
+    }
+  }
+  return null;
+}
+function photoWarn(msg){ const w=$('#photoWarn'); w.textContent=msg||''; w.classList.toggle('hide', !msg); }
+async function takePhoto(file){
+  photoWarn('');
+  if(!file) return;
+  if(!/^image\/(jpeg|png)$/.test(file.type)){ photoWarn('JPG·PNG 사진만 붙일 수 있어요.'); return; }
+  if(file.size>10*1024*1024){ photoWarn('사진이 너무 커요(10MB 넘음). 다른 사진을 골라 주세요.'); return; }
+  let blob=null;
+  try{ blob = await shrinkPhoto(file); }catch(e){ blob=null; }
+  if(!blob){ photoWarn('300KB까지 줄이지 못했어요 — 더 작은 사진을 골라 주세요.'); return; }
+  if(S.photo && S.photo.url) URL.revokeObjectURL(S.photo.url);
+  const name = blob===file ? file.name : file.name.replace(/\.[^.]+$/,'')+'.jpg';
+  S.photo = {blob, url:URL.createObjectURL(blob), bytes:blob.size, name};
+  renderPhoto();
+}
+function removePhoto(){
+  if(S.photo && S.photo.url) URL.revokeObjectURL(S.photo.url);
+  S.photo=null; photoWarn(''); renderPhoto();
+}
+function autoRate(){
+  $('#rateLabel').textContent = S.photo ? 'MMS 단가(원)' : '건당 요금(원)';
+  if(!S.rateTouched){ S.rate = S.photo ? 60 : 8; $('#rate').value = S.rate; }
+}
+function renderPhoto(){
+  const p=S.photo;
+  $('#photoPrev').classList.toggle('hide', !p);
+  $('#btnPhotoRemove').classList.toggle('hide', !p);
+  $('#btnPhoto').textContent = p ? '다른 사진으로 바꾸기' : '사진 첨부 (MMS)';
+  if(p){
+    $('#photoThumb').src=p.url; $('#photoName').textContent=p.name;
+    const ok=p.bytes<=PHOTO_MAX;
+    $('#photoSize').innerHTML='<b style="color:'+(ok?'var(--green)':'var(--amber)')+'">'+kb(p.bytes)+'KB / 300KB</b>';
+  }else{ $('#photoThumb').removeAttribute('src'); }
+  const line=$('#photoLine');
+  if(line) line.innerHTML = p
+    ? '<span class="chip g">사진 1장 · '+kb(p.bytes)+'KB · 그림문자(MMS)</span>'+(S.mode==='phone'?'<span class="chip a">폰 문자앱은 글자만</span>':'')
+    : '<span class="chip">사진 없음 · 글자만</span>';
+  autoRate(); summary(); save();
 }
 
 /* ---------- 화면 전환 ---------- */
@@ -901,7 +1011,16 @@ function bind(){
       : '· 대행사 계정이 있어야 실제 전송됩니다. 없으면 <b>[전송 자료 복사]</b>로 명단·문구를 뽑아 대행사 화면에 붙여넣으세요.';
   };
   $('#gap').onchange=()=>{ S.gap=Number($('#gap').value)||5; save(); };
-  $('#rate').onchange=()=>{ S.rate=Number($('#rate').value)||0; summary(); save(); };
+  $('#rate').onchange=()=>{ S.rate=Number($('#rate').value)||0; S.rateTouched=true; summary(); save(); };
+  /* 452 — 사진 첨부 */
+  $('#btnPhoto').onclick=()=>$('#photo').click();
+  $('#photoDrop').onclick=()=>$('#photo').click();
+  $('#photoDrop').onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); $('#photo').click(); } };
+  $('#photoDrop').ondragover=e=>{ e.preventDefault(); $('#photoDrop').classList.add('hot'); };
+  $('#photoDrop').ondragleave=()=>$('#photoDrop').classList.remove('hot');
+  $('#photoDrop').ondrop=e=>{ e.preventDefault(); $('#photoDrop').classList.remove('hot'); takePhoto(e.dataTransfer.files[0]); };
+  $('#photo').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; takePhoto(f); };
+  $('#btnPhotoRemove').onclick=removePhoto;
   $('#schedAt').onchange=()=>{ S.sched=$('#schedAt').value; schedWarned=false; updateSched(); save(); };
 
   $('#btnMulti').onclick=()=>{
@@ -976,7 +1095,7 @@ function boot(){
   $('#gap').value = S.gap; $('#rate').value = S.rate;
   $('#apiUrl').value = S.apiUrl||''; $('#apiKey').value = S.apiKey||'';
   if(S.sched) $('#schedAt').value = S.sched;
-  renderList(); renderOptout(); renderPreview(); renderCheck(); renderSend(); summary();
+  renderList(); renderOptout(); renderPreview(); renderCheck(); renderSend(); summary(); renderPhoto();
   $('#phoneCard').classList.toggle('hide', S.mode!=='phone');
   $('#apiCard').classList.toggle('hide', S.mode!=='api');
   $('#modeNote').innerHTML = S.mode==='phone'
