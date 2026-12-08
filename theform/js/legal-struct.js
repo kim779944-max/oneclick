@@ -241,7 +241,7 @@
   /* 446 — 소제목 고정: 항목 제목은 TYPES 의 기본 목록만 쓴다.
      같은 제목이면 그 칸에, 아니면 순서대로(넘치면 마지막 칸 본문에 이어 붙임).
      제목만 있고 본문이 없던 문장은 본문으로 내린다 — 사용자의 문장이 소제목이 되지 않게. */
-  function fixedItems(src, defs) {
+  function fixedItems(src, defs, keepTitle) {
     var out = JSON.parse(JSON.stringify(defs || []));
     if (!out.length) return out;
     var norm = function (x) { return String(x || '').replace(/\s+/g, '').trim(); };
@@ -252,6 +252,7 @@
       out.forEach(function (d, n) { if (k < 0 && norm(d.title) && norm(d.title) === norm(ttl)) k = n; });
       if (k < 0) {
         if (ttl && !body) body = ttl;
+        else if (ttl && keepTitle && body.indexOf(ttl) < 0) body = ttl + '\n' + body; /* 옛 저장분: 대표님이 쓴 제목 문장도 본문 첫 줄로 살림 */
         k = Math.min(i, out.length - 1);
       }
       if (!body) return;
@@ -281,7 +282,7 @@
       var tt = TYPES[ty];
       var fixedT = tt.factsDefault.concat(tt.reasonsDefault).map(function (x) { return x.title; });
       var off = s.facts.concat(s.reasons).some(function (x) { return x && x.title && fixedT.indexOf(x.title) < 0; });
-      if (off) { s.facts = fixedItems(s.facts, tt.factsDefault); s.reasons = fixedItems(s.reasons, tt.reasonsDefault); }
+      if (off) { s.facts = fixedItems(s.facts, tt.factsDefault, 1); s.reasons = fixedItems(s.reasons, tt.reasonsDefault, 1); }
       s.v446 = 1;
     }
     return s;
