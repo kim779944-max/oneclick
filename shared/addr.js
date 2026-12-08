@@ -21,9 +21,15 @@
     '(\\d{1,5}(?:-\\d{1,5})?)' +                     // 7 번지
     '(?![\\d가억천만평㎡층호원년월일%])'             // 「성수동2가」의 2를 번지로 읽지 않게
   );
+  /* 455 — 「권리2200」「관리비10만」의 권리·관리는 마을(리)이 아니다(시·군·읍·면 없이 홀로 온 경우만 건너뜀) */
+  var NOT_RI = /^(?:권리|관리|처리|수리|정리|사거리|삼거리|오거리|네거리)$/;
   function parse(t) {
     var s = String(t || '');
-    var m = RE.exec(s);
+    var re = new RegExp(RE.source, 'g'), m;
+    while ((m = re.exec(s))) {
+      if (!m[1] && !m[2] && !m[3] && !m[4] && NOT_RI.test(m[5])) continue;
+      break;
+    }
     if (!m) return null;
     var lead = /^[^가-힣]/.test(m[0]) ? 1 : 0;
     var o = { sido: m[1] || '', sigun: m[2] || '', gu: m[3] || '', eup: m[4] || '', dong: m[5], san: !!m[6], bun: m[7] };
