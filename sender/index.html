@@ -636,6 +636,9 @@ function targets(){ return S.rows.filter(r=>isMobile(r.phone) && !S.optout.inclu
 
 /* ---------- 문구 ---------- */
 function fill(text, r){
+  /* 11장 P1 — 대표자명이 빈 명단: '{상호} {대표} 대표님' → '{상호} 대표님', 홀로 쓴 {대표} 는 상호로 */
+  const noCeo = !(r && String(r.ceo||'').trim());
+  if (noCeo) text = (text||'').replace(/\{상호\}[ \t]*\{대표\}/g, '{상호}').replace(/\{대표\}/g, '{상호}');
   return (text||'')
     .replace(/\{상호\}/g, r&&r.name?r.name:'')
     .replace(/\{대표\}/g, r&&r.ceo?r.ceo:'')

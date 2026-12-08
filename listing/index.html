@@ -352,6 +352,9 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
     return out;
   }
 
+  /* 11장 P1 — 저장한 내 명함이 없고 넘어온 명함도 비었거나 가상 예시(홍길동)면 '내 명함 넣기' 안내 */
+  function noCard(b) { b = b || {}; var p = window.KTSProfile && KTSProfile.broker && KTSProfile.broker(); if (p && p.name) return false; return !b.name || /홍길동|김중계/.test(b.name) || /0000-0000/.test(b.phone || ''); }
+
   function vcard(b) {
     function v(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/,/g, '\\,').replace(/;/g, '\\;').replace(/\r?\n/g, '\\n'); }
     var nm = String(b.name || ''), L = ['BEGIN:VCARD', 'VERSION:3.0', 'N:' + v(nm.slice(0, 1)) + ';' + v(nm.slice(1)) + ';;;', 'FN:' + v(nm), 'ORG:' + v(b.office), 'TITLE:' + v(b.title || '공인중개사')];
@@ -524,7 +527,8 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
 
     var slots = ''; for (var i = 0; i < 4; i++) slots += photos[i] ? '<button type="button" data-ph="' + i + '" aria-label="사진 ' + (i + 1) + ' 보기"' + (i === 0 ? ' aria-current="true"' : '') + '><img src="' + esc(thumbOf(photos[i])) + '" alt="" loading="lazy"></button>' : '<span aria-hidden="true">빈 칸</span>';
 
-    var others = EMB ? [] : DB.listings.filter(function (x) { return !x.private && x.id !== l.id; }).slice(0, 3);
+    /* 11장 P1 — 손님 매물(문자·매물장 작성기에서 넘어온 것·저장본)에는 예시 매물을 붙이지 않는다 */
+    var others = (EMB || MSG) ? [] : DB.listings.filter(function (x) { return !x.private && x.id !== l.id; }).slice(0, 3);
     /* 매물장 → 이어서 쓰는 세 가지(4대 공부는 주소를 넘겨 바로 조회) */
     var gongbuHref = ROOT + 'gongbu/' + (has(l.address) ? '?q=' + encodeURIComponent(l.address) : '');
     /* 440 — 같은 탭으로 열고 돌아올 곳을 알려 준다(새 탭이면 뒤로가기가 사이트 밖으로 나갔다).
@@ -575,11 +579,12 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
           '<form class="ask" id="askF"><input id="askI" type="text" placeholder="궁금한 점을 적어 주세요" aria-label="질문 입력" autocomplete="off"><button type="submit" aria-label="질문 보내기">' + I('send') + '</button></form></section>' +
       '</div>' +
       '<div class="sheet-bot">' +
+        (noCard(b) ? '<section class="card broker block" id="broker"><div><p class="bname">내 명함 넣기<small>아직 명함이 없습니다</small></p><p class="bline">전자명함에 이름·사무소·전화를 한 번 넣으면 모든 매물장 아래에 내 명함이 찍힙니다.</p></div><div class="btnrow bbtns noprint"><a class="btn or" href="' + ROOT + 'bizcard/" role="button">' + I('contact') + '내 명함 넣기</a></div></section>' :
         '<section class="card broker block" id="broker"><div><p class="bname">' + esc(b.name || '미확인') + '<small>' + esc(b.title || '공인중개사') + '</small></p>' +
           '<p class="bline"><b>' + U(b.office) + '</b><br>등록번호 ' + U(b.regno) + '</p></div>' +
-          '<div><p class="bline">전화 <b>' + U(b.phone) + '</b><br>' + U(b.address) + '</p></div>' +
+          '<div><p class="bline">전화 <b>' + U(b.phone) + '</b></p><p class="bline">' + U(b.address) + '</p></div>' +
           '<div class="btnrow bbtns noprint"><a class="btn or" id="vcfBtn" href="broker.vcf" download role="button">' + I('down') + '연락처 저장</a>' +
-          '<a class="btn" href="' + tel + '" role="button">' + I('phone') + '전화</a><a class="btn" href="' + esc(sms) + '" role="button">' + I('msg') + '문자</a></div></section>' +
+          '<a class="btn" href="' + tel + '" role="button">' + I('phone') + '전화</a><a class="btn" href="' + esc(sms) + '" role="button">' + I('msg') + '문자</a></div></section>') +
         '<nav class="nextrow noprint" aria-label="이 매물로 이어서">' +
           '<a class="or" href="' + esc(gongbuHref) + '"' + gongbuTarget + '>' + I('bld') + '4대 공부</a>' +
           '<a href="poster.html?id=' + encodeURIComponent(l.id || '') + '" target="_blank" rel="noopener">' + I('print') + '한장짜리 물건표</a>' +
@@ -587,10 +592,10 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
           '<a href="' + ROOT + 'contract/" target="_blank" rel="noopener">' + I('stamp') + '5초 계약서</a></nav>' +
         '<p class="moretools noprint"><a href="' + ROOT + 'viewer.html" target="_blank" rel="noopener">더뷰</a><a href="' + ROOT + 'sign/" target="_blank" rel="noopener">더싸인</a><a href="' + ROOT + 'theform/" target="_blank" rel="noopener">양식만들기</a><a id="slopeBtn" href="' + ROOT + 'slope/" target="_blank" rel="noopener">경사도</a></p>' +
         '<div class="sharerow noprint"><button class="btn" type="button" id="copyBtn">' + I('link') + '링크 복사</button><button class="btn" type="button" id="homeBtn">' + I('plus') + '홈 화면에 추가</button><a class="btn" href="poster.html?id=' + encodeURIComponent(l.id || '') + '" target="_blank" rel="noopener">' + I('print') + '물건 포스터</a><button class="btn or wide" type="button" data-print>' + I('print') + 'A4 인쇄 · PDF</button></div>' +
-        '<section class="panel noprint"><div class="sectitle">' + I('home') + '<h2>이 중개사의 다른 매물</h2></div><div class="others">' +
+        (!others.length ? '' : '<section class="panel noprint"><div class="sectitle">' + I('home') + '<h2>이 중개사의 다른 매물</h2></div><div class="others">' +
           (others.length ? others.map(function (x) { var cx = calc(x); var ph = (x.photos || [])[0] || '', mp = ph ? '' : vwMap(x.lat, x.lng, 240, 160); return '<a class="oitem" href="?m=' + encodeURIComponent(x.id) + '">' + (ph || mp ? '<img src="' + esc(thumbOf(ph || mp)) + '" alt="" loading="lazy">' : '<span class="oimg">지적항공도</span>') + '<span><b>' + esc(x.title) + '</b>' + esc(x.deal) + ' ' + (eok((x.price || {}).sale) || '미확인') + (cx.y != null ? ' · 수익률 ' + cx.y.toFixed(1) + '%' : '') + '</span>' + I('chev') + '</a>'; }).join('') : '') +
-          '<a class="btn" href="' + SELF + 'home.html" role="button">전체 매물 보기 ' + I('chev') + '</a></div></section>' +
-        '<p class="footnote">예시 매물(가상 데이터) · 거래 전 등기부·건축물대장 등 공부(公簿) 확인 · 사진·문자는 이 브라우저 안에서만 처리 · autooneclick.com</p>' +
+          '<a class="btn" href="' + SELF + 'home.html" role="button">전체 매물 보기 ' + I('chev') + '</a></div></section>') +
+        '<p class="footnote">' + ((EMB || MSG) ? '' : '예시 매물(가상 데이터) · ') + '거래 전 등기부·건축물대장 등 공부(公簿) 확인 · 사진·문자는 이 브라우저 안에서만 처리 · autooneclick.com</p>' +
       '</div>';
 
     // 사진 — 사진이 안 열리면 지적항공도로, 사진이 아예 없으면 지적항공도·주소 안내
@@ -620,7 +625,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
     CHIPS.filter(function (x) { return answer(l, x[1]); }).slice(0, 4).forEach(function (x) { var bt = document.createElement('button'); bt.type = 'button'; bt.innerHTML = esc(x[0]) + I('chev'); bt.addEventListener('click', function () { ask(x[0]); }); qc.appendChild(bt); });
     document.getElementById('askF').addEventListener('submit', function (e) { e.preventDefault(); var i = document.getElementById('askI'), v = i.value.trim(); if (!v) return; i.value = ''; ask(v); });
     // 명함·공유·도구
-    document.getElementById('vcfBtn').addEventListener('click', saveVcf);
+    var vb = document.getElementById('vcfBtn'); if (vb) vb.addEventListener('click', saveVcf);   /* 명함이 없으면 버튼도 없다 */
     document.getElementById('copyBtn').addEventListener('click', function () { copy(shortUrl(l)).then(function (ok) { toast(ok ? '복사했습니다 · ' + shortUrl(l) : '복사하지 못했습니다 · ' + shortUrl(l)); }); });
     document.getElementById('homeBtn').addEventListener('click', function () { document.getElementById('homeSheet').showModal(); });
     document.getElementById('slopeBtn').addEventListener('click', function () { if (l.address) copy(l.address).then(function () { toast('주소를 복사했습니다 · 경사도 화면에 붙여넣으세요'); }); });
