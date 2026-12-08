@@ -156,6 +156,7 @@
   <div class="logo">KTS</div>
   <div class="brand">원클릭 <span class="k">문자 발송기</span><small>명단 → 문구 → 발송, 3단계</small></div>
   <div class="grow"></div>
+  <span class="chip o hide" id="testBadge" style="margin-right:6px">테스트 모드</span>
   <a class="tbtn" href="../" target="_blank" rel="noopener">쇼룸</a>
 </div></div>
 
@@ -340,18 +341,24 @@
   </div>
 
   <div class="card hide" id="apiCard">
-    <div class="ph">대량 발송 대행 연결 <span class="sub">알리고·비즈뿌리오 등</span></div>
+    <div class="ph">대량 발송 대행 연결 <span class="sub">알리고 · 1명씩 순차</span></div>
     <div class="bd">
-      <div class="warn"><b>지금은 연결 전입니다.</b> 이 화면은 대행사(알리고·비즈뿌리오·솔라피 등) 계정의 <b>API 주소·키</b>를 넣어 쓰는 자리입니다. 키를 넣지 않으면 <b>[전송 자료 복사]</b>로 명단·문구를 뽑아 대행사 화면에 붙여넣어 보내시면 됩니다.</div>
-      <label class="f" style="margin-top:10px">API 주소</label>
-      <input type="text" id="apiUrl" placeholder="https://apis.aligo.in/send/">
-      <label class="f" style="margin-top:8px">API 키</label>
-      <input type="password" id="apiKey" placeholder="발급받은 키">
-      <div class="row" style="margin-top:10px">
+      <div class="note" style="margin-top:0">· 알리고 열쇠는 <b>원클릭 서버에만</b> 둡니다(이 폰·화면에 키를 넣지 않습니다). 서버에 열쇠가 없으면 <b>[전송 자료 복사]</b>로 명단·문구를 뽑아 알리고 화면에 붙여넣어 보내시면 됩니다.</div>
+      <label class="f" style="margin-top:10px;display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer">
+        <input type="checkbox" id="testMode" checked style="width:20px;height:20px;flex:none;accent-color:#FF6B00">
+        <span>연동 테스트 — 실제 문자가 나가지 않습니다</span>
+      </label>
+      <div class="row" style="margin-top:6px">
         <button class="btn" id="btnApiTest">연결 확인</button>
-        <button class="btn pri" id="btnApiCopy">전송 자료 복사</button>
+        <button class="btn pri" id="btnApiSend">발송 시작</button>
+        <button class="btn hide" id="btnApiStop">멈춤</button>
       </div>
-      <div class="note" id="apiMsg">키는 이 폰에만 저장됩니다. 서버로 보내지 않습니다.</div>
+      <div class="prog"><i id="apiBar"></i></div>
+      <div class="hint" id="apiProg" style="margin-top:6px">대기 중</div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn sm" id="btnApiCopy">전송 자료 복사</button>
+      </div>
+      <div class="note" id="apiMsg">[연결 확인]을 누르면 서버의 알리고 연결 상태를 봅니다.</div>
     </div>
   </div>
 
@@ -440,7 +447,7 @@ const DEF_BODY =
 const S = {
   rows: [], tpl:{title:'주소 하나로 면적·공시지가·경사도', body:DEF_BODY},
   optout: [], logs: [], step:1, cur:0, zoom:1,
-  mode:'phone', gap:5, rate:8, rateTouched:false, sched:'', apiUrl:'', apiKey:'',
+  mode:'phone', gap:5, rate:8, rateTouched:false, sched:'', testMode:true,
   photo:null   /* 452 — {blob,url,bytes,name} 메모리에만(localStorage 안 씀) */
 };
 
@@ -450,7 +457,7 @@ function save(){
     localStorage.setItem(KEY, JSON.stringify({
       rows:S.rows.map(r=>({name:r.name,ceo:r.ceo,phone:r.phone,addr:r.addr,status:r.status,note:r.note})),
       tpl:S.tpl, logs:S.logs.slice(-500), step:S.step, cur:S.cur,
-      mode:S.mode, gap:S.gap, rate:S.rate, rateTouched:S.rateTouched, sched:S.sched
+      mode:S.mode, gap:S.gap, rate:S.rate, rateTouched:S.rateTouched, sched:S.sched, testMode:S.testMode
     }));
     localStorage.setItem(OPTKEY, JSON.stringify(S.optout));
   }catch(e){}
@@ -464,7 +471,7 @@ function load(){
       S.logs = o.logs||[]; S.cur = o.cur||0;
       S.mode = o.mode||'phone'; S.gap=o.gap||5;
       S.rateTouched = !!o.rateTouched; S.rate = S.rateTouched ? (o.rate||0) : 8;   /* 452 — 직접 고친 단가만 유지 */
-      S.sched=o.sched||'';
+      S.sched=o.sched||''; S.testMode = o.testMode!==false;   /* 452 — 테스트 모드 기본 켬 */
     }
     S.optout = JSON.parse(localStorage.getItem(OPTKEY)||'[]');
   }catch(e){}
@@ -825,6 +832,75 @@ function renderPhoto(){
   autoRate(); summary(); save();
 }
 
+/* ---------- 452 알리고 MMS 발송(프록시 · 1명씩) ---------- */
+var API = /pages\.dev$|^localhost$|^127\./.test(location.hostname) ? '/api/send' : 'https://oneclick-4ex.pages.dev/api/send';
+let apiStop=false, apiBusy=false;
+function renderTestBadge(){ const b=$('#testBadge'); if(b) b.classList.toggle('hide', !(S.testMode && S.mode==='api')); }
+function ymd(d){ return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0'); }
+function hm(d){ return String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0'); }
+function msgTypeOf(body){ return S.photo ? 'MMS' : (bytes(body)>90 ? 'LMS' : 'SMS'); }
+async function sendOne(r){
+  const fd=new FormData();
+  const body=withOptout(fill(S.tpl.body, r));
+  fd.set('receiver', tel(r.phone));
+  fd.set('msg', body);
+  fd.set('msg_type', msgTypeOf(body));      /* 서버도 같은 규칙으로 다시 정한다 */
+  if(S.tpl.title) fd.set('title', S.tpl.title);
+  if(S.photo && S.photo.blob) fd.set('image', S.photo.blob, 'photo.jpg');
+  if(S.testMode) fd.set('testmode','Y');
+  if(S.sched){ const d=new Date(S.sched); if(!isNaN(d)){ fd.set('rdate', ymd(d)); fd.set('rtime', hm(d)); } }
+  try{
+    const res=await fetch(API,{method:'POST',body:fd});
+    return await res.json().catch(()=>({ok:false,code:'net',message:'응답을 읽지 못했습니다.'}));
+  }catch(e){ return {ok:false,code:'net',message:'연결하지 못했어요.'}; }
+}
+function aligoMsg(j){
+  if(j.code==='no_key') return '서버에 알리고 열쇠가 아직 없습니다. 대표님 발급 뒤 [전송 자료 복사]로 보내시면 됩니다.';
+  if(String(j.result_code)==='-101') return '알리고 인증 오류 — 키·발신번호 등록을 확인해 주세요';
+  return j.message || '보내지 못했습니다.';
+}
+function apiLog(r, ok, j){
+  const now=new Date(), hh=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  S.logs.push({at:hh, name:r.name||'', phone:r.phone, result: ok?'성공':'실패', msgId: j.msg_id||'', test: S.testMode?1:0});
+  r.status = ok ? 'sent' : 'failed';
+}
+async function apiRun(){
+  if(apiBusy) return;
+  const list=targets().filter(r=>r.status!=='sent');
+  if(!list.length){ alert('보낼 대상이 없습니다.'); return; }
+  if(S.sched){
+    const d=new Date(S.sched);
+    if(!isNaN(d) && d - new Date() < 10*60000){
+      $('#apiMsg').textContent='알리고 예약은 10분 뒤부터예요. 지금 보내거나 10분 뒤로 바꿔 주세요';
+      return;
+    }
+  }
+  const kind = S.photo ? '그림문자(MMS) · 사진 1장' : '문자';
+  if(!confirm((S.testMode?'[테스트 모드] 실제 문자는 나가지 않습니다.\n\n':'실제로 문자가 나가고 요금이 청구됩니다.\n\n')+
+    list.length+'명에게 '+kind+'를 '+S.gap+'초 간격으로 1명씩 보냅니다. 시작할까요?')) return;
+  apiBusy=true; apiStop=false;
+  $('#btnApiSend').disabled=true; $('#btnApiStop').classList.remove('hide');
+  let okN=0, failN=0;
+  for(let i=0;i<list.length;i++){
+    if(apiStop) break;
+    const r=list[i];
+    $('#apiProg').textContent=(i+1)+' / '+list.length+' · '+(r.name||r.phone)+' 보내는 중…';
+    const j=await sendOne(r);
+    if(j.code==='no_key' || j.code==='net'){   /* 서버 열쇠 없음·연결 실패 → 그 자리에서 멈춤(기록 안 남김) */
+      $('#apiMsg').textContent=aligoMsg(j); break;
+    }
+    const ok = !!j.ok || Number(j.result_code)>0;
+    apiLog(r, ok, j); ok?okN++:failN++;
+    if(!ok) $('#apiMsg').textContent=aligoMsg(j);
+    $('#apiBar').style.width=Math.round((i+1)/list.length*100)+'%';
+    renderLog(); renderList(); save();
+    if(i<list.length-1 && !apiStop) await new Promise(res=>setTimeout(res, Math.max(1,Number(S.gap)||5)*1000));
+  }
+  apiBusy=false; $('#btnApiSend').disabled=false; $('#btnApiStop').classList.add('hide');
+  $('#apiProg').textContent='끝 · 성공 '+okN+' · 실패 '+failN+(apiStop?' (멈춤)':'')+(S.testMode?' · 테스트 모드':'');
+  renderSend(); summary();
+}
+
 /* ---------- 화면 전환 ---------- */
 function go(n){
   S.step = Math.min(3, Math.max(1,n));
@@ -1003,7 +1079,7 @@ function bind(){
   $('#mNext').onclick=()=>{ const t=targets(); S.cur=(S.cur+1)%Math.max(1,t.length); renderPreview(); renderSend(); };
 
   $('#mode').onchange=()=>{
-    S.mode=$('#mode').value; save();
+    S.mode=$('#mode').value; save(); renderTestBadge(); renderPhoto();
     $('#phoneCard').classList.toggle('hide', S.mode!=='phone');
     $('#apiCard').classList.toggle('hide', S.mode!=='api');
     $('#modeNote').innerHTML = S.mode==='phone'
@@ -1063,10 +1139,21 @@ function bind(){
     const body=S.logs.map(l=>[l.at,l.name,l.phone,l.result].map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(',')).join('\n');
     download('발송결과_'+new Date().toISOString().slice(0,10)+'.csv','\ufeff'+head+body,'text/csv;charset=utf-8');
   };
-  $('#btnApiTest').onclick=()=>{
-    S.apiUrl=$('#apiUrl').value.trim(); S.apiKey=$('#apiKey').value.trim(); save();
-    $('#apiMsg').textContent = S.apiUrl&&S.apiKey ? '주소·키를 저장했습니다. (실제 전송은 대행사 계정 승인 후 동작합니다)' : '주소와 키를 모두 넣어 주세요.';
+  /* 452 — 알리고 연결 확인·1명씩 발송 */
+  $('#btnApiTest').onclick=async ()=>{
+    const m=$('#apiMsg'); m.textContent='연결을 확인하는 중…';
+    try{
+      const fd=new FormData(); fd.set('probe','1');
+      const res=await fetch(API,{method:'POST',body:fd});
+      const j=await res.json().catch(()=>({}));
+      if(j.ok) m.textContent='알리고 연결됨 · 발신번호 '+(normPhone(j.sender||'')||j.sender||'');
+      else if(j.code==='no_key') m.textContent='서버에 알리고 열쇠가 아직 없습니다. 대표님 발급 뒤 [전송 자료 복사]로 보내시면 됩니다.';
+      else m.textContent=(j.message||'연결하지 못했어요.')+' 잠시 뒤 다시 눌러 주세요.';
+    }catch(e){ m.textContent='연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.'; }
   };
+  $('#testMode').onchange=()=>{ S.testMode=$('#testMode').checked; renderTestBadge(); save(); };
+  $('#btnApiSend').onclick=apiRun;
+  $('#btnApiStop').onclick=()=>{ apiStop=true; $('#apiProg').textContent='멈추는 중… (보낸 건은 기록에 남습니다)'; };
   $('#btnApiCopy').onclick=()=>{
     const t=targets();
     if(!t.length){ alert('발송 대상이 없습니다.'); return; }
@@ -1093,7 +1180,7 @@ function boot(){
   $('#tBody').value = S.tpl.body||'';
   $('#mode').value = S.mode;
   $('#gap').value = S.gap; $('#rate').value = S.rate;
-  $('#apiUrl').value = S.apiUrl||''; $('#apiKey').value = S.apiKey||'';
+  $('#testMode').checked = S.testMode; renderTestBadge();
   if(S.sched) $('#schedAt').value = S.sched;
   renderList(); renderOptout(); renderPreview(); renderCheck(); renderSend(); summary(); renderPhoto();
   $('#phoneCard').classList.toggle('hide', S.mode!=='phone');
