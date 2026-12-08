@@ -79,7 +79,23 @@ const SHAPES = {
 - reasons = 정확히 1개, title '요청 사항'.`,
 };
 
-function buildPrompt(docType, memo) {
+/* 455 — 6대 범죄 모듈 · 문장 스타일 4택 · 관련 사건 */
+const CRIME_RULES = {
+  fraud: '사기(형법 제347조 제1항) — 범죄사실에 ①기망행위 ②착오 ③처분행위(재물 교부) ④재산상 손해 ⑤고의·불법영득의사를 각각 증빙 번호와 함께 드러내세요.',
+  embezzle: '횡령(형법 제355조 제1항) — ①타인의 재물 ②보관자 지위(위탁 관계) ③횡령·반환거부 ④불법영득의사 ⑤고의를 각각 증빙 번호와 함께 드러내세요.',
+  breach: '배임(형법 제355조 제2항) — ①타인의 사무처리자 지위 ②임무위배행위 ③재산상 이익 취득 ④본인에게 손해 ⑤고의를 각각 증빙 번호와 함께 드러내세요.',
+  defame: '명예훼손(형법 제307조) — ①공연성(전파 가능성) ②사실 또는 허위사실 적시 ③피해자 특정 ④사회적 평가 저하 ⑤고의를 드러내세요. 적시된 표현은 큰따옴표로 그대로 옮기세요.',
+  insult: '모욕(형법 제311조) — ①공연성 ②모욕적 표현(큰따옴표로 그대로) ③피해자 특정 ④일시·장소 ⑤고의를 드러내세요.',
+  assault: '폭행·상해(형법 제260조 제1항 / 제257조 제1항) — ①유형력 행사 ②신체 부위 ③상해 결과(진단서 기간) ④고의 ⑤인과관계를 드러내세요. 진단서가 없으면 폭행죄로만 쓰세요.'
+};
+const STYLE_RULES = {
+  legal: '문장 스타일: 법률전문형 — 조문·법리 용어를 정확히 쓰고, 문장은 간결하게, 요건마다 결론을 먼저 씁니다.',
+  plain: '문장 스타일: 일반형 — 어려운 법률 용어를 줄이고 짧은 문장으로 사실을 시간 순서대로 씁니다. 조문 인용은 한 번만.',
+  detail: '문장 스타일: 상세서술형 — 날짜별로 문단을 나눠 경위를 자세히 쓰고, 상대방이 한 말과 금액 흐름을 빠짐없이 옮깁니다.',
+  issue: '문장 스타일: 쟁점강조형 — 핵심 쟁점(기망·고의·손해 등)을 앞세우고, 쟁점마다 "쟁점 1." 처럼 묶어 증빙을 붙입니다.'
+};
+function buildPrompt(docType, memo, opt) {
+  opt = opt || {};
   const shape = SHAPES[docType] || SHAPES.complaint;
   const partyHint =
     docType === 'complaint'
@@ -101,6 +117,9 @@ ${shape}
 
 [대표님 메모]
 ${memo || '(메모 없음 — 증빙만으로 작성)'}
+${docType === 'complaint' && CRIME_RULES[opt.crime] ? '[범죄 모듈 — 455] ' + CRIME_RULES[opt.crime] : ''}
+${docType === 'complaint' && STYLE_RULES[opt.style] ? '[' + STYLE_RULES[opt.style] + ']' : ''}
+${opt.related ? '[관련 사건(대표님 입력) — 본문 사실과 겹치면 그 사실을 다시 만들지 말 것] ' + opt.related : ''}
 
 [작성 규칙]
 1. 반드시 증빙과 메모에 실제로 적힌 사실만 쓰세요. 이름·주민번호·계좌·주소·금액·날짜를 절대 지어내지 마세요.
@@ -108,7 +127,8 @@ ${memo || '(메모 없음 — 증빙만으로 작성)'}
 3. 금액은 '금 100,000,000원' 처럼 콤마와 '원'을 붙이고, 날짜는 '2023. 3. 22.' 형식으로 쓰세요.
 4. 문어체는 실제 제출 문서의 정중한 서술체(~하였습니다/~합니다)로. '저는', '제가' 같은 1인칭 대화체 금지.
 5. 각 본문에는 날짜·금액·계좌·문서명을 구체적으로 넣고, 근거가 되는 증빙 번호를 괄호로 인용하세요. (예: 증 제1호증)
-6. evidence 는 증빙 파일 1개당 1행입니다. no 는 '증 제1호증'부터 순서대로 붙이되, 같은 서류의 여러 장이면 '증 제1호증-1', '증 제1호증-2' 처럼 묶으세요. title 은 서류명(이행각서, 각서, 예금거래내역서, 이체확인증, 분양계약서, 계약서, 영수증, 카카오톡 대화 등), purpose 는 '주요 입증 취지' 한 줄, fileIndex 는 그 사진의 0부터 시작하는 순번입니다.
+6. evidence 는 증빙 파일 1개당 1행입니다. no 는 '증 제1호증'부터 순서대로 붙이되, 같은 서류의 여러 장이면 '증 제1호증-1', '증 제1호증-2' 처럼 묶으세요. title 은 서류명(이행각서, 각서, 예금거래내역서, 이체확인증, 분양계약서, 계약서, 영수증, 카카오톡 대화 등), purpose 는 '주요 입증 취지' 한 줄, fileIndex 는 그 사진의 0부터 시작하는 순번입니다. kind 는 증거의 종류(사진·계좌내역·문자·계약서·녹취·진단서 중 하나)입니다. 증 번호는 1부터 빈 번호 없이 이어 붙이세요(455).
+13. 판례는 확인된 것만. 확실치 않으면 사건번호 대신 [판례 확인 필요] 라고 쓰세요. '반드시 처벌' 같은 유죄 단정 표현과 변호사·대리인 표기는 쓰지 마세요(455).
 7. ${partyHint} 성명·주민번호·계좌·주소·연락처를 증빙에서 읽은 그대로 넣고, 없으면 자리표시자.
 8. charge 에는 죄명(형사) 또는 사건명(민사)을 한 줄로.
 9. recipient 는 관할 관서·법원·상대방. 알 수 없으면 "[ 관할 경찰서 기재 ]" 같은 자리표시자.
@@ -187,9 +207,10 @@ const SCHEMA = {
           title: { type: 'string' },
           purpose: { type: 'string' },
           fileIndex: { type: 'integer' },
+          kind: { type: 'string' },
         },
         required: ['no', 'title', 'purpose', 'fileIndex'],
-        propertyOrdering: ['no', 'title', 'purpose', 'fileIndex'],
+        propertyOrdering: ['no', 'title', 'purpose', 'fileIndex', 'kind'],
       },
     },
     notes: { type: 'array', items: { type: 'string' } },
@@ -297,7 +318,8 @@ export async function onRequestPost(context) {
   const memo = String((body && body.memo) || '').slice(0, 4000);
   const files = Array.isArray(body && body.files) ? body.files.slice(0, MAX_FILES) : [];
 
-  const parts = [{ text: buildPrompt(docType, memo) }];
+  const opt455 = { crime: String((body && body.crime) || '').slice(0, 20), style: String((body && body.style) || '').slice(0, 20), related: String((body && body.related) || '').slice(0, 600) };
+  const parts = [{ text: buildPrompt(docType, memo, opt455) }];
   let total = 0;
   let count = 0;
   for (const f of files) {

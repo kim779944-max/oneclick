@@ -107,6 +107,7 @@
   window.sweepEmpty = function (text) { return sweepText(text); };
   window.__ktsSweep = { text: sweepText, struct: sweepStruct, state: sweepState, BLANK_RE: BLANK_RE };
   var SWEEP = false;   /* true = 출력용(빈칸 없는) 화면으로 그린다 */
+  window.__ktsRerenderEditor = function () { try { renderEditor(); } catch (e) { console.warn(e); } };
   window.__ktsSweepRender = function (on) { SWEEP = !!on; try { renderStructured(); } catch (e) { console.warn(e); } };
 
   /* 436 — 날짜·장소·경위 빈칸 슬롯(본문이 비어 있을 때만, 저장되지 않는 안내 틀) */
@@ -117,7 +118,7 @@
       '청구인은 ____년 __월 __일경 피청구인을 처음 만났습니다. 처음 만난 곳은 ____입니다. 청구인은 ____ 경위로 피청구인을 알게 되었습니다.']
   };
   function slotTpl(i) { var a = SLOT_TPL[appState.currentType]; return (a && a[i]) || ''; }
-  function nl2br(s) { return ph(esc(s)).replace(/\n/g, '<br/>'); }
+  function nl2br(s) { var h = ph(esc(s)).replace(/\n/g, '<br/>'); return window.KTS_CRIME ? KTS_CRIME.chipify(h) : h; }   /* 455 — (증 제N호증) 인용을 누르면 그 증거로 */
   /* 증빙 번호: AI가 묶어 준 번호(증 제1호증-1)를 우선 쓰고, 없으면 자동 번호 */
   function evLabel(i) {
     var ev = doc().evidences[i];
@@ -428,6 +429,7 @@
       h += '<div class="st-notes"><b>확인·보완할 것</b><ul>' + s.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></div>';
     }
     host.innerHTML = h;
+    if (window.KTS_CRIME && appState.currentType === 'complaint') host.insertAdjacentHTML('afterbegin', KTS_CRIME.panelHTML(s, d));   /* 455 */
     var c1 = $('#cardMeta'), c2 = $('#cardSec');
     if (c1) c1.style.display = 'none';
     if (c2) c2.style.display = 'none';
@@ -506,6 +508,7 @@
     /* 사실 */
     blocks.push({ html: '<div class="a4-h2">' + esc(t.factsHeading) + '</div>' });
     s.facts.forEach(function (f, i) {
+      if (SWEEP && !String(f.body || '').trim()) return;   /* 455·436 — 빈 항목은 제목째 뺀다([ 내용 ] 빈칸으로 나가지 않게) */
       blocks.push({
         html: '<div class="st-fact' + (SWEEP && !f.body ? ' st-empty' : '') + '">'
           + '<b class="st-fl"><span contenteditable="true" data-st="fact:' + i + ':label">' + esc(f.label || '') + '</span>' + (/^\d+$/.test(String(f.label || '').trim()) ? ')' : '.') + ' </b>'
@@ -537,15 +540,19 @@
     /* 증빙 목록 */
     var evRows = '';
     d.evidences.forEach(function (ev, i) {
-      evRows += '<tr><td class="st-c1">' + esc(evLabel(i)) + '</td><td class="st-c2">' + esc(ev.title || '증빙자료') + '</td><td class="st-c3">' + esc(ev.purpose || '') + '</td></tr>';
+      evRows += '<tr><td class="st-c1">' + esc(evLabel(i)) + '</td><td class="st-ck">' + esc(window.KTS_CRIME ? KTS_CRIME.kindOf(ev) : '') + '</td><td class="st-c2">' + esc(ev.title || '증빙자료') + '</td><td class="st-c3">' + esc(ev.purpose || '') + '</td></tr>';
     });
     if (evRows) {
       blocks.push({
         html: '<div class="a4-h2">' + esc(t.evHeading) + '</div>'
-          + '<table class="a4-table st-etable"><colgroup><col style="width:22%"/><col style="width:30%"/><col style="width:48%"/></colgroup>'
-          + '<thead><tr><th>증 호 증</th><th>서 류 명</th><th>주요 입증 취지</th></tr></thead><tbody>' + evRows + '</tbody></table>'
+          + '<table class="a4-table st-etable"><colgroup><col style="width:19%"/><col style="width:13%"/><col style="width:26%"/><col style="width:42%"/></colgroup>'
+          + '<thead><tr><th>증 호 증</th><th>증거의 종류</th><th>자 료</th><th>입 증 취 지</th></tr></thead><tbody>' + evRows + '</tbody></table>'
           + '<p class="st-evnote">※ 위 증빙 ' + d.evidences.length + '건은 본문 뒤에 증빙 별지로 한 장씩 이어 붙습니다(쪽 번호는 별지 포함 전체 기준).</p>'
       });
+    }
+    /* 455 — 관련 사건(중복 고소·형사 진행·민사 병행) — 적었을 때만 절을 만든다(436) */
+    if (appState.currentType === 'complaint' && String(s.related || '').trim()) {
+      blocks.push({ html: '<div class="a4-h2">8. 관 련 사 건</div><div class="a4-sec-body" contenteditable="true" data-st="related" title="눌러서 바로 고치세요">' + nl2br(String(s.related).trim()) + '</div>' });
     }
     /* 서명 */
     var signNames = s.complainants.filter(function (p) { return p.name; }).map(function (p) { return p.name + ' (인)'; }).join(' &nbsp;&nbsp; ');
@@ -851,8 +858,10 @@
           if (ev.title) d.evidences[idx].title = ev.title;
           if (ev.no) d.evidences[idx].no = ev.no;
           if (ev.purpose) d.evidences[idx].purpose = ev.purpose;
+          if (ev.kind) d.evidences[idx].kind = ev.kind;
         }
       });
+      if (window.KTS_CRIME) KTS_CRIME.renumber(d);   /* 455 — 증거번호 건너뜀·중복은 1부터 다시(본문 인용도 함께) */
     }
     d.docDate = today();
     s.on = true;
@@ -877,7 +886,7 @@
 
     Promise.all(src.map(function (ev) { return resizeDataUrl(ev.imageDataUrl, 1400); }))
       .then(function (files) {
-        return callLegal({ docType: appState.currentType, memo: memo, files: files });
+        var s455 = ensure(); return callLegal({ docType: appState.currentType, memo: memo, files: files, crime: window.KTS_CRIME ? KTS_CRIME.crimeOf(s455) : '', style: s455.style || 'legal', related: s455.related || '' });
       })
       .then(function (res) {
         window.__KTS_LEGAL_GUARD = res.guard || null; /* 424 — 검수용: 서버가 지운 판례번호 수 */
