@@ -73,7 +73,7 @@
   .badge.mid{background:var(--orange-soft)}
   .badge.none{background:#33415F; color:var(--text)}
   .title{font-size:14px; font-weight:800; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-  .src{font-size:10px; color:var(--muted); white-space:nowrap}
+  .src{font-size:10px; color:var(--muted); white-space:nowrap; flex:0 1 auto; max-width:38%; overflow:hidden; text-overflow:ellipsis; padding-right:2px}
   .money{display:flex; align-items:baseline; gap:8px; margin-top:8px; flex-wrap:wrap}
   .price{font-size:17px; font-weight:800; color:var(--orange)}
   .area{font-size:12px; color:var(--muted)}
@@ -649,6 +649,8 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
     if(l.leaseNow){ l.deposit = l.leaseNow.deposit * 1e4; if(l.leaseNow.rent) l.monthly = l.leaseNow.rent * 1e4; }
     if(l.special && l.special.indexOf('교환가능') > -1) l.type = '교환';
     else if(l.salePrice && (l.type === '임대' || l.type === '' || l.bunyangPrice)) l.type = '매매';
+    /* 457 — 매매가 없이 보증금·월세만 있으면 「매매 문의」 같은 말이 있어도 임대 매물 */
+    if(l.type === '매매' && !l.salePrice && !l.sale && !l.bunyangPrice && l.deposit && l.monthly) l.type = '임대';
     if((!l.kind || (l.kind === '대지' && l.siteSharePyeong)) && (l.buildingName || l.bunyangPyeong || l.floorsText)) l.kind = '상가건물';
     /* 439 — 여러 필지·전체면적이 있는 땅 문자는 「토지」(주택·근린은 그 위 부속) */
     if((l.parcelCount > 1 || l.totalPyeong) && (l.landPyeong || l.farmPyeong) && (!l.kind || /^(?:주택|근린|대지|전원주택)$/.test(l.kind))) l.kind = '토지';
