@@ -238,6 +238,27 @@
       notes: []
     };
   }
+  /* 446 — 소제목 고정: 항목 제목은 TYPES 의 기본 목록만 쓴다.
+     같은 제목이면 그 칸에, 아니면 순서대로(넘치면 마지막 칸 본문에 이어 붙임).
+     제목만 있고 본문이 없던 문장은 본문으로 내린다 — 사용자의 문장이 소제목이 되지 않게. */
+  function fixedItems(src, defs) {
+    var out = JSON.parse(JSON.stringify(defs || []));
+    if (!out.length) return out;
+    var norm = function (x) { return String(x || '').replace(/\s+/g, '').trim(); };
+    (src || []).forEach(function (it, i) {
+      it = it || {};
+      var ttl = String(it.title || '').trim(), body = String(it.body || '').trim();
+      var k = -1;
+      out.forEach(function (d, n) { if (k < 0 && norm(d.title) && norm(d.title) === norm(ttl)) k = n; });
+      if (k < 0) {
+        if (ttl && !body) body = ttl;
+        k = Math.min(i, out.length - 1);
+      }
+      if (!body) return;
+      out[k].body = out[k].body ? out[k].body + '\n' + body : body;
+    });
+    return out;
+  }
   function ensure() {
     var d = doc();
     if (!d.struct) d.struct = blankStruct(appState.currentType);
@@ -254,6 +275,14 @@
       var empty = s.facts.concat(s.reasons).every(function (x) { return !String((x && x.body) || '').trim(); });
       if (empty) { var t6 = TYPES[ty]; s.facts = JSON.parse(JSON.stringify(t6.factsDefault)); s.reasons = JSON.parse(JSON.stringify(t6.reasonsDefault)); }
       s.v6 = 1;
+    }
+    /* 446 — 어제까지 저장된 서류: 입력 문장이 올라간 소제목을 고정 목록으로 되돌린다(본문은 그대로 살림) */
+    if (!s.v446 && TYPES[ty]) {
+      var tt = TYPES[ty];
+      var fixedT = tt.factsDefault.concat(tt.reasonsDefault).map(function (x) { return x.title; });
+      var off = s.facts.concat(s.reasons).some(function (x) { return x && x.title && fixedT.indexOf(x.title) < 0; });
+      if (off) { s.facts = fixedItems(s.facts, tt.factsDefault); s.reasons = fixedItems(s.reasons, tt.reasonsDefault); }
+      s.v446 = 1;
     }
     return s;
   }
@@ -735,8 +764,11 @@
     if (j.purpose) s.purpose = j.purpose;
     if (Array.isArray(j.complainants) && j.complainants.length) s.complainants = j.complainants.map(function (p) { return { name: p.name || '', rrn: p.rrn || '', account: p.account || '', address: p.address || '', contact: p.contact || '' }; });
     if (Array.isArray(j.accused) && j.accused.length) s.accused = j.accused.map(function (p) { return { name: p.name || '', rrn: p.rrn || '', account: p.account || '', address: p.address || '', contact: p.contact || '', dept: p.dept || '' }; });
-    if (Array.isArray(j.facts) && j.facts.length) s.facts = j.facts.map(function (f) { return { label: f.label || '', title: f.title || '', body: f.body || '' }; });
-    if (Array.isArray(j.reasons) && j.reasons.length) s.reasons = j.reasons.map(function (r) { return { title: r.title || '', body: r.body || '' }; });
+    /* 446 — 소제목은 양식 고정 목록에서만. AI가 붙인 제목·입력 문장은 본문으로만 */
+    var t446 = T();
+    if (Array.isArray(j.facts) && j.facts.length) s.facts = fixedItems(j.facts, t446.factsDefault);
+    if (Array.isArray(j.reasons) && j.reasons.length) s.reasons = fixedItems(j.reasons, t446.reasonsDefault);
+    s.v446 = 1;
     if (Array.isArray(j.notes)) s.notes = j.notes.filter(Boolean).map(String);
     if (Array.isArray(j.evidence)) {
       j.evidence.forEach(function (ev) {

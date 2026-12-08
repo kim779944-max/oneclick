@@ -1431,20 +1431,20 @@
     tpl.metaFields.forEach(function(f){
       if(doc.meta[f.key] && !/^(○|-\s*$)/.test(String(doc.meta[f.key]))) return;
       if(/연락|전화|휴대/.test(f.label) && n.tel) doc.meta[f.key]=n.tel;
-      if(/주소/.test(f.label) && /[가-힣]+(시|군|구)\s/.test(text)){
-        var a=text.match(/[가-힣]+(?:시|군|구)[^\n,]{0,40}/); if(a) doc.meta[f.key]=a[0].trim();
+      if(/주소/.test(f.label)){ /* 446 — 문장 조각이 아니라 실제 지번 주소일 때만 */
+        var a=window.KTS_ADDR && window.KTS_ADDR.parse(text); if(a) doc.meta[f.key]=a.addr;
       }
       if(/금액|소가|청구/.test(f.label)){ var amt=amountText(text); if(amt) doc.meta[f.key]=amt; }
       if(/성명|이름|원고|피고|고소인/.test(f.label) && !doc.meta[f.key]){
-        var nm=text.match(/[가-힣]{2,4}(?=\s*(?:씨|님|에게|이|가|은|는))/);
+        var nm=text.match(/[가-힣]{2,4}(?=\s*(?:씨|님)(?![가-힣]))/); /* 446 — '고소인은' 같은 말을 이름으로 끌어오지 않게 */
         if(nm) doc.meta[f.key]=nm[0];
       }
     });
-    var lines=text.split(/\n+/).map(function(x){return x.trim();}).filter(Boolean);
     tpl.sections.forEach(function(sec,i){
       var cur = doc.sections[sec.id];
       if(cur && cur.trim().length>4 && !/작성|입력|예시/.test(cur)) return;
-      doc.sections[sec.id] = (i===0 ? text : (lines[i-1] || '위 청구취지 및 사실관계와 같습니다.'));
+      /* 446 — 입력 문장은 첫 본문에만. 다른 칸에 사용자의 다른 줄을 끌어다 넣지 않는다 */
+      doc.sections[sec.id] = (i===0 ? text : '');
     });
     doc.evidences.forEach(function(ev,i){
       if(!ev.title || /첨부자료|증빙\s*$/.test(ev.title)) ev.title = '증빙자료 ' + (i+1);
@@ -1750,7 +1750,8 @@
   console.log('[KTS] 더양식 법률서류 (412) 준비됨');
 })();
 </script>
-<script src="js/legal-struct.js?v=20261208d"></script>
+<script src="/shared/addr.js?v=20261208b"></script>
+<script src="js/legal-struct.js?v=20261208e"></script>
 <script>
 /* 424 — 1터치 딥링크: legal.html?t=complaint | ?t=demand … (6종 밖의 값은 무시, 없으면 지금처럼) */
 (function(){
