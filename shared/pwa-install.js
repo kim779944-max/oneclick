@@ -47,7 +47,7 @@
   function hiddenRecently() {
     try {
       var t = +(localStorage.getItem(HIDE_KEY) || 0);
-      return t && (Date.now() - t) < 7 * 864e5;
+      return !!t;   /* 11장 P2 — 한 번 닫으면 다시 띄우지 않음(예전 7일) */
     } catch (e) { return false }
   }
   function rememberHide() { try { localStorage.setItem(HIDE_KEY, String(Date.now())) } catch (e) {} }

@@ -839,7 +839,7 @@
   function badge() {
     var s = load();
     Array.prototype.forEach.call(d.querySelectorAll('[data-kk-badge]'), function (el) {
-      el.textContent = '🔑 ' + s.keys;
+      el.textContent = '🔑 이용권 ' + s.keys + '장';   /* 11장 P2 — 숫자만 두지 않고 뜻을 풀어 씀 */
       el.setAttribute('data-v', s.verified ? '1' : '0');
     });
   }

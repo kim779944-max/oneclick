@@ -456,7 +456,7 @@ const DEF_BODY =
 "주소 하나만 넣으면 그 필지와 옆 필지의 면적·공시지가·경사도가 한 장으로 나오는 도구를 무료로 열어 두었습니다.\n"+
 "건축물대장·토지대장·토지이용계획도 함께 나오니 임장 전에 미리 보시면 상담이 빨라집니다.\n"+
 "설치·회원가입 없이 폰에서 바로: https://autooneclick.com\n"+
-"무료 3건까지 쓰실 수 있습니다.";
+"하루 3건까지 무료로 쓰실 수 있습니다.";
 
 const S = {
   rows: [], tpl:{title:'주소 하나로 면적·공시지가·경사도', body:DEF_BODY},
@@ -631,6 +631,16 @@ function renderList(){
     '<span class="chip a">유선 '+counts.land+'</span>'+
     (counts.bad?'<span class="chip r">오류 '+counts.bad+'</span>':'')+
     (counts.skip?'<span class="chip b">수신거부 '+counts.skip+'</span>':'');
+  S.counts = counts; barStatus();
+}
+/* 11장 P2 — 명단을 넣은 뒤에도 「명단을 넣어 주세요」로 남지 않게 실제 인원으로 */
+function barStatus(){
+  const el = $('#barSt'); if(!el) return;
+  const labels = {1:['STEP 1','명단을 넣어 주세요'],2:['STEP 2','문구를 확인해 주세요'],3:['STEP 3','발송하고 결과를 남기세요']};
+  const st = S.step||1, c = S.counts;
+  let t = labels[st][1];
+  if(st===1 && S.rows.length && c) t = S.rows.length+'명 · 휴대폰 '+c.ok+' · 유선 '+c.land + (c.bad?' · 오류 '+c.bad:'');
+  el.innerHTML = '<b>'+labels[st][0]+'</b>'+t;
 }
 function targets(){ return S.rows.filter(r=>isMobile(r.phone) && !S.optout.includes(tel(r.phone))); }
 
@@ -930,8 +940,7 @@ function go(n){
     el.classList.toggle('on', S.step===i+1);
     el.classList.toggle('done', S.step>i+1);
   });
-  const labels = {1:['STEP 1','명단을 넣어 주세요'],2:['STEP 2','문구를 확인해 주세요'],3:['STEP 3','발송하고 결과를 남기세요']};
-  $('#barSt').innerHTML = '<b>'+labels[S.step][0]+'</b>'+labels[S.step][1];
+  barStatus();
   $('#barNext').textContent = S.step===3?'처음으로':'다음';
   $('#barPrev').style.visibility = S.step===1?'hidden':'visible';
   if(S.step===2){ renderPreview(); renderCheck(); }
