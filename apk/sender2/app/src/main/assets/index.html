@@ -1,0 +1,37 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KTS 문자발송기 v2</title>
+<style>
+:root{--navy:#0b1526;--navy2:#0f1c30;--line:#22324e;--ink:#e9effb;--ink2:#b9c7db;--org:#ff6b00;--org2:#ffa347;--gold:#e0b25a}
+*{box-sizing:border-box}body{margin:0;background:var(--navy);color:var(--ink);font:15px/1.5 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:12px}
+h1{font-size:18px;margin:4px 0 10px}h1 i{color:var(--org);font-style:normal}.box{background:var(--navy2);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+textarea,input{width:100%;background:#0b1526;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}textarea{min-height:90px}
+button{min-height:44px;border:1px solid var(--line);background:#12203c;color:var(--ink);border-radius:10px;padding:0 12px;font:800 14px/1 inherit}button.pri{background:var(--org);border-color:var(--org);color:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}.dry{background:#3a2a10;border:1px solid var(--gold);color:var(--gold);border-radius:10px;padding:8px 10px;font-size:13px;font-weight:800;margin-bottom:10px}
+.big{font-size:28px;font-weight:900;color:var(--org2)}small{color:var(--ink2)}label{display:block;font-size:13px;color:var(--ink2);margin:8px 0 4px}pre{white-space:pre-wrap;background:#0b1526;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:13px}
+#guide{position:fixed;inset:0;background:rgba(11,21,38,.97);padding:20px;display:none}#guide ol{line-height:2}
+</style></head><body>
+<div id="guide"><h1>처음 설치하셨나요? <i>10초</i></h1><ol><li><button onclick="KTS2.askPerms()">문자 권한 허용</button></li><li><button onclick="KTS2.battery()">배터리 최적화 해제</button></li><li><button onclick="KTS2.notif()">잠금화면 알림 허용</button></li></ol><button class="pri" onclick="g(0)">다 했어요 / 건너뛰기</button></div>
+<h1>KTS <i>문자발송기</i> v2</h1>
+<div class="dry">미발송 모드 — 이번 판은 실제로 한 통도 보내지 않습니다(큐·간격·기록만 시험). 실제 발송은 대표님 승인 뒤 새 판에서 열립니다.</div>
+<div class="box"><div class="row"><div><small>진행</small><div class="big" id="pg">0/0</div></div><div><small>오늘</small><div class="big" id="td">0/50</div></div></div><small id="st">대기</small></div>
+<div class="box"><label>명단 — 한 줄에 <b>번호,상호</b></label><textarea id="list" placeholder="010-1234-5678,가나부동산"></textarea>
+<label>문구 — {상호} 자리에 상호가 들어갑니다</label><textarea id="text">{상호} 대표님, 원클릭 매물장 소개드립니다.</textarea>
+<label>미리보기(맨 앞 (광고) · 끝 수신거부 자동)</label><pre id="pv"></pre><button onclick="load()">명단 넣기</button> <small id="lq"></small></div>
+<div class="box"><div class="row"><button class="pri" onclick="KTS2.start();t()">자동 발송 시작</button><button onclick="KTS2.pause();t()">일시정지</button></div><div class="row" style="margin-top:8px"><button onclick="KTS2.resume();t()">이어서</button><button onclick="KTS2.stop();t()">중단</button></div>
+<div class="row" style="margin-top:8px"><button onclick="ex()">이력 CSV 내보내기</button></div><small id="exm"></small></div>
+<div class="box"><label>일일 상한(20~200)</label><input id="cap" type="number" min="20" max="200" value="50"><label>수신거부 문구</label><input id="line" value="무료수신거부 080-000-0000">
+<label>수신거부 번호(웹 발송기 명단 붙여넣기 · 쉼표/줄바꿈)</label><textarea id="oo" style="min-height:60px"></textarea><button onclick="sv()">설정 저장</button> <small id="svm"></small></div>
+<script>
+var $=function(i){return document.getElementById(i)};
+function g(on){$('guide').style.display=on?'block':'none';if(!on)localStorage.setItem('kts2_guide','1')}
+if(!localStorage.getItem('kts2_guide'))g(1);
+function pv(){var f=($('list').value.split('\n')[0]||'').split(',');$('pv').textContent=KTS2.preview($('text').value,(f[1]||'').trim())}
+$('text').oninput=pv;$('list').oninput=pv;
+function load(){var a=$('list').value.split('\n').map(function(l){var f=l.split(',');return{phone:(f[0]||'').trim(),name:(f[1]||'').trim(),text:$('text').value}}).filter(function(o){return o.phone});$('lq').textContent=KTS2.setQueue(JSON.stringify(a));t()}
+function sv(){KTS2.settings(+$('cap').value||50,$('line').value,$('oo').value);$('svm').textContent='저장했습니다';t();pv()}
+function ex(){$('exm').textContent=KTS2.exportCsv()}
+var NM={idle:'대기',running:'보내는 중(5~10초 간격)',paused:'일시정지',stopped:'중단됨',capped:'오늘 상한 도달 — 자동 정지',quiet:'금지 시간대(21:00~08:00) — 자동 차단',done:'끝'};
+function t(){var s=JSON.parse(KTS2.status()||'{}');$('pg').textContent=(s.next||0)+'/'+(s.total||0);$('td').textContent=(s.sent||0)+'/'+(s.cap||50);
+ $('st').textContent=(NM[s.state]||s.state)+(s.state==='quiet'?' · 남은 '+Math.floor(s.quietLeft/60)+'시간 '+(s.quietLeft%60)+'분':'')+(s.dry?' · 미발송 모드':'');$('cap').value=s.cap||50;$('line').value=s.line||$('line').value}
+pv();t();setInterval(t,1000);
+</script></body></html>
