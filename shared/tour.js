@@ -47,7 +47,7 @@
 
   /* ---------- single: 2.5D (475) ----------
    * 같은 사진 3장을 층으로: 아래(가까운 땅) 이동 1.00·배율 1.10 / 가운데(건물) 0.62·1.06 / 위(하늘·먼 산) 0.30·1.02.
-   * 각 층은 좌우 거울 복제(25%) + overscan 으로 빈 곳이 절대 안 생기고, 층 경계는 8px 페더(마스크)로 잇는다.
+   * 각 층은 좌우 거울 복제(25%) + overscan 으로 빈 곳이 절대 안 생기고, 층 경계는 44px 페더(마스크)로 잇는다(8px는 경계가 보여 넓힘).
    * yaw ±35°(tour.limit 있으면 그 값) · pitch ±6° · 한계 밖은 0.25배 고무줄 저항 후 복귀. */
   function mirrorExt(im) {
     var iw = im.naturalWidth || 4, ih = im.naturalHeight || 3, m = Math.round(iw * 0.25), c = document.createElement('canvas');
@@ -59,7 +59,7 @@
   }
   function viewSingle(box, tour, base) {
     var sp = (tour.spaces || [])[0] || {}, LIM = clamp(+tour.limit || 35, 15, 45), PLIM = 6;
-    var L = [{ k: 1.00, s: 1.10, m: null }, { k: 0.62, s: 1.06, m: 'linear-gradient(#000 0, #000 calc(66.6% - 4px), transparent calc(66.6% + 4px))' }, { k: 0.30, s: 1.02, m: 'linear-gradient(#000 0, #000 calc(33.3% - 4px), transparent calc(33.3% + 4px))' }];
+    var L = [{ k: 1.00, s: 1.10, m: null }, { k: 0.62, s: 1.06, m: 'linear-gradient(#000 0, #000 calc(66.6% - 22px), transparent calc(66.6% + 22px))' }, { k: 0.30, s: 1.02, m: 'linear-gradient(#000 0, #000 calc(33.3% - 22px), transparent calc(33.3% + 22px))' }];
     var st = h('div', 'stage'); box.appendChild(st);
     var raw = new Image(); raw.crossOrigin = 'anonymous';
     var layers = L.map(function (l, i) { var im = h('img', 'pic l25'); im.alt = i ? '' : (sp.name || '사진'); im.draggable = false; if (l.m) { im.style.webkitMaskImage = l.m; im.style.maskImage = l.m; } st.appendChild(im); return im; });
@@ -75,7 +75,7 @@
       var bw = box.clientWidth, bh = box.clientHeight;
       /* 가장 덜 확대되는 층(1.02)에서도 최대 이동 + pitch 여유가 남게 크기를 잡는다 */
       var w = Math.max(bw * 1.32, bh * 1.12 * ew / eh), hh = w * eh / ew;
-      var room = (w - bw) / 2, vroom = (hh - bh) / 2;
+      var room = Math.min((w - bw) / 2, bw * 0.18), vroom = Math.min((hh - bh) / 2, bh * 0.05);   /* 시차는 살짝만 — 층 경계가 눈에 띄지 않게 */
       var Y = clamp(eff(yaw, LIM), -LIM * 1.18, LIM * 1.18), P = clamp(eff(pitch, PLIM), -PLIM * 1.18, PLIM * 1.18);
       layers.forEach(function (im, i) {
         var l = L[i], dx = -(Y / (LIM * 1.18)) * room * l.k, dy = (P / (PLIM * 1.18)) * vroom * l.k * 0.8;
