@@ -1,0 +1,33 @@
+// tools/realty-regress.mjs — 매물 규칙 회귀 시험 (462 · 463 S1)   node tools/realty-regress.mjs
+//   A 화성(융자≠매매가) · B 455 회귀 10건(직전 판과 diff 0) · C 세아빌딩 임대표 · D 비매물 6건 · 보류 1건
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+globalThis.window = globalThis;
+vm.runInThisContext(readFileSync(join(root, 'shared/addr.js'), 'utf8'));
+vm.runInThisContext(readFileSync(join(root, 'shared/realty-rules.js'), 'utf8'));
+const R = globalThis.KTS_REALTY, fx = (f) => JSON.parse(readFileSync(join(root, 'apk/collector/fixtures', f), 'utf8'));
+let fail = 0; const ok = (name, cond, got) => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : '  → ' + JSON.stringify(got))); if (!cond) fail++; };
+const F = fx('A_C_D.json');
+const a = R.parseOne(F.A);
+ok('A 매매가 50억', a.price === '50억' && a.sale === 5e9, a.price);
+ok('A 융자 12억', a.loan === 12e8, a.loan);
+ok('A 연락 010-1234-5678', a.phone === '010-1234-5678', a.phone);
+ok('A 제목', a.title === '화성시 마도읍 송정리 506-47 · 공장 150평·사무동 60평 · 현금 8억+교환', a.title);
+ok('A 필지 3', JSON.stringify(a.parcels) === '["506-47","506-46","506-33"]', a.parcels);
+const B = fx('B_455_regress.json'), E = fx('B_455_expected.json');
+B.forEach((t, i) => { const n = R.parseOne(t), e = E[i]; const d = Object.keys(e).filter((k) => k !== 'isRealty' && JSON.stringify(e[k]) !== JSON.stringify(n[k]));
+  if (R.isRealty(t) !== e.isRealty) d.push('isRealty'); ok('B' + (i + 1) + ' 455 회귀 동일', !d.length, d); });
+const c = R.parseOne(F.C), s = c.leaseSum || {};
+ok('C 보증금 43,000', s.deposit === 43000, s.deposit); ok('C 월세 1,905 + 부수 27.5 = 1,932.5', s.rent === 1905 && s.income === 27.5 && s.month === 1932.5, s);
+ok('C 관리비 240', s.mgmt === 240, s.mgmt);
+const r401 = (c.leases || []).find((x) => x.room === '401') || {};
+ok('C 401 스크린골프 1억/300(50)', r401.use === '스크린골프' && r401.deposit === 10000 && r401.rent === 300 && r401.mgmt === 50, r401);
+ok('C 주차 27 · 승강기 2', c.facts && c.facts.parking === 27 && c.facts.lift === 2, c.facts);
+ok('C 경고(표기 1,933 ↔ 계산 1,932.5)', (c.warn || []).some((w) => /1,933 ↔ 계산 1,932.5/.test(w)), c.warn);
+F.D.forEach((t, i) => ok('D' + (i + 1) + ' 매물 아님', !R.isRealty(t) && R.verdict(t).kind === 'noise', [R.isRealty(t), R.verdict(t)]));
+ok('보류(버리지 않음)', R.verdict(F.hold).kind === 'hold', R.verdict(F.hold));
+ok('MIME 파일명', R.decodeMime('=?UTF-8?B?7IKs7KeEMS5qcGc=?=') === '사진1.jpg' && R.decodeMime('=_UTF-8_B_7IKs_=.jpg') === '사진 1장 (jpg)', '');
+console.log(fail ? fail + '건 실패' : '전부 통과'); process.exit(fail ? 1 : 0);
