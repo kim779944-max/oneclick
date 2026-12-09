@@ -137,6 +137,12 @@ body.mfullon{overflow:hidden}
 .rng input{flex:1;accent-color:var(--amber);min-width:0}
 .rng b{color:#fff;font-size:11px;min-width:34px;text-align:right}
 /* 결과 */
+.sbase{margin-top:8px;border:1px solid var(--line2,#22324e);border-radius:10px;padding:7px 8px;background:#0E1A33}
+.sbase .sbr{display:flex;gap:5px;align-items:center;flex-wrap:nowrap}.sbase .sbr span{font-size:11px;font-weight:900;color:#C9D6E6;white-space:nowrap;margin-right:2px}
+.sbase button{flex:0 0 auto;min-width:40px;min-height:30px;border:1px solid var(--line2,#22324e);background:#0B1729;color:#9FB0C8;border-radius:8px;font-size:11.5px;font-weight:900;cursor:pointer;padding:0 6px}
+.sbase button.on{border-color:#ff6b00;color:#FFC98F;background:rgba(255,107,0,.12)}
+.sbase input{flex:1;min-width:0;width:54px;min-height:30px;border:1px solid var(--line2,#22324e);background:#0B1729;color:#e9effb;border-radius:8px;font-size:12px;padding:0 6px}
+.sbase .sbv{margin:6px 0 1px;font-size:12.5px;font-weight:900;color:#e9effb}.sbase .sbv.good{color:#5FE09A}.sbase .sbv.bad{color:#FF8A7A}.sbase small{font-size:10px;color:#8FA1B8}
 .verdict{border-radius:12px;padding:10px 11px;border:1px solid rgba(255,107,0,.45);background:linear-gradient(100deg,rgba(255,107,0,.16),rgba(255,255,255,.02) 70%)}
 .verdict b{display:block;font-size:14px;font-weight:900;letter-spacing:-.4px;color:#fff}
 .verdict span{display:block;font-size:11px;color:#D7E1EC;margin-top:2px;line-height:1.45}
@@ -520,6 +526,8 @@ details.adv .keyrow{margin-top:7px}
   <section class="card">
     <h2><i>3</i>이 필지, 지어도 될까<small id="resTag">—</small></h2>
     <div class="verdict" id="vd"><b>지번을 넣어 주세요</b><span>찾기 또는 지도 누르기로 분석이 시작됩니다.</span></div>
+    <div class="sbase" id="sBase"><div class="sbr"><span>평균경사도 기준</span><button type="button" data-b="15">15°</button><button type="button" data-b="20">20°</button><button type="button" data-b="25">25°</button><input type="number" id="sBaseIn" min="1" max="45" step="0.5" inputmode="decimal" aria-label="기준 경사(도) 직접 입력"></div>
+      <p class="sbv" id="sBaseV">—</p><small>참고용 · 정확한 판정은 관할 관청 확인</small></div>
     <div class="kv" id="kv">
       <div><span>중심 표고</span><b id="kEl">—<small>m</small></b></div>
       <div><span>중심 경사</span><b id="kSl">—<small>°</small></b></div>
@@ -966,7 +974,7 @@ function scene(g,w,h,o){
   if(S.lay.parcel) drawVWImg(g,x0,y0,w,h,'parcel');
   if(S.lay.zone) drawVWImg(g,x0,y0,w,h,'zone');
   if(PC) drawParcelHL(g,x0,y0,w,h);
-  if(S.lay.arrow) drawSlopeArrows(g,x0,y0,w,h);
+  if(S.lay.arrow) drawSlopeArrows(g,x0,y0,w,h,o);
   drawRangeBox(g,x0,y0,w,h); /* 203: 필지 경계 대신 분석 범위만 그린 상태를 점선으로 분명히 */
   drawMarker(g,x0,y0,w,h,o);
   g.restore();
@@ -1571,6 +1579,22 @@ function pct1(x){
   if(x>0&&x<0.1) return '0.1% 미만';
   return (Math.round(x*10)/10).toFixed(1)+'%';
 }
+/* 476-1-8 — 평균경사도 기준 비교(참고용). 기준값 저장 kts_slope_base(기본 25°). 숫자는 필지 평균 */
+var SBASE=(function(){ var v=parseFloat(LS.get('kts_slope_base','25')); return isFinite(v)&&v>=1&&v<=45?v:25 })();
+function slopeBaseLine(){ var X=SX(); if(!X) return null; var ok=X.mean<=SBASE;
+  return {ok:ok, txt:'기준 '+(+SBASE.toFixed(1))+'° 이하 → '+(ok?'적합':'초과')+' ('+X.lab+' 평균 '+fmt(X.mean,1)+'°)'} }
+function slopeBasePaint(){
+  var box=$('#sBase'); if(!box) return;
+  box.querySelectorAll('button[data-b]').forEach(function(b){ b.classList.toggle('on', +b.getAttribute('data-b')===SBASE) });
+  var inp=$('#sBaseIn'); if(inp&&document.activeElement!==inp) inp.value=String(+SBASE.toFixed(1));
+  var L=slopeBaseLine(), el=$('#sBaseV'); if(!el) return;
+  el.className='sbv'+(L?(L.ok?' good':' bad'):''); el.textContent=L?L.txt:'계산 중…';
+}
+function slopeBaseSet(v){ v=parseFloat(v); if(!isFinite(v)) return; v=Math.max(1,Math.min(45,Math.round(v*2)/2)); SBASE=v; LS.set('kts_slope_base',String(v)); slopeBasePaint() }
+(function(){ var box=document.getElementById('sBase'); if(!box) return;
+  box.addEventListener('click',function(e){ var b=e.target.closest('button[data-b]'); if(b) slopeBaseSet(b.getAttribute('data-b')) });
+  var inp=document.getElementById('sBaseIn'); if(inp) inp.addEventListener('change',function(){ slopeBaseSet(this.value) });
+})();
 window.__KTS_STATCMP=function(){
   if(T) pxEnsure();
   var PS=parcelStat(), P=PXG, R=RES||{};
@@ -1939,9 +1963,18 @@ function drawLegendBar(g,x,y,w,h,dark,fs){
   for(var i=0;i<n;i++) g.fillText(i===n-1?'45+':String(i*5),x+i*sw+sw/2,y+h+fs*1.15);
   g.textAlign='left';
 }
+/* 476-4-2 — 리포트 세로 배치(900 폭 좌표). paintCard 와 exportPng 가 같이 쓴다 */
+function cardLayout(){
+  var mw=660, mh=Math.round(mw*VH()/VW()), my=196; if(mh>780){ mh=780 }
+  var ty=my+mh+40+40, chh=78, vy=ty+4*chh+12, vb=vy+104;
+  var base=vb+30;                 /* 1-8 기준 비교 한 줄 */
+  var tail=base+40, disc=tail+32, brand=disc+44+34;
+  return {ty:ty,vy:vy,base:base,tail:tail,disc:disc,brand:brand,H:brand+28};
+}
 function paintCard(c,withBase){
   /* 137번: 캔버스 폭이 900을 넘으면(1600판) 900×1700 좌표계를 그대로 비율 확대해 그린다 — 글자·여백이 함께 커진다 */
   var g=c.getContext('2d'), k=c.width/900, W=900, H=Math.round(c.height/k), R=RES||{};
+  var LY=cardLayout(); H=LY.H;   /* 476-4-2 — 높이는 내용에 맞춰(마지막 줄 아래 28px) */
   g.setTransform(k,0,0,k,0,0);
   var bg=g.createLinearGradient(0,0,0,H); bg.addColorStop(0,'#0E1B3A'); bg.addColorStop(.5,'#0B1428'); bg.addColorStop(1,'#0A1128');
   g.fillStyle=bg; g.fillRect(0,0,W,H);
@@ -1956,7 +1989,7 @@ function paintCard(c,withBase){
   var mx=Math.round((W-mw)/2);
   var msc=Math.max(2,Math.ceil(mw*k/VW()));           /* 1600판은 지도를 화면의 약 3~4배로 그려 흐리지 않게 */
   var m=document.createElement('canvas'); m.width=Math.round(VW()*msc); m.height=Math.round(VH()*msc);
-  try{ scene(m.getContext('2d'),VW(),VH(),{base:withBase,scale:msc}) }catch(e){}
+  try{ scene(m.getContext('2d'),VW(),VH(),{base:withBase,scale:msc,report:1}) }catch(e){}
   g.save();
   if(g.roundRect){ g.beginPath(); g.roundRect(mx,my,mw,mh,16); g.clip() } else { g.beginPath(); g.rect(mx,my,mw,mh); g.clip() }
   g.drawImage(m,mx,my,mw,mh); g.restore();
@@ -1980,19 +2013,22 @@ function paintCard(c,withBase){
     g.fillStyle='#8FA1B8'; g.font='800 16px -apple-system,"Noto Sans KR",sans-serif'; g.fillText(r[0],x+14,y+22);
     g.fillStyle='#F3F6FA'; g.font='900 27px -apple-system,"Noto Sans KR",sans-serif'; g.fillText(r[1],x+14,y+56);
   });
-  var vy=ty+4*chh+12;
+  var vy=LY.vy;
   var v=verdictOf(X.mean,X.p95,X.g15p,X.g25p);
   g.fillStyle='rgba(255,107,0,.15)'; g.fillRect(40,vy,820,104);
   g.strokeStyle='rgba(255,107,0,.55)'; g.strokeRect(40,vy,820,104);
   g.fillStyle='#FFFFFF'; g.font='900 28px -apple-system,"Noto Sans KR",sans-serif'; g.fillText(v.t,62,vy+38);
   g.fillStyle='#D7E1EC'; wrap(g,v.s,62,vy+72,780,24,'700 17px -apple-system,"Noto Sans KR",sans-serif');
+  /* 476-1-8 — 기준 비교 한 줄(칸을 늘리지 않고 판정 박스 아래) */
+  var BL=slopeBaseLine(); if(BL){ g.fillStyle=BL.ok?'#5FE09A':'#FF8A7A'; g.font='900 19px -apple-system,"Noto Sans KR",sans-serif'; g.fillText(BL.txt,40,LY.base);
+    var bw=g.measureText(BL.txt).width; g.fillStyle='#7C8DA6'; g.font='700 14px -apple-system,"Noto Sans KR",sans-serif'; g.fillText('참고용 · 정확한 판정은 관할 관청 확인',40+bw+14,LY.base) }
   /* 꼬리 */
   g.fillStyle='#7C8DA6'; g.font='700 16px -apple-system,"Noto Sans KR",sans-serif';
-  g.fillText('좌표 '+S.lat.toFixed(5)+', '+S.lon.toFixed(5)+' · '+X.lab+' 내부 5m 격자 기준 · 반경 '+S.radius+'m 평균 '+fmt(R.mean,1)+'°(참고)',40,H-150);
-  wrap(g,'지형은 공개 수치표고(SRTM 계열 30m)를 5m 격자로 다시 계산한 그림입니다. 인허가·설계·매매 판단은 국토정보플랫폼 5m 수치지형도와 공부(公簿)로 확인하세요.',40,H-118,820,22,'700 15px -apple-system,"Noto Sans KR",sans-serif');
-  g.fillStyle='#FFA24D'; g.font='900 18px -apple-system,sans-serif'; g.fillText('KTS 원클릭 · 지번·경사도 지도',40,H-30);
+  g.fillText('좌표 '+S.lat.toFixed(5)+', '+S.lon.toFixed(5)+' · '+X.lab+' 내부 5m 격자 기준 · 반경 '+S.radius+'m 평균 '+fmt(R.mean,1)+'°(참고)',40,LY.tail);
+  wrap(g,'지형은 공개 수치표고(SRTM 계열 30m)를 5m 격자로 다시 계산한 그림입니다. 인허가·설계·매매 판단은 국토정보플랫폼 5m 수치지형도와 공부(公簿)로 확인하세요.',40,LY.disc,820,22,'700 15px -apple-system,"Noto Sans KR",sans-serif');
+  g.fillStyle='#FFA24D'; g.font='900 18px -apple-system,sans-serif'; g.fillText('KTS 원클릭 · 지번·경사도 지도',40,LY.brand);
   if(!paidUser()){
-    g.fillStyle='#5AA9FF'; g.font='900 19px -apple-system,sans-serif'; g.fillText('autooneclick.com',W-40-g.measureText('autooneclick.com').width,H-30);
+    g.fillStyle='#5AA9FF'; g.font='900 19px -apple-system,sans-serif'; g.fillText('autooneclick.com',W-40-g.measureText('autooneclick.com').width,LY.brand);
   }
   if(S.preview){
     g.save(); g.globalAlpha=.17; g.fillStyle='#FF6B00'; g.font='900 60px -apple-system,"Noto Sans KR",sans-serif';
@@ -2003,7 +2039,7 @@ function paintCard(c,withBase){
 }
 function exportPng(){
   if(!RES){ toast('지형 계산이 끝난 뒤에 저장해 주세요'); return }
-  var c=document.createElement('canvas'); c.width=1600; c.height=Math.round(1600*1700/900);   /* 1600×3022 · 900:1700 비율 유지 */
+  var c=document.createElement('canvas'); c.width=1600; c.height=Math.round(1600*cardLayout().H/900);   /* 476-4-2 — 내용 높이에 맞춤(예전 3022 고정) */
   function go(withBase){
     paintCard(c,withBase);
     var url=null;
@@ -3649,8 +3685,9 @@ function arrTier2D(z){
   nm=z<=15.5?'원경':z<18.5?'중경':'근경';
   t.nm=nm; return t;
 }
-drawSlopeArrows=function(g,x0,y0,w,h){
+drawSlopeArrows=function(g,x0,y0,w,h,o){
   if(!T||!T.elev) return;
+  var REP=!!(o&&o.report), DO=new Path2D(), nDot=0;   /* 476-4-1 — 리포트: 필지 밖 3° 미만은 화살표 대신 점 */
   var ta=performance.now(), z=S.zoom, W=worldSize(z), mpp=mppAt(z,S.lat), mPerU=CIRC*Math.cos(S.lat*Math.PI/180), mPerV=CIRC;
   var P=arrTier2D(z), gap=P.gap, est=(w/gap+2)*(h/gap+2); if(est>5000) gap*=Math.sqrt(est/5000);
   var cx=lng2w(S.lon)*W-x0, cy=lat2w(S.lat)*W-y0, rad=S.radius/mpp, polys=[];
@@ -3673,6 +3710,7 @@ drawSlopeArrows=function(g,x0,y0,w,h){
       var jx=0;                                                     /* 473 — 반듯한 정격자(월드 고정 — 팬·줌에 흔들리지 않게) */
       var u=(iu+0.5+jx)*stepU, v=(iv+0.5)*stepU, s=sampleGrid(T.slope,u,v); if(s==null) continue;
       var d0=dirSm(u,v); if(!d0) continue;
+      if(REP&&s<3&&!inside(u*W-x0,v*W-y0)){ var dx_=u*W-x0, dy_=v*W-y0; DO.moveTo(dx_+1.1,dy_); DO.arc(dx_,dy_,1.1,0,Math.PI*2); nDot++; cnt++; continue }
       var x=u*W-x0, y=v*W-y0, inn=inside(x,y), sc=inn?1:0.82, hd=P.hd*sc, tl=P.tl*sc, bi=bandOf(s); bi=bi<0?0:bi; var b4=arrowBand4(s); b4=b4<0?0:b4;
       var bx, by, ld=d0;
       if(tl>0.5){
@@ -3703,6 +3741,7 @@ drawSlopeArrows=function(g,x0,y0,w,h){
       if(c===0){ g.strokeStyle='rgba(0,0,0,.18)'; g.lineWidth=1; g.stroke(Hh[c]) }
     }
   }
+  if(nDot){ g.globalAlpha=0.45; g.fillStyle='#FFFFFF'; g.fill(DO); g.globalAlpha=1 }
   layer(TO,HO,0.5);      /* 분석 범위 밖 — 옅게 */
   layer(TI,HI,1);        /* 분석 범위 안 — 진하게 */
   g.restore();
