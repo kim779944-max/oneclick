@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>문자·카톡 비서 — KTS</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1526">
+<style>
+:root{--navy:#0b1526;--navy2:#0f1c30;--line:#22324e;--ink:#e9effb;--ink2:#b9c7db;--org:#ff6b00;--org2:#ffa347;--gold:#e0b25a}
+*{box-sizing:border-box}
+html,body{overflow-x:hidden}
+body{margin:0;background:var(--navy);color:var(--ink);font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:16px;line-height:1.5}
+a{color:var(--org2)}
+.wrap{max-width:1180px;margin:0 auto;padding:12px 12px 40px}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.top a.bk{min-height:44px;display:inline-flex;align-items:center;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);text-decoration:none;font-weight:700;font-size:14px}
+.top h1{font-size:18px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.nums button{min-height:72px;border:1px solid var(--line);background:var(--navy2);border-radius:12px;color:var(--ink2);font:inherit;font-size:13px;cursor:pointer;padding:6px 4px}
+.nums button b{display:block;font-size:26px;line-height:1.2;color:var(--ink)}
+.nums button[aria-pressed="true"]{border-color:var(--org);background:#ff6b001a}
+.nums button[aria-pressed="true"] b{color:var(--org2)}
+.btn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:#14233b;color:var(--ink);font:700 15px/1.2 inherit;padding:0 14px;cursor:pointer}
+.btn.pri{background:var(--org);border-color:var(--org);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cols{display:block}
+@media(min-width:820px){.cols{display:grid;grid-template-columns:380px 1fr;gap:14px;align-items:start}.cols #detail{position:sticky;top:10px}}
+.card{background:var(--navy2);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.pc{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--navy2);border-radius:12px;padding:12px;margin-bottom:8px;color:var(--ink);font:inherit;cursor:pointer}
+.pc[aria-current="true"]{border-color:var(--org)}
+.pc .n{font-weight:800;font-size:16px}
+.pc .m{font-size:13px;color:var(--ink2);margin-top:2px}
+.b{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:800;margin-left:4px;vertical-align:1px}
+.b.role{background:#e0b25a22;color:var(--gold)}
+.b.ch{background:#14233b;color:var(--ink2);border:1px solid var(--line)}
+.b.sms{background:#ff6b0022;color:var(--org2)}
+.b.kakao{background:#e9effb1a;color:var(--ink)}
+.b.wait{background:var(--org);color:#fff}
+.b.rules{background:#14233b;color:var(--ink2);border:1px solid var(--line)}
+.empty{text-align:center;padding:24px 10px}
+.empty p{color:var(--ink2);font-size:15px;margin:6px 0}
+textarea,input[type=text],select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#0b1526;color:var(--ink);padding:8px 10px;font:inherit;font-size:16px}
+textarea{min-height:96px;resize:vertical}
+label.l{display:block;font-size:13px;color:var(--ink2);margin:8px 0 4px}
+details.th{border:1px solid var(--line);border-radius:10px;margin:8px 0;background:#0b1526}
+details.th summary{min-height:44px;display:flex;align-items:center;gap:6px;padding:0 12px;cursor:pointer;font-weight:700}
+.msg{padding:6px 12px;border-top:1px solid var(--line);font-size:14px}
+.msg.out{color:var(--ink2)}
+.msg small{color:var(--ink2);font-size:12px;margin-right:6px}
+.draft{border:2px solid var(--org);border-radius:12px;padding:12px;margin-top:10px;background:#0b1526}
+.draft .who{font-size:14px;color:var(--ink2)}
+.draft ul{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--ink2)}
+.warn{color:#ffd38a;font-size:13px;margin:6px 0 0}
+.tl{font-size:13px;color:var(--ink2);padding:4px 0;border-top:1px dashed var(--line)}
+.sec h3{font-size:16px;margin:14px 0 6px}
+.hide{display:none!important}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#14233b;border:1px solid var(--org);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:9}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a class="bk" href="/">← 대문</a><h1>문자·카톡 비서</h1><a class="bk" href="/crm/">손님관리</a></div>
+
+  <div class="nums" id="nums" role="group" aria-label="연락 상태">
+    <button type="button" data-tier="live" aria-pressed="false"><b id="nLive">0</b>살아 있는</button>
+    <button type="button" data-tier="cool" aria-pressed="false"><b id="nCool">0</b>식는</button>
+    <button type="button" data-tier="cut" aria-pressed="false"><b id="nCut">0</b>끊긴</button>
+  </div>
+
+  <!-- 빈 상태: 두 버튼과 3줄만 -->
+  <div class="card empty hide" id="empty">
+    <div class="row" style="justify-content:center"><button class="btn pri" type="button" id="bPaste">문자 붙여넣기</button><button class="btn" type="button" id="bFile">내보내기 파일 넣기</button></div>
+    <p>1. 받은·보낸 문자를 붙여 넣거나, 폰 문자앱에서 내보낸 파일을 넣습니다.</p>
+    <p>2. 사람마다 문자·카톡이 따로 묶이고, 오래 연락 안 한 사람이 보입니다.</p>
+    <p>3. 초안은 대표님이 고르고 누른 것만 나갑니다. 카톡은 복사만 합니다.</p>
+  </div>
+  <input type="file" id="file" accept=".json,.csv,.txt,application/json,text/csv,text/plain" hidden>
+
+  <div class="card hide" id="pasteBox">
+    <label class="l" for="pasteText">한 줄에 한 건 — <b>이름(또는 번호) | 문자/카톡 | 받음/보냄 | 날짜 | 내용</b> · 그냥 붙여도 번호가 있으면 받은 문자로 넣습니다</label>
+    <textarea id="pasteText" placeholder="○○○사장 | 문자 | 받음 | 2026-12-08 10:12 | 그 공장 아직 있나요?"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn pri" type="button" id="bPasteGo">넣기</button><button class="btn" type="button" id="bPasteX">닫기</button></div>
+  </div>
+
+  <div class="cols" id="main">
+    <div>
+      <div class="row" style="margin-bottom:8px"><button class="btn" type="button" id="bAdd">+ 문자 넣기</button><button class="btn" type="button" id="bHelloTab">안부</button><button class="btn" type="button" id="bShareTab">물건 공유</button></div>
+      <div id="list"></div>
+    </div>
+    <div id="detail"></div>
+  </div>
+
+  <!-- 안부(시간표 없음 · 오래된 순 · 하루 5명) -->
+  <div class="card hide sec" id="hello">
+    <h3>안부 — 오래 연락 안 한 순</h3>
+    <p class="warn" id="helloInfo"></p>
+    <div id="helloList"></div>
+  </div>
+  <!-- 물건 공유(공개 매물만) -->
+  <div class="card hide sec" id="share">
+    <h3>물건 공유 — 공개 매물만 후보</h3>
+    <div id="shareListings"></div>
+    <p class="warn">비공개 매물은 후보에 나오지 않습니다. 업자는 공개 매물 아무거나 1건, 손님은 조건 맞는 1건(없으면 안 보냄).</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  /* ===== 발송 잠금 — 코드 상수 + 서버 KTS_SEND_LIVE + 한 번 더 확인 (3-4) ===== */
+  var KTS_SEND_LIVE = false;
+  var API = /pages\.dev$/.test(location.hostname) ? '/api/' : 'https://oneclick-4ex.pages.dev/api/';
+  var KEY = 'kts_box_v1', DAY = 864e5;
+  var $ = function (s) { return document.querySelector(s); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function digits(s) { return String(s || '').replace(/\D/g, ''); }
+  function normTel(s) { var d = digits(s); if (d.indexOf('82') === 0) d = '0' + d.slice(2); return d; }
+  function fmtTel(d) { d = normTel(d); return d.length === 11 ? d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7) : d; }
+  function maskTel(s) { return String(s || '').replace(/(01[016789])[-\s.]?(\d{3,4})[-\s.]?(\d{4})/g, '$1-****-$3'); }
+  function now() { return window.__now ? new Date(window.__now) : new Date(); }       /* 검수: 시계 조작 */
+  function night(d) { var h = (d || now()).getHours(); return h >= 21 || h < 8; }
+  function toast(t) { var e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 2200); }
+
+  /* ===== 저장(기기 안 · KV 없이) ===== */
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null') || null; } catch (e) { return null; } }
+  var B = load() || { people: [], threads: [], msgs: [], sent: [], hello: [], share: {}, cfg: { liveDays: 30, cutDays: 90, helloPerDay: 5 } };
+  B.sent = B.sent || []; B.hello = B.hello || []; B.share = B.share || {}; B.cfg = B.cfg || { liveDays: 30, cutDays: 90, helloPerDay: 5 };
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(B)); } catch (e) {} if (window.KTS_BOX_SYNC) window.KTS_BOX_SYNC(B); /* KV(KTS_BOX) 등록 뒤 동기화 자리 */ }
+
+  /* ===== 사람 × 채널 스레드 (불변식: 문자·카톡 스레드는 절대 합치지 않음) ===== */
+  function personOf(name, tel, ch) {
+    var d = normTel(tel), p = null;
+    if (d) p = B.people.filter(function (x) { return x.phone && normTel(x.phone) === d; })[0];
+    if (!p && ch === 'kakao' && name) p = B.people.filter(function (x) { return x.kakao === name; })[0];   /* 카톡 이름은 손으로 붙인 것만 */
+    if (!p && name && !d && ch !== 'kakao') p = B.people.filter(function (x) { return x.name === name; })[0];
+    if (!p) {
+      p = { id: d ? 'p-' + d : (ch === 'kakao' ? 'k-' : 'n-') + (name || 'x').replace(/\s/g, ''), name: name || fmtTel(d), phone: d ? fmtTel(d) : '', kakao: ch === 'kakao' ? name : '', role: '미분류', pattern: {}, note: '', cond: {}, optOut: false };
+      B.people.push(p);
+    }
+    return p;
+  }
+  function threadOf(p, ch) {
+    var id = 't-' + p.id + '-' + ch, t = B.threads.filter(function (x) { return x.id === id; })[0];
+    if (!t) { t = { id: id, personId: p.id, ch: ch, lastAt: '' }; B.threads.push(t); }
+    return t;
+  }
+  function addMsg(name, tel, ch, dir, at, text) {
+    ch = /카톡|kakao/i.test(ch) ? 'kakao' : 'sms'; dir = /보냄|out|발신/.test(dir) ? 'out' : 'in';
+    var p = personOf(name, tel, ch), t = threadOf(p, ch), iso = at ? new Date(String(at).replace(' ', 'T')).toISOString() : now().toISOString();
+    if (B.msgs.some(function (m) { return m.threadId === t.id && m.at === iso && m.text === text; })) return;   /* 같은 줄 두 번 넣기 방지 */
+    B.msgs.push({ id: 'm-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), threadId: t.id, dir: dir, at: iso, text: text, sent: dir === 'out' });
+    if (!t.lastAt || iso > t.lastAt) t.lastAt = iso;
+  }
+  function msgsOf(t) { return B.msgs.filter(function (m) { return m.threadId === t.id; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; }); }
+  function threadsOf(p) { return B.threads.filter(function (t) { return t.personId === p.id; }); }
+  function lastAt(p) { return threadsOf(p).map(function (t) { return t.lastAt; }).sort().pop() || ''; }
+  function waiting(p) {   /* 답장 대기: 스레드 마지막 글이 받은 글 */
+    return threadsOf(p).filter(function (t) { var m = msgsOf(t); return m.length && m[m.length - 1].dir === 'in'; });
+  }
+  function tier(p) {
+    var la = lastAt(p); if (!la) return 'cut';
+    var d = (now() - new Date(la)) / DAY, all = threadsOf(p).reduce(function (a, t) { return a.concat(msgsOf(t)); }, []);
+    var onlyIn = all.length && all.every(function (m) { return m.dir === 'in'; });
+    if (d > B.cfg.cutDays || (onlyIn && d > B.cfg.liveDays)) return 'cut';
+    return d <= B.cfg.liveDays ? 'live' : 'cool';
+  }
+  function daysAgo(iso) { if (!iso) return '기록 없음'; var d = Math.floor((now() - new Date(iso)) / DAY); return d <= 0 ? '오늘' : d + '일 전'; }
+
+  /* ===== 넣기 ===== */
+  function importLines(txt) {
+    var n = 0;
+    String(txt || '').split(/\r?\n/).forEach(function (line) {
+      line = line.trim(); if (!line) return;
+      var a = line.split('|').map(function (s) { return s.trim(); });
+      if (a.length >= 5) {
+        var who = a[0], tel = /\d{9,}/.test(digits(who)) ? who : ''; addMsg(tel ? '' : who, tel, a[1], a[2], a[3], a.slice(4).join(' | ')); n++;
+      } else {
+        var m = line.match(/(01[016789][-\s.]?\d{3,4}[-\s.]?\d{4})/);
+        if (m) { addMsg('', m[1], 'sms', 'in', '', line); n++; }
+      }
+    });
+    save(); return n;
+  }
+  function importFile(f) {
+    f.text().then(function (t) {
+      var n = 0;
+      if (/^\s*[\[{]/.test(t)) {
+        var j = JSON.parse(t), arr = Array.isArray(j) ? j : (j.msgs && j.people ? null : (j.items || j.messages || []));
+        if (!arr && j.people) { B = j; B.sent = B.sent || []; B.hello = B.hello || []; B.share = B.share || {}; B.cfg = B.cfg || { liveDays: 30, cutDays: 90, helloPerDay: 5 }; save(); n = B.msgs.length; }
+        else arr.forEach(function (o) { addMsg(o.name || '', o.phone || o.address || o.from || '', o.ch || o.channel || 'sms', o.dir || o.type || 'in', o.at || o.date || '', o.text || o.body || ''); n++; });
+      } else {
+        var lines = t.split(/\r?\n/), head = lines.shift().split(',').map(function (s) { return s.replace(/"/g, '').trim(); });
+        var ix = function (re) { for (var i = 0; i < head.length; i++) if (re.test(head[i])) return i; return -1; };
+        var iN = ix(/이름|name/i), iT = ix(/번호|전화|phone|address/i), iC = ix(/채널|ch/i), iD = ix(/방향|dir|type|구분/i), iA = ix(/날짜|시각|date|at/i), iX = ix(/내용|본문|text|body/i);
+        lines.forEach(function (l) { if (!l.trim()) return; var c = l.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map(function (s) { return s.replace(/,$/, '').replace(/^"|"$/g, '').replace(/""/g, '"'); }); addMsg(c[iN] || '', c[iT] || '', c[iC] || 'sms', c[iD] || 'in', c[iA] || '', c[iX] || ''); n++; });
+      }
+      save(); render(); toast(n + '건 넣었습니다');
+    }).catch(function () { toast('파일을 읽지 못했습니다(JSON·CSV)'); });
+  }
+  $('#bPaste').onclick = $('#bAdd').onclick = function () { $('#pasteBox').classList.remove('hide'); $('#pasteText').focus(); };
+  $('#bPasteX').onclick = function () { $('#pasteBox').classList.add('hide'); };
+  $('#bPasteGo').onclick = function () { var n = importLines($('#pasteText').value); $('#pasteText').value = ''; $('#pasteBox').classList.add('hide'); render(); toast(n + '건 넣었습니다'); };
+  $('#bFile').onclick = function () { $('#file').click(); };
+  $('#file').onchange = function (e) { var f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); };
+
+  /* ===== 목록(3단) ===== */
+  var TIER = '', CUR = null;
+  $('#nums').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; TIER = TIER === b.dataset.tier ? '' : b.dataset.tier; render(); };
+  function chBadge(p) { var c = threadsOf(p).map(function (t) { return t.ch; }); var s = c.indexOf('sms') >= 0, k = c.indexOf('kakao') >= 0; return '<span class="b ch">' + (s && k ? '문자·카톡' : s ? '문자' : k ? '카톡' : '—') + '</span>'; }
+  function render() {
+    var P = B.people, cnt = { live: 0, cool: 0, cut: 0 };
+    P.forEach(function (p) { cnt[tier(p)]++; });
+    $('#nLive').textContent = cnt.live; $('#nCool').textContent = cnt.cool; $('#nCut').textContent = cnt.cut;
+    Array.prototype.forEach.call($('#nums').children, function (b) { b.setAttribute('aria-pressed', b.dataset.tier === TIER ? 'true' : 'false'); });
+    var empty = !P.length;
+    $('#empty').classList.toggle('hide', !empty); $('#main').classList.toggle('hide', empty);
+    if (empty) { $('#detail').innerHTML = ''; return; }
+    var L = P.filter(function (p) { return !TIER || tier(p) === TIER; }).sort(function (a, b) {
+      var wa = waiting(a).length ? 1 : 0, wb = waiting(b).length ? 1 : 0; if (wa !== wb) return wb - wa;
+      var la = lastAt(a), lb = lastAt(b); return la < lb ? 1 : la > lb ? -1 : 0;
+    });
+    $('#list').innerHTML = L.map(function (p) {
+      var w = waiting(p).length, t = tier(p);
+      return '<button type="button" class="pc" data-p="' + esc(p.id) + '"' + (CUR === p.id ? ' aria-current="true"' : '') + '><div class="n">' + esc(p.name) + '<span class="b role">' + esc(p.role) + '</span>' + chBadge(p) + (w ? '<span class="b wait">답장 대기 ' + w + '</span>' : '') + '</div>' +
+        '<div class="m">마지막 연락 ' + daysAgo(lastAt(p)) + (t === 'cut' ? ' · 끊긴' : t === 'cool' ? ' · 식는' : '') + '</div></button>';
+    }).join('') || '<p class="warn">이 단에 사람이 없습니다.</p>';
+    if (CUR) detail(CUR); else if (window.innerWidth >= 820 && L[0]) detail(L[0].id);
+  }
+  $('#list').addEventListener('click', function (e) { var b = e.target.closest('[data-p]'); if (!b) return; CUR = b.dataset.p; render(); if (window.innerWidth < 820) $('#detail').scrollIntoView({ behavior: 'smooth' }); });
+
+  /* ===== 사람 상세 ===== */
+  function P_(id) { return B.people.filter(function (p) { return p.id === id; })[0]; }
+  function detail(id) {
+    var p = P_(id); if (!p) return; CUR = id;
+    var th = ['sms', 'kakao'].map(function (ch) { return threadsOf(p).filter(function (t) { return t.ch === ch; })[0]; });
+    var sentL = B.sent.filter(function (s) { return s.personId === p.id && s.listingId; });
+    var all = threadsOf(p).reduce(function (a, t) { return a.concat(msgsOf(t).map(function (m) { m._ch = t.ch; return m; })); }, []).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+    var pt = p.pattern || {};
+    $('#detail').innerHTML = '<div class="card">' +
+      '<div class="row" style="justify-content:space-between"><div style="font-size:19px;font-weight:800">' + esc(p.name) + '</div>' +
+      '<select id="dRole" aria-label="역할" style="width:auto;min-width:110px">' + ['미분류', '업자', '손님'].map(function (r) { return '<option' + (p.role === r ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select></div>' +
+      '<div class="row" style="margin-top:8px">' + (p.phone ? '<a class="btn" href="tel:' + digits(p.phone) + '" style="display:inline-flex;align-items:center;text-decoration:none">📞 ' + esc(p.phone) + '</a>' : '') +
+      (th[0] ? '<button class="btn pri" type="button" data-dr="sms">문자 보내기</button>' : '') + (th[1] ? '<button class="btn" type="button" data-dr="kakao">카톡 복사</button>' : '') + '</div>' +
+      '<div id="draftBox"></div>' +
+      th.map(function (t, i) {
+        if (!t) return '';
+        var m = msgsOf(t).slice(-5);
+        return '<details class="th"' + (i === 0 ? ' open' : '') + '><summary><span class="b ' + t.ch + '">' + (t.ch === 'sms' ? '문자' : '카톡') + '</span> 스레드 · ' + msgsOf(t).length + '건 · ' + daysAgo(t.lastAt) + '</summary>' +
+          m.map(function (x) { return '<div class="msg ' + x.dir + '"><small>' + (x.dir === 'in' ? '받음' : '보냄') + ' ' + esc(x.at.slice(5, 16).replace('T', ' ')) + '</small>' + esc(maskTel(x.text)) + '</div>'; }).join('') + '</details>';
+      }).join('') +
+      (!th[1] ? '<div class="row"><input type="text" id="dKakao" placeholder="카톡 이름 붙이기(손으로 확인 · 자동 매칭 없음)" value="' + esc(p.kakao || '') + '"></div>' : '') +
+      '<div class="sec"><h3>패턴</h3><div class="row"><input type="text" id="pH" placeholder="호칭(예: 사장님)" value="' + esc(pt['호칭'] || '') + '"><input type="text" id="pT" placeholder="말투(예: 짧게·존댓말)" value="' + esc(pt['말투'] || '') + '"></div>' +
+      '<input type="text" id="pI" style="margin-top:6px" placeholder="인사(예: 사장님 오랜만입니다)" value="' + esc(pt['인사'] || '') + '">' +
+      '<input type="text" id="pN" style="margin-top:6px" placeholder="통화 메모 1줄" value="' + esc(p.note || '') + '">' +
+      (p.role === '손님' ? '<div class="row" style="margin-top:6px"><input type="text" id="cR" placeholder="조건: 지역" value="' + esc((p.cond || {}).region || '') + '"><input type="text" id="cK" placeholder="종류" value="' + esc((p.cond || {}).kind || '') + '"><input type="text" id="cP" placeholder="가격대(억) 예: 30~60" value="' + esc((p.cond || {}).price || '') + '"></div>' : '') +
+      '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px"><input type="checkbox" id="pO"' + (p.optOut ? ' checked' : '') + ' style="width:20px;height:20px"> 수신거부(안부·공유 모두 제외)</label></div>' +
+      '<div class="sec"><h3>보낸 물건</h3>' + (sentL.length ? sentL.map(function (s) { return '<div class="tl">' + esc(s.title || s.listingId) + ' · ' + esc(s.at.slice(0, 10)) + ' · ' + (s.ch === 'sms' ? '문자' : '카톡') + '</div>'; }).join('') : '<div class="tl">아직 없습니다.</div>') +
+      '<div class="row" style="margin-top:6px"><button class="btn" type="button" id="dShare">이 사람에게 물건 1건 초안</button><button class="btn" type="button" id="dHello">안부 초안</button></div></div>' +
+      '<div class="sec"><h3>기록</h3>' + all.slice(0, 20).map(function (m) { return '<div class="tl"><span class="b ' + m._ch + '">' + (m._ch === 'sms' ? '문자' : '카톡') + '</span> ' + (m.dir === 'in' ? '받음' : '보냄') + ' · ' + esc(m.at.slice(0, 16).replace('T', ' ')) + ' · ' + esc(maskTel(m.text).slice(0, 40)) + '</div>'; }).join('') + '</div>' +
+      (p.role === '손님' ? '<p style="margin:10px 0 0"><a href="/crm/#page-cust">손님관리에서 이 손님 조건 보기 →</a></p>' : '') +
+      '</div>';
+    $('#dRole').onchange = function () { p.role = this.value; save(); render(); };
+    ['pH', 'pT', 'pI'].forEach(function (k, i) { $('#' + k).onchange = function () { p.pattern = p.pattern || {}; p.pattern[['호칭', '말투', '인사'][i]] = this.value.trim(); save(); }; });
+    $('#pN').onchange = function () { p.note = this.value.trim(); save(); };
+    $('#pO').onchange = function () { p.optOut = this.checked; save(); };
+    if ($('#dKakao')) $('#dKakao').onchange = function () { p.kakao = this.value.trim(); save(); };
+    ['cR', 'cK', 'cP'].forEach(function (k, i) { var e = $('#' + k); if (e) e.onchange = function () { p.cond = p.cond || {}; p.cond[['region', 'kind', 'price'][i]] = this.value.trim(); save(); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-dr]'), function (b) { b.onclick = function () { makeDraft(p, b.dataset.dr, 'reply'); }; });
+    $('#dHello').onclick = function () { makeDraft(p, th[0] ? 'sms' : 'kakao', 'hello'); };
+    $('#dShare').onclick = function () { sharePick(p); };
+  }
+
+  /* ===== 초안 (S3) — 상대·채널·초안·근거 4요소 한 카드 ===== */
+  function history(p, ch) { var t = threadsOf(p).filter(function (x) { return x.ch === ch; })[0]; return t ? msgsOf(t).slice(-10).map(function (m) { return { dir: m.dir, at: m.at, text: maskTel(m.text) }; }) : []; }
+  function localRules(p, ch, purpose, listing, variant) {   /* 서버에 못 닿아도 초안 0건 없음 — /api/draft 규칙과 같은 꼴 */
+    var h = (p.pattern && p.pattern['호칭']) || '사장님', hs = history(p, ch), q = (hs.filter(function (x) { return x.dir === 'in'; }).pop() || {}).text || '';
+    var HELLO = [h + ', KTS 김대표입니다. 요즘 어떻게 지내십니까.', h + ' 오랜만입니다. KTS 김대표입니다. 잘 지내시지요?', h + ', KTS 김대표입니다. 날이 많이 추워졌습니다. 건강 잘 챙기십시오.', h + ' 안녕하십니까. KTS 김대표입니다. 하시는 일은 잘 되시지요?', h + ', 그동안 잘 지내셨습니까. KTS 김대표입니다. 시간 되실 때 차 한잔 하시지요.', h + ' KTS 김대표입니다. 지난번엔 감사했습니다. 요즘 현장은 어떠십니까.'];
+    var t = purpose === 'hello' ? HELLO[(variant || 0) % HELLO.length] : purpose === 'share' ? h + ', KTS 김대표입니다. 이 물건 한번 봐 주세요.\n' + listing.line + ' ' + listing.link : (/(얼마|가격|금액|평|조건|융자|억)/.test(q) ? '확인해서 다시 연락드리겠습니다.' : /[?？]|까요|나요/.test(q) ? '네, 확인했습니다.' : '네 ' + h + ', 감사합니다.');
+    var warn = [];
+    if (purpose === 'share' && ch === 'sms') { t = '(광고) ' + t + '\n무료수신거부 080 번호 미등록'; warn.push('080 번호 미등록 — 발송 잠금'); }
+    return { ok: true, draft: t, why: ['호칭 \'' + h + '\'', q ? '받은 글: "' + q.slice(0, 40) + '"' : '연락 기록 기준'], engine: 'rules', warn: warn, ad: purpose === 'share' && ch === 'sms', sendLocked: purpose === 'share' && ch === 'sms' };
+  }
+  function makeDraft(p, ch, purpose, listing, variant) {
+    if (p.role === '미분류' && purpose !== 'reply') { toast('먼저 업자/손님을 정해 주세요'); return Promise.resolve(null); }
+    if (night() && purpose !== 'reply') { draftCard(p, ch, purpose, { draft: '', why: [], engine: 'rules', warn: ['밤 9시~아침 8시에는 안부·공유 초안을 만들지 않습니다'] }); return Promise.resolve(null); }
+    var body = { purpose: purpose, ch: ch, person: { name: p.name, role: p.role, pattern: p.pattern || {} }, history: history(p, ch), listing: listing ? listing.raw : null, variant: variant || 0 };
+    return fetch(API + 'draft', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      .catch(function () { return localRules(p, ch, purpose, listing, variant); })
+      .then(function (j) { draftCard(p, ch, purpose, j, listing); return j; });
+  }
+  function sentWithin(p, ms) { return B.sent.filter(function (s) { return s.personId === p.id && s.ch === 'sms' && (now() - new Date(s.at)) < ms; }).length; }
+  function draftCard(p, ch, purpose, j, listing) {
+    if (CUR !== p.id) { CUR = p.id; render(); }
+    var box = $('#draftBox'); if (!box) return;
+    var reasons = [];
+    if (ch === 'sms') {
+      if (!KTS_SEND_LIVE) reasons.push('알리고 열쇠 등록·대표님 승인 뒤 열립니다');
+      if (night()) reasons.push('밤 9시~아침 8시 문자 발송 차단');
+      if (sentWithin(p, DAY) >= 2) reasons.push('같은 사람 24시간 안 2건까지');
+      if (j && j.sendLocked) reasons.push('080 수신거부 번호 미등록');
+    }
+    box.innerHTML = '<div class="draft" data-ch="' + ch + '">' +
+      '<div class="who">상대 <b>' + esc(p.name) + '</b> · ' + esc(p.role) + ' · 마지막 연락 ' + daysAgo(lastAt(p)) + ' <span class="b ' + ch + '">' + (ch === 'sms' ? '문자' : '카톡') + '</span>' + (j && j.engine === 'rules' ? '<span class="b rules">규칙 초안</span>' : '<span class="b rules">' + esc(j && j.engine || '') + '</span>') + '</div>' +
+      '<textarea id="dText" aria-label="초안" style="margin-top:6px">' + esc(j && j.draft || '') + '</textarea>' +
+      '<ul><li><b>왜 이렇게 썼나</b></li>' + ((j && j.why) || []).map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>' +
+      ((j && j.warn) || []).map(function (w) { return '<p class="warn">' + esc(w) + '</p>'; }).join('') +
+      '<div class="row" style="margin-top:8px">' +
+      (ch === 'sms' ? '<button class="btn pri" type="button" id="dSend"' + (reasons.length ? ' disabled aria-disabled="true"' : '') + '>보내기</button>' : '') +   /* 카톡 카드에는 [보내기]를 만들지 않는다 */
+      '<button class="btn" type="button" id="dEdit">고쳐 쓰기</button><button class="btn" type="button" id="dCopy">복사</button><button class="btn" type="button" id="dDrop">버리기</button></div>' +
+      (reasons.length ? '<p class="warn" id="dWhy">보내기 잠김 — ' + esc(reasons.join(' · ')) + '</p>' : '') +
+      '</div>';
+    $('#dEdit').onclick = function () { $('#dText').focus(); };
+    $('#dDrop').onclick = function () { box.innerHTML = ''; };
+    $('#dCopy').onclick = function () {
+      var t = $('#dText').value;
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast(ch === 'kakao' ? '복사했습니다 — 카톡 앱에 붙여 넣으세요' : '복사했습니다'); }, function () { $('#dText').select(); document.execCommand('copy'); toast('복사했습니다'); });
+      if (purpose === 'hello') { B.hello.push({ personId: p.id, at: now().toISOString(), text: t }); save(); }
+      if (purpose === 'share' && listing) { B.sent.push({ personId: p.id, listingId: listing.id, title: listing.title, ch: ch, at: now().toISOString(), via: 'copy' }); save(); }
+    };
+    var sb = $('#dSend');
+    if (sb) sb.onclick = function () {
+      if (!KTS_SEND_LIVE || night()) return;
+      if (!confirm(p.name + '님께 문자로 보냅니다 — 보내면 되돌릴 수 없습니다')) return;
+      var fd = new FormData(); fd.set('receiver', digits(p.phone)); fd.set('msg', $('#dText').value);
+      fetch(API + 'send', { method: 'POST', body: fd }).then(function (r) { return r.json(); }).then(function (r) {
+        B.sent.push({ personId: p.id, listingId: listing && listing.id, title: listing && listing.title, ch: 'sms', at: now().toISOString(), via: 'aligo', ok: !!r.ok }); save(); toast(r.ok ? '보냈습니다' : '보내지 못했습니다'); render();
+      });
+    };
+  }
+
+  /* ===== 물건 공유 (S4) — 공개 플래그 · 업자/손님 분기 ===== */
+  var LISTINGS = [];
+  fetch('/listing/data/listings.json').then(function (r) { return r.json(); }).then(function (j) { LISTINGS = (j.listings || []).filter(function (l) { return !l.private; }); }).catch(function () {});
+  function shareOf(l) { return B.share[l.id] || l.share || 'private'; }   /* 기본 비공개 — 대표님이 한 번 눌러 올림 */
+  function pub(l) { var s = shareOf(l); return s === 'public' || s === 'owner-ok'; }
+  function lineOf(l) { var e = l.price && l.price.sale; return { id: l.id, title: l.title, line: [l.address ? l.address.split(' ').slice(0, 2).join(' ') : '', l.type || '', e ? (e >= 10000 ? (Math.floor(e / 10000) + '억' + (e % 10000 ? ' ' + (e % 10000).toLocaleString('ko-KR') + '만' : '')) : e.toLocaleString('ko-KR') + '만') : ''].filter(Boolean).join(' '), link: 'https://autooneclick.com/listing/?m=' + encodeURIComponent(l.id), raw: { id: l.id, region: (l.address || '').split(' ').slice(0, 2).join(' '), kind: l.type, price: l.price, address: l.address } }; }
+  function fitCust(p, l) {
+    var c = p.cond || {}; if (!c.region && !c.kind && !c.price) return false;   /* 조건 없는 손님에게는 고르지 않음 */
+    if (c.region && (l.address || '').indexOf(c.region) < 0) return false;
+    if (c.kind && (l.type || '').indexOf(c.kind) < 0) return false;
+    if (c.price) { var m = String(c.price).match(/([\d.]+)\s*~\s*([\d.]+)/), e = (l.price && l.price.sale || 0) / 10000; if (m && !(e >= +m[1] && e <= +m[2])) return false; }
+    return true;
+  }
+  function candidates(p) {
+    if (p.optOut || p.role === '미분류') return [];
+    var recent = B.sent.filter(function (s) { return s.personId === p.id && s.listingId && (now() - new Date(s.at)) < 14 * DAY; }).map(function (s) { return s.listingId; });
+    return LISTINGS.filter(pub).filter(function (l) { return recent.indexOf(l.id) < 0; }).filter(function (l) { return p.role === '업자' ? true : fitCust(p, l); });
+  }
+  function sharePick(p) {
+    if (p.role === '미분류') { toast('먼저 업자/손님을 정해 주세요'); return; }
+    var c = candidates(p);
+    if (!c.length) { draftCard(p, 'sms', 'share', { draft: '', why: [], engine: 'rules', warn: [p.role === '손님' ? '조건에 맞는 공개 매물이 없어 보내지 않습니다' : '보낼 공개 매물이 없습니다(14일 안에 보낸 것 제외)'] }); return; }
+    var l = c[Math.floor(Math.random() * c.length)];
+    var ch = threadsOf(p).some(function (t) { return t.ch === 'sms'; }) ? 'sms' : 'kakao';
+    makeDraft(p, ch, 'share', lineOf(l));
+  }
+  function shareList() {
+    $('#shareListings').innerHTML = LISTINGS.length ? LISTINGS.map(function (l) { var s = shareOf(l); return '<div class="tl row" style="justify-content:space-between"><span>' + esc(l.id + ' · ' + l.title) + ' <span class="b ' + (pub(l) ? 'sms' : 'ch') + '">' + (pub(l) ? '공개' : '비공개') + '</span></span><select data-sh="' + esc(l.id) + '" style="width:auto"><option value="private"' + (s === 'private' ? ' selected' : '') + '>비공개</option><option value="public"' + (s === 'public' ? ' selected' : '') + '>공개(돌려도 됨)</option><option value="owner-ok"' + (s === 'owner-ok' ? ' selected' : '') + '>주인 허락 받음</option></select></div>'; }).join('') : '<p class="warn">매물장 매물이 없습니다.</p>';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-sh]'), function (s) { s.onchange = function () { B.share[s.dataset.sh] = s.value; save(); shareList(); }; });
+  }
+  $('#bShareTab').onclick = function () { $('#share').classList.toggle('hide'); shareList(); $('#share').scrollIntoView({ behavior: 'smooth' }); };
+
+  /* ===== 안부 (S4) — 시간표 없음 · 오래된 순 · 하루 5명 · 7일 · 80% 중복 재생성 ===== */
+  function sim(a, b) {   /* 글자 2-gram 겹침 비율 */
+    function g(s) { s = String(s).replace(/\s+/g, ''); var o = {}; for (var i = 0; i < s.length - 1; i++) o[s.substr(i, 2)] = 1; return o; }
+    var A = g(a), Bb = g(b), ka = Object.keys(A), n = 0; ka.forEach(function (k) { if (Bb[k]) n++; });
+    return ka.length ? n / Math.max(ka.length, Object.keys(Bb).length) : 0;
+  }
+  function helloToday() { var d = now().toISOString().slice(0, 10); return B.hello.filter(function (h) { return h.at.slice(0, 10) === d; }).length; }
+  function helloList() {
+    var left = Math.max(0, B.cfg.helloPerDay - helloToday());
+    var L = B.people.filter(function (p) { return !p.optOut && p.role !== '미분류' && !B.hello.some(function (h) { return h.personId === p.id && (now() - new Date(h.at)) < 7 * DAY; }); })
+      .sort(function (a, b) { var x = lastAt(a), y = lastAt(b); return x < y ? -1 : x > y ? 1 : 0; });
+    $('#helloInfo').textContent = night() ? '밤 9시~아침 8시에는 안부 초안을 만들지 않습니다' : '오늘 남은 안부 ' + left + '명 (하루 ' + B.cfg.helloPerDay + '명 · 같은 사람 7일 안 다시 안 함 · 사람 사이 3분 이상)';
+    $('#helloList').innerHTML = L.slice(0, left).map(function (p) { return '<div class="tl row" style="justify-content:space-between"><span>' + esc(p.name) + ' <span class="b role">' + esc(p.role) + '</span> · 마지막 ' + daysAgo(lastAt(p)) + '</span><button class="btn" type="button" data-hl="' + esc(p.id) + '"' + (night() ? ' disabled' : '') + '>안부 초안</button></div>'; }).join('') || '<p class="warn">오늘 안부 대상이 없습니다.</p>';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-hl]'), function (b) { b.onclick = function () { helloDraft(P_(b.dataset.hl)); }; });
+    window.__helloOrder = L.slice(0, left).map(function (p) { return p.id; });
+  }
+  function helloDraft(p) {
+    var last = B.hello.filter(function (h) { return (now() - new Date(h.at)) < 30 * DAY; }).map(function (h) { return h.text; });
+    var ch = threadsOf(p).some(function (t) { return t.ch === 'sms'; }) ? 'sms' : 'kakao';
+    var mats = threadsOf(p).reduce(function (a, t) { return a + msgsOf(t).length; }, 0) + (p.note ? 1 : 0);
+    (function tryN(v) {
+      makeDraft(p, ch, 'hello', null, v).then(function (j) {
+        if (!j || !j.draft) return;
+        if (v < 6 && last.some(function (t) { return sim(t, j.draft) >= 0.8; })) { tryN(v + 1); return; }   /* 지난 30일 안부와 80% 이상 겹치면 다시 */
+        if (mats < 3) { var w = document.createElement('p'); w.className = 'warn'; w.textContent = '자료 부족(대화 ' + mats + '줄) — 초안만 띄웁니다'; $('#draftBox .draft').appendChild(w); }
+      });
+    })(B.hello.length % 6);
+  }
+  $('#bHelloTab').onclick = function () { $('#hello').classList.toggle('hide'); helloList(); $('#hello').scrollIntoView({ behavior: 'smooth' }); };
+  if (location.hash === '#hello') { $('#hello').classList.remove('hide'); setTimeout(helloList, 300); }
+
+  window.__box = { B: function () { return B; }, sim: sim, candidates: candidates, render: render, helloList: helloList };   /* 검수용 */
+  render();
+})();
+</script>
+</body>
+</html>
