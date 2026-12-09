@@ -60,7 +60,7 @@ export async function onRequestPost({ request, env }) {
 
 export async function onRequestGet({ request, env }) {
   const kv = env.TOURS;
-  if (!kv) return out({ ok: false, code: 'kv_missing' });
+  if (!kv) return out({ ok: false, code: 'kv_missing', v: '464b', near: Object.keys(env || {}).filter((k) => /tour|visit|kv|box/i.test(k)) });
   const id = new URL(request.url).searchParams.get('id') || '';
   if (!ID_RE.test(id)) return out({ ok: false, code: 'bad_id' });
   let v = null; try { v = await kv.get('tour:' + id); } catch (_) { return out({ ok: false, code: 'store_error' }); }
