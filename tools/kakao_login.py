@@ -56,6 +56,10 @@ def main():
     print('저장했습니다:', TOKEN_F)
     if 'talk_message' not in tok['scope']:
         print('주의: talk_message 동의가 빠졌습니다. 동의항목에서 "카카오톡 메시지 전송"을 켜고 다시 실행해 주세요.')
+        return 1
+    print('나와의 채팅으로 시험 발송을 보냅니다...')
+    import subprocess
+    subprocess.call([sys.executable, os.path.join(BASE, 'kakao_digest.py'), '--test'])
     return 0
 
 

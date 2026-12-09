@@ -239,6 +239,13 @@ def main():
     rows = read_rows()
     now = datetime.datetime.now()
 
+    if '--test' in sys.argv:   # 시험 발송: 가장 최근 정리본(없으면 안내 한 줄)을 나와의 채팅으로
+        fs = sorted(glob.glob(os.path.join(DIGEST, '*.txt')))
+        msg = io.open(fs[-1], encoding='utf-8').read().strip() if fs else header(now) + '\n■ 시험: 요점 정리 연결 확인'
+        ok, why = send_me(split_kakao('[시험 발송]\n' + msg))
+        log(('[시험 보냄] ' if ok else '[시험 실패] ') + why)
+        return 0
+
     if preview:
         msg = build(rows, now)
         print(msg or '(정리할 글 없음)')
