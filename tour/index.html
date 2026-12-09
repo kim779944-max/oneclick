@@ -62,7 +62,7 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
 <div class="wrap">
   <div class="top"><a href="/ceo/">← 대표 바로가기</a></div>
   <h1>3D 입체 등록</h1>
-  <p class="sub">사진을 고르면 종류를 자동으로 판별합니다. 이 기기 안에서만 만들고, <b>[손님에게 보내기]</b>를 누르면 카톡·문자로 바로 보낼 수 있고, <b>[이 폰에 저장]</b>하면 나중에 다시 엽니다.</p>
+  <p class="sub">사진을 고르면 종류를 자동으로 판별합니다. 이 기기 안에서만 만들고, <b>[공유 링크 만들기]</b>로 손님에게 보낼 주소를 받고, <b>[내 기기 저장]</b>하면 나중에 이어서 고칩니다.</p>
 
   <div class="card">
     <h2><i>1</i>내 매물 고르기</h2>
@@ -71,7 +71,7 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
   </div>
 
   <div class="card" id="myCard" hidden>
-    <h2><i>★</i>이 폰에 저장한 투어</h2>
+    <h2><i>★</i>내 기기에 저장한 투어 <small style="color:var(--ink2);font-weight:400">이어서 고치기</small></h2>
     <div id="myList"></div>
   </div>
 
@@ -125,9 +125,9 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
 </div>
 
 <div class="bar"><div class="in">
-  <button class="btn pri share-b" id="bShare" disabled>손님에게 보내기</button>
+  <button class="btn pri share-b" id="bShare" disabled>공유 링크 만들기</button>
   <button class="btn" id="bPv" disabled>미리보기</button>
-  <button class="btn" id="bSave" disabled>이 폰에 저장</button>
+  <button class="btn" id="bSave" disabled>내 기기 저장</button>
   <button class="btn" id="bFile" disabled>파일로 저장</button>
 </div></div>
 
@@ -139,7 +139,7 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
   var NAMES = ['외관', '입구', '실내', '옥상', '주차장'];
   var P = [];            /* {file,name,blob,url,w,h,space} */
   var MODE = 'auto', inst = null, busy = false;
-  var API = /pages\.dev$/.test(location.hostname) ? '/api/' : 'https://oneclick-4ex.pages.dev/api/';
+  var API = 'https://oneclick-4ex.pages.dev/api/';   /* 465 — autooneclick.com(정적)에서도 항상 이 주소로 */
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function tid() { return ($('#tid').value || '').trim().replace(/[^A-Za-z0-9_-]/g, ''); }
 
@@ -326,18 +326,18 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
     }); }).then(function (j) {
       if (j && j.ok && j.url) {
         shareMsg('<a class="url" id="shUrl" href="' + esc(j.url) + '" target="_blank" rel="noopener">' + esc(j.url) + '</a>' +
-          '<div class="row"><button type="button" class="btn pri" id="bCopy">링크 복사</button><button type="button" class="btn" id="bOpen">새 창으로 보기</button></div>' +
+          '<div class="row"><button type="button" class="btn pri" id="bCopy">링크 복사</button><button type="button" class="btn" id="bOpen">미리보기 열기</button></div>' +
           '<div class="msg">카톡·문자에 붙여 넣으면 손님 폰에서 바로 입체로 열립니다. 이 링크는 400일 동안 유지됩니다.</div>');
         $('#bCopy').onclick = function () { copy(j.url, this); };
         $('#bOpen').onclick = function () { window.open(j.url, '_blank', 'noopener'); };
         return;
       }
       /* 링크 저장소가 없거나 실패 → 투어 파일 1개로 바로 보내기 */
-      shareMsg('<div class="msg">사진·입체 화면을 <b>파일 1개</b>로 묶었습니다. 아래 버튼을 누르면 카톡·문자 보내기 창이 열립니다.</div>' +
+      shareMsg('<div class="msg">' + (j && j.code === 'kv_missing' ? '<b style="color:var(--org2)">공유 링크 저장소(Cloudflare TOURS)가 아직 연결되지 않아 링크 대신</b> ' : '<b style="color:var(--org2)">링크를 만들지 못해</b> ') + '사진·입체 화면을 <b>파일 1개</b>로 묶었습니다. 아래 버튼을 누르면 카톡·문자 보내기 창이 열립니다.</div>' +
         '<div class="row"><button type="button" class="btn pri" id="bSend">카톡·문자로 보내기</button><button type="button" class="btn" id="bDl">파일로 저장</button></div>');
       $('#bSend').onclick = function () { sendFile().catch(function () { alert('파일을 만들지 못했습니다.'); }); };
       $('#bDl').onclick = function () { single().then(fileFallback); };
-    }).then(function () { busy = false; $('#bShare').textContent = '손님에게 보내기'; refresh(true); });
+    }).then(function () { busy = false; $('#bShare').textContent = '공유 링크 만들기'; refresh(true); });
   };
 
   /* 이 폰에 저장 — IndexedDB(사진 포함). 매물 번호마다 1개, 다시 저장하면 덮어씀 */
@@ -349,7 +349,7 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
     var key = tid() || ('임시-' + new Date().toISOString().slice(5, 16).replace(/[-T:]/g, ''));
     var rec = { key: key, title: titleNow(), mode: MODE, link: $('#link').checked, saved: Date.now(), photos: P.map(function (p) { return { blob: p.blob, name: p.name, w: p.w, h: p.h, exif: p.exif, space: p.space }; }) };
     return tx('readwrite', function (st) { return st.put(rec); }).then(function () { listLocal(); if (!quiet) { var b = $('#bSave'), o = b.textContent; b.textContent = '저장했습니다 ✓'; setTimeout(function () { b.textContent = o; }, 1800); } })
-      .catch(function () { if (!quiet) alert('이 폰에 저장하지 못했습니다(저장 공간 부족 또는 시크릿 모드).'); });
+      .catch(function () { if (!quiet) alert('이 기기에 저장하지 못했습니다(저장 공간 부족 또는 시크릿 모드).'); });
   }
   function listLocal() {
     return tx('readonly', function (st) { return st.getAll(); }).then(function (arr) {
@@ -365,7 +365,7 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
   }
   $('#myList').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.del != null) { if (confirm(b.dataset.del + ' 투어를 이 폰에서 지울까요?')) tx('readwrite', function (st) { return st.delete(b.dataset.del); }).then(listLocal); return; }
+    if (b.dataset.del != null) { if (confirm(b.dataset.del + ' 투어를 이 기기에서 지울까요?')) tx('readwrite', function (st) { return st.delete(b.dataset.del); }).then(listLocal); return; }
     tx('readonly', function (st) { return st.get(b.dataset.open); }).then(function (r) {
       if (!r) return;
       P.forEach(function (p) { URL.revokeObjectURL(p.url); }); P.length = 0;
@@ -375,7 +375,7 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
       draw(); refresh(); preview(); $('#pvCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   });
-  $('#bSave').onclick = function () { saveLocal(false); };
+  $('#bSave').onclick = function () { saveLocal(false).then(function () { if (tid()) $('#bJson').click(); }); };   /* 465 — 이어하기 저장 + tour.json 내려받기 */
   listLocal();
 
   function copy(txt, btn) {

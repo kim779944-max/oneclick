@@ -660,7 +660,8 @@ function mppAt(z,lat){return 156543.03392*Math.cos(clamp(lat,-85,85)*Math.PI/180
 /* ---------------- 바탕 지도 타일 ---------------- */
 var tiles=new Map();
 function tileUrl(z,x,y,layer){
-  if(layer==='sat'){
+  if(layer==='sat'){ /* 465 — 키가 있으면 Vworld 위성(국내 고해상도 · .jpeg), 막히면 아래에서 Esri 로 */
+    if(S.key) return 'https://api.vworld.kr/req/wmts/1.0.0/'+encodeURIComponent(S.key)+'/Satellite/'+z+'/'+y+'/'+x+'.jpeg';
     return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+z+'/'+y+'/'+x;
   }
   if(S.key){
@@ -683,7 +684,7 @@ function getTile(z,x,y,layer){
         var ms=$('#mapSrc'); if(ms){ ms.href='https://www.openstreetmap.org/copyright'; ms.textContent='© OpenStreetMap' }
         requestRender()};
       i2.onerror=function(){t.fail=true};
-      i2.src='https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png';
+      i2.src=layer==='sat'?'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+z+'/'+y+'/'+x:'https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png';
       return;
     }
     t.fail=true;
@@ -2313,7 +2314,7 @@ function v3lines(){
    화면 간격(px)이 줌에 상관없이 일정하도록 지금 거리(dist)에서 1px = 몇 m 인지로 칸을 다시 고른다. */
 function v3arrTier(){
   var G=V3.G, r=V3.dist/((G&&G.ext||800)*1.05);
-  var t=r>=0.75?{nm:'원경',sp:28,len:21,w:1.1,hd:4}:r>=0.38?{nm:'중경',sp:18,len:26,w:1.3,hd:5}:{nm:'근경',sp:11,len:37,w:1.5,hd:6};
+  var t=r>=0.75?{nm:'원경',sp:19,len:17,w:1.25,hd:4.4}:r>=0.38?{nm:'중경',sp:13,len:21,w:1.45,hd:5.2}:{nm:'근경',sp:9,len:27,w:1.7,hd:6.2};  /* 465 — 촘촘하게(28/18/11→19/13/9) */
   var q=V3.arrQ||0; if(q){ t={nm:t.nm,sp:t.sp*Math.pow(1.35,q),len:t.len,w:t.w,hd:t.hd} }
   return t;
 }
@@ -3320,6 +3321,8 @@ function arrowView(){
   S.lay.arrow=1;     /* 화살표 ON */
   S.lay.sat=1;       /* 위성(항공사진) ON — Vworld 키 불필요 */
   S.lay.slope=0;     /* 경사색 OFF — 색판이 항공사진을 덮지 않게 */
+  S.lay.cont=0;      /* 465 — 등고선 OFF: 유선형 화살표와 겹쳐 지저분해지지 않게(버튼으로 다시 켤 수 있음) */
+  var ctB=document.querySelector('#togs button[data-l="cont"],#togsAdv button[data-l="cont"]'); if(ctB) ctB.classList.toggle('on',false);
   /* 버튼 표시를 실제 상태에 맞춘다(4곳) */
   document.querySelectorAll('#pxView button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-v')==='arrow') });
   var satB=document.querySelector('#togs button[data-l="sat"]');      if(satB)  satB.classList.toggle('on',true);
@@ -3414,6 +3417,107 @@ window.__KTS_PXCELL=function(px,py){ return pxCellAt(px,py) };
 window.__KTS_PXSET=function(v,s){ if(s){SUBDIV=s;PXG=null;pxPaintSub()} pxSetView(v); return true };
 window.__KTS_PXSLOPE=function(u,v){ return sampleGrid(T.slope,u,v) };
 window.__KTS_PXNUM=function(nv){ var o=PXG&&PXG.nums[nv-1]; return o?{n:nv,mean:+o.mean.toFixed(2),max:+o.max.toFixed(2),cells:o.cells,ci:o.ci,cj:o.cj}:null };
+/* ---------------- 465 — 위성 바탕 + 지형 음영 + 반투명 경사판 + 고밀도 유선형 화살표 (2026-12-09) ----------------
+   화살표 보기(기본)에서: ① 위성(키 있으면 Vworld Satellite, 막히면 Esri) ② DEM 음영기복(곱하기) ③ 경사 색판 반투명(0.4 · 부드러운 보간)
+   ④ 화살표 = 화면 고정 간격의 월드 격자에서 경사 벡터를 보간해 짧은 유선(곡선)으로 따라 그린다. 줌인할수록 미터 간격은 촘촘·선은 굵게.
+   분석 범위(필지/반경) 안은 진하게, 밖은 옅게(지형 흐름만 보이게). 색 = SLOPE10(흰→노랑→주황→빨강) 단일 정의 그대로. */
+var HS=null;
+function hsEnsure(){
+  if(!T||!T.elev) return null;
+  if(HS&&HS.T===T) return HS;
+  var cols=T.cols, rows=T.rows, e=T.elev, mpp=T.mpp, n=cols*rows;
+  var hc=document.createElement('canvas'); hc.width=cols; hc.height=rows;
+  var sc=document.createElement('canvas'); sc.width=cols; sc.height=rows;
+  var hx=hc.getContext('2d'), sx=sc.getContext('2d'), hd=hx.createImageData(cols,rows), sd=sx.createImageData(cols,rows), H=hd.data, D=sd.data;
+  var az=315*Math.PI/180, alt=45*Math.PI/180, zf=1.6;                 /* 북서 빛 · 기복 1.6배 과장(표시용) */
+  for(var y=0;y<rows;y++){
+    var ya=y>0?y-1:0, yb=y<rows-1?y+1:rows-1;
+    for(var x=0;x<cols;x++){
+      var xa=x>0?x-1:0, xb=x<cols-1?x+1:cols-1;
+      var dx=((e[ya*cols+xb]+2*e[y*cols+xb]+e[yb*cols+xb])-(e[ya*cols+xa]+2*e[y*cols+xa]+e[yb*cols+xa]))/(8*mpp)*zf;
+      var dy=((e[yb*cols+xa]+2*e[yb*cols+x]+e[yb*cols+xb])-(e[ya*cols+xa]+2*e[ya*cols+x]+e[ya*cols+xb]))/(8*mpp)*zf;
+      var sl=Math.atan(Math.hypot(dx,dy)), as=Math.atan2(dy,-dx);
+      var ill=Math.cos(alt)*Math.cos(sl)+Math.sin(alt)*Math.sin(sl)*Math.cos(az-Math.PI/2-as);
+      var i=y*cols+x, p=i*4, v=Math.round(255*clamp(0.30+0.85*ill,0,1));
+      H[p]=H[p+1]=H[p+2]=v; H[p+3]=255;
+      var b=bandOf(T.slope[i]), c=SLOPE10[b<0?0:b].rgb;
+      D[p]=c[0]; D[p+1]=c[1]; D[p+2]=c[2]; D[p+3]=b<=0?0:(b===1?64:107);  /* 0~5° 투명 · 5~10° 0.25 · 그 위 0.42 */
+    }
+  }
+  hx.putImageData(hd,0,0); sx.putImageData(sd,0,0);
+  HS={T:T,hs:hc,sl:sc}; return HS;
+}
+function drawRelief(g,x0,y0,w,h){
+  var R=hsEnsure(); if(!R) return;
+  var W=worldSize(S.zoom), X=T.wx0*W-x0, Y=T.wy0*W-y0, ww=T.cols*T.cellW*W, hh=T.rows*T.cellH*W;
+  g.save(); g.imageSmoothingEnabled=true; if('imageSmoothingQuality' in g) g.imageSmoothingQuality='high';
+  g.globalCompositeOperation='multiply'; g.globalAlpha=0.42; g.drawImage(R.hs,X,Y,ww,hh);   /* 능선·계곡 입체감 */
+  g.globalCompositeOperation='source-over'; g.globalAlpha=1;
+  /* 경사판은 분석 범위(필지/반경) 안에만 — 밖은 위성이 그대로 보이게 */
+  var mpp=mppAt(S.zoom,S.lat), cx=lng2w(S.lon)*W-x0, cy=lat2w(S.lat)*W-y0, rad=S.radius/mpp, cp=new Path2D(), nv=0;
+  if(PC&&PC.rings) PC.rings.forEach(function(r){ var st=false; (r||[]).forEach(function(q){ if(!q||!isFinite(q[0])||!isFinite(q[1])) return; var px=lng2w(q[0])*W-x0, py=lat2w(q[1])*W-y0; if(!st){cp.moveTo(px,py);st=true} else cp.lineTo(px,py); nv++ }); if(st) cp.closePath() });
+  if(nv<3){ cp=new Path2D(); cp.rect(cx-rad,cy-rad,rad*2,rad*2) }
+  g.clip(cp,'evenodd'); g.drawImage(R.sl,X,Y,ww,hh);    /* 위성이 비치는 경사판(0.42) */
+  g.restore();
+}
+var _flBase=drawBase;
+drawBase=function(g,x0,y0,w,h){ _flBase.apply(this,arguments); if(S.lay.arrow&&!S.lay.px) drawRelief(g,x0,y0,w,h) };
+function ptInPolys(polys,x,y){ var ins=false; for(var p=0;p<polys.length;p++){ var r=polys[p]; for(var i=0,j=r.length-1;i<r.length;j=i++){ var a=r[i],b=r[j]; if(((a[1]>y)!==(b[1]>y))&&(x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])) ins=!ins } } return ins }
+drawSlopeArrows=function(g,x0,y0,w,h){
+  if(!T||!T.elev) return;
+  var ta=performance.now(), z=S.zoom, W=worldSize(z), mpp=mppAt(z,S.lat), mPerU=CIRC*Math.cos(S.lat*Math.PI/180), mPerV=CIRC;
+  var gap=clamp(23-(z-15)*1.5,14,24), lw=clamp(1.15+(z-15)*0.3,1.15,3), head=clamp(3.4+(z-15)*0.75,3.4,7.5);
+  var est=(w/gap+2)*(h/gap+2); if(est>4200) gap*=Math.sqrt(est/4200);
+  var cx=lng2w(S.lon)*W-x0, cy=lat2w(S.lat)*W-y0, rad=S.radius/mpp, polys=[];
+  if(PC&&PC.rings) PC.rings.forEach(function(r){ var a=[]; (r||[]).forEach(function(q){ if(q&&isFinite(q[0])&&isFinite(q[1])) a.push([lng2w(q[0])*W-x0,lat2w(q[1])*W-y0]) }); if(a.length>=3) polys.push(a) });
+  function inside(x,y){ return polys.length?ptInPolys(polys,x,y):(Math.abs(x-cx)<=rad&&Math.abs(y-cy)<=rad) }
+  var eps=T.cellW, seg=gap*0.21;
+  function dir(u,v){ var e0=elevAt(u-eps,v), e1=elevAt(u+eps,v), e3=elevAt(u,v-eps), e4=elevAt(u,v+eps);
+    if(e0==null||e1==null||e3==null||e4==null) return null; var ax=-(e1-e0)*mPerV, ay=-(e4-e3)*mPerU, L=Math.hypot(ax,ay); return L<1e-9?null:[ax/L,ay/L] }
+  var LI=[], HI=[], LO=[], HO=[], cnt=0, nIn=0, samp=[], sCnt=[0,0,0,0,0,0,0,0,0,0];
+  for(var b=0;b<10;b++){ LI.push(new Path2D()); HI.push(new Path2D()); LO.push(new Path2D()); HO.push(new Path2D()) }
+  /* 두 벌 — 밖은 기본 간격, 분석 범위 안은 0.6배 촘촘한 격자(길이 0.62배) */
+  [[gap,false,1],[gap*0.6,true,0.62]].forEach(function(PS){ pass(PS[0],PS[1],PS[2]) });
+  function pass(gp,wantIn,scl){
+  var stepU=gp/W, segL=seg*scl, segU=segL/W, headP=head*Math.max(scl,0.85);
+  var iu0=Math.floor((x0-gp)/W/stepU), iu1=Math.ceil((x0+w+gp)/W/stepU), iv0=Math.floor((y0-gp)/W/stepU), iv1=Math.ceil((y0+h+gp)/W/stepU);
+  for(var iv=iv0;iv<=iv1;iv++){
+    for(var iu=iu0;iu<=iu1;iu++){
+      var jx=((iv&1)?0.5:0);                                    /* 엇갈린 격자 — 줄무늬 없이 고르게 */
+      var u=(iu+0.5+jx*0.5)*stepU, v=(iv+0.5)*stepU, s=sampleGrid(T.slope,u,v); if(s==null) continue;
+      var d0=dir(u,v); if(!d0) continue;
+      /* 유선 — 오르막 2칸 뒤로, 내리막 2칸 앞으로 경사 벡터를 따라간다(곡선) */
+      var back=[], pu=u, pv=v;
+      for(var k=0;k<2;k++){ var d=dir(pu,pv); if(!d) break; pu-=d[0]*segU; pv-=d[1]*segU; back.push([pu,pv]) }
+      var pts=back.reverse(); pts.push([u,v]); pu=u; pv=v; var last=d0;
+      for(var k2=0;k2<2;k2++){ var d2=dir(pu,pv); if(!d2) break; last=d2; pu+=d2[0]*segU; pv+=d2[1]*segU; pts.push([pu,pv]) }
+      if(pts.length<2) continue;
+      var x=u*W-x0, y=v*W-y0, inn=inside(x,y); if(inn!==wantIn) continue; var bi=bandOf(s); bi=bi<0?0:bi;
+      var Lp=(inn?LI:LO)[bi], Hp=(inn?HI:HO)[bi], hd=inn?headP:headP*0.82;
+      Lp.moveTo(pts[0][0]*W-x0,pts[0][1]*W-y0);
+      for(var q=1;q<pts.length;q++) Lp.lineTo(pts[q][0]*W-x0,pts[q][1]*W-y0);
+      var tx=pts[pts.length-1][0]*W-x0+last[0]*hd*0.55, ty=pts[pts.length-1][1]*W-y0+last[1]*hd*0.55, px=-last[1], py=last[0], hw=hd*0.55;
+      Hp.moveTo(tx,ty); Hp.lineTo(tx-last[0]*hd+px*hw,ty-last[1]*hd+py*hw); Hp.lineTo(tx-last[0]*hd-px*hw,ty-last[1]*hd-py*hw); Hp.closePath();
+      if(inn){ nIn++; if(sCnt[bi]<8){ sCnt[bi]++; samp.push({b:bi,s:+s.toFixed(2),x:+x.toFixed(2),y:+y.toFixed(2),ax:+d0[0].toFixed(4),ay:+d0[1].toFixed(4),len:+(segL*4+hd*0.55).toFixed(2),hl:+hd.toFixed(2),sc:1}) } }
+      cnt++;
+    }
+  }
+  }
+  g.save(); g.lineCap='round'; g.lineJoin='round';
+  function layer(L,Hh,alpha,lwm){
+    g.globalAlpha=alpha;
+    g.strokeStyle='rgba(10,18,32,.78)'; g.lineWidth=lw*lwm+1.7; for(var a=0;a<10;a++) g.stroke(L[a]);
+    g.lineWidth=1.4; for(var a2=0;a2<10;a2++) g.stroke(Hh[a2]);
+    g.lineWidth=lw*lwm; for(var c=0;c<10;c++){ g.strokeStyle=SLOPE10[c].hex; g.stroke(L[c]); g.fillStyle=SLOPE10[c].hex; g.fill(Hh[c]) }
+  }
+  layer(LO,HO,0.5,0.8);      /* 분석 범위 밖 — 옅게 */
+  layer(LI,HI,1,1);          /* 분석 범위 안 — 진하게 */
+  g.restore();
+  if(g===ctx){ AR_SAMP=samp; AR_LAST={n:cnt,inside:nIn,gap:+gap.toFixed(2),lw:+lw.toFixed(2),head:+head.toFixed(2),seg:+seg.toFixed(2),mode:'flow465',zoom:+z.toFixed(2),
+    gapM:+(gap*mpp).toFixed(2),lenPx:[+(seg*4).toFixed(2),+(seg*4+head*0.55).toFixed(2)],overlapFree:(seg*4<=gap*0.9)}; AR_DRAW.push(performance.now()-ta); if(AR_DRAW.length>200) AR_DRAW.shift() }
+};
+window.__KTS_FLOW=function(){ return {ar:AR_LAST,hs:!!(HS&&HS.T===T),sat:tileUrl(17,1,1,'sat').indexOf('vworld')>=0?'vworld':'esri',lay:S.lay} };
+
 pxSetView('arrow');  /* 451 — 기본 보기 = 화살표 + 위성(대표님 지정) */
 
 /* ---------------- 시작 ---------------- */
