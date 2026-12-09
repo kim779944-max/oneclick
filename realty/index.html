@@ -489,7 +489,9 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
       title: [x.region, x.kind].filter(Boolean).join(" ") || (x.summary || "문자 매물").slice(0, 24),
       deal: x.type || "매매", type: x.kind || "", address: x.addr || x.region || "", floors: "", moveIn: "",
       price: {}, facts: {}, leases: [], private: false, broker: {},
-      points: [], photos: [], raw: (x.summary || "")   /* 11장 P1 — 원문은 투자 포인트에 넣지 않는다 */
+      points: [], photos: [], raw: (x.summary || ""),   /* 11장 P1 — 원문은 투자 포인트에 넣지 않는다 */
+      /* 463 S2 — 이 물건을 누가·어디서 보냈나(매물장까지 따라감) */
+      src: /카톡|kakao/i.test(x.src || "") ? "kakao" : /sms|수신|발신/i.test(x.src || "") ? "sms" : "paste", at: x.time || new Date().toISOString(), threadId: x.threadId || ""
     };
     if(man != null){ if(rent && !x.sale) o.price.deposit = man; else o.price.sale = man; }
     /* 302수리C — 대지·건물·층·융자·보증금·월세를 물건표(만원) 단위로 넘긴다 */
@@ -527,7 +529,7 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
       if(x.salePrice) nt.push('매매 ' + wonText(x.salePrice));
       if(nt.length) o.price.note = nt.join(' / ');
     }
-    if(x.summary) o.points[0].s = x.summary.slice(0, 90);
+    /* 463 — points 는 빈 배열(11장 P1: 원문은 투자 포인트에 넣지 않음) → points[0] 접근이 넘기기를 막고 있었다 */
     return o;
   }
   function handPoster(x){
