@@ -80,6 +80,24 @@ main{padding:12px 14px 0}
 /* 지도 */
 .mapwrap{position:relative;border-radius:13px;overflow:hidden;border:1px solid var(--line2);background:#0B1729}
 #mapcv{display:block;width:100%;height:392px;touch-action:none;cursor:crosshair}
+/* 473 — 지도 카드 폭 꽉 채우기(좌우 여백·테두리 0) + 높이 +18% 이상 + 전체화면 */
+#mapCard .mapwrap.bleed{margin-left:-12px;margin-right:-12px;border-radius:0;border-left:0;border-right:0}
+#mapCard .mapwrap.bleed #mapcv{height:max(463px,64vh)}
+@media (min-width:900px){#mapCard .mapwrap.bleed #mapcv{height:max(463px,70vh)}}
+.fsbtn{position:absolute;right:8px;top:78px;z-index:5;width:30px;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(10,17,40,.85);color:#fff;font-size:15px;font-weight:900;line-height:1;cursor:pointer;padding:0}
+.fsbar{display:none}
+#mapCard .mapwrap.mfull{position:fixed;inset:0;z-index:9999;margin:0;border:0;border-radius:0;height:100dvh;width:100vw}
+#mapCard .mapwrap.mfull #mapcv{height:100dvh}
+.mapwrap.mfull .fsbtn{display:none}
+.mapwrap.mfull .fsbar{display:flex;position:absolute;left:0;right:0;top:0;z-index:7;gap:4px;align-items:center;padding:6px 8px;background:rgba(8,14,30,.9);border-bottom:1px solid rgba(255,255,255,.12);overflow-x:auto}
+.fsbar button{flex:0 0 auto;border:1px solid rgba(255,255,255,.18);background:#0B1729;color:#C9D6E6;border-radius:8px;padding:6px 9px;font-size:11.5px;font-weight:900;cursor:pointer;white-space:nowrap}
+.fsbar button.on{background:var(--org,#ff6b00);border-color:var(--org,#ff6b00);color:#fff}
+.fsbar .sp{flex:1 1 auto}
+.mapwrap.mfull .mapbadge,.mapwrap.mfull .zoomctl,.mapwrap.mfull .c3d{top:52px}
+.mapwrap.mfull .leg3d{top:84px}
+.mapwrap.mfull .hint{display:none}
+.mapwrap.legoff .legend,.mapwrap.legoff .leg3d{display:none!important}
+body.mfullon{overflow:hidden}
 .mapbadge{position:absolute;left:8px;top:8px;display:flex;gap:4px;flex-wrap:wrap;max-width:70%}
 .mapbadge span{font-size:9.5px;font-weight:900;background:rgba(10,17,40,.82);border:1px solid rgba(255,255,255,.14);color:#DCE6F2;border-radius:6px;padding:2px 6px;white-space:nowrap}
 .mapbadge span.warn{color:#FFD9A6;border-color:rgba(255,162,77,.5)}
@@ -424,13 +442,15 @@ details.adv .keyrow{margin-top:7px}
   <section class="card" id="mapCard">
     <h2><i>2</i>필지 경사도 지도<small id="demTag">5m 격자</small></h2>
     <div class="vmode" id="vmode" role="group" aria-label="보기 전환"><button type="button" data-v="2d" class="on" aria-label="2D 지도"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>2D</button><button type="button" data-v="3d" aria-label="3D 지형"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19l6-9 4 5 3-4 7 8z"/></svg>3D</button><button type="button" data-v="arch" aria-label="건축 규제"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11z"/><path d="M9 20v-6h6v6"/></svg>건축 규제</button></div>
-    <div class="mapwrap">
+    <div class="mapwrap bleed">
+      <button type="button" class="fsbtn" id="fsBtn" aria-label="전체화면" title="전체화면">⛶</button>
+      <div class="fsbar" id="fsBar" role="group" aria-label="전체화면 스위치"><button type="button" data-f="2d">2D</button><button type="button" data-f="3d">3D</button><button type="button" data-f="arrow">화살표</button><button type="button" data-f="px">픽셀</button><button type="button" data-f="leg">범례 접기</button><span class="sp"></span><button type="button" data-f="x" aria-label="전체화면 닫기">✕ 닫기</button></div>
       <div class="demotag" id="demoTag">예시 지점입니다 — 위에 지번을 넣으면 내 땅으로 바뀝니다</div>
       <canvas id="mapcv" width="360" height="392" aria-label="경사도 지도"></canvas>
       <canvas id="cv3d" class="hide" aria-label="3D 지형"></canvas>
       <div class="ui3d" id="ui3d">
         <div class="lbl3d hide" id="lbl3d"></div>
-        <div class="leg3d" id="leg3d"><div class="tt">경사(°) · 화살표 = 물이 흐르는 쪽</div><div class="bar" id="leg3dBar"></div><div class="lb"><span>0</span><span>15</span><span>30</span><span>45+</span></div></div>
+        <div class="leg3d" id="leg3d"><div class="tt">경사(°) · 화살표 = 물이 흐르는 쪽</div><div class="bar" id="leg3dBar"></div><div class="lb" id="leg3dLb"><span>0</span><span>15</span><span>30</span><span>45+</span></div></div>
         <div class="c3d"><span class="cmp" id="cmp3d" aria-label="북쪽"><i></i></span><button type="button" id="rst3d">↺ 초기</button></div>
         <span class="inf3d" id="inf3d">위성 · 고도 과장 1x</span>
         <div class="ex3d" id="ex3d"><button type="button" data-x="1" class="on">1x</button><button type="button" data-x="1.5">1.5x</button><button type="button" data-x="2">2x</button></div>
@@ -447,10 +467,10 @@ details.adv .keyrow{margin-top:7px}
       </div>
       <span class="attr" id="mapAttr">© OpenStreetMap · DEM</span>
       <div class="legend">
-        <div class="tt">경사(°) 10단계 · 화살표 = 물이 흐르는 방향 · 5m 격자</div>
+        <div class="tt" id="legTt">경사(°) 10단계 · 화살표 = 물이 흐르는 방향 · 5m 격자</div>
         <div id="cbw">
         <div class="bar" id="cbar"></div>
-        <div class="lb"><span>0</span><span>5</span><span>10</span><span>15</span><span>20</span><span>25</span><span>30</span><span>35</span><span>40</span><span>45+</span></div>
+        <div class="lb" id="legLb"><span>0</span><span>5</span><span>10</span><span>15</span><span>20</span><span>25</span><span>30</span><span>35</span><span>40</span><span>45+</span></div>
         </div>
       </div>
     </div>
@@ -958,6 +978,7 @@ function drawBase(g,x0,y0,w,h){
   if((tx1-tx0+1)*(ty1-ty0+1)>120) return;
   var hasF=(typeof g.filter==='string');
   if(hasF&&!S.lay.sat) g.filter='grayscale(.5) brightness(1.05) contrast(1.06)';
+  else if(hasF&&S.lay.arrow&&!S.lay.px) g.filter='brightness(0.82) contrast(1.12) saturate(0.78)';   /* 473 — 기준 사진처럼 어둡고 대비 있게(화살표 모드만) */
   for(var ty=ty0;ty<=ty1;ty++){
     for(var tx=tx0;tx<=tx1;tx++){
       var t=getTile(z,((tx%n)+n)%n,ty,S.lay.sat?'sat':'map');
@@ -1044,7 +1065,6 @@ function drawVWImg(g,x0,y0,w,h,kind){
     im.img.src=url; vwImgs.set(url,im);
   }
   if(im.ok){ g.save(); g.globalAlpha=kind==='parcel'?(S.lay.px?0.9:(S.lay.arrow?0.28:0.38)):0.45;   /* 467 — 지적선이 위성·화살표를 덮지 않게(픽셀 보기는 그대로) */
-    if(kind==='parcel'&&!S.lay.px&&typeof g.filter==='string') g.filter='contrast(1.1) brightness(1.05)';
     g.drawImage(im.img,0,0,w,h); g.restore() }
 }
 /* ---------------- 찾은 필지 경계 강조(Vworld 연속지적도 Data API) ---------------- */
@@ -1786,9 +1806,24 @@ document.querySelectorAll('#togs button,#togsAdv button').forEach(function(b){
 /* 범례 — 색판을 꺼 두면 화살표 범례만 남긴다(도면처럼) */
 function paintLegend(){
   var cb=$('#cbw'), al=$('#aleg'), op=$('#opRow');
-  if(cb) cb.style.display=S.lay.slope?'block':'none';
+  if(cb) cb.style.display=(S.lay.slope||(S.lay.arrow&&!S.lay.px))?'block':'none';
+  paintLeg4();
   if(al) al.style.display=S.lay.arrow?'flex':'none';
   if(op) op.style.display=S.lay.slope?'flex':'none';
+}
+/* 473 — 화살표 모드면 범례를 4색(0·5·15·25+)으로, 픽셀로 돌리면 즉시 10단계로 */
+var LEG4=null;
+function paintLeg4(){
+  if(!ARROW4) return;                       /* 정의 전(초기화 중)에는 건너뛴다 */
+  var a4=!!(S.lay.arrow&&!S.lay.px), key=a4?'4':'10'; if(LEG4===key) return; LEG4=key;
+  var cb=$('#cbar'), lb=$('#legLb'), tt=$('#legTt'), b3=$('#leg3dBar'), l3=$('#leg3dLb');
+  var bars=a4?ARROW4.map(function(b){ return '<i style="background:'+b.hex+'" title="'+b.nm+'"></i>' }).join('')
+             :SLOPE10.map(function(b){ return '<i style="background:'+b.hex+'" title="'+b.nm+'"></i>' }).join('');
+  if(cb) cb.innerHTML=bars;
+  if(b3) b3.innerHTML=bars;
+  if(lb) lb.innerHTML=a4?'<span>0</span><span>5</span><span>15</span><span>25+</span>':'<span>0</span><span>5</span><span>10</span><span>15</span><span>20</span><span>25</span><span>30</span><span>35</span><span>40</span><span>45+</span>';
+  if(l3) l3.innerHTML=a4?'<span>0</span><span>5</span><span>15</span><span>25+</span>':'<span>0</span><span>15</span><span>30</span><span>45+</span>';
+  if(tt) tt.textContent=a4?'경사(°) · 화살표 = 물이 흐르는 쪽':'경사(°) 10단계 · 화살표 = 물이 흐르는 방향 · 5m 격자';
 }
 $('#op').addEventListener('input',function(){ S.op=(+this.value)/100; $('#opv').textContent=this.value+'%'; requestRender() });
 $('#rad').addEventListener('input',function(){ S.radius=+this.value; $('#radv').textContent=this.value+'m'; requestRender(); analyze() });
@@ -2399,7 +2434,7 @@ function v3arrows(){
         var s=sampleGrid(T.slope,u,v); if(s==null) continue;
         var d=dir(u,v); if(!d) continue;
         var inn=!hasPc||v3inRings(w2lng(u),w2lat(v)), sc=inn?1:0.85, al=inn?0:1;   /* 필지 밖은 alpha 0.6(셰이더) */
-        var c3=SLOPE10[Math.max(0,bandOf(s))].rgb; c3=[c3[0]/255,c3[1]/255,c3[2]/255];
+        var c3=ARROW4[Math.max(0,arrowBand4(s))].rgb;   /* 473 — 화살표 4색 */ c3=[c3[0]/255,c3[1]/255,c3[2]/255];
         var hm=hd*sc, tm=tl*sc, ld=d, bu, bv;
         if(tm>0){
           var st=tm/2/NS, back=[], fwd=[], pu=u, pv=v, k;
@@ -2581,7 +2616,11 @@ function v3draw(){
   if(V3.lab&&PC&&PC.jibun!==undefined){
     var p=V3.lab, cx=M[0]*p[0]+M[4]*p[1]+M[8]*p[2]+M[12], cy=M[1]*p[0]+M[5]*p[1]+M[9]*p[2]+M[13], cw=M[3]*p[0]+M[7]*p[1]+M[11]*p[2]+M[15];
     var sx=(cx/cw*0.5+0.5)*w, sy=(1-(cy/cw*0.5+0.5))*h;
-    if(cw>0&&sx>20&&sx<w-20&&sy>22&&sy<h-4){ lb.textContent=PC.jibun||'내 필지'; lb.style.left=sx+'px'; lb.style.top=sy+'px'; lb.classList.remove('hide') }
+    if(cw>0&&sx>20&&sx<w-20&&sy>22&&sy<h-4){ lb.textContent=PC.jibun||'내 필지';
+      var dtg=$('#demoTag'), lh=lb.offsetHeight||18, lw=lb.offsetWidth||60;   /* 473 — 예시 띠와 겹치면 띠 아래로 */
+      if(dtg&&dtg.offsetParent&&dtg.style.display!=='none'){ var dtT=dtg.offsetTop, dtB=dtT+dtg.offsetHeight, dtL=dtg.offsetLeft, dtR=dtL+dtg.offsetWidth;
+        if(sx+lw/2>dtL&&sx-lw/2<dtR&&sy>dtT&&sy-lh<dtB) sy=dtB+lh+3 }
+      lb.style.left=sx+'px'; lb.style.top=sy+'px'; lb.classList.remove('hide') }
     else lb.classList.add('hide');
   } else lb.classList.add('hide');
   V3.st.drawMs=performance.now()-t0; V3.st.draws++;
@@ -3316,6 +3355,8 @@ paintLegend=function(){ _pxPaintLegend.apply(this,arguments);
   var cb=$('#cbw'); if(cb) cb.style.display='block';                       /* 10색 범례 한 벌 — 보기와 무관 */
   var op=$('#opRow'); if(op) op.style.display=(S.lay.slope&&!S.lay.px)?'flex':'none' };  /* 진하기는 '경사도(색)' 층 전용 */
 (function(){ var cb=$('#cbar'); if(cb) cb.innerHTML=SLOPE10.map(function(b){ return '<i style="background:'+b.hex+'" title="'+b.nm+'"></i>' }).join('') })();
+/* 473 — 위 10단계 기본값을 지금 보기(화살표면 4색)에 맞춘다 */
+LEG4=null; if(typeof paintLeg4==='function'&&ARROW4) paintLeg4();
 
 function pxDir(a){ var N=['북','북동','동','남동','남','남서','서','북서']; return N[Math.round(((a%360)+360)%360/45)%8] }
 function pxCellAt(px,py){
@@ -3460,6 +3501,15 @@ window.__KTS_PXNUM=function(nv){ var o=PXG&&PXG.nums[nv-1]; return o?{n:nv,mean:
    화살표 보기(기본)에서: ① 위성(키 있으면 Vworld Satellite, 막히면 Esri) ② DEM 음영기복(곱하기) ③ 경사 색판 반투명(0.4 · 부드러운 보간)
    ④ 화살표 = 화면 고정 간격의 월드 격자에서 경사 벡터를 보간해 짧은 유선(곡선)으로 따라 그린다. 줌인할수록 미터 간격은 촘촘·선은 굵게.
    분석 범위(필지/반경) 안은 진하게, 밖은 옅게(지형 흐름만 보이게). 색 = SLOPE10(흰→노랑→주황→빨강) 단일 정의 그대로. */
+/* 473 — 화살표 모드 전용 4색. 픽셀·10단계 정의(SLOPE10)는 그대로 둔다 */
+var ARROW4=[
+  {max:5,  hex:'#FFFFFF',nm:'완만 0~5°',rgb:[255,255,255]},
+  {max:15, hex:'#FFE800',nm:'5~15°',rgb:[255,232,0]},
+  {max:25, hex:'#FF7A00',nm:'15~25°',rgb:[255,122,0]},
+  {max:1e9,hex:'#E51A1A',nm:'25° 이상',rgb:[229,26,26]}
+];
+function arrowBand4(s){ if(s==null||!isFinite(s)) return -1; return s<5?0:s<15?1:s<25?2:3 }
+function arrowColor4(s){ var b=arrowBand4(s); return b<0?'#FFFFFF':ARROW4[b].hex }
 var HS=null;
 function hsEnsure(){
   if(!T||!T.elev) return null;
@@ -3468,7 +3518,7 @@ function hsEnsure(){
   var hc=document.createElement('canvas'); hc.width=cols; hc.height=rows;
   var sc=document.createElement('canvas'); sc.width=cols; sc.height=rows;
   var hx=hc.getContext('2d'), sx=sc.getContext('2d'), hd=hx.createImageData(cols,rows), sd=sx.createImageData(cols,rows), H=hd.data, D=sd.data;
-  var az=315*Math.PI/180, alt=45*Math.PI/180, zf=1.6;                 /* 북서 빛 · 기복 1.6배 과장(표시용) */
+  var az=315*Math.PI/180, alt=45*Math.PI/180, zf=1.9;                 /* 북서 빛 · 기복 1.9배 과장(표시용 · 473) */
   for(var y=0;y<rows;y++){
     var ya=y>0?y-1:0, yb=y<rows-1?y+1:rows-1;
     for(var x=0;x<cols;x++){
@@ -3490,7 +3540,7 @@ function drawRelief(g,x0,y0,w,h){
   var R=hsEnsure(); if(!R) return;
   var W=worldSize(S.zoom), X=T.wx0*W-x0, Y=T.wy0*W-y0, ww=T.cols*T.cellW*W, hh=T.rows*T.cellH*W;
   g.save(); g.imageSmoothingEnabled=true; if('imageSmoothingQuality' in g) g.imageSmoothingQuality='high';
-  g.globalCompositeOperation='multiply'; g.globalAlpha=0.42; g.drawImage(R.hs,X,Y,ww,hh);   /* 능선·계곡 입체감 */
+  g.globalCompositeOperation='multiply'; g.globalAlpha=0.55; g.drawImage(R.hs,X,Y,ww,hh);   /* 능선·계곡 입체감 */
   g.globalCompositeOperation='source-over'; g.globalAlpha=1;
   /* 경사판은 분석 범위(필지/반경) 안에만 — 밖은 위성이 그대로 보이게 */
   var mpp=mppAt(S.zoom,S.lat), cx=lng2w(S.lon)*W-x0, cy=lat2w(S.lat)*W-y0, rad=S.radius/mpp, cp=new Path2D(), nv=0;
@@ -3505,9 +3555,10 @@ function ptInPolys(polys,x,y){ var ins=false; for(var p=0;p<polys.length;p++){ v
 /* 467 — 2D 화살표 3단계(원경 꽉 찬 삼각형 → 중경 짧고 굵은 꼬리 → 근경 지형 따라 휘는 긴 꼬리).
    경계(z 15.5·18.5) 앞뒤 0.25 줌 구간은 두 단계 값을 부드럽게 섞어 꼬리가 툭 튀지 않고 자라게 한다. */
 function arrTier2D(z){
-  function A(z){ return {hd:clamp(6.5+(z-15)*1.0,6.5,7.0),tl:0,gap:clamp(20-(z-15)*1.2,16,20),hw:0.58,tw:0} }
-  function B(z){ var hd=clamp(8+(z-15.5)*0.5,8,9.5); return {hd:hd,tl:hd*clamp(0.9+(z-15.5)*0.17,0.9,1.41),gap:clamp(20+(z-15.5)*2,20,26),hw:0.62,tw:hd*0.38} }
-  function C(z){ var hd=clamp(9+(z-18.5)*0.6,9,12); return {hd:hd,tl:Math.min(hd*clamp(2.2+(z-18.5)*0.25,2.2,3.2),48-hd),gap:clamp(24-(z-18.5)*0.6,20,24),hw:0.6,tw:clamp(hd*0.34,3,4.5)} }
+  /* 473 — 기준 사진(23003~23005) 비율: 격자 간격 : 화살표 길이 ≈ 1.15~1.25 */
+  function A(z){ return {hd:8.0,tl:0,gap:12,hw:0.58,tw:0} }
+  function B(z){ return {hd:9.0,tl:4.0,gap:13,hw:0.6,tw:3.0} }
+  function C(z){ return {hd:10.0,tl:6.0,gap:14,hw:0.6,tw:3.4} }
   function mix(p,q,f){ var o={}; for(var k in p) o[k]=p[k]+(q[k]-p[k])*f; return o }
   function sm(a,b,x){ var t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t) }
   var t, nm;
@@ -3515,63 +3566,67 @@ function arrTier2D(z){
   else if(z<18.5+0.25&&z>18.5-0.25){ t=mix(B(18.25),C(18.75),sm(18.25,18.75,z)) }   /* 중경↔근경 연속 */
   else t=z<=15.5?A(z):z<18.5?B(z):C(z);
   nm=z<=15.5?'원경':z<18.5?'중경':'근경';
-  if(t.tw) t.tw=clamp(t.tw,3,4.5);
   t.nm=nm; return t;
 }
 drawSlopeArrows=function(g,x0,y0,w,h){
   if(!T||!T.elev) return;
   var ta=performance.now(), z=S.zoom, W=worldSize(z), mpp=mppAt(z,S.lat), mPerU=CIRC*Math.cos(S.lat*Math.PI/180), mPerV=CIRC;
-  var P=arrTier2D(z), gap=P.gap, est=(w/gap+2)*(h/gap+2); if(est>4200) gap*=Math.sqrt(est/4200);
+  var P=arrTier2D(z), gap=P.gap, est=(w/gap+2)*(h/gap+2); if(est>5000) gap*=Math.sqrt(est/5000);
   var cx=lng2w(S.lon)*W-x0, cy=lat2w(S.lat)*W-y0, rad=S.radius/mpp, polys=[];
   if(PC&&PC.rings) PC.rings.forEach(function(r){ var a=[]; (r||[]).forEach(function(q){ if(q&&isFinite(q[0])&&isFinite(q[1])) a.push([lng2w(q[0])*W-x0,lat2w(q[1])*W-y0]) }); if(a.length>=3) polys.push(a) });
   function inside(x,y){ return polys.length?ptInPolys(polys,x,y):(Math.abs(x-cx)<=rad&&Math.abs(y-cy)<=rad) }
   var eps=T.cellW;
   function dir(u,v){ var e0=elevAt(u-eps,v), e1=elevAt(u+eps,v), e3=elevAt(u,v-eps), e4=elevAt(u,v+eps);
     if(e0==null||e1==null||e3==null||e4==null) return null; var ax=-(e1-e0)*mPerV, ay=-(e4-e3)*mPerU, L=Math.hypot(ax,ay); return L<1e-9?null:[ax/L,ay/L] }
-  var TI=[], HI=[], TO=[], HO=[], cnt=0, nIn=0, samp=[], sCnt=[0,0,0,0,0,0,0,0,0,0];
-  for(var b=0;b<10;b++){ TI.push(new Path2D()); HI.push(new Path2D()); TO.push(new Path2D()); HO.push(new Path2D()) }
+  /* 473 — 이웃 8칸과 섞은 방향(상하좌우 1 · 대각 1/2) — 능선·골짜기 흐름이 끊기지 않게 */
+  var sgU=gap/W;
+  function dirSm(u,v){ var c=dir(u,v); if(!c) return null; var sx=c[0]*2, sy=c[1]*2;
+    for(var dy=-1;dy<=1;dy++) for(var dx=-1;dx<=1;dx++){ if(!dx&&!dy) continue; var d=dir(u+dx*sgU,v+dy*sgU); if(!d) continue; var wt=(dx&&dy)?0.5:1; sx+=d[0]*wt; sy+=d[1]*wt }
+    var L=Math.hypot(sx,sy); return L<1e-9?c:[sx/L,sy/L] }
+  var TI=[], HI=[], TO=[], HO=[], cnt=0, nIn=0, samp=[], sCnt=[0,0,0,0,0,0,0,0,0,0], c4=[0,0,0,0];
+  for(var b=0;b<4;b++){ TI.push(new Path2D()); HI.push(new Path2D()); TO.push(new Path2D()); HO.push(new Path2D()) }
   var curved=P.nm==='근경', NS=curved?3:1;
   var stepU=gap/W, iu0=Math.floor((x0-gap)/W/stepU), iu1=Math.ceil((x0+w+gap)/W/stepU), iv0=Math.floor((y0-gap)/W/stepU), iv1=Math.ceil((y0+h+gap)/W/stepU);
   for(var iv=iv0;iv<=iv1;iv++){
     for(var iu=iu0;iu<=iu1;iu++){
-      var jx=((iv&1)?0.5:0);                                        /* 엇갈린 월드 고정 격자 — 팬·줌에 흔들리지 않게 */
+      var jx=0;                                                     /* 473 — 반듯한 정격자(월드 고정 — 팬·줌에 흔들리지 않게) */
       var u=(iu+0.5+jx)*stepU, v=(iv+0.5)*stepU, s=sampleGrid(T.slope,u,v); if(s==null) continue;
-      var d0=dir(u,v); if(!d0) continue;
-      var x=u*W-x0, y=v*W-y0, inn=inside(x,y), sc=inn?1:0.82, hd=P.hd*sc, tl=P.tl*sc, bi=bandOf(s); bi=bi<0?0:bi;
+      var d0=dirSm(u,v); if(!d0) continue;
+      var x=u*W-x0, y=v*W-y0, inn=inside(x,y), sc=inn?1:0.82, hd=P.hd*sc, tl=P.tl*sc, bi=bandOf(s); bi=bi<0?0:bi; var b4=arrowBand4(s); b4=b4<0?0:b4;
       var bx, by, ld=d0;
       if(tl>0.5){
         /* 꼬리: 중경은 직선 2점, 근경은 경사 벡터를 따라 앞뒤 3칸씩(7점) 휘는 곡선 */
         var segU=tl/2/NS/W, back=[], fwd=[], pu=u, pv=v, k;
-        for(k=0;k<NS;k++){ var d=curved?dir(pu,pv):d0; if(!d) break; pu-=d[0]*segU; pv-=d[1]*segU; back.push([pu,pv]) }
+        for(k=0;k<NS;k++){ var d=curved?dirSm(pu,pv):d0; if(!d) break; pu-=d[0]*segU; pv-=d[1]*segU; back.push([pu,pv]) }
         pu=u; pv=v;
-        for(k=0;k<NS;k++){ var d2=curved?dir(pu,pv):d0; if(!d2) break; ld=d2; pu+=d2[0]*segU; pv+=d2[1]*segU; fwd.push([pu,pv]) }
-        var pts=back.reverse().concat([[u,v]],fwd), Tp=(inn?TI:TO)[bi];
+        for(k=0;k<NS;k++){ var d2=curved?dirSm(pu,pv):d0; if(!d2) break; ld=d2; pu+=d2[0]*segU; pv+=d2[1]*segU; fwd.push([pu,pv]) }
+        var pts=back.reverse().concat([[u,v]],fwd), Tp=(inn?TI:TO)[b4];
         Tp.moveTo(pts[0][0]*W-x0,pts[0][1]*W-y0); for(var q=1;q<pts.length;q++) Tp.lineTo(pts[q][0]*W-x0,pts[q][1]*W-y0);
         bx=pts[pts.length-1][0]*W-x0; by=pts[pts.length-1][1]*W-y0;
         bx-=ld[0]*hd*0.18; by-=ld[1]*hd*0.18;                         /* 꼬리 끝을 머리 밑변 안으로 살짝 묻는다 */
       } else { bx=x-d0[0]*hd*0.5; by=y-d0[1]*hd*0.5 }                  /* 원경 — 줄기 0, 삼각형 가운데가 격자점 */
-      var hw=hd*P.hw, px=-ld[1], py=ld[0], tx=bx+ld[0]*hd, ty=by+ld[1]*hd, Hp=(inn?HI:HO)[bi];
+      var hw=hd*P.hw, px=-ld[1], py=ld[0], tx=bx+ld[0]*hd, ty=by+ld[1]*hd, Hp=(inn?HI:HO)[b4];
       Hp.moveTo(tx,ty); Hp.lineTo(bx+px*hw,by+py*hw); Hp.lineTo(bx-px*hw,by-py*hw); Hp.closePath();
+      c4[b4]++;
       if(inn){ nIn++; if(sCnt[bi]<8){ sCnt[bi]++; samp.push({b:bi,s:+s.toFixed(2),x:+x.toFixed(2),y:+y.toFixed(2),ax:+d0[0].toFixed(4),ay:+d0[1].toFixed(4),len:+(tl+hd).toFixed(2),hl:+hd.toFixed(2),sc:1}) } }
       cnt++;
     }
   }
   g.save(); g.lineCap='round'; g.lineJoin='round';
   function layer(Tt,Hh,alpha){
+    /* 473 — 4색 · 테 없음(색면이 곧 경계). 흰색(0~5°)만 밝은 위성에서 사라지지 않게 옅은 1px */
     g.globalAlpha=alpha;
-    if(P.tw){ g.strokeStyle='rgba(10,18,32,.8)'; g.lineWidth=P.tw+1.4; for(var a=0;a<10;a++) g.stroke(Tt[a]) }   /* 어두운 밑줄 */
-    g.strokeStyle='rgba(10,18,32,.8)'; g.lineWidth=2.6; for(var a2=0;a2<10;a2++) g.stroke(Hh[a2]);               /* 머리 밑 테 */
-    for(var c=0;c<10;c++){
-      if(P.tw){ g.strokeStyle=SLOPE10[c].hex; g.lineWidth=P.tw; g.stroke(Tt[c]) }
-      g.fillStyle=SLOPE10[c].hex; g.fill(Hh[c]);
-      g.strokeStyle=c<=2?'rgba(16,26,43,.92)':'rgba(255,255,255,.92)'; g.lineWidth=1; g.stroke(Hh[c]);           /* 0~2단계 어두운 테 · 3~9단계 흰 테 */
+    for(var c=0;c<4;c++){
+      if(P.tw){ g.strokeStyle=ARROW4[c].hex; g.lineWidth=P.tw; g.stroke(Tt[c]) }
+      g.fillStyle=ARROW4[c].hex; g.fill(Hh[c]);
+      if(c===0){ g.strokeStyle='rgba(0,0,0,.18)'; g.lineWidth=1; g.stroke(Hh[c]) }
     }
   }
   layer(TO,HO,0.5);      /* 분석 범위 밖 — 옅게 */
   layer(TI,HI,1);        /* 분석 범위 안 — 진하게 */
   g.restore();
-  if(g===ctx){ AR_SAMP=samp; AR_LAST={n:cnt,inside:nIn,tier:P.nm,gap:+gap.toFixed(2),hd:+P.hd.toFixed(2),tl:+P.tl.toFixed(2),tw:+(P.tw||0).toFixed(2),lw:+(P.tw||0).toFixed(2),head:+P.hd.toFixed(2),mode:'tier467',zoom:+z.toFixed(2),
-    gapM:+(gap*mpp).toFixed(2),lenPx:+(P.tl+P.hd).toFixed(2)}; AR_DRAW.push(performance.now()-ta); if(AR_DRAW.length>200) AR_DRAW.shift() }
+  if(g===ctx){ AR_SAMP=samp; AR_LAST={n:cnt,inside:nIn,tier:P.nm,gap:+gap.toFixed(2),hd:+P.hd.toFixed(2),tl:+P.tl.toFixed(2),tw:+(P.tw||0).toFixed(2),lw:+(P.tw||0).toFixed(2),head:+P.hd.toFixed(2),mode:'tier473',zoom:+z.toFixed(2),
+    gapM:+(gap*mpp).toFixed(2),lenPx:+(P.tl+P.hd).toFixed(2),ratio:+((P.tl+P.hd)/gap).toFixed(3),c4:c4,ms:+(performance.now()-ta).toFixed(2)}; AR_DRAW.push(performance.now()-ta); if(AR_DRAW.length>200) AR_DRAW.shift() }
 };
 /* 화살표 보기에서는 연속지적도(주황 선·지번)를 옅게 — 위성이 가려지지 않게 */
 var _flVW=drawVWImg;
@@ -3579,6 +3634,48 @@ drawVWImg=function(g,x0,y0,w,h,kind){ return _flVW.apply(this,arguments) };   /*
 window.__KTS_FLOW=function(){ return {ar:AR_LAST,hs:!!(HS&&HS.T===T),sat:tileUrl(17,1,1,'sat').indexOf('vworld')>=0?'vworld':'esri',lay:S.lay} };
 
 pxSetView('arrow');  /* 451 — 기본 보기 = 화살표 + 위성(대표님 지정) */
+
+/* 473 — [전체화면] 2D·3D 공용. CSS(.mfull)로 먼저 채우고, 되면 브라우저 전체화면도 같이. 닫기·ESC·전체화면 해제 셋 다 원상복구 */
+(function(){
+  var mw=$('#mapCard .mapwrap'), fb=$('#fsBtn'), bar=$('#fsBar'); if(!mw||!fb||!bar) return;
+  var sy0=0, nativeOn=false;
+  function syncBar(){
+    bar.querySelectorAll('button[data-f]').forEach(function(b){ var f=b.getAttribute('data-f');
+      b.classList.toggle('on', f==='2d'?!V3.on : f==='3d'?!!V3.on : f==='arrow'?!!(S.lay.arrow&&!S.lay.px) : f==='px'?!!S.lay.px : f==='leg'?mw.classList.contains('legoff'):false) });
+    var lg=bar.querySelector('[data-f="leg"]'); if(lg) lg.textContent=mw.classList.contains('legoff')?'범례 보기':'범례 접기';
+  }
+  function relayout(){ try{ window.dispatchEvent(new Event('resize')) }catch(e){} setTimeout(function(){ placeDemo2d(); if(V3.on) v3placeTop(); syncBar() },60) }
+  function open(){
+    if(mw.classList.contains('mfull')) return;
+    sy0=window.scrollY||0; mw.classList.add('mfull'); document.body.classList.add('mfullon'); syncBar(); relayout();
+    try{ var r=mw.requestFullscreen&&mw.requestFullscreen(); if(r&&r.then) r.then(function(){ nativeOn=true; relayout() }).catch(function(){}) }catch(e){}
+  }
+  function close(){
+    if(!mw.classList.contains('mfull')) return;
+    mw.classList.remove('mfull'); document.body.classList.remove('mfullon');
+    if(document.fullscreenElement){ try{ document.exitFullscreen() }catch(e){} } nativeOn=false;
+    relayout(); setTimeout(function(){ window.scrollTo(0,sy0) },0);
+  }
+  fb.addEventListener('click',open);
+  bar.addEventListener('click',function(e){ var b=e.target.closest('button[data-f]'); if(!b) return; var f=b.getAttribute('data-f');
+    if(f==='x'){ close(); return }
+    if(f==='2d'||f==='3d'){ var vb=document.querySelector('#vmode button[data-v="'+f+'"]'); if(vb) vb.click() }
+    else if(f==='arrow'||f==='px'){ pxSetView(f) }
+    else if(f==='leg'){ mw.classList.toggle('legoff') }
+    relayout() });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&mw.classList.contains('mfull')) close() });
+  document.addEventListener('fullscreenchange',function(){ if(!document.fullscreenElement&&nativeOn) close() });
+  try{ new ResizeObserver(function(){ fitCanvas(); requestRender() }).observe(mw) }catch(e){}
+  window.__KTS_FS=function(){ var r=mw.getBoundingClientRect(); return {on:mw.classList.contains('mfull'),native:!!document.fullscreenElement,cover:+((Math.min(r.width,innerWidth)*Math.min(r.height,innerHeight))/(innerWidth*innerHeight)).toFixed(3),left:r.left,right:innerWidth-r.right} };
+  window.__KTS_FSOPEN=open; window.__KTS_FSCLOSE=close;
+})();
+/* 473 — 겹침 실측(검수용 · 읽기 전용): 예시 띠 · 범례 · 좌표 배지 · 3D 이름표 사이 교집합 넓이 */
+window.__KTS_OVL=function(){
+  function R(el){ if(!el||!el.offsetParent) return null; var r=el.getBoundingClientRect(); return r.width&&r.height?r:null }
+  function X(a,b){ if(!a||!b) return 0; var w=Math.min(a.right,b.right)-Math.max(a.left,b.left), h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top); return w>0&&h>0?Math.round(w*h):0 }
+  var dt=R($('#demoTag')), l3=R($('#leg3d')), lg=R(document.querySelector('#mapCard .legend')), bd=R(document.querySelector('.mapbadge')), lb=R($('#lbl3d'));
+  return {demo_leg3d:X(dt,l3),demo_legend:X(dt,lg),demo_badge:X(dt,bd),leg3d_badge:X(l3,bd),label_demo:X(lb,dt)};
+};
 
 /* ---------------- 시작 ---------------- */
 fitCanvas(); buildChips(); paintQuota(); paintKey(!!S.key,S.key?'기본 키 사용 중 — 연속지적도·용도지역·위성지도가 겹쳐 열립니다.':'미연결 — 지도·경사도는 지금도 그대로 동작합니다.'); paintLegend();
