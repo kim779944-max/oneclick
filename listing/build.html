@@ -116,6 +116,7 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
       <div class="box"><h2>6. 사진 2~4장</h2>
         <p class="note">사진은 4칸 고정입니다. 2장만 넣어도 3·4칸은 빈 자리로 남고 위치가 올라오지 않습니다. 큰 사진은 긴 변 1600px로 줄여 이 파일 안에 담습니다.</p>
         <input type="file" id="ph" accept="image/*" multiple style="margin-top:8px">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px"><button type="button" id="rvBtn" style="min-height:40px;border:1px solid #ff6b00;background:#ff6b00;color:#fff;border-radius:10px;padding:0 14px;font-weight:800">로드뷰 바로가기</button><small id="rvHint" class="note"></small></div>
         <div class="photos" id="phs"></div>
       </div>
       <div class="box"><h2>7. 명함</h2>
@@ -246,6 +247,8 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
     var h = ''; for (var i = 0; i < 4; i++) h += PHOTOS[i] ? '<div><img src="' + PHOTOS[i].replace(/"/g, '&quot;') + '" alt=""><button type="button" data-rm="' + i + '" aria-label="사진 ' + (i + 1) + ' 빼기">✕</button></div>' : '<div>빈 칸</div>';
     document.getElementById('phs').innerHTML = h;
   }
+  window.__ktsPhotoCount = function () { return PHOTOS.length; };
+  window.__ktsAddPhoto = function (d, nm) { if (PHOTOS.length >= 4) { toast('사진은 4장까지입니다'); return; } PHOTOS.push(d); drawPhotos(); push(); toast('로드뷰 캡처를 사진 ' + PHOTOS.length + '칸에 넣었습니다 · ' + nm); };
   document.getElementById('phs').addEventListener('click', function (e) { var b = e.target.closest('[data-rm]'); if (!b) return; PHOTOS.splice(+b.getAttribute('data-rm'), 1); drawPhotos(); push(); });
   function shrink(src, max) {
     return new Promise(function (ok, no) {
@@ -356,6 +359,14 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
     if (PV.contentWindow && PV.contentWindow.KTS_LISTING) go(); else PV.addEventListener('load', function () { setTimeout(go, 150); }, { once: true });
   });
 })();
+</script>
+<script src="roadview.js?v=20261210a"></script>
+<script>/* 470 — 로드뷰 내장 뷰어 → 사진 칸으로 */
+(function(){ function go(){ if(!window.KTSRoadview) return; var f=document.getElementById('f'), ai=f&&f.querySelector('[name="address"]');
+  var upd=KTSRoadview.init({btn:document.getElementById('rvBtn'), getAddr:function(){return ai?ai.value:''},
+    canAdd:function(){return window.__ktsPhotoCount?window.__ktsPhotoCount()<4:true}, addPhoto:function(d,nm){ if(window.__ktsAddPhoto) window.__ktsAddPhoto(d,nm); }});
+  if(ai&&upd) ai.addEventListener('input',upd); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',go); else go(); })();
 </script>
 <script src="/shared/back.js?v=20261129a" defer></script>
 <script src="/shared/visit-kv.js?v=20261208a" data-app="listing" defer></script><!-- 454 앱별 방문수 -->

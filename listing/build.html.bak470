@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="ko" data-kts-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>매물장 만들기 — 케이티에스 원클릭</title>
+<meta name="description" content="매물 정보와 사진 2~4장을 넣으면 매물장 HTML 1개와 A4 한 장 인쇄본이 만들어집니다. 서버 전송 없음.">
+<meta name="theme-color" content="#0b132b">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../shared/kts-tokens.css">
+<link rel="stylesheet" href="../shared/kts-ui.css">
+<style>
+:root{--bg:var(--k-bg);--panel:var(--k-panel);--line:var(--k-line);--muted:var(--k-ink-2);--accent:#ff6b00;--ink:var(--k-ink);--p3:#19253d;--b2:#39455f;--hd:#0c152b}
+html[data-kts-theme="light"]{--p3:#f6f7f9;--b2:#d3d9e3;--hd:#ffffff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--k-font);word-break:keep-all}
+button,a{font:inherit;cursor:pointer;color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid #ff994b;outline-offset:3px}
+h1,h2,p{margin:0}
+.bar{position:sticky;top:0;z-index:5;height:48px;display:flex;align-items:center;gap:8px;padding:0 6px 0 14px;background:var(--hd);border-bottom:1px solid var(--line)}
+.bar b{font-size:15px}.bar .sp{flex:1}.bar .k-theme{width:44px;height:44px;min-height:44px}
+.brandicon{height:20px;display:flex;align-items:flex-end;gap:2px}
+.brandicon i{width:5px;background:var(--accent);height:12px;transform:skewY(-16deg);border-radius:1px}
+.brandicon i:nth-child(2){height:17px}.brandicon i:nth-child(3){height:21px}
+.lay{max-width:1180px;margin:auto;padding:14px 16px 40px;display:grid;gap:18px}
+@media(min-width:900px){.lay{grid-template-columns:1fr 410px;align-items:start}.pv{position:sticky;top:60px}}
+.box{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:16px;margin-bottom:14px}
+.box h2{font-size:16px;margin-bottom:10px;letter-spacing:-.4px}
+.note{font-size:12.5px;color:var(--muted);line-height:1.6}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g .w{grid-column:1/-1}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+input,select,textarea{min-height:44px;border-radius:8px;border:1px solid var(--b2);background:var(--bg);color:var(--ink);padding:8px 10px;font:inherit;font-size:14px;width:100%}
+textarea{min-height:120px;font-size:13px;line-height:1.5;font-family:ui-monospace,Consolas,var(--k-font)}
+.ck{flex-direction:row;align-items:center;gap:8px;min-height:44px;font-size:14px;color:var(--ink)}
+.ck input{width:22px;min-height:22px;height:22px}
+.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--b2);border-radius:8px;background:var(--p3);font-size:14px;font-weight:650;padding:0 14px;white-space:nowrap}
+.btn.or{background:var(--accent);border-color:var(--accent);color:#171d29}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.photos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.photos div{position:relative;height:64px;border-radius:7px;overflow:hidden;border:1.5px dashed var(--b2);display:grid;place-items:center;font-size:11px;color:var(--muted)}
+.photos img{width:100%;height:100%;object-fit:cover}
+.photos button{position:absolute;right:2px;top:2px;width:44px;height:44px;border:0;background:transparent;color:#fff;font-size:16px;text-shadow:0 0 4px #000}
+.chk{list-style:none;padding:0;margin:0;display:grid;gap:6px;font-size:13px}
+.chk li{padding:8px 10px;border-radius:8px;background:var(--p3)}
+.chk .ok{color:#4ade80}.chk .ng{color:#ffd666}.chk .na{color:var(--muted)}
+html[data-kts-theme="light"] .chk .ok{color:#15803d}html[data-kts-theme="light"] .chk .ng{color:#a16207}
+.chk b{float:right}
+iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);border-radius:12px;background:var(--bg);display:block;margin:auto}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111827;color:#fff;border:1px solid #ff8126;padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+.toast.on{opacity:1}
+</style>
+<link rel="stylesheet" href="../shared/kts-print.css">
+<link rel="stylesheet" href="print.css">
+<script src="../shared/kts-ui.js" defer></script>
+</head>
+<body>
+<div class="bar"><span class="brandicon" aria-hidden="true"><i></i><i></i><i></i></span><b>매물장 만들기</b><span class="sp"></span><a class="btn" href="./" style="min-height:44px;font-size:13px">매물장 보기</a><span class="k-theme2" role="group" aria-label="화면 어두운·밝은 고르기"><button type="button" data-kts-theme-set="dark" aria-pressed="true" title="어두운 화면 — 남색 바탕에 주황" aria-label="어두운 화면 — 남색 바탕에 주황">어두운</button><button type="button" data-kts-theme-set="light" aria-pressed="false" title="밝은 화면 — 흰 바탕에 남색" aria-label="밝은 화면 — 흰 바탕에 남색">밝은</button></span></div>
+<main class="lay">
+  <div class="noprint">
+    <div class="box">
+      <h2>1. 시작</h2>
+      <p class="note">입력한 내용·사진은 <b>이 브라우저 안에서만</b> 처리합니다. 금액 단위는 <b>만원</b>(45억 = 450000), 모르는 값은 비워 두면 매물장에 <b>미확인</b>으로 나옵니다.</p>
+      <div class="g" style="margin-top:10px"><label class="w">예시 매물 불러오기<select id="seed"></select></label></div>
+    </div>
+    <form id="f" autocomplete="off">
+      <div class="box"><h2>2. 매물</h2>
+        <div class="g">
+          <label>매물번호<input name="id"></label><label>제목<input name="title"></label>
+          <label>거래유형<select name="deal"><option>매매</option><option>월세</option><option>전세</option></select></label><label>종류<input name="type"></label>
+          <label class="w">주소<input name="address"></label>
+          <label>규모(층)<input name="floors"></label><label>입주<input name="moveIn" placeholder="즉시 / 협의"></label>
+          <label class="ck w"><input type="checkbox" name="private">비공개 매물(목록에서 빼고 직접 링크로만)</label>
+        </div></div>
+      <div class="box"><h2>3. 가격(만원)</h2>
+        <div class="g">
+          <label>매매가<input name="p.sale" type="number" inputmode="decimal"></label><label>감정가<input name="p.appraisal" type="number" inputmode="decimal"></label>
+          <label>승계대출<input name="p.loanAmount" type="number" inputmode="decimal"></label><label>금리(연 %)<input name="p.loanRate" type="number" step="0.01" inputmode="decimal"></label>
+          <label>보증금 합계(표기)<input name="p.deposit" type="number" inputmode="decimal"></label><label>월세 합계(표기)<input name="p.rent" type="number" step="0.1" inputmode="decimal"></label>
+          <label>관리비 합계(표기·별도)<input name="p.mgmt" type="number" step="0.1" inputmode="decimal"></label><label>월이자(표기)<input name="p.monthlyInterest" type="number" step="0.1" inputmode="decimal"></label>
+          <label>실투자금(표기·선택)<input name="p.realInvest" type="number" inputmode="decimal"></label><label>표기 수익률(%·선택)<input name="p.yield" type="number" step="0.1" inputmode="decimal"></label>
+          <label class="w">가격 부제<input name="p.note" placeholder="감정가 52억 · 거래 45억"></label>
+        </div></div>
+      <div class="box"><h2>4. 제원(물건 개요 9항목)</h2>
+        <div class="g">
+          <label>용도지역<input name="f.zone"></label><label>준공(YYYY-MM)<input name="f.built"></label>
+          <label>대지<input name="f.site" placeholder="297㎡"></label><label>연면적<input name="f.gross" placeholder="1,775㎡"></label>
+          <label>구조<input name="f.structure"></label><label>용도<input name="f.use"></label>
+          <label>승강기(대)<input name="f.lift" type="number"></label><label>주차(대)<input name="f.parking" type="number"></label>
+          <label>공시지가<input name="f.landPrice"></label><label>공시지가 단위<input name="f.landPriceUnit" placeholder="원/㎡"></label>
+          <label class="w">배후 상권<input name="f.behind"></label>
+        </div></div>
+      <div class="box" id="incomeBox"><h2>4-2. 수익형(상가·빌딩) · 다필지 토지</h2>
+        <p class="note">문자에서 넘어오면 자동으로 찹니다. 면적은 <b>평</b>, 금액은 <b>만원</b>. 분양가(신고)와 매매가는 따로 적습니다 — 섞이면 체크리스트에 ⚠ 가 뜹니다.</p>
+        <div class="g" style="margin-top:10px">
+          <label class="w">건물명<input name="i.buildingName"></label>
+          <label>분양면적(평)<input name="i.bunyangPyeong" type="number" step="0.1" inputmode="decimal"></label><label>건평·연면적(평)<input name="i.grossPyeong" type="number" step="0.1" inputmode="decimal"></label>
+          <label>대지지분(평)<input name="i.siteSharePyeong" type="number" step="0.1" inputmode="decimal"></label><label>공실<input name="i.vacancy" placeholder="지상 1층·지하 1층"></label>
+          <label>현재 임대 보증금(만)<input name="i.leaseDep" type="number" inputmode="decimal"></label><label>현재 임대 월세(만)<input name="i.leaseRent" type="number" inputmode="decimal"></label>
+          <label>만실 예상 보증금·가격(표기)<input name="i.fullSale" placeholder="6~7억"></label><label>만실 예상 월세(만)<input name="i.fullRent" type="number" inputmode="decimal"></label>
+          <label>분양가(만)<input name="i.bunyangPrice" type="number" inputmode="decimal"></label><label>매매가·입금가(만)<input name="i.salePrice" type="number" inputmode="decimal"></label>
+          <label class="ck w"><input type="checkbox" name="i.bunyangReported">분양가는 신고가(신고)</label>
+          <label class="w">특이사항<input name="i.special" placeholder="수수료 무 · 하자무 · 주인거주"></label>
+          <label class="w">필지(대표지번 먼저 · 띄어쓰기로 구분)<input name="d.parcels" placeholder="수당리 679-3 679-4 679-13 산54-2"></label>
+          <label>총 필지수<input name="d.parcelCount" type="number" inputmode="numeric"></label><label>전체면적(평)<input name="d.totalPyeong" type="number" step="0.1" inputmode="decimal"></label>
+          <label>대지(평)<input name="d.landPyeong" type="number" step="0.1" inputmode="decimal"></label><label>건물·주택(평)<input name="d.buildPyeong" type="number" step="0.1" inputmode="decimal"></label>
+          <label>개간 전·답(평)<input name="d.farmPyeong" type="number" step="0.1" inputmode="decimal"></label>
+        </div></div>
+      <div class="box"><h2>5. 층별 임대차 · 투자 포인트</h2>
+        <label>층별 임대차 — 한 줄에 <b>호실,상호,보증금,월세,관리비</b> (관리비 없으면 비움 · 예전 4칸도 그대로 읽힘 · 7줄 넘으면 인쇄 2장)<textarea name="leases"></textarea></label>
+        <label style="margin-top:10px">부수 수익(중계기·주차·광고탑) — 한 줄에 <b>이름,설명,월 금액(만)</b> <small>예: 옥상,SK·LG 중계기,27.5</small><textarea name="incomes" style="min-height:56px"></textarea></label>
+        <p class="note" id="leaseSum" aria-live="polite"></p>
+        <label style="margin-top:10px">투자 포인트 — 한 줄에 <b>제목|부제</b> (감정가 대비 줄은 숫자로 자동 생성)<textarea name="points" style="min-height:80px"></textarea></label>
+      </div>
+      <div class="box"><h2>6. 사진 2~4장</h2>
+        <p class="note">사진은 4칸 고정입니다. 2장만 넣어도 3·4칸은 빈 자리로 남고 위치가 올라오지 않습니다. 큰 사진은 긴 변 1600px로 줄여 이 파일 안에 담습니다.</p>
+        <input type="file" id="ph" accept="image/*" multiple style="margin-top:8px">
+        <div class="photos" id="phs"></div>
+      </div>
+      <div class="box"><h2>7. 명함</h2>
+        <div class="g">
+          <label>이름<input name="b.name"></label><label>직함<input name="b.title" placeholder="공인중개사"></label>
+          <label class="w">사무소<input name="b.office"></label>
+          <label>등록번호<input name="b.regno"></label><label>전화<input name="b.phone" type="tel"></label>
+          <label>이메일<input name="b.email" type="email"></label><label>주소<input name="b.address"></label>
+        </div></div>
+    </form>
+  </div>
+  <aside class="pv">
+    <div class="box noprint">
+      <h2>숫자 검증 체크리스트</h2>
+      <ol class="chk" id="chk"></ol>
+    </div>
+    <div class="acts noprint"><button class="btn or" type="button" id="save">매물장 저장(HTML 1개)</button><button class="btn" type="button" id="print">A4 인쇄</button><button class="btn" type="button" id="gongbu">4대 공부 →</button></div>
+    <iframe id="pvf" src="index.html?preview=1" title="매물장 미리보기(390)"></iframe>
+  </aside>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+(function () {
+  'use strict';
+  var F = document.getElementById('f'), PV = document.getElementById('pvf'), SEEDS = [], PHOTOS = [], BASE = null;
+  function has(v) { return v !== null && v !== undefined && v !== ''; }
+  function toast(t) { var e = document.getElementById('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove('on'); }, 2600); }
+  function el(n) { return F.elements[n]; }
+  function nv(v) { if (!has(String(v).trim())) return null; var n = Number(String(v).replace(/,/g, '')); return isNaN(n) ? null : n; }
+  function sv(v) { v = String(v == null ? '' : v).trim(); return v ? v : null; }
+
+  function fill(l) {
+    BASE = JSON.parse(JSON.stringify(l));
+    var p = l.price || {}, f = l.facts || {}, b = l.broker || {};
+    /* 교환·급매처럼 기본 목록에 없는 거래유형도 그대로 살린다(문자에서 넘어온 매물) */
+    var dl = el('deal');
+    if (has(l.deal) && !Array.prototype.some.call(dl.options, function (o) { return o.value === String(l.deal); })) {
+      var op = document.createElement('option'); op.textContent = String(l.deal); dl.appendChild(op);
+    }
+    ['id', 'title', 'deal', 'type', 'address', 'floors', 'moveIn'].forEach(function (k) { el(k).value = has(l[k]) ? l[k] : ''; });
+    el('private').checked = !!l.private;
+    ['sale', 'appraisal', 'loanAmount', 'loanRate', 'deposit', 'rent', 'mgmt', 'monthlyInterest', 'realInvest', 'yield', 'note'].forEach(function (k) { el('p.' + k).value = has(p[k]) ? p[k] : ''; });
+    ['zone', 'built', 'site', 'gross', 'structure', 'use', 'lift', 'parking', 'landPrice', 'landPriceUnit', 'behind'].forEach(function (k) { el('f.' + k).value = has(f[k]) ? f[k] : ''; });
+    ['name', 'title', 'office', 'regno', 'phone', 'email', 'address'].forEach(function (k) { el('b.' + k).value = has(b[k]) ? b[k] : ''; });
+    /* 457 — 5칸(관리비) · 부수 수익은 따로 */
+    el('leases').value = (l.leases || []).filter(function (r) { return !r.income; }).map(function (r) { var a = [r.room, r.use || '', has(r.deposit) ? r.deposit : '', has(r.rent) ? r.rent : '']; if (has(r.mgmt)) a.push(r.mgmt); return a.join(','); }).join('\n');
+    el('incomes').value = (l.leases || []).filter(function (r) { return r.income; }).map(function (r) { return [r.room || '옥상', r.use || '', has(r.rent) ? r.rent : ''].join(','); }).join('\n');
+    el('points').value = (l.points || []).map(function (x) { return x.t + '|' + (x.s || ''); }).join('\n');
+    var ic = l.income || {}, ld = l.land || {}, ln = ic.leaseNow || {}, fl = ic.fullLease || {};
+    var iv = { buildingName: ic.buildingName, bunyangPyeong: ic.bunyangPyeong, grossPyeong: ic.grossPyeong, siteSharePyeong: ic.siteSharePyeong,
+      vacancy: (ic.vacancy || []).join('·'), leaseDep: ln.deposit, leaseRent: ln.rent, fullSale: fl.sale, fullRent: fl.rent,
+      bunyangPrice: ic.bunyangPrice, salePrice: ic.salePrice, special: Array.isArray(l.special) ? l.special.join(' · ') : (l.special || '') };
+    Object.keys(iv).forEach(function (k) { el('i.' + k).value = has(iv[k]) ? iv[k] : ''; });
+    el('i.bunyangReported').checked = !!ic.bunyangReported;
+    var dv = { parcels: (ld.parcels || []).join(' '), parcelCount: ld.parcelCount, totalPyeong: ld.totalPyeong, landPyeong: ld.landPyeong, buildPyeong: ld.buildPyeong, farmPyeong: ld.farmPyeong };
+    Object.keys(dv).forEach(function (k) { el('d.' + k).value = has(dv[k]) ? dv[k] : ''; });
+    PHOTOS = (l.photos || []).slice(0, 4); drawPhotos(); push();
+  }
+  function read() {
+    var l = JSON.parse(JSON.stringify(BASE || {}));
+    ['id', 'title', 'deal', 'type', 'address', 'floors', 'moveIn'].forEach(function (k) { l[k] = sv(el(k).value); });
+    l.id = l.id || 'BN-0000'; l.title = l.title || '이름 없는 매물';
+    l.private = el('private').checked;
+    l.price = l.price || {};
+    ['sale', 'appraisal', 'loanAmount', 'loanRate', 'deposit', 'rent', 'mgmt', 'monthlyInterest', 'realInvest', 'yield'].forEach(function (k) { l.price[k] = nv(el('p.' + k).value); });
+    l.price.note = sv(el('p.note').value);
+    l.facts = l.facts || {};
+    ['zone', 'built', 'site', 'gross', 'structure', 'use', 'landPrice', 'landPriceUnit', 'behind'].forEach(function (k) { l.facts[k] = sv(el('f.' + k).value); });
+    l.facts.lift = nv(el('f.lift').value); l.facts.parking = nv(el('f.parking').value);
+    l.gross = l.facts.gross ? nv(l.facts.gross.replace(/[^0-9.,]/g, '')) : null;
+    l.broker = {};
+    ['name', 'title', 'office', 'regno', 'phone', 'email', 'address'].forEach(function (k) { l.broker[k] = sv(el('b.' + k).value); });
+    l.leases = el('leases').value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) { var a = s.split(/\s*,\s*/), r = { room: a[0] || '', use: sv(a[1]), deposit: nv(a[2] || ''), rent: nv(a[3] || '') }; var m = nv(a[4] || ''); if (m != null) r.mgmt = m; return r; })
+      .concat(el('incomes').value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) { var a = s.split(/\s*,\s*/); return { room: a[0] || '옥상', use: sv(a[1]), deposit: null, rent: nv(a[2] || ''), mgmt: null, income: true }; }));
+    l.points = el('points').value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) { var a = s.split('|'); return { icon: 'bulb', t: a[0].trim(), s: (a[1] || '').trim() }; });
+    (BASE && BASE.points || []).forEach(function (x, i) { if (l.points[i] && x.icon) l.points[i].icon = x.icon; });
+    l.photos = PHOTOS.slice(0, 4);
+    /* 438 — 수익형·다필지 블록(값이 하나도 없으면 빼서 기존 매물장과 똑같이) */
+    var ic = { buildingName: sv(el('i.buildingName').value), bunyangPyeong: nv(el('i.bunyangPyeong').value), grossPyeong: nv(el('i.grossPyeong').value),
+      siteSharePyeong: nv(el('i.siteSharePyeong').value), bunyangPrice: nv(el('i.bunyangPrice').value), salePrice: nv(el('i.salePrice').value),
+      bunyangReported: el('i.bunyangReported').checked };
+    var vac = sv(el('i.vacancy').value); ic.vacancy = vac ? vac.split(/\s*[·,]\s*/).filter(Boolean) : null;
+    var ld0 = nv(el('i.leaseDep').value), lr0 = nv(el('i.leaseRent').value); ic.leaseNow = (ld0 != null || lr0 != null) ? { deposit: ld0, rent: lr0 } : null;
+    var fs0 = sv(el('i.fullSale').value), fr0 = nv(el('i.fullRent').value); ic.fullLease = (fs0 || fr0 != null) ? { sale: fs0, rent: fr0 } : null;
+    var anyI = ['buildingName', 'bunyangPyeong', 'grossPyeong', 'siteSharePyeong', 'bunyangPrice', 'salePrice', 'vacancy', 'leaseNow', 'fullLease'].some(function (k) { return has(ic[k]); });
+    if (anyI) l.income = ic; else delete l.income;
+    var spc = sv(el('i.special').value); if (spc) l.special = spc.split(/\s*[·,]\s*/).filter(Boolean); else delete l.special;
+    var pc = sv(el('d.parcels').value);
+    var ld = { parcels: pc ? pc.split(/\s+/).reduce(function (a, t) { if (a.length && /^[가-힣]+$/.test(a[a.length - 1])) a[a.length - 1] += ' ' + t; else a.push(t); return a; }, []) : null, parcelCount: nv(el('d.parcelCount').value), totalPyeong: nv(el('d.totalPyeong').value),
+      landPyeong: nv(el('d.landPyeong').value), buildPyeong: nv(el('d.buildPyeong').value), farmPyeong: nv(el('d.farmPyeong').value) };
+    if (Object.keys(ld).some(function (k) { return has(ld[k]); })) l.land = ld; else delete l.land;
+    return l;
+  }
+  function checks(l) {
+    var c = PV.contentWindow && PV.contentWindow.KTS_LISTING ? PV.contentWindow.KTS_LISTING.calc(l) : null, p = l.price || {};
+    if (!c) return [];
+    return [
+      ['층별 표 보증금 합계 = 표기 보증금', !has(p.deposit) || c.dep == null ? null : p.deposit === c.dep, c.dep != null ? c.dep.toLocaleString('ko-KR') + '만' : '—'],
+      ['층별 월세 + 부수 수익 = 월세 표기', !has(p.rent) || c.month == null ? null : p.rent === c.month, c.month != null ? c.month.toLocaleString('ko-KR') + '만' : '—'],
+      ['층별 관리비 합계 = 관리비 표기', !has(p.mgmt) || c.mg == null ? null : p.mgmt === c.mg, c.mg != null ? c.mg.toLocaleString('ko-KR') + '만' : '—'],
+      ['계산 수익률 ↔ 표기 차이 0.3%p 이하', !has(p.yield) || c.y == null ? null : Math.abs(p.yield - c.y) <= 0.3, c.y != null ? c.y.toFixed(2) + '%' : '미확인'],
+      ['감정가 ≥ 매매가(저평가 문구 조건)', c.gap == null ? null : c.gap >= 0, c.gap != null ? c.gap.toFixed(1) + '%' : '미확인'],
+      ['금리·대출액 모두 있음 → 월 이자', c.mi != null ? true : false, c.mi != null ? (Math.round(c.mi * 10) / 10).toLocaleString('ko-KR') + '만' : '미확인'],
+      saleVsBunyang(l)
+    ];
+  }
+  /* 438 — 매매가 ≠ 분양가: 분양가(신고)를 매매가로 잘못 옮기지 않았는지 */
+  function saleVsBunyang(l) {
+    var ic = l.income || {}, p = l.price || {}, bp = ic.bunyangPrice, sp = has(ic.salePrice) ? ic.salePrice : p.sale;
+    if (!has(bp)) return ['매매가 ≠ 분양가(분양가가 매매가로 섞이지 않음)', null, '분양가 없음'];
+    var ok = has(sp) && Number(sp) !== Number(bp) && (!has(p.sale) || Number(p.sale) !== Number(bp));
+    var ek = function (v) { v = Number(v); var e = Math.floor(v / 10000), m = Math.round(v % 10000); return e ? e + '억' + (m ? ' ' + m.toLocaleString('ko-KR') + '만' : '') : m.toLocaleString('ko-KR') + '만'; };
+    return ['매매가 ≠ 분양가(분양가가 매매가로 섞이지 않음)', has(sp) ? ok : null, '분양 ' + ek(bp) + ' · 매매 ' + (has(sp) ? ek(sp) : '미확인')];
+  }
+  function push() {
+    var l = read();
+    try { PV.contentWindow.postMessage({ type: 'kts-listing', listing: l }, location.origin === 'null' ? '*' : location.origin); } catch (e) {}
+    var ck = checks(l);
+    /* 457 — 관리비 합계·부수 수익 합계를 입력 즉시 */
+    var cs = PV.contentWindow && PV.contentWindow.KTS_LISTING ? PV.contentWindow.KTS_LISTING.calc(l) : null;
+    if (cs) document.getElementById('leaseSum').textContent = '관리비 합계 ' + (cs.mg != null ? cs.mg.toLocaleString('ko-KR') + '만' : '—') + ' · 부수 수익 합계 ' + (cs.inc != null ? cs.inc.toLocaleString('ko-KR') + '만' : '—') + ' · 월 합계(월세+부수 수익) ' + (cs.month != null ? cs.month.toLocaleString('ko-KR') + '만' : '—');
+    document.getElementById('chk').innerHTML = ck.map(function (x) { return '<li class="' + (x[1] === true ? 'ok' : x[1] === false ? 'ng' : 'na') + '">' + (x[1] === true ? '✓ ' : x[1] === false ? '⚠ ' : '– ') + x[0] + '<b>' + x[2] + '</b></li>'; }).join('');
+  }
+  var tmr; F.addEventListener('input', function () { clearTimeout(tmr); tmr = setTimeout(push, 150); });
+  F.addEventListener('submit', function (e) { e.preventDefault(); });
+
+  function drawPhotos() {
+    var h = ''; for (var i = 0; i < 4; i++) h += PHOTOS[i] ? '<div><img src="' + PHOTOS[i].replace(/"/g, '&quot;') + '" alt=""><button type="button" data-rm="' + i + '" aria-label="사진 ' + (i + 1) + ' 빼기">✕</button></div>' : '<div>빈 칸</div>';
+    document.getElementById('phs').innerHTML = h;
+  }
+  document.getElementById('phs').addEventListener('click', function (e) { var b = e.target.closest('[data-rm]'); if (!b) return; PHOTOS.splice(+b.getAttribute('data-rm'), 1); drawPhotos(); push(); });
+  function shrink(src, max) {
+    return new Promise(function (ok, no) {
+      var im = new Image(); im.onload = function () {
+        var s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
+        cv.width = Math.round(im.naturalWidth * s); cv.height = Math.round(im.naturalHeight * s);
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/jpeg', 0.82));
+      }; im.onerror = no; im.src = src;
+    });
+  }
+  document.getElementById('ph').addEventListener('change', function () {
+    var fs = Array.prototype.slice.call(this.files || []);
+    if (PHOTOS.length + fs.length > 4) toast('사진은 4장까지 · 앞의 ' + (4 - PHOTOS.length) + '장만 넣습니다');
+    fs.slice(0, Math.max(0, 4 - PHOTOS.length)).reduce(function (pr, f) {
+      return pr.then(function () { return new Promise(function (ok) { var r = new FileReader(); r.onload = function () { shrink(r.result, 1600).then(function (d) { PHOTOS.push(d); ok(); }, ok); }; r.readAsDataURL(f); }); });
+    }, Promise.resolve()).then(function () { drawPhotos(); push(); });
+    this.value = '';
+  });
+
+  /* 저장: index.html 을 받아 CSS·JS를 안에 넣고 데이터·사진을 담아 HTML 1개로 */
+  function txt(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(u); return r.text(); }); }
+  function toData(src) { if (/^data:/.test(src)) return Promise.resolve(src); return shrink(src, 1600); }
+  document.getElementById('save').addEventListener('click', function () {
+    var l = read(); if (!l.photos.length) toast('사진이 없습니다 · 사진 없이 저장합니다');
+    Promise.all(l.photos.map(toData)).then(function (ph) {
+      l.photos = ph;
+      return txt('index.html').then(function (html) {
+        var links = [], re = /<link rel="stylesheet" href="([^"]+)">/g, m;
+        while ((m = re.exec(html))) links.push(m[1]);
+        var scr = [], re2 = /<script src="([^"]+)"( defer)?><\/script>/g;
+        while ((m = re2.exec(html))) scr.push(m[1]);
+        return Promise.all(links.map(txt)).then(function (css) {
+          return Promise.all(scr.map(txt)).then(function (js) {
+            links.forEach(function (u, i) { html = html.replace('<link rel="stylesheet" href="' + u + '">', function () { return '<style>/* ' + u + ' */\n' + css[i] + '\n</style>'; }); });
+            scr.forEach(function (u, i) { html = html.replace(new RegExp('<script src="' + u.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&') + '"( defer)?><\\/script>'), function () { return '<script>/* ' + u + ' */\n' + js[i].replace(/<\/script/gi, '<\\/script') + '\n<\/script>'; }); });
+            html = html.replace(/<link rel="icon"[^>]*>\n?/, '');
+            var data = JSON.stringify({ listings: [l], broker: l.broker }).replace(/</g, '\\u003c');
+            html = html.replace('<script id="embedded" type="application/json"><' + '/script>', function () { return '<script id="embedded" type="application/json">' + data + '<\/script>'; });
+            var blob = new Blob([html], { type: 'text/html;charset=utf-8' }), u = URL.createObjectURL(blob), a = document.createElement('a');
+            a.href = u; a.download = '매물장_' + (l.id || 'listing').replace(/[\\\/:*?"<>|]/g, '_') + '.html'; document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(function () { URL.revokeObjectURL(u); }, 5000);
+            toast('매물장 HTML 1개를 저장했습니다(' + Math.round(blob.size / 1024) + 'KB) · 카톡·문자로 파일째 보낼 수 있습니다');
+          });
+        });
+      });
+    }).catch(function (e) { toast('저장하지 못했습니다 · ' + (e && e.message || e)); });
+  });
+  document.getElementById('print').addEventListener('click', function () { try { PV.contentWindow.focus(); PV.contentWindow.print(); } catch (e) { window.open('index.html?m=' + encodeURIComponent(read().id), '_blank', 'noopener'); } });
+
+  /* 매물수집기(realty)에서 넘어온 매물 — 문자 하나로 매물장 5초 완성 */
+  /* 440 — 4대 공부로 갔다가 돌아오면 쓰던 폼을 그대로(이 브라우저 탭 안에서만) */
+  var BACK_KEY = 'kts_build_back_v1';
+  function goGongbu(l) {
+    l = l || read();
+    var q = String(l.address || '').trim();
+    if (!q) { toast('주소 칸을 먼저 채워 주세요'); return; }
+    try { sessionStorage.setItem(BACK_KEY, JSON.stringify(l)); } catch (e) { }
+    location.href = '../gongbu/?q=' + encodeURIComponent(q) + '&from=build&m=' + encodeURIComponent(l.id || '');
+  }
+  document.getElementById('gongbu').addEventListener('click', function () { goGongbu(); });
+  /* 미리보기 칸 안의 [4대 공부]는 창 전체로 열리므로, 떠나기 직전 폼을 맡겨 둔다.
+     되살리기는 4대 공부가 돌려보낸 주소(?m=)로 들어왔을 때만 한다. */
+  window.addEventListener('pagehide', function () { try { sessionStorage.setItem(BACK_KEY, JSON.stringify(read())); } catch (e) { } });
+  function takeBack() {
+    var raw = null;
+    try { raw = sessionStorage.getItem(BACK_KEY); sessionStorage.removeItem(BACK_KEY); } catch (e) { }
+    if (!raw) return null;
+    try { var o = JSON.parse(raw); return o && (o.title || o.address) ? o : null; } catch (e) { return null; }
+  }
+  function takeHand() {
+    var raw = null;
+    try { raw = sessionStorage.getItem('kts_realty_hand'); } catch (e) { }
+    if (!raw) return null;
+    var o; try { o = JSON.parse(raw); } catch (e) { return null; }
+    try { sessionStorage.removeItem('kts_realty_hand'); } catch (e) { }
+    return o && o.title ? o : null;
+  }
+  Promise.all([fetch('data/listings.json').then(function (r) { return r.json(); }), fetch('data/broker.json').then(function (r) { return r.json(); }).catch(function () { return null; })]).then(function (a) {
+    SEEDS = a[0].listings || []; var s = document.getElementById('seed');
+    s.innerHTML = SEEDS.map(function (l, i) { return '<option value="' + i + '">' + l.id + ' · ' + l.title + (l.private ? ' (비공개)' : '') + '</option>'; }).join('');
+    s.addEventListener('change', function () { fill(SEEDS[+s.value]); });
+    var back = /[?&]m=/.test(location.search) ? takeBack() : null;
+    if (/[?&](?:m|from)=/.test(location.search)) try { history.replaceState(null, '', location.pathname); } catch (e) { }
+    if (back) {
+      var bo = document.createElement('option');
+      bo.value = ''; bo.textContent = '쓰던 매물 · ' + (back.title || back.address || '');
+      s.insertBefore(bo, s.firstChild); s.value = '';
+      fill(back);
+      if (!(PV.contentWindow && PV.contentWindow.KTS_LISTING)) PV.addEventListener('load', function () { setTimeout(push, 150); }, { once: true });
+      else setTimeout(push, 150);
+      toast('4대 공부에서 돌아왔습니다 · 쓰던 내용 그대로입니다');
+      return;
+    }
+    var hand = takeHand();
+    if (hand) {
+      /* 11장 P1 — 예시 명함(홍길동)·대표님 명함을 손님 매물에 넣지 않는다: 비워 두면 미리보기에 '내 명함 넣기' 안내 */
+      var ho = document.createElement('option');
+      ho.value = ''; ho.textContent = '문자에서 넘어온 매물 · ' + (hand.title || '');
+      s.insertBefore(ho, s.firstChild); s.value = '';                       // 예시 매물로 잘못 보이지 않게
+      fill(hand);
+      /* 미리보기 창이 늦게 뜨면 넘긴 값이 묻히므로, 다 뜬 뒤에 한 번 더 보낸다(예시 매물이 남아 보이던 문제) */
+      if (!(PV.contentWindow && PV.contentWindow.KTS_LISTING)) PV.addEventListener('load', function () { setTimeout(push, 150); }, { once: true });
+      else setTimeout(push, 150);
+      toast('문자에서 넘어온 매물로 채웠습니다 · 금액·사진만 확인하세요');
+      return;
+    }
+    var go = function () { fill(SEEDS[0]); };
+    if (PV.contentWindow && PV.contentWindow.KTS_LISTING) go(); else PV.addEventListener('load', function () { setTimeout(go, 150); }, { once: true });
+  });
+})();
+</script>
+<script src="/shared/back.js?v=20261129a" defer></script>
+<script src="/shared/visit-kv.js?v=20261208a" data-app="listing" defer></script><!-- 454 앱별 방문수 -->
+</body>
+</html>
