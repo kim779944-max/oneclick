@@ -451,7 +451,13 @@ function frameJpeg(){
 /* 468 — 무반응 수리: 버튼 핸들러는 addEventListener 1회. 카메라·마이크가 안 돼도 분석은 진행(소리 숫자 + 직전 라벨).
    실패하면 이유를 코드로 화면에: E1 권한 · E2 카메라 · E3 마이크 · E4 네트워크 · no_key · quota · bad.
    같은 출처 /api/petmind 를 먼저, 안 되면(정적 호스팅 405 등) pages.dev 로. */
-var API_LIST = (function(){ var a = ['/api/petmind']; if (!/pages\.dev$/.test(location.hostname)) a.push('https://oneclick-4ex.pages.dev/api/petmind'); return a; })();
+var API_LIST = (function(){
+  var h = location.hostname;
+  if (/(^|\.)autooneclick\.com$|github\.io$/.test(h)) return ['https://oneclick-4ex.pages.dev/api/petmind'];   /* 정적 호스팅은 /api 가 405 — 콘솔 오류를 남기지 않게 바로 서버로 */
+  var a = ['/api/petmind']; if (!/pages\.dev$/.test(h)) a.push('https://oneclick-4ex.pages.dev/api/petmind'); return a;
+})();
+/* 이미 거부된 권한은 기다리지 않는다(무반응처럼 보이지 않게) */
+function permDenied(name){ try{ return navigator.permissions.query({name: name}).then(function(p){ return p.state === 'denied'; }, function(){ return false; }); }catch(e){ return Promise.resolve(false); } }
 function camFailCode(){ var m = ($('camMsg').textContent || ''); return /허용|권한|막/.test(m) ? 'E1' : 'E2'; }
 async function aiPost(body){
   var last = {ok:false, code:'net'};
@@ -473,9 +479,10 @@ async function aiRun(){
   aiMsg('카메라·마이크를 켜는 중…');
   var notes = [];
   try{
-    var camOk = await ensure($('camBtn'), function(){ return !!cam; });
-    if (!camOk) notes.push(camFailCode() + ' 카메라 없음/거부 — 소리 숫자만으로 분석합니다');
-    var micOk = await ensure($('micBtn'), function(){ return !!mic; });
+    var cDen = await permDenied('camera'), mDen = await permDenied('microphone');
+    var camOk = cDen ? false : await ensure($('camBtn'), function(){ return !!cam; });
+    if (!camOk) notes.push((cDen ? 'E1' : camFailCode()) + ' 카메라 없음/거부 — 소리 숫자만으로 분석합니다');
+    var micOk = mDen ? false : await ensure($('micBtn'), function(){ return !!mic; });
     if (!micOk) notes.push('E3 마이크 없음/거부');
     await new Promise(function(r){ setTimeout(r, 300); });
     aiMsg((notes.length ? '[' + notes.join(' · ') + '] ' : '') + (micOk ? '3초 동안 소리 숫자를 잽니다…' : '3초 뒤 찍습니다…') + (camOk ? ' 반려동물이 화면에 보이게 해 주세요.' : ''));

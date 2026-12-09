@@ -76,8 +76,11 @@ ${a}
 
 async function ask(key, model, b64, species, prev, audio) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+  /* 468 — 카메라가 없거나 거부돼도 소리 숫자 + 직전 상황만으로 조심스럽게 추정(사진 없음 → parts 없음, 확신 50 이하) */
+  const noImg = '\n\n[사진 없음] 이번에는 카메라 사진이 없습니다. 소리 숫자와 직전 상황만으로 가장 가까운 상태를 고르세요. confidence 는 50 이하, parts 는 빈 배열, reason 은 소리 숫자 근거로.';
+  const ps = b64 ? [{ text: prompt(species, prev, audio) }, { inlineData: { mimeType: 'image/jpeg', data: b64 } }] : [{ text: prompt(species, prev, audio) + noImg }];
   const body = {
-    contents: [{ role: 'user', parts: [{ text: prompt(species, prev, audio) }, { inlineData: { mimeType: 'image/jpeg', data: b64 } }] }],
+    contents: [{ role: 'user', parts: ps }],
     generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0, maxOutputTokens: 1024 },
   };
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -103,7 +106,8 @@ export async function onRequestPost({ request, env }) {
   const comma = b64.indexOf(',');
   if (comma >= 0) b64 = b64.slice(comma + 1);
   b64 = b64.replace(/\s+/g, '');
-  if (!b64) return json({ ok: false, code: 'no_image', message: '카메라 사진이 없습니다' });
+  const hasAudio = body && body.audio && typeof body.audio === 'object';
+  if (!b64 && !hasAudio) return json({ ok: false, code: 'no_image', message: '카메라 사진도 소리 숫자도 없습니다' });
   if (b64.length > 2 * 1024 * 1024) return json({ ok: false, code: 'too_large', message: '사진이 너무 큽니다' }, 413);
   const species = body.species === 'cat' ? 'cat' : 'dog';
   const prev = String(body.prev || '').slice(0, 40);
@@ -122,10 +126,11 @@ export async function onRequestPost({ request, env }) {
       if (!isFinite(conf)) conf = 0;
       conf = Math.max(0, Math.min(100, conf));
       if (label === '동물 안 보임') conf = Math.min(conf, 39);
+      if (!b64) conf = Math.min(conf, 50);
       /* 441 — 부위 좌표 검증: 화이트리스트·중복 제거·0~1000/40~400 클램프·최대 4개 */
       const clamp = (v, lo, hi) => { const n = Math.round(Number(v)); return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : null; };
       const seen = {};
-      const parts = label === '동물 안 보임' ? [] : (Array.isArray(o.parts) ? o.parts : []).map((p) => {
+      const parts = (label === '동물 안 보임' || !b64) ? [] : (Array.isArray(o.parts) ? o.parts : []).map((p) => {
         if (!p || PARTS.indexOf(p.part) < 0 || seen[p.part]) return null;
         const x = clamp(p.x, 0, 1000), y = clamp(p.y, 0, 1000), r = clamp(p.r, 40, 400);
         if (x == null || y == null || r == null) return null;
