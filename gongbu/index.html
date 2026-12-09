@@ -674,7 +674,9 @@ function nedPrice(pnu){                /* 개별공시지가 — 최신 연도 1
         if(da!==db) return da.localeCompare(db);
         return String(b.pblntfDe||'').localeCompare(String(a.pblntfDe||''));
       });
-      return f[0];
+      var top=f[0], prev=null;                     /* 469 — 직전 연도 1건(증감률용) */
+      for(var i=1;i<f.length;i++){ if(String(f[i].stdrYear)!==String(top.stdrYear)){ prev=f[i]; break } }
+      top._prev=prev; return top;
     }).catch(function(){return null});
 }
 /* ---------- 용도지역 — 본 용도지역 우선 ---------- */
@@ -829,9 +831,13 @@ function bldDetail(pnu){
   S.flr=[]; S.expo={items:[],total:0,complete:false}; S.units=[]; S.hoSel='';
   S.bldTotArea=0;
   if(S.bld&&S.bld.items) for(var i0=0;i0<S.bld.items.length;i0++) S.bldTotArea+=(+S.bld.items[i0].totArea||0);
+  S.recap=null; S.jijigu=null;
+  var it0=(S.bld&&S.bld.items&&S.bld.items[0])||{}, jip=/집합/.test(String(it0.regstrGbCdNm||''));
   return Promise.all([
     dgPaged('/getBrFlrOulnInfo',pnu,'',60,3),
-    dgPaged('/getBrExposPubuseAreaInfo',pnu,'',100,6)
+    dgPaged('/getBrExposPubuseAreaInfo',pnu,'',100,6),
+    jip?dgGet('/getBrRecapTitleInfo',pnu,'',10,1).then(function(v){ S.recap=(v&&v.st==='OK'&&v.items&&v.items[0])||{st:v&&v.st} },function(){ S.recap={st:'NET'} }):Promise.resolve(),   /* 469 — 총괄표제부(집합건물만) */
+    dgGet('/getBrJijiguInfo',pnu,'',30,1).then(function(v){ S.jijigu=(v&&v.st==='OK')?(v.items||[]):(v&&v.st==='EMPTY'?[]:null) },function(){ S.jijigu=null })   /* 469 — 지역지구구역 */
   ]).then(function(r){
     S.flr=(r[0]&&r[0].items)||[];
     S.expo=r[1]||{items:[],total:0,complete:false};
@@ -893,11 +899,23 @@ function paintSum(){
   $('#cSum').classList.remove('hide');
   $('#sumJibun').textContent=(S.jm==='산'?'산 ':'')+(S.jibun||'—');
   $('#sumArea').textContent=(S.area?num(S.area)+'㎡ · '+num(pyeong(S.area))+'평':'');
+  /* 469 — 기본정보: 소재지·PNU·좌표·지목·면적·용도지역·대장·산 여부·공시지가·건축물 유무·지적도 구분 */
+  var t=S.toji||{}, c=S.ch||{}, p=S.price||{}, it0=(S.bld&&S.bld.items&&S.bld.items[0])||{};
+  var unit=+(p.pblntfPclnd||c.pblntfPclnd||0), ar=+(t.lndpclAr||S.area||0), NA='자료 없음';
+  var bldTxt=!S.bld?'조회 중…':S.bld.st==='OK'?('있음 · 표제부 '+(S.bld.items||[]).length+'건'):S.bld.st==='EMPTY'?'없음(건물 미등재)':'받지 못함';
   var rows=[
-    ['주소', S.addr||''],
+    ['소재지(지번)', S.addr||''],
+    ['소재지(도로명)', (it0.newPlatPlc&&String(it0.newPlatPlc).trim())||NA],
     ['PNU', S.pnu||''],
-    ['좌표', (S.lat?S.lat.toFixed(6)+', '+S.lon.toFixed(6):'')],
-    ['지목', (S.toji&&S.toji.lndcgrCodeNm)||'']
+    ['좌표', (S.lat?(+S.lat).toFixed(6)+', '+(+S.lon).toFixed(6):NA)],
+    ['지목', t.lndcgrCodeNm||c.lndcgrCodeNm||NA],
+    ['면적', ar?(num(ar,0)+'㎡ · '+num(pyeong(ar))+'평'):NA],
+    ['용도지역', ydPick(S.use||[])||NA],
+    ['대장종류', t.regstrSeCodeNm||NA],
+    ['산 여부', (S.jm==='산'||t.regstrSeCodeNm==='임야대장')?'산(임야대장)':'일반(토지대장)'],
+    ['공시지가', unit?(num(unit)+'원/㎡'+(ar?' · 총액 '+num(Math.round(unit*ar))+'원':'')):NA],
+    ['건축물', bldTxt],
+    ['지적도', '현행 연속지적도(폐쇄 지적도 아님)']
   ];
   $('#sumRows').innerHTML=rows.filter(function(r){return r[1]}).map(function(r){
     return '<div class="row"><div class="k">'+r[0]+'</div><div class="v">'+esc(r[1])+'</div></div>'}).join('')
@@ -912,23 +930,33 @@ function paintSum(){
 function paintToji(){
   var el=$('#tojiBody');
   if(!S.toji&&!S.ch){ el.innerHTML=state('err','토지 정보를 받지 못했습니다. 잠시 뒤 다시 조회해 주세요.'); return }
-  var t=S.toji||{}, c=S.ch||{}, p=S.price||{}, h=[];
-  var jibunName=(t.regstrSeCodeNm||'');
-  h.push('<div class="rows">');
-  function row(k,v,sub,em){ if(v==null||v==='')return; h.push('<div class="row"><div class="k">'+k+'</div><div class="v">'+(em?'<em>'+esc(v)+'</em>':esc(v))+(sub?'<small>'+esc(sub)+'</small>':'')+'</div></div>') }
-  row('지번', ((t.regstrSeCodeNm==='임야대장'?'산 ':'')+(t.mnnmSlno||S.jibun||'')), t.ldCodeNm||'');
+  var t=S.toji||{}, c=S.ch||{}, h=[], NA='자료 없음';
+  /* 469 — 일사편리처럼 항목을 다 펼친다. 값이 없으면 '—'가 아니라 '자료 없음' */
+  function v(x){ return (x==null||String(x).trim()==='')?NA:String(x) }
+  var ar=+(t.lndpclAr||0);
   var jmok=t.lndcgrCodeNm||c.lndcgrCodeNm||'';
-  row('지목', jmok, (c.ladUseSittnNm&&c.ladUseSittnNm!==jmok?('이용상황 '+c.ladUseSittnNm):''));
-  row('면적', (t.lndpclAr?num(t.lndpclAr)+'㎡ ('+num(pyeong(t.lndpclAr))+'평)':(S.area?num(S.area)+'㎡':'')), '');
-  row('대장', jibunName||'', (t.ladFrtlScNm?('축척 '+t.ladFrtlScNm):''));
-  row('소유구분', t.posesnSeCodeNm||'', (t.cnrsPsnCo!=null?('공유인수 '+t.cnrsPsnCo):''));
-  row('공시지가', (p.pblntfPclnd?num(p.pblntfPclnd)+'원/㎡':(c.pblntfPclnd?num(c.pblntfPclnd)+'원/㎡':'')), (p.stdrYear?(p.stdrYear+'년 기준 · 공시 '+(p.pblntfDe||'')):''));
-  var unit=+(p.pblntfPclnd||c.pblntfPclnd||0), ar=+(t.lndpclAr||S.area||0);
-  if(unit&&ar) row('공시지가 총액', num(Math.round(unit*ar))+'원', '면적 × ㎡당 공시지가(참고)');
-  row('지형', [c.tpgrphHgCodeNm,c.tpgrphFrmCodeNm].filter(Boolean).join(' · '), (c.roadSideCodeNm?('도로 '+c.roadSideCodeNm):''));
-  row('갱신', t.lastUpdtDt||'', '토지대장');
-  h.push('</div>');
-  h.push('<p class="note">소유자 개인정보(성명·주민번호)는 공개 자료에 없습니다. 소유자 확인은 토지대장 원본 또는 <b>등기사항전부증명서</b>에서 하세요.</p>');
+  var rows=[
+    ['고유번호', S.pnu],
+    ['지번', ((t.regstrSeCodeNm==='임야대장'||S.jm==='산'?'산 ':'')+(t.mnnmSlno||S.jibun||'')).trim()],
+    ['소재지', t.ldCodeNm],
+    ['지목', jmok],
+    ['면적', ar?(num(ar,2)+'㎡ ('+num(pyeong(ar))+'평)'):(S.area?num(S.area,0)+'㎡(지적도 계산)':'')],
+    ['소유구분', t.posesnSeCodeNm],
+    ['공유인수', t.cnrsPsnCo!=null&&t.cnrsPsnCo!==''?(t.cnrsPsnCo+'명'):''],
+    ['대장구분', t.regstrSeCodeNm],
+    ['축척', t.ladFrtlScNm],
+    ['도면번호', t.dwgNo||''],
+    ['등록전환일', t.regstrTrnsfDe||''],
+    ['지형(고저·형상)', [c.tpgrphHgCodeNm,c.tpgrphFrmCodeNm].filter(Boolean).join(' · ')],
+    ['도로접면', c.roadSideCodeNm],
+    ['이용상황', c.ladUseSittnNm],
+    ['갱신일', t.lastUpdtDt],
+    ['비고', (jmok&&c.ladUseSittnNm&&c.ladUseSittnNm.indexOf(jmok)<0)?('지목('+jmok+')과 이용상황('+c.ladUseSittnNm+')이 다릅니다'):'']
+  ];
+  h.push('<table class="dt"><tbody>');
+  rows.forEach(function(r){ var vv=v(r[1]); h.push('<tr><th>'+esc(r[0])+'</th><td class="l" colspan="3"'+(vv===NA?' style="color:#8DA0BD"':'')+'>'+esc(vv)+'</td></tr>') });
+  h.push('</tbody></table>');
+  h.push('<p class="note">도면번호·등록전환일은 공개 API에 없는 항목이라 <b>자료 없음</b>으로 표시합니다(토지대장 원본에 있습니다). 소유자 개인정보(성명·주민번호)는 공개 자료에 없습니다. 소유자 확인은 토지대장 원본 또는 <b>등기사항전부증명서</b>에서 하세요.</p>');
   h.push('<div class="btnrow"><button class="onebtn" type="button" data-one="toji">토지대장 원본 발급 — 주소 복사하고 열기</button></div>');
   el.innerHTML=h.join('');
 }
@@ -978,7 +1006,9 @@ function paintBld(){
     +'<span>'+esc(p2(it.regstrGbCdNm,it.regstrKindCdNm))+'</span></div>');
   h.push('<p class="note" style="margin:0 0 5px">'+esc(p2(it.platPlc,it.newPlatPlc))
     +(b.items.length>1?(' · 표제부 '+b.items.length+'동'):'')+'</p>');
+  h.push(bldRecapTable());
   h.push(bldDetailTable(it));
+  h.push(bldJijiguTable());
   h.push(bldFloorFold());
   h.push(bldUnitFold());
   h.push('<div class="btnrow"><button class="onebtn" type="button" data-one="bld">건축물대장 원본 발급 — 주소 복사하고 열기</button></div>');
@@ -1000,22 +1030,47 @@ function bldDetailTable(it){
   h.push(r('건폐율',pc(it.bcRat),'층수','지상 '+cnt(it.grndFlrCnt)+' / 지하 '+cnt(it.ugrndFlrCnt)));
   h.push(r('주용도',it.mainPurpsCdNm||p2(it.mainPurpsCdNm,it.etcPurps),'구조',p2(it.strctCdNm,it.roofCdNm)));
   h.push(r('세대수',cnt(it.hhldCnt)+'세대','가구수',cnt(it.fmlyCnt)+'가구'));
-  h.push(r('주차대수',cnt(it.totPkngCnt)+'대','승강기','승용 '+cnt(it.riderUtcnt)+' · 비상 '+cnt(it.emerUtcnt)));
-  h.push(r('주차(자주식)','실내 '+cnt(it.indrAutoUtcnt)+' / 실외 '+cnt(it.oudrAutoUtcnt),'주차(기계식)','실내 '+cnt(it.indrMechUtcnt)+' / 실외 '+cnt(it.oudrMechUtcnt)));
+  h.push(r('주차대수',cnt(it.totPkngCnt)+'대','승강기(승용)',cnt(it.riderUtcnt)+'대'));
+  h.push(r('자주식 실내',cnt(it.indrAutoUtcnt)+'대','자주식 실외',cnt(it.oudrAutoUtcnt)+'대'));
+  h.push(r('기계식 실내',cnt(it.indrMechUtcnt)+'대','기계식 실외',cnt(it.oudrMechUtcnt)+'대'));
+  h.push(r('승강기(비상)',cnt(it.emerUtcnt)+'대','승강기(화물)',(it.frgtUtcnt!=null&&it.frgtUtcnt!=='')?cnt(it.frgtUtcnt)+'대':'자료 없음'));
   h.push(r('허가일',it.pmsDay||it.archPermitDay||'—','착공일',it.stcnsDay||'—'));
   h.push(r('사용승인일',it.useAprDay||'—','위반건축물',viol||'—',/해당\s*없/.test(viol)?'':'hi'));
   h.push('</tbody></table>');
   return h.join('');
 }
+/* 469 — 총괄표제부(집합건물만) */
+function bldRecapTable(){
+  var it0=(S.bld&&S.bld.items&&S.bld.items[0])||{};
+  if(!/집합/.test(String(it0.regstrGbCdNm||''))) return '';
+  var rc=S.recap;
+  if(!rc||rc.st){ return '<p class="grp">총괄표제부</p><p class="note" style="margin:0 0 6px">'+(rc&&rc.st==='EMPTY'?'총괄표제부가 없는 집합건물입니다(단일 동).':'총괄표제부를 받지 못했습니다 — 잠시 뒤 [다시 조회]')+'</p>' }
+  function r(k,v,k2,v2){ return '<tr><th>'+esc(k)+'</th><td class="l">'+esc(v)+'</td><th>'+esc(k2)+'</th><td class="l">'+esc(v2)+'</td></tr>' }
+  return '<p class="grp">총괄표제부 (대지 전체)</p><table class="dt"><tbody>'
+    +r('대지면적',m2(rc.platArea),'건축면적',m2(rc.archArea))
+    +r('연면적',m2(rc.totArea),'주건축물수',cnt(rc.mainBldCnt)+'동')
+    +r('건폐율',pc(rc.bcRat),'용적률',pc(rc.vlRat))
+    +r('총주차',cnt(rc.totPkngCnt)+'대','세대수',cnt(rc.hhldCnt)+'세대')
+    +'</tbody></table>';
+}
+/* 469 — 지역지구구역(건축물대장) */
+function bldJijiguTable(){
+  var jj=S.jijigu;
+  if(jj==null) return '<p class="grp">지역지구구역</p><p class="note" style="margin:0 0 6px">지역지구구역을 받지 못했습니다.</p>';
+  if(!jj.length) return '<p class="grp">지역지구구역</p><p class="note" style="margin:0 0 6px">자료 없음</p>';
+  var h=['<p class="grp">지역지구구역</p><table class="dt"><thead><tr><th>구분</th><th>명칭</th><th>대표</th></tr></thead><tbody>'];
+  jj.forEach(function(x){ h.push('<tr><td class="l">'+esc(x.jijiguGbCdNm||'—')+'</td><td class="l">'+esc(x.jijiguCdNm||x.etcJijigu||'—')+'</td><td>'+(String(x.reprYn)==='1'||x.reprYn==='Y'?'대표':'')+'</td></tr>') });
+  h.push('</tbody></table>'); return h.join('');
+}
 function bldFloorFold(){
   var fl=(S.flr||[]).slice().sort(function(a,b){
     var da=String(a.dongNm||'').trim(), db=String(b.dongNm||'').trim();
     if(da!==db) return da.localeCompare(db,'ko');
-    var fa=(+a.flrGbCd||0)*1000+(+a.flrNo||0), fb=(+b.flrGbCd||0)*1000+(+b.flrNo||0);
-    if(fa!==fb) return fb-fa;
+    /* 469 — 지하(깊은 층부터) → 지상 → 옥탑 순 */
+    var ga=+a.flrGbCd||20, gb=+b.flrGbCd||20; if(ga!==gb) return ga-gb; var na=+a.flrNo||0, nb=+b.flrNo||0; if(na!==nb) return ga===10?nb-na:na-nb;
     return String(a.flrNoNm||'').localeCompare(String(b.flrNoNm||''),'ko');
   });
-  var h=['<details class="fold"><summary>층별 현황 '+(fl.length?('('+fl.length+'개 층)'):'')+'</summary><div class="fin">'];
+  var h=['<p class="grp">층별 현황 '+(fl.length?('('+fl.length+'개 층)'):'')+'</p><div class="flrbox" style="'+(fl.length>7?'max-height:262px;overflow:auto;':'')+'border:1px solid var(--line,#22324e);border-radius:9px">'];
   if(!fl.length) h.push('<p class="note" style="margin:0">층별 개요 자료가 없습니다(단독·일반건물이거나 자료 미제공).</p>');
   else{
     var many=fl.some(function(x){ return String(x.dongNm||'').trim()&&String(x.dongNm||'').trim()!==' ' });
@@ -1028,7 +1083,7 @@ function bldFloorFold(){
     });
     h.push('</tbody></table>');
   }
-  h.push('</div></details>');
+  h.push('</div>');
   return h.join('');
 }
 function bldUnitFold(){
@@ -1073,8 +1128,13 @@ function paintPrice(){
     +(p.stdrYear?(p.stdrYear+'년 기준'):'기준연도 미확인')+'</span></div>'];
   h.push('<table class="dt"><tbody>');
   function r(k,v){ return '<tr><th>'+esc(k)+'</th><td class="l" colspan="3">'+esc(v==null||v===''?'—':v)+'</td></tr>' }
+  var pv=p._prev||null, pu=pv?+(pv.pblntfPclnd||0):0;
+  h.push(r('기준연도', p.stdrYear?(p.stdrYear+'년'):'자료 없음'));
   h.push(r('공시지가(㎡당)', unit?num(unit)+'원':'—'));
-  h.push(r('공시 기준일', p.pblntfDe||'—'));
+  h.push(r('공시 기준일', p.pblntfDe||'자료 없음'));
+  h.push(r('표준지 여부', p.stdLandAt==null||p.stdLandAt===''?'자료 없음':(/^(Y|1|true)$/i.test(String(p.stdLandAt))?'표준지':'표준지 아님')));
+  h.push(r('직전 연도', pv?(pv.stdrYear+'년 '+num(pu)+'원/㎡'):'자료 없음'));
+  h.push(r('증감률', (pv&&pu&&unit)?(((unit-pu)/pu*100>=0?'+':'')+num((unit-pu)/pu*100,2)+'% (전년 대비)'):'자료 없음'));
   h.push(r('면적', ar?(num(ar,0)+'㎡ ('+num(pyeong(ar))+'평)'):'—'));
   h.push(r('공시지가 총액(참고)', (unit&&ar)?(num(Math.round(unit*ar))+'원'):'—'));
   h.push(r('지목', (t.lndcgrCodeNm||c.lndcgrCodeNm||'—')));
@@ -1173,9 +1233,17 @@ function paintUse(){
     return '<span class="tag '+cls+'">'+esc(x.cnflc)+' · '+esc(x.nm)+(x.n>1?(' ×'+x.n):'')+'</span>';
   }
   h.push('<div class="rows"><div class="row"><div class="k">총 항목</div><div class="v">'+u.length+'건 <small>저촉 '+u.filter(function(x){return x.cnflc==='저촉'}).length+' · 포함 '+u.filter(function(x){return x.cnflc==='포함'}).length+' · 접함 '+u.filter(function(x){return x.cnflc==='접함'}).length+'</small></div></div></div>');
-  if(area.length){ h.push('<p class="grp">용도지역 · 지역</p><div>'+area.map(chip).join('')+'</div>') }
-  if(dist.length){ h.push('<p class="grp">용도지구</p><div>'+dist.map(chip).join('')+'</div>') }
-  if(etc.length){ h.push('<p class="grp">구역 · 권역 · 제한</p><div>'+etc.map(chip).join('')+'</div>') }
+  /* 469 — 행위제한 요약 3줄(참고) + 표(구분·명칭·코드·갱신일·중복 건수) */
+  var yd=ydPick(u), allNm=u.map(function(x){ return String(x.nm||'') }).join('|');
+  var lim1=yd?(yd+' — 건폐율·용적률 상한은 「국토계획법」 시행령과 지자체 조례로 정해집니다'):'용도지역 자료 없음 — 확인원으로 확인';
+  var lim2=/개발제한구역|보전녹지|자연환경보전|농림지역/.test(allNm)?'개발행위허가가 까다로운 구역이 걸려 있습니다(개발제한·보전·농림 등)':'일반적인 개발행위허가 대상(규모·용도에 따라 다름)';
+  var lim3=[/농업진흥|농지/.test(allNm)?'농지 전용 해당 가능':'',/보전산지|산지|임업용/.test(allNm)?'산지 전용 해당 가능':''].filter(Boolean).join(' · ')||'농지·산지 전용 구역 표시 없음';
+  h.push('<div class="unit" style="margin:6px 0"><div class="u1"><span>행위제한 요약</span><b>참고</b></div><p class="note" style="margin:4px 0 0">① '+esc(lim1)+'<br>② '+esc(lim2)+'<br>③ '+esc(lim3)+'<br><b>법적 판단이 아니라 참고</b>입니다 — 확인원과 담당 관청이 기준입니다.</p></div>');
+  function tr(x){ return '<tr><td>'+esc(x.cnflc||'—')+'</td><td class="l">'+esc(x.nm||'—')+'</td><td>'+esc(x.code||'자료 없음')+'</td><td>'+esc(x.dt||'자료 없음')+'</td><td class="n">'+(x.n||1)+'</td></tr>' }
+  h.push('<table class="dt"><thead><tr><th>구분</th><th>명칭</th><th>코드</th><th>갱신일</th><th>건수</th></tr></thead><tbody>');
+  [['용도지역 · 지역',area],['용도지구',dist],['구역 · 권역 · 제한',etc]].forEach(function(g){ if(!g[1].length) return; h.push('<tr><th colspan="5" style="text-align:left">'+g[0]+'</th></tr>'); g[1].forEach(function(x){ h.push(tr(x)) }) });
+  h.push('</tbody></table>');
+  h.push('<p class="note">관리번호·고시번호·고시일은 공개 API가 주지 않아 <b>코드</b>와 <b>갱신일</b>로 대신 표시합니다(확인원에 고시 정보가 있습니다).</p>');
   h.push('<p class="note"><b>저촉</b>은 그 구역 안에 들어 있다는 뜻(건축·행위 제한), <b>포함</b>·<b>접함</b>은 경계·일부 해당입니다. 최종 판단은 확인원과 담당 관청 몫입니다.</p>');
   h.push('<div class="btnrow"><button class="onebtn" type="button" data-one="eum">토지이용계획 확인원 — 주소 복사하고 열기</button></div>');
   el.innerHTML=h.join('');
@@ -1471,8 +1539,8 @@ function buildLawSheet(){
     [{t:'지번',bold:1},{t:(t.regstrSeCodeNm==='임야대장'?'산 ':'')+(t.mnnmSlno||S.jibun||''),bold:1},{t:'지목',bold:1},{t:t.lndcgrCodeNm||c.lndcgrCodeNm||'—'}],
     [{t:'소재지',bold:1},{t:t.ldCodeNm||a0||'—',span:3}],
     [{t:'면적',bold:1},{t:ar?(num(ar,0)+'㎡ ('+num(pyeong(ar))+'평)'):'—',bold:1},{t:'대장',bold:1},{t:p2(t.regstrSeCodeNm,t.ladFrtlScNm?'축척 '+t.ladFrtlScNm:'')}],
-    [{t:'소유구분',bold:1},{t:t.posesnSeCodeNm||'—'},{t:'지형·도로',bold:1},{t:[c.tpgrphHgCodeNm,c.tpgrphFrmCodeNm,c.roadSideCodeNm?('도로 '+c.roadSideCodeNm):''].filter(Boolean).join(' · ')||'—'}],
-    [{t:'공시지가',bold:1},{t:unit?(num(unit)+'원/㎡'):'—'},{t:'공시 총액',bold:1},{t:(unit&&ar)?(num(Math.round(unit*ar))+'원'):'—'}],
+    [{t:'소유구분',bold:1},{t:(t.posesnSeCodeNm||'—')+(t.cnrsPsnCo?(' · 공유 '+t.cnrsPsnCo+'명'):'')},{t:'지형·도로',bold:1},{t:[c.tpgrphHgCodeNm,c.tpgrphFrmCodeNm,c.roadSideCodeNm?('도로 '+c.roadSideCodeNm):''].filter(Boolean).join(' · ')||'—'}],
+    [{t:'공시지가',bold:1},{t:unit?(num(unit)+'원/㎡'+(p._prev&&+p._prev.pblntfPclnd?(' ('+((unit-p._prev.pblntfPclnd)/p._prev.pblntfPclnd*100>=0?'+':'')+num((unit-p._prev.pblntfPclnd)/p._prev.pblntfPclnd*100,1)+'%)'):'')):'—'},{t:'공시 총액',bold:1},{t:(unit&&ar)?(num(Math.round(unit*ar))+'원'):'—'}],
     [{t:'용도지역',bold:1},{t:yd||'—'},{t:'갱신',bold:1},{t:t.lastUpdtDt||'—'}],
     [{t:'지번 고유번호',bold:1},{t:S.pnu||'—',span:3}]
   ];
