@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.kts.sender"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
+
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <!-- Android 9 이하에서만 CSV 저장용. 10+ 는 MediaStore 로 저장. SEND_SMS 는 넣지 않는다(직접 발송 없음) -->
+  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
+
+  <!-- Android 11+ 패키지 가시성: 문자앱 조회 -->
+  <queries>
+    <intent><action android:name="android.intent.action.SEND"/>
+      <data android:mimeType="image/*"/></intent>
+    <intent><action android:name="android.intent.action.SENDTO"/>
+      <data android:scheme="smsto"/></intent>
+  </queries>
+
+  <application
+      android:label="@string/app_name"
+      android:icon="@mipmap/ic_launcher"
+      android:allowBackup="false"
+      android:usesCleartextTraffic="false"
+      android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+    <activity android:name=".MainActivity" android:exported="true"
+        android:configChanges="orientation|screenSize|keyboardHidden"
+        android:launchMode="singleTop">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity>
+
+    <!-- androidx FileProvider 대신 같은 일을 하는 작은 제공자(의존성 0 — 오프라인 빌드) -->
+    <provider android:name=".ShareProvider"
+        android:authorities="com.kts.sender.fileprovider"
+        android:exported="false" android:grantUriPermissions="true"/>
+  </application>
+</manifest>

@@ -176,6 +176,14 @@
 
 <!-- STEP 1 -->
 <section id="s1">
+  <!-- 461 — 폰 앱(사진까지 함께) 내려받기 · 앱 안에서는 숨김 -->
+  <div class="card" id="apkCard">
+    <div class="ph">폰 앱으로 설치 <span class="sub">사진까지 함께 보내기 · 안드로이드</span></div>
+    <div class="bd">
+      <a class="btn pri" href="/sender/KTS_문자발송기_v1.0_debug.apk" download style="display:block;text-align:center;text-decoration:none">폰 앱 내려받기 (약 75KB)</a>
+      <div class="note">· 설치할 때 「출처를 알 수 없는 앱」 허용을 한 번 눌러 주세요.<br>· 이미 깔려 있으면 지우지 말고 그대로 덮어 설치하세요(명단·기록이 남습니다).</div>
+    </div>
+  </div>
   <div class="card">
     <div class="ph">명단 붙여넣기 <span class="sub">엑셀에서 복사해 그대로 붙여도 됩니다</span></div>
     <div class="bd">
@@ -335,10 +343,22 @@
           <button class="btn" id="btnFail" style="flex:1">실패</button>
           <button class="btn ghost" id="btnSkip" style="flex:1">건너뜀</button>
         </div>
+        <!-- 461 — 앱 모드에서만: 사진 함께 열기(인텐트) / 글자만 열기 -->
+        <div id="appBar" class="hide" style="margin-top:10px;font-size:12px;color:var(--ink2)">
+          <div class="row" style="gap:6px">
+            <button class="btn pri" id="btnAppPhoto" style="flex:1">사진 함께 열기</button>
+            <button class="btn ghost" id="btnAppText" style="flex:1">글자만 열기</button>
+          </div>
+          <div id="appNote" style="margin-top:8px;line-height:1.5"></div>
+          <div id="appFix" class="hide" style="margin-top:6px">
+            <button class="btn ghost" id="btnNoPhoto" style="width:100%">사진이 안 붙었어요 (다음부터 이 앱은 사진만)</button>
+          </div>
+        </div>
         <div class="note">문자앱에서 <b>보내기</b>를 누른 뒤 이 화면으로 돌아와 <b>[보냄]</b>을 눌러 주세요. 누른 것만 기록에 남습니다.</div>
         <!-- 452 — 사진이 있을 때만: 폰 문자앱은 글자만 넘어간다 -->
         <div class="warn hide" id="smsPhotoWarn" style="margin-top:10px">
           <b>웹 규격상 폰 문자앱에는 글자만 넘어갑니다. 사진은 열린 문자창의 + 버튼으로 붙여 주세요.</b>
+          <div style="margin-top:4px">사진까지 보내시려면 STEP 1 맨 위 <b>[폰 앱으로 설치]</b>를 눌러 주세요.</div>
           <div class="row" style="margin-top:8px">
             <button class="btn pri" id="btnSmsGo">그래도 열기</button>
             <button class="btn" id="btnSmsNoPhoto">사진 빼고 보내기</button>
@@ -447,6 +467,8 @@
    - 실제 발송은 ① 폰 문자앱(sms:) 순차 열기 ② 대행사 API 연결.
    ========================================================= */
 const $ = (s)=>document.querySelector(s);
+/* 461 — 안드로이드 앱(WebView) 안이면 브리지로 문자앱을 연다. UA 와 브리지 둘 다 있어야 앱 모드 */
+const APP = /KTS_SENDER_APP/.test(navigator.userAgent) && !!window.KTSApp;
 const $$ = (s)=>Array.from(document.querySelectorAll(s));
 const KEY = 'kts_sender_v1';
 const OPTKEY = 'kts_optout_v1';
@@ -742,6 +764,8 @@ function summary(){
   $('#sumKind').textContent = S.photo ? 'MMS' : (b<=90?'SMS':(b<=2000?'LMS':'초과'));
   const pn=$('#sumPhotoNote'); if(pn) pn.classList.toggle('hide', !S.photo);
   $('#sumCost').textContent = (t.length*Number(S.rate||0)).toLocaleString('ko-KR')+'원';
+  /* 461 — 앱에서 사진을 붙여 폰 요금제로 보낼 때는 알리고 단가(60원)를 보이지 않는다 */
+  if(APP && S.photo && S.mode==='phone'){ $('#sumCost').textContent='통신사 MMS(요금제 따름)'; if(pn) pn.classList.add('hide'); }
 }
 let schedWarned = false;
 function fmtLeft(ms){
@@ -860,7 +884,7 @@ function renderPhoto(){
   }else{ $('#photoThumb').removeAttribute('src'); const w=$('#smsPhotoWarn'); if(w) w.classList.add('hide'); }
   const line=$('#photoLine');
   if(line) line.innerHTML = p
-    ? '<span class="chip g">사진 1장 · '+kb(p.bytes)+'KB · 그림문자(MMS)</span>'+(S.mode==='phone'?'<span class="chip a">폰 문자앱은 글자만</span>':'')
+    ? '<span class="chip g">사진 1장 · '+kb(p.bytes)+'KB · 그림문자(MMS)</span>'+(S.mode==='phone'?(APP?'<span class="chip g">앱 · 사진 함께</span>':'<span class="chip a">폰 문자앱은 글자만</span>'):'')
     : '<span class="chip">사진 없음 · 글자만</span>';
   autoRate(); summary(); save();
 }
@@ -1137,7 +1161,7 @@ function bind(){
 
   /* 452 — 사진이 붙어 있으면 문자앱을 열기 전에 안내 상자(사진이 없으면 지금 그대로) */
   function viaSms(run){
-    if(!S.photo){ run(); return; }
+    if(APP || !S.photo){ run(); return; }   /* 461 — 앱에서는 사진이 함께 가므로 안내 상자를 건너뛴다 */
     smsPending = run;
     const w=$('#smsPhotoWarn'); w.classList.remove('hide');
     w.scrollIntoView({block:'nearest', behavior:'smooth'});
@@ -1159,13 +1183,56 @@ function bind(){
     location.href='sms:'+list+'?body='+encodeURIComponent(body);
   }
   $('#btnOpenSms').onclick=()=>viaSms(openOne);
-  function openOne(){
+  function dataUrlOf(blob){
+    return new Promise((ok,no)=>{ const f=new FileReader(); f.onload=()=>ok(f.result); f.onerror=no; f.readAsDataURL(blob); });
+  }
+  let appLast = null;                        /* 461 — 앱으로 넘긴 직후 복귀 확인용 */
+  async function openOne(){
     const r=curTarget(); if(!r) return;
     if(!isMobile(r.phone)){
       if(!confirm('이 번호는 유선입니다. 문자앱이 열려도 전송이 안 될 수 있습니다.\n그래도 열까요?')) return;
     }
+    if(APP){                                  /* ── 앱 모드: 번호·문구·사진을 인텐트로 ── */
+      const body = withOptout(fill(S.tpl.body, r)), num = tel(r.phone);
+      let img = '';
+      if(S.photo && S.photo.blob) img = await dataUrlOf(S.photo.blob);
+      const res = KTSApp.send(num, body, img, KTSApp.messagingApp());
+      if(res === 'opened'){ appLast = { r, at: Date.now(), photo: !!img }; KTSApp.copy(num); showAppReturnBar(!!img); }
+      else if(res === 'too_big') alert('사진이 너무 큽니다(1MB 초과). 사진을 다시 골라 주세요.');
+      else alert('문자앱을 찾지 못했습니다. [글자만 열기]를 눌러 보시고, 그래도 안 되면 기본 문자앱을 확인해 주세요.');
+      return;
+    }
     location.href = smsLink(r);
     setTimeout(()=>{ $('#btnSent').focus(); }, 800);
+  }
+  /* 461 — 글자만 열기(경로 B) */
+  function openTextOnly(){
+    const r=curTarget(); if(!r) return;
+    const body = withOptout(fill(S.tpl.body, r)), num = tel(r.phone);
+    const res = KTSApp.send(num, body, '', KTSApp.messagingApp());
+    if(res !== 'opened') alert('문자앱을 찾지 못했습니다.');
+    else { appLast = { r, at: Date.now(), photo:false }; KTSApp.copy(num); showAppReturnBar(false); }
+  }
+  function showAppReturnBar(withPhoto){
+    if(!appLast || Date.now()-appLast.at > 10*60*1000) return;
+    $('#appNote').innerHTML = (withPhoto ? '<b style="color:var(--org,#ff6b00)">사진과 함께 열었습니다.</b> ' : '<b style="color:var(--org,#ff6b00)">글자만 열었습니다.</b> ')
+      + '문자를 보내셨으면 [보냄]을 눌러 주세요. <b>번호 복사됨 · 번호 칸을 길게 눌러 붙여넣기</b>';
+    $('#appFix').classList.toggle('hide', !withPhoto);
+    $('#btnSent').scrollIntoView({block:'center', behavior:'smooth'});
+  }
+  if(APP){
+    $('#apkCard').classList.add('hide');
+    $('#appBar').classList.remove('hide');
+    $('#btnOpenSms').classList.add('hide');
+    $('#btnAppPhoto').onclick=()=>openOne();
+    $('#btnAppText').onclick=openTextOnly;
+    $('#btnNoPhoto').onclick=()=>{ KTSApp.markNoAddress(KTSApp.messagingApp()); $('#appFix').classList.add('hide'); alert('이 문자앱은 다음부터 사진만 보냅니다. 번호 칸은 복사해 둔 번호를 붙여넣어 주세요.'); };
+    document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) showAppReturnBar(!!(appLast&&appLast.photo)); });
+    if(S.photo) $('#appNote').textContent = '사진 '+kb(S.photo.bytes)+'KB · 문자앱에 사진과 함께 열립니다';
+    const dv=document.createElement('div'); dv.className='note'; dv.style.cssText='text-align:center;margin:8px 0 90px';
+    dv.innerHTML='기기: '+String(KTSApp.deviceInfo()).replace(/[<>&]/g,'')+' · 앱 '+String(KTSApp.version()).replace(/[<>&]/g,'')+' · <a href="#" id="appReload" style="color:var(--org,#ff6b00)">새로고침</a>';
+    document.querySelector('main').appendChild(dv);
+    $('#appReload').onclick=e=>{ e.preventDefault(); KTSApp.reload(); };
   }
   $('#btnSent').onclick=()=>mark('sent');
   $('#btnFail').onclick=()=>mark('failed');
@@ -1189,6 +1256,10 @@ function bind(){
     if(!S.logs.length){ alert('저장할 발송 기록이 없습니다.'); return; }
     const head='시각,상호,번호,결과\n';
     const body=S.logs.map(l=>[l.at,l.name,l.phone,l.result].map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(',')).join('\n');
+    if(APP){   /* 461 — 앱에서는 다운로드 대신 KTSApp.saveFile */
+      const res=KTSApp.saveFile('문자기록_'+new Date().toISOString().slice(0,10)+'.csv', 'data:text/csv;charset=utf-8,'+encodeURIComponent('\ufeff'+head+body));
+      alert('저장했습니다.\n'+res); return;
+    }
     download('발송결과_'+new Date().toISOString().slice(0,10)+'.csv','\ufeff'+head+body,'text/csv;charset=utf-8');
   };
   /* 452 — 알리고 연결 확인·1명씩 발송 */
