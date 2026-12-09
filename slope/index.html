@@ -511,6 +511,7 @@ details.adv .keyrow{margin-top:7px}
             <button type="button" data-l="slope" aria-label="경사도 색"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18L3 6z"/></svg>경사색</button>
             <button type="button" data-l="zone" class="lk" aria-label="용도지역"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>용도지역</button>
           </div>
+          <label class="rng" style="gap:8px"><span>바깥 흐름</span><input type="checkbox" id="flowOut" aria-label="필지 밖 화살표도 옅게"><b style="font-weight:800;font-size:11px">필지 밖 화살표도 옅게</b></label>
           <div class="rng" id="opRow"><span>경사 색 진하기</span><input type="range" id="op" min="0" max="100" value="38" aria-label="경사 색 진하기"><b id="opv">38%</b></div>
           <div class="rng"><span>분석 반경</span><input type="range" id="rad" min="30" max="300" step="10" value="100" aria-label="분석 반경"><b id="radv">100m</b></div>
           <p class="pxnote" id="pxNote"></p>
@@ -2299,10 +2300,10 @@ var V3_LVS='attribute vec3 p;attribute vec3 o;attribute float s;uniform mat4 m;u
   +'vec2 nn=vec2(-d.y,d.x);vec2 off=nn*s*w*0.5;a.xy+=off/vp*a.w;a.z-=0.0004*a.w;gl_Position=a;}';
 var V3_LFS='precision mediump float;uniform vec4 c;void main(){gl_FragColor=c;}';
 /* 451 — 3D 경사 화살표: 화면 픽셀 폭 띠(V3_LVS 그대로) + 칸마다 색 + 흐르는 점선(위상만 바꾼다) */
-var V3_AVS='attribute vec3 p;attribute vec3 o;attribute float s;attribute vec3 k;attribute float a;uniform mat4 m;uniform vec2 vp;uniform float w;varying vec3 vk;varying float va;'
+var V3_AVS='attribute vec3 p;attribute vec3 o;attribute float s;attribute vec3 k;attribute float a;uniform mat4 m;uniform vec2 vp;uniform float w;uniform float mpx;varying vec3 vk;varying float va;'
   +'void main(){vk=k;va=a;vec4 A=m*vec4(p,1.0);vec4 B=m*vec4(o,1.0);if(A.w<=0.0||B.w<=0.0){gl_Position=vec4(2.0,2.0,2.0,1.0);return;}'
-  +'vec2 sa=A.xy/A.w*vp;vec2 sb=B.xy/B.w*vp;vec2 d=sb-sa;float l=length(d);d=l>0.0001?d/l:vec2(1.0,0.0);'
-  +'vec2 nn=vec2(-d.y,d.x);vec2 off=nn*s*w*0.5;A.xy+=off/vp*A.w;A.z-=0.0008*A.w;gl_Position=A;}';
+  +'vec3 dd=o-p;vec2 hh=vec2(dd.x,dd.z);float l=length(hh);hh=l>0.00001?hh/l:vec2(1.0,0.0);'
+  +'vec3 sd=vec3(-hh.y,0.0,hh.x);vec3 P=p+sd*(s*w*mpx*0.5);P.y+=0.35;vec4 Q=m*vec4(P,1.0);Q.z-=0.0008*Q.w;gl_Position=Q;}';   /* 477-3 — 폭을 화면이 아닌 지면(수평 옆 방향·미터)에서 벌린다 → 기울여도 땅에 붙는다 */
 var V3_AFS='precision mediump float;uniform float ph;uniform float dk;varying vec3 vk;varying float va;'
   +'void main(){float hd=step(va,-0.5);float ot=hd>0.5?step(va,-5000.0):step(5000.0,va);float al=mix(1.0,0.6,ot);'
   +'if(dk>0.5){gl_FragColor=vec4(0.04,0.06,0.12,0.62*al);return;}'
@@ -2496,10 +2497,11 @@ function v3arrows(){
   if(u1<=u0||v1<=v0) return;
   var hasPc=!!(PC&&PC.rings&&PC.rings.length);
   var inV=function(u,v){ return u>u0&&u<u1&&v>v0&&v<v1 };
+  var TB3=elevBlurT(), ef3=TB3?function(a,b){ return tbAt(TB3,a,b) }:elevAt;
   function dir(u,v){
-    var e0=elevAt(u-eps,v), e1=elevAt(u+eps,v), e3=elevAt(u,v-eps), e4=elevAt(u,v+eps);
+    var e0=ef3(u-eps,v), e1=ef3(u+eps,v), e3=ef3(u,v-eps), e4=ef3(u,v+eps);
     if(e0==null||e1==null||e3==null||e4==null) return null;
-    var gx=-(e1-e0)/(2*eps*mPerU), gy=-(e4-e3)/(2*eps*mPerV), l=Math.hypot(gx,gy);
+    var gx=-(e1-e0)/(2*eps*mPerU), gy=-(e4-e3)/(2*eps*mPerU), l=Math.hypot(gx,gy);   /* 477-0 — 남북도 같은 축척(메르카토르) */
     if(l>=0.0026) return [gx/l,gy/l];               /* 0.15° 이상이면 내리막 그대로 */
     /* 평지 — 8방위 이웃 중 가장 낮은 쪽(없으면 동쪽) */
     var e=elevAt(u,v), best=null, bd=0;
@@ -2525,6 +2527,7 @@ function v3arrows(){
         var s=sampleGrid(T.slope,u,v); if(s==null) continue;
         var d=dir(u,v); if(!d) continue;
         var inn=!hasPc||v3inRings(w2lng(u),w2lat(v)), sc=inn?1:0.85, al=inn?0:1;   /* 필지 밖은 alpha 0.6(셰이더) */
+        if(!inn&&!S.flowOut) continue;   /* 477-4 — 3D도 기본은 필지 안만 */
         var c3=ARROW4[Math.max(0,arrowBand4(s))].rgb;   /* 473 — 화살표 4색 */ c3=[c3[0]/255,c3[1]/255,c3[2]/255];
         var hm=hd*sc, tm=tl*sc, ld=d, bu, bv;
         if(tm>0){
@@ -2561,7 +2564,7 @@ function v3arrows(){
   });
   if(!B.av) B.av=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,B.av); gl.bufferData(gl.ARRAY_BUFFER,vb,gl.STATIC_DRAW);
   if(!B.ai) B.ai=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,B.ai); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ib,gl.STATIC_DRAW);
-  V3.arr={n:ib.length,nt:nTailI,nh:nh*3,w:tier.w,tails:nt>0}; V3.arrDist=V3.dist;
+  V3.arr={n:ib.length,nt:nTailI,nh:nh*3,w:tier.w,tails:nt>0,mpp:mpp}; V3.arrDist=V3.dist;
   V3.st.arrows=nh; V3.st.arrIn=res.nIn; V3.st.arrSegs=nt; V3.st.arrTier=tier.nm; V3.st.arrSpPx=Math.round(spPx*10)/10; V3.st.arrLenPx=Math.round(tier.len*10)/10;
   V3.st.arrHd=Math.round(tier.hd*10)/10; V3.st.arrTl=Math.round(tier.tl*10)/10; V3.st.arrW=Math.round(tier.w*10)/10; V3.st.arrSpM=Math.round(res.sp*100)/100;
 }
@@ -2576,6 +2579,7 @@ function v3arrDraw(M,d){
   gl.enableVertexAttribArray(aa); gl.vertexAttribPointer(aa,1,gl.FLOAT,false,44,40);
   gl.uniformMatrix4fv(gl.getUniformLocation(AP,'m'),false,M);
   gl.uniform2f(gl.getUniformLocation(AP,'vp'),cv3.width/2,cv3.height/2);
+  gl.uniform1f(gl.getUniformLocation(AP,'mpx'),(V3.arr.mpp||0.5)/(d||1));   /* 477-3 — 장치 픽셀 1개의 지면 m */
   gl.uniform1f(gl.getUniformLocation(AP,'ph'),(performance.now()/1000*22)%15);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,V3.B.ai);
   gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
@@ -3685,33 +3689,88 @@ function arrTier2D(z){
   nm=z<=15.5?'원경':z<18.5?'중경':'근경';
   t.nm=nm; return t;
 }
+/* 477-0 — 방향 함수(2D·3D 공용). 웹 메르카토르 월드 좌표는 동서·남북 모두 1단위 = CIRC·cos(위도) m 이라
+   u·v 차분을 같은 축척으로 쓴다(예전 식은 남북을 CIRC m 로 잡아 동서 성분이 1/cos ≈ 1.27배 과대). 고도 조회 함수를 인자로 받는다. */
+function arrDirAt(fn,u,v,eps){
+  var e0=fn(u-eps,v), e1=fn(u+eps,v), e3=fn(u,v-eps), e4=fn(u,v+eps);
+  if(e0==null||e1==null||e3==null||e4==null) return null;
+  var gx=(e1-e0)/(2*eps), gy=(e4-e3)/(2*eps), ax=-gx, ay=-gy, L=Math.hypot(ax,ay);   /* [동, 남] (월드 v 는 남쪽 +) */
+  return L<1e-12?null:[ax/L,ay/L];
+}
+/* 477-1 — 화살표 전용 고도 블러(가우시안 반경 3칸·분리형·경계 clamp). 표·통계·픽셀 색은 T.slope 그대로 */
+var TB={key:null,el:null};
+function blurElev(T0,rad){
+  rad=Math.max(2,Math.min(3,rad||2)); var sg=rad/2, k=[];
+  for(var i=-rad;i<=rad;i++) k.push(Math.exp(-(i*i)/(2*sg*sg)));
+  var sum=k.reduce(function(a,b){return a+b},0); k=k.map(function(v){return v/sum});
+  var c=T0.cols, r=T0.rows, src=T0.elev, tmp=new Float32Array(c*r), out=new Float32Array(c*r);
+  for(var y=0;y<r;y++) for(var x=0;x<c;x++){ var a=0; for(var t=-rad;t<=rad;t++){ var xx=Math.min(c-1,Math.max(0,x+t)); a+=src[y*c+xx]*k[t+rad] } tmp[y*c+x]=a }
+  for(y=0;y<r;y++) for(x=0;x<c;x++){ var b=0; for(var t2=-rad;t2<=rad;t2++){ var yy=Math.min(r-1,Math.max(0,y+t2)); b+=tmp[yy*c+x]*k[t2+rad] } out[y*c+x]=b }
+  return {cols:c,rows:r,elev:out,cellW:T0.cellW,cellH:T0.cellH,wx0:T0.wx0,wy0:T0.wy0};
+}
+function elevBlurT(){ if(!T||!T.elev) return null; if(TB.key===T) return TB.el; TB={key:T,el:blurElev(T,3)}; return TB.el }
+function tbAt(Tb,u,v){
+  var gx=(u-Tb.wx0)/Tb.cellW, gy=(v-Tb.wy0)/Tb.cellH, x0=Math.floor(gx), y0=Math.floor(gy);
+  if(x0<0||y0<0||x0>=Tb.cols-1||y0>=Tb.rows-1) return null;
+  var fx=gx-x0, fy=gy-y0, E=Tb.elev, c=Tb.cols;
+  return E[y0*c+x0]*(1-fx)*(1-fy)+E[y0*c+x0+1]*fx*(1-fy)+E[(y0+1)*c+x0]*(1-fx)*fy+E[(y0+1)*c+x0+1]*fx*fy;
+}
+/* 블러 고도에서 경사(°)·방향 — perM = 월드 1단위의 m(CIRC·cos 위도) */
+function tbSlopeDir(Tb,u,v,perM){
+  var d=2.5/perM, fn=function(a,b){ return tbAt(Tb,a,b) };
+  var e0=fn(u-d,v), e1=fn(u+d,v), e3=fn(u,v-d), e4=fn(u,v+d); if(e0==null||e1==null||e3==null||e4==null) return null;
+  var gx=(e1-e0)/5, gy=(e4-e3)/5, L=Math.hypot(gx,gy);
+  return {slope:Math.atan(L)*180/Math.PI, dir:L<1e-9?null:[-gx/L,-gy/L]};
+}
+/* 477-0 — 방향 검증 4종. 합성 지형은 실제 미터(동서·남북 모두 perM)로 만들고, 운영 arrDirAt 를 그대로 넣어 본다.
+   old: 예전 식(남북을 CIRC m 로 본 것)으로 같은 지형을 넣었을 때의 각도(비교용) */
+window.__KTS_DIRTEST=function(){
+  var lat=S.lat, perM=CIRC*Math.cos(lat*Math.PI/180), U0=0.5, V0=0.5, eps=2.5/perM;
+  function mk(kind){ return function(u,v){ var x=(u-U0)*perM, y=(V0-v)*perM;   /* x=동(m), y=북(m) */
+    if(kind==='E') return -0.10*x; if(kind==='S') return -0.10*y; if(kind==='SW') return -0.07*(x+y); return 50-0.10*Math.hypot(x,y) } }
+  function ang(d){ return Math.round((Math.atan2(d[0],-d[1])*180/Math.PI+360)%360) }   /* d=[동, 남] → 북=0 시계방향 */
+  function oldDir(fn,u,v){ var e0=fn(u-eps,v), e1=fn(u+eps,v), e3=fn(u,v-eps), e4=fn(u,v+eps), ax=-(e1-e0)*CIRC, ay=-(e4-e3)*perM, L=Math.hypot(ax,ay); return [ax/L,ay/L] }
+  var out=[], exp={E:90,S:0,SW:45};
+  ['E','S','SW'].forEach(function(k){ var f=mk(k), d=arrDirAt(f,U0,V0,eps), od=oldDir(f,U0,V0); out.push({t:k,deg:d?ang(d):null,want:exp[k],ok:d?Math.abs(ang(d)-exp[k])<2:false,oldDeg:ang(od)}) });
+  var ok4=true, cone=[]; [[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,-1]].forEach(function(p){   /* p=[동, 북] 방향으로 200m */
+    var f=mk('C'), u=U0+p[0]*200/perM, v=V0-p[1]*200/perM, d=arrDirAt(f,u,v,eps), a=d?ang(d):null, w=Math.round((Math.atan2(p[0],p[1])*180/Math.PI+360)%360);
+    cone.push({p:p,deg:a,want:w,old:ang(oldDir(f,u,v))}); if(a==null||Math.abs(((a-w+540)%360)-180)<178) ok4=false });
+  return {pass:out.every(function(o){return o.ok})&&ok4, axis:out, cone:cone, lat:+lat.toFixed(4), note:'2D·3D 모두 arrDirAt 하나를 씀'};
+};
+window.__KTS_ARSTAT=function(nb){ if(nb!=null){ S._noBlur=!!nb; requestRender() } return AR_STAT };   /* 검수용: __KTS_ARSTAT(true) = 블러 끄고 전 값 측정 */
+(function(){ var cb=document.getElementById('flowOut'); if(!cb) return; S.flowOut=LS.get('kts_slope_flowout','0')==='1'; cb.checked=S.flowOut;
+  cb.addEventListener('change',function(){ S.flowOut=cb.checked; LS.set('kts_slope_flowout',cb.checked?'1':'0'); requestRender(); if(V3.on&&V3.gl){ v3arrows(); V3.dirty=true } }) })();
+var AR_STAT=null;
 drawSlopeArrows=function(g,x0,y0,w,h,o){
   if(!T||!T.elev) return;
   var REP=!!(o&&o.report), DO=new Path2D(), nDot=0;   /* 476-4-1 — 리포트: 필지 밖 3° 미만은 화살표 대신 점 */
   var ta=performance.now(), z=S.zoom, W=worldSize(z), mpp=mppAt(z,S.lat), mPerU=CIRC*Math.cos(S.lat*Math.PI/180), mPerV=CIRC;
-  var P=arrTier2D(z), gap=P.gap, est=(w/gap+2)*(h/gap+2); if(est>5000) gap*=Math.sqrt(est/5000);
+  var P=arrTier2D(z), gap=P.gap, est=(w/gap+2)*(h/gap+2); if(est>2000) gap*=Math.sqrt(est/2000);   /* 477-5 — 2,000개 넘으면 간격만 넓힌다 */
   var cx=lng2w(S.lon)*W-x0, cy=lat2w(S.lat)*W-y0, rad=S.radius/mpp, polys=[];
   if(PC&&PC.rings) PC.rings.forEach(function(r){ var a=[]; (r||[]).forEach(function(q){ if(q&&isFinite(q[0])&&isFinite(q[1])) a.push([lng2w(q[0])*W-x0,lat2w(q[1])*W-y0]) }); if(a.length>=3) polys.push(a) });
   function inside(x,y){ return polys.length?ptInPolys(polys,x,y):(Math.abs(x-cx)<=rad&&Math.abs(y-cy)<=rad) }
-  var eps=T.cellW;
-  function dir(u,v){ var e0=elevAt(u-eps,v), e1=elevAt(u+eps,v), e3=elevAt(u,v-eps), e4=elevAt(u,v+eps);
-    if(e0==null||e1==null||e3==null||e4==null) return null; var ax=-(e1-e0)*mPerV, ay=-(e4-e3)*mPerU, L=Math.hypot(ax,ay); return L<1e-9?null:[ax/L,ay/L] }
+  var eps=T.cellW, TBL=S._noBlur?null:elevBlurT(), efn=TBL?function(a,b){ return tbAt(TBL,a,b) }:elevAt;
+  function dir(u,v){ return arrDirAt(efn,u,v,eps) }   /* 477-0·1 — 블러 고도 + 같은 축척 차분 */
+  var OUT=!!S.flowOut||REP;                            /* 477-4 — 기본은 필지 안만(바깥 흐름 스위치·리포트는 바깥도) */
   /* 473 — 이웃 8칸과 섞은 방향(상하좌우 1 · 대각 1/2) — 능선·골짜기 흐름이 끊기지 않게 */
   var sgU=gap/W;
   function dirSm(u,v){ var c=dir(u,v); if(!c) return null; var sx=c[0]*2, sy=c[1]*2;
     for(var dy=-1;dy<=1;dy++) for(var dx=-1;dx<=1;dx++){ if(!dx&&!dy) continue; var d=dir(u+dx*sgU,v+dy*sgU); if(!d) continue; var wt=(dx&&dy)?0.5:1; sx+=d[0]*wt; sy+=d[1]*wt }
     var L=Math.hypot(sx,sy); return L<1e-9?c:[sx/L,sy/L] }
-  var TI=[], HI=[], TO=[], HO=[], cnt=0, nIn=0, samp=[], sCnt=[0,0,0,0,0,0,0,0,0,0], c4=[0,0,0,0];
+  var TI=[], HI=[], TO=[], HO=[], cnt=0, nIn=0, samp=[], sCnt=[0,0,0,0,0,0,0,0,0,0], c4=[0,0,0,0], FT=new Path2D(), FH=new Path2D(), turns=[];
   for(var b=0;b<4;b++){ TI.push(new Path2D()); HI.push(new Path2D()); TO.push(new Path2D()); HO.push(new Path2D()) }
-  var curved=P.nm==='근경', NS=curved?3:1;
+  var curved=P.nm==='근경', NS=curved?4:(P.tl>0.5?2:1);   /* 477-5 — 근경 4걸음(9점) · 중경 2걸음(5점) */
   var stepU=gap/W, iu0=Math.floor((x0-gap)/W/stepU), iu1=Math.ceil((x0+w+gap)/W/stepU), iv0=Math.floor((y0-gap)/W/stepU), iv1=Math.ceil((y0+h+gap)/W/stepU);
   for(var iv=iv0;iv<=iv1;iv++){
     for(var iu=iu0;iu<=iu1;iu++){
       var jx=0;                                                     /* 473 — 반듯한 정격자(월드 고정 — 팬·줌에 흔들리지 않게) */
-      var u=(iu+0.5+jx)*stepU, v=(iv+0.5)*stepU, s=sampleGrid(T.slope,u,v); if(s==null) continue;
+      var u=(iu+0.5+jx)*stepU, v=(iv+0.5)*stepU, s0=sampleGrid(T.slope,u,v); if(s0==null) continue;
+      var TS=TBL?tbSlopeDir(TBL,u,v,mPerU):null, s=TS?TS.slope:s0;   /* 477-1 — 화살표 색·길이는 블러 경사 */
+      if(!OUT&&!inside(u*W-x0,v*W-y0)) continue;
       var d0=dirSm(u,v); if(!d0) continue;
       if(REP&&s<3&&!inside(u*W-x0,v*W-y0)){ var dx_=u*W-x0, dy_=v*W-y0; DO.moveTo(dx_+1.1,dy_); DO.arc(dx_,dy_,1.1,0,Math.PI*2); nDot++; cnt++; continue }
-      var x=u*W-x0, y=v*W-y0, inn=inside(x,y), sc=inn?1:0.82, hd=P.hd*sc, tl=P.tl*sc, bi=bandOf(s); bi=bi<0?0:bi; var b4=arrowBand4(s); b4=b4<0?0:b4;
+      var x=u*W-x0, y=v*W-y0, inn=inside(x,y), sc=inn?1:0.82, hd=P.hd*sc, tl=P.tl*sc*(0.30+0.60*Math.min(s,30)/30)/0.9, bi=bandOf(s); bi=bi<0?0:bi; var b4=arrowBand4(s); b4=b4<0?0:b4;   /* 477-2 — 꼬리만 경사 비례(0.33~1.0배) */
+      var faint=s<2;   /* 477-2 — 2° 미만은 옅은 흰 화살표 */
       var bx, by, ld=d0;
       if(tl>0.5){
         /* 꼬리: 중경은 직선 2점, 근경은 경사 벡터를 따라 앞뒤 3칸씩(7점) 휘는 곡선 */
@@ -3719,12 +3778,13 @@ drawSlopeArrows=function(g,x0,y0,w,h,o){
         for(k=0;k<NS;k++){ var d=curved?dirSm(pu,pv):d0; if(!d) break; pu-=d[0]*segU; pv-=d[1]*segU; back.push([pu,pv]) }
         pu=u; pv=v;
         for(k=0;k<NS;k++){ var d2=curved?dirSm(pu,pv):d0; if(!d2) break; ld=d2; pu+=d2[0]*segU; pv+=d2[1]*segU; fwd.push([pu,pv]) }
-        var pts=back.reverse().concat([[u,v]],fwd), Tp=(inn?TI:TO)[b4];
+        var pts=back.reverse().concat([[u,v]],fwd), Tp=faint?FT:(inn?TI:TO)[b4];
+        for(var qq=1;qq<pts.length-1;qq++){ var a1=Math.atan2(pts[qq][1]-pts[qq-1][1],pts[qq][0]-pts[qq-1][0]), a2=Math.atan2(pts[qq+1][1]-pts[qq][1],pts[qq+1][0]-pts[qq][0]); turns.push(Math.abs(((a2-a1)*180/Math.PI+540)%360-180)) }
         Tp.moveTo(pts[0][0]*W-x0,pts[0][1]*W-y0); for(var q=1;q<pts.length;q++) Tp.lineTo(pts[q][0]*W-x0,pts[q][1]*W-y0);
         bx=pts[pts.length-1][0]*W-x0; by=pts[pts.length-1][1]*W-y0;
         bx-=ld[0]*hd*0.18; by-=ld[1]*hd*0.18;                         /* 꼬리 끝을 머리 밑변 안으로 살짝 묻는다 */
       } else { bx=x-d0[0]*hd*0.5; by=y-d0[1]*hd*0.5 }                  /* 원경 — 줄기 0, 삼각형 가운데가 격자점 */
-      var hw=hd*P.hw, px=-ld[1], py=ld[0], tx=bx+ld[0]*hd, ty=by+ld[1]*hd, Hp=(inn?HI:HO)[b4];
+      var hw=hd*P.hw, px=-ld[1], py=ld[0], tx=bx+ld[0]*hd, ty=by+ld[1]*hd, Hp=faint?FH:(inn?HI:HO)[b4];
       Hp.moveTo(tx,ty); Hp.lineTo(bx+px*hw,by+py*hw); Hp.lineTo(bx-px*hw,by-py*hw); Hp.closePath();
       c4[b4]++;
       if(inn){ nIn++; if(sCnt[bi]<8){ sCnt[bi]++; samp.push({b:bi,s:+s.toFixed(2),x:+x.toFixed(2),y:+y.toFixed(2),ax:+d0[0].toFixed(4),ay:+d0[1].toFixed(4),len:+(tl+hd).toFixed(2),hl:+hd.toFixed(2),sc:1}) } }
@@ -3736,17 +3796,21 @@ drawSlopeArrows=function(g,x0,y0,w,h,o){
     /* 473 — 4색 · 테 없음(색면이 곧 경계). 흰색(0~5°)만 밝은 위성에서 사라지지 않게 옅은 1px */
     g.globalAlpha=alpha;
     for(var c=0;c<4;c++){
-      if(P.tw){ g.strokeStyle=ARROW4[c].hex; g.lineWidth=P.tw; g.stroke(Tt[c]) }
+      if(P.tw){ g.strokeStyle=ARROW4[c].hex; g.lineWidth=P.tw*[0.71,0.88,1.06,1.24][c]; g.stroke(Tt[c]) }   /* 477-2 — 급할수록 굵게(근경 2.4~4.2px) */
       g.fillStyle=ARROW4[c].hex; g.fill(Hh[c]);
       if(c===0){ g.strokeStyle='rgba(0,0,0,.18)'; g.lineWidth=1; g.stroke(Hh[c]) }
     }
   }
+  /* 477-4 — 필지 안쪽만 살짝 어둡게(위성 위·화살표 아래) */
+  if(polys.length){ var dk=new Path2D(); polys.forEach(function(a){ dk.moveTo(a[0][0],a[0][1]); for(var q2=1;q2<a.length;q2++) dk.lineTo(a[q2][0],a[q2][1]); dk.closePath() }); g.fillStyle='rgba(0,0,0,0.30)'; g.fill(dk,'evenodd') }
   if(nDot){ g.globalAlpha=0.45; g.fillStyle='#FFFFFF'; g.fill(DO); g.globalAlpha=1 }
-  layer(TO,HO,0.5);      /* 분석 범위 밖 — 옅게 */
+  g.globalAlpha=0.45; if(P.tw){ g.strokeStyle='#FFFFFF'; g.lineWidth=P.tw*0.8; g.stroke(FT) } g.fillStyle='#FFFFFF'; g.fill(FH); g.globalAlpha=1;
+  layer(TO,HO,0.5);      /* 분석 범위 밖 — 옅게(바깥 흐름 켰을 때만 있음) */
   layer(TI,HI,1);        /* 분석 범위 안 — 진하게 */
   g.restore();
   if(g===ctx){ AR_SAMP=samp; AR_LAST={n:cnt,inside:nIn,tier:P.nm,gap:+gap.toFixed(2),hd:+P.hd.toFixed(2),tl:+P.tl.toFixed(2),tw:+(P.tw||0).toFixed(2),lw:+(P.tw||0).toFixed(2),head:+P.hd.toFixed(2),mode:'tier473',zoom:+z.toFixed(2),
-    gapM:+(gap*mpp).toFixed(2),lenPx:+(P.tl+P.hd).toFixed(2),ratio:+((P.tl+P.hd)/gap).toFixed(3),c4:c4,ms:+(performance.now()-ta).toFixed(2)}; AR_DRAW.push(performance.now()-ta); if(AR_DRAW.length>200) AR_DRAW.shift() }
+    gapM:+(gap*mpp).toFixed(2),lenPx:+(P.tl+P.hd).toFixed(2),ratio:+((P.tl+P.hd)/gap).toFixed(3),c4:c4,ms:+(performance.now()-ta).toFixed(2),ns:NS,blur:!!TBL,out:OUT};
+    turns.sort(function(a,b){return a-b}); AR_STAT={turnMed:turns.length?+turns[Math.floor(turns.length/2)].toFixed(2):null,turnMax:turns.length?+turns[turns.length-1].toFixed(2):null,n:cnt,ms:AR_LAST.ms}; AR_DRAW.push(performance.now()-ta); if(AR_DRAW.length>200) AR_DRAW.shift() }
 };
 /* 화살표 보기에서는 연속지적도(주황 선·지번)를 옅게 — 위성이 가려지지 않게 */
 var _flVW=drawVWImg;
