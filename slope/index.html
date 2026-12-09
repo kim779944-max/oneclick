@@ -100,11 +100,11 @@ main{padding:12px 14px 0}
 .mapwrap.legoff .legend,.mapwrap.legoff .leg3d{display:none!important}
 body.mfullon{overflow:hidden}
 .mapbadge{position:absolute;left:8px;top:8px;display:flex;gap:4px;flex-wrap:wrap;max-width:70%}
-.mapbadge span{font-size:9.5px;font-weight:900;background:rgba(10,17,40,.82);border:1px solid rgba(255,255,255,.14);color:#DCE6F2;border-radius:6px;padding:2px 6px;white-space:nowrap}
+.mapbadge span{font-size:9.5px;font-weight:900;background:rgba(10,17,40,.85);border:1px solid rgba(255,255,255,.14);color:#DCE6F2;border-radius:6px;padding:2px 6px;white-space:nowrap}
 .mapbadge span.warn{color:#FFD9A6;border-color:rgba(255,162,77,.5)}
 .zoomctl{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:4px}
 .zoomctl button{width:30px;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(10,17,40,.85);color:#fff;font-size:15px;font-weight:900;line-height:1;cursor:pointer}
-.legend{position:absolute;left:8px;bottom:8px;right:8px;background:rgba(8,14,30,.82);border:1px solid rgba(255,255,255,.12);border-radius:9px;padding:5px 7px}
+.legend{position:absolute;left:8px;bottom:8px;right:8px;background:rgba(10,17,40,.85);border:1px solid rgba(255,255,255,.12);border-radius:9px;padding:5px 7px}
 .legend .bar{height:9px;border-radius:3px;display:flex;overflow:hidden;border:1px solid rgba(16,22,36,.6)}
 .legend .bar i{flex:1;display:block}
 .legend .bar i+i{border-left:1px solid rgba(16,22,36,.35)}
@@ -1178,7 +1178,7 @@ function drawParcelHL(g,x0,y0,w,h){
   }
   if(!isFinite(bx)||!isFinite(by)) return;
   if(bX<0||bx>w||bY<0||by>h) return; /* 화면 밖 */
-  PC.bb={bx:Math.round(bx),by:Math.round(by),bX:Math.round(bX),bY:Math.round(bY),w:w,h:h};
+  PC.bb={bx:Math.round(bx),by:Math.round(by),bX:Math.round(bX),bY:Math.round(bY),w:w,h:h}; PC.bbG=g;
   g.save();
   /* 반투명 채우기 제거: 위성사진이 뿌옇게 가려지지 않도록 테두리선만 유지 */
   g.lineJoin='round'; g.lineCap='round';
@@ -1186,10 +1186,15 @@ function drawParcelHL(g,x0,y0,w,h){
   g.strokeStyle='#FF6B00'; g.lineWidth=4.5; g.stroke(p);              /* 굵은 오렌지 */
   g.strokeStyle='rgba(255,255,255,.92)'; g.lineWidth=1.4; g.stroke(p);/* 안쪽 흰 선 — 이중 테두리 */
   g.restore();
+}
+/* 476-3-3 — 필지 이름표를 떼어 격자 번호 '뒤에'(위에) 그린다. 지목이 지번 끝에 붙어 오면 '산 302-3 · 임' 으로 */
+function drawParcelTag(g,x0,y0,w,h){
+  if(!PC||!PC.rings||!PC.bb||PC.bbG!==g) return;
+  var bx=PC.bb.bx, by=PC.bb.by, bX=PC.bb.bX;
   /* 지번 이름표 — 필지 위쪽 변이 화면에 들어와 있을 때만 붙인다(확대해 필지가 화면을 덮으면 붙이지 않는다) */
   if(by<6||by>h-6) return;
   g.save();
-  var txt=PC.jibun||'내 필지';
+  var txt=String(PC.jibun||'내 필지').replace(/^(.*\d)\s*([가-힣]{1,2})$/,'$1 · $2');
   g.font='900 11px -apple-system,"Noto Sans KR",sans-serif';
   var tw=g.measureText(txt).width, pw=tw+16, ph=18;
   var lx=clamp((bx+bX)/2,pw/2+5,w-pw/2-5), ly=(by-11);
@@ -3337,20 +3342,45 @@ function drawSlopeCellsVec(g,x0,y0,w,h,cs){
   g.restore();
 }
 /* 번호(5m 칸) + 탭한 칸 오렌지 테두리 — 등고선·필지 경계 위, 표시점 아래에 그린다 */
+/* 476-3-1 — 지도 위 HTML 덮개(칩·범례·확대 버튼·출처)의 캔버스 좌표 사각형 */
+function pxOccRects(){
+  var cv=document.getElementById('mapcv'); if(!cv) return [];
+  var cr=cv.getBoundingClientRect(), out=[];
+  ['.mapbadge','.legend','.zoomctl','.attr','.leg3d'].forEach(function(sel){
+    var e=document.querySelector('.mapwrap '+sel); if(!e||!e.offsetParent) return;
+    var st=getComputedStyle(e); if(st.display==='none'||st.visibility==='hidden') return;
+    var r=e.getBoundingClientRect(); if(!r.width||!r.height) return;
+    out.push([r.left-cr.left-2,r.top-cr.top-2,r.right-cr.left+2,r.bottom-cr.top+2]);
+  });
+  return out;
+}
+window.__KTS_PXOCC=function(){ return {rects:pxOccRects(), drawn:PX_NUMS_DRAWN} };
 function pxDrawOverlay(g,x0,y0,w,h){
   if(!S.lay.px||!PXG||!PXG.total||PXG.T!==T) { if(g===ctx) PX_NUMS_DRAWN=0; return }
   var P=PXG, W=worldSize(S.zoom), cs=P.du*W, bp=cs*P.B, b5=cs*P.sub, drawn=0, sc=pxSnap(g);
   /* 표시 조건은 5m 칸 화면 크기 기준(번호 칸이 10m로 승격돼도 z18 이하에서는 숫자 0개) */
   if(b5>=18&&bp>=18){
     var fs=clamp(bp*0.34,8,13), two=bp>=34;
+    var occ=(g===ctx)?pxOccRects():[], big=bp>Math.min(w,h);
     g.save(); g.textAlign='center'; g.textBaseline='middle'; g.lineJoin='round'; g.lineWidth=2.4;
     for(var t=0;t<P.nums.length;t++){
       var o=P.nums[t], x=(P.gx0+o.ci+0.5)*cs-x0, y=(P.gy0+o.cj+0.5)*cs-y0;
-      /* 번호 칸 사각형이 화면에 걸치면 그 보이는 부분 안으로 이름표를 끌어온다(z21~22 에서 칸이 화면보다 클 때) */
-      var rx0=Math.max(0,o.bi*P.B*cs-x0), ry0=Math.max(0,o.bj*P.B*cs-y0), rx1=Math.min(w,(o.bi+1)*P.B*cs-x0), ry1=Math.min(h,(o.bj+1)*P.B*cs-y0);
+      var fx0=o.bi*P.B*cs-x0, fy0=o.bj*P.B*cs-y0, fx1=fx0+bp, fy1=fy0+bp;
+      var rx0=Math.max(0,fx0), ry0=Math.max(0,fy0), rx1=Math.min(w,fx1), ry1=Math.min(h,fy1);
       if(rx1<=rx0||ry1<=ry0) continue;
-      var ix=Math.min(22,(rx1-rx0)/2), iy=Math.min(22,(ry1-ry0)/2);
-      x=clamp(x,rx0+ix,rx1-ix); y=clamp(y,ry0+iy,ry1-iy);
+      if(!big){
+        /* 476-3-2 — 칸이 화면보다 작으면 칸이 화면 안에 '완전히' 들어올 때만 번호(가장자리 번호가 옆 칸과 붙어 보이지 않게) */
+        if(fx0<0||fy0<0||fx1>w||fy1>h) continue;
+      } else {
+        /* 칸이 화면보다 클 때(z21~22) — 칸 중심이 화면 안일 때 한 개만, 보이는 부분 안으로 끌어온다 */
+        var ccx=(fx0+fx1)/2, ccy=(fy0+fy1)/2; if(ccx<0||ccx>w||ccy<0||ccy>h) continue;
+        var ix=Math.min(22,(rx1-rx0)/2), iy=Math.min(22,(ry1-ry0)/2);
+        x=clamp(x,rx0+ix,rx1-ix); y=clamp(y,ry0+iy,ry1-iy);
+      }
+      /* 476-3-1 — 칩·범례·확대 버튼·출처 글자 아래에 깔리는 번호는 그리지 않는다 */
+      if(occ.length){ var hw=fs*1.6, hh=two?fs*1.25:fs*0.7, hit=false;
+        for(var q=0;q<occ.length;q++){ var R=occ[q]; if(x+hw>R[0]&&x-hw<R[2]&&y+hh>R[1]&&y-hh<R[3]){ hit=true; break } }
+        if(hit) continue; }
       var bi=pxBand(o.mean), dark=bi>=5;
       var fg=dark?'#FFFFFF':'#14202F', st=dark?'#14202F':'#FFFFFF';
       g.font='900 '+fs.toFixed(1)+'px -apple-system,"Noto Sans KR",sans-serif';
@@ -3395,7 +3425,7 @@ drawVWImg=function(g,x0,y0,w,h,kind){
   try{ return _pxVWImg.apply(this,arguments) } finally{ g.restore() }
 };
 var _pxDrawMarker=drawMarker;
-drawMarker=function(g,x0,y0,w,h,o){ pxDrawOverlay(g,x0,y0,w,h); return _pxDrawMarker.apply(this,arguments) };
+drawMarker=function(g,x0,y0,w,h,o){ pxDrawOverlay(g,x0,y0,w,h); drawParcelTag(g,x0,y0,w,h); return _pxDrawMarker.apply(this,arguments) };
 /* 한 프레임 시간(보기별) */
 var PX_FRAME={px:[],arrow:[],z22:[]};
 var _pxRender=render;
