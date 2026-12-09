@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>3D 입체 투어 — KTS 원클릭</title>
+<meta name="theme-color" content="#0b1526">
+<link rel="stylesheet" href="/shared/tour.css?v=20261209a">
+<style>
+:root{--navy:#0b1526;--navy2:#0f1c30;--line:#22324e;--ink:#e9effb;--ink2:#b9c7db;--org:#ff6b00;--org2:#ffa347;--gold:#e0b25a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--navy);color:var(--ink);font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:14px 14px 40px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.top a{min-height:44px;display:inline-flex;align-items:center;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);text-decoration:none;font-weight:700;font-size:14px}
+.top h1{margin:0;font-size:17px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{display:inline-block;padding:2px 8px;border-radius:999px;background:#ff6b0022;color:var(--org2);font-size:11px;font-weight:800;margin-left:6px;vertical-align:2px}
+.note{color:var(--ink2);font-size:12px;line-height:1.6;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="javascript:history.length>1?history.back():location.assign('/listing/home.html')">← 뒤로</a><h1 id="tt">3D 입체 투어</h1></div>
+  <div id="box"></div>
+  <p class="note" id="nt"></p>
+</div>
+<script src="/shared/tour.js?v=20261209a"></script>
+<script>
+(function () {
+  var id = (new URLSearchParams(location.search).get('id') || '').replace(/[^A-Za-z0-9_-]/g, '');
+  var box = document.getElementById('box'), tt = document.getElementById('tt'), nt = document.getElementById('nt');
+  if (!id) { box.className = 'kts-tour'; box.innerHTML = '<div class="fallback">매물 번호가 없습니다.</div>'; return; }
+  var base = '/tour/' + id + '/';
+  fetch(base + 'tour.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (t) {
+    tt.innerHTML = id + ' · 3D 입체' + (t.sample ? '<span class="chip">예시</span>' : '');
+    KTSTour.view(box, t, base);
+    nt.textContent = { single: '사진 1장 · 좌우로 밀어 둘러보기(±45°)', multi: '여러 공간 · ‹ › 또는 오렌지 버튼으로 다음 공간', '360': '360° 사진 · 손가락으로 한 바퀴' }[t.type] || '';
+  }).catch(function () { box.className = 'kts-tour'; box.innerHTML = '<div class="fallback">이 매물의 입체 투어를 찾지 못했습니다.</div>'; });
+})();
+</script>
+</body>
+</html>
