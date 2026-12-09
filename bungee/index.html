@@ -115,6 +115,8 @@ h1 em{font-style:normal;color:var(--or)}
   .poster{border:0}
 }
 </style>
+<link rel="stylesheet" href="/shared/tour.css?v=20261209a">
+<script src="/shared/tour.js?v=20261209a"></script>
 <link rel="manifest" href="/shared/pwa/bungee.webmanifest"></head>
 <body>
 <div id="app">
@@ -188,6 +190,7 @@ h1 em{font-style:normal;color:var(--or)}
         <div><label>주소</label><input id="hAddr" value="경기 하남시 미사강변대로 100"></div>
         <div><label>한 줄 소개</label><input id="hIntro" value="매일 아침 끓이는 사골, 미사에서 가장 진한 국물"></div>
         <div><label>대표 메뉴 (이름 / 값 · 쉼표로 구분)</label><input id="hMenu" value="순대국밥 10,000 / 수육 소 25,000 / 오소리감투 12,000"></div>
+        <div><label>매장 내부 3D 입체 번호 (있을 때만 · <a href="/tour/" style="color:#FFA24D">3D 입체 등록</a>에서 만든 번호)</label><input id="hTour" value="" placeholder="예: ST-001 (없으면 비워 두세요)" autocomplete="off"></div>
       </div>
       <button class="btn" id="hGo" type="button">확인하기</button>
     </div>
@@ -345,7 +348,8 @@ function homeData(){
     var m=x.split(/\s+/); var price=m.pop(); return {nm:m.join(' '), pr:price};
   });
   return {nm:$('#hName').value.trim()||'가게 이름', kind:$('#hKind').value.trim(), tel:$('#hTel').value.trim(),
-    time:$('#hTime').value.trim(), addr:$('#hAddr').value.trim(), intro:$('#hIntro').value.trim(), menu:menu};
+    time:$('#hTime').value.trim(), addr:$('#hAddr').value.trim(), intro:$('#hIntro').value.trim(), menu:menu,
+    tour:String(($('#hTour')||{}).value||'').trim().replace(/[^A-Za-z0-9_-]/g,'')};
 }
 function homeHtml(d){
   return '<div class="shot"><div class="top"><span class="k">'+esc(d.kind||'가게')+'</span>'+
@@ -371,16 +375,32 @@ function homePageHtml(d){
    '<div class="info">'+(d.time?'<div>🕘 '+esc(d.time)+'</div>':'')+(d.addr?'<div>📍 '+esc(d.addr)+'</div>':'')+(d.tel?'<div>📞 '+esc(d.tel)+'</div>':'')+'</div>'+
    (d.menu.length?'<div class="menu">'+d.menu.map(function(m){return '<div class="mi"><b>'+esc(m.nm)+'</b><span class="d"></span><span class="p">'+esc(m.pr)+'</span></div>';}).join('')+'</div>':'')+
    '<a class="cta" href="tel:'+esc((d.tel||'').replace(/[^0-9]/g,''))+'">전화 걸기</a>'+
+   (d.tourOk?'<a class="cta" style="background:#0f1c30;color:#FFA24D;border:1px solid #FF6B00" href="https://autooneclick.com/tour/view.html?id='+encodeURIComponent(d.tour)+'" target="_blank">🔄 매장 3D 입체로 둘러보기</a>':'')+
    '<a class="wm" href="https://autooneclick.com/" target="_blank">autooneclick.com</a>'+
    '</body></html>';
 }
 function renderHome(){
   var d=homeData();lastHome=d;
   $('#hRes').innerHTML='<div class="res"><div class="h"><em>확인</em>'+esc(d.nm)+' 홈피 1장</div>'+
+    '<div id="hTourSlot"></div>'+
     '<div class="device">'+homeHtml(d)+'</div>'+
     '<div class="acts"><button class="go" type="button" id="hFull">전체뷰로 보기</button>'+
     '<button type="button" id="hSave">저장(HTML)</button><button type="button" id="hShare">공유하기</button></div></div>';
   $('#hFull').onclick=function(){openFull('홈피 미리보기','<div class="device">'+homeHtml(d)+'</div>');};
+  /* 459 — 매장·숙소 내부 3D: 입체가 있으면 1칸에 [🔄 3D 입체 보기 | 일반 사진]. 없으면 아무것도 안 그림 */
+  d.tourOk=false;
+  if(d.tour && window.KTSTour){
+    fetch('/tour/index.json',{cache:'no-cache'}).then(function(r){return r.ok?r.json():{};}).then(function(j){
+      if(!(j.tours||{})[d.tour]) { toast('3D 입체 번호 '+d.tour+' 를 찾지 못했습니다'); return; }
+      return fetch('/tour/'+encodeURIComponent(d.tour)+'/tour.json').then(function(r){return r.json();}).then(function(t){
+        var slot=$('#hTourSlot'); if(!slot) return;
+        var base='/tour/'+encodeURIComponent(d.tour)+'/';
+        slot.innerHTML='<div class="tphotos" style="display:flex;gap:6px;overflow-x:auto;margin-bottom:10px">'+(t.spaces||[]).map(function(s){return '<img src="'+esc(base+s.img)+'" alt="'+esc(s.name||'')+'" style="height:180px;border-radius:10px;flex:0 0 auto">';}).join('')+'</div>';
+        d.tourOk=true;
+        KTSTour.tabs([slot.firstChild], d.tour);
+      });
+    }).catch(function(){});
+  }
   $('#hSave').onclick=function(){
     dl((d.nm||'가게')+'_홈피.html',homePageHtml(d),'text/html');
     toast('홈피 파일을 저장했습니다 · 카톡으로 보내면 바로 열립니다');

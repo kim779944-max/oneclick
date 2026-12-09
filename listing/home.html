@@ -57,6 +57,8 @@ html[data-kts-theme="light"] .chips button[aria-pressed="true"]{background:#fff1
 .list{display:grid;gap:10px}
 .card{display:grid;grid-template-columns:104px 1fr;gap:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:10px;min-height:44px}
 .card img{width:104px;height:78px;object-fit:cover;border-radius:8px;display:block}
+.card .cimg{position:relative;display:block;width:104px;height:78px}
+.card .cimg .kts-tour-badge{left:4px;top:4px;font-size:10px;padding:2px 6px}
 .card .noimg{width:104px;height:78px;border-radius:8px;display:grid;place-items:center;font-size:11px;color:var(--muted);border:1px dashed var(--b2);background:var(--p3);text-align:center;line-height:1.25}
 .card .t{font-weight:750;font-size:15px;letter-spacing:-.3px}
 .card .a{font-size:12px;color:var(--muted)}
@@ -74,6 +76,8 @@ html[data-kts-theme="light"] .chips button[aria-pressed="true"]{background:#fff1
 </style>
 <link rel="stylesheet" href="../shared/kts-print.css">
 <script src="../shared/kts-ui.js" defer></script>
+<link rel="stylesheet" href="/shared/tour.css?v=20261209a">
+<script src="/shared/tour-data.js?v=20261209a"></script>
 </head>
 <body>
 <div class="bar"><span class="brandicon" aria-hidden="true"><i></i><i></i><i></i></span><b id="barNm">중개사 홈페이지</b><span class="sp"></span><button class="k-theme" type="button"></button></div>
@@ -91,6 +95,8 @@ html[data-kts-theme="light"] .chips button[aria-pressed="true"]{background:#fff1
     <button type="button" data-f="p40" aria-pressed="false">40억 이하</button>
     <button type="button" data-f="y6" aria-pressed="false">수익률 6% 이상</button>
     <button type="button" data-f="now" aria-pressed="false">즉시 입주</button>
+    <button type="button" data-t="all" aria-pressed="true">전체</button>
+    <button type="button" data-t="tour" aria-pressed="false">🔄 3D 입체만</button>
   </div>
   <div class="nums">
     <label>가격 상한(억 원)<input id="maxP" type="number" inputmode="decimal" min="0" step="0.5" placeholder="예: 40"></label>
@@ -132,6 +138,7 @@ html[data-kts-theme="light"] .chips button[aria-pressed="true"]{background:#fff1
     return c;
   }
   var ALL = [], BRK = {}, VIEW = 'inv', F = { p40: false, y6: false, now: false };
+  var TOUR = false;   /* 459 — 3D 입체만 */
 
   function vcard(b) {
     function v(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/,/g, '\\,').replace(/;/g, '\\;'); }
@@ -162,6 +169,7 @@ html[data-kts-theme="light"] .chips button[aria-pressed="true"]{background:#fff1
       if (F.p40 && !(has(p.sale) && p.sale <= 400000)) return false;
       if (F.y6 && !(c.y != null && c.y >= 6)) return false;
       if (F.now && l.moveIn !== '즉시') return false;
+      if (TOUR && !(window.KTSTourData && KTSTourData.has(l.id))) return false;   /* 459 */
       if (!isNaN(maxP) && !(has(p.sale) && p.sale <= maxP * 10000)) return false;
       if (!isNaN(minY) && !(c.y != null && c.y >= minY)) return false;
       return true;
@@ -178,13 +186,14 @@ html[data-kts-theme="light"] .chips button[aria-pressed="true"]{background:#fff1
         ? [['수익률', c.y != null ? c.y.toFixed(1) + '%' : null, 1], ['실투자금', eok(c.ri), 1], ['월세', c.rent != null ? num(c.rent) + '만' : null, 1], ['매매가', eok(p.sale)]]
         : [['층', l.floors || null, 1], ['면적', f.gross || null, 1], ['주차', has(f.parking) ? f.parking + '대' : null, 1], ['입주', l.moveIn || null, 1]];
       var cardImg = (l.photos || [])[0] || vwMap(l.lat, l.lng);
-      return '<a class="card" href="./?m=' + encodeURIComponent(l.id) + '" data-id="' + esc(l.id) + '">' + (cardImg ? '<img src="' + esc(thumbOf(cardImg)) + '" alt="" loading="lazy">' : '<span class="noimg">지적항공도</span>') +
+      var tb = window.KTSTourData && KTSTourData.has(l.id) ? KTSTourData.badge() : '';   /* 459 — 있는 매물만 모서리 배지 */
+      return '<a class="card" href="./?m=' + encodeURIComponent(l.id) + '" data-id="' + esc(l.id) + '"' + (tb ? ' data-tour="1"' : '') + '><span class="cimg">' + (cardImg ? '<img src="' + esc(thumbOf(cardImg)) + '" alt="" loading="lazy">' : '<span class="noimg">지적항공도</span>') + tb + '</span>' +
         '<div><div class="chipline"><span class="chip deal">' + esc(l.deal) + '</span><span class="chip">' + esc(l.type) + '</span></div><p class="t">' + esc(l.title) + '</p><p class="a">' + esc(l.address) + '</p>' +
         '<p class="a">' + esc(l.id) + ' · ' + (eok(p.sale) ? '매매 ' + eok(p.sale) : '가격 미확인') + '</p></div>' +
         '<div class="kv">' + kv.map(function (x) { return '<div class="' + (x[2] ? 'hl' : '') + '">' + x[0] + '<b>' + (x[1] != null ? esc(x[1]) : UNK) + '</b></div>'; }).join('') + '</div></a>';
     }).join('');
   }
-  function clear() { F = { p40: false, y6: false, now: false }; document.getElementById('maxP').value = ''; document.getElementById('minY').value = ''; sync(); draw(); }
+  function clear() { TOUR = false; syncT(); F = { p40: false, y6: false, now: false }; document.getElementById('maxP').value = ''; document.getElementById('minY').value = ''; sync(); draw(); }
   function sync() { Array.prototype.forEach.call(document.querySelectorAll('[data-f]'), function (b) { b.setAttribute('aria-pressed', F[b.getAttribute('data-f')] ? 'true' : 'false'); }); }
 
   Array.prototype.forEach.call(document.querySelectorAll('[data-f]'), function (b) { b.addEventListener('click', function () { var k = b.getAttribute('data-f'); F[k] = !F[k]; sync(); draw(); }); });
@@ -196,6 +205,10 @@ html[data-kts-theme="light"] .chips button[aria-pressed="true"]{background:#fff1
       draw();
     });
   });
+  /* 459 — [전체] [🔄 3D 입체만] */
+  function syncT() { Array.prototype.forEach.call(document.querySelectorAll('[data-t]'), function (b) { b.setAttribute('aria-pressed', (b.getAttribute('data-t') === 'tour') === TOUR ? 'true' : 'false'); }); }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-t]'), function (b) { b.addEventListener('click', function () { TOUR = b.getAttribute('data-t') === 'tour'; syncT(); draw(); }); });
+  if (window.KTSTourData) KTSTourData.ready(function () { if (ALL && ALL.length) draw(); });
   document.getElementById('maxP').addEventListener('input', draw);
   document.getElementById('minY').addEventListener('input', draw);
   document.getElementById('clr').addEventListener('click', clear);
