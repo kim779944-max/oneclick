@@ -12,7 +12,7 @@
 *{box-sizing:border-box}
 html,body{overflow-x:hidden}
 body{margin:0;background:var(--navy);color:var(--ink);font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:14px}
-.wrap{max-width:760px;margin:0 auto;padding:14px 14px 110px}
+.wrap{max-width:760px;margin:0 auto;padding:14px 14px 170px}
 h1{font-size:19px;margin:6px 0 4px}
 .sub{color:var(--ink2);font-size:12px;margin:0 0 12px}
 .card{background:var(--navy2);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
@@ -44,6 +44,11 @@ select,input[type=text]{width:100%;min-height:44px;border-radius:10px;border:1px
 .msg{font-size:12px;color:var(--ink2);margin-top:8px;line-height:1.6;word-break:keep-all}
 pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:11px;color:var(--ink2);max-height:180px;overflow:auto}
 .top{display:flex;gap:8px;align-items:center}
+.share{display:grid;gap:8px}
+.share .url{display:block;padding:10px;border:1px solid var(--org);border-radius:10px;background:#0b1526;color:var(--org2);font-size:13px;word-break:break-all;text-decoration:none}
+.share .row .btn{flex:1}
+.share a,.share button{scroll-margin:12px 0 180px}
+.bar .share-b{grid-column:1/-1}
 .top a{min-height:40px;display:inline-flex;align-items:center;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);text-decoration:none;font-weight:700;font-size:13px}
 </style>
 </head>
@@ -51,7 +56,7 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
 <div class="wrap">
   <div class="top"><a href="/ceo/">← 대표 바로가기</a></div>
   <h1>3D 입체 등록</h1>
-  <p class="sub">사진을 고르면 종류를 자동으로 판별합니다. 이 기기 안에서만 만들고, 내려받은 파일을 저장소 <b>tour/&lt;매물번호&gt;/</b>에 넣으면 손님 화면에 그대로 뜹니다.</p>
+  <p class="sub">사진을 고르면 종류를 자동으로 판별합니다. 이 기기 안에서만 만들고, <b>[공유 링크 만들기]</b>를 누르면 바로 손님에게 보낼 주소가 나옵니다.</p>
 
   <div class="card">
     <h2><i>1</i>내 매물 고르기</h2>
@@ -84,8 +89,13 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
     <div class="msg" id="pvMsg"></div>
   </div>
 
+  <div class="card" id="shCard" hidden>
+    <h2><i>5</i>공유 링크</h2>
+    <div class="share" id="shBox"></div>
+  </div>
+
   <div class="card" id="outCard" hidden>
-    <h2><i>5</i>저장소에 넣는 법</h2>
+    <h2><i>6</i>저장소에 넣는 법 <small style="color:var(--ink2);font-weight:400">(링크 대신 직접 올릴 때)</small></h2>
     <div class="msg">① 내려받은 <b>사진 묶음(zip)</b>을 풀어 <b>tour/<span class="tidv"></span>/</b>에 넣고 ② <b>tour.json</b>도 같은 폴더에 ③ <b>tour/index.json</b>의 "tours"에 아래 한 줄을 넣습니다.</div>
     <pre id="idxLine"></pre>
   </div>
@@ -103,8 +113,9 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
 </div>
 
 <div class="bar"><div class="in">
+  <button class="btn pri share-b" id="bShare" disabled>공유 링크 만들기</button>
   <button class="btn" id="bPv" disabled>미리보기</button>
-  <button class="btn pri" id="bJson" disabled>tour.json 내려받기</button>
+  <button class="btn" id="bJson" disabled>tour.json 받기</button>
   <button class="btn" id="bZip" disabled>사진 묶음(zip)</button>
 </div></div>
 
@@ -115,7 +126,8 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
   var $ = function (s) { return document.querySelector(s); };
   var NAMES = ['외관', '입구', '실내', '옥상', '주차장'];
   var P = [];            /* {file,name,blob,url,w,h,space} */
-  var MODE = 'auto', inst = null;
+  var MODE = 'auto', inst = null, busy = false;
+  var API = /pages\.dev$/.test(location.hostname) ? '/api/' : 'https://oneclick-4ex.pages.dev/api/';
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function tid() { return ($('#tid').value || '').trim().replace(/[^A-Za-z0-9_-]/g, ''); }
 
@@ -205,7 +217,7 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
   function refresh(soft) {
     var n = P.length, t = typeNow(), ok = n > 0 && !!tid();
     $('#auto').innerHTML = n ? '자동 판정: <b>' + LBL[autoType()] + '</b>' + (MODE !== 'auto' ? ' · 지금은 <b>' + LBL[t] + '</b>(사람이 바꿈)' : '') + ((t !== 'multi' && n > 1) ? ' · 첫 사진 1장만 씁니다' : '') : '사진을 넣으면 자동 판정 결과가 여기에 나옵니다.';
-    $('#bPv').disabled = !n; $('#bJson').disabled = !ok; $('#bZip').disabled = !ok;
+    $('#bPv').disabled = !n; $('#bJson').disabled = !ok; $('#bZip').disabled = !ok; $('#bShare').disabled = !n || busy;
     var id = tid() || '매물번호';
     Array.prototype.forEach.call(document.querySelectorAll('.tidv'), function (e) { e.textContent = id; });
     $('#idxLine').textContent = '"' + id + '": {"type":"' + t + '","n":' + (t === 'multi' ? n : Math.min(1, n)) + ',"updated":"' + new Date().toISOString().slice(0, 10) + '"}';
@@ -253,6 +265,40 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
       save('tour_' + (tid() || '매물') + '_' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.zip', zip(files));
     });
   };
+  /* 5. 공유 링크 — /api/tour 에 올리고 주소를 바로 받는다(KV 미연결이면 zip 으로) */
+  function dataUrl(blob) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = no; r.readAsDataURL(blob); }); }
+  function shareMsg(html) { $('#shCard').hidden = false; $('#shBox').innerHTML = html; $('#shCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  $('#bShare').onclick = function () {
+    if (!P.length || busy) return;
+    var t = typeNow(), use = t === 'multi' ? P : P.slice(0, 1), o = build(true);
+    var sel = $('#pick'), title = sel.value && sel.selectedIndex > 0 ? sel.options[sel.selectedIndex].textContent : (tid() || '');
+    busy = true; refresh(true); $('#bShare').textContent = '올리는 중…';
+    shareMsg('<div class="msg">사진 ' + use.length + '장을 올리는 중입니다…</div>');
+    Promise.all(use.map(function (p) { return dataUrl(p.blob); })).then(function (imgs) {
+      return fetch(API + 'tour', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tid: tid(), type: t, title: title, limit: o.limit, spaces: o.spaces, images: imgs }) });
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.ok && j.url) {
+        shareMsg('<a class="url" id="shUrl" href="' + esc(j.url) + '" target="_blank" rel="noopener">' + esc(j.url) + '</a>' +
+          '<div class="row"><button type="button" class="btn pri" id="bCopy">링크 복사</button><button type="button" class="btn" id="bOpen">새 창으로 보기</button></div>' +
+          '<div class="msg">카톡·문자에 붙여 넣으면 손님 폰에서 바로 입체로 열립니다. 이 링크는 400일 동안 유지됩니다.</div>');
+        $('#bCopy').onclick = function () { copy(j.url, this); };
+        $('#bOpen').onclick = function () { window.open(j.url, '_blank', 'noopener'); };
+      } else if (j && j.code === 'kv_missing') {
+        shareMsg('<div class="msg"><b style="color:var(--org2)">공유 저장소가 아직 연결되지 않아 링크를 만들지 못했습니다.</b><br>대신 <b>사진 묶음(zip)</b>을 내려받아 아래 6번 순서대로 저장소에 넣으면 같은 화면이 뜹니다.</div>' +
+          '<div class="row"><button type="button" class="btn pri" id="bZip2">사진 묶음(zip) 내려받기</button></div>');
+        $('#bZip2').onclick = function () { $('#bZip').click(); };
+      } else {
+        shareMsg('<div class="msg"><b style="color:var(--org2)">' + esc((j && j.msg) || '링크를 만들지 못했습니다.') + '</b><br>다시 누르거나, 사진 묶음(zip)으로 내려받아 주세요.</div>');
+      }
+    }).catch(function () {
+      shareMsg('<div class="msg"><b style="color:var(--org2)">서버에 닿지 못했습니다.</b> 인터넷 연결을 확인한 뒤 다시 누르거나, 사진 묶음(zip)으로 내려받아 주세요.</div>');
+    }).then(function () { busy = false; $('#bShare').textContent = '공유 링크 만들기'; refresh(true); });
+  };
+  function copy(txt, btn) {
+    function done() { var o = btn.textContent; btn.textContent = '복사했습니다 ✓'; setTimeout(function () { btn.textContent = o; }, 1800); }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(done, fallback); else fallback();
+    function fallback() { var ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (_) { prompt('아래 주소를 길게 눌러 복사하세요', txt); } ta.remove(); }
+  }
   window.__tour = { P: P, build: build, zip: zip, crc32: crc32 };   /* 검수용 */
 })();
 </script>

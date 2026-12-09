@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>3D 입체 투어 — KTS 원클릭</title>
 <meta name="theme-color" content="#0b1526">
+<meta name="description" content="손가락으로 밀어 둘러보는 매물 3D 입체 투어 — 외관·입구·실내를 폰에서 바로 봅니다.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="매물 3D 입체 투어 — KTS 원클릭">
+<meta property="og:description" content="손가락으로 밀어 둘러보는 입체 사진 · 외관·입구·실내를 폰에서 바로 봅니다.">
+<meta property="og:image" content="https://autooneclick.com/icon.png">
+<meta property="og:image:alt" content="매물 3D 입체 투어">
+<meta property="og:url" content="https://autooneclick.com/tour/view.html">
+<meta property="og:site_name" content="KTS 원클릭">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="/shared/tour.css?v=20261209a">
 <style>
 :root{--navy:#0b1526;--navy2:#0f1c30;--line:#22324e;--ink:#e9effb;--ink2:#b9c7db;--org:#ff6b00;--org2:#ffa347;--gold:#e0b25a}
@@ -30,12 +40,32 @@ body{margin:0;background:var(--navy);color:var(--ink);font-family:"Noto Sans KR"
   var id = (new URLSearchParams(location.search).get('id') || '').replace(/[^A-Za-z0-9_-]/g, '');
   var box = document.getElementById('box'), tt = document.getElementById('tt'), nt = document.getElementById('nt');
   if (!id) { box.className = 'kts-tour'; box.innerHTML = '<div class="fallback">매물 번호가 없습니다.</div>'; return; }
-  var base = '/tour/' + id + '/';
-  fetch(base + 'tour.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (t) {
-    tt.innerHTML = id + ' · 3D 입체' + (t.sample ? '<span class="chip">예시</span>' : '');
+  var API = /pages\.dev$/.test(location.hostname) ? '/api/' : 'https://oneclick-4ex.pages.dev/api/';
+  var NOTE = { single: '사진 1장 · 좌우로 밀어 둘러보기(±45°)', multi: '여러 공간 · ‹ › 또는 오렌지 버튼으로 다음 공간', '360': '360° 사진 · 손가락으로 한 바퀴' };
+  function meta(k, v) { var m = document.querySelector('meta[property="' + k + '"]'); if (m) m.setAttribute('content', v); }
+  function show(t, base, name) {
+    var esc = function (x) { return String(x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+    tt.innerHTML = esc(name) + ' · 3D 입체' + (t.sample ? '<span class="chip">예시</span>' : '');
+    document.title = name + ' · 3D 입체 투어 — KTS 원클릭';
+    meta('og:title', document.title); meta('og:url', location.href);
     KTSTour.view(box, t, base);
-    nt.textContent = { single: '사진 1장 · 좌우로 밀어 둘러보기(±45°)', multi: '여러 공간 · ‹ › 또는 오렌지 버튼으로 다음 공간', '360': '360° 사진 · 손가락으로 한 바퀴' }[t.type] || '';
-  }).catch(function () { box.className = 'kts-tour'; box.innerHTML = '<div class="fallback">이 매물의 입체 투어를 찾지 못했습니다.</div>'; });
+    nt.textContent = NOTE[t.type] || '';
+  }
+  function fail() { box.className = 'kts-tour'; box.innerHTML = '<div class="fallback">이 매물의 입체 투어를 찾지 못했습니다.<br><small>링크가 오래됐거나 잘못 복사됐을 수 있습니다. 보낸 분께 다시 받아 주세요.</small></div>'; }
+  function fromApi() {      /* 464 — 등록 화면에서 [공유 링크 만들기]로 올린 투어 */
+    return fetch(API + 'tour?id=' + encodeURIComponent(id)).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok || !j.tour) throw 0;
+      var t = j.tour; show(t, '', t.title || t.tid || '매물');
+    });
+  }
+  /* 정적 목록(tour/index.json)에 있으면 tour/<id>/, 없으면 서버 공유본 */
+  fetch('/tour/index.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (ix) {
+    if (ix && ix.tours && ix.tours[id]) {
+      var base = '/tour/' + id + '/';
+      return fetch(base + 'tour.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (t) { show(t, base, id); }).catch(fromApi);
+    }
+    return fromApi();
+  }).catch(fail);
 })();
 </script>
 </body>
