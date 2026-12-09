@@ -2063,13 +2063,13 @@ function psProfilePaint(){
   /* drawProfile() 과 같은 표본(중심 ±150m · 1m 간격) — 인쇄용 흰 바탕으로만 다시 그린다 */
   var perM=1/(CIRC*Math.cos(S.lat*Math.PI/180)), uC=lng2w(S.lon), vC=lat2w(S.lat), pts=[], mn=1e9, mx=-1e9;
   for(var dd=-150;dd<=150;dd+=1){
-    var e=elevAt(S.profile==='ew'?uC+dd*perM:uC, S.profile==='ew'?vC:vC+dd*perM);
+    var e=elevAt(S.profile!=='ns'?uC+dd*perM:uC, S.profile!=='ns'?vC:vC+dd*perM);
     if(e!=null){ if(e<mn)mn=e; if(e>mx)mx=e } pts.push(e);
   }
   if(mn>1e8) return;
   var pad=Math.max(2,(mx-mn)*0.18), lo=mn-pad, hi=mx+pad, L=130, Tp=56, Rr=24, B=50, gw=w-L-Rr, gh=h-Tp-B;
   g.fillStyle='#111827'; g.font='900 32px -apple-system,"Noto Sans KR",sans-serif';
-  g.fillText('단면 '+(S.profile==='ew'?'동 ↔ 서':'남 ↔ 북')+' 300m · 표고 '+fmt(mn,0)+'~'+fmt(mx,0)+'m (차 '+fmt(mx-mn,0)+'m)',L,40);
+  g.fillText('단면 '+(S.profile!=='ns'?'동 ↔ 서':'남 ↔ 북')+' 300m · 표고 '+fmt(mn,0)+'~'+fmt(mx,0)+'m (차 '+fmt(mx-mn,0)+'m)',L,40);
   g.strokeStyle='#E5E7EB'; g.lineWidth=2;
   for(var k=0;k<=3;k++){ var yy=Tp+gh*k/3; g.beginPath(); g.moveTo(L,yy); g.lineTo(L+gw,yy); g.stroke() }
   function path(){ var st=false; g.beginPath(); for(var i=0;i<pts.length;i++){ if(pts[i]==null){st=false;continue} var X=L+gw*i/(pts.length-1), Y=Tp+gh*(1-(pts[i]-lo)/(hi-lo)); if(!st){g.moveTo(X,Y);st=true} else g.lineTo(X,Y) } }
