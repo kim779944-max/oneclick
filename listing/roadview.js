@@ -38,7 +38,7 @@
         return { rings: rings, jibun: (f[0].properties || {}).jibun || '' };
       }).catch(function () { return null; });
   }
-  var CSS = '.rvm{position:fixed;inset:0;z-index:9999;background:#0b1526;display:flex;flex-direction:column;color:#e9effb;font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}'
+  var CSS = '.rvm{position:fixed;inset:0;z-index:2147483000;background:#0b1526;display:flex;flex-direction:column;color:#e9effb;font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}'
     + '.rvm .rvh{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #22324e}.rvm .rvh b{flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.rvm button{min-height:40px;border:1px solid #22324e;background:#0f1c30;color:#e9effb;border-radius:10px;padding:0 12px;font:800 13px/1 inherit;cursor:pointer}'
     + '.rvm button.pri{background:#ff6b00;border-color:#ff6b00;color:#fff}.rvm button.on{border-color:#ff6b00;color:#ffa347}.rvm button:disabled{opacity:.45}'
@@ -96,7 +96,7 @@
         if (o.canAdd && !o.canAdd()) { m.querySelector('#rvN').textContent = '사진 칸 4개가 다 찼습니다 — 하나를 빼고 다시 캡처해 주세요.'; return; }
         var d = null; try { d = cv.toDataURL('image/jpeg', 0.86); } catch (er) { d = null; }
         if (!d) { m.querySelector('#rvN').textContent = '이 지도는 캡처가 막혔습니다 — 거리뷰 새 창에서 스크린샷을 찍어 넣어 주세요.'; return; }
-        var t = new Date(Date.now() + 9 * 3600e3).toISOString(), nm = '로드뷰_' + String(D.jibun || addr).replace(/[\\/:*?"<>|\s]+/g, '') + '_' + deg + '도_' + t.slice(0, 10).replace(/-/g, '') + t.slice(11, 16).replace(':', '') + '.jpg';
+        var t = new Date(Date.now() + 9 * 3600e3).toISOString(), nm = '로드뷰_' + String(D.jibun || addr).replace(/\s+\S$/, '').replace(/[\\/:*?"<>|\s]+/g, '') + '_' + deg + '도_' + t.slice(0, 10).replace(/-/g, '') + t.slice(11, 16).replace(':', '') + '.jpg';
         o.addPhoto(d, nm); root.__KTS_RV_LAST = { name: nm, bytes: d.length, deg: deg };
         close();
       }
