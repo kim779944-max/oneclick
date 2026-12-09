@@ -1507,18 +1507,21 @@ function paintResult(){
   $('#bSl').textContent='경사 '+fmt(R.sl,1)+'°';
   $('#kEl').innerHTML=fmt(R.el,0)+'<small>m</small>';
   $('#kSl').innerHTML=fmt(R.sl,1)+'<small>°</small>';
-  $('#kAvg').innerHTML=fmt(R.mean,1)+'<small>°</small>';
-  $('#kMax').innerHTML=fmt(R.p95,1)+'<small>°</small>';
+  var X=SX();   /* 476-1-1 — 표와 같은 필지 셀 기준 */
+  $('#kAvg').innerHTML=X?fmt(X.mean,1)+'<small>°</small>':'<small>계산 중…</small>';
+  $('#kMax').innerHTML=X?fmt(X.p95,1)+'<small>°</small>':'<small>계산 중…</small>';
   $('#kRng').innerHTML=fmt(R.emax-R.emin,0)+'<small>m</small>';
   $('#kAsp').textContent=dirName(R.as)+' ('+fmt(R.as,0)+'°)';
   $('#addr').innerHTML='주소 <b>'+esc(S.addr)+'</b> · '+S.lat.toFixed(5)+', '+S.lon.toFixed(5);
   /* 11장 P2 — 예시 필지가 「내 땅」으로 오해되지 않게 지도 위 흐린 띠 */
   var dt=$('#demoTag'); if(dt) dt.style.display=/예시/.test(String(S.addr||''))?'':'none';
-  $('#dist').innerHTML='반경 '+S.radius+'m 안에서 <b>15° 넘는 땅 '+fmt(R.g15p,0)+'%</b> · <b>25° 넘는 땅 '+fmt(R.g25p,0)+'%</b> · 평균 경사 '+pctOf(R.mean);
-  var v=verdictOf(R.mean,R.p95,R.g15p,R.g25p);
-  var vd=$('#vd'); vd.className='verdict'+(v.c?' '+v.c:'');
-  vd.innerHTML='<b>'+v.t+'</b><span>'+v.s+'</span>';
-  $('#resTag').textContent=S.radius+'m 평균 '+fmt(R.mean,1)+'°';
+  $('#dist').innerHTML=X?('이 '+X.lab+'에서 <b>15° 넘는 땅 '+pct1(X.g15p)+'</b> · <b>25° 넘는 땅 '+pct1(X.g25p)+'</b> · 평균 경사 '+fmt(X.mean,1)+'°('+pctOf(X.mean)+')'
+    +'<br><small>반경 '+S.radius+'m 평균 '+fmt(R.mean,1)+'° (참고)</small>'):'계산 중…';
+  var vd=$('#vd');
+  if(X){ var v=verdictOf(X.mean,X.p95,X.g15p,X.g25p); vd.className='verdict'+(v.c?' '+v.c:''); vd.innerHTML='<b>'+v.t+'</b><span>'+v.s+'</span>' }
+  else { vd.className='verdict'; vd.innerHTML='<b>계산 중…</b><span>필지 격자를 채우는 중입니다</span>' }
+  $('#resTag').textContent=X?(X.lab+' 평균 '+fmt(X.mean,1)+'°'):'계산 중…';
+  if(typeof slopeBasePaint==='function') slopeBasePaint();
 }
 function pctOf(deg){return fmt(Math.tan(deg*Math.PI/180)*100,0)+'%'}
 function dirName(a){
@@ -1532,9 +1535,52 @@ function verdictOf(mean,p95,g15,g25){
   if(mean<7) return {c:'good',t:'완만한 땅',s:m+' — 대지 조성 부담이 적습니다. 진입로 경사와 우수 흐름을 보세요.'};
   if(mean<12) return {c:'',t:'완경사 구릉',s:m+' — 앞뒤로 1~2m 터파기·성토가 생깁니다. 옹벽·배수 견적을 함께 보세요.'};
   if(mean<18) return {c:'',t:'경사 있는 땅',s:m+' — 절·성토와 옹벽, 진입로 계단 설치가 필요합니다. 토목비까지 넣은 총액으로 비교하세요.'};
-  if(mean<25) return {c:'bad',t:'급경사',s:m+' — 15° 넘는 구간이 '+fmt(g15,0)+'%입니다. 개발행위 허가·산지전용·재해 검토가 필요합니다.'};
-  return {c:'bad',t:'험준한 산지',s:m+' — 25° 넘는 구간이 '+fmt(g25,0)+'%입니다. 도로·옹벽·인허가를 먼저 확인해야 하는 땅입니다.'};
+  if(mean<25) return {c:'bad',t:'급경사',s:m+' — 15° 넘는 구간이 '+pct1(g15)+'입니다. 개발행위 허가·산지전용·재해 검토가 필요합니다.'};
+  return {c:'bad',t:'험준한 산지',s:m+' — 25° 넘는 구간이 '+pct1(g25)+'입니다. 도로·옹벽·인허가를 먼저 확인해야 하는 땅입니다.'};
 }
+/* 476-1-1 — 카드·판정·리포트용 '필지 내부 셀' 통계. 표(pxStatData)와 같은 셀 집합(PXG.mask)을 읽기만 한다(엔진 무수정). */
+function parcelStat(){
+  var P=PXG; if(!P||!P.total||!P.sl) return null;
+  var cm2=P.cm*P.cm, vals=[], s15=0,s25=0,s=0,n=0;
+  for(var k=0;k<P.sl.length;k++){
+    if(!P.mask[k]) continue;
+    var v=P.sl[k]; if(v==null||!isFinite(v)) continue;
+    vals.push(v); s+=v; n++;
+    if(v>=15) s15++; if(v>=25) s25++;
+  }
+  if(!n) return null;
+  vals.sort(function(a,b){return a-b});
+  var mean=s/n, q95=vals[Math.min(n-1,Math.floor(n*0.95))];
+  return {mean:mean, p95:q95, g15p:s15/n*100, g25p:s25/n*100, area:n*cm2, cells:n, radius:P.r, parcel:!!P.parcel, capped:P.capped, tiny:P.tiny};
+}
+function radiusStat(){ var R=RES||{}; return {mean:R.mean,p95:R.p95,g15p:R.g15p,g25p:R.g25p,radius:S.radius} }
+/* 카드·리포트가 쓰는 숫자 — 필지 셀(없으면 null: 반경 값으로 대충 채우지 않는다). 필지를 못 읽었으면 '분석 범위' */
+function SX(){ var PS=null; try{ if(T){ pxEnsure(); PS=parcelStat() } }catch(e){ PS=null } if(!PS) return null;
+  return {mean:PS.mean,p95:PS.p95,g15p:PS.g15p,g25p:PS.g25p,lab:PS.parcel?'필지':'분석 범위',ps:PS} }
+/* 리포트·문구용 — 필지 셀이 끝내 없을 때만 반경 값(이름을 반경으로 밝혀서) */
+function SXr(){ var X=SX(); if(X) return X; var R=RES||{}; return {mean:R.mean,p95:R.p95,g15p:R.g15p,g25p:R.g25p,lab:'반경 '+S.radius+'m',ps:null} }
+/* 476-1-2 — 0을 0%로 뭉개지 않는다 */
+function pct1(x){
+  if(x==null||!isFinite(x)) return '—';
+  if(x>0&&x<0.1) return '0.1% 미만';
+  return (Math.round(x*10)/10).toFixed(1)+'%';
+}
+window.__KTS_STATCMP=function(){
+  if(T) pxEnsure();
+  var PS=parcelStat(), P=PXG, R=RES||{};
+  if(!PS||!P) return {err:'PXG 없음 — pxEnsure 먼저'};
+  var g15=0,g25=0,m=0,n=0,cm2=P.cm*P.cm;
+  for(var k=0;k<P.sl.length;k++){ if(!P.mask[k]||!isFinite(P.sl[k])) continue; var v=P.sl[k]; n++; m+=v; if(v>=15)g15++; if(v>=25)g25++ }
+  g15=g15/n*100; g25=g25/n*100; m=m/n;
+  var D=pxStatData(), t15=0, t25=0; D.bands.forEach(function(b){ if(SLOPE10[b.i].lo>=15) t15+=b.pct; if(SLOPE10[b.i].lo>=25) t25+=b.pct });
+  function r1(x){ return Math.round(x*10)/10 }
+  return {parcel:{mean:+PS.mean.toFixed(2),g15:+PS.g15p.toFixed(2),g25:+PS.g25p.toFixed(2),p95:+PS.p95.toFixed(2),cells:PS.cells,area:+PS.area.toFixed(1)},
+          radiusOld:{mean:+(R.mean||0).toFixed(2),g15:+(R.g15p||0).toFixed(2),g25:+(R.g25p||0).toFixed(2)},
+          table:{g15:+t15.toFixed(2),g25:+t25.toFixed(2),sumArea:D.totalArea,sumPct:D.sumPct},
+          card:{avg:($('#kAvg')||{}).textContent,max:($('#kMax')||{}).textContent,dist:($('#dist')||{}).textContent,tag:($('#resTag')||{}).textContent},
+          check:{g15CardEqTable:r1(PS.g15p)===r1(g15)&&r1(t15)===r1(g15), g25CardEqTable:r1(PS.g25p)===r1(g25)&&r1(t25)===r1(g25), meanCardEqTable:r1(PS.mean)===r1(m)},
+          tableSumArea:+(P.total*cm2).toFixed(1)};
+};
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 
 /* ---------------- 단면도 ---------------- */
@@ -1918,10 +1964,11 @@ function paintCard(c,withBase){
   g.fillText('경사(°) 10단계 · 화살표 = 물이 흐르는 방향 · 5m 격자',mx,ly+52);
   /* 수치 */
   var ty=my+mh+40+40, cw=W/2-40, chh=78;
+  var X=SXr();   /* 476-1-1 — 웹 카드와 같은 필지 셀 숫자 */
   var rows=[['중심 표고',fmt(R.el,0)+' m'],['중심 경사',fmt(R.sl,1)+'° ('+pctOf(R.sl)+')'],
-            ['사면 방향',dirName(R.as)],['반경 '+S.radius+'m 평균',fmt(R.mean,1)+'°'],
-            ['가장 급한 곳(상위 5%)',fmt(R.p95,1)+'°'],['표고 차',fmt(R.emax-R.emin,0)+' m'],
-            ['15° 초과 면적',fmt(R.g15p,0)+' %'],['25° 초과 면적',fmt(R.g25p,0)+' %']];
+            ['사면 방향',dirName(R.as)],[X.lab+' 평균',fmt(X.mean,1)+'°'],
+            ['가장 급한 곳(상위 5%)',fmt(X.p95,1)+'°'],['표고 차',fmt(R.emax-R.emin,0)+' m'],
+            ['15° 초과 면적',pct1(X.g15p)],['25° 초과 면적',pct1(X.g25p)]];
   rows.forEach(function(r,i){
     var x=40+(i%2)*(cw+16), y=ty+Math.floor(i/2)*chh;
     g.fillStyle='#0B1729'; g.fillRect(x,y,cw,chh-12);
@@ -1930,14 +1977,14 @@ function paintCard(c,withBase){
     g.fillStyle='#F3F6FA'; g.font='900 27px -apple-system,"Noto Sans KR",sans-serif'; g.fillText(r[1],x+14,y+56);
   });
   var vy=ty+4*chh+12;
-  var v=verdictOf(R.mean,R.p95,R.g15p,R.g25p);
+  var v=verdictOf(X.mean,X.p95,X.g15p,X.g25p);
   g.fillStyle='rgba(255,107,0,.15)'; g.fillRect(40,vy,820,104);
   g.strokeStyle='rgba(255,107,0,.55)'; g.strokeRect(40,vy,820,104);
   g.fillStyle='#FFFFFF'; g.font='900 28px -apple-system,"Noto Sans KR",sans-serif'; g.fillText(v.t,62,vy+38);
   g.fillStyle='#D7E1EC'; wrap(g,v.s,62,vy+72,780,24,'700 17px -apple-system,"Noto Sans KR",sans-serif');
   /* 꼬리 */
   g.fillStyle='#7C8DA6'; g.font='700 16px -apple-system,"Noto Sans KR",sans-serif';
-  g.fillText('좌표 '+S.lat.toFixed(5)+', '+S.lon.toFixed(5)+' · 반경 '+S.radius+'m · 화살표·숫자 5m 격자 기준',40,H-150);
+  g.fillText('좌표 '+S.lat.toFixed(5)+', '+S.lon.toFixed(5)+' · '+X.lab+' 내부 5m 격자 기준 · 반경 '+S.radius+'m 평균 '+fmt(R.mean,1)+'°(참고)',40,H-150);
   wrap(g,'지형은 공개 수치표고(SRTM 계열 30m)를 5m 격자로 다시 계산한 그림입니다. 인허가·설계·매매 판단은 국토정보플랫폼 5m 수치지형도와 공부(公簿)로 확인하세요.',40,H-118,820,22,'700 15px -apple-system,"Noto Sans KR",sans-serif');
   g.fillStyle='#FFA24D'; g.font='900 18px -apple-system,sans-serif'; g.fillText('KTS 원클릭 · 지번·경사도 지도',40,H-30);
   if(!paidUser()){
@@ -2045,8 +2092,9 @@ function fillPrintSheet(){
   $('#psAddr').textContent=a;
   $('#psCoord').textContent='좌표 '+S.lat.toFixed(5)+', '+S.lon.toFixed(5)+' · 반경 '+S.radius+'m';
   psMapPaint();
-  var kv=[['중심 표고',fmt(R.el,0)+' m'],['중심 경사',fmt(R.sl,1)+'° ('+pctOf(R.sl)+')'],['사면 방향',dirName(R.as)],['반경 '+S.radius+'m 평균',fmt(R.mean,1)+'°'],
-          ['가장 급한 곳(상위 5%)',fmt(R.p95,1)+'°'],['표고 차',fmt(R.emax-R.emin,0)+' m'],['15° 초과',fmt(R.g15p,0)+' %'],['25° 초과',fmt(R.g25p,0)+' %']];
+  var X=SXr();
+  var kv=[['중심 표고',fmt(R.el,0)+' m'],['중심 경사',fmt(R.sl,1)+'° ('+pctOf(R.sl)+')'],['사면 방향',dirName(R.as)],[X.lab+' 평균',fmt(X.mean,1)+'°'],
+          ['가장 급한 곳(상위 5%)',fmt(X.p95,1)+'°'],['표고 차',fmt(R.emax-R.emin,0)+' m'],['15° 초과',pct1(X.g15p)],['25° 초과',pct1(X.g25p)],['반경 '+S.radius+'m 평균',fmt(R.mean,1)+'°']];
   $('#psKv').innerHTML=kv.map(function(r){ return '<div><span>'+r[0]+'</span><b>'+r[1]+'</b></div>' }).join('');
   pxEnsure();
   var D=pxStatData(), h='<table><thead><tr><th>경사 구간</th><th>색상</th><th>면적(㎡)</th><th>구성비(%)</th></tr></thead><tbody>';
@@ -2055,7 +2103,7 @@ function fillPrintSheet(){
     h+='<tr class="sum"><td>합계</td><td class="c">—</td><td>'+pxFmt(D.totalArea,1)+'</td><td>'+pxFmt(D.sumPct,2)+'</td></tr>';
   } else h+='<tr><td colspan="4" style="text-align:center">채울 칸이 없습니다 — 필지를 다시 골라 주세요</td></tr>';
   $('#psTbl').innerHTML=h+'</tbody></table>';
-  var v=verdictOf(R.mean,R.p95,R.g15p,R.g25p), vd=$('#psVd');
+  var v=verdictOf(X.mean,X.p95,X.g15p,X.g25p), vd=$('#psVd');
   vd.className='ps-vd'+(v.s.length>90?' long':'');
   vd.innerHTML='<p><b>판정 · '+esc(v.t)+'</b>'+esc(v.s)+'</p>';
   psProfilePaint();
@@ -2078,13 +2126,14 @@ $('#saveImg').addEventListener('click',exportPng);
   paint();
 })();
 function summaryText(){
-  var R=RES||{}, v=verdictOf(R.mean,R.p95,R.g15p,R.g25p);
+  var R=RES||{}, X=SXr(), v=verdictOf(X.mean,X.p95,X.g15p,X.g25p);
   return ['[필지 경사도 분석] '+stamp(),
   '주소: '+(S.addr||'-'),
   '좌표: '+S.lat.toFixed(5)+', '+S.lon.toFixed(5),
   '중심 표고 '+fmt(R.el,0)+'m · 경사 '+fmt(R.sl,1)+'°('+pctOf(R.sl)+') · '+dirName(R.as),
-  '반경 '+S.radius+'m: 평균 '+fmt(R.mean,1)+'° · 상위 5% '+fmt(R.p95,1)+'° · 표고차 '+fmt(R.emax-R.emin,0)+'m',
-  '15° 초과 '+fmt(R.g15p,0)+'% · 25° 초과 '+fmt(R.g25p,0)+'%',
+  X.lab+' 평균 '+fmt(X.mean,1)+'° · 가장 급한 곳(상위 5%) '+fmt(X.p95,1)+'° · 표고차 '+fmt(R.emax-R.emin,0)+'m',
+  '15° 초과 '+pct1(X.g15p)+' · 25° 초과 '+pct1(X.g25p),
+  '반경 '+S.radius+'m 평균 '+fmt(R.mean,1)+'° (참고)',
   '판정: '+v.t+' — '+v.s,
   '출처: KTS 원클릭 지번·경사도 지도 (autooneclick.com/slope/)',
   '※ 공개 DEM 30m 보간 · 참고용, 인허가 판단은 공부와 관청 확인'].join('\n');
@@ -2131,13 +2180,13 @@ function openResult(){
   var R=RES;
   $('#resAddr').innerHTML=esc(S.addr||'선택한 지점')+'<small>'+S.lat.toFixed(5)+', '+S.lon.toFixed(5)+' · 반경 '+S.radius+'m · '+stamp()+'</small>';
   paintShot();
-  var v=verdictOf(R.mean,R.p95,R.g15p,R.g25p), vd=$('#vd2');
+  var X=SXr(), v=verdictOf(X.mean,X.p95,X.g15p,X.g25p), vd=$('#vd2');
   vd.className='verdict'+(v.c?' '+v.c:''); vd.innerHTML='<b>'+v.t+'</b><span>'+v.s+'</span>';
   $('#kv2').innerHTML=
     kvRow('중심 표고',fmt(R.el,0),'m')+kvRow('중심 경사',fmt(R.sl,1),'°')+
-    kvRow('평균 경사',fmt(R.mean,1),'°')+kvRow('가장 급한 곳',fmt(R.p95,1),'°')+
+    kvRow(X.lab+' 평균 경사',fmt(X.mean,1),'°')+kvRow('가장 급한 곳(상위 5%)',fmt(X.p95,1),'°')+
     kvRow('표고 차',fmt(R.emax-R.emin,0),'m')+kvRow('사면 방향',dirName(R.as),'')+
-    kvRow('15° 초과',fmt(R.g15p,0),'%')+kvRow('25° 초과',fmt(R.g25p,0),'%');
+    kvRow('15° 초과',pct1(X.g15p).replace('%',''),pct1(X.g15p).indexOf('%')>0?'%':'')+kvRow('25° 초과',pct1(X.g25p).replace('%',''),pct1(X.g25p).indexOf('%')>0?'%':'');
   $('#resCredit').classList.toggle('off',paidUser());
   $('#resTag2').textContent='결과 전체뷰';
   $('#res').classList.add('on');
@@ -3220,6 +3269,7 @@ function buildPx(){
   /* 성능 안전장치 — 6×6 이상이 너무 느리면 3×3 으로 낮추고 알린다 */
   if(PXG.ms>700&&SUBDIV>3){ SUBDIV=3; pxPaintSub(); toast('칸이 많아 격자 밀도를 3×3으로 낮췄습니다'); return buildPx() }
   pxPaintStat();
+  if(RES&&!buildPx._busy){ buildPx._busy=1; setTimeout(function(){ buildPx._busy=0; paintResult() },0) }   /* 476-1-1 — 필지 셀이 바뀌면 카드도 다시 */
   return PXG;
 }
 function pxStale(){
