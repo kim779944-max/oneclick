@@ -482,6 +482,11 @@ function load(){
     if(o){
       S.rows = (o.rows||[]).map((r,i)=>({id:i+1,...r}));
       S.tpl = o.tpl || S.tpl;
+      /* 458 — 저장된 문구의 「대박나세요.{상호}」처럼 마침표·물음표·느낌표 뒤에 붙은 {상호}에 한 칸(지우지 않고 고쳐서 다시 저장) */
+      if(S.tpl && typeof S.tpl.body === 'string'){
+        const fixed = S.tpl.body.replace(/([.!?])[ \t]*\{상호\}/g, '$1 {상호}').replace(/[ \t]{2,}/g, ' ');
+        if(fixed !== S.tpl.body){ S.tpl.body = fixed; S._tplFixed = true; }
+      }
       S.logs = o.logs||[]; S.cur = o.cur||0;
       S.mode = o.mode||'phone'; S.gap=o.gap||5;
       S.rateTouched = !!o.rateTouched; S.rate = S.rateTouched ? (o.rate||0) : 8;   /* 452 — 직접 고친 단가만 유지 */
@@ -652,7 +657,8 @@ function fill(text, r){
   return (text||'')
     .replace(/\{상호\}/g, r&&r.name?r.name:'')
     .replace(/\{대표\}/g, r&&r.ceo?r.ceo:'')
-    .replace(/\{주소\}/g, r&&r.addr?r.addr:'');
+    .replace(/\{주소\}/g, r&&r.addr?r.addr:'')
+    .replace(/[ \t]+$/gm, '');              /* 458 — 줄 끝 공백만 정리(마침표 뒤 공백은 지우지 않음) */
 }
 function bytes(s){ return new TextEncoder().encode(s||'').length; }
 const OPTOUT_LINE = "\n무료수신거부: 회신 '거부' · 지니기업";
@@ -1222,6 +1228,7 @@ function saveTargetsCSV(){
 /* ---------- 시작 ---------- */
 function boot(){
   load();
+  if(S._tplFixed){ delete S._tplFixed; save(); }   /* 458 — 고친 문구를 다시 저장 */
   $('#tTitle').value = S.tpl.title||'';
   $('#tBody').value = S.tpl.body||'';
   $('#mode').value = S.mode;
