@@ -1,0 +1,212 @@
+/* 459 — 3D 입체 투어 뷰어 (공통 부품)
+ *
+ *  KTSTour.view(el, tour, base)        : el 안에 뷰어 1개. tour = tour.json 내용, base = 사진 폴더('/tour/BN-2048/')
+ *  KTSTour.tabs(hostEls, id, opts)     : 상세 1칸에 [🔄 3D 입체 보기 | 일반 사진] 두 탭. 투어가 없으면 아무것도 하지 않는다(탭 숨김).
+ *  KTSTour.detect(files|imgs)          : 자동 판별 → '360' | 'multi' | 'single'
+ *
+ *  종류별 뷰어(대표님 확정 3종)
+ *   single : 일반 사진 1장 → 좌우 제한 회전(기본 ±45°, 넘지 않음). 벽이 휘지 않게 평면 이동 + 아주 약한 기울기만.
+ *   multi  : 일반 사진 2~6장 → 공간 전환(‹ › · 자동 3초 · 멈춤 · 핫스팟). 시차는 낮게(살짝만 입체).
+ *   360    : 2:1 사진 → 구형 360°(Three.js). 위아래 끝은 시야 제한 + 가림 띠로 이음새를 감춘다.
+ *  Three.js 는 360 에만, CDN 1개(three@0.160). 실패하면 그 자리에 [사진으로 보기] 로 대체 — 빈 화면 금지.
+ */
+(function (root) {
+  'use strict';
+  var THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
+  var threeP = null;
+  function loadThree() {
+    if (root.__KTS_THREE) return Promise.resolve(root.__KTS_THREE);
+    if (!threeP) threeP = new Function('u', 'return import(u)')(THREE_URL).then(function (m) { root.__KTS_THREE = m; return m; });
+    return threeP;
+  }
+  function h(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function src(base, img) { return /^(https?:|blob:|data:|\/)/.test(img) ? img : (base || '') + img; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  /* ---------- 자동 판별 ---------- */
+  var HINT = /360|equirect|panorama|pano|ricoh|theta|insta360/i;
+  function detect(items) {
+    items = items || [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i] || {}, w = it.width || it.naturalWidth || 0, hh = it.height || it.naturalHeight || 0, nm = it.name || '';
+      if (w && hh && Math.abs(w / hh - 2) <= 0.1 && w >= 3000) return '360';      /* 2:1 ±5% · 가로 3,000px 이상 */
+      if (HINT.test(nm) || HINT.test(it.exif || '')) return '360';
+    }
+    return items.length >= 2 ? 'multi' : 'single';
+  }
+
+  /* ---------- 끌기 공통 ---------- */
+  function drag(el, onMove, onEnd) {
+    var on = false, x0 = 0, y0 = 0;
+    el.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; on = true; x0 = e.clientX; y0 = e.clientY; try { el.setPointerCapture(e.pointerId); } catch (er) {} });
+    el.addEventListener('pointermove', function (e) { if (!on) return; onMove(e.clientX - x0, e.clientY - y0); x0 = e.clientX; y0 = e.clientY; });
+    function up() { if (on) { on = false; onEnd && onEnd(); } }
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
+  }
+
+  /* ---------- single: 제한 회전 ---------- */
+  function viewSingle(box, tour, base) {
+    var sp = (tour.spaces || [])[0] || {}, LIM = clamp(+tour.limit || 45, 30, 45);   /* 60~90°(=±30~45°)만 허용 */
+    var st = h('div', 'stage'), im = h('img', 'pic'); im.alt = sp.name || '사진'; im.draggable = false; im.src = src(base, sp.img);
+    st.appendChild(im); box.appendChild(st);
+    box.appendChild(h('span', 'lbl', esc(sp.name || '실내')));
+    var yawEl = h('span', 'yaw', '0°'); box.appendChild(yawEl);
+    box.appendChild(h('span', 'hint', '좌우로 밀어 둘러보기 · ±' + LIM + '°'));
+    var yaw = 0;
+    function paint() {
+      var bw = box.clientWidth, bh = box.clientHeight, iw = im.naturalWidth || 4, ih = im.naturalHeight || 3;
+      var w = Math.max(bw * 1.35, ih ? bh * iw / ih : bw);     /* 화면보다 넓게 — 움직일 여유 */
+      im.style.width = w + 'px'; im.style.height = (w * ih / iw) + 'px'; im.style.top = ((bh - w * ih / iw) / 2) + 'px';
+      var room = (w - bw) / 2, dx = -(yaw / LIM) * room;
+      im.style.transform = 'translateX(' + (-w / 2 + dx) + 'px) perspective(1400px) rotateY(' + (yaw * 0.08).toFixed(2) + 'deg)';
+      yawEl.textContent = (yaw > 0 ? '+' : '') + Math.round(yaw) + '°';
+      box.dataset.yaw = yaw.toFixed(1);
+    }
+    im.onload = paint; window.addEventListener('resize', paint);
+    drag(box, function (dx) { yaw = clamp(yaw - dx * 90 / Math.max(240, box.clientWidth), -LIM, LIM); paint(); });
+    box.tabIndex = 0;
+    box.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft') { yaw = clamp(yaw - 5, -LIM, LIM); paint(); } if (e.key === 'ArrowRight') { yaw = clamp(yaw + 5, -LIM, LIM); paint(); } });
+    box._setYaw = function (v) { yaw = clamp(v, -LIM, LIM); paint(); return yaw; };   /* 검수용 */
+    paint();
+    return { destroy: function () { window.removeEventListener('resize', paint); } };
+  }
+
+  /* ---------- multi: 공간 전환 ---------- */
+  function viewMulti(box, tour, base) {
+    var S = (tour.spaces || []).slice(0, 6), cur = 0, timer = null, playing = true, PAR = 10;   /* 시차 10px — 살짝만 */
+    var st = h('div', 'stage'); box.appendChild(st);
+    var imgs = S.map(function (s, i) { var im = h('img', 'pic fit' + (i ? ' hide' : '')); im.alt = s.name || ''; im.draggable = false; im.src = src(base, s.img); im.loading = i < 2 ? 'eager' : 'lazy'; st.appendChild(im); return im; });
+    var lbl = h('span', 'lbl'); box.appendChild(lbl);
+    var dots = h('div', 'dots', S.map(function () { return '<i></i>'; }).join('')); box.appendChild(dots);
+    var hsWrap = h('div'); box.appendChild(hsWrap);
+    var prev = h('button', 'nav p', '‹'), next = h('button', 'nav n', '›'), play = h('button', 'play', '❚❚ 멈춤');
+    prev.type = next.type = play.type = 'button'; prev.setAttribute('aria-label', '이전 공간'); next.setAttribute('aria-label', '다음 공간');
+    box.appendChild(prev); box.appendChild(next); box.appendChild(play);
+    var px = 0, py = 0;
+    function tilt() { var im = imgs[cur]; if (im) im.style.transform = 'scale(1.06) translate(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px)'; }
+    function go(i) {
+      cur = (i + S.length) % S.length;
+      imgs.forEach(function (im, j) { im.classList.toggle('hide', j !== cur); });
+      lbl.textContent = (cur + 1) + '/' + S.length + ' · ' + (S[cur].name || '공간');
+      Array.prototype.forEach.call(dots.children, function (d, j) { d.className = j === cur ? 'on' : ''; });
+      hsWrap.innerHTML = '';
+      (S[cur].hotspots || []).forEach(function (hs) {
+        if (hs.to == null || !S[hs.to]) return;
+        var b = h('button', 'hs', esc(hs.label || S[hs.to].name || '다음') + ' →'); b.type = 'button';
+        b.style.left = (clamp(+hs.x || 0.7, 0.2, 0.72) * 100) + '%'; b.style.top = (clamp(+hs.y || 0.5, 0.2, 0.78) * 100) + '%';
+        b.addEventListener('click', function () { stop(); go(hs.to); });
+        hsWrap.appendChild(b);
+      });
+      box.dataset.cur = cur; tilt();
+    }
+    function stop() { playing = false; clearInterval(timer); timer = null; play.textContent = '▶ 자동'; }
+    function start() { playing = true; clearInterval(timer); timer = setInterval(function () { go(cur + 1); }, 3000); play.textContent = '❚❚ 멈춤'; }
+    prev.addEventListener('click', function () { stop(); go(cur - 1); });
+    next.addEventListener('click', function () { stop(); go(cur + 1); });
+    play.addEventListener('click', function () { playing ? stop() : start(); });
+    var sx = 0;
+    drag(box, function (dx, dy) { sx += dx; px = clamp(px + dx * 0.15, -PAR, PAR); py = clamp(py + dy * 0.15, -PAR / 2, PAR / 2); tilt(); },
+      function () { if (Math.abs(sx) > 60) { stop(); go(cur + (sx < 0 ? 1 : -1)); } sx = 0; px = py = 0; tilt(); });
+    function onOri(e) { if (e.gamma == null) return; px = clamp(e.gamma / 3, -PAR, PAR); py = clamp((e.beta - 45) / 6, -PAR / 2, PAR / 2); tilt(); }
+    window.addEventListener('deviceorientation', onOri);
+    go(0); if (S.length > 1) start(); else { prev.hidden = next.hidden = play.hidden = true; }
+    return { destroy: function () { clearInterval(timer); window.removeEventListener('deviceorientation', onOri); } };
+  }
+
+  /* ---------- 360: 구형 ---------- */
+  function view360(box, tour, base) {
+    var sp = (tour.spaces || [])[0] || {}, alive = true, raf = 0, ren = null;
+    box.appendChild(h('span', 'lbl', esc(sp.name || '360°')));
+    var hint = h('span', 'hint', '손가락으로 한 바퀴 둘러보기'); box.appendChild(hint);
+    var wait = h('div', 'fallback', '입체 화면을 준비하고 있습니다…'); box.appendChild(wait);
+    function fallback() {
+      if (!alive) return;
+      wait.innerHTML = '입체 화면을 열 수 없어 사진으로 보여 드립니다.<button type="button">사진으로 보기</button>';
+      wait.querySelector('button').addEventListener('click', function () {
+        box.innerHTML = ''; var st = h('div', 'stage'); st.style.overflowX = 'auto'; st.style.touchAction = 'pan-x';
+        var im = h('img'); im.src = src(base, sp.img); im.alt = sp.name || '360 사진'; im.style.height = '100%'; im.style.maxWidth = 'none';
+        st.appendChild(im); box.appendChild(st); box.appendChild(h('span', 'lbl', esc(sp.name || '사진')));
+      });
+      box.dataset.fallback = '1';
+    }
+    loadThree().then(function (THREE) {
+      if (!alive) return;
+      var w = box.clientWidth || 360, hh = box.clientHeight || 270;
+      ren = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      ren.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); ren.setSize(w, hh);
+      var scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(70, w / hh, 1, 1100);
+      var geo = new THREE.SphereGeometry(500, 60, 40); geo.scale(-1, 1, 1);
+      new THREE.TextureLoader().load(src(base, sp.img), function (tex) {
+        if (!alive) return;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        scene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex })));
+        wait.remove(); box.insertBefore(ren.domElement, box.firstChild);
+        box.appendChild(h('div', 'mask t')); box.appendChild(h('div', 'mask b'));
+        box.dataset.ready = '1';
+      }, undefined, fallback);
+      var lon = +sp.yaw || 0, lat = 0, auto = true;
+      drag(box, function (dx, dy) { auto = false; lon -= dx * 0.18; lat = clamp(lat + dy * 0.18, -55, 55); });   /* 위아래 끝단은 가림 */
+      function loop() {
+        if (!alive) return;
+        if (auto) lon += 0.04;
+        var phi = (90 - lat) * Math.PI / 180, th = lon * Math.PI / 180;
+        cam.lookAt(500 * Math.sin(phi) * Math.cos(th), 500 * Math.cos(phi), 500 * Math.sin(phi) * Math.sin(th));
+        ren.render(scene, cam); box.dataset.lon = lon.toFixed(1); box.dataset.lat = lat.toFixed(1);
+        raf = requestAnimationFrame(loop);
+      }
+      loop();
+      root.addEventListener('resize', function () { var W = box.clientWidth, H = box.clientHeight; if (!W || !H || !ren) return; ren.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); });
+    }).catch(fallback);
+    return { destroy: function () { alive = false; cancelAnimationFrame(raf); if (ren) { try { ren.dispose(); } catch (e) {} } } };
+  }
+
+  /* ---------- 공개 ---------- */
+  function view(el, tour, base) {
+    el.innerHTML = ''; el.classList.add('kts-tour'); delete el.dataset.fallback;
+    var t = String(tour && tour.type || '');
+    if (!tour || !(tour.spaces || []).length) { el.appendChild(h('div', 'fallback', '입체 투어 사진이 없습니다.')); return { destroy: function () {} }; }
+    el.dataset.type = t;
+    return t === '360' ? view360(el, tour, base) : t === 'multi' ? viewMulti(el, tour, base) : viewSingle(el, tour, base);
+  }
+
+  var idxP = null;
+  function indexP() {
+    if (root.KTSTourData) return new Promise(function (ok) { root.KTSTourData.ready(ok); });
+    if (!idxP) idxP = fetch('/tour/index.json?v=' + Math.floor(Date.now() / 600000), { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { return (j && j.tours) || {}; }, function () { return {}; });
+    return idxP;
+  }
+
+  /* 상세 1칸 두 탭 — hostEls: 일반 사진 쪽 요소(배열 가능). 투어 없으면 탭도 만들지 않는다. */
+  function tabs(hostEls, id, opts) {
+    opts = opts || {};
+    hostEls = [].concat(hostEls).filter(Boolean);
+    if (!hostEls.length || !id) return Promise.resolve(null);
+    var base = opts.base || ('/tour/' + encodeURIComponent(id) + '/');
+    /* 목록(index.json)에 있는 매물만 tour.json 을 부른다 — 없는 매물에 404 를 만들지 않음 */
+    return indexP().then(function (T) {
+      if (!opts.base && !T[id]) return null;
+      return fetch(base + 'tour.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; });
+    }).then(function (tour) {
+      if (!tour || !(tour.spaces || []).length) return null;
+      var first = hostEls[0];
+      if (first.previousElementSibling && first.previousElementSibling.classList.contains('kts-tour-tabs')) return null;   /* 두 번 붙이지 않음 */
+      var bar = h('div', 'kts-tour-tabs', '<button type="button" role="tab" aria-selected="true" data-t="3d">🔄 3D 입체 보기</button><button type="button" role="tab" aria-selected="false" data-t="ph">일반 사진</button>');
+      bar.setAttribute('role', 'tablist');
+      var box = h('div'); box.setAttribute('role', 'tabpanel');
+      first.parentNode.insertBefore(bar, first); first.parentNode.insertBefore(box, first);
+      var disp = hostEls.map(function (e) { return e.style.display; }), inst = null;
+      function show(k) {
+        Array.prototype.forEach.call(bar.children, function (b) { b.setAttribute('aria-selected', b.dataset.t === k ? 'true' : 'false'); });
+        if (k === '3d') { hostEls.forEach(function (e) { e.style.display = 'none'; }); box.style.display = ''; if (!inst) inst = view(box, tour, base); }
+        else { if (inst) { inst.destroy(); inst = null; box.innerHTML = ''; } box.style.display = 'none'; hostEls.forEach(function (e, i) { e.style.display = disp[i]; }); }
+        opts.onChange && opts.onChange(k);
+      }
+      bar.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) show(b.dataset.t); });
+      show(opts.start === 'ph' ? 'ph' : '3d');          /* 처음 열면 3D 먼저(다시 그릴 때만 보던 탭) */
+      return { tour: tour, show: show, bar: bar, box: box };
+    });
+  }
+
+  root.KTSTour = { view: view, tabs: tabs, detect: detect, loadThree: loadThree, THREE_URL: THREE_URL };
+})(window);

@@ -15,7 +15,7 @@
 <meta property="og:site_name" content="KTS 원클릭">
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="/shared/tour.css?v=20261209a">
+<link rel="stylesheet" href="/shared/tour.css?v=20261210a">
 <style>
 :root{--navy:#0b1526;--navy2:#0f1c30;--line:#22324e;--ink:#e9effb;--ink2:#b9c7db;--org:#ff6b00;--org2:#ffa347;--gold:#e0b25a}
 *{box-sizing:border-box}
@@ -26,22 +26,33 @@ body{margin:0;background:var(--navy);color:var(--ink);font-family:"Noto Sans KR"
 .top h1{margin:0;font-size:17px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip{display:inline-block;padding:2px 8px;border-radius:999px;background:#ff6b0022;color:var(--org2);font-size:11px;font-weight:800;margin-left:6px;vertical-align:2px}
 .note{color:var(--ink2);font-size:12px;line-height:1.6;margin-top:10px}
+/* 475 — 뷰어는 화면을 꽉 채운다(모서리 0 · 좌우 여백 0) */
+#box,#drone{margin:0 -14px;border-radius:0}
+#box.kts-tour,#drone.kts-tour{max-height:none;aspect-ratio:auto;height:min(78vh,calc(100vw*1.1))}
+@media (min-width:900px){#box.kts-tour,#drone.kts-tour{height:72vh}}
+.vsw{display:flex;gap:6px;margin:0 0 8px}
+.vsw button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--navy2);color:var(--ink2);font:800 13px/1 "Noto Sans KR","Malgun Gothic",sans-serif;cursor:pointer}
+.vsw button.on{background:var(--org);border-color:var(--org);color:#fff}
+details.nt{margin-top:8px}details.nt summary{color:var(--ink2);font-size:12px;cursor:pointer}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top"><a href="javascript:history.length>1?history.back():location.assign('/listing/home.html')">← 뒤로</a><h1 id="tt">3D 입체 투어</h1></div>
+  <div class="vsw hide" id="vsw" hidden><button type="button" data-v="photo" class="on">📷 입체 사진</button><button type="button" data-v="drone">🚁 드론 뷰</button></div>
   <div id="box"></div>
-  <p class="note" id="nt"></p>
+  <div id="drone" hidden></div>
+  <details class="nt"><summary>보는 방법</summary><p class="note" id="nt"></p></details>
 </div>
-<script src="/shared/tour.js?v=20261209a"></script>
+<script src="/shared/tour.js?v=20261210a"></script>
+<script src="/shared/drone3d.js?v=20261210a"></script>
 <script>
 (function () {
   var id = (new URLSearchParams(location.search).get('id') || '').replace(/[^A-Za-z0-9_-]/g, '');
   var box = document.getElementById('box'), tt = document.getElementById('tt'), nt = document.getElementById('nt');
   if (!id) { box.className = 'kts-tour'; box.innerHTML = '<div class="fallback">매물 번호가 없습니다.</div>'; return; }
   var API = 'https://oneclick-4ex.pages.dev/api/';   /* 465 — autooneclick.com(정적)에서도 항상 이 주소로 */
-  var NOTE = { single: '사진 1장 · 좌우로 밀어 둘러보기(±45°)', multi: '여러 공간 · ‹ › 또는 오렌지 버튼으로 다음 공간', '360': '360° 사진 · 손가락으로 한 바퀴' };
+  var NOTE = { single: '사진 1장 · 좌우로 밀어 둘러보기(±35° · 가까운 땅·건물·하늘이 서로 다르게 움직이는 2.5D)', multi: '여러 공간 · ‹ › 또는 오렌지 버튼으로 다음 공간', '360': '360° 사진 · 손가락으로 한 바퀴' };
   function meta(k, v) { var m = document.querySelector('meta[property="' + k + '"]'); if (m) m.setAttribute('content', v); }
   function show(t, base, name) {
     var esc = function (x) { return String(x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -50,6 +61,23 @@ body{margin:0;background:var(--navy);color:var(--ink);font-family:"Noto Sans KR"
     meta('og:title', document.title); meta('og:url', location.href);
     KTSTour.view(box, t, base);
     nt.textContent = NOTE[t.type] || '';
+    droneSetup(t);
+  }
+  /* 475 — 주소·좌표가 있는 투어(또는 &q=)면 [드론 뷰] 스위치를 연다 */
+  function droneSetup(t) {
+    var qp = new URLSearchParams(location.search), q = (qp.get('q') || t.addr || '').trim(), lat = +(qp.get('lat') || t.lat), lon = +(qp.get('lon') || t.lon);
+    var loc = (isFinite(lat) && isFinite(lon) && lat && lon) ? { lat: lat, lon: lon } : (q ? { q: q } : null);
+    var sw = document.getElementById('vsw'), dr = document.getElementById('drone'), inst = null;
+    if (!loc || !window.KTSDrone) return;
+    sw.hidden = false; sw.classList.remove('hide');
+    sw.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return; var v = b.dataset.v;
+      Array.prototype.forEach.call(sw.children, function (x) { x.classList.toggle('on', x === b); });
+      box.hidden = v === 'drone'; dr.hidden = v !== 'drone';
+      if (v === 'drone' && !inst) inst = KTSDrone.view(dr, loc);
+      nt.textContent = v === 'drone' ? '드론 뷰 · 60초에 한 바퀴 자동 회전 · 가로로 밀어 돌리기 · 세로로 밀어 고도 · 두 손가락으로 거리 (지형 공개 DEM · 위성 참고용)' : (NOTE[t.type] || '');
+    });
+    if (qp.get('v') === 'drone') { var db = sw.querySelector('[data-v="drone"]'); if (db) db.click(); }
   }
   function fail() { box.className = 'kts-tour'; box.innerHTML = '<div class="fallback">이 매물의 입체 투어를 찾지 못했습니다.<br><small>링크가 오래됐거나 잘못 복사됐을 수 있습니다. 보낸 분께 다시 받아 주세요.</small></div>'; }
   function fromApi() {      /* 464 — 등록 화면에서 [공유 링크 만들기]로 올린 투어 */
