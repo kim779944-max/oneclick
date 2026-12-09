@@ -101,7 +101,7 @@ async function gemini(key, b) {
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { responseMimeType: 'application/json', temperature: b.purpose === 'hello' ? 0.9 : 0.3, maxOutputTokens: 512 } }),
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { responseMimeType: 'application/json', temperature: b.purpose === 'hello' ? 0.9 : 0.3, maxOutputTokens: 4096 } }),
       });
       if (!r.ok) { lastErr = new Error('upstream_' + r.status); if (r.status === 429) break; continue; }
       const d = await r.json();
