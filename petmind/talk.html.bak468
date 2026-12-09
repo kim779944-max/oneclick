@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1526">
+<title>AI 펫 소통 — 상태 보기·클리커·휘슬 · 동물 번역기</title>
+<meta name="description" content="강아지·고양이를 고르고 카메라·마이크를 켜면 AI가 사진 1장과 소리 숫자로 지금 상태(편안·놀이 요청·경계·불안 등)와 신뢰도를 알려 주고, 클리커·휘슬 신호와 반응을 기록합니다. 녹음·영상은 저장하지 않습니다.">
+<link rel="icon" href="../icon.png">
+<style>
+/* 원클릭 토큰 — 딥네이비 · 오렌지 (CLAUDE.md 1장) */
+:root{--navy:#0b1526;--navy2:#0f1c30;--line:#22324e;--ink:#e9effb;--ink2:#b9c7db;--org:#ff6b00;--org2:#ffa347;--gold:#e0b25a}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--navy);color:var(--ink);overflow-x:hidden}
+body{font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:14px;line-height:1.5;-webkit-text-size-adjust:100%}
+button{font-family:inherit;cursor:pointer}
+.top{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--navy2);position:sticky;top:0;z-index:20}
+.top a{color:var(--org2);font-size:12.5px;font-weight:900;text-decoration:none;white-space:nowrap}
+.top b{flex:1;min-width:0;font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wrap{max-width:560px;margin:0 auto;padding:12px 14px 40px}
+.honest{padding:12px 14px;border-radius:12px;border:1px solid var(--org);background:rgba(255,107,0,.12);font-size:12.5px;line-height:1.7;word-break:keep-all}
+.honest b{color:var(--org2)}
+.honest small{display:block;margin-top:6px;line-height:1.6;color:var(--ink2);font-size:11.5px}
+.card{margin-top:12px;border:1px solid var(--line);border-radius:15px;background:var(--navy2);padding:12px}
+.card h2{margin:0 0 9px;font-size:13px;font-weight:900;display:flex;align-items:center;gap:7px}
+.card h2 i{font-style:normal;font-size:10.5px;font-weight:900;color:var(--navy);background:linear-gradient(90deg,var(--org),var(--org2));border-radius:6px;padding:1px 7px}
+.pets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pets button{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 6px;border-radius:12px;border:1px solid var(--line);background:#12203c;color:var(--ink);font-size:15px;font-weight:900}
+.pets button span{font-size:24px;line-height:1}
+.pets button.on{background:linear-gradient(135deg,var(--org),var(--org2));border-color:var(--org);color:var(--navy)}
+.sens{display:grid;grid-template-columns:1fr;gap:10px}
+.sen{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--navy)}
+.sen .h{display:flex;align-items:center;gap:8px}
+.sen .h b{flex:1;font-size:13px;font-weight:900}
+.tg{padding:9px 13px;border-radius:10px;border:1px solid var(--org);background:rgba(255,107,0,.14);color:var(--org2);font-size:12.5px;font-weight:900;white-space:nowrap}
+.tg.on{background:linear-gradient(135deg,var(--org),var(--org2));color:var(--navy)}
+.meter{position:relative;height:14px;margin-top:9px;border-radius:999px;background:#12203c;border:1px solid var(--line);overflow:hidden}
+.meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,var(--gold),var(--org));transition:width .08s linear}
+.meter em{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.8}
+.sen .st{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:11px;color:var(--ink2)}
+.sen .st b{color:var(--ink);font-variant-numeric:tabular-nums}
+.sen input[type=range]{width:100%;margin-top:6px;accent-color:#ff6b00}
+.cam{display:none;margin-top:9px;gap:8px;align-items:flex-start}
+.cam.on{display:flex}
+.cam video{width:120px;height:90px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#000;transform:scaleX(-1)}
+.cam p{margin:0;font-size:11px;color:var(--ink2);line-height:1.5}
+/* 441 — 전신 점선 프레임 · 정지화면 위 부위 동그라미 */
+.cam .vw{position:relative;flex:0 0 auto;line-height:0}
+.cam .vw::after{content:'';position:absolute;inset:5px;border:1.5px dashed var(--org2);border-radius:6px;pointer-events:none}
+.cam p b{display:block;margin-top:3px;font-size:12px;color:var(--org2);word-break:keep-all}
+.guide{margin:8px 0 0;font-size:12px;color:var(--ink2);line-height:1.55;word-break:keep-all}
+.guide b{color:var(--org2)}
+.shot{margin-top:10px}
+.shot canvas{display:block;width:100%;max-width:100%;height:auto;border-radius:10px;border:1px solid var(--line);background:#000}
+.shot small{display:block;margin-top:4px;font-size:11px;color:var(--ink2)}
+.parts{margin:8px 0 0;padding:0;list-style:none}
+.parts li{display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px;line-height:1.5;word-break:keep-all}
+.parts li:first-child{border-top:0}
+.parts li b{flex:0 0 3.4em;color:var(--org2);font-weight:900}
+.aiwarn{margin:8px 0 0;padding:8px 10px;border-radius:10px;border:1px solid var(--gold);background:rgba(224,178,90,.08);font-size:12.5px;color:var(--gold);line-height:1.55;word-break:keep-all}
+.retake{margin-top:8px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#12203c;color:var(--ink);font-size:14px;font-weight:800}
+.msg{margin-top:7px;font-size:11.5px;color:var(--org2);min-height:0}
+.auto{display:flex;align-items:flex-start;gap:8px;margin-top:8px;font-size:12px;color:var(--ink2);line-height:1.5}
+.auto span{flex:1;min-width:0;word-break:keep-all}
+.auto b{color:var(--ink)}
+.auto input{flex:0 0 auto;width:18px;height:18px;margin:1px 0 0;accent-color:#ff6b00}
+.sigs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sig{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:#12203c;color:var(--ink);text-align:left}
+.sig b{font-size:14px;font-weight:900}
+.sig small{font-size:11px;color:var(--ink2);line-height:1.4}
+.sig.play{border-color:var(--org);box-shadow:0 0 0 3px rgba(255,107,0,.25)}
+.big{display:flex;align-items:center;gap:10px;margin-top:10px;padding:12px;border-radius:12px;border:1px dashed var(--line);background:var(--navy)}
+.big .face{font-size:34px;line-height:1}
+.big b{display:block;font-size:15px;font-weight:900}
+.big span{font-size:11.5px;color:var(--ink2)}
+.logh{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.logh b{flex:1;font-size:12px;color:var(--ink2)}
+.logh button{padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:#12203c;color:var(--ink);font-size:12px;font-weight:900}
+.logh button.p{background:linear-gradient(135deg,var(--org),var(--org2));border-color:var(--org);color:var(--navy)}
+table.log{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+table.log th,table.log td{border-bottom:1px solid var(--line);padding:8px 4px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.log th{color:var(--ink2);font-weight:800;font-size:11px}
+table.log td.n{text-align:right;font-variant-numeric:tabular-nums}
+table.log col.c1{width:22%}table.log col.c2{width:24%}table.log col.c3{width:30%}table.log col.c4{width:24%}
+.empty{font-size:12px;color:var(--ink2);padding:6px 0}
+.foot{margin-top:14px;font-size:12px;color:var(--ink2);line-height:1.75;word-break:keep-all}
+.foot a{color:var(--org2)}
+/* 기록 미리보기 — 확대 · 뒤로 · 저장 */
+.pv{position:fixed;inset:0;z-index:60;background:rgba(5,10,20,.86);display:none;flex-direction:column}
+.pv.on{display:flex}
+.pv .bar{display:flex;align-items:center;gap:9px;padding:9px 12px;background:var(--navy2);border-bottom:1px solid var(--line)}
+.pv .bar b{flex:1;font-size:13px;font-weight:900}
+.pv .bar button,.pv .ft button{padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:#12203c;color:var(--ink);font-weight:900;font-size:12px}
+.pv .ft button.p{background:linear-gradient(135deg,var(--org),var(--org2));border-color:var(--org);color:var(--navy)}
+.pv .stage{flex:1;overflow:auto;padding:14px;text-align:center}
+.pv .stage img{background:#fff;box-shadow:0 8px 24px rgba(0,0,0,.5);max-width:none}
+.pv .ft{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--navy2);border-top:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--navy2);border:1px solid var(--org);color:var(--ink);font-size:12.5px;font-weight:800;padding:9px 14px;border-radius:999px;opacity:0;transition:.25s;z-index:70;pointer-events:none;max-width:calc(100vw - 30px);text-align:center}
+.toast.on{opacity:1}
+body.pvon .toast{bottom:auto;top:64px}
+.aibtn{display:block;width:100%;min-height:52px;border-radius:12px;border:0;background:linear-gradient(135deg,var(--org),var(--org2));color:var(--navy);font-size:16px;font-weight:900}
+.aibtn:disabled{background:#2a3954;color:#8796ae}
+.aimsg{margin-top:8px;font-size:13px;color:var(--org2);line-height:1.6;word-break:keep-all}
+.aimsg:empty{display:none}
+.aires{margin-top:10px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--navy)}
+.ail{display:flex;align-items:baseline;gap:10px}
+.ail b{flex:1;font-size:20px;font-weight:900}
+.ail span{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.conf{position:relative;height:12px;margin-top:8px;border-radius:999px;background:#12203c;border:1px solid var(--line);overflow:hidden}
+.conf i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,var(--gold),var(--org));transition:width .3s}
+.conf em{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.7}
+.aires.low .ail b{color:var(--gold)}
+.aiadv{margin:9px 0 0;font-size:14px;line-height:1.6}
+.aireason{margin:4px 0 0;font-size:12.5px;color:var(--ink2);word-break:keep-all;overflow-wrap:anywhere}
+.aiadv{word-break:keep-all}
+.aisig{margin-top:10px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--org);background:rgba(255,107,0,.14);color:var(--org2);font-size:14px;font-weight:900}
+.aisum{font-size:13px;line-height:1.6;color:var(--ink2);margin-bottom:6px}
+.aisum b{color:var(--org2)}
+.aisum:empty{display:none}   /* 미리보기 중 알림이 저장 단추를 가리지 않게 위로 */
+#printLog{display:none}
+@media print{body *{visibility:hidden}#printLog,#printLog *{visibility:visible}#printLog{display:block;position:absolute;left:0;top:0;width:100%}#printLog img{width:180mm}}
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="./">← 동물 번역기</a>
+  <b>AI 펫 소통</b>
+  <a href="https://autooneclick.com/" target="_blank" rel="noopener">쇼룸</a>
+</div>
+<div class="wrap">
+  <div class="honest" role="note">
+    <b>AI 상태 보기</b>를 누르면 카메라 <b>사진 1장</b>과 <b>소리 숫자 3개</b>(크기·최고·떨림 — 녹음 아님)를 AI에 보내 지금 상태를 <b>추정</b>합니다. 동물의 말을 번역하는 것이 아니며, 애매하면 <b>“판단 어려움”</b>이라고 그대로 말합니다.
+    <small>마이크·카메라는 버튼을 누를 때만 켜집니다. 사진은 분석에만 쓰고 저장하지 않으며, 녹음·영상은 만들지 않습니다.</small>
+  </div>
+
+  <section class="card">
+    <h2><i>①</i>누구와 이야기할까요</h2>
+    <div class="pets" id="pets">
+      <button type="button" class="on" data-p="dog"><span>🐶</span>강아지</button>
+      <button type="button" data-p="cat"><span>🐱</span>고양이</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><i>②</i>듣기 · 보기</h2>
+    <div class="sens">
+      <div class="sen">
+        <div class="h"><b>🎤 소리 크기</b><button type="button" class="tg" id="micBtn">마이크 켜기</button></div>
+        <div class="meter"><i id="micBar"></i><em id="micTh"></em></div>
+        <div class="st"><span>지금 <b id="micVal">0</b>%</span><span>반응 기준 <b id="micThV">55</b>%</span></div>
+        <input type="range" id="micRange" min="15" max="95" value="55" aria-label="소리 반응 기준">
+        <div class="msg" id="micMsg"></div>
+      </div>
+      <div class="sen">
+        <div class="h"><b>📷 움직임</b><button type="button" class="tg" id="camBtn">카메라 켜기</button></div>
+        <div class="meter"><i id="camBar"></i><em id="camTh"></em></div>
+        <div class="st"><span>지금 <b id="camVal">0</b>%</span><span>반응 기준 <b id="camThV">18</b>%</span></div>
+        <input type="range" id="camRange" min="4" max="60" value="18" aria-label="움직임 반응 기준">
+        <div class="cam" id="camBox"><div class="vw"><video id="vid" playsinline muted></video></div><p>화면 속 밝기 변화로 움직임 크기만 잽니다. 영상은 저장·전송하지 않습니다.<b>머리부터 꼬리까지 전신이 다 보이게 찍어 주세요</b></p></div>
+        <div class="msg" id="camMsg"></div>
+      </div>
+    </div>
+    <label class="auto"><input type="checkbox" id="autoOn" checked><span>기준을 넘으면 신호음 자동 반응 — 큰 소리 → <b>진정</b> · 움직임 → <b>이리와</b></span></label>
+  </section>
+
+  <section class="card" id="aiCard">
+    <h2><i>AI</i>지금 상태 보기 <span style="font-weight:700;color:var(--ink2);font-size:12px">사진 1장 + 3초 소리 크기</span></h2>
+    <button type="button" class="aibtn" id="aiBtn">AI로 상태 보기 (3초)</button>
+    <p class="guide">📸 <b>머리부터 꼬리까지 전신이 다 보이게</b> 찍어 주세요. 사진을 찍으면 카메라·마이크는 바로 꺼지고, 그 사진으로 귀·입·앞다리·꼬리를 짚어 드립니다.</p>
+    <div class="aimsg" id="aiMsg" role="status" aria-live="polite"></div>
+    <div class="shot" id="shotBox" hidden><canvas id="shotCv" role="img" aria-label="찍은 사진과 부위 표시"></canvas><small>찍은 사진은 이 화면에만 보이고 저장·전송하지 않습니다(분석 1회 제외).</small></div>
+    <div class="aires" id="aiRes" hidden>
+      <div class="ail"><b id="aiLabel">—</b><span id="aiConfT">신뢰도 0</span></div>
+      <div class="conf"><i id="aiConf"></i><em style="left:40%"></em></div>
+      <p class="aiadv" id="aiAdv"></p>
+      <p class="aireason" id="aiReason"></p>
+      <ul class="parts" id="aiParts"></ul>
+      <p class="aiwarn" id="aiWarn" hidden></p>
+      <button type="button" class="retake" id="aiRetake" hidden>다시 찍기</button>
+      <button type="button" class="aisig" id="aiSig" hidden>추천 신호 내기</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><i>③</i>신호 4종 · 클리커·휘슬</h2>
+    <div class="sigs" id="sigs"></div>
+    <div class="big" id="bigNow"><span class="face" id="bigFace">🐶</span><div><b id="bigT">대기 중</b><span id="bigS">신호음을 누르거나 마이크·카메라를 켜 보세요.</span></div></div>
+  </section>
+
+  <section class="card" id="aiLogCard">
+    <h2><i>④</i>AI 기록 — 상태 → 신호 → 반응(5초)</h2>
+    <div class="logh"><b id="aiLogSum">0건</b><button type="button" id="aiLogClear">지우기</button><button type="button" class="p" id="aiLogView">기록 보기</button></div>
+    <div class="aisum" id="aiSum"></div>
+    <table class="log" id="aiLogTable" hidden><colgroup><col style="width:17%"><col style="width:27%"><col style="width:22%"><col style="width:34%"></colgroup>
+      <thead><tr><th>시각</th><th>상태(신뢰도)</th><th>신호</th><th>반응 5초</th></tr></thead><tbody id="aiLogBody"></tbody></table>
+  </section>
+
+  <section class="card">
+    <h2><i>⑤</i>신호음 기록</h2>
+    <div class="logh"><b id="logSum">0건</b><button type="button" id="logClear">지우기</button><button type="button" class="p" id="logSave">기록 저장</button></div>
+    <table class="log"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"></colgroup>
+      <thead><tr><th>시각</th><th>계기</th><th>신호음</th><th style="text-align:right">강도</th></tr></thead><tbody id="logBody"></tbody></table>
+    <div class="empty" id="logEmpty">아직 기록이 없습니다.</div>
+  </section>
+
+  <div class="foot">신호음은 사람이 정한 <b>시연용 소리</b>입니다(동물 행동학 처방 아님). 짖음·불안이 계속되면 <a href="./">동물 번역기</a>의 행동 비교와 교정 1·2·3을 보고, 필요하면 수의사·훈련사와 상담하세요.</div>
+</div>
+
+<div class="pv" id="pv" role="dialog" aria-modal="true" aria-label="기록 미리보기">
+  <div class="bar"><button type="button" id="pvBack">← 뒤로</button><b>반응 기록 미리보기</b><button type="button" id="pvOut" aria-label="축소">−</button><button type="button" id="pvFit">맞춤</button><button type="button" id="pvIn" aria-label="확대">+</button></div>
+  <div class="stage" id="pvStage"><img id="pvImg" alt="반응 기록 미리보기"></div>
+  <div class="ft"><button type="button" class="p" id="pvPng">PNG 저장</button><button type="button" id="pvPdf">PDF 저장</button><button type="button" id="pvClose">닫기</button></div>
+</div>
+<div id="printLog"><img id="printImg" alt=""></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+var $ = function(id){ return document.getElementById(id); };
+var pet = 'dog';
+var SIG = [
+  {k:'clicker', n:'클리커', d:'딸깍 — 잘한 행동 바로 표시', src:'audio/clicker.mp3'},
+  {k:'whistle', n:'휘슬',   d:'삐— 부르기·주의 돌리기',   src:'audio/whistle.mp3'},
+  {k:'calm', n:'진정',     d:'천천히 내려가는 부드러운 소리', f:[[520,330,.9]], w:'sine'},
+  {k:'come', n:'이리와',   d:'높낮이 두 음 반복',       f:[[880,880,.12],[660,660,.12],[880,880,.12],[660,660,.12]], w:'triangle'}
+];
+var FACE = {dog:{clicker:'🐶',whistle:'🐕',calm:'🐕‍🦺',come:'🐾'}, cat:{clicker:'😺',whistle:'🙀',calm:'🐈',come:'🐾'}};
+/* 클리커·휘슬은 실제 소리 파일 — iPhone 도 탭한 뒤 <audio> 로 재생된다 */
+var SAMPLE = {};
+SIG.forEach(function(x){ if (x.src){ var a = new Audio(x.src); a.preload = 'auto'; SAMPLE[x.k] = a; } });
+function toast(m){ var t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(function(){ t.classList.remove('on'); }, 2200); }
+
+/* ---------- ① 강아지 / 고양이 ---------- */
+$('pets').addEventListener('click', function(e){
+  var b = e.target.closest('button[data-p]'); if (!b) return;
+  pet = b.dataset.p;
+  [].forEach.call($('pets').children, function(x){ x.classList.toggle('on', x === b); });
+  $('bigFace').textContent = pet === 'dog' ? '🐶' : '🐱';
+  $('bigT').textContent = (pet === 'dog' ? '강아지' : '고양이') + ' 모드';
+  $('bigS').textContent = pet === 'dog' ? '신호음이 조금 낮게 납니다.' : '신호음이 조금 높게 납니다.';
+});
+
+/* ---------- ③ 신호음 (WebAudio · 파일·서버 없음) ---------- */
+var ac = null;
+function audio(){ if (!ac){ var A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ac = new A(); } if (ac.state === 'suspended') ac.resume(); return ac; }
+var playing = false;
+function play(k, why, lvl){
+  var s = SIG.filter(function(x){ return x.k === k; })[0]; if (!s) return;
+  var a = audio();
+  var mul = pet === 'cat' ? 1.35 : 1;
+  if (s.src && SAMPLE[s.k]){
+    try{ var el = SAMPLE[s.k]; el.currentTime = 0; el.playbackRate = pet === 'cat' ? 1.15 : 1; var pr = el.play(); if (pr && pr.catch) pr.catch(function(){}); }catch(e){}
+  } else if (a){
+    var t = a.currentTime + 0.02;
+    s.f.forEach(function(seg){
+      var o = a.createOscillator(), g = a.createGain();
+      o.type = s.w; o.frequency.setValueAtTime(seg[0] * mul, t); o.frequency.linearRampToValueAtTime(seg[1] * mul, t + seg[2]);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + seg[2]);
+      o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + seg[2] + 0.02);
+      t += seg[2] + 0.05;
+    });
+  }
+  [].forEach.call($('sigs').children, function(x){ x.classList.toggle('play', x.dataset.k === k); });
+  setTimeout(function(){ [].forEach.call($('sigs').children, function(x){ x.classList.remove('play'); }); }, 900);
+  $('bigFace').textContent = FACE[pet][k];
+  $('bigT').textContent = '“' + s.n + '” 신호음';
+  $('bigS').textContent = (why === '수동' ? '직접 눌렀습니다' : (why === 'AI 추천' ? 'AI 추천 신호 — 다음 5초 반응을 잽니다' : why + ' 감지 → 자동 반응')) + (a || s.src ? '' : ' · 이 브라우저는 소리를 낼 수 없습니다');
+  addLog(why, s.n, lvl);
+  watchReaction(k);
+}
+$('sigs').innerHTML = SIG.map(function(s){ return '<button type="button" class="sig" data-k="' + s.k + '"><b>' + s.n + '</b><small>' + s.d + '</small></button>'; }).join('');
+$('sigs').addEventListener('click', function(e){ var b = e.target.closest('button[data-k]'); if (b) play(b.dataset.k, '수동', null); });
+
+/* ---------- ⑤ 기록 ---------- */
+var LOG = [];
+function hms(t){ var d = new Date(t), p = function(v){ return ('0' + v).slice(-2); }; return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }
+function addLog(why, sig, lvl){
+  LOG.unshift({t: Date.now(), why: why, sig: sig, lvl: lvl, pet: pet});
+  if (LOG.length > 200) LOG.length = 200;
+  renderLog();
+}
+function renderLog(){
+  $('logBody').innerHTML = LOG.slice(0, 30).map(function(x){
+    return '<tr><td>' + hms(x.t) + '</td><td>' + '<span style="margin-right:4px;vertical-align:middle">' + (x.pet === 'cat' ? '🐱' : '🐶') + '</span>' + x.why + '</td><td>' + x.sig + '</td><td class="n">' + (x.lvl == null ? '수동' : x.lvl + '%') + '</td></tr>';
+  }).join('');
+  $('logEmpty').style.display = LOG.length ? 'none' : 'block';
+  $('logSum').textContent = LOG.length + '건' + (LOG.length > 30 ? ' (최근 30건 표시)' : '');
+}
+$('logClear').onclick = function(){ LOG = []; renderLog(); };
+
+/* ---------- ② 마이크 — 소리 크기만(녹음 없음) ---------- */
+var mic = null, micRaf = 0, lastMicHit = 0;
+function setTh(bar, v){ $(bar).style.left = v + '%'; }
+$('micRange').oninput = function(){ $('micThV').textContent = this.value; setTh('micTh', this.value); };
+$('camRange').oninput = function(){ $('camThV').textContent = this.value; setTh('camTh', this.value); };
+setTh('micTh', 55); setTh('camTh', 18);
+$('micBtn').onclick = async function(){
+  if (mic){ stopMic(); return; }
+  $('micMsg').textContent = '';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ $('micMsg').textContent = '이 브라우저는 마이크를 쓸 수 없습니다 — 신호음 버튼은 그대로 쓸 수 있습니다.'; return; }
+  try{
+    var st = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: false}});
+    var a = audio(); if (!a) throw new Error('nocx');
+    var src = a.createMediaStreamSource(st), an = a.createAnalyser(); an.fftSize = 1024; src.connect(an);
+    mic = {st: st, an: an, buf: new Float32Array(an.fftSize)};
+    this.classList.add('on'); this.textContent = '마이크 끄기';
+    loopMic();
+  }catch(e){
+    $('micMsg').textContent = (e && e.name === 'NotFoundError') ? '이 기기에서 마이크를 찾지 못했습니다 — 신호음 버튼은 그대로 쓸 수 있습니다.' : (e && e.name === 'NotAllowedError') ? '마이크 권한이 꺼져 있습니다 — 주소창 왼쪽 자물쇠에서 마이크를 허용하면 됩니다. 신호음 버튼은 그대로 쓸 수 있습니다.' : '마이크를 켜지 못했습니다(' + ((e && e.name) || '오류') + ') — 신호음 버튼은 그대로 쓸 수 있습니다.';
+  }
+};
+function loopMic(){
+  if (!mic) return;
+  mic.an.getFloatTimeDomainData(mic.buf);
+  var s = 0; for (var i = 0; i < mic.buf.length; i++) s += mic.buf[i] * mic.buf[i];
+  var rms = Math.sqrt(s / mic.buf.length);
+  var lv = Math.max(0, Math.min(100, Math.round((20 * Math.log10(rms + 1e-6) + 60) / 50 * 100)));   /* -60dB~-10dB → 0~100 */
+  $('micBar').style.width = lv + '%'; $('micVal').textContent = lv;
+  var th = +$('micRange').value, now = Date.now();
+  if (lv >= th && now - lastMicHit > 2500){ lastMicHit = now; if ($('autoOn').checked) play('calm', '큰 소리', lv); else addLog('큰 소리', '(자동 반응 끔)', lv); }
+  micRaf = requestAnimationFrame(loopMic);
+}
+function stopMic(){
+  if (!mic) return;
+  cancelAnimationFrame(micRaf); mic.st.getTracks().forEach(function(t){ t.stop(); }); mic = null;
+  $('micBtn').classList.remove('on'); $('micBtn').textContent = '마이크 켜기'; $('micBar').style.width = '0'; $('micVal').textContent = '0';
+}
+
+/* ---------- ② 카메라 — 움직임 크기만(영상 저장 없음) ---------- */
+var cam = null, camT = 0, lastCamHit = 0;
+$('camBtn').onclick = async function(){
+  if (cam){ stopCam(); return; }
+  $('camMsg').textContent = '';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ $('camMsg').textContent = '이 브라우저는 카메라를 쓸 수 없습니다 — 신호음 버튼은 그대로 쓸 수 있습니다.'; return; }
+  try{
+    var st = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 320}, height: {ideal: 240}}, audio: false});
+    var v = $('vid'); v.srcObject = st; await v.play().catch(function(){});
+    var c = document.createElement('canvas'); c.width = 64; c.height = 48;
+    cam = {st: st, c: c, g: c.getContext('2d', {willReadFrequently: true}), prev: null};
+    $('camBox').classList.add('on');
+    this.classList.add('on'); this.textContent = '카메라 끄기';
+    camT = setInterval(stepCam, 150);
+  }catch(e){
+    $('camMsg').textContent = (e && e.name === 'NotFoundError') ? '이 기기에서 카메라를 찾지 못했습니다 — 폰에서 열면 됩니다. 신호음 버튼은 그대로 쓸 수 있습니다.' : (e && e.name === 'NotAllowedError') ? '카메라 권한이 꺼져 있습니다 — 주소창 왼쪽 자물쇠에서 카메라를 허용하면 됩니다. 신호음 버튼은 그대로 쓸 수 있습니다.' : '카메라를 켜지 못했습니다(' + ((e && e.name) || '오류') + ') — 신호음 버튼은 그대로 쓸 수 있습니다.';
+  }
+};
+function stepCam(){
+  if (!cam) return;
+  var v = $('vid'); if (!v.videoWidth) return;
+  cam.g.drawImage(v, 0, 0, 64, 48);
+  var d = cam.g.getImageData(0, 0, 64, 48).data, n = 64 * 48, g = new Uint8Array(n);
+  for (var i = 0; i < n; i++) g[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10;
+  if (cam.prev){
+    var moved = 0; for (var j = 0; j < n; j++) if (Math.abs(g[j] - cam.prev[j]) > 22) moved++;
+    var lv = Math.min(100, Math.round(moved / n * 100 * 2));
+    $('camBar').style.width = lv + '%'; $('camVal').textContent = lv;
+    var th = +$('camRange').value, now = Date.now();
+    if (lv >= th && now - lastCamHit > 3000){ lastCamHit = now; if ($('autoOn').checked) play('come', '움직임', lv); else addLog('움직임', '(자동 반응 끔)', lv); }
+  }
+  cam.prev = g;
+}
+function stopCam(){
+  if (!cam) return;
+  clearInterval(camT); cam.st.getTracks().forEach(function(t){ t.stop(); }); $('vid').srcObject = null; cam = null;
+  $('camBox').classList.remove('on'); $('camBtn').classList.remove('on'); $('camBtn').textContent = '카메라 켜기'; $('camBar').style.width = '0'; $('camVal').textContent = '0';
+}
+document.addEventListener('visibilitychange', function(){ if (document.hidden){ stopMic(); stopCam(); } });
+window.addEventListener('pagehide', function(){ stopMic(); stopCam(); });
+
+/* ---------- 기록 저장 — 확대 미리보기 · 뒤로 · PNG/PDF ---------- */
+function logCanvas(){
+  var rows = LOG.slice(0, 40), W = 760, pad = 36, lh = 34;
+  var H = 210 + Math.max(1, rows.length) * lh + 70;
+  var c = document.createElement('canvas'); c.width = W; c.height = H;
+  var g = c.getContext('2d'), F = '"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#ff6b00'; g.fillRect(0, 0, W, 10);
+  g.fillStyle = '#0b1526'; g.font = '900 28px ' + F; g.fillText('AI 펫 소통 — 반응 기록 (시연)', pad, 58);
+  g.font = '500 16px ' + F; g.fillStyle = '#555'; g.fillText(new Date().toLocaleString('ko-KR') + ' · 총 ' + LOG.length + '건' + (LOG.length > 40 ? ' (최근 40건)' : ''), pad, 88);
+  var X = [pad, pad + 150, pad + 340, W - pad];
+  g.font = '800 16px ' + F; g.fillStyle = '#0b1526';
+  g.fillText('시각', X[0], 132); g.fillText('계기', X[1], 132); g.fillText('신호음', X[2], 132); g.textAlign = 'right'; g.fillText('강도', X[3], 132); g.textAlign = 'left';
+  g.strokeStyle = '#0b1526'; g.lineWidth = 2; g.beginPath(); g.moveTo(pad, 144); g.lineTo(W - pad, 144); g.stroke();
+  var y = 176; g.font = '500 17px ' + F; g.fillStyle = '#111'; g.lineWidth = 1; g.strokeStyle = '#ddd';
+  if (!rows.length){ g.fillStyle = '#777'; g.fillText('기록이 없습니다.', pad, y); y += lh; }
+  rows.forEach(function(x){
+    g.fillStyle = '#111';
+    g.fillText(hms(x.t), X[0], y); g.fillText((x.pet === 'cat' ? '고양이 · ' : '강아지 · ') + x.why, X[1], y); g.fillText(x.sig, X[2], y);
+    g.textAlign = 'right'; g.fillText(x.lvl == null ? '수동' : x.lvl + '%', X[3], y); g.textAlign = 'left';
+    g.beginPath(); g.moveTo(pad, y + 11); g.lineTo(W - pad, y + 11); g.stroke(); y += lh;
+  });
+  g.font = '700 14px ' + F; g.fillStyle = '#b00';
+  g.fillText('※ 소리·움직임에 반응해 신호음을 낸 시연 기록입니다. 실제 동물의 뜻을 번역하지 않습니다.', pad, y + 22);
+  g.font = '500 13px ' + F; g.fillStyle = '#777'; g.fillText('autooneclick.com · 동물 번역기', pad, y + 46);
+  return c;
+}
+var pvZ = 1, pvUrl = '';
+function fname(ext){ var d = new Date(), p = function(v){ return ('0' + v).slice(-2); }; return '동물번역기_반응기록_' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '.' + ext; }
+function pvApply(){ var img = $('pvImg'); img.style.width = Math.round((img.naturalWidth || 760) * pvZ) + 'px'; }
+function pvFit(){ var st = $('pvStage'), img = $('pvImg'); pvZ = Math.min(1.4, Math.max(0.3, (st.clientWidth - 28) / (img.naturalWidth || 760))); pvApply(); }
+$('logSave').onclick = function(){
+  if (!LOG.length){ toast('먼저 신호음을 누르거나 마이크·카메라로 반응을 만들어 주세요'); return; }
+  pvUrl = logCanvas().toDataURL('image/png');
+  var img = $('pvImg'); img.onload = pvFit; img.src = pvUrl;
+  $('pv').classList.add('on'); document.body.classList.add('pvon');
+  try{ history.pushState({pv: 1}, ''); }catch(e){}
+};
+function closePv(viaUi){ if (!$('pv').classList.contains('on')) return; $('pv').classList.remove('on'); document.body.classList.remove('pvon'); if (viaUi && history.state && history.state.pv) history.back(); }
+window.addEventListener('popstate', function(){ closePv(false); });
+$('pvBack').onclick = $('pvClose').onclick = function(){ closePv(true); };
+$('pvIn').onclick = function(){ pvZ = Math.min(3, pvZ * 1.25); pvApply(); };
+$('pvOut').onclick = function(){ pvZ = Math.max(0.25, pvZ / 1.25); pvApply(); };
+$('pvFit').onclick = pvFit;
+$('pvPng').onclick = function(){
+  try{ var a = document.createElement('a'); a.href = pvUrl; a.download = fname('png'); document.body.appendChild(a); a.click(); a.remove(); toast('PNG로 저장했습니다 · [다운로드] 폴더'); }
+  catch(e){ toast('저장이 막혔습니다 — 미리보기를 길게 눌러 [이미지 저장]을 쓰거나 [PDF 저장]을 눌러 주세요'); }
+};
+$('pvPdf').onclick = function(){
+  $('printImg').src = pvUrl;
+  var t = document.title; document.title = fname('pdf').replace(/\.pdf$/, '');
+  setTimeout(function(){ try{ window.print(); }catch(e){ toast('인쇄 창이 열리지 않습니다 — [PNG 저장]을 써 주세요'); } document.title = t; }, 60);
+};
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closePv(true); });
+
+/* ---------- AI 상태 보기 (432) — 사진 1장 + 3초 소리 숫자 → /api/petmind ---------- */
+var API = /pages\.dev$|^localhost$|^127\./.test(location.hostname) ? '/api/petmind' : 'https://oneclick-4ex.pages.dev/api/petmind';
+var AKEY = 'kts_pet_log_v1';
+var SIGNAME = {clicker:'클리커', whistle:'휘슬', calm:'진정', come:'이리와', none:'지켜보기'};
+var lastAi = null, watch = null;
+function aiLoad(){ try{ var v = JSON.parse(localStorage.getItem(AKEY) || '[]'); return Array.isArray(v) ? v : []; }catch(e){ return []; } }
+function aiSave(a){ try{ localStorage.setItem(AKEY, JSON.stringify(a.slice(0, 40))); }catch(e){} }
+var ALOG = aiLoad();
+function aiMsg(t){ $('aiMsg').textContent = t || ''; }
+function micLevelNow(){
+  if (!mic) return null;
+  mic.an.getFloatTimeDomainData(mic.buf);
+  var s = 0, z = 0, pk = 0, b = mic.buf;
+  for (var i = 0; i < b.length; i++){ s += b[i] * b[i]; if (Math.abs(b[i]) > pk) pk = Math.abs(b[i]); if (i && (b[i] >= 0) !== (b[i - 1] >= 0)) z++; }
+  var lv = function(v){ return Math.max(0, Math.min(100, Math.round((20 * Math.log10(v + 1e-6) + 60) / 50 * 100))); };
+  return {rms: lv(Math.sqrt(s / b.length)), peak: lv(pk), zcr: Math.round(z / b.length * 100 * 4)};
+}
+function ensure(btn, isOn){ return new Promise(function(res){ if (isOn()) return res(true); btn.onclick(); var n = 0, t = setInterval(function(){ n++; var msgEl = btn === $('camBtn') ? $('camMsg') : $('micMsg'); if (isOn()){ clearInterval(t); res(true); } else if (msgEl.textContent || n > 60){ clearInterval(t); res(false); } }, 100); }); }
+function frameJpeg(){
+  var v = $('vid'); if (!v.videoWidth) return null;
+  var s = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
+  c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s);
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.8);
+}
+$('aiBtn').onclick = async function(){
+  var btn = this; btn.disabled = true; $('aiRes').hidden = true; $('shotBox').hidden = true; aiMsg('카메라·마이크를 켜는 중…');
+  try{
+    var camOk = await ensure($('camBtn'), function(){ return !!cam; });
+    if (!camOk){ aiMsg('카메라/마이크 권한이 없습니다 — 주소창 왼쪽 자물쇠에서 카메라를 허용한 뒤 다시 눌러 주세요.'); return; }
+    var micOk = await ensure($('micBtn'), function(){ return !!mic; });
+    await new Promise(function(r){ setTimeout(r, 400); });
+    aiMsg(micOk ? '3초 동안 소리 숫자를 잽니다… 반려동물이 화면에 보이게 해 주세요.' : '마이크 권한이 없어 사진만 보냅니다 — 3초 뒤 찍습니다.');
+    var acc = {n: 0, rms: 0, peak: 0, zcr: 0};
+    await new Promise(function(r){
+      var t0 = Date.now(), t = setInterval(function(){ var m = micLevelNow(); if (m){ acc.n++; acc.rms += m.rms; acc.zcr += m.zcr; if (m.peak > acc.peak) acc.peak = m.peak; } if (Date.now() - t0 >= 3000){ clearInterval(t); r(); } }, 60);
+    });
+    var img = frameJpeg();
+    /* 441 — 사진을 확보한 즉시 카메라·마이크를 끈다(분석 중·결과 중 표시등 꺼짐) */
+    stopCam(); stopMic();
+    if (!img){ aiMsg('카메라 화면을 아직 받지 못했습니다 — 잠시 뒤 다시 눌러 주세요.'); return; }
+    shotSrc = img; $('shotBox').hidden = false; drawParts(img, []);
+    var audioF = acc.n ? {rms: Math.round(acc.rms / acc.n), peak: acc.peak, zcr: Math.min(100, Math.round(acc.zcr / acc.n)), seconds: 3} : null;
+    aiMsg('AI가 보는 중…');
+    var r = await fetch(API, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({species: pet, prev: lastAi ? lastAi.label : '', image: img, audio: audioF})});
+    var j = await r.json().catch(function(){ return {ok:false, code:'bad'}; });
+    if (!j.ok){ aiMsg(j.code === 'no_key' ? 'AI 열쇠가 없습니다 — 사장님이 서버에 열쇠를 넣으면 바로 동작합니다.' : (j.code === 'quota' ? 'AI 사용 한도가 다 찼습니다 — 잠시 뒤 다시 눌러 주세요.' : 'AI 분석을 하지 못했습니다 — 잠시 뒤 다시 눌러 주세요.')); return; }
+    aiShow(j, audioF);
+  }catch(e){ aiMsg('AI 분석을 하지 못했습니다(인터넷 확인) — 잠시 뒤 다시 눌러 주세요.'); }
+  finally{ btn.disabled = false; }
+};
+/* 441 — 정지화면 위에 부위별 동그라미(좌표는 사진 기준 0~1000) */
+function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+var shotSrc = '', PART_ORDER = ['귀', '앞다리', '입', '꼬리'];
+function drawParts(src, parts){
+  return new Promise(function(res){
+    var im = new Image();
+    im.onload = function(){
+      var cv = $('shotCv'), box = $('shotBox'), dpr = Math.min(3, window.devicePixelRatio || 1);
+      var cw = Math.max(200, box.clientWidth || 320), ch = Math.round(cw * im.naturalHeight / im.naturalWidth);
+      cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+      var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.drawImage(im, 0, 0, cw, ch);
+      var F = '"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+      (parts || []).forEach(function(p){
+        var x = p.x / 1000 * cw, y = p.y / 1000 * ch, r = Math.max(10, p.r / 1000 * Math.min(cw, ch));
+        g.lineWidth = 3; g.strokeStyle = '#ff6b00';
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+        var t = p.part; g.font = '800 12px ' + F;
+        var tw = g.measureText(t).width + 10, tx = Math.min(cw - tw - 2, Math.max(2, x - tw / 2)), ty = y - r - 20;
+        if (ty < 2) ty = Math.min(ch - 20, y + r + 4);
+        g.fillStyle = 'rgba(11,21,38,.88)'; g.fillRect(tx, ty, tw, 18);
+        g.fillStyle = '#ffa347'; g.textBaseline = 'middle'; g.fillText(t, tx + 5, ty + 9.5);
+      });
+      res();
+    };
+    im.onerror = function(){ res(); };
+    im.src = src;
+  });
+}
+window.drawParts = function(src, parts){ $('shotBox').hidden = false; shotSrc = src; return drawParts(src, parts); };
+function aiShow(j, audioF){
+  var low = j.confidence < 40;
+  aiMsg('');
+  $('aiRes').hidden = false; $('aiRes').classList.toggle('low', low);
+  $('aiLabel').textContent = low ? '판단 어려움 — 다른 각도에서 다시' : j.label;
+  $('aiConfT').textContent = '신뢰도 ' + j.confidence + '%' + (low ? ' (40% 미만)' : '');
+  $('aiConf').style.width = j.confidence + '%';
+  $('aiAdv').textContent = low ? '반려동물의 얼굴·몸 전체가 보이게, 밝은 곳에서 다시 찍어 주세요.' : j.advice;
+  $('aiReason').textContent = (low && j.label !== '동물 안 보임' ? '가장 가까운 추정: ' + j.label + ' · ' : '') + (j.reason ? '근거: ' + j.reason : '');
+  /* 441 — 부위 풀이 목록 · 꼬리/귀/앞다리 빠짐 안내 · 다시 찍기 */
+  var none = j.label === '동물 안 보임';
+  var parts = none ? [] : (j.parts || []).slice().sort(function(a, b){ return PART_ORDER.indexOf(a.part) - PART_ORDER.indexOf(b.part); });
+  if (shotSrc) drawParts(shotSrc, parts);
+  $('aiParts').innerHTML = parts.map(function(p){ return '<li><b>' + esc(p.part) + '</b><span>' + esc(p.note || '') + '</span></li>'; }).join('');
+  var has = {}; parts.forEach(function(p){ has[p.part] = 1; });
+  var warn = [];
+  if (!none && !parts.length) warn.push('부위를 알아보지 못했습니다 — 전신이 보이게 다시 찍어 주세요.');
+  else if (!none){
+    if (!has['꼬리']) warn.push('꼬리가 화면 밖에 있어요 — 조금 뒤로 물러서 찍으면 더 정확해요.');
+    if (!has['귀']) warn.push('귀가 안 보여요 — 머리가 화면에 다 들어오게 찍어 주세요.');
+    if (!has['앞다리']) warn.push('앞다리가 안 보여요 — 몸 아래까지 보이게 찍어 주세요.');
+  }
+  $('aiWarn').hidden = !warn.length; $('aiWarn').innerHTML = warn.map(esc).join('<br>');
+  $('aiRetake').hidden = false;
+  var sg = low ? 'none' : j.signal;
+  $('aiSig').hidden = sg === 'none'; $('aiSig').dataset.k = sg; $('aiSig').textContent = '추천 신호 내기 — ' + (SIGNAME[sg] || sg);
+  lastAi = {t: Date.now(), pet: pet, label: low ? '판단 어려움' : j.label, conf: j.confidence, signal: null, react: null, audio: audioF, parts: parts.map(function(p){ return p.part; })};
+  ALOG.unshift(lastAi); ALOG = ALOG.slice(0, 40); aiSave(ALOG); aiRender();
+}
+/* 추천 신호를 누르면 반응을 5초 재려고 그때만 다시 켜고, 다 재면 다시 끈다(441) */
+$('aiSig').onclick = async function(){
+  var k = this.dataset.k, wasCam = !!cam, wasMic = !!mic;
+  if (!wasCam) await ensure($('camBtn'), function(){ return !!cam; });
+  if (!wasMic) await ensure($('micBtn'), function(){ return !!mic; });
+  play(k, 'AI 추천', null);
+  setTimeout(function(){ if (!wasCam) stopCam(); if (!wasMic) stopMic(); }, 5300);
+};
+$('aiRetake').onclick = function(){
+  $('aiRes').hidden = true; $('aiWarn').hidden = true; $('aiParts').innerHTML = ''; $('shotBox').hidden = true; shotSrc = '';
+  var cv = $('shotCv'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+  if (!cam) $('camBtn').onclick();
+  aiMsg('카메라를 다시 켰습니다 — 전신이 보이게 맞춘 뒤 [AI로 상태 보기]를 눌러 주세요.');
+};
+/* 신호 뒤 5초 동안 움직임·소리 최고값을 재서 '반응'으로 남긴다 */
+function watchReaction(sigKey){
+  if (!lastAi || Date.now() - lastAi.t > 120000 || lastAi.signal) return;
+  lastAi.signal = SIGNAME[sigKey] || sigKey;
+  var mv = 0, sd = 0, t0 = Date.now();
+  clearInterval(watch);
+  watch = setInterval(function(){
+    var c = +$('camVal').textContent || 0; if (c > mv) mv = c;
+    var m = micLevelNow(); if (m && m.peak > sd) sd = m.peak;
+    if (Date.now() - t0 >= 5000){
+      clearInterval(watch);
+      var yes = (cam && mv >= +$('camRange').value) || (mic && sd >= +$('micRange').value);
+      lastAi.react = {motion: cam ? mv : null, sound: mic ? sd : null, yes: !!yes};
+      aiSave(ALOG); aiRender();
+    }
+  }, 150);
+  aiSave(ALOG); aiRender();
+}
+function aiRender(){
+  $('aiLogSum').textContent = ALOG.length + '건 (최근 40건 보관)';
+  $('aiLogBody').innerHTML = ALOG.map(function(x){
+    var rc = x.react ? (x.react.yes ? '반응 있음' : '반응 없음') + ' · 움직임 ' + (x.react.motion == null ? '-' : x.react.motion + '%') + ' · 소리 ' + (x.react.sound == null ? '-' : x.react.sound + '%') : (x.signal ? '재는 중…' : '-');
+    return '<tr><td>' + hms(x.t).slice(0, 5) + '</td><td>' + (x.pet === 'cat' ? '🐱 ' : '🐶 ') + x.label + ' (' + x.conf + '%)</td><td>' + (x.signal || '-') + '</td><td>' + rc + '</td></tr>';
+  }).join('') || '<tr><td colspan="4">아직 기록이 없습니다.</td></tr>';
+  /* 같은 상황(상태+신호) 3회 이상이면 요약 */
+  var g = {};
+  ALOG.forEach(function(x){ if (!x.signal || !x.react || x.label === '판단 어려움') return; var k = x.label + '→' + x.signal; g[k] = g[k] || {n: 0, y: 0}; g[k].n++; if (x.react.yes) g[k].y++; });
+  var lines = Object.keys(g).filter(function(k){ return g[k].n >= 3; }).map(function(k){
+    var p = k.split('→'), r = g[k];
+    return r.y * 2 > r.n ? '<b>' + p[0] + '</b>일 때 <b>' + p[1] + '</b> — ' + r.n + '번 중 ' + r.y + '번, 이 신호에 반응이 있었습니다.' : p[0] + '일 때 ' + p[1] + ' — ' + r.n + '번 중 ' + r.y + '번만 반응(다른 신호도 시도해 보세요).';
+  });
+  $('aiSum').innerHTML = lines.join('<br>');
+}
+$('aiLogView').onclick = function(){ var t = $('aiLogTable'); t.hidden = !t.hidden; this.textContent = t.hidden ? '기록 보기' : '기록 접기'; };
+$('aiLogClear').onclick = function(){ if (!ALOG.length) return; if (!confirm('AI 기록 ' + ALOG.length + '건을 지울까요?')) return; ALOG = []; lastAi = null; aiSave(ALOG); aiRender(); };
+aiRender();
+renderLog();
+})();
+</script>
+<script src="/shared/back.js?v=20261129a" defer></script>
+<script src="/shared/visit-kv.js?v=20261208a" data-app="petmind" defer></script><!-- 454 앱별 방문수 -->
+</body>
+</html>

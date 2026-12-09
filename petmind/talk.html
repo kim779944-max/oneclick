@@ -448,32 +448,62 @@ function frameJpeg(){
   c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.8);
 }
-$('aiBtn').onclick = async function(){
-  var btn = this; btn.disabled = true; $('aiRes').hidden = true; $('shotBox').hidden = true; aiMsg('카메라·마이크를 켜는 중…');
+/* 468 — 무반응 수리: 버튼 핸들러는 addEventListener 1회. 카메라·마이크가 안 돼도 분석은 진행(소리 숫자 + 직전 라벨).
+   실패하면 이유를 코드로 화면에: E1 권한 · E2 카메라 · E3 마이크 · E4 네트워크 · no_key · quota · bad.
+   같은 출처 /api/petmind 를 먼저, 안 되면(정적 호스팅 405 등) pages.dev 로. */
+var API_LIST = (function(){ var a = ['/api/petmind']; if (!/pages\.dev$/.test(location.hostname)) a.push('https://oneclick-4ex.pages.dev/api/petmind'); return a; })();
+function camFailCode(){ var m = ($('camMsg').textContent || ''); return /허용|권한|막/.test(m) ? 'E1' : 'E2'; }
+async function aiPost(body){
+  var last = {ok:false, code:'net'};
+  for (var i = 0; i < API_LIST.length; i++){
+    try{
+      var r = await fetch(API_LIST[i], {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+      var ct = r.headers.get('content-type') || '';
+      if (!/json/.test(ct)){ last = {ok:false, code: r.status === 405 || r.status === 404 ? 'net' : 'bad', http: r.status}; continue; }
+      var j = await r.json().catch(function(){ return {ok:false, code:'bad'}; });
+      j._api = i; return j;
+    }catch(e){ last = {ok:false, code:'net'}; }
+  }
+  return last;
+}
+var AI_BUSY = false;
+async function aiRun(){
+  if (AI_BUSY) return;
+  var btn = $('aiBtn'); AI_BUSY = true; btn.disabled = true; $('aiRes').hidden = true; $('shotBox').hidden = true; shotSrc = '';
+  aiMsg('카메라·마이크를 켜는 중…');
+  var notes = [];
   try{
     var camOk = await ensure($('camBtn'), function(){ return !!cam; });
-    if (!camOk){ aiMsg('카메라/마이크 권한이 없습니다 — 주소창 왼쪽 자물쇠에서 카메라를 허용한 뒤 다시 눌러 주세요.'); return; }
+    if (!camOk) notes.push(camFailCode() + ' 카메라 없음/거부 — 소리 숫자만으로 분석합니다');
     var micOk = await ensure($('micBtn'), function(){ return !!mic; });
-    await new Promise(function(r){ setTimeout(r, 400); });
-    aiMsg(micOk ? '3초 동안 소리 숫자를 잽니다… 반려동물이 화면에 보이게 해 주세요.' : '마이크 권한이 없어 사진만 보냅니다 — 3초 뒤 찍습니다.');
+    if (!micOk) notes.push('E3 마이크 없음/거부');
+    await new Promise(function(r){ setTimeout(r, 300); });
+    aiMsg((notes.length ? '[' + notes.join(' · ') + '] ' : '') + (micOk ? '3초 동안 소리 숫자를 잽니다…' : '3초 뒤 찍습니다…') + (camOk ? ' 반려동물이 화면에 보이게 해 주세요.' : ''));
     var acc = {n: 0, rms: 0, peak: 0, zcr: 0};
     await new Promise(function(r){
       var t0 = Date.now(), t = setInterval(function(){ var m = micLevelNow(); if (m){ acc.n++; acc.rms += m.rms; acc.zcr += m.zcr; if (m.peak > acc.peak) acc.peak = m.peak; } if (Date.now() - t0 >= 3000){ clearInterval(t); r(); } }, 60);
     });
-    var img = frameJpeg();
-    /* 441 — 사진을 확보한 즉시 카메라·마이크를 끈다(분석 중·결과 중 표시등 꺼짐) */
-    stopCam(); stopMic();
-    if (!img){ aiMsg('카메라 화면을 아직 받지 못했습니다 — 잠시 뒤 다시 눌러 주세요.'); return; }
-    shotSrc = img; $('shotBox').hidden = false; drawParts(img, []);
+    var img = camOk ? frameJpeg() : null;
+    stopCam(); stopMic();                       /* 441 — 사진 확보 즉시 끈다 */
+    if (img){ shotSrc = img; $('shotBox').hidden = false; drawParts(img, []); }
     var audioF = acc.n ? {rms: Math.round(acc.rms / acc.n), peak: acc.peak, zcr: Math.min(100, Math.round(acc.zcr / acc.n)), seconds: 3} : null;
+    if (!img && !audioF){ aiMsg('[' + notes.join(' · ') + '] 카메라와 마이크 둘 다 쓸 수 없어 분석할 자료가 없습니다 — 주소창 왼쪽 자물쇠에서 카메라·마이크를 허용한 뒤 다시 눌러 주세요.'); return; }
     aiMsg('AI가 보는 중…');
-    var r = await fetch(API, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({species: pet, prev: lastAi ? lastAi.label : '', image: img, audio: audioF})});
-    var j = await r.json().catch(function(){ return {ok:false, code:'bad'}; });
-    if (!j.ok){ aiMsg(j.code === 'no_key' ? 'AI 열쇠가 없습니다 — 사장님이 서버에 열쇠를 넣으면 바로 동작합니다.' : (j.code === 'quota' ? 'AI 사용 한도가 다 찼습니다 — 잠시 뒤 다시 눌러 주세요.' : 'AI 분석을 하지 못했습니다 — 잠시 뒤 다시 눌러 주세요.')); return; }
+    var body = {species: pet, prev: lastAi ? lastAi.label : '', audio: audioF}; if (img) body.image = img;
+    var j = await aiPost(body);
+    if (!j.ok){
+      var M = {no_key:'AI 열쇠가 없습니다 — 사장님이 서버에 열쇠를 넣으면 바로 동작합니다.', quota:'AI 사용 한도가 다 찼습니다 — 잠시 뒤 다시 눌러 주세요.', bad:'AI 응답을 읽지 못했습니다 — 다시 눌러 주세요.', net:'인터넷 연결을 확인해 주세요 — 서버에 닿지 못했습니다.'};
+      aiMsg('[' + (j.code === 'net' ? 'E4' : (j.code || 'bad')) + '] ' + (M[j.code] || M.bad));
+      return;
+    }
     aiShow(j, audioF);
-  }catch(e){ aiMsg('AI 분석을 하지 못했습니다(인터넷 확인) — 잠시 뒤 다시 눌러 주세요.'); }
-  finally{ btn.disabled = false; }
-};
+    if (notes.length) aiMsg('참고: ' + notes.join(' · '));
+  }catch(e){ aiMsg('[E4] AI 분석을 하지 못했습니다(인터넷 확인) — 잠시 뒤 다시 눌러 주세요.'); }
+  finally{ btn.disabled = false; AI_BUSY = false; }
+}
+$('aiBtn').onclick = null;
+$('aiBtn').addEventListener('click', aiRun);
+window.__KTS_PETAI = function(){ return {api: API_LIST, busy: AI_BUSY, msg: $('aiMsg').textContent, res: !$('aiRes').hidden, label: $('aiLabel').textContent}; };
 /* 441 — 정지화면 위에 부위별 동그라미(좌표는 사진 기준 0~1000) */
 function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 var shotSrc = '', PART_ORDER = ['귀', '앞다리', '입', '꼬리'];
@@ -542,6 +572,7 @@ $('aiSig').onclick = async function(){
   setTimeout(function(){ if (!wasCam) stopCam(); if (!wasMic) stopMic(); }, 5300);
 };
 $('aiRetake').onclick = function(){
+  if ($('aiRes').classList.contains('low')){ $('aiRes').hidden = true; aiRun(); return; }   /* 468 — 40% 미만이면 바로 다시 분석 */
   $('aiRes').hidden = true; $('aiWarn').hidden = true; $('aiParts').innerHTML = ''; $('shotBox').hidden = true; shotSrc = '';
   var cv = $('shotCv'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
   if (!cam) $('camBtn').onclick();
