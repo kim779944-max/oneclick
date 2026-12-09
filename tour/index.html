@@ -67,7 +67,8 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
   <div class="card">
     <h2><i>1</i>내 매물 고르기</h2>
     <select id="pick"><option value="">매물을 불러오는 중…</option></select>
-    <div style="margin-top:8px"><label for="tid">매물 번호(직접 입력 가능 · 교환급매물은 EX-001 식)</label><input type="text" id="tid" placeholder="예: BN-2048" autocomplete="off"></div>
+    <div style="margin-top:8px"><label for="tid">매물 번호(직접 입력 가능 · 교환급매물은 EX-001 식)</label><input type="text" id="tid" placeholder="예: BN-2048" autocomplete="off"><small id="tidAuto" style="display:block;color:var(--ink2);font-size:11.5px;margin-top:4px"></small></div>
+    <div style="margin-top:8px"><label for="taddr">주소(선택 · 공유 미리보기 제목과 드론 뷰에 씀)</label><input type="text" id="taddr" placeholder="예: 가평군 조종면 신하리 162-9" autocomplete="off"></div>
   </div>
 
   <div class="card" id="myCard" hidden>
@@ -141,14 +142,20 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
   var MODE = 'auto', inst = null, busy = false;
   var API = 'https://oneclick-4ex.pages.dev/api/';   /* 465 — autooneclick.com(정적)에서도 항상 이 주소로 */
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function tid() { return ($('#tid').value || '').trim().replace(/[^A-Za-z0-9_-]/g, ''); }
+  /* 466 — 매물을 안 고르면 'TOUR-YYYYMMDD-HHMM'(만든 시각, 한국시간)으로 자동 지정 — '매물번호' 글자 그대로 저장 금지 */
+  var AUTO_ID = (function () { var d = new Date(Date.now() + 9 * 3600e3).toISOString(); return 'TOUR-' + d.slice(0, 10).replace(/-/g, '') + '-' + d.slice(11, 16).replace(':', ''); })();
+  function tidRaw() { return ($('#tid').value || '').trim().replace(/[^A-Za-z0-9_-]/g, ''); }
+  function tid() { return tidRaw() || AUTO_ID; }
+  function addrNow() { return (($('#taddr') || {}).value || '').trim().slice(0, 60); }
+  function paintAuto() { var e = $('#tidAuto'); if (e) e.textContent = tidRaw() ? '' : '비워 두면 자동 번호: ' + AUTO_ID; }
 
   /* 1. 매물 목록 */
   fetch('/listing/data/listings.json').then(function (r) { return r.json(); }).then(function (j) {
     var s = $('#pick'); s.innerHTML = '<option value="">— 매물장에서 고르기 —</option>' + (j.listings || []).filter(function (l) { return !l.private; }).map(function (l) { return '<option value="' + esc(l.id) + '">' + esc(l.id + ' · ' + (l.title || '')) + '</option>'; }).join('');
   }).catch(function () { $('#pick').innerHTML = '<option value="">매물 목록을 못 불러왔습니다 — 아래에 직접 입력</option>'; });
   $('#pick').onchange = function () { if (this.value) { $('#tid').value = this.value; refresh(); } };
-  $('#tid').oninput = refresh;
+  $('#tid').oninput = function () { paintAuto(); refresh(); };
+  paintAuto();
 
   /* 2. 사진 */
   $('#drop').onclick = function () { $('#file').click(); };
@@ -221,8 +228,9 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
       if (t === 'multi' && $('#link').checked && i < a.length - 1) s.hotspots = [{ to: i + 1, x: 0.82, y: 0.55, label: (a[i + 1].space || '다음').trim() }];
       return s;
     });
-    var o = { id: tid() || '매물번호', type: t, spaces: S, updated: new Date().toISOString().slice(0, 10) };
-    if (t === 'single') o.limit = 45;
+    var o = { id: tid(), type: t, spaces: S, updated: new Date().toISOString().slice(0, 10) };
+    if (t === 'single') o.limit = 35;             /* 475 — 2.5D 기본 ±35° */
+    if (addrNow()) o.addr = addrNow();           /* 466·475 — 공유 미리보기 제목 · 드론 뷰 위치 */
     return o;
   }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -230,7 +238,7 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
     var n = P.length, t = typeNow(), ok = n > 0 && !!tid();
     $('#auto').innerHTML = n ? '자동 판정: <b>' + LBL[autoType()] + '</b>' + (MODE !== 'auto' ? ' · 지금은 <b>' + LBL[t] + '</b>(사람이 바꿈)' : '') + ((t !== 'multi' && n > 1) ? ' · 첫 사진 1장만 씁니다' : '') : '사진을 넣으면 자동 판정 결과가 여기에 나옵니다.';
     $('#bPv').disabled = !n; $('#bJson').disabled = !ok; $('#bZip').disabled = !ok; $('#bShare').disabled = !n || busy; $('#bSave').disabled = !n; $('#bFile').disabled = !n;
-    var id = tid() || '매물번호';
+    var id = tid();
     Array.prototype.forEach.call(document.querySelectorAll('.tidv'), function (e) { e.textContent = id; });
     $('#idxLine').textContent = '"' + id + '": {"type":"' + t + '","n":' + (t === 'multi' ? n : Math.min(1, n)) + ',"updated":"' + new Date().toISOString().slice(0, 10) + '"}';
     $('#outCard').hidden = !ok;
@@ -322,13 +330,14 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
     saveLocal(true);
     shareMsg('<div class="msg">사진 ' + use.length + '장을 준비하는 중입니다…</div>');
     KVOK.then(function (ok) { if (!ok) return { ok: false, code: 'kv_missing' }; return Promise.all(use.map(function (p) { return dataUrl(p.blob); })).then(function (imgs) {
-      return fetch(API + 'tour', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tid: tid(), type: t, title: titleNow(), limit: o.limit, spaces: o.spaces, images: imgs }) }).then(function (r) { return r.json(); }).catch(function () { return { ok: false, code: 'net' }; });
+      return fetch(API + 'tour', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tid: tid(), addr: addrNow(), type: t, title: titleNow(), limit: o.limit, spaces: o.spaces, images: imgs }) }).then(function (r) { return r.json(); }).catch(function () { return { ok: false, code: 'net' }; });
     }); }).then(function (j) {
       if (j && j.ok && j.url) {
-        shareMsg('<a class="url" id="shUrl" href="' + esc(j.url) + '" target="_blank" rel="noopener">' + esc(j.url) + '</a>' +
+        var lk = j.share || j.url;                 /* 466 — 카톡·문자 미리보기(제목·사진)가 붙는 /tour/s/<id> 를 복사 */
+        shareMsg('<a class="url" id="shUrl" href="' + esc(lk) + '" target="_blank" rel="noopener">' + esc(lk) + '</a>' +
           '<div class="row"><button type="button" class="btn pri" id="bCopy">링크 복사</button><button type="button" class="btn" id="bOpen">미리보기 열기</button></div>' +
           '<div class="msg">카톡·문자에 붙여 넣으면 손님 폰에서 바로 입체로 열립니다. 이 링크는 400일 동안 유지됩니다.</div>');
-        $('#bCopy').onclick = function () { copy(j.url, this); };
+        $('#bCopy').onclick = function () { copy(lk, this); };
         $('#bOpen').onclick = function () { window.open(j.url, '_blank', 'noopener'); };
         return;
       }

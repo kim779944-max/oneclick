@@ -6,11 +6,13 @@
  * 저장소: Cloudflare KV 바인딩 TOURS (키: tour:<id>). 없으면 {ok:false, code:'kv_missing'} — 페이지는 zip 내려받기로 넘어간다.
  * 바인딩 등록: Cloudflare 대시보드 → Workers & Pages → oneclick-4ex → Settings → Functions
  *             → KV namespace bindings → 변수 이름 TOURS → 저장 → 재배포
+ * 466: GET /api/tour?id=<id>&img=<n> → 저장된 n번째 사진을 JPEG 바이트로(og:image용). 저장소가 없으면 /icon.png 로 302.
  * 제한: 사진 1~6장 · 장당 400KB(압축본) · 개인정보 받지 않음(사진·공간 이름·매물 번호·제목만)
  */
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
 const out = (o, s = 200, cache = 'no-store') => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, 'Content-Type': 'application/json;charset=UTF-8', 'Cache-Control': cache } });
 const SITE = 'https://autooneclick.com/tour/view.html?id=';
+const SHARE = 'https://oneclick-4ex.pages.dev/tour/s/';   /* 466 — 카톡·문자 미리보기(og) 담당. autooneclick.com 은 정적이라 매물별 og 를 못 준다 */
 const TYPES = ['multi', 'single', '360'];
 const MAX_IMG = 6, MAX_BYTES = 420 * 1024;            /* 400KB + 여유 */
 const IMG_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/;
@@ -51,17 +53,29 @@ export async function onRequestPost({ request, env }) {
   });
   const now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const id = newId();
-  const t = { id, tid: clip(b.tid, 20).replace(/[^A-Za-z0-9_-]/g, ''), type, title: clip(b.title, 40), spaces, updated: now, created: Date.now() };
+  const t = { id, tid: clip(b.tid, 24).replace(/[^A-Za-z0-9_-]/g, ''), addr: clip(b.addr, 60), type, title: clip(b.title, 40), spaces, updated: now, created: Date.now() };
   if (type === 'single') t.limit = Math.max(10, Math.min(90, +b.limit || 45));
   try { await kv.put('tour:' + id, JSON.stringify(t), { expirationTtl: TTL }); }
   catch (e) { return out({ ok: false, code: 'store_error', msg: '저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.' }); }
-  return out({ ok: true, id, url: SITE + id, n: spaces.length, type });
+  return out({ ok: true, id, url: SITE + id, share: SHARE + id, n: spaces.length, type });
 }
 
 export async function onRequestGet({ request, env }) {
   const kv = env.TOURS;
+  const sp = new URL(request.url).searchParams, id = sp.get('id') || '', img = sp.get('img');
+  if (img != null) {                                       /* 466 — og:image 로 쓸 사진 바이트 */
+    const icon = () => Response.redirect('https://autooneclick.com/icon.png', 302);
+    if (!kv || !ID_RE.test(id)) return icon();
+    let raw = null; try { raw = await kv.get('tour:' + id); } catch (_) { return icon(); }
+    if (!raw) return icon();
+    let tt; try { tt = JSON.parse(raw); } catch (_) { return icon(); }
+    const s = (tt.spaces || [])[Math.max(0, Math.min(5, img | 0))] || (tt.spaces || [])[0];
+    const m = s && IMG_RE.exec(String(s.img || ''));
+    if (!m) return icon();
+    const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+    return new Response(bin, { headers: { ...CORS, 'Content-Type': 'image/' + m[1], 'Cache-Control': 'public, max-age=86400' } });
+  }
   if (!kv) return out({ ok: false, code: 'kv_missing' });
-  const id = new URL(request.url).searchParams.get('id') || '';
   if (!ID_RE.test(id)) return out({ ok: false, code: 'bad_id' });
   let v = null; try { v = await kv.get('tour:' + id); } catch (_) { return out({ ok: false, code: 'store_error' }); }
   if (!v) return out({ ok: false, code: 'not_found' });
