@@ -28,8 +28,8 @@ class H(BaseHTTPRequestHandler):
 
 
 def main():
-    rest = getpass.getpass('카카오 REST API 키(입력 내용은 화면에 안 보입니다): ').strip()
-    secret = getpass.getpass('Client Secret(안 쓰면 그냥 Enter): ').strip()
+    rest = os.environ.pop('KAKAO_REST_KEY', '').strip() or getpass.getpass('카카오 REST API 키(입력 내용은 화면에 안 보입니다): ').strip()
+    secret = os.environ.pop('KAKAO_CLIENT_SECRET', '').strip() if 'KAKAO_REST_KEY_SET' in os.environ else getpass.getpass('Client Secret(안 쓰면 그냥 Enter): ').strip()
     if not rest:
         print('키가 비었습니다.'); return 1
     srv = HTTPServer(('127.0.0.1', 5179), H)
@@ -64,4 +64,18 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    try:
+        code = main()
+    except Exception as e:
+        body = ''
+        try:
+            body = e.read().decode('utf-8', 'replace')[:300]
+        except Exception:
+            pass
+        print('오류:', type(e).__name__, e, body); code = 1
+    if 'KAKAO_REST_KEY_SET' not in os.environ:
+        try:
+            input('\nEnter 를 누르면 창이 닫힙니다...')
+        except Exception:
+            pass
+    sys.exit(code)
