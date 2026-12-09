@@ -78,6 +78,7 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
           <label>매매가<input name="p.sale" type="number" inputmode="decimal"></label><label>감정가<input name="p.appraisal" type="number" inputmode="decimal"></label>
           <label>승계대출<input name="p.loanAmount" type="number" inputmode="decimal"></label><label>금리(연 %)<input name="p.loanRate" type="number" step="0.01" inputmode="decimal"></label>
           <label>보증금 합계(표기)<input name="p.deposit" type="number" inputmode="decimal"></label><label>월세 합계(표기)<input name="p.rent" type="number" step="0.1" inputmode="decimal"></label>
+          <label>관리비 합계(표기·별도)<input name="p.mgmt" type="number" step="0.1" inputmode="decimal"></label><label>월이자(표기)<input name="p.monthlyInterest" type="number" step="0.1" inputmode="decimal"></label>
           <label>실투자금(표기·선택)<input name="p.realInvest" type="number" inputmode="decimal"></label><label>표기 수익률(%·선택)<input name="p.yield" type="number" step="0.1" inputmode="decimal"></label>
           <label class="w">가격 부제<input name="p.note" placeholder="감정가 52억 · 거래 45억"></label>
         </div></div>
@@ -107,7 +108,9 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
           <label>개간 전·답(평)<input name="d.farmPyeong" type="number" step="0.1" inputmode="decimal"></label>
         </div></div>
       <div class="box"><h2>5. 층별 임대차 · 투자 포인트</h2>
-        <label>층별 임대차 — 한 줄에 <b>호실,업종,보증금,월세</b> (공용은 보증금·월세 비움 · 7줄 넘으면 인쇄 2장)<textarea name="leases"></textarea></label>
+        <label>층별 임대차 — 한 줄에 <b>호실,상호,보증금,월세,관리비</b> (관리비 없으면 비움 · 예전 4칸도 그대로 읽힘 · 7줄 넘으면 인쇄 2장)<textarea name="leases"></textarea></label>
+        <label style="margin-top:10px">부수 수익(중계기·주차·광고탑) — 한 줄에 <b>이름,설명,월 금액(만)</b> <small>예: 옥상,SK·LG 중계기,27.5</small><textarea name="incomes" style="min-height:56px"></textarea></label>
+        <p class="note" id="leaseSum" aria-live="polite"></p>
         <label style="margin-top:10px">투자 포인트 — 한 줄에 <b>제목|부제</b> (감정가 대비 줄은 숫자로 자동 생성)<textarea name="points" style="min-height:80px"></textarea></label>
       </div>
       <div class="box"><h2>6. 사진 2~4장</h2>
@@ -154,15 +157,17 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
     }
     ['id', 'title', 'deal', 'type', 'address', 'floors', 'moveIn'].forEach(function (k) { el(k).value = has(l[k]) ? l[k] : ''; });
     el('private').checked = !!l.private;
-    ['sale', 'appraisal', 'loanAmount', 'loanRate', 'deposit', 'rent', 'realInvest', 'yield', 'note'].forEach(function (k) { el('p.' + k).value = has(p[k]) ? p[k] : ''; });
+    ['sale', 'appraisal', 'loanAmount', 'loanRate', 'deposit', 'rent', 'mgmt', 'monthlyInterest', 'realInvest', 'yield', 'note'].forEach(function (k) { el('p.' + k).value = has(p[k]) ? p[k] : ''; });
     ['zone', 'built', 'site', 'gross', 'structure', 'use', 'lift', 'parking', 'landPrice', 'landPriceUnit', 'behind'].forEach(function (k) { el('f.' + k).value = has(f[k]) ? f[k] : ''; });
     ['name', 'title', 'office', 'regno', 'phone', 'email', 'address'].forEach(function (k) { el('b.' + k).value = has(b[k]) ? b[k] : ''; });
-    el('leases').value = (l.leases || []).map(function (r) { return [r.room, r.use || '', has(r.deposit) ? r.deposit : '', has(r.rent) ? r.rent : ''].join(','); }).join('\n');
+    /* 457 — 5칸(관리비) · 부수 수익은 따로 */
+    el('leases').value = (l.leases || []).filter(function (r) { return !r.income; }).map(function (r) { var a = [r.room, r.use || '', has(r.deposit) ? r.deposit : '', has(r.rent) ? r.rent : '']; if (has(r.mgmt)) a.push(r.mgmt); return a.join(','); }).join('\n');
+    el('incomes').value = (l.leases || []).filter(function (r) { return r.income; }).map(function (r) { return [r.room || '옥상', r.use || '', has(r.rent) ? r.rent : ''].join(','); }).join('\n');
     el('points').value = (l.points || []).map(function (x) { return x.t + '|' + (x.s || ''); }).join('\n');
     var ic = l.income || {}, ld = l.land || {}, ln = ic.leaseNow || {}, fl = ic.fullLease || {};
     var iv = { buildingName: ic.buildingName, bunyangPyeong: ic.bunyangPyeong, grossPyeong: ic.grossPyeong, siteSharePyeong: ic.siteSharePyeong,
       vacancy: (ic.vacancy || []).join('·'), leaseDep: ln.deposit, leaseRent: ln.rent, fullSale: fl.sale, fullRent: fl.rent,
-      bunyangPrice: ic.bunyangPrice, salePrice: ic.salePrice, special: (l.special || []).join(' · ') };
+      bunyangPrice: ic.bunyangPrice, salePrice: ic.salePrice, special: Array.isArray(l.special) ? l.special.join(' · ') : (l.special || '') };
     Object.keys(iv).forEach(function (k) { el('i.' + k).value = has(iv[k]) ? iv[k] : ''; });
     el('i.bunyangReported').checked = !!ic.bunyangReported;
     var dv = { parcels: (ld.parcels || []).join(' '), parcelCount: ld.parcelCount, totalPyeong: ld.totalPyeong, landPyeong: ld.landPyeong, buildPyeong: ld.buildPyeong, farmPyeong: ld.farmPyeong };
@@ -175,7 +180,7 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
     l.id = l.id || 'BN-0000'; l.title = l.title || '이름 없는 매물';
     l.private = el('private').checked;
     l.price = l.price || {};
-    ['sale', 'appraisal', 'loanAmount', 'loanRate', 'deposit', 'rent', 'realInvest', 'yield'].forEach(function (k) { l.price[k] = nv(el('p.' + k).value); });
+    ['sale', 'appraisal', 'loanAmount', 'loanRate', 'deposit', 'rent', 'mgmt', 'monthlyInterest', 'realInvest', 'yield'].forEach(function (k) { l.price[k] = nv(el('p.' + k).value); });
     l.price.note = sv(el('p.note').value);
     l.facts = l.facts || {};
     ['zone', 'built', 'site', 'gross', 'structure', 'use', 'landPrice', 'landPriceUnit', 'behind'].forEach(function (k) { l.facts[k] = sv(el('f.' + k).value); });
@@ -183,7 +188,8 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
     l.gross = l.facts.gross ? nv(l.facts.gross.replace(/[^0-9.,]/g, '')) : null;
     l.broker = {};
     ['name', 'title', 'office', 'regno', 'phone', 'email', 'address'].forEach(function (k) { l.broker[k] = sv(el('b.' + k).value); });
-    l.leases = el('leases').value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) { var a = s.split(/\s*,\s*/); return { room: a[0] || '', use: sv(a[1]), deposit: nv(a[2] || ''), rent: nv(a[3] || '') }; });
+    l.leases = el('leases').value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) { var a = s.split(/\s*,\s*/), r = { room: a[0] || '', use: sv(a[1]), deposit: nv(a[2] || ''), rent: nv(a[3] || '') }; var m = nv(a[4] || ''); if (m != null) r.mgmt = m; return r; })
+      .concat(el('incomes').value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) { var a = s.split(/\s*,\s*/); return { room: a[0] || '옥상', use: sv(a[1]), deposit: null, rent: nv(a[2] || ''), mgmt: null, income: true }; }));
     l.points = el('points').value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) { var a = s.split('|'); return { icon: 'bulb', t: a[0].trim(), s: (a[1] || '').trim() }; });
     (BASE && BASE.points || []).forEach(function (x, i) { if (l.points[i] && x.icon) l.points[i].icon = x.icon; });
     l.photos = PHOTOS.slice(0, 4);
@@ -208,7 +214,8 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
     if (!c) return [];
     return [
       ['층별 표 보증금 합계 = 표기 보증금', !has(p.deposit) || c.dep == null ? null : p.deposit === c.dep, c.dep != null ? c.dep.toLocaleString('ko-KR') + '만' : '—'],
-      ['층별 표 월세 합계 = 표기 월세', !has(p.rent) || c.rent == null ? null : p.rent === c.rent, c.rent != null ? c.rent.toLocaleString('ko-KR') + '만' : '—'],
+      ['층별 월세 + 부수 수익 = 월세 표기', !has(p.rent) || c.month == null ? null : p.rent === c.month, c.month != null ? c.month.toLocaleString('ko-KR') + '만' : '—'],
+      ['층별 관리비 합계 = 관리비 표기', !has(p.mgmt) || c.mg == null ? null : p.mgmt === c.mg, c.mg != null ? c.mg.toLocaleString('ko-KR') + '만' : '—'],
       ['계산 수익률 ↔ 표기 차이 0.3%p 이하', !has(p.yield) || c.y == null ? null : Math.abs(p.yield - c.y) <= 0.3, c.y != null ? c.y.toFixed(2) + '%' : '미확인'],
       ['감정가 ≥ 매매가(저평가 문구 조건)', c.gap == null ? null : c.gap >= 0, c.gap != null ? c.gap.toFixed(1) + '%' : '미확인'],
       ['금리·대출액 모두 있음 → 월 이자', c.mi != null ? true : false, c.mi != null ? (Math.round(c.mi * 10) / 10).toLocaleString('ko-KR') + '만' : '미확인'],
@@ -227,6 +234,9 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
     var l = read();
     try { PV.contentWindow.postMessage({ type: 'kts-listing', listing: l }, location.origin === 'null' ? '*' : location.origin); } catch (e) {}
     var ck = checks(l);
+    /* 457 — 관리비 합계·부수 수익 합계를 입력 즉시 */
+    var cs = PV.contentWindow && PV.contentWindow.KTS_LISTING ? PV.contentWindow.KTS_LISTING.calc(l) : null;
+    if (cs) document.getElementById('leaseSum').textContent = '관리비 합계 ' + (cs.mg != null ? cs.mg.toLocaleString('ko-KR') + '만' : '—') + ' · 부수 수익 합계 ' + (cs.inc != null ? cs.inc.toLocaleString('ko-KR') + '만' : '—') + ' · 월 합계(월세+부수 수익) ' + (cs.month != null ? cs.month.toLocaleString('ko-KR') + '만' : '—');
     document.getElementById('chk').innerHTML = ck.map(function (x) { return '<li class="' + (x[1] === true ? 'ok' : x[1] === false ? 'ng' : 'na') + '">' + (x[1] === true ? '✓ ' : x[1] === false ? '⚠ ' : '– ') + x[0] + '<b>' + x[2] + '</b></li>'; }).join('');
   }
   var tmr; F.addEventListener('input', function () { clearTimeout(tmr); tmr = setTimeout(push, 150); });
