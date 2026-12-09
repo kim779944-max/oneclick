@@ -198,7 +198,8 @@ details.adv .keyrow{margin-top:7px}
  background:linear-gradient(180deg,#0A1128 0%,#1A2D55 55%,#2B4374 100%)}
 .ui3d{display:none}
 .mapwrap.m3d .ui3d{display:block}
-.mapwrap.m3d .demotag{top:var(--dt3d,84px);z-index:4;font-size:10.5px;padding:4px 6px}  /* 467 — 3D에선 범례 아래로 */
+.mapwrap.m3d .demotag{top:var(--dt3d,84px);z-index:4;font-size:0;padding:4px 6px;white-space:nowrap}
+.mapwrap.m3d .demotag::before{content:'예시 지점 — 위에 지번을 넣으면 내 땅으로';font-size:10.5px}  /* 467 — 3D에선 한 줄로 짧게(지형을 덜 가리게) */  /* 467 — 3D에선 범례 아래로 */
 .c3d{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:5px;align-items:flex-end}
 .c3d .cmp{width:34px;height:34px;border-radius:50%;border:1.5px solid rgba(255,107,0,.85);background:rgba(10,17,40,.88);position:relative}
 .c3d .cmp i{position:absolute;inset:0;font-style:normal;display:block}
@@ -385,7 +386,7 @@ details.adv .keyrow{margin-top:7px}
 .ps-foot{height:10mm;display:flex;align-items:flex-end;justify-content:space-between;gap:4mm;font-size:7.5pt;color:#4B5563;line-height:1.35}
 .ps-foot em{font-style:normal;font-weight:900;color:#111827;white-space:nowrap}
 /* 11장 P2 — 예시 지점 띠 */
-.demotag{position:absolute;left:8px;right:58px;top:44px;z-index:6;pointer-events:none;text-align:center;font-size:11.5px;font-weight:800;color:#FFE2C7;background:rgba(11,21,38,.78);border:1px dashed rgba(255,107,0,.7);border-radius:9px;padding:6px 8px;word-break:keep-all}
+.demotag{position:absolute;left:8px;right:58px;top:var(--dt2d,44px);z-index:6;pointer-events:none;text-align:center;font-size:11.5px;font-weight:800;color:#FFE2C7;background:rgba(11,21,38,.78);border:1px dashed rgba(255,107,0,.7);border-radius:9px;padding:6px 8px;word-break:keep-all}
 </style><script>function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}</script>
 <link rel="manifest" href="/shared/pwa/slope.webmanifest"></head>
 <body>
@@ -2328,6 +2329,11 @@ function v3placeTop(){
   mw.style.setProperty('--dt3d',Math.round(lg.getBoundingClientRect().bottom-top0+8)+'px');
 }
 window.addEventListener('resize',function(){ if(V3.on) setTimeout(v3placeTop,60) });
+/* 467 — 2D: 좌표 배지가 두 줄로 접히면(390px) 예시 띠를 그 아래로 내려 '경사 °' 칩을 가리지 않게 */
+function placeDemo2d(){ var mw=$('.mapwrap'), bd=document.querySelector('.mapbadge'); if(!mw||!bd) return;
+  var b=bd.getBoundingClientRect().bottom-mw.getBoundingClientRect().top; mw.style.setProperty('--dt2d',Math.max(44,Math.round(b+4))+'px') }
+try{ new ResizeObserver(function(){ placeDemo2d(); if(V3.on) v3placeTop() }).observe(document.querySelector('.mapbadge')) }catch(e){}
+setTimeout(placeDemo2d,0);
 function v3arrTier(){
   var G=V3.G, r=V3.dist/((G&&G.ext||800)*1.05), t;
   function sm(a,b,x){ var k=clamp((x-a)/(b-a),0,1); return k*k*(3-2*k) }
