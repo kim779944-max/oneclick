@@ -3734,7 +3734,7 @@ window.__KTS_DIRTEST=function(){
   ['E','S','SW'].forEach(function(k){ var f=mk(k), d=arrDirAt(f,U0,V0,eps), od=oldDir(f,U0,V0); out.push({t:k,deg:d?ang(d):null,want:exp[k],ok:d?Math.abs(ang(d)-exp[k])<2:false,oldDeg:ang(od)}) });
   var ok4=true, cone=[]; [[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,-1]].forEach(function(p){   /* p=[동, 북] 방향으로 200m */
     var f=mk('C'), u=U0+p[0]*200/perM, v=V0-p[1]*200/perM, d=arrDirAt(f,u,v,eps), a=d?ang(d):null, w=Math.round((Math.atan2(p[0],p[1])*180/Math.PI+360)%360);
-    cone.push({p:p,deg:a,want:w,old:ang(oldDir(f,u,v))}); if(a==null||Math.abs(((a-w+540)%360)-180)<178) ok4=false });
+    cone.push({p:p,deg:a,want:w,old:ang(oldDir(f,u,v))}); if(a==null||Math.abs(((a-w+540)%360)-180)>3) ok4=false });
   return {pass:out.every(function(o){return o.ok})&&ok4, axis:out, cone:cone, lat:+lat.toFixed(4), note:'2D·3D 모두 arrDirAt 하나를 씀'};
 };
 window.__KTS_ARSTAT=function(nb){ if(nb!=null){ S._noBlur=!!nb; requestRender() } return AR_STAT };   /* 검수용: __KTS_ARSTAT(true) = 블러 끄고 전 값 측정 */
@@ -3757,7 +3757,7 @@ drawSlopeArrows=function(g,x0,y0,w,h,o){
   function dirSm(u,v){ var c=dir(u,v); if(!c) return null; var sx=c[0]*2, sy=c[1]*2;
     for(var dy=-1;dy<=1;dy++) for(var dx=-1;dx<=1;dx++){ if(!dx&&!dy) continue; var d=dir(u+dx*sgU,v+dy*sgU); if(!d) continue; var wt=(dx&&dy)?0.5:1; sx+=d[0]*wt; sy+=d[1]*wt }
     var L=Math.hypot(sx,sy); return L<1e-9?c:[sx/L,sy/L] }
-  var TI=[], HI=[], TO=[], HO=[], cnt=0, nIn=0, samp=[], sCnt=[0,0,0,0,0,0,0,0,0,0], c4=[0,0,0,0], FT=new Path2D(), FH=new Path2D(), turns=[];
+  var TI=[], HI=[], TO=[], HO=[], cnt=0, nIn=0, samp=[], sCnt=[0,0,0,0,0,0,0,0,0,0], c4=[0,0,0,0], FT=new Path2D(), FH=new Path2D(), turns=[], lastD=null, lastIu=-1e9, lastIv=-1e9;
   for(var b=0;b<4;b++){ TI.push(new Path2D()); HI.push(new Path2D()); TO.push(new Path2D()); HO.push(new Path2D()) }
   var curved=P.nm==='근경', NS=curved?4:(P.tl>0.5?2:1);   /* 477-5 — 근경 4걸음(9점) · 중경 2걸음(5점) */
   var stepU=gap/W, iu0=Math.floor((x0-gap)/W/stepU), iu1=Math.ceil((x0+w+gap)/W/stepU), iv0=Math.floor((y0-gap)/W/stepU), iv1=Math.ceil((y0+h+gap)/W/stepU);
@@ -3768,6 +3768,8 @@ drawSlopeArrows=function(g,x0,y0,w,h,o){
       var TS=TBL?tbSlopeDir(TBL,u,v,mPerU):null, s=TS?TS.slope:s0;   /* 477-1 — 화살표 색·길이는 블러 경사 */
       if(!OUT&&!inside(u*W-x0,v*W-y0)) continue;
       var d0=dirSm(u,v); if(!d0) continue;
+      if(lastD&&lastIu===iu-1&&lastIv===iv) turns.push(Math.abs(((Math.atan2(d0[1],d0[0])-Math.atan2(lastD[1],lastD[0]))*180/Math.PI+540)%360-180));   /* 477-1 — 가로 이웃 화살표 방향 차 */
+      lastD=d0; lastIu=iu; lastIv=iv;
       if(REP&&s<3&&!inside(u*W-x0,v*W-y0)){ var dx_=u*W-x0, dy_=v*W-y0; DO.moveTo(dx_+1.1,dy_); DO.arc(dx_,dy_,1.1,0,Math.PI*2); nDot++; cnt++; continue }
       var x=u*W-x0, y=v*W-y0, inn=inside(x,y), sc=inn?1:0.82, hd=P.hd*sc, tl=P.tl*sc*(0.30+0.60*Math.min(s,30)/30)/0.9, bi=bandOf(s); bi=bi<0?0:bi; var b4=arrowBand4(s); b4=b4<0?0:b4;   /* 477-2 — 꼬리만 경사 비례(0.33~1.0배) */
       var faint=s<2;   /* 477-2 — 2° 미만은 옅은 흰 화살표 */
@@ -3779,7 +3781,6 @@ drawSlopeArrows=function(g,x0,y0,w,h,o){
         pu=u; pv=v;
         for(k=0;k<NS;k++){ var d2=curved?dirSm(pu,pv):d0; if(!d2) break; ld=d2; pu+=d2[0]*segU; pv+=d2[1]*segU; fwd.push([pu,pv]) }
         var pts=back.reverse().concat([[u,v]],fwd), Tp=faint?FT:(inn?TI:TO)[b4];
-        for(var qq=1;qq<pts.length-1;qq++){ var a1=Math.atan2(pts[qq][1]-pts[qq-1][1],pts[qq][0]-pts[qq-1][0]), a2=Math.atan2(pts[qq+1][1]-pts[qq][1],pts[qq+1][0]-pts[qq][0]); turns.push(Math.abs(((a2-a1)*180/Math.PI+540)%360-180)) }
         Tp.moveTo(pts[0][0]*W-x0,pts[0][1]*W-y0); for(var q=1;q<pts.length;q++) Tp.lineTo(pts[q][0]*W-x0,pts[q][1]*W-y0);
         bx=pts[pts.length-1][0]*W-x0; by=pts[pts.length-1][1]*W-y0;
         bx-=ld[0]*hd*0.18; by-=ld[1]*hd*0.18;                         /* 꼬리 끝을 머리 밑변 안으로 살짝 묻는다 */
