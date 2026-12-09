@@ -1,6 +1,7 @@
 <!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
 <script src="../master.js"></script>
 <script src="/shared/recent-addr.js?v=20261202"></script>
+<script src="/shared/kts-parcel.js?v=20261210a"></script><!-- 474 지번 승계 -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>KTS 면적 그리기 — 여러 필지 면적 합계·포함/제외·㎡·평</title>
 <meta name="description" content="지번을 넣거나 지도에서 필지를 톡 누르면 포함(빨강)·제외가 갈리고, 고른 필지의 면적이 ㎡·평으로 바로 합산됩니다. 그대로 경사도·4대 공부로 1터치 이동.">
@@ -977,12 +978,26 @@ function primaryAddr(){
   var f=S.order[0]&&S.sel[S.order[0]];
   return f?(f.addr||''):'';
 }
+/* 474 — 첫 필지의 지번·PNU·좌표를 1호 세트로 넘긴다(여러 필지면 첫 필지) */
+function firstItem(){
+  for(var i=0;i<S.order.length;i++){ var it=S.sel[S.order[i]]; if(it&&it.state==='in') return it }
+  return S.order[0]&&S.sel[S.order[0]]||null;
+}
+function areaSaveParcel(){
+  if(!window.KtsParcel) return;
+  var it=firstItem(), a=primaryAddr(); if(!it||!a) return;
+  var o={q:a,jibun:((it.jm&&it.jm!=='산'?'':(it.jm?it.jm+' ':''))+(it.jibun||'')).trim()};
+  if(/^\d{19}$/.test(it.pnu||'')) o.pnu=it.pnu;
+  if(it.bb){ o.lat=+((it.bb.miny+it.bb.maxy)/2).toFixed(7); o.lon=+((it.bb.minx+it.bb.maxx)/2).toFixed(7) }
+  KtsParcel.save(o);
+}
 function updateNav(){
   var a=primaryAddr(), q=a?('?q='+encodeURIComponent(a)):'';
   $('#goSlope').href='/slope/'+q;
   $('#goGongbu').href='/gongbu/'+q;
   $('#navSlope').href='/slope/'+q;
   $('#navGongbu').href='/gongbu/'+q;
+  areaSaveParcel();
   /* 370 — 담은 필지의 지번·공부면적을 물건표로 그대로 넘긴다 */
   var gp = document.getElementById('goPoster');
   if (gp) {
@@ -1866,7 +1881,9 @@ window.addEventListener('resize',function(){ sizeCanvas(); render() });
 
 /* 시작 */
 sizeCanvas(); buildChips(); paintList(); render();
-var pq=(location.search.match(/[?&]q=([^&]*)/)||[])[1];
+if(window.KtsParcel){ ['#navSlope','#goSlope'].forEach(function(sl){ KtsParcel.bind(sl,'/slope/') }); ['#navGongbu','#goGongbu'].forEach(function(sl){ KtsParcel.bind(sl,'/gongbu/') }) }
+var KP0=window.KtsParcel?KtsParcel.read():{};
+var pq=KP0.q?encodeURIComponent(KP0.q):(location.search.match(/[?&]q=([^&]*)/)||[])[1];
 if(pq){
   try{
     var q0=decodeURIComponent(pq.replace(/\+/g,' '));

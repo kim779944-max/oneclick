@@ -399,7 +399,8 @@ body.has-p .empty-hint{display:none!important}
   </div>
   <p class="pvhint">297×210mm A4 가로 · 두 손가락으로 확대 · Esc 닫기</p>
 </div>
-<script src="/shared/addr.js?v=20261208c"></script><!-- 440: 붙여 쓴 주소 정규화(realty·listing과 같은 규칙) -->
+<script src="/shared/addr.js?v=20261208c"></script>
+<script src="/shared/kts-parcel.js?v=20261210a"></script><!-- 474 지번 승계 --><!-- 440: 붙여 쓴 주소 정규화(realty·listing과 같은 규칙) -->
 <script src="../v/ktspdf.js?v=20261125a"></script><!-- 234번: 4대 공부 열람 결과 PDF 저장(기기 안에서 직접) -->
 <script>
 (function(){
@@ -1687,6 +1688,7 @@ function run(){
     paintToji(); paintBld(); paintUse(); paintPrice(); sangPaint(); updateNav(); paintSum();
     document.body.classList.toggle('has-p',true);
     setTab(S.tab||'basic');
+    gbSaveParcel();
     $('#cSum').classList.remove('hide');
     setQ('완료'); setHead(S.jibun||'완료');
     busy(false);
@@ -1703,6 +1705,57 @@ function run(){
     toast(m);
     paintCands();
   });
+}
+/* 474 — 넘겨받은 PNU가 있으면 지오코딩을 건너뛰고 4종부터 받는다. 실패해도 지번·탭은 남기고 그 탭 안에 오류 */
+var GB_TABS={basic:1,toji:1,bld:1,use:1,price:1};
+function gbSaveParcel(){
+  if(!window.KtsParcel||!S.pnu) return;
+  var o={q:S.addr||($('#q').value||'').trim(),pnu:S.pnu,jibun:((S.jm==='산'?'산 ':'')+(S.jibun||'')).trim(),tab:S.tab||'basic'};
+  if(S.lat!=null&&isFinite(S.lat)){ o.lat=+(+S.lat).toFixed(7); o.lon=+(+S.lon).toFixed(7) }
+  KtsParcel.save(o);
+}
+function runFromParam(o){
+  if(S.busy) return;
+  var q=(o.q||o.jibun||'').trim(); $('#q').value=q;
+  busy(true); setHead('조회 중'); setQ('넘겨받은 지번 · 4대 공부 받는 중');
+  $('#tojiBody').innerHTML=state('ing','토지대장 조회 중…');
+  $('#bldBody').innerHTML=state('ing','건축물대장 조회 중…');
+  $('#useBody').innerHTML=state('ing','토지이용계획 조회 중…');
+  S.pnu='';S.jibun='';S.rings=null;S.range=null;S.toji=null;S.ch=null;S.price=null;S.use=null;S.bld=null;S.box=null;
+  S.flr=null;S.expo=null;S.units=null;S.unitsAll=null;S.hoSel='';S.bldTotExcl=0;S.bldTotComplete=false;S.cands=null;S.geoNote='';
+  var jp=jibunParts(o.jibun||'');
+  S.pnu=o.pnu; S.geoPnu=o.pnu; S.jibun=jp.no||''; S.jm=jp.jm||(/^산/.test(o.jibun||'')?'산':''); S.addr=q;
+  if(o.lat!=null&&o.lon!=null){ S.lat=o.lat; S.lon=o.lon }
+  var tab=GB_TABS[o.tab]?o.tab:(S.tab||'basic');
+  function soft(p){ return p.then(null,function(){ return null }) }
+  var pcP=(o.lat!=null&&o.lon!=null)?soft(parcelAt(o.lat,o.lon).then(function(pc){
+    if(!pc||pc.st!=='OK') return;
+    if(pc.pnu&&pc.pnu!==S.pnu) return;                 /* 다른 필지가 잡히면 지도는 그리지 않는다 */
+    S.rings=pc.rings; S.area=pc.area; if(pc.addr) S.addr=pc.addr;
+    if(!S.jibun){ var j2=jibunParts(pc.jibun); S.jibun=j2.no; S.jm=j2.jm }
+    S.box=expand(bboxOf(pc.rings),2.4);
+    return parcelRange(S.box).then(function(v){ S.range=v });
+  })):Promise.resolve();
+  Promise.all([
+    soft(nedLand(S.pnu).then(function(v){S.toji=v})),
+    soft(nedChar(S.pnu).then(function(v){S.ch=v})),
+    soft(nedPrice(S.pnu).then(function(v){S.price=v})),
+    soft(nedUse(S.pnu).then(function(v){S.use=v})),
+    soft(bldFetch(S.pnu).then(function(v){ S.bld=v; if(v&&v.st==='OK') return bldDetail(S.pnu) })),
+    pcP
+  ]).then(function(){
+    try{ paintSum() }catch(e){}
+    try{ paintToji() }catch(e){} try{ paintBld() }catch(e){} try{ paintUse() }catch(e){} try{ paintPrice() }catch(e){} try{ sangPaint() }catch(e){}
+    if(!S.toji&&!S.ch) $('#tojiBody').innerHTML=state('err','토지 정보를 받지 못했습니다(넘겨받은 지번 '+esc((S.jm==='산'?'산 ':'')+(S.jibun||''))+') — 잠시 뒤 [조회]를 다시 눌러 주세요');
+    updateNav();
+    document.body.classList.toggle('has-p',true);
+    $('#cSum').classList.remove('hide');
+    setTab(tab);
+    setQ('완료'); setHead(S.jibun||'완료');
+    busy(false); gbSaveParcel();
+    if(S.rings) return drawMap($('#map')).then(function(){ toast('넘겨받은 지번으로 4대 공부를 받았습니다') });
+    toast('넘겨받은 지번으로 4대 공부를 받았습니다');
+  }).catch(function(e){ busy(false); setQ('실패'); toast((e&&e.message)||'조회에 실패했습니다') });
 }
 /* 찾지 못했을 때 — 검색 후보를 한 번에 띄워 한 번만 눌러 고르게 */
 function paintCands(){
@@ -1940,7 +1993,9 @@ $('#pvPrint').addEventListener('click',printSheet);
 document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&$('#pv').classList.contains('on')) closePv() });
 /* 5탭 */
 function setTab(t){
+  if(!GB_TABS[t]) t='basic';
   S.tab=t;
+  if(S.pnu&&window.KtsParcel) KtsParcel.save({tab:t});   /* 474·469 — 보던 탭을 주소창(?tab=)에 남긴다 */
   Array.prototype.forEach.call($('#tabs').querySelectorAll('.tab'),function(b){ b.classList.toggle('on',b.getAttribute('data-t')===t) });
   Array.prototype.forEach.call(document.querySelectorAll('.panel'),function(p){ p.classList.toggle('on',p.id==='p'+t.charAt(0).toUpperCase()+t.slice(1)) });
   if(t==='basic'&&S.rings) drawMap($('#map'));
@@ -2012,8 +2067,14 @@ if(ktsBackUrl()){
   try{ history.pushState({kts:1},'') }catch(e){}
   window.addEventListener('popstate',function(){ location.replace(ktsBackUrl()) });
 }
-var pq=(location.search.match(/[?&]q=([^&]*)/)||[])[1];
-if(pq){ try{ $('#q').value=decodeURIComponent(pq.replace(/\+/g,' ')); run() }catch(e){} }
+if(window.KtsParcel){ KtsParcel.bind('#navArea','/area/'); KtsParcel.bind('#navSlope','/slope/') }
+var KP0=window.KtsParcel?KtsParcel.read():{};
+if(KP0.pnu){ try{ runFromParam(KP0) }catch(e){} }
+else{
+  var pq=KP0.q?encodeURIComponent(KP0.q):(location.search.match(/[?&]q=([^&]*)/)||[])[1];
+  if(KP0.tab&&GB_TABS[KP0.tab]) S.tab=KP0.tab;
+  if(pq){ try{ $('#q').value=decodeURIComponent(pq.replace(/\+/g,' ')); run() }catch(e){} }
+}
 window.__KTS_GB=function(){ return {pnu:S.pnu,jibun:S.jibun,area:S.area,
   toji:!!S.toji,ch:!!S.ch,price:!!S.price,use:(S.use||[]).length,bld:(S.bld&&S.bld.st)||'',range:(S.range||[]).length,mode:S.mode} };
 })();

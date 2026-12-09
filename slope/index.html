@@ -1,6 +1,7 @@
 <!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
 <script src="../master.js"></script>
 <script src="/shared/recent-addr.js?v=20261202"></script>
+<script src="/shared/kts-parcel.js?v=20261210a"></script><!-- 474 지번 승계 -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>KTS 지번·경사도 지도 — 지번 넣으면 그 자리 경사도가 그림으로 (하루 3건 무료)</title>
 <!-- 458 — 링크 썸네일(카톡·페북). 이미지를 바꿀 때는 파일 이름을 새로 짓는다 -->
@@ -1154,6 +1155,7 @@ function parcelFetch(lat,lon){
     var pr=ft.properties||{};
     PC={rings:rings,jibun:pr.jibun||pr.bonbun||'',addr:pr.addr||'',pnu:pr.pnu||'',area:parcelArea(rings,lat)};
     PCF=null;
+    if(typeof slopeSaveParcel==='function') slopeSaveParcel();   /* 474 — 찾은 필지(PNU·좌표)를 1호 세트에 넘길 수 있게 */
     paintParcelInfo(); paintRangeNotice(); requestRender();
   }).catch(function(){ /* 필지 조회가 막혀도 경사도 지도는 그대로 */
     if(seq!==PCseq) return; PC=null; PCF={st:'error'}; paintParcelInfo(); paintRangeNotice(); requestRender();
@@ -3695,17 +3697,30 @@ function setNavLinks(){
   var e1=$('#setArea'), e2=$('#setGongbu');
   if(e1) e1.href='/area/'+suf;
   if(e2) e2.href='/gongbu/'+suf;
+  slopeSaveParcel();
 }
+/* 474 — 주소 1개가 아니라 {q·지번·PNU·좌표·보기}를 넘긴다(shared/kts-parcel.js) */
+function slopeSaveParcel(){
+  if(!window.KtsParcel) return;
+  var a=(S.addr||'').trim(); if(!a||/예시/.test(a)) return;
+  var o={q:a,lat:+S.lat.toFixed(7),lon:+S.lon.toFixed(7),tab:(S.lay.px?'px':'arrow')};
+  if(PC&&/^\d{19}$/.test(PC.pnu||'')){ o.pnu=PC.pnu; o.jibun=PC.jibun||'' }
+  KtsParcel.save(o);
+}
+if(window.KtsParcel){ KtsParcel.bind('#setArea','/area/'); KtsParcel.bind('#setGongbu','/gongbu/') }
 setNavLinks();
-/* ?q= 로 들어오면 바로 분석 — 면적 그리기·4대 공부에서 1터치 이동 */
+/* ?q= 로 들어오면 바로 분석 — 면적 그리기·4대 공부에서 1터치 이동 (474: 좌표가 넘어오면 지오코딩 없이 그 자리로) */
 (function(){
-  var pq=(location.search.match(/[?&]q=([^&]*)/)||[])[1];
-  if(!pq) return;
-  try{
-    var q0=decodeURIComponent(pq.replace(/\+/g,' '));
-    if(!q0) return;
-    $('#q').value=q0; doSearch();
-  }catch(e){}
+  var KP=window.KtsParcel?KtsParcel.read():{};
+  if(KP.tab==='px') try{ pxSetView('px') }catch(e){}
+  if(KP.lat!=null&&KP.lon!=null&&KP.q){
+    try{ $('#q').value=KP.q; applyPlace({lat:KP.lat,lon:KP.lon,name:KP.q},KP.q) }catch(e){}
+    return;
+  }
+  var q0=KP.q;
+  if(!q0){ var pq=(location.search.match(/[?&]q=([^&]*)/)||[])[1]; if(pq) try{ q0=decodeURIComponent(pq.replace(/\+/g,' ')) }catch(e){} }
+  if(!q0) return;
+  try{ $('#q').value=q0; doSearch() }catch(e){}
 })();
 requestRender(); buildTerrain(); drawProfile(); parcelFetch(S.lat,S.lon);
 $('#buy').href='sms:01020022899?body='+encodeURIComponent('[KTS 경사도] 10건권 9,000원 신청합니다. 입금 안내와 이용권 코드 부탁드립니다.');
