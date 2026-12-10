@@ -265,7 +265,12 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
     document.getElementById('phs').innerHTML = h;
   }
   window.__ktsPhotoCount = function () { return PHOTOS.length; };
-  window.__ktsBuild = { el: el, push: push, toast: toast, has: has, photos: function () { return PHOTOS.length; } };
+  window.__ktsBuild = { el: el, push: push, toast: toast, has: has, photos: function () { return PHOTOS.length; },
+    /* 007 — 붙여넣기 정리 전에 매물 칸만 비운다(명함 b.*·사진은 그대로, 예시 매물의 숨은 값도 끊는다) */
+    clearListing: function () {
+      BASE = null;
+      Array.prototype.forEach.call(F.elements, function (e) { var n = e.name || ''; if (!n || /^b\./.test(n)) return; if (e.type === 'checkbox') e.checked = false; else if (e.tagName === 'SELECT') e.selectedIndex = 0; else e.value = ''; });
+    } };
   window.__ktsAddPhoto = function (d, nm) { if (PHOTOS.length >= 4) { toast('사진은 4장까지입니다'); return; } PHOTOS.push(d); drawPhotos(); push(); toast('로드뷰 캡처를 사진 ' + PHOTOS.length + '칸에 넣었습니다 · ' + nm); };
   document.getElementById('phs').addEventListener('click', function (e) { var b = e.target.closest('[data-rm]'); if (!b) return; PHOTOS.splice(+b.getAttribute('data-rm'), 1); drawPhotos(); push(); });
   function shrink(src, max) {
@@ -439,6 +444,7 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
   function stamp() { var d = new Date(); return ymd(d).replace(/-/g, '') + '-' + ('0' + d.getHours()).slice(-2) + ('0' + d.getMinutes()).slice(-2); }
   function setFields(l) {
     var el = B.el, has = B.has, set = function (n, v) { var e = el(n); if (!e) return; if (has(v)) e.value = v; };
+    B.clearListing();   /* 값이 없는 칸은 비워 둔다(0·짐작·예시 매물 값 금지) */
     var idm = String(l.text || '').match(/\b(?:BN|EX|NO)[-\s]?\d{2,}[\w-]*/i);
     el('id').value = idm ? idm[0].replace(/\s/g, '').toUpperCase() : 'BN-' + stamp();
     el('title').value = l.title || [l.region, l.kind].filter(Boolean).join(' ') || '';
