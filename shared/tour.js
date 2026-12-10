@@ -55,7 +55,11 @@
     g.drawImage(im, m, 0);
     g.save(); g.translate(m, 0); g.scale(-1, 1); g.drawImage(im, 0, 0, m, ih, 0, 0, m, ih); g.restore();              /* 왼쪽 거울 */
     g.save(); g.translate(m + iw + m, 0); g.scale(-1, 1); g.drawImage(im, iw - m, 0, m, ih, 0, 0, m, ih); g.restore();  /* 오른쪽 거울 */
-    try { return c.toDataURL('image/jpeg', 0.9); } catch (e) { return null; }
+    /* 479 — base64 왕복·JPEG 0.9 재압축 대신 Blob(webp 0.95 우선, 안 되면 jpeg 0.95) → objectURL */
+    return new Promise(function (ok) {
+      function jpg() { try { c.toBlob(function (b) { ok(b ? URL.createObjectURL(b) : null); }, 'image/jpeg', 0.95); } catch (e) { ok(null); } }
+      try { c.toBlob(function (b) { if (b && b.type === 'image/webp') ok(URL.createObjectURL(b)); else jpg(); }, 'image/webp', 0.95); } catch (e) { ok(null); }
+    });
   }
   function viewSingle(box, tour, base) {
     var sp = (tour.spaces || [])[0] || {}, LIM = clamp(+tour.limit || 35, 15, 45), PLIM = 6;
@@ -75,6 +79,8 @@
       var bw = box.clientWidth, bh = box.clientHeight;
       /* 가장 덜 확대되는 층(1.02)에서도 최대 이동 + pitch 여유가 남게 크기를 잡는다 */
       var w = Math.max(bw * 1.32, bh * 1.12 * ew / eh), hh = w * eh / ew;
+      /* 479 — 원본 확장 폭보다 크게 그리지 않는다. 단 빈 가장자리 0(001 판정)을 지키는 최소 크기 아래로는 줄이지 않는다 */
+      var wNeed = Math.max(bw * 1.32, bh * 1.12 * ew / eh); if (w > ew && ew >= wNeed) { w = ew; hh = w * eh / ew; }
       var room = Math.min((w - bw) / 2, bw * 0.18), vroom = Math.min((hh - bh) / 2, bh * 0.05);   /* 시차는 살짝만 — 층 경계가 눈에 띄지 않게 */
       var Y = clamp(eff(yaw, LIM), -LIM * 1.18, LIM * 1.18), P = clamp(eff(pitch, PLIM), -PLIM * 1.18, PLIM * 1.18);
       layers.forEach(function (im, i) {
@@ -92,10 +98,12 @@
         if (Math.abs(ty - yaw) > 0.05 || Math.abs(tp - pitch) > 0.05) spring = requestAnimationFrame(step); else { yaw = ty; pitch = tp; paint(); } })();
     }
     raw.onload = function () {
-      var d = mirrorExt(raw); ew = (raw.naturalWidth || 4) * 1.5; eh = raw.naturalHeight || 3;
-      ext = d || raw.src;
-      if (!d) ew = raw.naturalWidth || 4;   /* 캔버스가 막히면(교차 출처) 원본 그대로 — 그래도 overscan 으로 빈 곳 없음 */
-      layers.forEach(function (im) { im.src = ext; }); paint(); box.dataset.ready = '1';
+      ew = (raw.naturalWidth || 4) * 1.5; eh = raw.naturalHeight || 3;
+      Promise.resolve(mirrorExt(raw)).then(function (d) {
+        ext = d || raw.src;
+        if (!d) ew = raw.naturalWidth || 4;   /* 캔버스가 막히면(교차 출처) 원본 그대로 — 그래도 overscan 으로 빈 곳 없음 */
+        layers.forEach(function (im) { im.src = ext; }); paint(); box.dataset.ready = '1'; box.dataset.srcW = raw.naturalWidth || 0;
+      });
     };
     raw.onerror = function () { box.appendChild(h('div', 'fallback', '사진을 불러오지 못했습니다.')); };
     raw.src = src(base, sp.img);

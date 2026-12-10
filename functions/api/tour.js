@@ -7,14 +7,14 @@
  * 바인딩 등록: Cloudflare 대시보드 → Workers & Pages → oneclick-4ex → Settings → Functions
  *             → KV namespace bindings → 변수 이름 TOURS → 저장 → 재배포
  * 466: GET /api/tour?id=<id>&img=<n> → 저장된 n번째 사진을 JPEG 바이트로(og:image용). 저장소가 없으면 /icon.png 로 302.
- * 제한: 사진 1~6장 · 장당 400KB(압축본) · 개인정보 받지 않음(사진·공간 이름·매물 번호·제목만)
+ * 제한: 사진 1~6장 · 장당 1.2MB(압축본) · 개인정보 받지 않음(사진·공간 이름·매물 번호·제목만)
  */
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
 const out = (o, s = 200, cache = 'no-store') => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, 'Content-Type': 'application/json;charset=UTF-8', 'Cache-Control': cache } });
 const SITE = 'https://autooneclick.com/tour/view.html?id=';
 const SHARE = 'https://oneclick-4ex.pages.dev/tour/s/';   /* 466 — 카톡·문자 미리보기(og) 담당. autooneclick.com 은 정적이라 매물별 og 를 못 준다 */
 const TYPES = ['multi', 'single', '360'];
-const MAX_IMG = 6, MAX_BYTES = 420 * 1024;            /* 400KB + 여유 */
+const MAX_IMG = 6, MAX_BYTES = 1280 * 1024;           /* 479 — 1.2MB + 여유 (6장×1.2MB×4/3 ≈ 9.6MB < KV 25MB) */
 const IMG_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/;
 const ID_RE = /^[A-Za-z0-9_-]{4,40}$/;
 const TTL = 60 * 60 * 24 * 400;                         /* 400일 뒤 자동 정리 */
@@ -40,7 +40,7 @@ export async function onRequestPost({ request, env }) {
     const m = IMG_RE.exec(String(imgs[i] || ''));
     if (!m) return out({ ok: false, code: 'bad_image', msg: (i + 1) + '번째 사진 형식이 맞지 않습니다.' }, 400);
     const bytes = Math.floor(m[2].length * 3 / 4);
-    if (bytes > MAX_BYTES) return out({ ok: false, code: 'too_big', msg: (i + 1) + '번째 사진이 400KB를 넘습니다.' }, 400);
+    if (bytes > MAX_BYTES) return out({ ok: false, code: 'too_big', msg: (i + 1) + '번째 사진이 1.2MB를 넘습니다.' }, 400);
   }
   const use = type === 'multi' ? imgs : imgs.slice(0, 1);
   const sp = Array.isArray(b.spaces) ? b.spaces : [];

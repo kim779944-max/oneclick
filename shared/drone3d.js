@@ -21,7 +21,12 @@
       s.src = url + (url.indexOf('?') < 0 ? '?' : '&') + 'callback=' + cb; document.head.appendChild(s);
     });
   }
-  function loadImg(u) { return new Promise(function (ok) { var i = new Image(); i.crossOrigin = 'anonymous'; i.onload = function () { ok(i); }; i.onerror = function () { ok(null); }; i.src = u; }); }
+  function loadImg1(u) { return new Promise(function (ok) { var i = new Image(); i.crossOrigin = 'anonymous'; i.onload = function () { ok(i); }; i.onerror = function () { ok(null); }; i.src = u; }); }
+  /* 479 — 동시 6장 제한(나머지는 큐) · 실패 타일 1회 재시도 */
+  var QN = 0, QQ = [];
+  function qNext() { while (QN < 6 && QQ.length) { var j = QQ.shift(); QN++; j(); } }
+  function loadImg(u) { return new Promise(function (ok) { QQ.push(function () { loadImg1(u).then(function (im) { return im || loadImg1(u + (u.indexOf('?') < 0 ? '?' : '&') + 'r=1'); }).then(function (im) { QN--; ok(im); qNext(); }); }); qNext(); }); }
+  function maxTex() { try { var g = document.createElement('canvas').getContext('webgl'); var v = g && g.getParameter(g.MAX_TEXTURE_SIZE); return v || 2048; } catch (e) { return 2048; } }
   function tx(lon, z) { return (lon + 180) / 360 * Math.pow(2, z); }
   function ty(lat, z) { var r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z); }
 
@@ -48,7 +53,7 @@
   /* bbox(경위도) 를 덮는 타일을 이어 붙여, bbox 만 잘라 낸 캔버스(W×W) */
   function stitch(b, z, W, urlOf, raw) {
     var x0 = Math.floor(tx(b.w, z)), x1 = Math.floor(tx(b.e, z)), y0 = Math.floor(ty(b.n, z)), y1 = Math.floor(ty(b.s, z));
-    if ((x1 - x0 + 1) * (y1 - y0 + 1) > 36) return Promise.resolve(null);
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) > 100) return Promise.resolve(null);   /* 479 — z19(440m 필지 8×8=64장)까지 */
     var jobs = [];
     for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) jobs.push({ x: x, y: y });
     return Promise.all(jobs.map(function (j) { return loadImg(urlOf(z, j.x, j.y)).then(function (im) { j.im = im; return j; }); })).then(function (js) {
@@ -59,7 +64,7 @@
       if (raw) { var cg = c.getContext('2d'); cg.imageSmoothingEnabled = false; }   /* DEM: 색이 곧 숫자라 보간하면 깨진다 */
       var sx = (tx(b.w, z) - x0) * 256, sy = (ty(b.n, z) - y0) * 256, sw = (tx(b.e, z) - tx(b.w, z)) * 256, sh = (ty(b.s, z) - ty(b.n, z)) * 256;
       c.getContext('2d').drawImage(big, sx, sy, sw, sh, 0, 0, W, W);
-      return { c: c, miss: js.length - ok };
+      return { c: c, miss: js.length - ok, z: z };
     });
   }
 
@@ -89,12 +94,24 @@
         }
         var R = Math.max(90, diag * 1.6), E = Math.max(220, R * 1.5);          /* 카메라 반경 · 지형 반폭(m) */
         var b = { w: c.lon - E / mLon, e: c.lon + E / mLon, s: c.lat - E / mLat, n: c.lat + E / mLat };
-        var mpp = 2 * E / 1024, zs = clamp(Math.floor(Math.log2(156543 * Math.cos(c.lat * Math.PI / 180) / mpp)), 15, 18);
+        var TW = Math.min(2048, maxTex());   /* 479 — 위성 텍스처 1024 → 2048(기기 한도 안) */
+        var mpp = 2 * E / TW, zs = clamp(Math.floor(Math.log2(156543 * Math.cos(c.lat * Math.PI / 180) / mpp)), 15, 19);
         var satV = function (z, x, y) { return 'https://api.vworld.kr/req/wmts/1.0.0/' + VW_KEY + '/Satellite/' + z + '/' + y + '/' + x + '.jpeg'; };
         var satE = function (z, x, y) { return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + y + '/' + x; };
         var dem = function (z, x, y) { return 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/' + z + '/' + x + '/' + y + '.png'; };
         return Promise.all([
-          stitch(b, zs, 1024, satV).then(function (r) { return (r && r.miss === 0) ? r : stitch(b, zs, 1024, satE).then(function (r2) { if (r2) r2.src = 'esri'; return r2 || r; }); }),
+          /* 479 — ① Vworld zs → ② Vworld zs-1 → ③ Esri zs → ④ Esri zs-1 (빠진 타일 0일 때만 채택, 모두 안 되면 받은 것 중 가장 나은 것) */
+          (function () {
+            var plan = [[satV, zs, 'vworld'], [satV, zs - 1, 'vworld'], [satE, zs, 'esri'], [satE, zs - 1, 'esri']].filter(function (p) { return p[1] >= 15; }), best = null;
+            function tryAt(i) {
+              if (i >= plan.length) return Promise.resolve(best);
+              return stitch(b, plan[i][1], TW, plan[i][0]).then(function (r) {
+                if (r) { r.src = plan[i][2]; if (r.miss === 0) return r; if (!best || r.miss < best.miss) best = r; }
+                return tryAt(i + 1);
+              });
+            }
+            return tryAt(0).then(function (r) { if (r) r.tw = TW; return r; });
+          })(),
           stitch(b, 15, 260, dem, true)
         ]).then(function (res) { return { c: c, pc: pc, R: R, E: E, b: b, sat: res[0], dem: res[1], mLat: mLat, mLon: mLon }; });
       });
@@ -110,7 +127,7 @@
         }
         for (var k = 0; k < N * N; k++) Hm[k] -= mn;
       }
-      el.dataset.dem = D.dem ? '1' : '0'; el.dataset.sat = D.sat.src || 'vworld';
+      el.dataset.dem = D.dem ? '1' : '0'; el.dataset.sat = D.sat.src || 'vworld'; el.dataset.satZoom = D.sat.z || ''; el.dataset.texW = D.sat.tw || '';
       var still = D.sat.c;
       var Tp = root.KTSTour && root.KTSTour.loadThree ? root.KTSTour.loadThree() : Promise.reject(new Error('nothree'));
       return Tp.then(function (THREE) {
@@ -124,7 +141,9 @@
         var pos = geo.attributes.position;
         for (var j = 0; j < pos.count; j++) pos.setY(j, Hm[j] || 0);   /* PlaneGeometry 정점 순서 = 북→남 행, 서→동 열(이미지와 같음) */
         geo.computeVertexNormals();
-        var tex = new THREE.CanvasTexture(D.sat.c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+        var tex = new THREE.CanvasTexture(D.sat.c); tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = Math.min(8, (ren.capabilities.getMaxAnisotropy && ren.capabilities.getMaxAnisotropy()) || 4);   /* 479 — 비스듬한 각도 선명도 */
+        tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true; el.dataset.aniso = tex.anisotropy;
         scene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex })));
         function hAt(xm, zm) {   /* 지형 높이(m) — x: 동(+), z: 남(+) */
           var u = (xm / (2 * D.E) + 0.5) * (N - 1), v = (zm / (2 * D.E) + 0.5) * (N - 1);
