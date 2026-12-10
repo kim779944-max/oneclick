@@ -697,6 +697,9 @@
     redraw();
   }
   function boot() {
+    /* 487 — /realty/ 1초 정리기에서 [물건 포스터]로 넘어온 매물을 그 자리에서 바로 물건표로 만든다 */
+    var HAND = null;
+    try { HAND = JSON.parse(sessionStorage.getItem('kts_poster_hand') || 'null'); if (HAND) sessionStorage.removeItem('kts_poster_hand'); } catch (e) { }
     /* 388 — bizcard 는 ?item=, 매물장은 ?id= 로 연다 — 둘 다 받는다 */
     var id = qs('id') || qs('item');
     var L = items();
@@ -716,6 +719,16 @@
     if (G.setTextScale) G.setTextScale(LS('kts_poster_textsize', 1));
     bindEntry();
     setOrient(orient);
+    if (HAND && (HAND.raw || HAND.address)) {
+      var txt = String(HAND.raw || '').trim();
+      if (!txt) {
+        txt = [HAND.address, HAND.title, HAND.price && HAND.price.note].filter(Boolean).join('\n');
+      }
+      if (txt && $('#enRaw')) {
+        $('#enRaw').value = txt;
+        setTimeout(function () { var g = $('#enGo'); if (g && !g.disabled) g.click(); }, 80);
+      }
+    }
     if (IT) {
       LSSet(STATE, IT.id);
       /* 주소는 있는데 4대 공부가 비어 있으면 조용히 한 번 채운다 */
