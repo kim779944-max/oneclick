@@ -2,6 +2,7 @@
 <script src="../master.js"></script>
 <script src="/shared/recent-addr.js?v=20261202"></script>
 <script src="/shared/kts-parcel.js?v=20261210a"></script><!-- 474 지번 승계 -->
+<script src="/shared/kts-set1.js?v=20261210a"></script><!-- 481 통합 리포트 넘김 -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>KTS 지번·경사도 지도 — 지번 넣으면 그 자리 경사도가 그림으로 (하루 3건 무료)</title>
 <!-- 458 — 링크 썸네일(카톡·페북). 이미지를 바꿀 때는 파일 이름을 새로 짓는다 -->
@@ -43,6 +44,7 @@ header .sp{flex:1}
 .setnav{display:flex;gap:6px;padding:8px 14px 0}
 .setnav a{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;min-height:36px;border:1px solid var(--line2,#26375F);border-radius:10px;
  background:#0D1830;color:var(--ink2,#D7E2F2);font-size:12px;font-weight:900;text-decoration:none;letter-spacing:-.4px;white-space:nowrap}
+@media (max-width:420px){.setnav{gap:4px}.setnav a{font-size:11.5px;padding:0 2px;white-space:nowrap}}
 .setnav a.on{background:linear-gradient(135deg,rgba(255,107,0,.22),rgba(255,162,77,.10));border-color:rgba(255,107,0,.75);color:#fff}
 .setnav a b{color:var(--amber2,#FFA24D);font-weight:900}
 header .st{font-size:10.5px;font-weight:900;color:var(--on);background:var(--amber2);border-radius:999px;padding:3px 8px;white-space:nowrap}
@@ -434,6 +436,7 @@ details.adv .keyrow{margin-top:7px}
   <a href="/area/" id="setArea">면적 그리기 <b>→</b></a>
   <a class="on" href="/slope/" aria-current="page">경사도</a>
   <a href="/gongbu/" id="setGongbu">4대 공부 <b>→</b></a>
+  <a href="/set1/" id="set1">통합 리포트</a>
 </nav>
 <main>
   <div class="hero">
@@ -3907,6 +3910,62 @@ function slopeSaveParcel(){
   KtsParcel.save(o);
 }
 if(window.KtsParcel){ KtsParcel.bind('#setArea','/area/'); KtsParcel.bind('#setGongbu','/gongbu/') }
+/* 481 — 통합 리포트(/set1/)로 숫자 요약과 A4 판(캔버스 1장)을 넘긴다. 값은 fillPrintSheet 와 같은 것(slopeKv)만 */
+function slopeKv(){
+  var R=RES, X=SXr();
+  return [['중심 표고',fmt(R.el,0)+' m'],['중심 경사',fmt(R.sl,1)+'° ('+pctOf(R.sl)+')'],['사면 방향',dirName(R.as)],[X.lab+' 평균',fmt(X.mean,1)+'°'],
+          ['가장 급한 곳(상위 5%)',fmt(X.p95,1)+'°'],['표고 차',fmt(R.emax-R.emin,0)+' m'],['15° 초과',pct1(X.g15p)],['25° 초과',pct1(X.g25p)],['반경 '+S.radius+'m 평균',fmt(R.mean,1)+'°']];
+}
+function set1PageCanvas(){
+  if(!RES||!fillPrintSheet()) return null;
+  var W=1240,H=1754,M=54,c=document.createElement('canvas'); c.width=W; c.height=H;
+  var g=c.getContext('2d'), F='"Noto Sans KR","Malgun Gothic",-apple-system,sans-serif', y=M;
+  function f(sz,b,col){ g.font=(b?'900 ':'700 ')+sz+'px '+F; g.fillStyle=col||'#111827' }
+  g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.strokeStyle='#111'; g.lineWidth=2; g.strokeRect(M/2,M/2,W-M,H-M);
+  f(30,1); g.fillText('KTS 원클릭 · 지번·경사도 분석',M,y+30); f(18,0,'#4B5563'); g.textAlign='right'; g.fillText($('#psStamp').textContent||'',W-M,y+30); g.textAlign='left'; y+=58;
+  f(24,1); g.fillText($('#psAddr').textContent||'',M,y+24); f(16,0,'#4B5563'); g.fillText($('#psCoord').textContent||'',M,y+50); y+=66;
+  var pm=$('#psMap'), mw=W-2*M, mh=Math.round(mw*pm.height/pm.width); g.drawImage(pm,M,y,mw,mh); g.strokeStyle='#374151'; g.lineWidth=1.5; g.strokeRect(M,y,mw,mh); y+=mh+18;
+  var kv=slopeKv(), cw=mw/3, rh=50;
+  kv.forEach(function(r,i){ var cx=M+(i%3)*cw, cy=y+Math.floor(i/3)*rh; g.strokeStyle='#D1D5DB'; g.lineWidth=1; g.strokeRect(cx,cy,cw,rh); f(15,0,'#4B5563'); g.fillText(r[0],cx+10,cy+20); f(19,1); g.fillText(r[1],cx+10,cy+42) });
+  y+=Math.ceil(kv.length/3)*rh+16;
+  var D=pxStatData(); f(17,1); g.fillText('경사 구간별 면적·구성비',M,y+18); y+=28;
+  if(D&&D.cells){ var th=27, cols=[M,M+260,M+380,M+720];
+    f(15,1,'#374151'); ['경사 구간','색상','면적(㎡)','구성비(%)'].forEach(function(t,i){ g.fillText(t,cols[i]+6,y+19) }); y+=th;
+    D.bands.concat([{nm:'합계',hex:null,area:D.totalArea,pct:D.sumPct}]).forEach(function(b){
+      g.strokeStyle='#E5E7EB'; g.beginPath(); g.moveTo(M,y); g.lineTo(M+1000,y); g.stroke();
+      f(15,b.hex?0:1); g.fillText(b.nm,cols[0]+6,y+19);
+      if(b.hex){ g.fillStyle=b.hex; g.fillRect(cols[1]+6,y+6,60,15); g.strokeStyle='#6B7280'; g.strokeRect(cols[1]+6,y+6,60,15) }
+      f(15,b.hex?0:1); g.fillText(pxFmt(b.area,1),cols[2]+6,y+19); g.fillText(pxFmt(b.pct,2),cols[3]+6,y+19); y+=th });
+  }
+  y+=12;
+  var X=SXr(), v=verdictOf(X.mean,X.p95,X.g15p,X.g25p); g.fillStyle='#FFF4EA'; g.fillRect(M,y,mw,86); g.strokeStyle='#FF6B00'; g.strokeRect(M,y,mw,86);
+  f(19,1,'#B45309'); g.fillText('판정 · '+v.t,M+14,y+28); f(15,0,'#111827');
+  (function(t,x,yy,mx){ var line='', n=0; for(var i=0;i<t.length&&n<2;i++){ var tt=line+t[i]; if(g.measureText(tt).width>mx){ g.fillText(line,x,yy+n*22); n++; line=t[i] } else line=tt } if(n<2) g.fillText(line,x,yy+n*22) })(v.s,M+14,y+54,mw-28);
+  y+=102;
+  var pf=$('#psPf'), ph=Math.round(mw*pf.height/pf.width); if(y+ph<H-M-60){ g.drawImage(pf,M,y,mw,ph); y+=ph }
+  f(13,0,'#4B5563'); g.fillText('지형: 공개 수치표고(SRTM 계열 30m)를 5m 격자로 재계산 · 참고용 · 인허가·설계 판단은 국토정보플랫폼 5m 수치지형도와 공부(公簿)',M,H-M-14);
+  g.textAlign='right'; f(14,1); g.fillText('autooneclick.com/slope/',W-M,H-M-14); g.textAlign='left';
+  if(S.preview){ g.save(); g.translate(W/2,H/2); g.rotate(-0.5); g.font='900 120px '+F; g.fillStyle='rgba(255,107,0,.16)'; g.textAlign='center'; g.fillText('미리보기',0,0); g.restore() }
+  return c;
+}
+var SL_PUSH_T=0;
+function slopePushLater(ms){ clearTimeout(SL_PUSH_T); SL_PUSH_T=setTimeout(slopePushSet1,ms||900) }
+function slopePushSet1(){
+  if(!window.KtsSet1||!RES) return;
+  var a=(S.addr||'').trim(); if(!a||/예시/.test(a)) return;
+  try{
+    var X=SXr(), v=verdictOf(X.mean,X.p95,X.g15p,X.g25p), cv=set1PageCanvas();
+    KtsSet1.put('slope',{
+      q:a, pnu:(PC&&/^\d{19}$/.test(PC.pnu||'')?PC.pnu:''), jibun:(PC&&PC.jibun)||'', jm:'', preview:!!S.preview,
+      sum:'평균 '+fmt(X.mean,1)+'° · 25° 초과 '+pct1(X.g25p),
+      rows:[['중심 표고',fmt(RES.el,0)+'m'],['중심 경사',fmt(RES.sl,1)+'°'],['사면 방향',dirName(RES.as)],[X.lab+' 평균',fmt(X.mean,1)+'°'],['15° 초과',pct1(X.g15p)],['25° 초과',pct1(X.g25p)],['표고 차',fmt(RES.emax-RES.emin,0)+'m'],['판정',v.t]],
+      verdict:v.s,
+      page:cv?{ w:cv.width, h:cv.height, img:KtsSet1.img(cv,1240,0.86) }:null
+    });
+  }catch(e){}
+}
+if(window.KtsSet1) KtsSet1.bind('#set1','/set1/',function(){ return {q:(S.addr||'').trim(),pnu:(PC&&/^\d{19}$/.test(PC.pnu||'')?PC.pnu:''),jibun:(PC&&PC.jibun)||''} });
+(function(){ var _pr=paintResult; paintResult=function(){ var r=_pr.apply(this,arguments); slopePushLater(); return r } })();
 setNavLinks();
 /* ?q= 로 들어오면 바로 분석 — 면적 그리기·4대 공부에서 1터치 이동 (474: 좌표가 넘어오면 지오코딩 없이 그 자리로) */
 (function(){

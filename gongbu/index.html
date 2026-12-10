@@ -93,6 +93,7 @@ canvas.map{width:100%;height:auto;display:block;border-radius:12px;background:#0
 .setnav{display:flex;gap:6px;padding:8px 14px 0}
 .setnav a{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;min-height:36px;border:1px solid var(--line2);border-radius:10px;
  background:#0D1830;color:var(--ink2);font-size:12px;font-weight:900;text-decoration:none;letter-spacing:-.4px;white-space:nowrap}
+@media (max-width:420px){.setnav{gap:4px}.setnav a{font-size:11.5px;padding:0 2px;white-space:nowrap}}
 .setnav a.on{background:linear-gradient(135deg,rgba(255,107,0,.22),rgba(255,162,77,.10));border-color:rgba(255,107,0,.75);color:#fff}
 .setnav a b{color:var(--amber2);font-weight:900}
 /* ── 원터치 발급 ── */
@@ -243,6 +244,7 @@ body.has-p .empty-hint{display:none!important}
   <a href="/area/" id="navArea">면적 그리기 <b>→</b></a>
   <a href="/slope/" id="navSlope">경사도 <b>→</b></a>
   <a class="on" href="/gongbu/" aria-current="page">4대 공부</a>
+  <a href="/set1/" id="navSet1">통합 리포트</a>
 </nav>
 <main>
   <section class="hero">
@@ -275,7 +277,8 @@ body.has-p .empty-hint{display:none!important}
       <div class="pbig"><b id="sumJibun">—</b><span id="sumArea"></span></div>
       <div class="rows" id="sumRows"></div>
       <div class="btnrow need-p">
-        <button class="btn main" id="bSheet" type="button">A4 가로 1장 저장·인쇄</button>
+        <button class="btn main" id="bSave" type="button">저장</button>
+        <button class="btn" id="bPrint" type="button">인쇄</button>
       </div>
       <p class="note need-p">누르면 <b>확대 미리보기</b>가 열립니다 — 확인한 뒤 <b>PDF</b>·<b>이미지(PNG)</b>로 저장하세요.</p>
     </div>
@@ -405,7 +408,7 @@ body.has-p .empty-hint{display:none!important}
   <p class="pvhint">297×210mm A4 가로 · 두 손가락으로 확대 · Esc 닫기</p>
 </div>
 <script src="/shared/addr.js?v=20261208c"></script>
-<script src="/shared/kts-parcel.js?v=20261210a"></script><!-- 474 지번 승계 --><!-- 440: 붙여 쓴 주소 정규화(realty·listing과 같은 규칙) -->
+<script src="/shared/kts-parcel.js?v=20261210a"></script><!-- 474 지번 승계 --><script src="/shared/kts-set1.js?v=20261210a"></script><!-- 481 통합 리포트 넘김 --><!-- 440: 붙여 쓴 주소 정규화(realty·listing과 같은 규칙) -->
 <script src="../v/ktspdf.js?v=20261125a"></script><!-- 234번: 4대 공부 열람 결과 PDF 저장(기기 안에서 직접) -->
 <script>
 (function(){
@@ -900,10 +903,8 @@ function buildChips(){
 function setHead(t){ $('#hdSt').textContent=t }
 function setQ(t){ $('#qSt').textContent=t }
 
-function paintSum(){
-  $('#cSum').classList.remove('hide');
-  $('#sumJibun').textContent=(S.jm==='산'?'산 ':'')+(S.jibun||'—');
-  $('#sumArea').textContent=(S.area?num(S.area)+'㎡ · '+num(pyeong(S.area))+'평':'');
+/* 481 — 화면 요약과 통합 리포트가 같은 배열을 본다 */
+function sumRows(){
   /* 469 — 기본정보: 소재지·PNU·좌표·지목·면적·용도지역·대장·산 여부·공시지가·건축물 유무·지적도 구분 */
   var t=S.toji||{}, c=S.ch||{}, p=S.price||{}, it0=(S.bld&&S.bld.items&&S.bld.items[0])||{};
   var unit=+(p.pblntfPclnd||c.pblntfPclnd||0), ar=+(t.lndpclAr||S.area||0), NA='자료 없음';
@@ -922,6 +923,28 @@ function paintSum(){
     ['건축물', bldTxt],
     ['지적도', '현행 연속지적도(폐쇄 지적도 아님)']
   ];
+  return rows;
+}
+var GB_PUSH_T=0;
+function gbPushLater(ms){ clearTimeout(GB_PUSH_T); GB_PUSH_T=setTimeout(gbPushSet1,ms||1200) }
+function gbPushSet1(){
+  if(!window.KtsSet1||!S.pnu||!S.rings) return;
+  var p=S.price||{}, c=S.ch||{}, unit=+(p.pblntfPclnd||c.pblntfPclnd||0);
+  var all=sumRows(), by={}; all.forEach(function(r){ by[r[0]]=r[1] });
+  var order=['지목','면적','용도지역','공시지가','대장종류','건축물','소재지(도로명)','산 여부'], rows=[];
+  order.forEach(function(k){ var v=by[k]; if(v&&v!=='자료 없음'&&v!=='조회 중…') rows.push([k,v]) });
+  var base={ q:S.addr, pnu:S.pnu, jibun:((S.jm==='산'?'산 ':'')+(S.jibun||'')).trim(), jm:S.jm||'',
+    sum:(ydPick(S.use||[])||'용도지역 자료 없음')+(unit?' · '+num(unit)+'원/㎡':''), rows:rows.slice(0,8) };
+  buildLawSheet().then(function(cv){
+    base.page=cv?{ w:1754, h:Math.round(cv.height*1754/cv.width), img:KtsSet1.img(cv,1754,0.86) }:null;
+    KtsSet1.put('gongbu',base);
+  }).catch(function(){ KtsSet1.put('gongbu',base) });
+}
+function paintSum(){
+  $('#cSum').classList.remove('hide');
+  $('#sumJibun').textContent=(S.jm==='산'?'산 ':'')+(S.jibun||'—');
+  $('#sumArea').textContent=(S.area?num(S.area)+'㎡ · '+num(pyeong(S.area))+'평':'');
+  var rows=sumRows();
   $('#sumRows').innerHTML=rows.filter(function(r){return r[1]}).map(function(r){
     return '<div class="row"><div class="k">'+r[0]+'</div><div class="v">'+esc(r[1])+'</div></div>'}).join('')
     +'<div class="row"><div class="k">4대 공부</div><div class="v">'
@@ -929,7 +952,7 @@ function paintSum(){
     +' <span class="badge">토지 '+(S.toji?'✓':'…')+'</span> <span class="badge">건축 '+(S.bld&&S.bld.st==='OK'?'✓':(S.bld&&S.bld.st==='EMPTY'?'없음':'…'))+'</span>'
     +' <span class="badge">이용계획 '+((S.use&&S.use.length)?'✓':'…')+'</span> <span class="badge">공시지가 '+(S.price?'✓':'…')+'</span></div></div>';
   $('#sumSt').textContent='필지 확인됨';
-  updateNav();
+  updateNav(); gbPushLater(1500);
 }
 
 function paintToji(){
@@ -1895,6 +1918,7 @@ document.addEventListener('click',function(e){
 });
 function updateNav(){
   var a=navAddr(), q=a?('?q='+encodeURIComponent(a)):'';
+  if(window.KtsSet1&&!updateNav._b){ updateNav._b=1; KtsSet1.bind('#navSet1','/set1/',function(){ return {q:navAddr(),pnu:S.pnu||'',jibun:((S.jm==='산'?'산 ':'')+(S.jibun||'')).trim()} }) }
   var na=$('#navArea'), ns=$('#navSlope');
   if(na) na.href='/area/'+q;
   if(ns) ns.href='/slope/'+q;
@@ -2056,7 +2080,13 @@ Array.prototype.forEach.call($('#mapTogs').querySelectorAll('button'),function(b
     if(S.rings) drawMap($('#map'));
   });
 });
-$('#bSheet').addEventListener('click',openLawSheet);
+$('#bSave').addEventListener('click',function(){ openLawSheet(); gbPushLater(1500) });
+/* 481 — [인쇄]는 미리보기를 거치지 않고 바로 인쇄판으로 */
+$('#bPrint').addEventListener('click',function(){
+  if(!S.rings){ toast('먼저 주소로 필지를 찾아 주세요'); return }
+  toast('인쇄판 만드는 중…');
+  buildLawSheet().then(function(cv){ PVL.cv=cv; printSheet(); gbPushLater(1500) }).catch(function(){ toast('조서를 만들지 못했습니다 — 잠시 뒤 다시') });
+});
 $('#pvX').addEventListener('click',closePv);
 $('#pvIn').addEventListener('click',function(){ pvZoom(0.35) });
 $('#pvOut').addEventListener('click',function(){ pvZoom(-0.35) });
