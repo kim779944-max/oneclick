@@ -1331,7 +1331,7 @@ function distRings(rings,px,py){
       d=distSeg(px,py,a[0],a[1],b[0],b[1]); if(d<m) m=d; } }
   return m;
 }
-function drawSlopeArrows(g,x0,y0,w,h){
+function drawSlopeArrows(g,x0,y0,w,h){   /* 실행되지 않음 — 006 기준 실제 정의는 아래 drawSlopeArrows= 대입(arrTier2D 아래) */
   if(!T||!T.elev) return;
   var ta=performance.now();
   var W=worldSize(S.zoom), mpp=mppAt(S.zoom,S.lat), mPerU=CIRC*Math.cos(S.lat*Math.PI/180), mPerV=CIRC;
@@ -3715,10 +3715,11 @@ function ptInPolys(polys,x,y){ var ins=false; for(var p=0;p<polys.length;p++){ v
 /* 467 — 2D 화살표 3단계(원경 꽉 찬 삼각형 → 중경 짧고 굵은 꼬리 → 근경 지형 따라 휘는 긴 꼬리).
    경계(z 15.5·18.5) 앞뒤 0.25 줌 구간은 두 단계 값을 부드럽게 섞어 꼬리가 툭 튀지 않고 자라게 한다. */
 function arrTier2D(z){
-  /* 473 — 기준 사진(23003~23005) 비율: 격자 간격 : 화살표 길이 ≈ 1.15~1.25 */
-  function A(z){ return {hd:8.0,tl:0,gap:12,hw:0.58,tw:0} }
-  function B(z){ return {hd:9.0,tl:4.0,gap:13,hw:0.6,tw:3.0} }
-  function C(z){ return {hd:10.0,tl:6.0,gap:14,hw:0.6,tw:3.4} }
+  /* 006 — 3단계 크기를 확실히 벌린다(9 → 15 → 22px). 간격은 화살표가 서로 닿지 않게(길이의 1.06~1.28배).
+     원경 = 꼬리 없는 꽉 찬 삼각형 · 중경 = 짧고 굵은 꼬리 · 근경 = 긴 꼬리(지형 따라 휨) */
+  function A(z){ return {hd:9.0,  tl:0,    gap:11.5, hw:0.50, tw:0   } }
+  function B(z){ return {hd:10.0, tl:5.0,  gap:16.0, hw:0.58, tw:4.6 } }
+  function C(z){ return {hd:12.0, tl:10.0, gap:26.0, hw:0.60, tw:4.4 } }
   function mix(p,q,f){ var o={}; for(var k in p) o[k]=p[k]+(q[k]-p[k])*f; return o }
   function sm(a,b,x){ var t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t) }
   var t, nm;
@@ -3791,11 +3792,24 @@ drawSlopeArrows=function(g,x0,y0,w,h,o){
   var eps=T.cellW, TBL=S._noBlur?null:elevBlurT(), efn=TBL?function(a,b){ return tbAt(TBL,a,b) }:elevAt;
   function dir(u,v){ return arrDirAt(efn,u,v,eps) }   /* 477-0·1 — 블러 고도 + 같은 축척 차분 */
   var OUT=!!S.flowOut||REP;                            /* 477-4 — 기본은 필지 안만(바깥 흐름 스위치·리포트는 바깥도) */
-  /* 473 — 이웃 8칸과 섞은 방향(상하좌우 1 · 대각 1/2) — 능선·골짜기 흐름이 끊기지 않게 */
-  var sgU=gap/W;
-  function dirSm(u,v){ var c=dir(u,v); if(!c) return null; var sx=c[0]*2, sy=c[1]*2;
-    for(var dy=-1;dy<=1;dy++) for(var dx=-1;dx<=1;dx++){ if(!dx&&!dy) continue; var d=dir(u+dx*sgU,v+dy*sgU); if(!d) continue; var wt=(dx&&dy)?0.5:1; sx+=d[0]*wt; sy+=d[1]*wt }
-    var L=Math.hypot(sx,sy); return L<1e-9?c:[sx/L,sy/L] }
+  /* 006 — 방향장 5×5 가우시안(반경 2칸 원판, σ≈1.05칸). 격자점 방향은 한 번만 계산해 캐시(성능).
+     격자 밖 점(근경 꼬리)은 둘레 4격자점의 스무딩 방향을 양선형 보간 — 꼬리가 능선을 따라 휜다 */
+  var sgU=gap/W, DC=Object.create(null), DS=Object.create(null);
+  function dirC(iu,iv){ var k=iu+','+iv, d=DC[k]; if(d===undefined){ d=dir((iu+0.5)*sgU,(iv+0.5)*sgU); DC[k]=d } return d }
+  function dirG(iu,iv){ var k=iu+','+iv, r=DS[k]; if(r!==undefined) return r;
+    var c=dirC(iu,iv); if(!c){ DS[k]=null; return null }
+    var sx=c[0]*2.2, sy=c[1]*2.2;
+    for(var dy=-2;dy<=2;dy++) for(var dx=-2;dx<=2;dx++){
+      if(!dx&&!dy) continue; var r2=dx*dx+dy*dy; if(r2>5) continue;
+      var d=dirC(iu+dx,iv+dy); if(!d) continue; var wt=Math.exp(-r2/2.2); sx+=d[0]*wt; sy+=d[1]*wt }
+    var L=Math.hypot(sx,sy); r=L<1e-9?c:[sx/L,sy/L]; DS[k]=r; return r }
+  function dirSm(u,v){
+    var gx=u/sgU-0.5, gy=v/sgU-0.5, rx=Math.round(gx), ry=Math.round(gy);
+    if(Math.abs(gx-rx)<1e-6&&Math.abs(gy-ry)<1e-6) return dirG(rx,ry);   /* 격자점 그대로 */
+    var i0=Math.floor(gx), j0=Math.floor(gy), fx=gx-i0, fy=gy-j0;
+    var sx=0, sy=0, ws=0, Q=[[0,0,(1-fx)*(1-fy)],[1,0,fx*(1-fy)],[0,1,(1-fx)*fy],[1,1,fx*fy]];
+    for(var q=0;q<4;q++){ if(Q[q][2]<=0) continue; var d=dirG(i0+Q[q][0],j0+Q[q][1]); if(!d) continue; sx+=d[0]*Q[q][2]; sy+=d[1]*Q[q][2]; ws+=Q[q][2] }
+    if(!ws) return null; var L=Math.hypot(sx,sy); return L<1e-9?null:[sx/L,sy/L] }
   var TI=[], HI=[], TO=[], HO=[], cnt=0, nIn=0, samp=[], sCnt=[0,0,0,0,0,0,0,0,0,0], c4=[0,0,0,0,0], FT=new Path2D(), FH=new Path2D(), turns=[], lastD=null, lastIu=-1e9, lastIv=-1e9;
   for(var b=0;b<5;b++){ TI.push(new Path2D()); HI.push(new Path2D()); TO.push(new Path2D()); HO.push(new Path2D()) }
   var curved=P.nm==='근경', NS=curved?4:(P.tl>0.5?2:1);   /* 477-5 — 근경 4걸음(9점) · 중경 2걸음(5점) */
