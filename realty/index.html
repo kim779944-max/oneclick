@@ -554,6 +554,13 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
       if(x.salePrice) nt.push('매매 ' + wonText(x.salePrice));
       if(nt.length) o.price.note = nt.join(' / ');
     }
+    if(x.loanFree || x.depositPct){
+      var s7 = [];
+      if(x.loanFree) s7.push('융자 무');
+      if(x.depositPct) s7.push('입금 ' + x.depositPct + '%');
+      o.special = (o.special || []).concat(s7);
+      o.price.note = [o.price.note, s7.join(' · ')].filter(Boolean).join(' / ');
+    }
     /* 463 — points 는 빈 배열(11장 P1: 원문은 투자 포인트에 넣지 않음) → points[0] 접근이 넘기기를 막고 있었다 */
     return o;
   }
@@ -622,7 +629,7 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
     if(x.floorsText) spec1.push(x.floorsText);
     else if(x.floor) spec1.push(x.floor + '층');
     /* 487 — 도로명·건물명·호수와 전용 평 */
-    if(x.road) spec1.push([x.road, x.building || '', x.ho || ''].filter(Boolean).join(' '));
+    if(x.road && !(x.addr && String(x.addr).indexOf(x.road) === 0)) spec1.push([x.road, x.building || '', x.ho || ''].filter(Boolean).join(' '));
     if(x.jeonyongPyeong) spec1.push('전용 ' + pyText(x.jeonyongPyeong));
     /* 439 2차 — 주소 줄(지번·건물명)과 면적·층 줄을 나누고, 항목은 중간에서 끊기지 않게 */
     var nA = (x.jibun || x.addr ? 1 : 0) + (x.buildingName ? 1 : 0);

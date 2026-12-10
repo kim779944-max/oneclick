@@ -63,7 +63,7 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
 .vsw button{flex:1;min-height:42px;border:1px solid var(--line);border-radius:10px;background:#0f1c30;color:var(--ink2);font:800 13px/1 "Noto Sans KR","Malgun Gothic",sans-serif;cursor:pointer}
 .vsw button.on{background:var(--org);border-color:var(--org);color:#fff}
 #droneBox,#pvDrone{margin:0 -6px}
-#droneBox .kts-tour,#pvDrone .kts-tour{border-radius:12px;aspect-ratio:4/3;height:min(72vh,calc(100vw*0.95));max-height:none}
+#droneBox.kts-tour,#pvDrone.kts-tour{border-radius:12px;aspect-ratio:4/3;height:min(72vh,calc(100vw*0.95));max-height:none}
 .dnote{font-size:12px;color:var(--ink2);margin:8px 0 0;line-height:1.6}
 </style>
 </head>
@@ -285,7 +285,9 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
     if (!loc) { alert('먼저 위쪽 「주소」 칸에 매물 주소를 넣어 주세요. (예: 가평군 조종면 신하리 162-9)'); $('#taddr').focus(); return; }
     if (!window.KTSDrone) { alert('드론 뷰를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.'); return; }
     if (btn) { btn.disabled = true; btn.textContent = '여는 중…'; }
+    /* 485 — 폰 GPU 를 위해 3D 드론 뷰는 한 번에 하나만 (앞의 것 정리) */
     try { if (DRV) { DRV.destroy(); DRV = null; } } catch (e) { }
+    try { if (DRN) { DRN.destroy(); DRN = null; $('#pvDrone').innerHTML = ''; } } catch (e) { }
     host.hidden = false; host.innerHTML = '';
     DRV = KTSDrone.view(host, loc);
     if (btn) { btn.disabled = false; btn.textContent = '드론 뷰 보기'; }
