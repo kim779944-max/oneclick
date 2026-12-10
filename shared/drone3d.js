@@ -1,7 +1,7 @@
 /* 475 — 드론 공중 360° 오빗 (추가 비용 0)
  *  KTSDrone.view(el, {lat, lon} | {q}, opts) → { destroy }
  *  지형: terrarium DEM 타일(z15, 키 불필요) 65×65 격자 · 위성: Vworld WMTS Satellite(사이트 공용 기본 키) → 실패 시 Esri
- *  카메라: 필지 대각의 1.6배 반경 · 내려보는 각 25° · 자동 회전 6°/초(60초 한 바퀴) · 가로 끌기 회전 · 세로 끌기 고도 15~60° · 핀치/휠 거리
+ *  카메라: 필지 대각의 1.6배 반경 · 내려보는 각 50° 고정(세로 끌기로 각도 안 바뀜) · 자동 회전 6°/초(60초 한 바퀴) · 가로 끌기 = 360° 회전 · 핀치/휠 = 거리만
  *  필지 경계: Vworld 연속지적도 LP_PA_CBND_BUBUN(JSONP — Vworld는 CORS가 없다) → 지형 위 선(항상 보이게) + 파란 점(중심)
  *  WebGL 실패 → 정지 위성 컷 + 안내(빈 화면 금지). DEM·텍스처는 한 번만 받아 메모리 1개(회전 중 재요청 없음).
  */
@@ -71,7 +71,7 @@
   function view(el, loc, opts) {
     opts = opts || {};
     el.innerHTML = ''; el.classList.add('kts-tour', 'kts-drone');
-    var alive = true, raf = 0, ren = null, st = { fps: 0, az: 0, el: 25 };
+    var alive = true, raf = 0, ren = null, st = { fps: 0, az: 0, el: 50 };
     var wait = h('div', 'fallback', '드론 뷰를 준비하고 있습니다… (지형·위성 받는 중)'); el.appendChild(wait);
     var bar = h('div', 'dbar', '<button type="button" data-k="auto" class="on">자동 회전</button><button type="button" data-k="bnd" class="on">필지 경계</button><button type="button" data-k="fs">⛶ 전체화면</button>');
     var badge = h('span', 'lbl', '드론 뷰'); el.appendChild(badge);
@@ -168,8 +168,8 @@
         var dot = new THREE.Mesh(new THREE.SphereGeometry(Math.max(1.6, D.R * 0.02), 16, 12), new THREE.MeshBasicMaterial({ color: 0x2f8cff, depthTest: false }));
         dot.position.set(0, hAt(0, 0) + 2, 0); dot.renderOrder = 10; bnd.add(dot);
         wait.remove(); el.insertBefore(ren.domElement, el.firstChild); el.appendChild(bar);
-        el.dataset.ready = '1';
-        var az = 0, elv = 25, r = D.R, auto = true, last = performance.now(), fr = 0, ft = last, cy = hAt(0, 0);
+        el.dataset.ready = '1'; el.dataset.elvLock = '1';
+        var ELV = 50, az = 0, elv = ELV, r = D.R, auto = true, last = performance.now(), fr = 0, ft = last, cy = hAt(0, 0);
         var ptrs = {}, pinch0 = 0, r0 = r;
         /* 485 — 손가락 수리: touch 이벤트를 1순위로(카톡 인앱·삼성인터넷 포함), PC 는 포인터/휠 */
         var touchOK = ('ontouchstart' in root) || (root.navigator && root.navigator.maxTouchPoints > 0);
@@ -177,7 +177,7 @@
         function ptrMove(id, x, y) {
           var p = ptrs[id]; if (!p) return; var ks = Object.keys(ptrs);
           if (ks.length === 2) { p.x = x; p.y = y; var A = ptrs[ks[0]], B = ptrs[ks[1]], d = Math.hypot(A.x - B.x, A.y - B.y) || 1; if (pinch0) r = clamp(r0 * pinch0 / d, D.R * 0.4, D.R * 2.6); return; }
-          az -= (x - p.x) * 0.35; elv = clamp(elv + (y - p.y) * 0.25, 15, 60); p.x = x; p.y = y;
+          az -= (x - p.x) * 0.35; p.x = x; p.y = y;   /* 006 — 세로 성분은 버린다(각도 50° 잠금) */
         }
         function ptrUp(id) { delete ptrs[id]; pinch0 = 0; }
         if (touchOK) {
@@ -202,12 +202,38 @@
           var b = e.target.closest('button'); if (!b) return; var k = b.dataset.k;
           if (k === 'auto') { auto = !auto; b.classList.toggle('on', auto); }
           if (k === 'bnd') { bnd.visible = !bnd.visible; b.classList.toggle('on', bnd.visible); }
-          if (k === 'fs') { var on = !el.classList.contains('dfull'); el.classList.toggle('dfull', on); b.textContent = on ? '✕ 닫기' : '⛶ 전체화면'; try { if (on && el.requestFullscreen) el.requestFullscreen().catch(function () {}); else if (!on && document.fullscreenElement) document.exitFullscreen(); } catch (er) {} setTimeout(rs, 60); }
+          if (k === 'fs') { setTimeout(placeBar, 0); var on = !el.classList.contains('dfull'); el.classList.toggle('dfull', on); b.textContent = on ? '✕ 닫기' : '⛶ 전체화면'; try { if (on && el.requestFullscreen) el.requestFullscreen().catch(function () {}); else if (!on && document.fullscreenElement) document.exitFullscreen(); } catch (er) {} setTimeout(rs, 60); }
         });
-        function onKey(e) { if (e.key === 'Escape' && el.classList.contains('dfull')) { el.classList.remove('dfull'); var fb = bar.querySelector('[data-k="fs"]'); if (fb) fb.textContent = '⛶ 전체화면'; setTimeout(rs, 60); } }
+        function onKey(e) { if (e.key === 'Escape' && el.classList.contains('dfull')) { el.classList.remove('dfull'); setTimeout(placeBar, 0); var fb = bar.querySelector('[data-k="fs"]'); if (fb) fb.textContent = '⛶ 전체화면'; setTimeout(rs, 60); } }
         document.addEventListener('keydown', onKey);
-        function rs() { var w2 = el.clientWidth, h2 = el.clientHeight; if (!w2 || !h2 || !ren) return; ren.setSize(w2, h2); cam.aspect = w2 / h2; cam.updateProjectionMatrix(); }
+        /* 006 — 화면 아래 고정 바가 덮는 높이(guard)를 재서, 컨트롤 바가 그 위로 비켜 앉는다 */
+        function bottomGuard() {
+          if (el.classList.contains('dfull')) return 0;            /* 전체화면에서는 페이지 바가 안 보임 */
+          var g = 0, vh = root.innerHeight, me = el.getBoundingClientRect();
+          var list = document.querySelectorAll('.bar,#kbar,body > *');
+          for (var i = 0; i < list.length; i++) {
+            var c = list[i]; if (c === el || el.contains(c) || c.contains(el)) continue;
+            if (getComputedStyle(c).position !== 'fixed') continue;
+            var b = c.getBoundingClientRect();
+            if (b.height <= 0 || b.height > vh * 0.45) continue;   /* 화면 절반 넘게 덮는 요소는 제외 */
+            if (b.bottom < vh - 2) continue;                       /* 화면 아래에 붙은 것만 */
+            if (b.right < me.left || b.left > me.right) continue;
+            if (b.height > g) g = b.height;
+          }
+          return g;
+        }
+        function placeBar() {
+          if (!alive) return;
+          var g = bottomGuard(), hb = el.getBoundingClientRect(), need = 10;
+          var over = hb.bottom - (root.innerHeight - g - 8);       /* 드론 아래끝이 바 위 여백을 넘은 양 */
+          if (g > 0 && over > 0) need = 10 + over;
+          need = Math.min(need, Math.max(10, el.clientHeight - 56)); /* 드론 밖으로 나가거나 화면을 덮지 않게 */
+          bar.style.bottom = need.toFixed(0) + 'px';
+        }
+        function rs() { var w2 = el.clientWidth, h2 = el.clientHeight; placeBar(); if (!w2 || !h2 || !ren) return; ren.setSize(w2, h2); cam.aspect = w2 / h2; cam.updateProjectionMatrix(); }
         root.addEventListener('resize', rs);
+        root.addEventListener('scroll', placeBar, { passive: true });
+        var pbT = 0;
         function loop(now) {
           if (!alive) return;
           var dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -218,16 +244,17 @@
           ren.render(scene, cam);
           fr++; if (now - ft >= 1000) { st.fps = Math.round(fr * 1000 / (now - ft)); fr = 0; ft = now; el.dataset.fps = st.fps; }
           el.dataset.az = (((az % 360) + 360) % 360).toFixed(1); el.dataset.elv = elv.toFixed(1);
+          if (now - pbT > 200) { pbT = now; placeBar(); }          /* 006 — 200ms에 한 번 비켜 앉기 */
           raf = requestAnimationFrame(loop);
         }
         raf = requestAnimationFrame(loop);
         el._drone = { setAz: function (v) { az = v; }, setAuto: function (v) { auto = !!v; }, rings: D.pc ? D.pc.rings.length : 0, R: D.R, E: D.E };
-        el._destroyKey = onKey; el._rs = rs;
+        el._destroyKey = onKey; el._rs = rs; el._pb = placeBar;
       }).catch(function () { fail('입체 화면을 열 수 없어 위성 사진으로 보여 드립니다.', still); });
     }).catch(function (e) {
       fail(e && e.message === 'noloc' ? '주소 정보가 없는 투어라 드론 뷰를 만들 수 없습니다.' : '위치를 찾지 못했습니다 — 주소를 확인해 주세요.');
     });
-    return { destroy: function () { alive = false; cancelAnimationFrame(raf); if (el._destroyKey) document.removeEventListener('keydown', el._destroyKey); if (el._rs) root.removeEventListener('resize', el._rs); if (ren) { try { ren.dispose(); } catch (e) {} } el.classList.remove('kts-drone', 'dfull'); } };
+    return { destroy: function () { alive = false; cancelAnimationFrame(raf); if (el._destroyKey) document.removeEventListener('keydown', el._destroyKey); if (el._rs) root.removeEventListener('resize', el._rs); if (el._pb) root.removeEventListener('scroll', el._pb); if (ren) { try { ren.dispose(); } catch (e) {} } el.classList.remove('kts-drone', 'dfull'); } };
   }
   root.KTSDrone = { view: view };
 })(window);
