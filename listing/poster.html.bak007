@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko" data-kts-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>물건표 · 권리분석 — 문자·주소 한 줄로 완성 | KTS</title>
+<meta name="description" content="매물 문자를 붙여넣거나 주소와 사진 한 장만 넣으면 4대 공부·임대차·권리분석까지 물건표 한 장이 그 자리에서 완성됩니다. 미리보기에서 글자를 고쳐 이미지(PNG)·PDF로 바로 저장합니다.">
+<meta name="theme-color" content="#0B1526">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../icon.png">
+<link rel="canonical" href="https://autooneclick.com/listing/poster.html">
+<link rel="stylesheet" href="poster.css?v=20261204a">
+</head>
+<body>
+
+<div class="topbar noprint">
+  <button type="button" class="back" id="btnBack" aria-label="이전 화면">← 이전</button>
+  <b>물건표 · 권리분석</b>
+  <span class="sp"></span>
+  <div class="oswitch" id="oswitch">
+    <button type="button" data-o="land" class="on">가로</button>
+    <button type="button" data-o="port">세로</button>
+  </div>
+  <button type="button" class="save" id="btnPv">미리보기</button>
+  <button type="button" class="dots" id="btnTools" aria-label="도구">⋯</button>
+</div>
+
+<!-- ① 그 자리 입구 — 이 화면 안에서 시작하고 이 화면 안에서 끝난다 (387·390·397) -->
+<section class="entry noprint" id="entry" aria-label="매물 문자·주소 넣기">
+  <div class="en-hd">
+    <b>매물 문자 또는 주소만 붙여넣기</b>
+    <button type="button" class="en-fold" id="enClear">비우기</button>
+    <button type="button" class="en-fold" id="enFold">접기</button>
+  </div>
+  <textarea id="enRaw" rows="3" spellcheck="false" placeholder="예)&#10;충북 옥천군 옥천읍 금구리 64-28&#10;매가 7억5천 대출 1억8천&#10;201 500/35&#10;203 6000만원 전세&#10;지하(옷공장) 보-천만월-100만&#10;&#10;주소만 넣어도 됩니다 — 경기도 가평군 조종면 신하리 162-9"></textarea>
+  <div class="en-row">
+    <label class="en-ph">사진 넣기 (0~6장)<input type="file" id="enPhoto" accept="image/*" multiple></label>
+    <span class="en-cnt" id="enPhCnt">사진 0장 · 없으면 지적항공도로 마감</span>
+  </div>
+  <div class="en-thumbs" id="enThumbs"></div>
+  <button type="button" class="en-go" id="enGo">물건표 만들기</button>
+  <p class="en-note" id="enNote">주소와 사진 한 장만으로 4대 공부와 권리분석까지 만들어집니다. 만든 뒤 글자를 톡 누르면 그 자리에서 고칩니다.</p>
+  <div class="en-list" id="enList" hidden></div>
+</section>
+
+<main class="stage" id="stage">
+  <div class="pwrap" id="pwrap"></div>
+  <p class="hint noprint" id="hint">매물 문자 또는 주소를 넣고 [물건표 만들기]</p>
+  <div class="acts noprint" id="acts" hidden>
+    <button type="button" class="btn main" id="acPng">이미지 저장</button>
+    <button type="button" class="btn" id="acPdf">PDF 저장</button>
+    <button type="button" class="btn" id="acShare">공유하기</button>
+  </div>
+</main>
+
+<!-- 미리보기 — 확대 · 글자 터치 수정 · 이미지/PDF 출력 -->
+<div class="pv noprint" id="pv" hidden>
+  <div class="pv-in">
+    <div class="pv-h">
+      <button type="button" class="pv-back" id="pvClose">← 닫기</button>
+      <b>미리보기</b>
+      <div class="pv-zoom">
+        <button type="button" id="pvOut" aria-label="축소">−</button>
+        <span id="pvPct">100%</span>
+        <button type="button" id="pvIn" aria-label="확대">+</button>
+        <button type="button" id="pvFit" class="fit">맞춤</button>
+      </div>
+    </div>
+    <div class="pv-scroll" id="pvScroll">
+      <div class="pv-stage" id="pvStage"></div>
+    </div>
+    <div class="pv-b">
+      <p class="pv-note" id="pvNote">글자를 톡 누르면 그 자리에서 고칠 수 있어요 · 수정하면 이 화면이 바로 새로 그려집니다</p>
+      <div class="pv-acts">
+        <button type="button" class="btn main" id="pvPng">이미지 저장</button>
+        <button type="button" class="btn" id="pvPdf">PDF 저장</button>
+        <button type="button" class="btn" id="pvShare">공유하기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 도구 시트 -->
+<div class="sheet noprint" id="sheet" hidden>
+  <div class="sh-in">
+    <div class="grip"></div>
+    <div class="sh-h"><b>물건표 도구</b><button class="x" id="shX" type="button" aria-label="닫기">✕</button></div>
+    <div class="sh-b" id="shBody"></div>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<div class="edov" id="edov" hidden><textarea id="edta" spellcheck="false"></textarea><div class="ed-hint" id="edHint"></div></div>
+
+<script src="../shared/profile-sync.js?v=20261203a"></script>
+<script src="../bizcard/premium.js?v=20261202b"></script>
+<script src="gold.js?v=20261205b"></script>
+<script src="../bizcard/gongbu.js?v=20261202a"></script>
+<script src="gb2.js?v=20261203c"></script>
+<script src="../bizcard/parse.js?v=20261203f"></script>
+<script src="poster.js?v=20261211a"></script>
+<script src="/shared/back.js?v=20261129a" defer></script>
+<script src="/shared/visit-kv.js?v=20261208a" data-app="listing" defer></script><!-- 454 앱별 방문수 -->
+</body>
+</html>

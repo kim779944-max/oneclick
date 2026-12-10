@@ -1,7 +1,7 @@
 /* 470 — 1초 매물등록기 [로드뷰 바로가기] → 내장 뷰어 → [이 화면 캡처해 넣기]
  * 카카오·네이버 로드뷰는 CORS·약관상 캡처할 수 없어, 캡처 가능한 내장 뷰어를 쓴다:
  *   Vworld 위성(z18~19, crossOrigin) + DEM 음영(terrarium) + 필지 경계(연속지적도 JSONP) + 지번 라벨 + 방향 다이얼(0/90/180/270·슬라이더)
- * KTSRoadview.init({btn, getAddr, addPhoto(dataUrl, name), canAdd()})
+ * KTSRoadview.init({btn, getAddr, addPhoto(dataUrl, name), canAdd(), maxNote})   — 007: maxNote = 칸 수 문구(build 4개 · poster 6개)
  * 실패(키·타일 차단)하면 흰 바탕 + 지번 라벨 + "캡처할 지도가 없습니다"(빈 이미지 저장 금지).
  */
 (function (root) {
@@ -93,7 +93,7 @@
       if (k === 'kakao') { var u = lat != null ? 'https://map.kakao.com/link/roadview/' + lat + ',' + lon : 'https://map.naver.com/p/search/' + encodeURIComponent(addr); window.open(u, '_blank', 'noopener'); }
       if (k === 'cap') {
         if (!D || !D.sat) return;
-        if (o.canAdd && !o.canAdd()) { m.querySelector('#rvN').textContent = '사진 칸 4개가 다 찼습니다 — 하나를 빼고 다시 캡처해 주세요.'; return; }
+        if (o.canAdd && !o.canAdd()) { m.querySelector('#rvN').textContent = '사진 칸 ' + (o.maxNote || '4개') + '가 다 찼습니다 — 하나를 빼고 다시 캡처해 주세요.'; return; }
         var d = null; try { d = cv.toDataURL('image/jpeg', 0.86); } catch (er) { d = null; }
         if (!d) { m.querySelector('#rvN').textContent = '이 지도는 캡처가 막혔습니다 — 거리뷰 새 창에서 스크린샷을 찍어 넣어 주세요.'; return; }
         var t = new Date(Date.now() + 9 * 3600e3).toISOString(), nm = '로드뷰_' + String(D.jibun || addr).replace(/\s+\S$/, '').replace(/[\\/:*?"<>|\s]+/g, '') + '_' + deg + '도_' + t.slice(0, 10).replace(/-/g, '') + t.slice(11, 16).replace(':', '') + '.jpg';

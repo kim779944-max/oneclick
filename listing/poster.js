@@ -441,12 +441,37 @@
     });
     var go = $('#enGo');
     if (go) go.addEventListener('click', make);
+    bindRoadview();
     var fold = $('#enFold');
     if (fold) fold.addEventListener('click', function () {
       var en = $('#entry');
       en.classList.toggle('fold');
       fold.textContent = en.classList.contains('fold') ? '펼치기' : '접기';
     });
+  }
+
+  /* 470 마무리(007) — 물건표에도 [로드뷰 바로가기] → 내장 위성·필지 경계 → 사진 칸(6칸) */
+  function rvAddr() {
+    var raw = (($('#enRaw') && $('#enRaw').value) || '').trim();
+    if (raw) {                                                   /* 지금 넣은 문자가 먼저(새 매물) */
+      var p = null; if (window.KTS_PARSE && KTS_PARSE.parse) { try { p = KTS_PARSE.parse(raw); } catch (e) { } }
+      return (p && p.addr) || raw.split(/\n+/)[0].trim();         /* 주소만 넣은 한 줄 */
+    }
+    return (IT && IT.addr) || '';                                /* 이미 만든 물건 */
+  }
+  function bindRoadview() {
+    if (!window.KTSRoadview || !$('#rvBtn')) return;
+    var rvUpd = KTSRoadview.init({
+      btn: $('#rvBtn'), getAddr: rvAddr, maxNote: '6개',
+      canAdd: function () { return entryPhotos.length < 6; },
+      addPhoto: function (d, nm) {
+        if (entryPhotos.length >= 6) { toast('사진은 6장까지입니다'); return; }
+        entryPhotos.push(d); paintThumbs();
+        toast('로드뷰 캡처를 사진 ' + entryPhotos.length + '칸에 넣었습니다 · ' + nm);
+      }
+    });
+    var raw0 = $('#enRaw'); if (raw0 && rvUpd) raw0.addEventListener('input', rvUpd);   /* 주소 넣으면 버튼이 살아남 */
+    window.__ktsRvUpd = rvUpd;
   }
 
   /* 문자·주소 → 매물 한 건. 4대 공부는 따로 받아 오므로 화면은 먼저 선다. */
