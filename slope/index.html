@@ -467,7 +467,7 @@ details.adv .keyrow{margin-top:7px}
       <canvas id="cv3d" class="hide" aria-label="3D 지형"></canvas>
       <div class="ui3d" id="ui3d">
         <div class="lbl3d hide" id="lbl3d"></div>
-        <div class="leg3d" id="leg3d"><div class="tt">경사(°) · 화살표 = 물이 흐르는 쪽</div><div class="bar" id="leg3dBar"></div><div class="lb" id="leg3dLb"><span>0</span><span>5</span><span>15</span><span>25+</span></div></div>
+        <div class="leg3d" id="leg3d"><div class="tt">경사(°) · 화살표 = 물이 흐르는 쪽</div><div class="bar" id="leg3dBar"></div><div class="lb" id="leg3dLb"><span>0</span><span>5</span><span>10</span><span>15</span><span>25+</span></div></div>
         <div class="c3d"><span class="cmp" id="cmp3d" aria-label="북쪽"><i></i></span><button type="button" id="rst3d">↺ 초기</button></div>
         <span class="inf3d" id="inf3d">위성 · 고도 과장 1x</span>
         <div class="ex3d" id="ex3d"><button type="button" data-x="1" class="on">1x</button><button type="button" data-x="1.5">1.5x</button><button type="button" data-x="2">2x</button></div>
@@ -525,7 +525,7 @@ details.adv .keyrow{margin-top:7px}
           <div class="rng" id="opRow"><span>경사 색 진하기</span><input type="range" id="op" min="0" max="100" value="38" aria-label="경사 색 진하기"><b id="opv">38%</b></div>
           <div class="rng"><span>분석 반경</span><input type="range" id="rad" min="30" max="300" step="10" value="100" aria-label="분석 반경"><b id="radv">100m</b></div>
           <p class="pxnote" id="pxNote"></p>
-          <p class="arrow-note">필지 안에 <b>5m 격자마다 화살표</b>를 그립니다. 화살표는 <b>물이 흘러내리는 방향</b>, 색은 경사 10단계(흰색 0~5° → 노랑 5~15° → 주황 15~25° → 빨강 25~45° → 검붉음 45° 이상)로 붉을수록 급합니다. 값은 픽셀 보기에서 칸을 누르면 나옵니다. 화살표는 항공사진을 가리지 않게 가늘게 그립니다. 화살표를 켜면 지도가 항공사진으로 바뀌고 경사색은 함께 꺼집니다.</p>
+          <p class="arrow-note">필지 안에 <b>5m 격자마다 화살표</b>를 그립니다. 화살표는 <b>물이 흘러내리는 방향</b>, 색은 5색(흰색 0~5° → 연두 5~10° → 진노랑 10~15° → 주황 15~25° → 빨강 25° 이상)으로 붉을수록 급합니다. 값은 픽셀 보기에서 칸을 누르면 나옵니다. 화살표는 항공사진을 가리지 않게 가늘게 그립니다. 화살표를 켜면 지도가 항공사진으로 바뀌고 경사색은 함께 꺼집니다.</p>
           <p class="advkey">필지 경계·용도지역·위성은 지도 연결(6번 카드)로 열립니다.</p>
         </div>
       </details>
@@ -628,7 +628,7 @@ details.adv .keyrow{margin-top:7px}
     <div class="rsec"><h4>동–서 · 남–북 단면 (±150m)</h4><canvas id="resPf" width="340" height="122" aria-label="단면도"></canvas><p class="pfnote" id="resPfn">—</p></div>
     <div class="rsec pxstat" id="resPxStat"></div>
     <div class="rsec"><h4>경사 화살표 읽는 법</h4>
-      <p class="rnote" style="margin:0">화살표는 <b>물이 흘러내리는 방향</b>입니다. 길수록 급하고, 색은 경사 10단계(흰색 0~5° · 노랑 5~15° · 주황 15~25° · 빨강 25~45° · 검붉음 45° 이상)입니다. 위 표가 구간별 면적·구성비입니다.</p>
+      <p class="rnote" style="margin:0">화살표는 <b>물이 흘러내리는 방향</b>입니다. 길수록 급하고, 색은 5색(흰색 0~5° · 연두 5~10° · 진노랑 10~15° · 주황 15~25° · 빨강 25° 이상)입니다. 위 표가 구간별 면적·구성비입니다.</p>
     </div>
     <div class="two"><button class="btn" type="button" id="savePng">저장</button><button class="btn ghost" type="button" id="shareBtn">공유하기</button></div>
     <button type="button" class="rcopy" id="copyTxt">문구 복사 (카톡·문자에 붙여넣기)</button>
@@ -780,6 +780,19 @@ var SLOPE10=[
 ];
 function bandOf(s){ if(!isFinite(s)) return -1; var i=Math.floor(s/5); return i<0?0:(i>9?9:i) }  /* s=45 → 9 */
 /* 기존 이름(RAMP·rampColor) 유지 — 이제 SLOPE10 을 본다. 보간하지 않고 구간 본색 그대로(경계에서 색이 섞이지 않음) */
+/* 486(2026-12-11) — 화살표·범례·표 5색 단일 정의. 경계 0·5·10·15·25 는 SLOPE10 경계와 정확히 겹친다.
+   SLOPE10 은 경계·이름·순서 불변, 색(hex·rgb)만 여기서 파생 — 표·픽셀·리포트가 자동으로 따라온다 */
+var ARROW5=[
+  {min:0 ,max:5  ,hex:'#FFFFFF',nm:'0~5°'   ,rgb:[255,255,255]},
+  {min:5 ,max:10 ,hex:'#AED581',nm:'5~10°'  ,rgb:[174,213,129]},
+  {min:10,max:15 ,hex:'#FFD600',nm:'10~15°' ,rgb:[255,214,0]},
+  {min:15,max:25 ,hex:'#FF7043',nm:'15~25°' ,rgb:[255,112,67]},
+  {min:25,max:1e9,hex:'#D32F2F',nm:'25° 이상',rgb:[211,47,47]}
+];
+var B10TO5=[0,1,2,3,3,4,4,4,4,4];   /* 0~5→0 · 5~10→1 · 10~15→2 · 15~20·20~25→3 · 25° 이상→4 */
+function arrowBand5(s){ if(s==null||!isFinite(s)) return -1; return s<5?0:s<10?1:s<15?2:s<25?3:4 }
+function arrowColor5(s){ var b=arrowBand5(s); return b<0?'#FFFFFF':ARROW5[b].hex }
+SLOPE10.forEach(function(b,i){ var a=ARROW5[B10TO5[i]]; b.hex=a.hex; b.rgb=a.rgb.slice() });
 var RAMP=SLOPE10.map(function(b){ return [b.lo,b.rgb[0],b.rgb[1],b.rgb[2]] });
 function rampColor(s){ var b=bandOf(s); return SLOPE10[b<0?0:b].rgb }
 
@@ -1899,18 +1912,18 @@ function paintLegend(){
   if(al) al.style.display=S.lay.arrow?'flex':'none';
   if(op) op.style.display=S.lay.slope?'flex':'none';
 }
-/* 473 — 화살표 모드면 범례를 4색(0·5·15·25+)으로, 픽셀로 돌리면 즉시 10단계로 */
+/* 486 — 화살표 모드면 범례를 5색(0·5·10·15·25+)으로, 픽셀로 돌리면 즉시 10단계(색은 5색 공유)로 */
 var LEG4=null;
 function paintLeg4(){
-  if(!ARROW4) return;                       /* 정의 전(초기화 중)에는 건너뛴다 */
-  var a4=!!(S.lay.arrow&&!S.lay.px), key=a4?'4':'10'; if(LEG4===key) return; LEG4=key;
+  if(!ARROW5) return;                       /* 정의 전(초기화 중)에는 건너뛴다 */
+  var a4=!!(S.lay.arrow&&!S.lay.px), key=a4?'5':'10'; if(LEG4===key) return; LEG4=key;   /* 486 — 화살표 모드 5색 */
   var cb=$('#cbar'), lb=$('#legLb'), tt=$('#legTt'), b3=$('#leg3dBar'), l3=$('#leg3dLb');
-  var bars=a4?ARROW4.map(function(b){ return '<i style="background:'+b.hex+'" title="'+b.nm+'"></i>' }).join('')
+  var bars=a4?ARROW5.map(function(b){ return '<i style="background:'+b.hex+'" title="'+b.nm+'"></i>' }).join('')
              :SLOPE10.map(function(b){ return '<i style="background:'+b.hex+'" title="'+b.nm+'"></i>' }).join('');
   if(cb) cb.innerHTML=bars;
-  if(b3) b3.innerHTML=ARROW4.map(function(b){ return '<i style="background:'+b.hex+'" title="'+b.nm+'"></i>' }).join('');   /* 003 — 3D는 항상 화살표 4색 */
-  if(lb) lb.innerHTML=a4?'<span>0</span><span>5</span><span>15</span><span>25+</span>':'<span>0</span><span>5</span><span>10</span><span>15</span><span>20</span><span>25</span><span>30</span><span>35</span><span>40</span><span>45+</span>';
-  if(l3) l3.innerHTML='<span>0</span><span>5</span><span>15</span><span>25+</span>';
+  if(b3) b3.innerHTML=ARROW5.map(function(b){ return '<i style="background:'+b.hex+'" title="'+b.nm+'"></i>' }).join('');   /* 486 — 3D는 항상 화살표 5색 */
+  if(lb) lb.innerHTML=a4?'<span>0</span><span>5</span><span>10</span><span>15</span><span>25+</span>':'<span>0</span><span>5</span><span>10</span><span>15</span><span>20</span><span>25</span><span>30</span><span>35</span><span>40</span><span>45+</span>';
+  if(l3) l3.innerHTML='<span>0</span><span>5</span><span>10</span><span>15</span><span>25+</span>';
   if(tt) tt.textContent=a4?'경사(°) · 화살표 = 물이 흐르는 쪽':'경사(°) 10단계 · 화살표 = 물이 흐르는 방향 · 5m 격자';
 }
 $('#op').addEventListener('input',function(){ S.op=(+this.value)/100; $('#opv').textContent=this.value+'%'; requestRender() });
@@ -2540,7 +2553,7 @@ function v3arrows(){
         var d=dir(u,v); if(!d) continue;
         var inn=!hasPc||v3inRings(w2lng(u),w2lat(v)), sc=inn?1:0.85, al=inn?0:1;   /* 필지 밖은 alpha 0.6(셰이더) */
         if(!inn&&!S.flowOut) continue;   /* 477-4 — 3D도 기본은 필지 안만 */
-        var c3=ARROW4[Math.max(0,arrowBand4(s))].rgb;   /* 473 — 화살표 4색 */ c3=[c3[0]/255,c3[1]/255,c3[2]/255];
+        var c3=ARROW5[Math.max(0,arrowBand5(s))].rgb;   /* 486 — 화살표 5색 */ c3=[c3[0]/255,c3[1]/255,c3[2]/255];
         var hm=hd*sc, tm=tl*sc, ld=d, bu, bv;
         if(tm>0){
           var st=tm/2/NS, back=[], fwd=[], pu=u, pv=v, k;
@@ -2797,7 +2810,7 @@ function v3open(my){
   V3.st.parcel=V3.lines?(PC&&PC.jibun||'분석 범위'):''; V3.st.center=V3.G.pIn?'parcel':'map';
   if(PC&&PC.rings&&!V3.G.pIn) v3toast('pout','필지가 화면 밖입니다 · 2D에서 필지를 가운데로 옮긴 뒤 3D로 보세요');
   if(!(PC&&PC.rings)) v3toast('nopc','필지 경계를 못 읽어 분석 범위(사각형)만 3D로 보여 드립니다 · 지번을 다시 넣어 주세요');
-  var lgb=$('#leg3dBar'); if(lgb&&!lgb.firstChild) lgb.innerHTML=ARROW4.map(function(b){ return '<i style="background:'+b.hex+'"></i>' }).join('');
+  var lgb=$('#leg3dBar'); if(lgb&&!lgb.firstChild) lgb.innerHTML=ARROW5.map(function(b){ return '<i style="background:'+b.hex+'"></i>' }).join('');
   V3.on=true; v3reset(); v3arrows(); v3draw(); v3start();
   var tip=$('#tip3d'); tip.classList.remove('off'); setTimeout(function(){ tip.classList.add('off') },3500);
   v3bind(c);
@@ -3489,7 +3502,7 @@ paintLegend=function(){ _pxPaintLegend.apply(this,arguments);
   var op=$('#opRow'); if(op) op.style.display=(S.lay.slope&&!S.lay.px)?'flex':'none' };  /* 진하기는 '경사도(색)' 층 전용 */
 (function(){ var cb=$('#cbar'); if(cb) cb.innerHTML=SLOPE10.map(function(b){ return '<i style="background:'+b.hex+'" title="'+b.nm+'"></i>' }).join('') })();
 /* 473 — 위 10단계 기본값을 지금 보기(화살표면 4색)에 맞춘다 */
-LEG4=null; if(typeof paintLeg4==='function'&&ARROW4) paintLeg4();
+LEG4=null; if(typeof paintLeg4==='function'&&ARROW5) paintLeg4();
 
 function pxDir(a){ var N=['북','북동','동','남동','남','남서','서','북서']; return N[Math.round(((a%360)+360)%360/45)%8] }
 function pxCellAt(px,py){
@@ -3637,12 +3650,19 @@ window.__KTS_PXNUM=function(nv){ var o=PXG&&PXG.nums[nv-1]; return o?{n:nv,mean:
 /* 473 — 화살표 모드 전용 4색. 픽셀·10단계 정의(SLOPE10)는 그대로 둔다 */
 window.__KTS_PALETTE=function(){   /* 003 — 검수용 조회 전용 */
   var q=function(sel){ return [].map.call(document.querySelectorAll(sel),function(i){ return getComputedStyle(i).backgroundColor }) };
-  return { s10:SLOPE10.map(function(b){ return b.nm+' '+b.hex }), a4:ARROW4.map(function(b){ return b.nm+' '+b.hex }),
+  return { s10:SLOPE10.map(function(b){ return b.nm+' '+b.hex }), a5:ARROW5.map(function(b){ return b.nm+' '+b.hex }),
     bar:q('#cbar i'), lb:$('#legLb')?$('#legLb').textContent:null,
     bar3:q('#leg3dBar i'), lb3:$('#leg3dLb')?$('#leg3dLb').textContent:null, tt:$('#legTt')?$('#legTt').textContent:null,
     tbl:[].map.call(document.querySelectorAll('span.sw'),function(i){ return getComputedStyle(i).backgroundColor }) };
 };
-var ARROW4=[
+window.__KTS_LEGCHECK5=function(){   /* 486 — 5색 경계 ⊂ SLOPE10 경계 + 칸 수 */
+  var b10={}; SLOPE10.forEach(function(s){ b10[s.lo]=s.nm });
+  var edges=[5,10,15,25].map(function(e){ return {edge:e, in10:!!b10[e]} });
+  var tc={}; SLOPE10.forEach(function(s){ tc[s.hex]=(tc[s.hex]||0)+1 });
+  return {ok:edges.every(function(o){return o.in10})&&ARROW5.length===5, edges:edges, arrow5:ARROW5.map(function(b){return b.nm+' '+b.hex}),
+          tableDistinctColors:Object.keys(tc).length, tableColors:tc, mode:(S.lay.arrow&&!S.lay.px)?'5색':'10단계', legendKey:LEG4};
+};
+var ARROW4=[   /* 486 이후 새로 그리는 곳에서 쓰지 않음(되돌리기용으로 남김) */
   {max:5,  hex:'#FFFFFF',nm:'완만 0~5°',rgb:[255,255,255]},
   {max:15, hex:'#FFEE58',nm:'5~15°',rgb:[255,238,88]},
   {max:25, hex:'#FB8C00',nm:'15~25°',rgb:[251,140,0]},
@@ -3776,8 +3796,8 @@ drawSlopeArrows=function(g,x0,y0,w,h,o){
   function dirSm(u,v){ var c=dir(u,v); if(!c) return null; var sx=c[0]*2, sy=c[1]*2;
     for(var dy=-1;dy<=1;dy++) for(var dx=-1;dx<=1;dx++){ if(!dx&&!dy) continue; var d=dir(u+dx*sgU,v+dy*sgU); if(!d) continue; var wt=(dx&&dy)?0.5:1; sx+=d[0]*wt; sy+=d[1]*wt }
     var L=Math.hypot(sx,sy); return L<1e-9?c:[sx/L,sy/L] }
-  var TI=[], HI=[], TO=[], HO=[], cnt=0, nIn=0, samp=[], sCnt=[0,0,0,0,0,0,0,0,0,0], c4=[0,0,0,0], FT=new Path2D(), FH=new Path2D(), turns=[], lastD=null, lastIu=-1e9, lastIv=-1e9;
-  for(var b=0;b<4;b++){ TI.push(new Path2D()); HI.push(new Path2D()); TO.push(new Path2D()); HO.push(new Path2D()) }
+  var TI=[], HI=[], TO=[], HO=[], cnt=0, nIn=0, samp=[], sCnt=[0,0,0,0,0,0,0,0,0,0], c4=[0,0,0,0,0], FT=new Path2D(), FH=new Path2D(), turns=[], lastD=null, lastIu=-1e9, lastIv=-1e9;
+  for(var b=0;b<5;b++){ TI.push(new Path2D()); HI.push(new Path2D()); TO.push(new Path2D()); HO.push(new Path2D()) }
   var curved=P.nm==='근경', NS=curved?4:(P.tl>0.5?2:1);   /* 477-5 — 근경 4걸음(9점) · 중경 2걸음(5점) */
   var stepU=gap/W, iu0=Math.floor((x0-gap)/W/stepU), iu1=Math.ceil((x0+w+gap)/W/stepU), iv0=Math.floor((y0-gap)/W/stepU), iv1=Math.ceil((y0+h+gap)/W/stepU);
   for(var iv=iv0;iv<=iv1;iv++){
@@ -3790,7 +3810,7 @@ drawSlopeArrows=function(g,x0,y0,w,h,o){
       if(lastD&&lastIu===iu-1&&lastIv===iv) turns.push(Math.abs(((Math.atan2(d0[1],d0[0])-Math.atan2(lastD[1],lastD[0]))*180/Math.PI+540)%360-180));   /* 477-1 — 가로 이웃 화살표 방향 차 */
       lastD=d0; lastIu=iu; lastIv=iv;
       if(REP&&s<3&&!inside(u*W-x0,v*W-y0)){ var dx_=u*W-x0, dy_=v*W-y0; DO.moveTo(dx_+1.1,dy_); DO.arc(dx_,dy_,1.1,0,Math.PI*2); nDot++; cnt++; continue }
-      var x=u*W-x0, y=v*W-y0, inn=inside(x,y), sc=inn?1:0.82, hd=P.hd*sc, tl=P.tl*sc*(0.30+0.60*Math.min(s,30)/30)/0.9, bi=bandOf(s); bi=bi<0?0:bi; var b4=arrowBand4(s); b4=b4<0?0:b4;   /* 477-2 — 꼬리만 경사 비례(0.33~1.0배) */
+      var x=u*W-x0, y=v*W-y0, inn=inside(x,y), sc=inn?1:0.82, hd=P.hd*sc, tl=P.tl*sc*(0.30+0.60*Math.min(s,30)/30)/0.9, bi=bandOf(s); bi=bi<0?0:bi; var b4=arrowBand5(s); b4=b4<0?0:b4;   /* 486 — 5색 */   /* 477-2 — 꼬리만 경사 비례(0.33~1.0배) */
       var faint=s<2;   /* 477-2 — 2° 미만은 옅은 흰 화살표 */
       var bx, by, ld=d0;
       if(tl>0.5){
@@ -3815,9 +3835,9 @@ drawSlopeArrows=function(g,x0,y0,w,h,o){
   function layer(Tt,Hh,alpha){
     /* 473 — 4색 · 테 없음(색면이 곧 경계). 흰색(0~5°)만 밝은 위성에서 사라지지 않게 옅은 1px */
     g.globalAlpha=alpha;
-    for(var c=0;c<4;c++){
-      if(P.tw){ g.strokeStyle=ARROW4[c].hex; g.lineWidth=P.tw*[0.71,0.88,1.06,1.24][c]; g.stroke(Tt[c]) }   /* 477-2 — 급할수록 굵게(근경 2.4~4.2px) */
-      g.fillStyle=ARROW4[c].hex; g.fill(Hh[c]);
+    for(var c=0;c<5;c++){
+      if(P.tw){ g.strokeStyle=ARROW5[c].hex; g.lineWidth=P.tw*[0.71,0.82,0.94,1.08,1.24][c]; g.stroke(Tt[c]) }   /* 477-2 — 급할수록 굵게(근경 2.4~4.2px) */
+      g.fillStyle=ARROW5[c].hex; g.fill(Hh[c]);
       if(c===0){ g.strokeStyle='rgba(0,0,0,.18)'; g.lineWidth=1; g.stroke(Hh[c]) }
     }
   }
