@@ -161,7 +161,7 @@ header .sp{flex:1}
       /* 높이 예산: 아래쪽을 먼저 재고 지도에 남는 만큼 */
       var multi=A&&LIST.length>1, pr=Math.min(LIST.length,6), gr=G?(G.rows||[]).slice(0,8):[];
       function need(){ return (multi?(44+34*(pr+1)+(LIST.length>pr?26:0)+12):0)+(S?(44+2*58+(S.verdict?54:0)+12):0)+(G?(44+Math.ceil(gr.length/2)*56+12):0)+70 }
-      var mapH=0; if(A){ mapH=H-M-y-need()-10; while(mapH<380&&(gr.length>5||pr>4)){ if(gr.length>5) gr=gr.slice(0,gr.length-1); else pr--; mapH=H-M-y-need()-10 } mapH=Math.min(Math.max(mapH,300),700) }
+      var mapH=0; if(A){ mapH=H-M-y-need()-10; while(mapH<380&&(gr.length>5||pr>4)){ if(gr.length>5) gr=gr.slice(0,gr.length-1); else pr--; mapH=H-M-y-need()-10 } mapH=Math.min(Math.max(mapH,300),940) }
       if(A){ if(mapIm){ var mw=W-2*M, iw=mapIm.width, ih=mapIm.height, s2=Math.min(mw/iw,mapH/ih), dw=iw*s2, dh=ih*s2; g.fillStyle='#F3F4F6'; g.fillRect(M,y,mw,mapH); g.drawImage(mapIm,M+(mw-dw)/2,y+(mapH-dh)/2,dw,dh) }
         else { g.fillStyle='#E5E7EB'; g.fillRect(M,y,W-2*M,mapH); f(g,18,1,'#6B7280'); g.textAlign='center'; g.fillText('지도를 못 실었습니다',W/2,y+mapH/2); g.textAlign='left' }
         g.strokeStyle='#374151'; g.lineWidth=1.5; g.strokeRect(M,y,W-2*M,mapH); y+=mapH+12 }
@@ -170,11 +170,11 @@ header .sp{flex:1}
         LIST.slice(0,pr).forEach(function(p){ g.strokeStyle='#E5E7EB'; g.beginPath(); g.moveTo(M,y); g.lineTo(W-M,y); g.stroke(); f(g,15,0);
           [p.jibun||'',p.jimok||'',p.m2?num(p.m2,0):'',p.m2?num(Math.round(p.m2/3.305785)):'',p.yongdo||'',p.unit?num(p.unit):''].forEach(function(t,i){ var v=String(t); while(g.measureText(v).width>(i===4?280:110)&&v.length>3) v=v.slice(0,-2)+'…'; g.fillText(v,cx[i]+6,y+22) }); y+=34 });
         if(LIST.length>pr){ f(g,14,0,'#6B7280'); g.fillText('외 '+(LIST.length-pr)+'필지 — 자세히는 낱장 합본',M+6,y+18); y+=26 } y+=12 }
-      if(S){ y=band(g,y,'경사도 — '+(multi?'대표 '+(S.jibun||rep)+' 한 점 기준':(S.jibun||rep)+' 기준')+(S.preview?' (미리보기)':''));
+      if(S){ y=band(g,y,'경사도 — '+(multi?'대표 '+rep+' 한 점 기준':rep+' 기준')+(S.preview?' (미리보기)':''));
         var sr=(S.rows||[]).filter(function(r){ return r[0]!=='판정' }).filter(function(r){ return /중심 표고|중심 경사|사면 방향|15°|25°|표고 차/.test(r[0]) }).slice(0,6);
         y=kvTable(g,y,sr,3,58); var vt=(S.rows||[]).filter(function(r){ return r[0]==='판정' })[0];
         if(vt){ g.fillStyle='#FFF4EA'; g.fillRect(M,y+6,W-2*M,46); f(g,16,1,'#B45309'); var t2='판정 · '+vt[1]+(S.verdict?' — '+S.verdict:''); while(g.measureText(t2).width>W-2*M-24&&t2.length>8) t2=t2.slice(0,-2)+'…'; g.fillText(t2,M+12,y+35); y+=54 } y+=12 }
-      if(G){ y=band(g,y,'4대 공부 — '+(multi?'대표 '+(G.jibun||rep)+' 기준':(G.jibun||rep)+' 기준')); y=kvTable(g,y,gr,2,56)+12 }
+      if(G){ y=band(g,y,'4대 공부 — '+(multi?'대표 '+rep+' 기준':rep+' 기준')); y=kvTable(g,y,gr,2,56)+12 }
       if(!A&&!S&&!G){ f(g,20,1,'#6B7280'); g.fillText('체크한 항목이 없습니다',M,y+30) }
       f(g,13,0,'#4B5563'); g.fillText('출처: 브이월드 연속지적도·토지이용계획·공시지가, 국토부 토지·건축물대장, 공개 수치표고(SRTM). 각 앱 계산값을 그대로 옮김 · 참고용',M,H-M-30);
       g.fillText('인허가·계약 판단은 관할 관청 공부(公簿)로 확인하세요.',M,H-M-10); g.textAlign='right'; f(g,14,1); g.fillText('autooneclick.com/set1/',W-M,H-M-10); g.textAlign='left';
