@@ -36,13 +36,40 @@
     return items.length >= 2 ? 'multi' : 'single';
   }
 
-  /* ---------- 끌기 공통 ---------- */
-  function drag(el, onMove, onEnd) {
-    var on = false, x0 = 0, y0 = 0;
-    el.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; on = true; x0 = e.clientX; y0 = e.clientY; try { el.setPointerCapture(e.pointerId); } catch (er) {} });
-    el.addEventListener('pointermove', function (e) { if (!on) return; onMove(e.clientX - x0, e.clientY - y0); x0 = e.clientX; y0 = e.clientY; });
-    function up() { if (on) { on = false; onEnd && onEnd(); } }
-    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
+  /* ---------- 끌기 공통 (485 — 손가락 터치 완전 수리) ----------
+   *  폰(카톡 인앱·삼성인터넷 포함)은 touch 이벤트로, PC는 마우스/포인터로 받는다.
+   *  touchmove 에서 preventDefault 를 걸고 CSS touch-action:none 을 함께 둬서, 화면이 스크롤로 먹히지 않고 회전한다.
+   *  두 손가락이면 onPinch(배율) 로 줌. */
+  function dist2(t) { var a = t[0], b = t[1]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1; }
+  function drag(el, onMove, onEnd, onPinch) {
+    var on = false, x0 = 0, y0 = 0, pinch = 0, touchOK = ('ontouchstart' in root) || (root.navigator && root.navigator.maxTouchPoints > 0);
+    function up() { if (on || pinch) { on = false; pinch = 0; onEnd && onEnd(); } }
+    /* ── 손가락 ── */
+    el.addEventListener('touchstart', function (e) {
+      if (e.target.closest('button')) return;
+      if (e.touches.length >= 2) { pinch = dist2(e.touches); on = false; return; }
+      on = true; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+    }, { passive: true });
+    el.addEventListener('touchmove', function (e) {
+      if (e.touches.length >= 2) {
+        if (!onPinch) return;
+        e.preventDefault();
+        var d = dist2(e.touches); if (pinch) onPinch(d / pinch); pinch = d; return;
+      }
+      if (!on || !e.touches.length) return;
+      e.preventDefault();
+      var t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      x0 = t.clientX; y0 = t.clientY; onMove(dx, dy);
+    }, { passive: false });
+    el.addEventListener('touchend', function (e) { if (!e.touches.length) up(); }, { passive: true });
+    el.addEventListener('touchcancel', up, { passive: true });
+    /* ── 마우스·포인터(PC) ── */
+    if (!touchOK) {
+      el.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; on = true; x0 = e.clientX; y0 = e.clientY; try { el.setPointerCapture(e.pointerId); } catch (er) { } });
+      el.addEventListener('pointermove', function (e) { if (!on) return; onMove(e.clientX - x0, e.clientY - y0); x0 = e.clientX; y0 = e.clientY; });
+      el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
+      el.addEventListener('wheel', function (e) { if (!onPinch) return; e.preventDefault(); onPinch(e.deltaY < 0 ? 1.08 : 1 / 1.08); }, { passive: false });
+    }
   }
 
   /* ---------- single: 2.5D (475) ----------
@@ -72,7 +99,7 @@
     var yawEl = h('span', 'yaw', '0°'); box.appendChild(yawEl);
     var hint = h('span', 'hint', '좌우로 밀어 둘러보기 · ±' + LIM + '°'); box.appendChild(hint);
     var ctl = h('div', 'ctl25', '<button type="button" data-k="rst">↺ 각도 리셋</button><button type="button" data-k="fs">⛶ 전체화면</button>'); box.appendChild(ctl);
-    var yaw = 0, pitch = 0, vy = 0, vp = 0, ext = null, ew = 4, eh = 3, holding = false, spring = 0;
+    var yaw = 0, pitch = 0, vy = 0, vp = 0, ext = null, ew = 4, eh = 3, holding = false, spring = 0, zoom = 1;
     function eff(v, lim) { if (Math.abs(v) <= lim) return v; var o = Math.abs(v) - lim; return (v < 0 ? -1 : 1) * (lim + o * 0.25); }   /* 고무줄 */
     function paint() {
       if (!ext) return;
@@ -86,7 +113,7 @@
       layers.forEach(function (im, i) {
         var l = L[i], dx = -(Y / (LIM * 1.18)) * room * l.k, dy = (P / (PLIM * 1.18)) * vroom * l.k * 0.8;
         im.style.width = w + 'px'; im.style.height = hh + 'px'; im.style.left = (bw - w) / 2 + 'px'; im.style.top = (bh - hh) / 2 + 'px';
-        im.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + l.s + ')';
+        im.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + (l.s * zoom).toFixed(3) + ')';
       });
       var shown = clamp(Y, -LIM, LIM);
       yawEl.textContent = (shown > 0 ? '+' : '') + Math.round(shown) + '°';
@@ -109,9 +136,10 @@
     raw.src = src(base, sp.img);
     window.addEventListener('resize', paint);
     drag(box, function (dx, dy) { cancelAnimationFrame(spring); var k = 90 / Math.max(240, box.clientWidth);
-      yaw = clamp(yaw - dx * k, -LIM * 2, LIM * 2); pitch = clamp(pitch + dy * k * 0.5, -PLIM * 2, PLIM * 2); paint(); }, back);
+      yaw = clamp(yaw - dx * k, -LIM * 2, LIM * 2); pitch = clamp(pitch + dy * k * 0.5, -PLIM * 2, PLIM * 2); paint(); }, back,
+      function (r) { zoom = clamp(zoom * r, 1, 1.9); paint(); });
     ctl.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.k === 'rst') { yaw = 0; pitch = 0; paint(); }
+      if (b.dataset.k === 'rst') { yaw = 0; pitch = 0; zoom = 1; paint(); }
       if (b.dataset.k === 'fs') fullToggle(box, b); });
     box.tabIndex = 0;
     box.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft') { yaw = clamp(yaw - 5, -LIM, LIM); paint(); } if (e.key === 'ArrowRight') { yaw = clamp(yaw + 5, -LIM, LIM); paint(); } });
@@ -140,8 +168,8 @@
     var prev = h('button', 'nav p', '‹'), next = h('button', 'nav n', '›'), play = h('button', 'play', '❚❚ 멈춤');
     prev.type = next.type = play.type = 'button'; prev.setAttribute('aria-label', '이전 공간'); next.setAttribute('aria-label', '다음 공간');
     box.appendChild(prev); box.appendChild(next); box.appendChild(play);
-    var px = 0, py = 0;
-    function tilt() { var im = imgs[cur]; if (im) im.style.transform = 'scale(1.06) translate(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px)'; }
+    var px = 0, py = 0, zoom = 1;
+    function tilt() { var im = imgs[cur]; if (im) im.style.transform = 'scale(' + (1.06 * zoom).toFixed(3) + ') translate(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px)'; }
     function go(i) {
       cur = (i + S.length) % S.length;
       imgs.forEach(function (im, j) { im.classList.toggle('hide', j !== cur); });
@@ -164,7 +192,8 @@
     play.addEventListener('click', function () { playing ? stop() : start(); });
     var sx = 0;
     drag(box, function (dx, dy) { sx += dx; px = clamp(px + dx * 0.15, -PAR, PAR); py = clamp(py + dy * 0.15, -PAR / 2, PAR / 2); tilt(); },
-      function () { if (Math.abs(sx) > 60) { stop(); go(cur + (sx < 0 ? 1 : -1)); } sx = 0; px = py = 0; tilt(); });
+      function () { if (Math.abs(sx) > 60) { stop(); go(cur + (sx < 0 ? 1 : -1)); } sx = 0; px = py = 0; zoom = 1; tilt(); },
+      function (r) { zoom = clamp(zoom * r, 1, 1.8); tilt(); });
     function onOri(e) { if (e.gamma == null) return; px = clamp(e.gamma / 3, -PAR, PAR); py = clamp((e.beta - 45) / 6, -PAR / 2, PAR / 2); tilt(); }
     window.addEventListener('deviceorientation', onOri);
     go(0); if (S.length > 1) start(); else { prev.hidden = next.hidden = play.hidden = true; }
@@ -203,7 +232,8 @@
         box.dataset.ready = '1';
       }, undefined, fallback);
       var lon = +sp.yaw || 0, lat = 0, auto = true;
-      drag(box, function (dx, dy) { auto = false; lon -= dx * 0.18; lat = clamp(lat + dy * 0.18, -55, 55); });   /* 위아래 끝단은 가림 */
+      drag(box, function (dx, dy) { auto = false; lon -= dx * 0.18; lat = clamp(lat + dy * 0.18, -55, 55); }, null,
+        function (r) { cam.fov = clamp(cam.fov / r, 35, 95); cam.updateProjectionMatrix(); });   /* 485 — 두 손가락 줌 */
       function loop() {
         if (!alive) return;
         if (auto) lon += 0.04;

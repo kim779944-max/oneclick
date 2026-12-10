@@ -171,15 +171,33 @@
         el.dataset.ready = '1';
         var az = 0, elv = 25, r = D.R, auto = true, last = performance.now(), fr = 0, ft = last, cy = hAt(0, 0);
         var ptrs = {}, pinch0 = 0, r0 = r;
-        el.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; ptrs[e.pointerId] = { x: e.clientX, y: e.clientY }; try { el.setPointerCapture(e.pointerId); } catch (er) {} var ks = Object.keys(ptrs); if (ks.length === 2) { var A = ptrs[ks[0]], B = ptrs[ks[1]]; pinch0 = Math.hypot(A.x - B.x, A.y - B.y); r0 = r; } });
-        el.addEventListener('pointermove', function (e) {
-          var p = ptrs[e.pointerId]; if (!p) return; var ks = Object.keys(ptrs);
-          if (ks.length === 2) { p.x = e.clientX; p.y = e.clientY; var A = ptrs[ks[0]], B = ptrs[ks[1]], d = Math.hypot(A.x - B.x, A.y - B.y); if (pinch0) r = clamp(r0 * pinch0 / d, D.R * 0.4, D.R * 2.6); return; }
-          az -= (e.clientX - p.x) * 0.35; elv = clamp(elv + (e.clientY - p.y) * 0.25, 15, 60); p.x = e.clientX; p.y = e.clientY;
-        });
-        function up(e) { delete ptrs[e.pointerId]; pinch0 = 0; }
-        el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-        el.addEventListener('wheel', function (e) { e.preventDefault(); r = clamp(r * (e.deltaY > 0 ? 1.1 : 0.9), D.R * 0.4, D.R * 2.6); }, { passive: false });
+        /* 485 — 손가락 수리: touch 이벤트를 1순위로(카톡 인앱·삼성인터넷 포함), PC 는 포인터/휠 */
+        var touchOK = ('ontouchstart' in root) || (root.navigator && root.navigator.maxTouchPoints > 0);
+        function ptrSet(id, x, y) { ptrs[id] = { x: x, y: y }; var ks = Object.keys(ptrs); if (ks.length === 2) { var A = ptrs[ks[0]], B = ptrs[ks[1]]; pinch0 = Math.hypot(A.x - B.x, A.y - B.y) || 1; r0 = r; } }
+        function ptrMove(id, x, y) {
+          var p = ptrs[id]; if (!p) return; var ks = Object.keys(ptrs);
+          if (ks.length === 2) { p.x = x; p.y = y; var A = ptrs[ks[0]], B = ptrs[ks[1]], d = Math.hypot(A.x - B.x, A.y - B.y) || 1; if (pinch0) r = clamp(r0 * pinch0 / d, D.R * 0.4, D.R * 2.6); return; }
+          az -= (x - p.x) * 0.35; elv = clamp(elv + (y - p.y) * 0.25, 15, 60); p.x = x; p.y = y;
+        }
+        function ptrUp(id) { delete ptrs[id]; pinch0 = 0; }
+        if (touchOK) {
+          el.addEventListener('touchstart', function (e) {
+            if (e.target.closest('button')) return;
+            for (var i = 0; i < e.touches.length; i++) ptrSet('t' + i, e.touches[i].clientX, e.touches[i].clientY);
+          }, { passive: true });
+          el.addEventListener('touchmove', function (e) {
+            e.preventDefault();
+            for (var i = 0; i < e.touches.length; i++) ptrMove('t' + i, e.touches[i].clientX, e.touches[i].clientY);
+          }, { passive: false });
+          function tEnd(e) { Object.keys(ptrs).forEach(function (k) { if (k.charAt(0) === 't') delete ptrs[k]; }); pinch0 = 0; }
+          el.addEventListener('touchend', tEnd); el.addEventListener('touchcancel', tEnd);
+        } else {
+          el.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; ptrSet(e.pointerId, e.clientX, e.clientY); try { el.setPointerCapture(e.pointerId); } catch (er) { } });
+          el.addEventListener('pointermove', function (e) { ptrMove(e.pointerId, e.clientX, e.clientY); });
+          function up(e) { ptrUp(e.pointerId); }
+          el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+          el.addEventListener('wheel', function (e) { e.preventDefault(); r = clamp(r * (e.deltaY > 0 ? 1.1 : 0.9), D.R * 0.4, D.R * 2.6); }, { passive: false });
+        }
         bar.addEventListener('click', function (e) {
           var b = e.target.closest('button'); if (!b) return; var k = b.dataset.k;
           if (k === 'auto') { auto = !auto; b.classList.toggle('on', auto); }

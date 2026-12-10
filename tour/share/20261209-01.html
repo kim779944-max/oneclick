@@ -4,11 +4,11 @@
 .kts-tour-tabs button+button{border-left:1px solid #22324e}
 .kts-tour-tabs button[aria-selected="true"]{background:#ff6b00;color:#fff}
 .kts-tour{position:relative;width:100%;aspect-ratio:4/3;max-height:72vh;background:#0b1526;border-radius:12px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
-.kts-tour .stage{position:absolute;inset:0;overflow:hidden}
+.kts-tour .stage{position:absolute;inset:0;overflow:hidden;touch-action:none;overscroll-behavior:contain}
 .kts-tour .stage img.pic{position:absolute;top:0;left:50%;height:100%;width:auto;max-width:none;transform-origin:50% 50%;will-change:transform;transition:opacity .6s ease}
 .kts-tour .stage img.pic.fit{width:100%;left:0;object-fit:cover}
 .kts-tour .stage img.hide{opacity:0}
-.kts-tour canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+.kts-tour canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;touch-action:none}
 .kts-tour .mask{position:absolute;left:0;right:0;height:14%;pointer-events:none}
 .kts-tour .mask.t{top:0;background:linear-gradient(#0b1526,#0b152600)}
 .kts-tour .mask.b{bottom:0;background:linear-gradient(#0b152600,#0b1526)}
@@ -29,6 +29,7 @@
 
 /* 475 — 2.5D 층 · 각도 배지 · 스위치 · 전체화면 · 드론 뷰 */
 .kts-tour .stage img.pic.l25{transform-origin:50% 50%;transition:none}
+.kts-tour .stage img.pic{pointer-events:none;touch-action:none;-webkit-user-drag:none}
 .kts-tour .badge25{position:absolute;right:10px;top:10px;z-index:3;padding:4px 9px;border-radius:999px;background:#0b1526cc;border:1px solid #ff6b0099;color:#ffa347;font:800 11px/1.2 "Noto Sans KR","Malgun Gothic",sans-serif}
 .kts-tour .ctl25,.kts-tour .dbar{position:absolute;left:10px;bottom:10px;z-index:4;display:flex;gap:6px}
 .kts-tour .ctl25 button,.kts-tour .dbar button{min-height:34px;padding:0 10px;border-radius:999px;border:1px solid #22324e;background:#0b1526d9;color:#e9effb;font:800 12px/1 "Noto Sans KR","Malgun Gothic",sans-serif;cursor:pointer;white-space:nowrap}
@@ -75,13 +76,40 @@ body{margin:0;background:#0b1526;color:#e9effb;font-family:"Noto Sans KR","Apple
     return items.length >= 2 ? 'multi' : 'single';
   }
 
-  /* ---------- 끌기 공통 ---------- */
-  function drag(el, onMove, onEnd) {
-    var on = false, x0 = 0, y0 = 0;
-    el.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; on = true; x0 = e.clientX; y0 = e.clientY; try { el.setPointerCapture(e.pointerId); } catch (er) {} });
-    el.addEventListener('pointermove', function (e) { if (!on) return; onMove(e.clientX - x0, e.clientY - y0); x0 = e.clientX; y0 = e.clientY; });
-    function up() { if (on) { on = false; onEnd && onEnd(); } }
-    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
+  /* ---------- 끌기 공통 (485 — 손가락 터치 완전 수리) ----------
+   *  폰(카톡 인앱·삼성인터넷 포함)은 touch 이벤트로, PC는 마우스/포인터로 받는다.
+   *  touchmove 에서 preventDefault 를 걸고 CSS touch-action:none 을 함께 둬서, 화면이 스크롤로 먹히지 않고 회전한다.
+   *  두 손가락이면 onPinch(배율) 로 줌. */
+  function dist2(t) { var a = t[0], b = t[1]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1; }
+  function drag(el, onMove, onEnd, onPinch) {
+    var on = false, x0 = 0, y0 = 0, pinch = 0, touchOK = ('ontouchstart' in root) || (root.navigator && root.navigator.maxTouchPoints > 0);
+    function up() { if (on || pinch) { on = false; pinch = 0; onEnd && onEnd(); } }
+    /* ── 손가락 ── */
+    el.addEventListener('touchstart', function (e) {
+      if (e.target.closest('button')) return;
+      if (e.touches.length >= 2) { pinch = dist2(e.touches); on = false; return; }
+      on = true; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+    }, { passive: true });
+    el.addEventListener('touchmove', function (e) {
+      if (e.touches.length >= 2) {
+        if (!onPinch) return;
+        e.preventDefault();
+        var d = dist2(e.touches); if (pinch) onPinch(d / pinch); pinch = d; return;
+      }
+      if (!on || !e.touches.length) return;
+      e.preventDefault();
+      var t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      x0 = t.clientX; y0 = t.clientY; onMove(dx, dy);
+    }, { passive: false });
+    el.addEventListener('touchend', function (e) { if (!e.touches.length) up(); }, { passive: true });
+    el.addEventListener('touchcancel', up, { passive: true });
+    /* ── 마우스·포인터(PC) ── */
+    if (!touchOK) {
+      el.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; on = true; x0 = e.clientX; y0 = e.clientY; try { el.setPointerCapture(e.pointerId); } catch (er) { } });
+      el.addEventListener('pointermove', function (e) { if (!on) return; onMove(e.clientX - x0, e.clientY - y0); x0 = e.clientX; y0 = e.clientY; });
+      el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
+      el.addEventListener('wheel', function (e) { if (!onPinch) return; e.preventDefault(); onPinch(e.deltaY < 0 ? 1.08 : 1 / 1.08); }, { passive: false });
+    }
   }
 
   /* ---------- single: 2.5D (475) ----------
@@ -107,7 +135,7 @@ body{margin:0;background:#0b1526;color:#e9effb;font-family:"Noto Sans KR","Apple
     var yawEl = h('span', 'yaw', '0°'); box.appendChild(yawEl);
     var hint = h('span', 'hint', '좌우로 밀어 둘러보기 · ±' + LIM + '°'); box.appendChild(hint);
     var ctl = h('div', 'ctl25', '<button type="button" data-k="rst">↺ 각도 리셋</button><button type="button" data-k="fs">⛶ 전체화면</button>'); box.appendChild(ctl);
-    var yaw = 0, pitch = 0, vy = 0, vp = 0, ext = null, ew = 4, eh = 3, holding = false, spring = 0;
+    var yaw = 0, pitch = 0, vy = 0, vp = 0, ext = null, ew = 4, eh = 3, holding = false, spring = 0, zoom = 1;
     function eff(v, lim) { if (Math.abs(v) <= lim) return v; var o = Math.abs(v) - lim; return (v < 0 ? -1 : 1) * (lim + o * 0.25); }   /* 고무줄 */
     function paint() {
       if (!ext) return;
@@ -119,7 +147,7 @@ body{margin:0;background:#0b1526;color:#e9effb;font-family:"Noto Sans KR","Apple
       layers.forEach(function (im, i) {
         var l = L[i], dx = -(Y / (LIM * 1.18)) * room * l.k, dy = (P / (PLIM * 1.18)) * vroom * l.k * 0.8;
         im.style.width = w + 'px'; im.style.height = hh + 'px'; im.style.left = (bw - w) / 2 + 'px'; im.style.top = (bh - hh) / 2 + 'px';
-        im.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + l.s + ')';
+        im.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + (l.s * zoom).toFixed(3) + ')';
       });
       var shown = clamp(Y, -LIM, LIM);
       yawEl.textContent = (shown > 0 ? '+' : '') + Math.round(shown) + '°';
@@ -140,7 +168,8 @@ body{margin:0;background:#0b1526;color:#e9effb;font-family:"Noto Sans KR","Apple
     raw.src = src(base, sp.img);
     window.addEventListener('resize', paint);
     drag(box, function (dx, dy) { cancelAnimationFrame(spring); var k = 90 / Math.max(240, box.clientWidth);
-      yaw = clamp(yaw - dx * k, -LIM * 2, LIM * 2); pitch = clamp(pitch + dy * k * 0.5, -PLIM * 2, PLIM * 2); paint(); }, back);
+      yaw = clamp(yaw - dx * k, -LIM * 2, LIM * 2); pitch = clamp(pitch + dy * k * 0.5, -PLIM * 2, PLIM * 2); paint(); }, back,
+      function (r) { zoom = clamp(zoom * r, 1, 1.9); paint(); });
     ctl.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return;
       if (b.dataset.k === 'rst') { yaw = 0; pitch = 0; paint(); }
       if (b.dataset.k === 'fs') fullToggle(box, b); });
@@ -452,15 +481,33 @@ body{margin:0;background:#0b1526;color:#e9effb;font-family:"Noto Sans KR","Apple
         el.dataset.ready = '1';
         var az = 0, elv = 25, r = D.R, auto = true, last = performance.now(), fr = 0, ft = last, cy = hAt(0, 0);
         var ptrs = {}, pinch0 = 0, r0 = r;
-        el.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; ptrs[e.pointerId] = { x: e.clientX, y: e.clientY }; try { el.setPointerCapture(e.pointerId); } catch (er) {} var ks = Object.keys(ptrs); if (ks.length === 2) { var A = ptrs[ks[0]], B = ptrs[ks[1]]; pinch0 = Math.hypot(A.x - B.x, A.y - B.y); r0 = r; } });
-        el.addEventListener('pointermove', function (e) {
-          var p = ptrs[e.pointerId]; if (!p) return; var ks = Object.keys(ptrs);
-          if (ks.length === 2) { p.x = e.clientX; p.y = e.clientY; var A = ptrs[ks[0]], B = ptrs[ks[1]], d = Math.hypot(A.x - B.x, A.y - B.y); if (pinch0) r = clamp(r0 * pinch0 / d, D.R * 0.4, D.R * 2.6); return; }
-          az -= (e.clientX - p.x) * 0.35; elv = clamp(elv + (e.clientY - p.y) * 0.25, 15, 60); p.x = e.clientX; p.y = e.clientY;
-        });
-        function up(e) { delete ptrs[e.pointerId]; pinch0 = 0; }
-        el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-        el.addEventListener('wheel', function (e) { e.preventDefault(); r = clamp(r * (e.deltaY > 0 ? 1.1 : 0.9), D.R * 0.4, D.R * 2.6); }, { passive: false });
+                /* 485 — 손가락 수리: touch 이벤트를 1순위로(카톡 인앱·삼성인터넷 포함), PC 는 포인터/휠 */
+        var touchOK = ('ontouchstart' in root) || (root.navigator && root.navigator.maxTouchPoints > 0);
+        function ptrSet(id, x, y) { ptrs[id] = { x: x, y: y }; var ks = Object.keys(ptrs); if (ks.length === 2) { var A = ptrs[ks[0]], B = ptrs[ks[1]]; pinch0 = Math.hypot(A.x - B.x, A.y - B.y) || 1; r0 = r; } }
+        function ptrMove(id, x, y) {
+          var p = ptrs[id]; if (!p) return; var ks = Object.keys(ptrs);
+          if (ks.length === 2) { p.x = x; p.y = y; var A = ptrs[ks[0]], B = ptrs[ks[1]], d = Math.hypot(A.x - B.x, A.y - B.y) || 1; if (pinch0) r = clamp(r0 * pinch0 / d, D.R * 0.4, D.R * 2.6); return; }
+          az -= (x - p.x) * 0.35; elv = clamp(elv + (y - p.y) * 0.25, 15, 60); p.x = x; p.y = y;
+        }
+        function ptrUp(id) { delete ptrs[id]; pinch0 = 0; }
+        if (touchOK) {
+          el.addEventListener('touchstart', function (e) {
+            if (e.target.closest('button')) return;
+            for (var i = 0; i < e.touches.length; i++) ptrSet('t' + i, e.touches[i].clientX, e.touches[i].clientY);
+          }, { passive: true });
+          el.addEventListener('touchmove', function (e) {
+            e.preventDefault();
+            for (var i = 0; i < e.touches.length; i++) ptrMove('t' + i, e.touches[i].clientX, e.touches[i].clientY);
+          }, { passive: false });
+          function tEnd(e) { Object.keys(ptrs).forEach(function (k) { if (k.charAt(0) === 't') delete ptrs[k]; }); pinch0 = 0; }
+          el.addEventListener('touchend', tEnd); el.addEventListener('touchcancel', tEnd);
+        } else {
+          el.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; ptrSet(e.pointerId, e.clientX, e.clientY); try { el.setPointerCapture(e.pointerId); } catch (er) { } });
+          el.addEventListener('pointermove', function (e) { ptrMove(e.pointerId, e.clientX, e.clientY); });
+          function up(e) { ptrUp(e.pointerId); }
+          el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+          el.addEventListener('wheel', function (e) { e.preventDefault(); r = clamp(r * (e.deltaY > 0 ? 1.1 : 0.9), D.R * 0.4, D.R * 2.6); }, { passive: false });
+        }
         bar.addEventListener('click', function (e) {
           var b = e.target.closest('button'); if (!b) return; var k = b.dataset.k;
           if (k === 'auto') { auto = !auto; b.classList.toggle('on', auto); }

@@ -1,0 +1,215 @@
+/* 475 — 드론 공중 360° 오빗 (추가 비용 0)
+ *  KTSDrone.view(el, {lat, lon} | {q}, opts) → { destroy }
+ *  지형: terrarium DEM 타일(z15, 키 불필요) 65×65 격자 · 위성: Vworld WMTS Satellite(사이트 공용 기본 키) → 실패 시 Esri
+ *  카메라: 필지 대각의 1.6배 반경 · 내려보는 각 25° · 자동 회전 6°/초(60초 한 바퀴) · 가로 끌기 회전 · 세로 끌기 고도 15~60° · 핀치/휠 거리
+ *  필지 경계: Vworld 연속지적도 LP_PA_CBND_BUBUN(JSONP — Vworld는 CORS가 없다) → 지형 위 선(항상 보이게) + 파란 점(중심)
+ *  WebGL 실패 → 정지 위성 컷 + 안내(빈 화면 금지). DEM·텍스처는 한 번만 받아 메모리 1개(회전 중 재요청 없음).
+ */
+(function (root) {
+  'use strict';
+  var VW_KEY = '0C4AD93D-75D2-447B-B533-C5ADDD4A5B2F';           /* gongbu VW_DEF 와 같은 공용 기본 키 */
+  var DOM = (function () { try { return location.hostname || 'autooneclick.com' } catch (e) { return 'autooneclick.com' } })();
+  function h(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  var jn = 0;
+  function jsonp(url, ms) {
+    return new Promise(function (ok, no) {
+      var cb = '__ktsDr' + (++jn) + '_' + Date.now(), s = document.createElement('script'), t = setTimeout(function () { done(); no(new Error('timeout')); }, ms || 9000);
+      function done() { clearTimeout(t); try { delete root[cb]; } catch (e) { root[cb] = undefined; } s.remove(); }
+      root[cb] = function (d) { done(); ok(d); };
+      s.onerror = function () { done(); no(new Error('net')); };
+      s.src = url + (url.indexOf('?') < 0 ? '?' : '&') + 'callback=' + cb; document.head.appendChild(s);
+    });
+  }
+  function loadImg1(u) { return new Promise(function (ok) { var i = new Image(); i.crossOrigin = 'anonymous'; i.onload = function () { ok(i); }; i.onerror = function () { ok(null); }; i.src = u; }); }
+  /* 479 — 동시 6장 제한(나머지는 큐) · 실패 타일 1회 재시도 */
+  var QN = 0, QQ = [];
+  function qNext() { while (QN < 6 && QQ.length) { var j = QQ.shift(); QN++; j(); } }
+  function loadImg(u) { return new Promise(function (ok) { QQ.push(function () { loadImg1(u).then(function (im) { return im || loadImg1(u + (u.indexOf('?') < 0 ? '?' : '&') + 'r=1'); }).then(function (im) { QN--; ok(im); qNext(); }); }); qNext(); }); }
+  function maxTex() { try { var g = document.createElement('canvas').getContext('webgl'); var v = g && g.getParameter(g.MAX_TEXTURE_SIZE); return v || 2048; } catch (e) { return 2048; } }
+  function tx(lon, z) { return (lon + 180) / 360 * Math.pow(2, z); }
+  function ty(lat, z) { var r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z); }
+
+  function geocode(q) {
+    function one(type) {
+      return jsonp('https://api.vworld.kr/req/address?service=address&request=getcoord&version=2.0&crs=EPSG:4326&format=json&type=' + type
+        + '&key=' + VW_KEY + '&domain=' + encodeURIComponent(DOM) + '&address=' + encodeURIComponent(q)).then(function (r) {
+        var p = r && r.response && r.response.result && r.response.result.point; if (!p) throw 0; return { lat: +p.y, lon: +p.x };
+      });
+    }
+    return one('parcel').catch(function () { return one('road'); });
+  }
+  function parcel(lat, lon) {
+    return jsonp('https://api.vworld.kr/req/data?service=data&request=GetFeature&version=2.0&data=LP_PA_CBND_BUBUN&format=json&size=1&geometry=true&attribute=true&crs=EPSG:4326'
+      + '&geomFilter=' + encodeURIComponent('POINT(' + lon + ' ' + lat + ')') + '&key=' + VW_KEY + '&domain=' + encodeURIComponent(DOM)).then(function (r) {
+      var f = r && r.response && r.response.result && r.response.result.featureCollection && r.response.result.featureCollection.features;
+      if (!f || !f.length) return null;
+      var g = f[0].geometry || {}, rings = [];
+      if (g.type === 'Polygon') rings = g.coordinates || [];
+      if (g.type === 'MultiPolygon') (g.coordinates || []).forEach(function (p) { (p || []).forEach(function (r2) { rings.push(r2); }); });
+      return { rings: rings.filter(function (x) { return x && x.length > 2; }), jibun: (f[0].properties || {}).jibun || '' };
+    }).catch(function () { return null; });
+  }
+  /* bbox(경위도) 를 덮는 타일을 이어 붙여, bbox 만 잘라 낸 캔버스(W×W) */
+  function stitch(b, z, W, urlOf, raw) {
+    var x0 = Math.floor(tx(b.w, z)), x1 = Math.floor(tx(b.e, z)), y0 = Math.floor(ty(b.n, z)), y1 = Math.floor(ty(b.s, z));
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) > 100) return Promise.resolve(null);   /* 479 — z19(440m 필지 8×8=64장)까지 */
+    var jobs = [];
+    for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) jobs.push({ x: x, y: y });
+    return Promise.all(jobs.map(function (j) { return loadImg(urlOf(z, j.x, j.y)).then(function (im) { j.im = im; return j; }); })).then(function (js) {
+      var ok = js.filter(function (j) { return j.im; }).length; if (!ok) return null;
+      var big = document.createElement('canvas'); big.width = (x1 - x0 + 1) * 256; big.height = (y1 - y0 + 1) * 256;
+      var g = big.getContext('2d'); js.forEach(function (j) { if (j.im) g.drawImage(j.im, (j.x - x0) * 256, (j.y - y0) * 256, 256, 256); });
+      var c = document.createElement('canvas'); c.width = c.height = W;
+      if (raw) { var cg = c.getContext('2d'); cg.imageSmoothingEnabled = false; }   /* DEM: 색이 곧 숫자라 보간하면 깨진다 */
+      var sx = (tx(b.w, z) - x0) * 256, sy = (ty(b.n, z) - y0) * 256, sw = (tx(b.e, z) - tx(b.w, z)) * 256, sh = (ty(b.s, z) - ty(b.n, z)) * 256;
+      c.getContext('2d').drawImage(big, sx, sy, sw, sh, 0, 0, W, W);
+      return { c: c, miss: js.length - ok, z: z };
+    });
+  }
+
+  function view(el, loc, opts) {
+    opts = opts || {};
+    el.innerHTML = ''; el.classList.add('kts-tour', 'kts-drone');
+    var alive = true, raf = 0, ren = null, st = { fps: 0, az: 0, el: 25 };
+    var wait = h('div', 'fallback', '드론 뷰를 준비하고 있습니다… (지형·위성 받는 중)'); el.appendChild(wait);
+    var bar = h('div', 'dbar', '<button type="button" data-k="auto" class="on">자동 회전</button><button type="button" data-k="bnd" class="on">필지 경계</button><button type="button" data-k="fs">⛶ 전체화면</button>');
+    var badge = h('span', 'lbl', '드론 뷰'); el.appendChild(badge);
+    function fail(msg, still) {
+      if (!alive) return;
+      wait.innerHTML = msg + (still ? '' : '');
+      if (still) { el.insertBefore(still, el.firstChild); still.className = 'still'; }
+      el.dataset.fallback = '1';
+    }
+    var P = loc && loc.lat != null ? Promise.resolve({ lat: +loc.lat, lon: +loc.lon }) : (loc && loc.q ? geocode(loc.q) : Promise.reject(new Error('noloc')));
+    P.then(function (c) {
+      if (!alive) return;
+      return parcel(c.lat, c.lon).then(function (pc) {
+        var mLat = 111320, mLon = 111320 * Math.cos(c.lat * Math.PI / 180), diag = 60;
+        if (pc && pc.rings.length) {
+          var w = 1e9, e = -1e9, s = 1e9, n = -1e9;
+          pc.rings.forEach(function (r) { r.forEach(function (q) { w = Math.min(w, q[0]); e = Math.max(e, q[0]); s = Math.min(s, q[1]); n = Math.max(n, q[1]); }); });
+          diag = Math.max(30, Math.hypot((e - w) * mLon, (n - s) * mLat));
+          c.lat = (s + n) / 2; c.lon = (w + e) / 2;
+        }
+        var R = Math.max(90, diag * 1.6), E = Math.max(220, R * 1.5);          /* 카메라 반경 · 지형 반폭(m) */
+        var b = { w: c.lon - E / mLon, e: c.lon + E / mLon, s: c.lat - E / mLat, n: c.lat + E / mLat };
+        var TW = Math.min(2048, maxTex());   /* 479 — 위성 텍스처 1024 → 2048(기기 한도 안) */
+        var mpp = 2 * E / TW, zs = clamp(Math.floor(Math.log2(156543 * Math.cos(c.lat * Math.PI / 180) / mpp)), 15, 19);
+        var satV = function (z, x, y) { return 'https://api.vworld.kr/req/wmts/1.0.0/' + VW_KEY + '/Satellite/' + z + '/' + y + '/' + x + '.jpeg'; };
+        var satE = function (z, x, y) { return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + y + '/' + x; };
+        var dem = function (z, x, y) { return 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/' + z + '/' + x + '/' + y + '.png'; };
+        return Promise.all([
+          /* 479 — ① Vworld zs → ② Vworld zs-1 → ③ Esri zs → ④ Esri zs-1 (빠진 타일 0일 때만 채택, 모두 안 되면 받은 것 중 가장 나은 것) */
+          (function () {
+            var plan = [[satV, zs, 'vworld'], [satV, zs - 1, 'vworld'], [satE, zs, 'esri'], [satE, zs - 1, 'esri']].filter(function (p) { return p[1] >= 15; }), best = null;
+            function tryAt(i) {
+              if (i >= plan.length) return Promise.resolve(best);
+              return stitch(b, plan[i][1], TW, plan[i][0]).then(function (r) {
+                if (r) { r.src = plan[i][2]; if (r.miss === 0) return r; if (!best || r.miss < best.miss) best = r; }
+                return tryAt(i + 1);
+              });
+            }
+            return tryAt(0).then(function (r) { if (r) r.tw = TW; return r; });
+          })(),
+          stitch(b, 15, 260, dem, true)
+        ]).then(function (res) { return { c: c, pc: pc, R: R, E: E, b: b, sat: res[0], dem: res[1], mLat: mLat, mLon: mLon }; });
+      });
+    }).then(function (D) {
+      if (!alive || !D) return;
+      if (!D.sat) { fail('위성 사진을 받지 못했습니다 — 잠시 뒤 다시 열어 주세요.'); return; }
+      var N = 65, Hm = new Float32Array(N * N), mn = 1e9;
+      if (D.dem) {
+        var px = D.dem.c.getContext('2d').getImageData(0, 0, 260, 260).data;
+        for (var gy = 0; gy < N; gy++) for (var gx = 0; gx < N; gx++) {
+          var q = (Math.round(gy * 259 / (N - 1)) * 260 + Math.round(gx * 259 / (N - 1))) * 4, i = gy * N + gx;
+          var v = px[q] * 256 + px[q + 1] + px[q + 2] / 256 - 32768; Hm[i] = v; if (v < mn) mn = v;
+        }
+        for (var k = 0; k < N * N; k++) Hm[k] -= mn;
+      }
+      el.dataset.dem = D.dem ? '1' : '0'; el.dataset.sat = D.sat.src || 'vworld'; el.dataset.satZoom = D.sat.z || ''; el.dataset.texW = D.sat.tw || '';
+      var still = D.sat.c;
+      var Tp = root.KTSTour && root.KTSTour.loadThree ? root.KTSTour.loadThree() : Promise.reject(new Error('nothree'));
+      return Tp.then(function (THREE) {
+        if (!alive) return;
+        var W = el.clientWidth || 360, HH = el.clientHeight || 270;
+        try { ren = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); } catch (e) { fail('이 기기에서 입체 화면을 열 수 없어 위성 사진으로 보여 드립니다.', still); return; }
+        ren.setPixelRatio(Math.min(2, root.devicePixelRatio || 1)); ren.setSize(W, HH);
+        var scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b1526);
+        var cam = new THREE.PerspectiveCamera(50, W / HH, 1, D.E * 8);
+        var geo = new THREE.PlaneGeometry(2 * D.E, 2 * D.E, N - 1, N - 1); geo.rotateX(-Math.PI / 2);
+        var pos = geo.attributes.position;
+        for (var j = 0; j < pos.count; j++) pos.setY(j, Hm[j] || 0);   /* PlaneGeometry 정점 순서 = 북→남 행, 서→동 열(이미지와 같음) */
+        geo.computeVertexNormals();
+        var tex = new THREE.CanvasTexture(D.sat.c); tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = Math.min(8, (ren.capabilities.getMaxAnisotropy && ren.capabilities.getMaxAnisotropy()) || 4);   /* 479 — 비스듬한 각도 선명도 */
+        tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true; el.dataset.aniso = tex.anisotropy;
+        scene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex })));
+        function hAt(xm, zm) {   /* 지형 높이(m) — x: 동(+), z: 남(+) */
+          var u = (xm / (2 * D.E) + 0.5) * (N - 1), v = (zm / (2 * D.E) + 0.5) * (N - 1);
+          var i0 = clamp(Math.floor(u), 0, N - 2), j0 = clamp(Math.floor(v), 0, N - 2), fu = clamp(u - i0, 0, 1), fv = clamp(v - j0, 0, 1);
+          var a = Hm[j0 * N + i0], b2 = Hm[j0 * N + i0 + 1], c2 = Hm[(j0 + 1) * N + i0], d = Hm[(j0 + 1) * N + i0 + 1];
+          return (a * (1 - fu) + b2 * fu) * (1 - fv) + (c2 * (1 - fu) + d * fu) * fv;
+        }
+        function toXZ(lon, lat) { return [(lon - D.c.lon) * D.mLon, -(lat - D.c.lat) * D.mLat]; }
+        var bnd = new THREE.Group(); scene.add(bnd);
+        if (D.pc && D.pc.rings.length) {
+          D.pc.rings.forEach(function (r) {
+            var pts = [];
+            for (var q = 0; q < r.length; q++) {
+              var a1 = r[q], a2 = r[(q + 1) % r.length];
+              for (var t = 0; t < 6; t++) { var lo = a1[0] + (a2[0] - a1[0]) * t / 6, la = a1[1] + (a2[1] - a1[1]) * t / 6, p = toXZ(lo, la); pts.push(new THREE.Vector3(p[0], hAt(p[0], p[1]) + 1.2, p[1])); }
+            }
+            pts.push(pts[0].clone());
+            var ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xff6b00, depthTest: false, transparent: true }));
+            ln.renderOrder = 9; bnd.add(ln);
+          });
+        }
+        var dot = new THREE.Mesh(new THREE.SphereGeometry(Math.max(1.6, D.R * 0.02), 16, 12), new THREE.MeshBasicMaterial({ color: 0x2f8cff, depthTest: false }));
+        dot.position.set(0, hAt(0, 0) + 2, 0); dot.renderOrder = 10; bnd.add(dot);
+        wait.remove(); el.insertBefore(ren.domElement, el.firstChild); el.appendChild(bar);
+        el.dataset.ready = '1';
+        var az = 0, elv = 25, r = D.R, auto = true, last = performance.now(), fr = 0, ft = last, cy = hAt(0, 0);
+        var ptrs = {}, pinch0 = 0, r0 = r;
+        el.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; ptrs[e.pointerId] = { x: e.clientX, y: e.clientY }; try { el.setPointerCapture(e.pointerId); } catch (er) {} var ks = Object.keys(ptrs); if (ks.length === 2) { var A = ptrs[ks[0]], B = ptrs[ks[1]]; pinch0 = Math.hypot(A.x - B.x, A.y - B.y); r0 = r; } });
+        el.addEventListener('pointermove', function (e) {
+          var p = ptrs[e.pointerId]; if (!p) return; var ks = Object.keys(ptrs);
+          if (ks.length === 2) { p.x = e.clientX; p.y = e.clientY; var A = ptrs[ks[0]], B = ptrs[ks[1]], d = Math.hypot(A.x - B.x, A.y - B.y); if (pinch0) r = clamp(r0 * pinch0 / d, D.R * 0.4, D.R * 2.6); return; }
+          az -= (e.clientX - p.x) * 0.35; elv = clamp(elv + (e.clientY - p.y) * 0.25, 15, 60); p.x = e.clientX; p.y = e.clientY;
+        });
+        function up(e) { delete ptrs[e.pointerId]; pinch0 = 0; }
+        el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+        el.addEventListener('wheel', function (e) { e.preventDefault(); r = clamp(r * (e.deltaY > 0 ? 1.1 : 0.9), D.R * 0.4, D.R * 2.6); }, { passive: false });
+        bar.addEventListener('click', function (e) {
+          var b = e.target.closest('button'); if (!b) return; var k = b.dataset.k;
+          if (k === 'auto') { auto = !auto; b.classList.toggle('on', auto); }
+          if (k === 'bnd') { bnd.visible = !bnd.visible; b.classList.toggle('on', bnd.visible); }
+          if (k === 'fs') { var on = !el.classList.contains('dfull'); el.classList.toggle('dfull', on); b.textContent = on ? '✕ 닫기' : '⛶ 전체화면'; try { if (on && el.requestFullscreen) el.requestFullscreen().catch(function () {}); else if (!on && document.fullscreenElement) document.exitFullscreen(); } catch (er) {} setTimeout(rs, 60); }
+        });
+        function onKey(e) { if (e.key === 'Escape' && el.classList.contains('dfull')) { el.classList.remove('dfull'); var fb = bar.querySelector('[data-k="fs"]'); if (fb) fb.textContent = '⛶ 전체화면'; setTimeout(rs, 60); } }
+        document.addEventListener('keydown', onKey);
+        function rs() { var w2 = el.clientWidth, h2 = el.clientHeight; if (!w2 || !h2 || !ren) return; ren.setSize(w2, h2); cam.aspect = w2 / h2; cam.updateProjectionMatrix(); }
+        root.addEventListener('resize', rs);
+        function loop(now) {
+          if (!alive) return;
+          var dt = Math.min(0.1, (now - last) / 1000); last = now;
+          if (auto) az = (az + 6 * dt) % 360;
+          var A = az * Math.PI / 180, Ev = elv * Math.PI / 180;
+          cam.position.set(r * Math.cos(Ev) * Math.sin(A), cy + r * Math.sin(Ev), r * Math.cos(Ev) * Math.cos(A));
+          cam.lookAt(0, cy, 0);
+          ren.render(scene, cam);
+          fr++; if (now - ft >= 1000) { st.fps = Math.round(fr * 1000 / (now - ft)); fr = 0; ft = now; el.dataset.fps = st.fps; }
+          el.dataset.az = (((az % 360) + 360) % 360).toFixed(1); el.dataset.elv = elv.toFixed(1);
+          raf = requestAnimationFrame(loop);
+        }
+        raf = requestAnimationFrame(loop);
+        el._drone = { setAz: function (v) { az = v; }, setAuto: function (v) { auto = !!v; }, rings: D.pc ? D.pc.rings.length : 0, R: D.R, E: D.E };
+        el._destroyKey = onKey; el._rs = rs;
+      }).catch(function () { fail('입체 화면을 열 수 없어 위성 사진으로 보여 드립니다.', still); });
+    }).catch(function (e) {
+      fail(e && e.message === 'noloc' ? '주소 정보가 없는 투어라 드론 뷰를 만들 수 없습니다.' : '위치를 찾지 못했습니다 — 주소를 확인해 주세요.');
+    });
+    return { destroy: function () { alive = false; cancelAnimationFrame(raf); if (el._destroyKey) document.removeEventListener('keydown', el._destroyKey); if (el._rs) root.removeEventListener('resize', el._rs); if (ren) { try { ren.dispose(); } catch (e) {} } el.classList.remove('kts-drone', 'dfull'); } };
+  }
+  root.KTSDrone = { view: view };
+})(window);
