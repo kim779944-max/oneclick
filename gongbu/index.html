@@ -928,13 +928,14 @@ function sumRows(){
 var GB_PUSH_T=0;
 function gbPushLater(ms){ clearTimeout(GB_PUSH_T); GB_PUSH_T=setTimeout(gbPushSet1,ms||1200) }
 function gbPushSet1(){
-  if(!window.KtsSet1||!S.pnu||!S.rings) return;
+  if(!window.KtsSet1||!S.pnu) return;      /* 007 — 지적도(rings)가 실패해도 넘긴다 */
   var p=S.price||{}, c=S.ch||{}, unit=+(p.pblntfPclnd||c.pblntfPclnd||0);
   var all=sumRows(), by={}; all.forEach(function(r){ by[r[0]]=r[1] });
   var order=['지목','면적','용도지역','공시지가','대장종류','건축물','소재지(도로명)','산 여부'], rows=[];
   order.forEach(function(k){ var v=by[k]; if(v&&v!=='자료 없음'&&v!=='조회 중…') rows.push([k,v]) });
   var base={ q:S.addr, pnu:S.pnu, jibun:((S.jm==='산'?'산 ':'')+(S.jibun||'')).trim(), jm:S.jm||'',
-    sum:(ydPick(S.use||[])||'용도지역 자료 없음')+(unit?' · '+num(unit)+'원/㎡':''), rows:rows.slice(0,8) };
+    sum:(ydPick(S.use||[])||'용도지역 자료 없음')+(unit?' · '+num(unit)+'원/㎡':''), rows:rows.slice(0,8),
+    tab:S.tab||'basic', useCount:(S.use||[]).length, bldDong:(S.bld&&S.bld.items||[]).length };   /* 007 — 보던 탭·이용계획/표제부 건수 */
   buildLawSheet().then(function(cv){
     base.page=cv?{ w:1754, h:Math.round(cv.height*1754/cv.width), img:KtsSet1.img(cv,1754,0.86) }:null;
     KtsSet1.put('gongbu',base);
@@ -1172,7 +1173,7 @@ function paintPrice(){
   h.push(r('PNU', S.pnu||'—'));
   h.push('</tbody></table>');
   h.push('<p class="note">공시지가는 <b>단가 × 면적</b>로 곱한 참고 총액입니다. 세금·담보 기준은 개별공시지가 열람 원본으로 확인하세요.</p>');
-  h.push('<div class="btnrow"><button class="onebtn" type="button" data-one="eum">토지이용계획 확인원 — 주소 복사하고 열기</button></div>');
+  h.push(eumBtn());   /* 007 — PNU 있으면 토지이음 상세로 바로 */
   el.innerHTML=h.join('');
 }
 
@@ -1273,7 +1274,7 @@ function paintUse(){
   h.push('</tbody></table>');
   h.push('<p class="note">관리번호·고시번호·고시일은 공개 API가 주지 않아 <b>코드</b>와 <b>갱신일</b>로 대신 표시합니다(확인원에 고시 정보가 있습니다).</p>');
   h.push('<p class="note"><b>저촉</b>은 그 구역 안에 들어 있다는 뜻(건축·행위 제한), <b>포함</b>·<b>접함</b>은 경계·일부 해당입니다. 최종 판단은 확인원과 담당 관청 몫입니다.</p>');
-  h.push('<div class="btnrow"><button class="onebtn" type="button" data-one="eum">토지이용계획 확인원 — 주소 복사하고 열기</button></div>');
+  h.push(eumBtn());   /* 007 — PNU 있으면 토지이음 상세로 바로 */
   el.innerHTML=h.join('');
 }
 
@@ -1899,11 +1900,25 @@ function copyText(t){
 var ISSUE={
   toji:'https://www.gov.kr/mw/AA020InfoCappView.do?HighCtgCD=A09001&CappBizCD=13110000017',
   bld:'https://www.gov.kr/mw/AA020InfoCappView.do?HighCtgCD=A09001&CappBizCD=16110000072',
-  eum:'https://www.eum.go.kr/web/am/amMain.jsp',
+  eum:'https://www.eum.go.kr/web/am/amMain.jsp',                    /* 폴백: 첫 화면 */
+  eumPnu:'https://www.eum.go.kr/web/ar/lu/luLandDet.jsp?chk=0&isNoScr=script&mode=search&scale=&selGbn=umd&pnu=',   /* 007 — 그 필지 상세(파라미터 빼면 빈 표) */
   nice:'https://www.nicebizmap.co.kr/',
   sbiz:'https://bigdata.sbiz.or.kr/'
 };
+function eumBtn(){
+  if(S.pnu&&/^\d{19}$/.test(S.pnu)) return '<div class="btnrow"><button class="onebtn" type="button" data-one="eum">토지이음에서 바로 보기 — PNU로 열림</button></div>'
+    +'<p class="eumfb" style="margin:6px 2px 0;font-size:12px;color:var(--ink2,#b9c7db)">화면이 비면 → <a href="#" data-one="eum0" style="color:#ffa347">첫 화면으로 열기(주소 복사)</a></p>';
+  return '<div class="btnrow"><button class="onebtn" type="button" data-one="eum">토지이음 — 주소 복사하고 열기</button></div>';
+}
 function oneTouch(k){
+  /* 007 — 토지이용계획은 PNU로 상세를 바로 연다(주소 다시 칠 필요 없음). 'eum0' = 첫 화면+주소 복사(폴백) */
+  if(k==='eum' && S.pnu && /^\d{19}$/.test(S.pnu)){
+    var u=ISSUE.eumPnu+S.pnu;
+    try{ window.open(u,'_blank','noopener') }catch(e){ location.href=u }
+    toast('토지이음에서 바로 열었습니다 · PNU '+S.pnu+' (화면이 비면 [첫 화면으로 열기])');
+    return;
+  }
+  if(k==='eum0') k='eum';
   var addr=navAddr(), url=ISSUE[k];
   if(addr) copyText(addr).then(function(ok){
     toast(ok?'주소 복사됨 — 열린 화면에 붙여넣기 1번만 하세요':'주소: '+addr);
@@ -1914,6 +1929,7 @@ function oneTouch(k){
 document.addEventListener('click',function(e){
   var b=e.target&&e.target.closest?e.target.closest('[data-one]'):null;
   if(!b) return;
+  if(b.tagName==='A') e.preventDefault();
   oneTouch(b.getAttribute('data-one'));
 });
 function updateNav(){
@@ -2098,7 +2114,7 @@ document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&$('#pv').c
 function setTab(t){
   if(!GB_TABS[t]) t='basic';
   S.tab=t;
-  if(S.pnu&&window.KtsParcel) KtsParcel.save({tab:t});   /* 474·469 — 보던 탭을 주소창(?tab=)에 남긴다 */
+  if(window.KtsParcel) KtsParcel.save({tab:t});   /* 474·469·007 — 보던 탭을 주소창(?tab=)에 남긴다(PNU 없이도) */
   Array.prototype.forEach.call($('#tabs').querySelectorAll('.tab'),function(b){ b.classList.toggle('on',b.getAttribute('data-t')===t) });
   Array.prototype.forEach.call(document.querySelectorAll('.panel'),function(p){ p.classList.toggle('on',p.id==='p'+t.charAt(0).toUpperCase()+t.slice(1)) });
   if(t==='basic'&&S.rings) drawMap($('#map'));
