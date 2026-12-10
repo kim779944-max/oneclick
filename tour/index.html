@@ -292,9 +292,27 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
   var KVOK = fetch(API + 'tour?id=Tprobe00').then(function (r) { return r.json(); }).then(function (j) { return !(j && j.code === 'kv_missing'); }).catch(function () { return false; });
   /* 단일 파일 — 사진·뷰어를 html 한 장에 담는다(서버 없이 카톡 파일로 보내기) */
   var ASSET = null;
-  function assets() { if (!ASSET) ASSET = Promise.all(['/shared/tour.css?v=20261210a', '/shared/tour.js?v=20261210a'].map(function (u) { return fetch(u).then(function (r) { if (!r.ok) throw 0; return r.text(); }); })); return ASSET; }
+  function assets() { if (!ASSET) ASSET = Promise.all(['/shared/tour.css?v=20261210a', '/shared/tour.js?v=20261210a', '/shared/drone3d.js?v=20261210a'].map(function (u) { return fetch(u).then(function (r) { if (!r.ok) throw 0; return r.text(); }); })); return ASSET; }
   function fileName(ext) { return '3D투어_' + (tid() || '매물') + '_' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.' + ext; }
   function titleNow() { var sel = $('#pick'); return sel.value && sel.selectedIndex > 0 ? sel.options[sel.selectedIndex].textContent : (tid() || '매물'); }
+  /* 478 — 단일 파일에도 [입체 사진 | 드론 뷰] 스위치(주소·좌표가 있을 때만 보임) — view.html 의 droneSetup 과 같은 동작 */
+  var SW_CSS = '.vsw{display:flex;gap:6px;margin:0 0 8px}.vsw[hidden]{display:none}.vsw button{flex:1;min-height:40px;border:1px solid #22324e;border-radius:10px;background:#0f1c30;color:#b9c7db;font:800 13px/1 "Noto Sans KR","Malgun Gothic",sans-serif;cursor:pointer}.vsw button.on{background:#ff6b00;border-color:#ff6b00;color:#fff}#box,#drone{margin:0 -14px;width:calc(100% + 28px);max-width:none;border-radius:0}#box.kts-tour,#drone.kts-tour{max-height:none;aspect-ratio:auto;height:min(78vh,calc(100vw*1.1))}@media (min-width:900px){#box.kts-tour,#drone.kts-tour{height:72vh}}';
+  var SW_HTML = '<div class="vsw" id="vsw" hidden><button type="button" data-v="photo" class="on">📷 입체 사진</button><button type="button" data-v="drone">🚁 드론 뷰</button></div>';
+  var SW_JS = String(function (t) {
+    var qp = new URLSearchParams(location.search), q = (qp.get('q') || t.addr || '').trim(), lat = +(qp.get('lat') || t.lat), lon = +(qp.get('lon') || t.lon);
+    var loc = (isFinite(lat) && isFinite(lon) && lat && lon) ? { lat: lat, lon: lon } : (q ? { q: q } : null);
+    var sw = document.getElementById('vsw'), box = document.getElementById('box'), dr = document.getElementById('drone'), nt = document.getElementById('nt'), n0 = nt.textContent, inst = null;
+    if (!loc || !window.KTSDrone) return;
+    sw.hidden = false;
+    sw.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return; var v = b.dataset.v;
+      Array.prototype.forEach.call(sw.children, function (x) { x.classList.toggle('on', x === b); });
+      box.hidden = v === 'drone'; dr.hidden = v !== 'drone';
+      if (v === 'drone' && !inst) inst = KTSDrone.view(dr, loc);
+      nt.textContent = v === 'drone' ? '드론 뷰 · 60초에 한 바퀴 자동 회전 · 가로로 밀어 돌리기 · 세로로 밀어 고도 (지형 공개 DEM · 위성 참고용)' : n0;
+    });
+    if (qp.get('v') === 'drone') { var db = sw.querySelector('[data-v="drone"]'); if (db) db.click(); }
+  });
   function single() {
     var t = typeNow(), use = t === 'multi' ? P : P.slice(0, 1), o = build(true);
     return Promise.all([assets(), Promise.all(use.map(function (p) { return dataUrl(p.blob); }))]).then(function (r) {
@@ -302,8 +320,8 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
       var name = titleNow(), js = JSON.stringify(o).replace(/</g, '\\u003c');
       var NOTE = { single: '사진 1장 · 좌우로 밀어 둘러보기', multi: '여러 공간 · ‹ › 또는 오렌지 버튼으로 다음 공간', '360': '360° 사진 · 손가락으로 한 바퀴' }[o.type] || '';
       var html = '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>' + esc(name) + ' · 3D 입체 투어</title><meta name="theme-color" content="#0b1526"><style>' + r[0][0] +
-        'body{margin:0;background:#0b1526;color:#e9effb;font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}.w{max-width:900px;margin:0 auto;padding:14px 14px 30px}h1{font-size:17px;margin:4px 0 10px}p{color:#b9c7db;font-size:12px;line-height:1.6}a{color:#ffa347}</style></head><body><div class="w"><h1>' + esc(name) + ' · 3D 입체</h1><div id="box"></div><p>' + NOTE + '</p><p>KTS 원클릭 · <a href="https://autooneclick.com/">autooneclick.com</a></p></div><script>' +
-        r[0][1].replace(/<\/script/gi, '<\\/script') + '<\/script><script>KTSTour.view(document.getElementById("box"),' + js + ',"");<\/script></body></html>';
+        'body{margin:0;background:#0b1526;color:#e9effb;font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}.w{max-width:900px;margin:0 auto;padding:14px 14px 30px}h1{font-size:17px;margin:4px 0 10px}p{color:#b9c7db;font-size:12px;line-height:1.6}a{color:#ffa347}' + SW_CSS + '</style></head><body><div class="w"><h1>' + esc(name) + ' · 3D 입체</h1>' + SW_HTML + '<div id="box"></div><div id="drone" hidden></div><p id="nt">' + NOTE + '</p><p>KTS 원클릭 · <a href="https://autooneclick.com/">autooneclick.com</a></p></div><script>' +
+        r[0][1].replace(/<\/script/gi, '<\\/script') + '<\/script><script>' + r[0][2].replace(/<\/script/gi, '<\\/script') + '<\/script><script>var T=' + js + ';KTSTour.view(document.getElementById("box"),T,"");(' + SW_JS + ')(T);<\/script></body></html>';
       return new Blob([html], { type: 'text/html' });
     });
   }

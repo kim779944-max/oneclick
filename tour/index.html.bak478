@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>3D 입체 등록 — KTS 원클릭</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1526">
+<link rel="stylesheet" href="/shared/tour.css?v=20261210a">
+<style>
+:root{--navy:#0b1526;--navy2:#0f1c30;--line:#22324e;--ink:#e9effb;--ink2:#b9c7db;--org:#ff6b00;--org2:#ffa347;--gold:#e0b25a}
+*{box-sizing:border-box}
+html,body{overflow-x:hidden}
+body{margin:0;background:var(--navy);color:var(--ink);font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:14px}
+.wrap{max-width:760px;margin:0 auto;padding:14px 14px 170px}
+h1{font-size:19px;margin:6px 0 4px}
+.sub{color:var(--ink2);font-size:12px;margin:0 0 12px}
+.card{background:var(--navy2);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.card h2 i{font-style:normal;background:var(--org);color:#fff;border-radius:7px;padding:1px 7px;font-size:12px}
+label{display:block;font-size:12px;color:var(--ink2);margin:0 0 4px}
+select,input[type=text]{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#0b1526;color:var(--ink);padding:0 10px;font:inherit}
+.btn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:#14233b;color:var(--ink);font:700 14px/1 inherit;padding:0 14px;cursor:pointer}
+.btn.pri{background:var(--org);border-color:var(--org);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{min-height:44px;border:0;background:transparent;color:var(--ink2);font:700 13px/1.2 inherit;cursor:pointer;padding:0 4px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--org);color:#fff}
+.auto{font-size:12px;color:var(--org2);margin:8px 0 0}
+.ph{display:grid;grid-template-columns:72px 1fr auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.ph:first-child{border-top:0}
+.ph img{width:72px;height:54px;object-fit:cover;border-radius:8px;background:#000}
+.ph .ops{display:flex;gap:4px}
+.ph .ops button{min-width:36px;min-height:36px;border-radius:8px;border:1px solid var(--line);background:#14233b;color:var(--ink);cursor:pointer}
+.ph small{display:block;color:var(--ink2);font-size:11px;margin-top:3px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;color:var(--ink2);cursor:pointer}
+.drop b{color:var(--ink)}
+.guide{margin:0;padding-left:18px;line-height:1.75;color:var(--ink2);font-size:13px}
+.guide b{color:var(--ink)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#0f1c30f5;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:9}
+.bar .in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.msg{font-size:12px;color:var(--ink2);margin-top:8px;line-height:1.6;word-break:keep-all}
+pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:11px;color:var(--ink2);max-height:180px;overflow:auto}
+.top{display:flex;gap:8px;align-items:center}
+.share{display:grid;gap:8px}
+.share .url{display:block;padding:10px;border:1px solid var(--org);border-radius:10px;background:#0b1526;color:var(--org2);font-size:13px;word-break:break-all;text-decoration:none}
+.share .row .btn{flex:1}
+.share a,.share button{scroll-margin:12px 0 180px}
+.bar .share-b{grid-column:1/-1}
+.my{display:grid;grid-template-columns:56px 1fr auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.my:first-child{border-top:0}
+.my img{width:56px;height:42px;object-fit:cover;border-radius:6px;background:#000}
+.my small{display:block;color:var(--ink2);font-size:11px}
+.my .ops{display:flex;gap:4px}
+.my .ops button{min-height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:#14233b;color:var(--ink);font:700 12px/1 inherit;cursor:pointer}
+.top a{min-height:40px;display:inline-flex;align-items:center;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);text-decoration:none;font-weight:700;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="/ceo/">← 대표 바로가기</a></div>
+  <h1>3D 입체 등록</h1>
+  <p class="sub">사진을 고르면 종류를 자동으로 판별합니다. 이 기기 안에서만 만들고, <b>[공유 링크 만들기]</b>로 손님에게 보낼 주소를 받고, <b>[내 기기 저장]</b>하면 나중에 이어서 고칩니다.</p>
+
+  <div class="card">
+    <h2><i>1</i>내 매물 고르기</h2>
+    <select id="pick"><option value="">매물을 불러오는 중…</option></select>
+    <div style="margin-top:8px"><label for="tid">매물 번호(직접 입력 가능 · 교환급매물은 EX-001 식)</label><input type="text" id="tid" placeholder="예: BN-2048" autocomplete="off"><small id="tidAuto" style="display:block;color:var(--ink2);font-size:11.5px;margin-top:4px"></small></div>
+    <div style="margin-top:8px"><label for="taddr">주소(선택 · 공유 미리보기 제목과 드론 뷰에 씀)</label><input type="text" id="taddr" placeholder="예: 가평군 조종면 신하리 162-9" autocomplete="off"></div>
+  </div>
+
+  <div class="card" id="myCard" hidden>
+    <h2><i>★</i>내 기기에 저장한 투어 <small style="color:var(--ink2);font-weight:400">이어서 고치기</small></h2>
+    <div id="myList"></div>
+  </div>
+
+  <div class="card">
+    <h2><i>2</i>사진 넣기 <small style="color:var(--ink2);font-weight:400">최대 6장</small></h2>
+    <div class="drop" id="drop" tabindex="0" role="button"><b>사진 고르기</b> · 폰 카메라·앨범<br><small>길이 2,400px · 400KB 이하로 자동으로 줄입니다</small></div>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+    <div id="list" style="margin-top:10px"></div>
+    <label style="margin-top:10px;display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="link" checked style="width:20px;height:20px"> 화살표로 다음 공간 연결(오렌지 버튼)</label>
+  </div>
+
+  <div class="card">
+    <h2><i>3</i>보여 줄 방식</h2>
+    <div class="seg" id="seg">
+      <button type="button" data-k="auto" aria-pressed="true">자동</button>
+      <button type="button" data-k="multi" aria-pressed="false">일반 여러 장</button>
+      <button type="button" data-k="single" aria-pressed="false">일반 1장</button>
+      <button type="button" data-k="360" aria-pressed="false">360°</button>
+    </div>
+    <p class="auto" id="auto">사진을 넣으면 자동 판정 결과가 여기에 나옵니다.</p>
+  </div>
+
+  <div class="card" id="pvCard" hidden>
+    <h2><i>4</i>미리보기</h2>
+    <div id="pv"></div>
+    <div class="msg" id="pvMsg"></div>
+  </div>
+
+  <div class="card" id="shCard" hidden>
+    <h2><i>5</i>보내기</h2>
+    <div class="share" id="shBox"></div>
+  </div>
+
+  <div class="card" id="outCard" hidden>
+    <h2><i>6</i>사이트에 직접 올리기 <small style="color:var(--ink2);font-weight:400">(관리자용)</small></h2>
+    <div class="msg">① 내려받은 <b>사진 묶음(zip)</b>을 풀어 <b>tour/<span class="tidv"></span>/</b>에 넣고 ② <b>tour.json</b>도 같은 폴더에 ③ <b>tour/index.json</b>의 "tours"에 아래 한 줄을 넣습니다.</div>
+    <pre id="idxLine"></pre>
+    <div class="row"><button class="btn" id="bJson" disabled>tour.json 받기</button><button class="btn" id="bZip" disabled>사진 묶음(zip)</button></div>
+  </div>
+
+  <div class="card">
+    <h2><i>!</i>촬영 안내</h2>
+    <ul class="guide">
+      <li><b>0.5x 초광각 + 가로</b>로, <b>수평 반듯하게</b></li>
+      <li>방마다 <b>대각선 모서리 2곳</b>에서 서로 마주 보게 1장씩(사각지대 없음)</li>
+      <li>한 곳당 최소 4컷: <b>도로/외관 → 입구 → 실내 → 뷰/주차장</b></li>
+      <li>좁은 실내는 폰 기본 <b>파노라마 모드 금지</b>(문틀이 휨). 파노라마는 <b>넓은 토지·임야 전경</b>에만</li>
+      <li>실내 전체를 한 번에 돌리려면 <b>360° 촬영 앱</b>, 여러 곳을 돌면 <b>360 카메라</b>가 가장 편합니다</li>
+    </ul>
+  </div>
+</div>
+
+<div class="bar"><div class="in">
+  <button class="btn pri share-b" id="bShare" disabled>공유 링크 만들기</button>
+  <button class="btn" id="bPv" disabled>미리보기</button>
+  <button class="btn" id="bSave" disabled>내 기기 저장</button>
+  <button class="btn" id="bFile" disabled>파일로 저장</button>
+</div></div>
+
+<script src="/shared/tour.js?v=20261210a"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); };
+  var NAMES = ['외관', '입구', '실내', '옥상', '주차장'];
+  var P = [];            /* {file,name,blob,url,w,h,space} */
+  var MODE = 'auto', inst = null, busy = false;
+  var API = 'https://oneclick-4ex.pages.dev/api/';   /* 465 — autooneclick.com(정적)에서도 항상 이 주소로 */
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  /* 466 — 매물을 안 고르면 'TOUR-YYYYMMDD-HHMM'(만든 시각, 한국시간)으로 자동 지정 — '매물번호' 글자 그대로 저장 금지 */
+  var AUTO_ID = (function () { var d = new Date(Date.now() + 9 * 3600e3).toISOString(); return 'TOUR-' + d.slice(0, 10).replace(/-/g, '') + '-' + d.slice(11, 16).replace(':', ''); })();
+  function tidRaw() { return ($('#tid').value || '').trim().replace(/[^A-Za-z0-9_-]/g, ''); }
+  function tid() { return tidRaw() || AUTO_ID; }
+  function addrNow() { return (($('#taddr') || {}).value || '').trim().slice(0, 60); }
+  function paintAuto() { var e = $('#tidAuto'); if (e) e.textContent = tidRaw() ? '' : '비워 두면 자동 번호: ' + AUTO_ID; }
+
+  /* 1. 매물 목록 */
+  fetch('/listing/data/listings.json').then(function (r) { return r.json(); }).then(function (j) {
+    var s = $('#pick'); s.innerHTML = '<option value="">— 매물장에서 고르기 —</option>' + (j.listings || []).filter(function (l) { return !l.private; }).map(function (l) { return '<option value="' + esc(l.id) + '">' + esc(l.id + ' · ' + (l.title || '')) + '</option>'; }).join('');
+  }).catch(function () { $('#pick').innerHTML = '<option value="">매물 목록을 못 불러왔습니다 — 아래에 직접 입력</option>'; });
+  $('#pick').onchange = function () { if (this.value) { $('#tid').value = this.value; refresh(); } };
+  $('#tid').oninput = function () { paintAuto(); refresh(); };
+  paintAuto();
+
+  /* 2. 사진 */
+  $('#drop').onclick = function () { $('#file').click(); };
+  $('#drop').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#file').click(); } };
+  $('#drop').ondragover = function (e) { e.preventDefault(); };
+  $('#drop').ondrop = function (e) { e.preventDefault(); take(e.dataTransfer.files); };
+  $('#file').onchange = function (e) { take(e.target.files); e.target.value = ''; };
+  function readExifHint(file) {      /* EXIF·XMP 앞부분에서 360 흔적만 찾는다(파싱 없이 글자 검색) */
+    return file.slice(0, 65536).arrayBuffer().then(function (b) { var s = ''; var u = new Uint8Array(b); for (var i = 0; i < u.length; i++) { var c = u[i]; s += (c > 31 && c < 127) ? String.fromCharCode(c) : ' '; } return /equirectangular|ProjectionType|RICOH|THETA|Insta360|GPano/i.test(s) ? 'equirect' : ''; }).catch(function () { return ''; });
+  }
+  function shrink(file, is360) {
+    return new Promise(function (ok, no) {
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var W = im.naturalWidth, H = im.naturalHeight, k = Math.min(1, 2400 / Math.max(W, H));
+        var c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        var q = 0.86;
+        (function step() {
+          c.toBlob(function (b) {
+            if (b.size > 400 * 1024 && q > 0.45) { q -= 0.08; step(); return; }
+            URL.revokeObjectURL(url);
+            ok({ blob: b, url: URL.createObjectURL(b), w: W, h: H, ow: c.width, oh: c.height });
+          }, 'image/jpeg', q);
+        })();
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); no(new Error('사진을 열 수 없습니다')); };
+      im.src = url;
+    });
+  }
+  function take(files) {
+    files = Array.prototype.slice.call(files || []).filter(function (f) { return /^image\//.test(f.type); });
+    var room = 6 - P.length; if (files.length > room) alert('한 매물은 사진 6장까지입니다. 앞의 ' + room + '장만 넣습니다.');
+    files = files.slice(0, Math.max(0, room));
+    Promise.all(files.map(function (f) {
+      return readExifHint(f).then(function (hint) {
+        return shrink(f).then(function (r) { r.file = f; r.name = f.name; r.exif = hint; r.space = NAMES[Math.min(P.length, NAMES.length - 1)]; return r; });
+      });
+    })).then(function (arr) {
+      arr.forEach(function (r, i) { r.space = NAMES[Math.min(P.length, NAMES.length - 1)]; P.push(r); });
+      draw(); refresh();
+    }).catch(function (e) { alert(e.message || '사진을 넣지 못했습니다.'); });
+  }
+  function draw() {
+    $('#list').innerHTML = P.map(function (p, i) {
+      return '<div class="ph" data-i="' + i + '"><img src="' + p.url + '" alt=""><div><input type="text" value="' + esc(p.space) + '" list="names" data-nm="' + i + '" aria-label="공간 이름"><small>' + p.w + '×' + p.h + ' → ' + Math.round(p.blob.size / 1024) + 'KB</small></div>' +
+        '<div class="ops"><button type="button" data-up="' + i + '" aria-label="앞으로">↑</button><button type="button" data-dn="' + i + '" aria-label="뒤로">↓</button><button type="button" data-rm="' + i + '" aria-label="빼기">✕</button></div></div>';
+    }).join('') + '<datalist id="names">' + NAMES.map(function (n) { return '<option value="' + n + '">'; }).join('') + '</datalist>';
+  }
+  $('#list').addEventListener('input', function (e) { var i = e.target.dataset.nm; if (i != null) { P[+i].space = e.target.value; refresh(true); } });
+  $('#list').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return; var d = b.dataset, i;
+    if (d.up != null && (i = +d.up) > 0) { P.splice(i - 1, 0, P.splice(i, 1)[0]); }
+    else if (d.dn != null && (i = +d.dn) < P.length - 1) { P.splice(i + 1, 0, P.splice(i, 1)[0]); }
+    else if (d.rm != null) { P.splice(+d.rm, 1); }
+    else return;
+    draw(); refresh();
+  });
+  $('#link').onchange = function () { refresh(); };
+
+  /* 3. 방식 */
+  $('#seg').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; MODE = b.dataset.k; Array.prototype.forEach.call(this.children, function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); refresh(); };
+  function autoType() { return KTSTour.detect(P.map(function (p) { return { width: p.w, height: p.h, name: p.name, exif: p.exif }; })); }
+  function typeNow() { return MODE === 'auto' ? autoType() : MODE; }
+  var LBL = { multi: '일반 여러 장 — 공간 전환', single: '일반 1장 — 좌우 ±45° 회전', '360': '360° — 한 바퀴' };
+
+  function build(forDownload) {
+    var t = typeNow(), S = (t === 'multi' ? P : P.slice(0, 1)).map(function (p, i, a) {
+      var s = { name: (p.space || '공간').trim(), img: forDownload ? pad(i + 1) + '.jpg' : p.url, yaw: 0 };
+      if (t === 'multi' && $('#link').checked && i < a.length - 1) s.hotspots = [{ to: i + 1, x: 0.82, y: 0.55, label: (a[i + 1].space || '다음').trim() }];
+      return s;
+    });
+    var o = { id: tid(), type: t, spaces: S, updated: new Date().toISOString().slice(0, 10) };
+    if (t === 'single') o.limit = 35;             /* 475 — 2.5D 기본 ±35° */
+    if (addrNow()) o.addr = addrNow();           /* 466·475 — 공유 미리보기 제목 · 드론 뷰 위치 */
+    return o;
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function refresh(soft) {
+    var n = P.length, t = typeNow(), ok = n > 0 && !!tid();
+    $('#auto').innerHTML = n ? '자동 판정: <b>' + LBL[autoType()] + '</b>' + (MODE !== 'auto' ? ' · 지금은 <b>' + LBL[t] + '</b>(사람이 바꿈)' : '') + ((t !== 'multi' && n > 1) ? ' · 첫 사진 1장만 씁니다' : '') : '사진을 넣으면 자동 판정 결과가 여기에 나옵니다.';
+    $('#bPv').disabled = !n; $('#bJson').disabled = !ok; $('#bZip').disabled = !ok; $('#bShare').disabled = !n || busy; $('#bSave').disabled = !n; $('#bFile').disabled = !n;
+    var id = tid();
+    Array.prototype.forEach.call(document.querySelectorAll('.tidv'), function (e) { e.textContent = id; });
+    $('#idxLine').textContent = '"' + id + '": {"type":"' + t + '","n":' + (t === 'multi' ? n : Math.min(1, n)) + ',"updated":"' + new Date().toISOString().slice(0, 10) + '"}';
+    $('#outCard').hidden = !ok;
+    if (!soft && !$('#pvCard').hidden) preview();
+  }
+  function preview() {
+    if (!P.length) return;
+    if (inst) inst.destroy();
+    $('#pvCard').hidden = false;
+    var o = build(false);
+    inst = KTSTour.view($('#pv'), o, '');
+    $('#pvMsg').textContent = LBL[o.type] + ' · ' + o.spaces.length + '공간';
+  }
+  $('#bPv').onclick = function () { preview(); $('#pvCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  function save(name, blob) { var a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
+  $('#bJson').onclick = function () { save('tour.json', new Blob([JSON.stringify(build(true), null, 1) + '\n'], { type: 'application/json' })); };
+
+  /* zip(저장 방식 STORE) — 라이브러리 없이 */
+  var CRC = (function () { var t = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u) { var c = 0xFFFFFFFF; for (var i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zip(files) {          /* files: [{name, data:Uint8Array}] */
+    var enc = new TextEncoder(), parts = [], cen = [], off = 0;
+    files.forEach(function (f) {
+      var nm = enc.encode(f.name), crc = crc32(f.data), sz = f.data.length;
+      var lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+      lh.setUint32(14, crc, true); lh.setUint32(18, sz, true); lh.setUint32(22, sz, true); lh.setUint16(26, nm.length, true);
+      parts.push(new Uint8Array(lh.buffer), nm, f.data);
+      var ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+      ch.setUint32(16, crc, true); ch.setUint32(20, sz, true); ch.setUint32(24, sz, true); ch.setUint16(28, nm.length, true); ch.setUint32(42, off, true);
+      cen.push(new Uint8Array(ch.buffer), nm);
+      off += 30 + nm.length + sz;
+    });
+    var cs = cen.reduce(function (a, b) { return a + b.length; }, 0), end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cs, true); end.setUint32(16, off, true);
+    return new Blob(parts.concat(cen, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
+  }
+  $('#bZip').onclick = function () {
+    var t = typeNow(), use = t === 'multi' ? P : P.slice(0, 1);
+    Promise.all(use.map(function (p) { return p.blob.arrayBuffer(); })).then(function (bufs) {
+      var files = bufs.map(function (b, i) { return { name: pad(i + 1) + '.jpg', data: new Uint8Array(b) }; });
+      files.push({ name: 'tour.json', data: new TextEncoder().encode(JSON.stringify(build(true), null, 1) + '\n') });
+      save('tour_' + (tid() || '매물') + '_' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.zip', zip(files));
+    });
+  };
+  /* 5. 공유 링크 — /api/tour 에 올리고 주소를 바로 받는다(KV 미연결이면 zip 으로) */
+  function dataUrl(blob) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = no; r.readAsDataURL(blob); }); }
+  function shareMsg(html) { $('#shCard').hidden = false; $('#shBox').innerHTML = html; $('#shCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  /* 링크 저장소(KV) 연결 여부 — 없으면 사진을 올리지 않고 바로 파일 보내기로 */
+  var KVOK = fetch(API + 'tour?id=Tprobe00').then(function (r) { return r.json(); }).then(function (j) { return !(j && j.code === 'kv_missing'); }).catch(function () { return false; });
+  /* 단일 파일 — 사진·뷰어를 html 한 장에 담는다(서버 없이 카톡 파일로 보내기) */
+  var ASSET = null;
+  function assets() { if (!ASSET) ASSET = Promise.all(['/shared/tour.css?v=20261210a', '/shared/tour.js?v=20261210a'].map(function (u) { return fetch(u).then(function (r) { if (!r.ok) throw 0; return r.text(); }); })); return ASSET; }
+  function fileName(ext) { return '3D투어_' + (tid() || '매물') + '_' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.' + ext; }
+  function titleNow() { var sel = $('#pick'); return sel.value && sel.selectedIndex > 0 ? sel.options[sel.selectedIndex].textContent : (tid() || '매물'); }
+  function single() {
+    var t = typeNow(), use = t === 'multi' ? P : P.slice(0, 1), o = build(true);
+    return Promise.all([assets(), Promise.all(use.map(function (p) { return dataUrl(p.blob); }))]).then(function (r) {
+      o.spaces.forEach(function (s, i) { s.img = r[1][i]; });
+      var name = titleNow(), js = JSON.stringify(o).replace(/</g, '\\u003c');
+      var NOTE = { single: '사진 1장 · 좌우로 밀어 둘러보기', multi: '여러 공간 · ‹ › 또는 오렌지 버튼으로 다음 공간', '360': '360° 사진 · 손가락으로 한 바퀴' }[o.type] || '';
+      var html = '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>' + esc(name) + ' · 3D 입체 투어</title><meta name="theme-color" content="#0b1526"><style>' + r[0][0] +
+        'body{margin:0;background:#0b1526;color:#e9effb;font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}.w{max-width:900px;margin:0 auto;padding:14px 14px 30px}h1{font-size:17px;margin:4px 0 10px}p{color:#b9c7db;font-size:12px;line-height:1.6}a{color:#ffa347}</style></head><body><div class="w"><h1>' + esc(name) + ' · 3D 입체</h1><div id="box"></div><p>' + NOTE + '</p><p>KTS 원클릭 · <a href="https://autooneclick.com/">autooneclick.com</a></p></div><script>' +
+        r[0][1].replace(/<\/script/gi, '<\\/script') + '<\/script><script>KTSTour.view(document.getElementById("box"),' + js + ',"");<\/script></body></html>';
+      return new Blob([html], { type: 'text/html' });
+    });
+  }
+  function fileFallback(blob) {
+    save(fileName('html'), blob);
+    shareMsg('<div class="msg"><b>투어 파일을 내려받았습니다</b> (' + Math.round(blob.size / 1024) + 'KB).<br>카톡 대화방 <b>＋ → 파일</b>에서 <b>' + esc(fileName('html')) + '</b>을 골라 보내면, 받는 분이 눌러 바로 입체로 봅니다.</div>');
+  }
+  function sendFile() {
+    return single().then(function (blob) {
+      var f = new File([blob], fileName('html'), { type: 'text/html' });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) {
+        return navigator.share({ files: [f], title: titleNow() + ' · 3D 입체 투어' }).then(function () {
+          shareMsg('<div class="msg"><b>보냈습니다.</b> 받는 분은 파일을 눌러 바로 입체로 봅니다.</div>');
+        }, function (e) { if (e && e.name === 'AbortError') return; fileFallback(blob); });
+      }
+      fileFallback(blob);
+    });
+  }
+  $('#bFile').onclick = function () { if (!P.length) return; single().then(fileFallback).catch(function () { alert('파일을 만들지 못했습니다. 인터넷 연결을 확인해 주세요.'); }); };
+  $('#bShare').onclick = function () {
+    if (!P.length || busy) return;
+    var t = typeNow(), use = t === 'multi' ? P : P.slice(0, 1), o = build(true);
+    busy = true; refresh(true); $('#bShare').textContent = '준비 중…';
+    saveLocal(true);
+    shareMsg('<div class="msg">사진 ' + use.length + '장을 준비하는 중입니다…</div>');
+    KVOK.then(function (ok) { if (!ok) return { ok: false, code: 'kv_missing' }; return Promise.all(use.map(function (p) { return dataUrl(p.blob); })).then(function (imgs) {
+      return fetch(API + 'tour', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tid: tid(), addr: addrNow(), type: t, title: titleNow(), limit: o.limit, spaces: o.spaces, images: imgs }) }).then(function (r) { return r.json(); }).catch(function () { return { ok: false, code: 'net' }; });
+    }); }).then(function (j) {
+      if (j && j.ok && j.url) {
+        var lk = j.share || j.url;                 /* 466 — 카톡·문자 미리보기(제목·사진)가 붙는 /tour/s/<id> 를 복사 */
+        shareMsg('<a class="url" id="shUrl" href="' + esc(lk) + '" target="_blank" rel="noopener">' + esc(lk) + '</a>' +
+          '<div class="row"><button type="button" class="btn pri" id="bCopy">링크 복사</button><button type="button" class="btn" id="bOpen">미리보기 열기</button></div>' +
+          '<div class="msg">카톡·문자에 붙여 넣으면 손님 폰에서 바로 입체로 열립니다. 이 링크는 400일 동안 유지됩니다.</div>');
+        $('#bCopy').onclick = function () { copy(lk, this); };
+        $('#bOpen').onclick = function () { window.open(j.url, '_blank', 'noopener'); };
+        return;
+      }
+      /* 링크 저장소가 없거나 실패 → 투어 파일 1개로 바로 보내기 */
+      shareMsg('<div class="msg">' + (j && j.code === 'kv_missing' ? '<b style="color:var(--org2)">공유 링크 저장소(Cloudflare TOURS)가 아직 연결되지 않아 링크 대신</b> ' : '<b style="color:var(--org2)">링크를 만들지 못해</b> ') + '사진·입체 화면을 <b>파일 1개</b>로 묶었습니다. 아래 버튼을 누르면 카톡·문자 보내기 창이 열립니다.</div>' +
+        '<div class="row"><button type="button" class="btn pri" id="bSend">카톡·문자로 보내기</button><button type="button" class="btn" id="bDl">파일로 저장</button></div>');
+      $('#bSend').onclick = function () { sendFile().catch(function () { alert('파일을 만들지 못했습니다.'); }); };
+      $('#bDl').onclick = function () { single().then(fileFallback); };
+    }).then(function () { busy = false; $('#bShare').textContent = '공유 링크 만들기'; refresh(true); });
+  };
+
+  /* 이 폰에 저장 — IndexedDB(사진 포함). 매물 번호마다 1개, 다시 저장하면 덮어씀 */
+  var DB = null;
+  function db() { if (!DB) DB = new Promise(function (ok, no) { var r = indexedDB.open('kts_tour', 1); r.onupgradeneeded = function () { r.result.createObjectStore('tours', { keyPath: 'key' }); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); return DB; }
+  function tx(mode, fn) { return db().then(function (d) { return new Promise(function (ok, no) { var t = d.transaction('tours', mode), st = t.objectStore('tours'), out = fn(st); t.oncomplete = function () { ok(out && out.result); }; t.onerror = function () { no(t.error); }; }); }); }
+  function saveLocal(quiet) {
+    if (!P.length) return Promise.resolve();
+    var key = tid() || ('임시-' + new Date().toISOString().slice(5, 16).replace(/[-T:]/g, ''));
+    var rec = { key: key, title: titleNow(), mode: MODE, link: $('#link').checked, saved: Date.now(), photos: P.map(function (p) { return { blob: p.blob, name: p.name, w: p.w, h: p.h, exif: p.exif, space: p.space }; }) };
+    return tx('readwrite', function (st) { return st.put(rec); }).then(function () { listLocal(); if (!quiet) { var b = $('#bSave'), o = b.textContent; b.textContent = '저장했습니다 ✓'; setTimeout(function () { b.textContent = o; }, 1800); } })
+      .catch(function () { if (!quiet) alert('이 기기에 저장하지 못했습니다(저장 공간 부족 또는 시크릿 모드).'); });
+  }
+  function listLocal() {
+    return tx('readonly', function (st) { return st.getAll(); }).then(function (arr) {
+      arr = (arr || []).sort(function (a, b) { return b.saved - a.saved; });
+      $('#myCard').hidden = !arr.length;
+      $('#myList').querySelectorAll('img').forEach(function (i) { URL.revokeObjectURL(i.src); });
+      $('#myList').innerHTML = arr.map(function (r) {
+        var u = r.photos[0] ? URL.createObjectURL(r.photos[0].blob) : '';
+        var d = new Date(r.saved); var ds = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2);
+        return '<div class="my"><img src="' + u + '" alt=""><div><b>' + esc(r.key) + '</b><small>사진 ' + r.photos.length + '장 · ' + ds + ' 저장</small></div><div class="ops"><button type="button" data-open="' + esc(r.key) + '">열기</button><button type="button" data-del="' + esc(r.key) + '" aria-label="지우기">✕</button></div></div>';
+      }).join('');
+    }).catch(function () {});
+  }
+  $('#myList').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.del != null) { if (confirm(b.dataset.del + ' 투어를 이 기기에서 지울까요?')) tx('readwrite', function (st) { return st.delete(b.dataset.del); }).then(listLocal); return; }
+    tx('readonly', function (st) { return st.get(b.dataset.open); }).then(function (r) {
+      if (!r) return;
+      P.forEach(function (p) { URL.revokeObjectURL(p.url); }); P.length = 0;
+      r.photos.forEach(function (p) { P.push({ blob: p.blob, url: URL.createObjectURL(p.blob), name: p.name, w: p.w, h: p.h, exif: p.exif, space: p.space }); });
+      $('#tid').value = /^임시-/.test(r.key) ? '' : r.key; $('#link').checked = r.link !== false;
+      MODE = r.mode || 'auto'; Array.prototype.forEach.call($('#seg').children, function (x) { x.setAttribute('aria-pressed', x.dataset.k === MODE ? 'true' : 'false'); });
+      draw(); refresh(); preview(); $('#pvCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+  $('#bSave').onclick = function () { saveLocal(false).then(function () { if (tid()) $('#bJson').click(); }); };   /* 465 — 이어하기 저장 + tour.json 내려받기 */
+  listLocal();
+
+  function copy(txt, btn) {
+    function done() { var o = btn.textContent; btn.textContent = '복사했습니다 ✓'; setTimeout(function () { btn.textContent = o; }, 1800); }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(done, fallback); else fallback();
+    function fallback() { var ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (_) { prompt('아래 주소를 길게 눌러 복사하세요', txt); } ta.remove(); }
+  }
+  window.__tour = { P: P, build: build, zip: zip, crc32: crc32, single: single };   /* 검수용 */
+})();
+</script>
+</body>
+</html>
