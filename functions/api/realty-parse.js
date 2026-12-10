@@ -17,7 +17,10 @@
  */
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
 const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, 'Content-Type': 'application/json;charset=UTF-8', 'Cache-Control': 'no-store' } });
-const MODELS = (env) => [env && env.GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'].filter((v, i, a) => v && a.indexOf(v) === i);
+/* 실제 사용 가능한 모델은 키마다 다르다 → 최신 flash 계열부터 차례로 시도 */
+const MODELS = (env) => [env && env.GEMINI_MODEL,
+  'gemini-3.5-flash-lite', 'gemini-3-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-flash',
+  'gemini-2.0-flash', 'gemini-1.5-flash'].filter((v, i, a) => v && a.indexOf(v) === i);
 
 const mask = (t) => String(t || '')
   .replace(/(01[016789])[-.\s]?\d{3,4}[-.\s]?\d{4}/g, '$1-****-****')
@@ -42,8 +45,20 @@ const SCHEMA_NOTE = `너는 한국 부동산 매물 문자를 읽는 정리기�
 
 export async function onRequestOptions() { return new Response(null, { status: 204, headers: CORS }); }
 
-export async function onRequestGet({ env }) {
-  return out({ ok: true, key: !!(env && env.GEMINI_API_KEY), freePerDay: 2, models: MODELS(env).slice(1) });
+export async function onRequestGet({ env, request }) {
+  const key = env && env.GEMINI_API_KEY;
+  const sp = new URL(request.url).searchParams;
+  /* ?models=1 — 이 키로 쓸 수 있는 모델 이름만 돌려준다(키 값은 내보내지 않음) */
+  if (sp.get('models') && key) {
+    try {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key) + '&pageSize=200');
+      const j = await r.json();
+      const names = (j && j.models || []).filter((m) => (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0)
+        .map((m) => String(m.name || '').replace(/^models\//, ''));
+      return out({ ok: r.ok, count: names.length, models: names });
+    } catch (e) { return out({ ok: false, detail: String((e && e.message) || e) }, 502); }
+  }
+  return out({ ok: true, key: !!key, freePerDay: 2, models: MODELS(env) });
 }
 
 export async function onRequestPost({ request, env }) {
