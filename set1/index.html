@@ -121,15 +121,17 @@ header .sp{flex:1}
   var LIST=(D.area&&!D.area.stale&&D.area.parcels&&D.area.parcels.length)?D.area.parcels:(URLLIST.length?URLLIST:(K?K.list():[]));
   var nameJ=CUR.jibun||(D.area&&D.area.jibun)||(D.gongbu&&D.gongbu.jibun)||'';
   $('#hdSt').textContent=nameJ||(CUR.q?CUR.q.split(' ').slice(-2).join(' '):'필지 없음');
-  function link(path){ var u=new URLSearchParams(); if(CUR.q) u.set('q',CUR.q); if(CUR.pnu) u.set('pnu',CUR.pnu); var s=u.toString(); return path+(s?'?'+s:'') }
-  $('#nA').href=link('/area/'); $('#nS').href=link('/slope/'); $('#nG').href=link('/gongbu/');
+  function link(path,tab){ var u=new URLSearchParams(); if(CUR.q) u.set('q',CUR.q); if(CUR.pnu) u.set('pnu',CUR.pnu); if(tab) u.set('tab',tab); var s=u.toString(); return path+(s?'?'+s:'') }
+  var gtab=(D.gongbu&&D.gongbu.tab)||'';   /* 007 — 넘겨받은 4대 공부 탭으로 돌아간다 */
+  $('#nA').href=link('/area/'); $('#nS').href=link('/slope/'); $('#nG').href=link('/gongbu/',gtab);
   var META=[['area','① 면적 그리기','/area/'],['slope','② 경사도','/slope/'],['gongbu','③ 4대 공부','/gongbu/']];
   function hm(t){ var d=new Date(t); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2) }
   var ON={};
   $('#items').innerHTML=META.map(function(m){
     var e=D[m[0]], ok=e&&!e.stale, sm;
-    if(!e) sm='아직 없음 — <a href="'+esc(link(m[2]))+'">열어서 만들기</a>';
-    else if(e.stale) sm='이 필지 것이 아님 — <a href="'+esc(link(m[2]))+'">다시 만들기</a>';
+    var lk=m[0]==='gongbu'?link(m[2],gtab):link(m[2]);
+    if(!e) sm='아직 없음 — <a href="'+esc(lk)+'">열어서 만들기</a>';
+    else if(e.stale) sm='이 필지 것이 아님 — <a href="'+esc(lk)+'">다시 만들기</a>';
     else sm=esc(e.sum||'')+(e.old?' · '+hm(e.at)+' 기준':'')+(e.noPage?' · (판 그림 없음 — 낱장 합본 불가)':'');
     if(ok&&m[0]==='area'&&LIST.length>1) sm=esc(e.sum||'');
     if(m[0]!=='area'&&ok&&LIST.length>1) sm+=' · <span style="color:#8a98ae">대표 필지 기준</span>';
@@ -162,6 +164,8 @@ header .sp{flex:1}
       g.fillText(line1,M,y+20); if(A&&A.val){ g.textAlign='right'; g.fillText('공시지가 총액 '+num(Math.round(A.val))+'원',W-M,y+20); g.textAlign='left' } y+=36;
       /* 높이 예산: 아래쪽을 먼저 재고 지도에 남는 만큼 */
       var multi=A&&LIST.length>1, pr=Math.min(LIST.length,6), gr=G?(G.rows||[]).slice(0,8):[];
+      /* 007 — 이용계획·표제부 건수 한 줄(8줄 예산 안에서) */
+      if(G&&(G.useCount||G.bldDong)){ var gx=[G.useCount?'이용계획 '+G.useCount+'건':'',G.bldDong?'표제부 '+G.bldDong+'동':''].filter(Boolean).join(' · '); gr=gr.slice(0,7).concat([['토지이용계획·건축물',gx]]) }
       function need(){ return (multi?(44+34*(pr+1)+(LIST.length>pr?26:0)+12):0)+(S?(44+2*58+(S.verdict?54:0)+12):0)+(G?(44+Math.ceil(gr.length/2)*56+12):0)+70 }
       var mapH=0; if(A){ mapH=H-M-y-need()-10; while(mapH<380&&(gr.length>5||pr>4)){ if(gr.length>5) gr=gr.slice(0,gr.length-1); else pr--; mapH=H-M-y-need()-10 } mapH=Math.min(Math.max(mapH,300),940) }
       if(A){ if(mapIm){ var mw=W-2*M, iw=mapIm.width, ih=mapIm.height, s2=Math.min(mw/iw,mapH/ih), dw=iw*s2, dh=ih*s2; g.fillStyle='#F3F4F6'; g.fillRect(M,y,mw,mapH); g.drawImage(mapIm,M+(mw-dw)/2,y+(mapH-dh)/2,dw,dh) }
