@@ -142,7 +142,8 @@
     var eok = Math.floor(v / 1e8), man = Math.round((v % 1e8) / 1e4);
     if(!eok) return (man >= 1000 && man % 1000 === 0) ? (man / 1000) + '천만' : man.toLocaleString('ko-KR') + '만';
     var s = eok + '억';
-    if(man) s += ' ' + ((man % 1000 === 0) ? (man / 1000) + '천' : man.toLocaleString('ko-KR') + '만');
+    /* 487 — 12억1,600만처럼 네 자리 만 단위도 쉼표로 읽히게 */
+    if(man) s += ' ' + ((man % 1000 === 0 && man < 10000) ? (man / 1000) + '천' : man.toLocaleString('ko-KR') + '만');
     return s;
   }
   function areaVal(num, unit){
@@ -225,7 +226,11 @@
   function hardTextOf(t){
     /* 「급!!!입금77억」은 은행 입금 알림이 아니라 실매매가 표기 — 스팸 걸러내기에서 빼고 본다 */
     /* 462 — 「대출금 27억」의 '출금'은 은행 출금 알림이 아니다 */
-    return String(t || '').replace(/(?:급\s*[!！]*\s*)?입금\s*[\d,.]+\s*(?:억|천만)/g, ' ').replace(/대출금|융자금/g, '대출');
+    return String(t || '')
+      .replace(/(?:급\s*[!！]*\s*)?입금\s*[\d,.]+\s*(?:억|천만)/g, ' ')
+      /* 487 — 「입금33프로」·「입금 33%」는 분양 조건(계약금률)이지 은행 입금 알림이 아니다 */
+      .replace(/입금\s*[:：]?\s*[\d.]+\s*(?:%|프로|퍼센트)/g, '계약조건 ')
+      .replace(/대출금|융자금/g, '대출');
   }
   function extraOf(t){
     var s = ' ' + String(t || '') + ' ', m, x = {};
@@ -289,6 +294,8 @@
     t = t.replace(/(\d)\s*억\s*(\d{1,4})(?![\d,.]|\s*(?:만|천|백|억|평|㎡|m|%|층|호|년|개|세대|원|대(?=\s*\d)|필지|칸))/g, "$1억$2만");
     /* 462 — 「1.424평」은 소수가 아니라 천 단위(1,424평). 점 뒤가 정확히 3자리일 때만(46.33·60.2는 그대로) */
     t = t.replace(/(^|[^\d.,])(\d{1,3})\.(\d{3})(?=\s*(?:평|㎡|m2|m²|제곱미터)(?![\d]))/g, "$1$2,$3");
+    /* 487 — 금액의 천 단위 마침표: 「12억1.600만원」→「12억1,600만원」. 만·억·천·원이 뒤에 올 때만(41.50평 같은 소수는 그대로) */
+    t = t.replace(/(^|[^\d.,])(\d{1,3})\.(\d{3})(?=\s*(?:만|억|천|원))/g, "$1$2,$3");
     return t.replace(/\s+/g," ").trim();
   }
   function isRealty(raw){
@@ -436,6 +443,35 @@
     if(m && !hasRealtyWord(m[1])) v = v.slice(m[0].length);
     return v.trim();
   }
+  /* ── 487 (2026-12-11) — 도로명·건물명·호수 · 분양/전용 평 · 융자 무 · 입금 % ──
+     대표님 실제 문자:
+       경기도 화성시 삼성1로5길5  알엔디스테이션   203호 분양81평  전용41.50평  분양가 12억1.600만원  융자 무  삼성연구소앞 상권최고 / 입금33프로 */
+  var NOT_NAME487 = /^(?:분양|전용|매매|매가|교환|급매|임대|융자|대출|근저당|입금|상권|최고|호|평|층|지상|지하|대지|건물|토지|임야|상가|주택|아파트|빌라|오피스텔|원룸)$/;
+  function ord487(t){
+    var s = ' ' + String(t || '') + ' ', o = {};
+    var rm = /([가-힣]{1,6}\d*(?:로|길)\s*\d+(?:-\d+)?(?:\s*길\s*\d+)?)/.exec(s);
+    if(rm){ o.road = rm[1].replace(/\s+/g, ''); s = s.replace(rm[0], ' '); }
+    var hm = /(?:^|\s)(\d{1,4})\s*호/.exec(s);
+    if(hm) o.ho = hm[1] + '호';
+    if(o.road){
+      /* 도로명 바로 뒤에 붙은 이름(알엔디스테이션 · ○○타워 · ○○빌딩 등) */
+      var T = String(t || ''), at = T.indexOf(rm[1]);
+      var after = at >= 0 ? T.slice(at + rm[1].length) : '';
+      var tm = /([가-힣A-Za-z][가-힣A-Za-z0-9]{2,19})/.exec(after), guard = 0;
+      while(tm && (NOT_NAME487.test(tm[1]) || KINDS.some(function(k){ return tm[1] === k; })) && guard++ < 8){
+        after = after.slice(tm.index + tm[1].length);
+        tm = /([가-힣A-Za-z][가-힣A-Za-z0-9]{2,19})/.exec(after);
+      }
+      if(tm && !NOT_NAME487.test(tm[1]) && !KINDS.some(function(k){ return tm[1].indexOf(k) > -1; })) o.building = tm[1];
+    }
+    var jm = /전용\s*(?:면적)?\s*[:：]?\s*([\d,]+(?:\.\d+)?)\s*평/.exec(s);
+    if(jm) o.jeonyongPyeong = pyNum(jm[1]);
+    if(/(?:융자|근저당|대출)\s*[:：]?\s*(?:무|없|0(?![\d.]))/.test(s)) o.loanFree = true;
+    var dm = /입금\s*[:：]?\s*([\d.]+)\s*(?:%|프로|퍼센트)/.exec(String(t || ''));
+    if(dm) o.depositPct = +(dm[1].replace(/[^\d.]/g, '')) || 0;
+    return o;
+  }
+
   function parseOne(text, src, from, when){
     var t = clean(text);
     var b = briefOf(t);
@@ -465,6 +501,17 @@
       if(ai.eup || (ai.sigun || ai.gu) && String(l.region || '').indexOf(ai.sigun || ai.gu) < 0) l.region = ai.region;
     }
     delete l.addrInfo;
+    /* 487 — 도로명·건물명·호수·전용평·융자 무·입금 % */
+    var q7 = ord487(t);
+    if(q7.road) l.road = q7.road;
+    if(q7.building) l.building = q7.building;
+    else if(l.buildingName) l.building = l.buildingName;
+    if(q7.ho) l.ho = q7.ho;
+    if(q7.jeonyongPyeong) l.jeonyongPyeong = q7.jeonyongPyeong;
+    if(q7.loanFree){ l.loanFree = true; if(l.loan == null) l.loan = 0; l.loanText = '무'; }
+    if(q7.depositPct) l.depositPct = q7.depositPct;
+    /* 주소 한 줄: 도로명 + 건물명 + 호수 (지번이 없어도 남긴다) */
+    if(l.road){ l.addrFull = [l.road, l.building || '', l.ho || ''].filter(Boolean).join(' '); if(!l.addr) l.addr = l.addrFull; }
     /* 지역은 시·군·구 + 읍·면까지 — 대표지번의 리·동은 지번 칸으로 */
     if(l.jibun){
       var jr = l.jibun.split(' ')[0];
@@ -488,7 +535,9 @@
     if(l.landPyeong && !l.landM2) l.landM2 = areaVal(l.landPyeong, '평');
     if(l.buildPyeong) l.buildM2 = areaVal(l.buildPyeong, '평');
     if(l.totalPyeong) l.area = pyText(l.totalPyeong);
+    else if(l.bunyangPyeong && l.jeonyongPyeong) l.area = '분양 ' + pyText(l.bunyangPyeong) + ' · 전용 ' + pyText(l.jeonyongPyeong);   /* 487 — 분양·전용을 함께 */
     else if(l.bunyangPyeong) l.area = '분양 ' + pyText(l.bunyangPyeong);
+    else if(l.jeonyongPyeong) l.area = '전용 ' + pyText(l.jeonyongPyeong);
     if(l.floorsText) l.floor = null;
     if(l.bunyangPrice || l.fullLease || (l.salePrice && l.parcels)){
       var sm = [];
@@ -499,6 +548,15 @@
       if(l.special) sm.push(l.special.join('·'));
       l.summary = sm.join(' / ');
     }
+    /* 487 — 융자 무·입금 %는 분양가·매매가가 없어도 요약에 남긴다 */
+    if(!l.type && l.bunyangPrice) l.type = '분양';
+    if(l.loanFree || l.depositPct){
+      var add = [];
+      if(l.loanFree) add.push('융자 무');
+      if(l.depositPct) add.push('입금 ' + l.depositPct + '%');
+      l.summary = [l.summary, add.join(' · ')].filter(Boolean).join(' / ');
+    }
+    if(l.road) l.title = [l.region, l.building || '', l.area, l.price].filter(Boolean).join(' · ');
     return l;
   }
   /* ══ 462 · 463 (2026-12-09) — 덧붙인 규칙. 위 규칙의 결과(455 회귀 10건)는 바꾸지 않는다 ══════════════ */

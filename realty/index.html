@@ -159,9 +159,11 @@
 [무인비서] 문의: 당진 초락도리 주유소 매매 25억, 대지 1,200평"></textarea>
       <div class="row">
         <button class="primary" id="btnParse">1초 정리</button>
+        <button class="ghost" id="btnAi">AI 정밀 정리 <span class="aileft" id="aiLeft">오늘 2건</span></button>
         <button class="ghost" id="btnSample">예시</button>
         <button class="ghost" id="btnClear">지우기</button>
       </div>
+      <p class="hint" id="aiHint">거친 문장·오타(<b>12억1.600만원</b>)·도로명·전용평·융자 무·입금33프로까지 <b>AI가 정밀하게</b> 읽습니다. <b>무료는 하루 2건</b>이고, 규칙 정리([1초 정리])는 계속 무료입니다.</p>
     </div>
 
     <div class="tabbody" id="tab-file" hidden>
@@ -234,7 +236,11 @@
 </div>
 
 <script src="/shared/addr.js?v=20261208c"></script>
-<script src="/shared/realty-rules.js?v=20261209a"></script>
+<style>
+.aileft{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:rgba(255,107,0,.18);color:#FFA24D;font-size:10.5px;font-weight:800;vertical-align:1px}
+.aileft.zero{background:rgba(255,255,255,.1);color:#9fb0c9}
+</style>
+<script src="/shared/realty-rules.js?v=20261211a"></script>
 <script>
 function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
 
@@ -503,6 +509,19 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
     if(x.buildM2){ o.gross = x.buildM2; o.facts.gross = x.buildM2.toLocaleString('ko-KR') + '㎡'; }
     if(x.floor) o.floors = '지상 ' + x.floor + '층';
     if(x.price) o.price.note = "원문 표기 " + x.price;
+    if(x.loanFree || x.depositPct){                     /* 487 */
+      var n7 = [];
+      if(x.loanFree) n7.push('융자 무');
+      if(x.depositPct) n7.push('입금 ' + x.depositPct + '%');
+      o.price.note = [o.price.note, n7.join(' · ')].filter(Boolean).join(' / ');
+    }
+    if(x.road || x.building || x.ho){                   /* 487 — 도로명·건물명·호수 */
+      o.address = [x.region, x.addrFull || [x.road, x.building, x.ho].filter(Boolean).join(' ')].filter(Boolean).join(' ');
+      if(x.building) o.title = [x.region, x.building].filter(Boolean).join(' ');
+      o.facts.ho = x.ho || o.facts.ho || '';
+      if(x.road) o.facts.road = x.road;
+      if(x.building) o.facts.building = x.building;
+    }
     if(x.area && !o.facts.gross) o.facts.gross = x.area;
     /* 438 — 다필지·수익형 블록(만원 단위) */
     if(x.jibun){ var j0 = x.jibun.split(' ')[0]; o.address = String(x.region || '').split(' ').filter(function(v){ return v && v !== j0; }).concat([x.jibun]).join(' '); }
@@ -520,6 +539,12 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
         bunyangPrice: x.bunyangPrice ? Math.round(x.bunyangPrice / 1e4) : null, bunyangReported: !!x.bunyangReported,
         salePrice: x.salePrice ? Math.round(x.salePrice / 1e4) : null };
       if(x.siteSharePyeong) o.facts.site = '대지지분 ' + pyText(x.siteSharePyeong);
+      /* 487 — 분양·전용·호수·융자 무·입금 %를 물건표까지 그대로 */
+      if(x.bunyangPyeong) o.income.bunyangPyeong = x.bunyangPyeong;
+      if(x.jeonyongPyeong) o.income.jeonyongPyeong = x.jeonyongPyeong;
+      if(x.ho) o.income.ho = x.ho;
+      if(x.depositPct) o.income.depositPct = x.depositPct;
+      if(x.loanFree) o.income.loanFree = true;
       if(x.grossPyeong) o.facts.gross = pyText(x.grossPyeong);
     }
     if(x.special) o.special = x.special.slice();
@@ -596,6 +621,9 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
     if(x.farmPyeong) spec1.push('개간 전 ' + pyText(x.farmPyeong));
     if(x.floorsText) spec1.push(x.floorsText);
     else if(x.floor) spec1.push(x.floor + '층');
+    /* 487 — 도로명·건물명·호수와 전용 평 */
+    if(x.road) spec1.push([x.road, x.building || '', x.ho || ''].filter(Boolean).join(' '));
+    if(x.jeonyongPyeong) spec1.push('전용 ' + pyText(x.jeonyongPyeong));
     /* 439 2차 — 주소 줄(지번·건물명)과 면적·층 줄을 나누고, 항목은 중간에서 끊기지 않게 */
     var nA = (x.jibun || x.addr ? 1 : 0) + (x.buildingName ? 1 : 0);
     [spec1.slice(0, nA), spec1.slice(nA)].forEach(function(arr){
@@ -616,7 +644,9 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
     }
     else if(x.bunyangPrice) spec2.push('분양가 ' + wonText(x.bunyangPrice) + (x.bunyangReported ? '(신고)' : ''));
     else if(x.sale && wonText(x.sale) !== x.price) spec2.push('매 ' + wonText(x.sale));
+    if(x.loanFree) spec2.push('융자 무');            /* 487 */
     if(x.loan) spec2.push('융자 ' + wonText(x.loan));
+    if(x.depositPct) spec2.push('입금 ' + x.depositPct + '%');
     if(x.deposit) spec2.push((x.leaseNow ? '현재 임대 보 ' : '보 ') + wonText(x.deposit));
     if(x.monthly) spec2.push('월 ' + wonText(x.monthly));
     if(spec2.length) c.appendChild(el("p","spec2", spec2.join(' · ')));
@@ -756,6 +786,86 @@ function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()
     catch(e){ say("복사가 막혔습니다. 아래로 내려받아 주세요.", true); }
     document.body.removeChild(ta);
   }
+
+  // ── 487 — AI 정밀 정리 (클라우드 함수 · 무료 하루 2건) ─────────
+  var AI_API = "https://oneclick-4ex.pages.dev/api/realty-parse";
+  function aiQuota(){
+    var d = ktsYMD(), o = {};
+    try { o = JSON.parse(localStorage.getItem("kts_realty_ai_day") || "{}") || {}; } catch(e){}
+    if(o.d !== d){ o = { d: d, n: 0 }; }
+    return o;
+  }
+  function aiQuotaSave(o){ try { localStorage.setItem("kts_realty_ai_day", JSON.stringify(o)); } catch(e){} }
+  function aiPaint(){
+    var o = aiQuota(), left = Math.max(0, 2 - (o.n || 0)), elL = $("aiLeft");
+    if(elL){ elL.textContent = left ? "오늘 " + left + "건" : "오늘 다 씀"; elL.className = "aileft" + (left ? "" : " zero"); }
+  }
+  /* AI가 준 값을 규칙 결과 위에 덮는다 — 없는 값은 건드리지 않는다 */
+  function mergeAI(l, ai){
+    var map = { type:"type", kind:"kind", region:"region", road:"road", building:"building", ho:"ho", addr:"addr",
+      price:"price", bunyangPyeong:"bunyangPyeong", jeonyongPyeong:"jeonyongPyeong", landM2:"landM2", buildM2:"buildM2",
+      floor:"floor", phone:"phone", saleWon:"sale", bunyangWon:"bunyangPrice", loanWon:"loan", depositWon:"deposit", monthlyWon:"monthly",
+      depositPct:"depositPct", summary:"summary" };
+    Object.keys(map).forEach(function(k){
+      var v = ai[k];
+      if(v === null || v === undefined || v === "") return;
+      l[map[k]] = v;
+    });
+    if(ai.loanFree){ l.loanFree = true; if(l.loan == null) l.loan = 0; l.loanText = "무"; }
+    if(Array.isArray(ai.special) && ai.special.length) l.special = ai.special.slice(0, 5);
+    if(l.loanFree) l.loan = 0;
+    if(l.building) l.buildingName = l.building;
+    if(l.road) l.addrFull = [l.road, l.building || "", l.ho || ""].filter(Boolean).join(" ");
+    if(l.addrFull && (!l.addr || l.addr === l.jibun)) l.addr = l.addrFull;
+    if(l.bunyangPyeong && l.jeonyongPyeong) l.area = "분양 " + pyText(l.bunyangPyeong) + " · 전용 " + pyText(l.jeonyongPyeong);
+    else if(l.jeonyongPyeong) l.area = "전용 " + pyText(l.jeonyongPyeong);
+    l.ai = true;
+    return l;
+  }
+  function aiParse(){
+    var v = $("raw").value;
+    if(!v.trim()){ say("정리할 문자나 카톡 내용을 먼저 붙여넣어 주세요.", true); return; }
+    var q = aiQuota();
+    if((q.n || 0) >= 2){
+      say("무료 AI 정밀 정리는 하루 2건까지입니다. 규칙 정리([1초 정리])는 계속 무료이고, 더 쓰시려면 열쇠(유료)로 여는 길이 있습니다.", true);
+      return;
+    }
+    var btn = $("btnAi"); btn.disabled = true;
+    say("AI가 거친 문장을 정밀하게 읽는 중…");
+    fetch(AI_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: v }) })
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        btn.disabled = false;
+        if(!j || !j.ok){
+          if(j && j.code === "no_key") say("AI 정밀 정리는 아직 켜지지 않았습니다(배포 환경에 GEMINI_API_KEY 필요). [1초 정리]로 규칙 정리는 그대로 됩니다.", true);
+          else if(j && j.code === "kv_missing") say("AI 정밀 정리를 지금 쓸 수 없습니다. [1초 정리]로 규칙 정리해 주세요.", true);
+          else say((j && j.msg) || "AI 정밀 정리를 마치지 못했습니다. [1초 정리]로 규칙 정리는 그대로 됩니다.", true);
+          return;
+        }
+        var list = [];
+        (j.items || []).forEach(function(it){
+          var t = String(it.text || v);
+          if(!t.trim()) return;
+          var base = parseOne(t, "AI 정밀");
+          list.push(mergeAI(base, it.ai || {}));
+        });
+        if(!list.length){ say("AI가 매물을 찾지 못했습니다. [1초 정리]로 한 번 더 확인해 주세요.", true); return; }
+        var added = addAll(list);
+        q.n = (q.n || 0) + 1; aiQuotaSave(q); aiPaint();
+        render();
+        say("AI 정밀 정리 " + list.length + "건 · 새로 " + added + "건 (" + (j.model || "AI") + ")");
+        setTimeout(function(){
+          var to = document.querySelector(".kux-flow") || document.getElementById("result");
+          if(to && to.scrollIntoView) to.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 120);
+      })
+      .catch(function(){
+        btn.disabled = false;
+        say("AI 정밀 정리에 연결하지 못했습니다(인터넷·주소 확인). [1초 정리]로 규칙 정리는 그대로 됩니다.", true);
+      });
+  }
+  $("btnAi").onclick = aiParse;
+  aiPaint();
 
   // ── AI 보정(선택) ───────────────────────────────────────────
   function mask(t){

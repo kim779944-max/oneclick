@@ -1,0 +1,86 @@
+/**
+ * KTS 원클릭 — 1초 매물 정리기 AI 정밀 파싱 (487 · 2026-12-11)
+ *
+ * POST /api/realty-parse  { text: "거친 매물 문자/카톡 …" }
+ *   → { ok:true, model, items:[ { text, ai:{ type, kind … } } ] }
+ *   → { ok:false, code:'no_key' }   : 배포 환경에 GEMINI_API_KEY 가 없음 → 앱은 규칙 파서로 그대로 동작
+ *   → { ok:false, code:'bad_text' | 'ai_fail' | 'bad_ai_json' }
+ *
+ * GET  /api/realty-parse → { ok:true, key:true|false }  (키 연결 여부만 알려 준다 — 키 값은 절대 내보내지 않음)
+ *
+ * 무료 사용은 앱에서 **하루 2건**으로 막는다(브라우저 저장소 기준 · kts_realty_ai_day).
+ *   서버는 상태를 저장하지 않으므로(Cloudflare Functions 무상태) 이 제한은 기기 단위다.
+ *   더 쓰려면 열쇠(유료)로 전환한다 — 앱 안내 문구 참고.
+ *
+ * 환경변수: GEMINI_API_KEY (필수) · GEMINI_MODEL (선택, 기본 gemini-2.5-flash → 실패 시 아래 후보로 재시도)
+ * 개인정보: 전화번호는 보내기 전에 가린다(****). 사진·이름은 받지 않는다.
+ */
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
+const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, 'Content-Type': 'application/json;charset=UTF-8', 'Cache-Control': 'no-store' } });
+const MODELS = (env) => [env && env.GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'].filter((v, i, a) => v && a.indexOf(v) === i);
+
+const mask = (t) => String(t || '')
+  .replace(/(01[016789])[-.\s]?\d{3,4}[-.\s]?\d{4}/g, '$1-****-****')
+  .replace(/(0[2-6][0-9]?)[-.\s]?\d{3,4}[-.\s]?\d{4}/g, '$1-***-****');
+
+const SCHEMA_NOTE = `너는 한국 부동산 매물 문자를 읽는 정리기다. 아래 원문만 보고 아래 JSON 하나로만 답한다.
+원문에 없는 값은 절대 지어내지 않는다(빈 문자열 또는 null).
+- type: 교환/급매/매매/분양/임대/월세/전세 중 하나 (없으면 "")
+- kind: 물건 종류 (아파트·상가·상가건물·오피스텔·토지·임야·대지·공장·빌딩·주유소·풀빌라 … 없으면 "")
+- region: 시·도 + 시·군·구 + 읍·면·동 (예: "경기 화성시")
+- road: 도로명주소(예: "삼성1로5길5") · building: 건물명(예: "알엔디스테이션") · ho: 호수(예: "203호")
+- priceText: 대표 가격 표기 그대로 (예: "12억 1,600만") — 분양가가 있으면 분양가
+- priceWon / saleWon / bunyangWon / loanWon / depositWon / monthlyWon: 원 단위 정수 (천 단위 마침표 오타도 보정: "12억1.600만원"=12억 1,600만원=1,216,000,000)
+- loanFree: 융자가 "무·없음·0"이면 true
+- depositPct: "입금33프로"·"입금 33%" 같은 계약 조건 퍼센트(숫자), 없으면 null
+- bunyangPyeong / jeonyongPyeong: 분양 평 / 전용 평 (숫자)
+- landM2 / buildM2: 대지·건물 면적(㎡, 숫자)
+- floor: 층(숫자) · phone: 연락처(원문 그대로)
+- special: 특이 조건 문자열 배열 (예: ["상권최고"], 최대 5개)
+- summary: 한 줄 요약(60자 이내)
+답 형식: {"items":[{"text":"원문 그대로","ai":{...}}]}`;
+
+export async function onRequestOptions() { return new Response(null, { status: 204, headers: CORS }); }
+
+export async function onRequestGet({ env }) {
+  return out({ ok: true, key: !!(env && env.GEMINI_API_KEY), freePerDay: 2, models: MODELS(env).slice(1) });
+}
+
+export async function onRequestPost({ request, env }) {
+  const key = env && env.GEMINI_API_KEY;
+  if (!key) return out({ ok: false, code: 'no_key', msg: 'GEMINI_API_KEY 가 배포 환경에 없습니다. 규칙 파서로 그대로 동작합니다.' });
+  let b;
+  try { b = await request.json(); } catch (_) { return out({ ok: false, code: 'bad_text' }, 400); }
+  const text = String((b && b.text) || '').trim();
+  if (!text) return out({ ok: false, code: 'bad_text', msg: '정리할 문자가 없습니다.' }, 400);
+  if (text.length > 6000) return out({ ok: false, code: 'too_long', msg: '한 번에 6,000자까지 읽습니다.' }, 400);
+
+  const body = {
+    contents: [{ role: 'user', parts: [{ text: SCHEMA_NOTE + '\n\n[원문]\n' + mask(text) }] }],
+    generationConfig: { temperature: 0, maxOutputTokens: 2048, responseMimeType: 'application/json' },
+  };
+
+  let lastErr = null;
+  for (const m of MODELS(env)) {
+    try {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent?key=' + encodeURIComponent(key), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j) { lastErr = (j && j.error && j.error.message) || ('http_' + r.status); continue; }
+      let txt = '';
+      try { txt = j.candidates[0].content.parts[0].text; } catch (_) { lastErr = 'empty'; continue; }
+      const mm = /\{[\s\S]*\}/.exec(txt);
+      if (!mm) { lastErr = 'bad_ai_json'; continue; }
+      let parsed;
+      try { parsed = JSON.parse(mm[0]); } catch (_) { lastErr = 'bad_ai_json'; continue; }
+      const items = Array.isArray(parsed.items) ? parsed.items : (Array.isArray(parsed) ? parsed : []);
+      if (!items.length) { lastErr = 'empty'; continue; }
+      return out({
+        ok: true, model: m,
+        items: items.slice(0, 20).map((it) => ({ text: String(it.text || text).slice(0, 2000), ai: it.ai || it })),
+      });
+    } catch (e) { lastErr = String((e && e.message) || e); }
+  }
+  return out({ ok: false, code: 'ai_fail', msg: 'AI 정밀 정리를 마치지 못했습니다. 잠시 뒤 다시 시도해 주세요.', detail: lastErr }, 502);
+}
