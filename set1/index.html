@@ -45,7 +45,9 @@ header .sp{flex:1}
 .bar .in{max-width:520px;margin:0 auto;display:flex;gap:8px}
 .btn{flex:1;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--navy2);color:var(--ink);font:900 15px/1 "Noto Sans KR","Malgun Gothic",sans-serif;cursor:pointer}
 .btn.main{background:linear-gradient(135deg,var(--org),var(--org2));border-color:transparent;color:#0b1526}
-.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn:disabled{opacity:1;cursor:not-allowed;background:#1a2438!important;border:1px dashed #3a4a66!important;color:#7f8da3!important}
+.btn:disabled::before{content:'🔒 '}
+#lockNote{max-width:520px;margin:0 auto 6px;font-size:11.5px;color:var(--gold);text-align:center}#lockNote[hidden]{display:none}
 .btn.sm{flex:0 0 auto;min-height:38px;padding:0 12px;font-size:13px}
 #zv{position:fixed;inset:0;z-index:60;background:rgba(5,10,20,.96);display:none;flex-direction:column}
 #zv.on{display:flex}
@@ -94,7 +96,7 @@ header .sp{flex:1}
 <section class="card"><h2><b>3</b> 미리보기</h2><div id="pvInfo"></div><div id="pvList"><div class="empty">항목을 고르면 여기에 출력될 모습이 나옵니다.</div></div></section>
 <p class="note">각 앱에서 계산한 값과 A4 판을 그대로 받아 그립니다(다시 계산하지 않음). 이 탭(세션) 안에서만 넘어가며, 다른 필지 값은 합치지 않습니다. 참고용 · 법적 효력 없음.</p>
 </div>
-<div class="bar"><div class="in"><button class="btn main" id="bSave" type="button" disabled>저장</button><button class="btn" id="bPrint" type="button" disabled>인쇄</button></div></div>
+<div class="bar"><div id="lockNote" hidden>항목을 1개 이상 고르면 저장·인쇄가 열립니다</div><div class="in"><button class="btn main" id="bSave" type="button" disabled>저장</button><button class="btn" id="bPrint" type="button" disabled>인쇄</button></div></div>
 <div id="zv" role="dialog" aria-label="확대 미리보기"><div class="tb"><button class="btn sm" type="button" id="zvBack">← 뒤로</button><span class="sp"></span><button class="btn sm" type="button" id="zvM">−</button><span id="zvP">100%</span><button class="btn sm" type="button" id="zvP2">+</button><button class="btn sm" type="button" id="zvFit">맞춤</button></div><div id="zvS"></div></div>
 <div id="printSheet"></div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -190,13 +192,14 @@ header .sp{flex:1}
   function build(){
     var n=['area','slope','gongbu'].filter(function(k){ return ON[k] }).length, my=++SEQ;
     $('#bSave').disabled=$('#bPrint').disabled=true;
+    $('#lockNote').hidden=!!n;
     if(!n){ PAGES=[]; $('#pvInfo').textContent=''; $('#pvList').innerHTML='<div class="empty">체크한 항목이 없습니다 — 저장·인쇄가 잠깁니다.</div>'; return }
     (mode()==='sum'?summary():merge()).then(function(pg){
       if(my!==SEQ) return; PAGES=pg;
-      if(!pg.length){ $('#pvInfo').textContent=''; $('#pvList').innerHTML='<div class="empty">낱장 판이 넘어오지 않았습니다 — 각 앱에서 다시 열어 주세요(1장 요약은 됩니다).</div>'; return }
+      if(!pg.length){ $('#lockNote').hidden=false; $('#pvInfo').textContent=''; $('#pvList').innerHTML='<div class="empty">낱장 판이 넘어오지 않았습니다 — 각 앱에서 다시 열어 주세요(1장 요약은 됩니다).</div>'; return }
       $('#pvInfo').textContent='A4 '+pg.length+'장 · '+pg.map(function(p){ return p.land?'가로':'세로' }).join(' · ');
       $('#pvList').innerHTML=''; pg.forEach(function(p,i){ var im=new Image(); im.src=p.cv.toDataURL('image/jpeg',0.9); im.alt=(i+1)+'쪽'; im.addEventListener('click',function(){ zoomOpen() }); $('#pvList').appendChild(im) });
-      $('#bSave').disabled=$('#bPrint').disabled=false;
+      $('#bSave').disabled=$('#bPrint').disabled=false; $('#lockNote').hidden=true;
     });
   }
   /* 확대 미리보기 */
