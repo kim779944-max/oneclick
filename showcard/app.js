@@ -2128,7 +2128,22 @@
     if (ps) ps.dataset.tf = ps.style.transform || '';
     if (ps) ps.style.transform = 'none';
     toast('이미지로 저장하는 중…', 5000);
-    window.html2canvas(sheet, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, width: sheet.offsetWidth, height: sheet.offsetHeight })
+    window.html2canvas(sheet, {
+      scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
+      width: sheet.offsetWidth, height: sheet.offsetHeight,
+      /* 482 — html2canvas 는 <img object-fit> 을 잘못 그린다 → 복제본에서만 배경그림으로 바꿔 원본 그대로 담는다 */
+      onclone: function (doc) {
+        doc.querySelectorAll('.pic img').forEach(function (im) {
+          if (!im.src) return;
+          var d = doc.createElement('div');
+          d.style.cssText = 'position:absolute;left:0;right:0;top:0;width:100%;height:100%;'
+            + 'background-image:url("' + im.src + '");background-size:contain;background-position:center top;background-repeat:no-repeat;'
+            + 'transform:' + (im.style.transform || 'scale(1.13)') + ';transform-origin:center top';
+          im.parentNode.appendChild(d);
+          im.style.visibility = 'hidden';
+        });
+      }
+    })
       .then(function (cv) {
         if (ps) ps.style.transform = ps.dataset.tf || '';
         cv.toBlob(function (b) {
