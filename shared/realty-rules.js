@@ -68,7 +68,9 @@
 
   function wonNum(s){
     var re = /([\d,.]+)\s*(억|천만|백만|만|천)/g, m, total = 0, last = 0, hit = false;
-    while((m = re.exec(String(s || '')))){
+    /* 007 — "12억1.600만" 같은 천 단위 마침표 오타를 1,600만으로 읽는다(1.6만 아님) */
+    s = String(s || '').replace(/(\d+)[.](\d{3})(?=\s*만)/g, function(_, a, b){ return a + b; });
+    while((m = re.exec(s))){
       var v = parseFloat(String(m[1]).replace(/,/g, ''));
       if(!isFinite(v)) continue;
       var u = m[2];
