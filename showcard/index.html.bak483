@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>쇼카드 프린터 · A4 36칸</title>
+<meta name="description" content="편의점·소매점 행사 쇼카드 A4 36칸(4×9) 컬러 출력기. 사진 한 장으로 바코드·상품명·가격을 읽어 바로 인쇄.">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="쇼카드">
+<link rel="stylesheet" href="app.css?v=20261202a">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="mark" aria-hidden="true">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#2a1200" stroke-width="2.4" stroke-linecap="round">
+        <path d="M3 7h18M3 12h12M3 17h7"/><path d="M17 15l4 4"/>
+      </svg>
+    </span>
+    <div>
+      <b>쇼카드 프린터</b>
+      <small>A4 · 36칸 (4×9) · 컬러</small>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span class="saved" id="saveState"><i></i><span id="saveText">자동 저장</span></span>
+    <button class="btn ghost small" id="btnHelp">사용 방법</button>
+    <button class="btn ghost small hidden" id="btnInstall">앱 설치</button>
+  </div>
+</header>
+
+<main class="app">
+  <!-- ─────────────────── 왼쪽 컨트롤 (전부 접어 둔다 — 메인은 단순하게) ─────────────────── -->
+  <aside class="panel" id="panel">
+    <p class="panel-lead">미리보기의 <b>칸을 누르면</b> 그 칸만 고칠 수 있습니다.<br>여러 칸을 한꺼번에 채우려면 아래 <b>칸 선택</b>을 펼치세요.</p>
+
+    <details class="card">
+      <summary>
+        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>
+        칸 선택 <span class="count" id="selCount">1번</span>
+        <span class="chev">›</span>
+      </summary>
+      <div class="body">
+        <div class="cellpick" id="cellPick" aria-label="칸 선택"></div>
+        <div class="row">
+          <button class="btn small" id="btnSelAll">전체 선택</button>
+          <button class="btn small" id="btnSelEmpty">빈 칸만</button>
+          <button class="btn small" id="btnSelNone">선택 해제</button>
+        </div>
+        <p class="hint">칸을 누르면 그 칸을 편집합니다. 여러 칸을 눌러 한꺼번에 채울 수 있습니다.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary>
+        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h7"/></svg></span>
+        상품 정보
+        <span class="chev">›</span>
+      </summary>
+      <div class="body">
+        <div class="field">
+          <label for="fName">상품명</label>
+          <input id="fName" type="text" placeholder="예) 하이네켄 넌알콜 330ml" autocomplete="off">
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="fPrice">금액 (원)</label>
+            <input id="fPrice" type="text" inputmode="numeric" class="mono" placeholder="3,500" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="fBarcode">바코드 번호</label>
+            <input id="fBarcode" type="text" inputmode="numeric" class="mono" placeholder="8809741172241" autocomplete="off">
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn small" id="btnScanBarcode">바코드 사진으로 읽기</button>
+          <button class="btn small" id="btnClearItem">이 칸 비우기</button>
+        </div>
+        <p class="hint">바코드 13자리는 EAN-13, 그 밖은 자동으로 CODE128로 그립니다.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary>
+        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v5"/><path d="M12 21s-6-4.2-6-8a4 4 0 0 1 8 0 4 4 0 0 1 8 0c0 3.8-6 8-6 8z"/></svg></span>
+        행사 띠
+        <span class="chev">›</span>
+      </summary>
+      <div class="body">
+        <p class="hint">행사 문구는 칸 위쪽을 <b>절취선까지 꽉 채우는 띠</b>로 들어갑니다. 직접 만든 배너 그림을 올리면 그 그림이 띠가 됩니다.</p>
+        <div class="seg tight" id="segEvent">
+          <button data-v="none" aria-pressed="true">일반</button>
+          <button data-v="1+1">1+1</button>
+          <button data-v="2+1">2+1</button>
+          <button data-v="3+1">3+1</button>
+          <button data-v="custom">직접</button>
+        </div>
+        <div class="field hidden" id="customEventWrap">
+          <label for="fEventCustom">띠 문구</label>
+          <input id="fEventCustom" type="text" placeholder="예) 4+1" maxlength="12" autocomplete="off">
+        </div>
+        <div class="field">
+          <span class="lbl">띠 색</span>
+          <div class="swatches" id="swatches">
+            <button class="sw" data-c="#FFC800" style="background:#FFC800" aria-pressed="false" title="노랑"></button>
+            <button class="sw" data-c="#E8322B" style="background:#E8322B" aria-pressed="true" title="빨강"></button>
+            <button class="sw" data-c="#1E9E51" style="background:#1E9E51" aria-pressed="false" title="초록"></button>
+            <button class="sw" data-c="#2451D6" style="background:#2451D6" aria-pressed="false" title="파랑"></button>
+            <input type="color" id="fColor" value="#E8322B" title="직접 선택">
+          </div>
+        </div>
+        <div class="field">
+          <span class="lbl">행사 모양 (누르면 도형이 나와 고릅니다)</span>
+          <button class="btn small" id="btnShapePick" type="button">도형 선택 · <b id="shapeNow">가로띠</b></button>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="fPeriodOn">
+          <span class="track"></span><span class="t">행사기간 표시</span>
+        </label>
+        <div class="field hidden" id="periodWrap">
+          <input id="fPeriod" type="text" placeholder="10.1~10.31" autocomplete="off">
+        </div>
+        <div class="field">
+          <span class="lbl">직접 만든 행사 배너</span>
+          <div class="row">
+            <button class="btn small" id="btnBandImg">배너 이미지 올리기</button>
+            <button class="btn small" id="btnBandText">글자 띠로</button>
+          </div>
+          <p class="hint">가로로 긴 배너 그림(PNG·JPG)을 올리면 위 문구·색 대신 그 그림이 띠에 꽉 차게 들어갑니다. 여러 칸을 골라 두면 한꺼번에 들어갑니다.</p>
+        </div>
+        <input type="file" id="fileBand" accept="image/*" class="hidden">
+      </div>
+    </details>
+
+    <details class="card">
+      <summary>
+        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M3 16l5-4 4 3 3-2 6 4"/></svg></span>
+        상품 사진 (자동 누끼)
+        <span class="chev">›</span>
+      </summary>
+      <div class="body">
+        <div class="drop" id="dropPhoto" tabindex="0" role="button" aria-label="상품 사진 올리기">
+          <b>사진을 여기에 끌어다 놓거나 누르세요</b>
+          <small>휴대폰은 촬영 · PC는 Ctrl+V 붙여넣기도 됩니다</small>
+          <input type="file" id="filePhoto" accept="image/*" class="hidden">
+          <input type="file" id="filePhotoCam" accept="image/*" capture="environment" class="hidden">
+        </div>
+        <div class="row">
+          <button class="btn small" id="btnCamera">카메라로 촬영</button>
+          <button class="btn small" id="btnPaste">붙여넣기</button>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="fCutout" checked>
+          <span class="track"></span><span class="t">올리면 자동 누끼(배경 제거)</span>
+        </label>
+        <div class="row hidden" id="cutTools">
+          <button class="btn small" id="btnRecut">다시 누끼</button>
+          <button class="btn small" id="btnOriginal">원본 사용</button>
+        </div>
+        <div class="field hidden" id="cutStrengthWrap">
+          <span class="lbl">누끼 세기 (배경을 지우는 범위)</span>
+          <div class="seg tight" id="segStrength">
+            <button data-s="0.7">약하게</button>
+            <button data-s="1" aria-pressed="true">보통</button>
+            <button data-s="1.4">세게</button>
+          </div>
+        </div>
+        <div class="thumbs" id="photoThumbs"></div>
+        <p class="hint">사진은 칸 안 정해진 자리에 같은 크기로 들어갑니다. 사진이 없으면 그림 자리를 비우고 상품명·가격만 깔끔하게 나옵니다.</p>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary>
+        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg></span>
+        라벨 사진으로 채우기
+        <span class="chev">›</span>
+      </summary>
+      <div class="body">
+        <p class="hint">기존 행사 라벨을 찍은 사진을 올리면 <b>바코드·상품명·가격</b>을 읽어 칸에 채웁니다. 여러 장 한꺼번에 올려도 되고, 한 사진에 <b>여러 칸</b>이 찍혀 있어도 칸마다 나눠 읽습니다.</p>
+        <div class="row">
+          <button class="btn small" id="btnImportLabels">라벨 사진 선택</button>
+          <button class="btn small" id="btnImportCamera">촬영해서 읽기</button>
+        </div>
+        <input type="file" id="fileLabels" accept="image/*" multiple class="hidden">
+        <input type="file" id="fileLabelsCam" accept="image/*" capture="environment" class="hidden">
+        <label class="switch">
+          <input type="checkbox" id="fOcr" checked>
+          <span class="track"></span><span class="t">상품명·가격도 자동으로 읽기 (OCR)</span>
+        </label>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary>
+        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 8.9 19a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 8a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span>
+        출력 설정
+        <span class="chev">›</span>
+      </summary>
+      <div class="body">
+        <label class="switch">
+          <input type="checkbox" id="fGuides" checked>
+          <span class="track"></span><span class="t">절취선 가이드 보기 (인쇄엔 안 나옴)</span>
+        </label>
+        <div class="field">
+          <span class="lbl">인쇄 위치 미세 보정 (프린터 급지 오차)</span>
+          <div class="row">
+            <div class="field">
+              <label for="fOffX">좌우 (mm)</label>
+              <div class="row" style="gap:6px">
+                <button class="btn small" data-off="x" data-d="-0.5">−</button>
+                <input id="fOffX" type="number" step="0.5" value="0" class="mono" style="text-align:center">
+                <button class="btn small" data-off="x" data-d="0.5">+</button>
+              </div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="fOffY">상하 (mm)</label>
+              <div class="row" style="gap:6px">
+                <button class="btn small" data-off="y" data-d="-0.5">−</button>
+                <input id="fOffY" type="number" step="0.5" value="0" class="mono" style="text-align:center">
+                <button class="btn small" data-off="y" data-d="0.5">+</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="fPriceBlack">
+          <span class="track"></span><span class="t">가격을 검정으로 인쇄</span>
+        </label>
+        <div class="row">
+          <button class="btn small" id="btnResetAll">전체 초기화</button>
+        </div>
+      </div>
+    </details>
+
+    <div class="actionbar">
+      <button class="btn big" id="btnFillAll" style="flex:1">전체 36칸 채우기</button>
+      <button class="btn primary big" id="btnPrint" style="flex:1.15">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 17h12v4H6z"/></svg>
+        인쇄
+      </button>
+    </div>
+  </aside>
+
+  <!-- ─────────────────── 오른쪽 A4 미리보기 ─────────────────── -->
+  <section class="stage" id="stage">
+    <div class="stage-tools">
+      <span class="tool-chip" id="chipInfo">A4 4×9 · 36칸</span>
+      <span class="sp"></span>
+      <button class="tool-chip" id="chipGuides">절취선</button>
+      <div class="zoom">
+        <button id="zoomOut" aria-label="축소">−</button>
+        <span id="zoomVal">맞춤</span>
+        <button id="zoomIn" aria-label="확대">+</button>
+        <button id="zoomFit" aria-label="화면 맞춤" style="font-size:11px;width:38px">맞춤</button>
+      </div>
+    </div>
+    <div class="paper-wrap" id="paperWrap">
+      <div class="paper-box" id="paperBox">
+      <div class="paper-scale" id="paperScale">
+        <div class="sheet guides" id="sheet">
+          <div class="grid" id="grid"></div>
+        </div>
+      </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ─────────────── 라벨 인식 결과 모달 ─────────────── -->
+<div class="modal hidden" id="modalImport">
+  <div class="box">
+    <header>
+      <h3>라벨 사진 인식 결과</h3>
+      <button class="x" data-close="modalImport" aria-label="닫기">×</button>
+    </header>
+    <div class="content">
+      <div class="progress" id="importProgress" style="margin-bottom:12px"><i></i></div>
+      <div id="importStatus" class="hint" style="margin-bottom:10px">사진을 읽는 중…</div>
+      <div class="rec-list" id="recList"></div>
+      <div id="sheetResult" class="hidden">
+        <p class="hint" id="sheetSummary"></p>
+        <div class="sheet-cells" id="sheetCells"></div>
+      </div>
+    </div>
+    <footer>
+      <span class="hint" id="importHint">빨간 칸은 못 읽은 값입니다. 그 자리에서 고쳐 주세요.</span>
+      <span class="sp"></span>
+      <button class="btn" data-close="modalImport">취소</button>
+      <button class="btn primary" id="btnApplyImport">칸에 채우기</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ─────────────── 사용 방법 모달 ─────────────── -->
+<div class="modal hidden" id="modalHelp">
+  <div class="box">
+    <header>
+      <h3>사용 방법</h3>
+      <button class="x" data-close="modalHelp" aria-label="닫기">×</button>
+    </header>
+    <div class="content help">
+      <h4>1. 라벨 사진으로 한 번에 채우기 (가장 빠름)</h4>
+      <ol>
+        <li>왼쪽 <b>라벨 사진으로 채우기</b>에서 사진을 고릅니다. 라벨 한 장씩 찍은 사진은 여러 장 한꺼번에 넣어도 됩니다.</li>
+        <li>바코드를 먼저 읽고, <b>상품명·가격</b>을 OCR로 읽어 결과 창에 채웁니다. 틀린 값은 그 자리에서 고칩니다.</li>
+        <li><b>칸에 채우기</b>를 누르면 빈 칸부터 순서대로 들어갑니다.</li>
+        <li>한 사진에 <b>여러 칸</b>(2열·반쪽 용지 등)이 찍혀 있으면 바코드를 모두 찾아 <b>칸마다 자동으로 나눠</b> 읽습니다. 결과 창에 칸 번호(1/15…)가 붙고, 왼쪽 위 칸부터 차례로 들어갑니다.</li>
+        <li>36칸 용지 전체를 찍은 사진은 <b>칸별로 읽기</b>로 나눠 읽습니다. 못 읽은 칸은 빨갛게 표시됩니다.</li>
+      </ol>
+      <h4>2. 상품 사진 (자동 누끼)</h4>
+      <p>상품 사진을 끌어다 놓거나 <code>Ctrl+V</code>로 붙여넣으면 배경을 두 단계로 연속으로 지우고(1단계로 덜 지워지면 한 번 더) 남은 투명 여백을 잘라 칸 안 정해진 상자에 같은 크기로 넣습니다. 휴대폰에서 이미 누끼 딴 투명 PNG도 그대로 받습니다. 사진이 없으면 그림 없이 이름·가격·바코드만 나옵니다.</p>
+      <h4>2-1. 행사 띠</h4>
+      <p>1+1·2+1 같은 문구는 칸 <b>위쪽을 절취선까지 꽉 채우는 띠</b>로 크게 들어가고, 누끼 사진은 그 띠 뒤로 올라가 크게 보입니다. <b>배너 이미지 올리기</b>로 직접 만든 행사 배너를 넣으면 그 그림이 띠가 됩니다. <b>행사 모양</b>에서 가로띠·둥근 띠·사선 띠·리본·원형·별·번개·말풍선 중 골라 쓸 수 있습니다.</p>
+      <h4>2-2. 누끼 사진 크기</h4>
+      <p>누끼 사진은 정해진 사진 상자보다 <b>113% 크게</b> 키워 <b>위쪽부터 맞추고 아래가 살짝 잘리게</b> 넣습니다. 상품이 여백 없이 크고 시원하게 보입니다.</p>
+      <h4>3. 인쇄</h4>
+      <ol>
+        <li>A4 <b>4×9 = 36칸</b> 절취선 용지를 프린터에 넣습니다.</li>
+        <li><b>인쇄</b>를 누르고 용지 크기 <b>A4</b>, 여백 <b>없음</b>, 배율 <b>100%(기본)</b>로 인쇄합니다.</li>
+        <li>색이 연하면 인쇄 대화상자의 <b>배경 그래픽</b>을 켜 주세요.</li>
+        <li>칸이 위아래로 밀리면 <b>출력 설정 → 위치 미세 보정</b>에서 0.5mm씩 맞춥니다.</li>
+      </ol>
+      <h4>4. 빈 칸</h4>
+      <p>채우지 않은 칸은 아무것도 인쇄되지 않습니다. 절취선 용지에 원하는 칸만 골라 출력할 수 있습니다.</p>
+    </div>
+    <footer>
+      <span class="sp"></span>
+      <button class="btn primary" data-close="modalHelp">확인</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ─────────────── 칸 고치기 모달 (미리보기에서 칸을 누를 때만) ─────────────── -->
+<div class="modal hidden" id="modalCell">
+  <div class="box ce">
+    <header>
+      <h3><b id="ceNo">1번</b> 칸 고치기</h3>
+      <button class="x" data-close="modalCell" aria-label="닫기">×</button>
+    </header>
+    <div class="content ce-body">
+      <div class="ce-pic" id="cePic">
+        <span class="ce-pic-empty">사진 없음</span>
+      </div>
+      <div class="ce-fields">
+        <div class="field">
+          <label for="ceName">상품명</label>
+          <input id="ceName" type="text" placeholder="예) 하이네켄 넌알콜 330ml" autocomplete="off">
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="cePrice">금액 (원)</label>
+            <input id="cePrice" type="text" inputmode="numeric" class="mono" placeholder="3,500" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="ceBarcode">바코드 번호</label>
+            <input id="ceBarcode" type="text" inputmode="numeric" class="mono" placeholder="8809741172241" autocomplete="off">
+          </div>
+        </div>
+        <div class="field">
+          <span class="lbl">행사 띠</span>
+          <div class="seg tight" id="ceEvent">
+            <button type="button" data-v="none">일반</button>
+            <button type="button" data-v="1+1">1+1</button>
+            <button type="button" data-v="2+1">2+1</button>
+            <button type="button" data-v="3+1">3+1</button>
+            <button type="button" data-v="custom">직접</button>
+          </div>
+        </div>
+        <div class="field hidden" id="ceCustomWrap">
+          <label for="ceCustom">띠 문구</label>
+          <input id="ceCustom" type="text" maxlength="12" placeholder="예) 4+1" autocomplete="off">
+        </div>
+        <div class="field">
+          <span class="lbl">띠 색</span>
+          <div class="swatches" id="ceSwatches">
+            <button class="sw" type="button" data-c="#FFC800" style="background:#FFC800" title="노랑"></button>
+            <button class="sw" type="button" data-c="#E8322B" style="background:#E8322B" title="빨강"></button>
+            <button class="sw" type="button" data-c="#1E9E51" style="background:#1E9E51" title="초록"></button>
+            <button class="sw" type="button" data-c="#2451D6" style="background:#2451D6" title="파랑"></button>
+            <input type="color" id="ceColor" value="#E8322B" title="직접 선택">
+          </div>
+        </div>
+        <div class="field">
+          <span class="lbl">행사 모양 (누르면 도형이 나와 고릅니다)</span>
+          <button class="btn small" id="ceShapePick" type="button">도형 선택 · <b id="ceShapeNow">가로띠</b></button>
+        </div>
+        <div class="row">
+          <button class="btn small" id="ceScan" type="button">바코드 사진으로 읽기</button>
+          <button class="btn small" id="cePhoto" type="button">사진 넣기</button>
+          <button class="btn small" id="ceCam" type="button">촬영</button>
+        </div>
+        <div class="row">
+          <button class="btn small" id="ceBand" type="button">띠 배너 이미지</button>
+          <button class="btn small" id="ceBandClear" type="button">글자 띠</button>
+        </div>
+        <div class="row hidden" id="cePicTools">
+          <button class="btn small" id="ceRecut" type="button">다시 누끼</button>
+          <button class="btn small" id="ceOrig" type="button">원본 사진</button>
+          <button class="btn small" id="cePicClear" type="button">사진 지우기</button>
+        </div>
+        <p class="hint">바코드 번호는 칸 맨 아래에 그대로 그려집니다(13자리 EAN-13, 그 밖은 CODE128).</p>
+      </div>
+    </div>
+    <footer>
+      <button class="btn small" id="ceClear" type="button">이 칸 비우기</button>
+      <span class="sp"></span>
+      <button class="btn small ghost" id="ceBatch" type="button">여러 칸 함께</button>
+      <button class="btn primary" id="ceDone" type="button">확인</button>
+    </footer>
+    <input type="file" id="ceFile" accept="image/*" class="hidden">
+    <input type="file" id="ceFileCam" accept="image/*" capture="environment" class="hidden">
+    <input type="file" id="ceBandFile" accept="image/*" class="hidden">
+  </div>
+</div>
+
+<div class="modal hidden" id="modalShape">
+  <div class="box">
+    <header>
+      <h3>행사 모양 고르기</h3>
+      <button class="x" data-close="modalShape" aria-label="닫기">×</button>
+    </header>
+    <div class="content">
+      <p class="hint">문구가 들어갈 <b>도형을 눌러 고르면</b> 그 모양 안에 <b>1+1·특가</b>와 색이 바로 들어갑니다. 원·타원·반달·별·번개·말풍선은 사진 위에 얹히는 배지이고, 아래 <b>도형 크기</b>로 키우거나 줄일 수 있습니다.</p>
+      <div class="shape-grid" id="shapeGrid">
+        <button class="shape-opt" type="button" data-s="band"><i class="sp s-band">1+1</i><span>가로띠</span></button>
+        <button class="shape-opt" type="button" data-s="round"><i class="sp s-round">1+1</i><span>둥근 띠</span></button>
+        <button class="shape-opt" type="button" data-s="diag"><i class="sp s-diag">특가</i><span>사선 띠</span></button>
+        <button class="shape-opt" type="button" data-s="ribbon"><i class="sp s-ribbon">1+1</i><span>리본</span></button>
+        <button class="shape-opt" type="button" data-s="zig"><i class="sp s-zig">SALE</i><span>지그재그 줄</span></button>
+        <button class="shape-opt" type="button" data-s="circle"><i class="sp s-circle">1+1</i><span>원형 배지</span></button>
+        <button class="shape-opt" type="button" data-s="ellipse"><i class="sp s-ellipse">1+1</i><span>타원 배지</span></button>
+        <button class="shape-opt" type="button" data-s="moon"><i class="sp s-moon">1+1</i><span>반달 배지</span></button>
+        <button class="shape-opt" type="button" data-s="star"><i class="sp s-star">★</i><span>별 배지</span></button>
+        <button class="shape-opt" type="button" data-s="bolt"><i class="sp s-bolt">특가</i><span>번개 배지</span></button>
+        <button class="shape-opt" type="button" data-s="bubble"><i class="sp s-bubble">1+1</i><span>말풍선</span></button>
+      </div>
+      <div class="shape-size">
+        <label for="shapeSize">도형 크기 <b id="shapeSizeVal">1.00배</b></label>
+        <input id="shapeSize" type="range" min="70" max="150" step="5" value="100" aria-label="행사 도형 크기">
+      </div>
+    </div>
+    <footer>
+      <span class="sp"></span>
+      <button class="btn primary" data-close="modalShape">확인</button>
+    </footer>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="vendor/jsbarcode.min.js"></script>
+<script src="vendor/zxing.min.js"></script>
+<script src="recognizer.js"></script>
+<script src="ocr.js"></script>
+<script src="app.js?v=20261205a"></script>
+</body>
+</html>

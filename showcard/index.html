@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="쇼카드">
-<link rel="stylesheet" href="app.css?v=20261202a">
+<link rel="stylesheet" href="app.css?v=20261211a">
 </head>
 <body>
 
@@ -39,28 +39,32 @@
 <main class="app">
   <!-- ─────────────────── 왼쪽 컨트롤 (전부 접어 둔다 — 메인은 단순하게) ─────────────────── -->
   <aside class="panel" id="panel">
-    <p class="panel-lead">미리보기의 <b>칸을 누르면</b> 그 칸만 고칠 수 있습니다.<br>여러 칸을 한꺼번에 채우려면 아래 <b>칸 선택</b>을 펼치세요.</p>
+    <p class="panel-lead"><b>1 → 5 순서</b>로만 내려가면 됩니다. ① 라벨 사진 채우기 → ② 상품 정보 → ③ 행사 띠 → ④ 누끼 → ⑤ 칸 선택<br>미리보기의 <b>칸을 누르면</b> 그 칸만 큰 화면에서 손으로 고칠 수 있습니다.</p>
 
     <details class="card">
       <summary>
-        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>
-        칸 선택 <span class="count" id="selCount">1번</span>
+        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg></span><span class="stepn">1</span>
+        라벨 사진으로 채우기
         <span class="chev">›</span>
       </summary>
       <div class="body">
-        <div class="cellpick" id="cellPick" aria-label="칸 선택"></div>
+        <p class="hint">기존 행사 라벨을 찍은 사진을 올리면 <b>바코드·상품명·가격</b>을 읽어 칸에 채웁니다. 여러 장 한꺼번에 올려도 되고, 한 사진에 <b>여러 칸</b>이 찍혀 있어도 칸마다 나눠 읽습니다.</p>
         <div class="row">
-          <button class="btn small" id="btnSelAll">전체 선택</button>
-          <button class="btn small" id="btnSelEmpty">빈 칸만</button>
-          <button class="btn small" id="btnSelNone">선택 해제</button>
+          <button class="btn small" id="btnImportLabels">라벨 사진 선택</button>
+          <button class="btn small" id="btnImportCamera">촬영해서 읽기</button>
         </div>
-        <p class="hint">칸을 누르면 그 칸을 편집합니다. 여러 칸을 눌러 한꺼번에 채울 수 있습니다.</p>
+        <input type="file" id="fileLabels" accept="image/*" multiple class="hidden">
+        <input type="file" id="fileLabelsCam" accept="image/*" capture="environment" class="hidden">
+        <label class="switch">
+          <input type="checkbox" id="fOcr" checked>
+          <span class="track"></span><span class="t">상품명·가격도 자동으로 읽기 (OCR)</span>
+        </label>
       </div>
     </details>
 
     <details class="card">
       <summary>
-        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h7"/></svg></span>
+        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h7"/></svg></span><span class="stepn">2</span>
         상품 정보
         <span class="chev">›</span>
       </summary>
@@ -89,7 +93,7 @@
 
     <details class="card">
       <summary>
-        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v5"/><path d="M12 21s-6-4.2-6-8a4 4 0 0 1 8 0 4 4 0 0 1 8 0c0 3.8-6 8-6 8z"/></svg></span>
+        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v5"/><path d="M12 21s-6-4.2-6-8a4 4 0 0 1 8 0 4 4 0 0 1 8 0c0 3.8-6 8-6 8z"/></svg></span><span class="stepn">3</span>
         행사 띠
         <span class="chev">›</span>
       </summary>
@@ -141,7 +145,7 @@
 
     <details class="card">
       <summary>
-        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M3 16l5-4 4 3 3-2 6 4"/></svg></span>
+        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M3 16l5-4 4 3 3-2 6 4"/></svg></span><span class="stepn">4</span>
         상품 사진 (자동 누끼)
         <span class="chev">›</span>
       </summary>
@@ -179,24 +183,21 @@
 
     <details class="card">
       <summary>
-        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg></span>
-        라벨 사진으로 채우기
+        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><span class="stepn">5</span>
+        칸 선택 <span class="count" id="selCount">1번</span>
         <span class="chev">›</span>
       </summary>
       <div class="body">
-        <p class="hint">기존 행사 라벨을 찍은 사진을 올리면 <b>바코드·상품명·가격</b>을 읽어 칸에 채웁니다. 여러 장 한꺼번에 올려도 되고, 한 사진에 <b>여러 칸</b>이 찍혀 있어도 칸마다 나눠 읽습니다.</p>
+        <div class="cellpick" id="cellPick" aria-label="칸 선택"></div>
         <div class="row">
-          <button class="btn small" id="btnImportLabels">라벨 사진 선택</button>
-          <button class="btn small" id="btnImportCamera">촬영해서 읽기</button>
+          <button class="btn small" id="btnSelAll">전체 선택</button>
+          <button class="btn small" id="btnSelEmpty">빈 칸만</button>
+          <button class="btn small" id="btnSelNone">선택 해제</button>
         </div>
-        <input type="file" id="fileLabels" accept="image/*" multiple class="hidden">
-        <input type="file" id="fileLabelsCam" accept="image/*" capture="environment" class="hidden">
-        <label class="switch">
-          <input type="checkbox" id="fOcr" checked>
-          <span class="track"></span><span class="t">상품명·가격도 자동으로 읽기 (OCR)</span>
-        </label>
+        <p class="hint">칸을 누르면 그 칸을 편집합니다. 여러 칸을 눌러 한꺼번에 채울 수 있습니다.</p>
       </div>
     </details>
+
 
     <details class="card">
       <summary>
@@ -255,8 +256,11 @@
   <section class="stage" id="stage">
     <div class="stage-tools">
       <span class="tool-chip" id="chipInfo">A4 4×9 · 36칸</span>
+      <button class="tool-chip" id="chipCells">칸 수 정하기</button>
       <span class="sp"></span>
       <button class="tool-chip" id="chipGuides">절취선</button>
+      <button class="btn small" id="btnPrint2" type="button">인쇄</button>
+      <button class="btn primary small" id="btnSave2" type="button">저장</button>
       <div class="zoom">
         <button id="zoomOut" aria-label="축소">−</button>
         <span id="zoomVal">맞춤</span>
@@ -344,12 +348,15 @@
 <div class="modal hidden" id="modalCell">
   <div class="box ce">
     <header>
-      <h3><b id="ceNo">1번</b> 칸 고치기</h3>
+      <h3><b id="ceNo">1번</b> 칸 고치기 — 큰 화면</h3>
       <button class="x" data-close="modalCell" aria-label="닫기">×</button>
     </header>
     <div class="content ce-body">
-      <div class="ce-pic" id="cePic">
-        <span class="ce-pic-empty">사진 없음</span>
+      <div class="ce-picwrap">
+        <div class="ce-pic" id="cePic">
+          <span class="ce-pic-empty">사진 없음</span>
+        </div>
+        <p class="ce-hint" id="ceHint">사진을 <b>손가락으로 끌어서</b> 위치를 옮기고, <b>두 손가락으로 벌리면</b> 커집니다(PC는 마우스 끌기·휠).</p>
       </div>
       <div class="ce-fields">
         <div class="field">
@@ -394,6 +401,14 @@
           <span class="lbl">행사 모양 (누르면 도형이 나와 고릅니다)</span>
           <button class="btn small" id="ceShapePick" type="button">도형 선택 · <b id="ceShapeNow">가로띠</b></button>
         </div>
+        <div class="field" id="ceShapeRatio">
+          <span class="lbl">배지 크기·가로세로 비율</span>
+          <div class="row" style="gap:8px">
+            <label class="mini" style="flex:1"><span>크기</span><input type="range" id="ceBs" min="70" max="150" step="5" value="100"></label>
+            <label class="mini" style="flex:1"><span>가로</span><input type="range" id="ceBw" min="60" max="200" step="5" value="100"></label>
+            <label class="mini" style="flex:1"><span>세로</span><input type="range" id="ceBh" min="60" max="200" step="5" value="100"></label>
+          </div>
+        </div>
         <div class="row">
           <button class="btn small" id="ceScan" type="button">바코드 사진으로 읽기</button>
           <button class="btn small" id="cePhoto" type="button">사진 넣기</button>
@@ -415,7 +430,8 @@
       <button class="btn small" id="ceClear" type="button">이 칸 비우기</button>
       <span class="sp"></span>
       <button class="btn small ghost" id="ceBatch" type="button">여러 칸 함께</button>
-      <button class="btn primary" id="ceDone" type="button">확인</button>
+      <button class="btn" data-close="modalCell" type="button">닫기</button>
+      <button class="btn primary" id="ceDone" type="button">저장</button>
     </footer>
     <input type="file" id="ceFile" accept="image/*" class="hidden">
     <input type="file" id="ceFileCam" accept="image/*" capture="environment" class="hidden">
@@ -443,16 +459,67 @@
         <button class="shape-opt" type="button" data-s="star"><i class="sp s-star">★</i><span>별 배지</span></button>
         <button class="shape-opt" type="button" data-s="bolt"><i class="sp s-bolt">특가</i><span>번개 배지</span></button>
         <button class="shape-opt" type="button" data-s="bubble"><i class="sp s-bubble">1+1</i><span>말풍선</span></button>
+        <button class="shape-opt" type="button" data-s="corner"><i class="sp s-corner">1+1</i><span>구석 배지</span></button>
       </div>
       <div class="shape-size">
         <label for="shapeSize">도형 크기 <b id="shapeSizeVal">1.00배</b></label>
         <input id="shapeSize" type="range" min="70" max="150" step="5" value="100" aria-label="행사 도형 크기">
       </div>
+      <div class="shape-ratio">
+        <div>
+          <label for="shapeW">가로 비율 <b id="shapeWVal">100%</b></label>
+          <input id="shapeW" type="range" min="60" max="200" step="5" value="100" aria-label="행사 도형 가로 비율">
+        </div>
+        <div>
+          <label for="shapeH">세로 비율 <b id="shapeHVal">100%</b></label>
+          <input id="shapeH" type="range" min="60" max="200" step="5" value="100" aria-label="행사 도형 세로 비율">
+        </div>
+      </div>
+      <p class="hint" style="margin-top:8px">가로·세로 비율을 따로 움직이면 배지가 <b>찌그러지거나 늘어납니다</b>. 크기는 위 슬라이더로 한 번에 키웁니다.</p>
     </div>
     <footer>
       <span class="sp"></span>
       <button class="btn primary" data-close="modalShape">확인</button>
     </footer>
+  </div>
+</div>
+
+<!-- ─────────────── 칸 수 정하기 (2×5 ~ 4×9) ─────────────── -->
+<div class="modal hidden" id="modalCells">
+  <div class="box" style="width:min(520px,100%)">
+    <header>
+      <h3>칸 수 정하기</h3>
+      <button class="x" data-close="modalCells" aria-label="닫기">×</button>
+    </header>
+    <div class="content">
+      <p class="hint">표 만들 때처럼 <b>칸을 짚어</b> 고르세요. A4 한 장 안에서 칸 크기가 자동으로 다시 맞춰집니다(칸에 넣은 내용은 그대로 남습니다).</p>
+      <div class="cellgrid-head"><span class="hint">기본 4×9 · 36칸</span><b id="cgNow">4 × 9 · 36칸</b></div>
+      <div class="cellgrid" id="cellGrid" role="grid" aria-label="칸 수 선택"></div>
+    </div>
+    <footer>
+      <span class="sp"></span>
+      <button class="btn" data-close="modalCells" type="button">취소</button>
+      <button class="btn primary" id="btnCellsApply" type="button">이 칸 수로 정하기</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ─────────────── 저장 (이미지·PDF) ─────────────── -->
+<div class="modal hidden" id="modalSave">
+  <div class="box" style="width:min(440px,100%)">
+    <header>
+      <h3>A4 한 장 저장</h3>
+      <button class="x" data-close="modalSave" aria-label="닫기">×</button>
+    </header>
+    <div class="content">
+      <div class="save-menu">
+        <button type="button" id="btnSavePng">이미지(PNG)로 저장<small>카톡·문자로 바로 보내기 좋습니다 — 사진첩에 저장됩니다.</small></button>
+        <button type="button" id="btnSavePdf">PDF로 저장<small>인쇄 창에서 대상 「PDF로 저장」을 고르세요.</small></button>
+        <button type="button" id="btnSavePrint">그냥 인쇄하기<small>프린터로 바로 출력합니다.</small></button>
+      </div>
+      <p class="hint" style="margin-top:12px" id="saveHint"></p>
+    </div>
+    <footer><span class="sp"></span><button class="btn primary" data-close="modalSave" type="button">닫기</button></footer>
   </div>
 </div>
 
@@ -462,6 +529,7 @@
 <script src="vendor/zxing.min.js"></script>
 <script src="recognizer.js"></script>
 <script src="ocr.js"></script>
-<script src="app.js?v=20261205a"></script>
+<script src="vendor/html2canvas.min.js"></script>
+<script src="app.js?v=20261211a"></script>
 </body>
 </html>

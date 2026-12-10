@@ -1,6 +1,6 @@
 /* 쇼카드 프린터 서비스워커 — 341번: **network-first**
    새로고침 없이도 항상 최신판이 뜨게 한다. 인터넷이 끊겼을 때만 캐시로 대신한다. */
-const CACHE = 'showcard-v11';
+const CACHE = 'showcard-v12';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const ASSETS = [
   './ocr.js',
   './vendor/jsbarcode.min.js',
   './vendor/zxing.min.js',
+  './vendor/html2canvas.min.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'

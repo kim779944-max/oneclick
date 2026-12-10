@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const CELLN = 36;
+  const CELLN = 36;                    /* 저장 최대 칸(4×9). 실제 화면 칸 수는 settings.cols×rows */
   const MM = 96 / 25.4;
   const LS_KEY = 'showcard.v1';
 
@@ -12,18 +12,20 @@
 
   /* ── 상태 ─────────────────────────────────────────────────── */
   function emptyCell() {
-    return { name: '', price: '', barcode: '', event: 'none', custom: '', color: '#E8322B', shape: 'band', bs: 1, img: null, useOrig: false, period: '', usePeriod: false, band: '' };
+    /* 480·482 — fz(누끼 배율, 기본 113%) · fx·fy(누끼 위치 mm) / 481 — bw·bh(배지 가로·세로 비율) */
+    return { name: '', price: '', barcode: '', event: 'none', custom: '', color: '#E8322B', shape: 'band', bs: 1, bw: 1, bh: 1, img: null, useOrig: false, period: '', usePeriod: false, band: '', fz: 1.13, fx: 0, fy: 0 };
   }
   /* 355번 — 행사 띠·배지 도형 이름 */
-  const SHAPE_NAME = { band: '가로띠', round: '둥근 띠', diag: '사선 띠', ribbon: '리본', zig: '지그재그 줄', circle: '원형 배지', ellipse: '타원 배지', moon: '반달 배지', star: '별 배지', bolt: '번개 배지', bubble: '말풍선' };
-  const BADGE_SHAPES = { circle: 1, ellipse: 1, moon: 1, star: 1, bolt: 1, bubble: 1 };
+  const SHAPE_NAME = { band: '가로띠', round: '둥근 띠', diag: '사선 띠', ribbon: '리본', zig: '지그재그 줄', circle: '원형 배지', ellipse: '타원 배지', moon: '반달 배지', star: '별 배지', bolt: '번개 배지', bubble: '말풍선', corner: '구석 배지' };
+  const BADGE_SHAPES = { circle: 1, ellipse: 1, moon: 1, star: 1, bolt: 1, bubble: 1, corner: 1 };
   /* 402번 — 행사 도형 크기(0.7~1.5배) */
   function clampBs(v) { var n = parseFloat(v); if (!isFinite(n)) n = 1; return Math.max(0.7, Math.min(1.5, Math.round(n * 100) / 100)); }
   let state = {
     cells: Array.from({ length: CELLN }, emptyCell),
     images: {},          // id -> {o:원본 dataURL, c:누끼 dataURL}
     sel: [0],
-    settings: { guides: true, offX: 0, offY: 0, priceBlack: false, cutout: true, ocr: true }
+    /* 484 — 칸 수: 기본 4×9(36칸), 2×5(10칸) ~ 4×9(36칸) */
+    settings: { guides: true, offX: 0, offY: 0, priceBlack: false, cutout: true, ocr: true, cols: 4, rows: 9 }
   };
   let imgSeq = 0;
   let saveTimer = null;
@@ -43,6 +45,7 @@
       }
       if (d && d.images) state.images = d.images;
       if (d && d.settings) state.settings = Object.assign(state.settings, d.settings);
+      state.settings.cols = gridCols(); state.settings.rows = gridRows();
       Object.keys(state.images).forEach(function (k) {
         const n = parseInt(k.replace(/\D/g, ''), 10) || 0;
         if (n > imgSeq) imgSeq = n;
@@ -107,6 +110,11 @@
     return d.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  /* 484 — 지금 용지의 칸 수(열×행) */
+  function gridCols() { var n = parseInt(state.settings.cols, 10); return (n >= 2 && n <= 4) ? n : 4; }
+  function gridRows() { var n = parseInt(state.settings.rows, 10); return (n >= 5 && n <= 9) ? n : 9; }
+  function gridN() { return gridCols() * gridRows(); }
 
   function firstSel() {
     const arr = state.sel.slice().sort(function (a, b) { return a - b; });
@@ -772,12 +780,22 @@
   function renderSheet() {
     const grid = $('#grid');
     if (!grid) return;
+    const cols = gridCols(), rows = gridRows(), n = cols * rows;
+    /* 484 — A4 안쪽(가로 210-26=184mm · 세로 297-30=267mm)을 칸 수로 나눠 칸 크기를 다시 잡는다 */
+    grid.style.setProperty('--cols', String(cols));
+    grid.style.setProperty('--rows', String(rows));
+    grid.style.setProperty('--cw', (184 / cols).toFixed(4) + 'mm');
+    grid.style.setProperty('--ch', (267 / rows).toFixed(4) + 'mm');
+    const cp = $('#cellPick'); if (cp) cp.style.setProperty('--cols', String(cols));
+    if (state.sel.some(function (i) { return i >= n; })) state.sel = [0];
     const frag = document.createDocumentFragment();
-    for (let i = 0; i < CELLN; i++) {
+    for (let i = 0; i < n; i++) {
       frag.appendChild(renderCell(state.cells[i], i));
     }
     grid.textContent = '';
     grid.appendChild(frag);
+    const chip = $('#chipInfo'); if (chip) chip.textContent = 'A4 ' + cols + '×' + rows + ' · ' + n + '칸';
+    const fa = $('#btnFillAll'); if (fa) fa.textContent = '전체 ' + n + '칸 채우기';
     fitAllPrices();
     renderCellPick();
   }
@@ -802,6 +820,8 @@
       const strip = document.createElement('div');
       strip.className = 'strip s-' + shape + (badge ? ' badge' : '');
       strip.style.setProperty('--bs', String(clampBs(c.bs)));
+      strip.style.setProperty('--bw', String(clampRatio(c.bw)));
+      strip.style.setProperty('--bh', String(clampRatio(c.bh)));
       if (band) {
         strip.classList.add('img');
         strip.style.backgroundImage = 'url("' + band.o + '")';
@@ -828,15 +848,9 @@
         im.src = src;
         im.alt = '';
         pic.appendChild(im);
-        /* 355번 — 세로로 긴 누끼는 113%로 키워 위 기준으로 맞추고 아래를 살짝 잘라 낸다 */
-        const fitZoom = function () {
-          try {
-            if (!im.naturalWidth || !pic.clientWidth) return;
-            const ir = im.naturalWidth / im.naturalHeight;
-            const br = pic.clientWidth / pic.clientHeight;
-            im.classList.toggle('z', ir < br * 0.98);
-          } catch (e) { }
-        };
+        /* 480·482 — 기본 113%, 칸마다 손으로 맞춘 배율·위치(fz·fx·fy)를 그대로 그린다 */
+        im.style.transform = picTransform(c);
+        const fitZoom = function () { im.style.transform = picTransform(c); };
         if (im.complete) requestAnimationFrame(fitZoom); else im.addEventListener('load', fitZoom, { once: true });
         left.appendChild(pic);
         el.appendChild(left);
@@ -883,6 +897,15 @@
       el.appendChild(code);
     }
     return el;
+  }
+
+  /* 481·482 — 배지 비율(0.6~2.0)과 누끼 변형 문자열 */
+  function clampRatio(v) { var n = parseFloat(v); if (!isFinite(n)) n = 1; return Math.max(0.6, Math.min(2, Math.round(n * 100) / 100)); }
+  function picTransform(c) {
+    var fz = clamp(parseFloat(c.fz) || 1.13, 0.4, 3.5);
+    var fx = clamp(parseFloat(c.fx) || 0, -30, 30);
+    var fy = clamp(parseFloat(c.fy) || 0, -30, 30);
+    return 'translate(' + fx.toFixed(2) + 'mm,' + fy.toFixed(2) + 'mm) scale(' + fz.toFixed(3) + ')';
   }
 
   function isLight(hex) {
@@ -965,7 +988,7 @@
     const wrap = $('#cellPick');
     if (!wrap) return;
     wrap.textContent = '';
-    for (let i = 0; i < CELLN; i++) {
+    for (let i = 0; i < gridN(); i++) {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = String(i + 1);
@@ -1426,6 +1449,16 @@
     const c = state.cells[state.sel[0]] || emptyCell();
     return clampBs(c.bs);
   }
+  function ratioOf(mode, which) {
+    const c = (mode === 'cell' && editIdx >= 0) ? state.cells[editIdx] : (state.cells[state.sel[0]] || emptyCell());
+    return clampRatio(which === 'w' ? c.bw : c.bh);
+  }
+  function applyShapeRatio(which, v) {
+    const r = clampRatio((parseInt(v, 10) || 100) / 100);
+    if (shapeTarget === 'cell' && editIdx >= 0) editCell(function (c) { if (which === 'w') c.bw = r; else c.bh = r; });
+    else updateSelected(function (c) { if (which === 'w') c.bw = r; else c.bh = r; });
+    paintShapePicker();
+  }
   function paintShapePicker() {
     const cur = shapeOf(shapeTarget);
     $$('#shapeGrid .shape-opt').forEach(function (b) {
@@ -1433,6 +1466,15 @@
     });
     const sl = $('#shapeSize');
     if (sl) { sl.value = String(Math.round(bsOf(shapeTarget) * 100)); paintShapeSizeLabel(); }
+    const sw = $('#shapeW'), shh = $('#shapeH');
+    if (sw) sw.value = String(Math.round(ratioOf(shapeTarget, 'w') * 100));
+    if (shh) shh.value = String(Math.round(ratioOf(shapeTarget, 'h') * 100));
+    paintRatioLabels();
+  }
+  function paintRatioLabels() {
+    const sw = $('#shapeW'), shh = $('#shapeH'), lw = $('#shapeWVal'), lh = $('#shapeHVal');
+    if (sw && lw) lw.textContent = (parseInt(sw.value, 10) || 100) + '%';
+    if (shh && lh) lh.textContent = (parseInt(shh.value, 10) || 100) + '%';
   }
   function paintShapeSizeLabel() {
     const sl = $('#shapeSize'), lb = $('#shapeSizeVal');
@@ -1470,6 +1512,12 @@
       sl.addEventListener('input', function () { applyShapeSize(sl.value); });
       sl.addEventListener('change', function () { applyShapeSize(sl.value); });
     }
+    ['w', 'h'].forEach(function (which) {
+      const el = $(which === 'w' ? '#shapeW' : '#shapeH');
+      if (!el) return;
+      el.addEventListener('input', function () { applyShapeRatio(which, el.value); });
+      el.addEventListener('change', function () { applyShapeRatio(which, el.value); });
+    });
   }
 
   /* ── 341번: 미리보기 칸을 누를 때만 뜨는 「칸 고치기」 창 ──────────
@@ -1517,23 +1565,110 @@
       $('#cePicTools').classList.add('hidden');
       return;
     }
+    /* 484 — 칸 수에 맞춰 편집창 미리보기 비율도 같이 바뀐다 */
+    pic.style.aspectRatio = (184 / gridCols()) + ' / ' + (267 / gridRows());
     const box = renderCell(c, editIdx);
     box.classList.remove('sel');
     pic.appendChild(box);
     fitCell(box);
     const scale = function () {
       const w = pic.clientWidth || 230;
-      box.style.transform = 'scale(' + (w / (46 * MM)) + ')';
+      const natural = box.offsetWidth || (gridCols() ? (184 / gridCols()) * MM : 46 * MM);
+      ceScale = w / natural;
+      box.style.transform = 'scale(' + ceScale + ')';
     };
     scale();
     requestAnimationFrame(scale);
     $('#cePicTools').classList.toggle('hidden', !(c.img && state.images[c.img]));
+    /* 481 — 이 칸 배지의 크기·가로·세로 비율을 창 안에서 바로 */
+    const bs = $('#ceBs'), bw = $('#ceBw'), bh = $('#ceBh');
+    if (bs) bs.value = String(Math.round(clampBs(c.bs) * 100));
+    if (bw) bw.value = String(Math.round(clampRatio(c.bw) * 100));
+    if (bh) bh.value = String(Math.round(clampRatio(c.bh) * 100));
+    const hint = $('#ceHint');
+    if (hint) hint.style.display = (c.img && state.images[c.img]) ? '' : 'none';
   }
   function editCell(mut) {
     if (editIdx < 0) return;
     mut(state.cells[editIdx]);
     scheduleRender(); save();
     paintCellEditor();
+  }
+
+  /* ── 482번: 큰 편집창에서 누끼를 손가락·마우스로 직접 (끌기=위치, 두 손가락/휠=크기) ── */
+  let cePts = new Map(), ceDrag = null, ceScale = 1;
+  function ceApplyLive() {
+    const c = state.cells[editIdx];
+    const im = $('#cePic .pic img');
+    if (im) im.style.transform = picTransform(c);
+    scheduleRender(); save();
+  }
+  function ceDist() {
+    const a = Array.from(cePts.values());
+    return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+  }
+  function bindCePic() {
+    const pic = $('#cePic');
+    if (!pic || pic.dataset.gest) return;
+    pic.dataset.gest = '1';
+    pic.addEventListener('pointerdown', function (e) {
+      if (editIdx < 0) return;
+      const c = state.cells[editIdx];
+      if (!c.img || !state.images[c.img]) return;
+      if (!e.target.closest('.cell')) return;
+      e.preventDefault();
+      try { pic.setPointerCapture(e.pointerId); } catch (err) { }
+      cePts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (cePts.size === 1) {
+        ceDrag = { mode: 'move', fx: parseFloat(c.fx) || 0, fy: parseFloat(c.fy) || 0, x: e.clientX, y: e.clientY };
+      } else if (cePts.size === 2) {
+        ceDrag = { mode: 'zoom', z: clamp(parseFloat(c.fz) || 1.13, 0.4, 3.5), d: ceDist() || 1 };
+      }
+    });
+    pic.addEventListener('pointermove', function (e) {
+      if (editIdx < 0 || !cePts.has(e.pointerId) || !ceDrag) return;
+      e.preventDefault();
+      cePts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const c = state.cells[editIdx];
+      if (ceDrag.mode === 'zoom' && cePts.size >= 2) {
+        c.fz = clamp(ceDrag.z * (ceDist() / ceDrag.d), 0.4, 3.5);
+        ceApplyLive();
+      } else if (ceDrag.mode === 'move' && cePts.size === 1) {
+        const k = (ceScale || 1) * MM;
+        c.fx = clamp(ceDrag.fx + (e.clientX - ceDrag.x) / k, -30, 30);
+        c.fy = clamp(ceDrag.fy + (e.clientY - ceDrag.y) / k, -30, 30);
+        ceApplyLive();
+      }
+    });
+    const up = function (e) {
+      if (!cePts.has(e.pointerId)) return;
+      cePts.delete(e.pointerId);
+      if (cePts.size === 0) ceDrag = null;
+      else if (cePts.size === 1) {
+        const c = state.cells[editIdx];
+        const a = Array.from(cePts.values())[0];
+        ceDrag = { mode: 'move', fx: parseFloat(c.fx) || 0, fy: parseFloat(c.fy) || 0, x: a.x, y: a.y };
+      }
+    };
+    pic.addEventListener('pointerup', up);
+    pic.addEventListener('pointercancel', up);
+    pic.addEventListener('wheel', function (e) {
+      if (editIdx < 0) return;
+      const c = state.cells[editIdx];
+      if (!c.img || !state.images[c.img]) return;
+      e.preventDefault();
+      c.fz = clamp((clamp(parseFloat(c.fz) || 1.13, 0.4, 3.5)) * (e.deltaY < 0 ? 1.08 : 1 / 1.08), 0.4, 3.5);
+      ceApplyLive();
+    }, { passive: false });
+    pic.addEventListener('dblclick', function (e) {
+      if (editIdx < 0) return;
+      const c = state.cells[editIdx];
+      if (!c.img) return;
+      e.preventDefault();
+      c.fz = 1.13; c.fx = 0; c.fy = 0;
+      ceApplyLive();
+      toast('누끼를 기본(113%·가운데)으로 되돌렸습니다');
+    });
   }
 
   function bindCellEditor() {
@@ -1649,7 +1784,26 @@
       closeModal('modalCell');
       toast((editIdx + 1) + '번 칸을 비웠습니다');
     });
-    $('#ceDone').addEventListener('click', function () { closeModal('modalCell'); });
+    /* 481 — 이 칸 배지 크기·비율 */
+    [['#ceBs', 'bs'], ['#ceBw', 'bw'], ['#ceBh', 'bh']].forEach(function (pair) {
+      const el = $(pair[0]);
+      if (!el) return;
+      const apply = function () {
+        if (editIdx < 0) return;
+        const v = (parseInt(el.value, 10) || 100) / 100;
+        if (pair[1] === 'bs') editCell(function (c) { c.bs = clampBs(v); });
+        else editCell(function (c) { if (pair[1] === 'bw') c.bw = clampRatio(v); else c.bh = clampRatio(v); });
+      };
+      el.addEventListener('input', apply);
+      el.addEventListener('change', apply);
+    });
+    bindCePic();
+    $('#ceDone').addEventListener('click', function () {
+      save(true);
+      closeModal('modalCell');
+      scheduleRender();
+      toast((editIdx + 1) + '번 칸을 저장했습니다');
+    });
     $('#ceBatch').addEventListener('click', function () {
       closeModal('modalCell');
       const det = $$('.panel details')[0];
@@ -1669,9 +1823,9 @@
       toggleSel(parseInt(b.dataset.i, 10), e.ctrlKey || e.metaKey || e.shiftKey);
       save();
     });
-    $('#btnSelAll').addEventListener('click', function () { setSelection(Array.from({ length: 36 }, function (_, i) { return i; })); save(); });
+    $('#btnSelAll').addEventListener('click', function () { setSelection(Array.from({ length: gridN() }, function (_, i) { return i; })); save(); });
     $('#btnSelEmpty').addEventListener('click', function () {
-      setSelection(Array.from({ length: 36 }, function (_, i) { return i; }).filter(function (i) { return !isFilled(state.cells[i]); }));
+      setSelection(Array.from({ length: gridN() }, function (_, i) { return i; }).filter(function (i) { return !isFilled(state.cells[i]); }));
       save();
     });
     $('#btnSelNone').addEventListener('click', function () { setSelection([firstSel()]); save(); });
@@ -1905,19 +2059,29 @@
       toast('초기화했습니다');
     });
 
-    // 채우기/인쇄
+    // 채우기/인쇄/저장
     $('#btnFillAll').addEventListener('click', function () {
       const src = state.cells[firstSel()];
       if (!isFilled(src)) { toast('먼저 칸 하나를 채우세요'); return; }
-      for (let i = 0; i < CELLN; i++) state.cells[i] = Object.assign(emptyCell(), src);
-      setSelection(Array.from({ length: 36 }, function (_, i) { return i; }));
+      const n = gridN();
+      for (let i = 0; i < n; i++) state.cells[i] = Object.assign(emptyCell(), src);
+      setSelection(Array.from({ length: n }, function (_, i) { return i; }));
       renderSheet(); syncPanel(); save();
-      toast('36칸을 채웠습니다');
+      toast(n + '칸을 채웠습니다');
     });
-    $('#btnPrint').addEventListener('click', function () {
-      if (!state.cells.some(isFilled)) { toast('인쇄할 칸이 없습니다'); return; }
-      window.print();
+    $('#btnPrint').addEventListener('click', doPrint);
+    const p2 = $('#btnPrint2'); if (p2) p2.addEventListener('click', doPrint);
+    const s2 = $('#btnSave2'); if (s2) s2.addEventListener('click', function () {
+      const hint = $('#saveHint');
+      if (hint) hint.innerHTML = inKakao()
+        ? '카톡 안에서 열려 있으면 <b>이미지(PNG) 저장</b>이 가장 확실합니다. PDF·인쇄는 오른쪽 위 <b>⋮ → 다른 브라우저로 열기</b>로 크롬·삼성인터넷에서 눌러 주세요.'
+        : '폰은 저장한 이미지가 <b>사진첩/다운로드</b>에 들어갑니다. PDF는 인쇄 창에서 대상 「PDF로 저장」을 고르세요.';
+      openModal('modalSave');
     });
+    const sp = $('#btnSavePrint'); if (sp) sp.addEventListener('click', function () { closeModal('modalSave'); setTimeout(doPrint, 120); });
+    const spd = $('#btnSavePdf'); if (spd) spd.addEventListener('click', function () { closeModal('modalSave'); setTimeout(doPrint, 120); });
+    const spng = $('#btnSavePng'); if (spng) spng.addEventListener('click', function () { closeModal('modalSave'); savePng(); });
+    bindCellsModal();
 
     // 도움말
     $('#btnHelp').addEventListener('click', function () { openModal('modalHelp'); });
@@ -1940,6 +2104,99 @@
     document.addEventListener('keydown', function (e) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') { /* 브라우저 인쇄 유지 */ }
     });
+  }
+
+  /* ── 483번: 전체 창 인쇄·저장 ───────────────────────────── */
+  function anyFilled() {
+    const n = gridN();
+    for (let i = 0; i < n; i++) if (isFilled(state.cells[i])) return true;
+    return false;
+  }
+  function inKakao() { return /KAKAOTALK/i.test(navigator.userAgent || ''); }
+  function doPrint() {
+    if (!anyFilled()) { toast('인쇄할 칸이 없습니다'); return; }
+    if (inKakao()) {
+      toast('카톡 안에서는 인쇄 창이 막힙니다 — ⋮ → 다른 브라우저로 열기로 크롬에서 눌러 주세요', 5200);
+      return;
+    }
+    try { window.print(); } catch (e) { toast('인쇄 창을 열지 못했습니다 — [저장]의 이미지 저장을 써 보세요'); }
+  }
+  function savePng() {
+    if (!anyFilled()) { toast('저장할 칸이 없습니다'); return; }
+    const sheet = $('#sheet'), ps = $('#paperScale');
+    if (!window.html2canvas) { toast('이미지 저장 도구를 불러오지 못했습니다 — 새로고침 후 다시'); return; }
+    if (ps) ps.dataset.tf = ps.style.transform || '';
+    if (ps) ps.style.transform = 'none';
+    toast('이미지로 저장하는 중…', 5000);
+    window.html2canvas(sheet, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, width: sheet.offsetWidth, height: sheet.offsetHeight })
+      .then(function (cv) {
+        if (ps) ps.style.transform = ps.dataset.tf || '';
+        cv.toBlob(function (b) {
+          if (!b) { toast('이미지 저장에 실패했습니다'); return; }
+          const a = document.createElement('a');
+          const url = URL.createObjectURL(b);
+          const d = new Date();
+          const nm = 'KTS_쇼카드_' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + '_' + gridCols() + 'x' + gridRows() + '.png';
+          a.href = url; a.download = nm;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+          toast('이미지로 저장했습니다 — 사진첩/다운로드에서 확인하세요');
+        }, 'image/png');
+      })
+      .catch(function () {
+        if (ps) ps.style.transform = ps.dataset.tf || '';
+        toast('이미지 저장에 실패했습니다 — [PDF로 저장]을 써 보세요');
+      });
+  }
+
+  /* ── 484번: 칸 수 정하기 (표 만들 듯이 2×5 ~ 4×9) ───────────── */
+  let cgCols = 4, cgRows = 9;
+  function paintCellGrid() {
+    const wrap = $('#cellGrid');
+    if (!wrap) return;
+    wrap.style.gridTemplateColumns = 'repeat(3, auto)';
+    wrap.textContent = '';
+    for (let r = 5; r <= 9; r++) {
+      for (let c = 2; c <= 4; c++) {
+        const i = document.createElement('i');
+        i.dataset.c = c; i.dataset.r = r;
+        i.classList.toggle('on', c <= cgCols && r <= cgRows);
+        wrap.appendChild(i);
+      }
+    }
+    const now = $('#cgNow');
+    if (now) now.textContent = cgCols + ' × ' + cgRows + ' · ' + (cgCols * cgRows) + '칸';
+  }
+  function bindCellsModal() {
+    const chip = $('#chipCells');
+    if (chip) chip.addEventListener('click', function () {
+      cgCols = gridCols(); cgRows = gridRows(); paintCellGrid(); openModal('modalCells');
+    });
+    const wrap = $('#cellGrid');
+    if (wrap && !wrap.dataset.bind) {
+      wrap.dataset.bind = '1';
+      wrap.addEventListener('pointerover', function (e) {
+        const i = e.target.closest('i[data-c]');
+        if (!i) return;
+        cgCols = parseInt(i.dataset.c, 10); cgRows = parseInt(i.dataset.r, 10);
+        paintCellGrid();
+      });
+      wrap.addEventListener('click', function (e) {
+        const i = e.target.closest('i[data-c]');
+        if (!i) return;
+        cgCols = parseInt(i.dataset.c, 10); cgRows = parseInt(i.dataset.r, 10);
+        applyCellGrid();
+      });
+    }
+    const ap = $('#btnCellsApply');
+    if (ap) ap.addEventListener('click', applyCellGrid);
+  }
+  function applyCellGrid() {
+    state.settings.cols = cgCols; state.settings.rows = cgRows;
+    if (state.sel.some(function (i) { return i >= gridN(); })) state.sel = [0];
+    closeModal('modalCells');
+    renderSheet(); syncPanel(); applyZoom(); save(true);
+    toast('A4 ' + cgCols + '×' + cgRows + ' · ' + gridN() + '칸으로 바꿨습니다');
   }
 
   function applyOffset() {
