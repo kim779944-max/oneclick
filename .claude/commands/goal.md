@@ -12,7 +12,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Task, mcp__playwright__*
 1. **말로 통과시키지 않는다.** 통과는 `inspector` 의 2차 감수 결과와 스크린샷으로만 인정한다.
 2. **한 번에 하나.** 목표가 여러 개면 하나씩 끝낸다(동시 수정 금지).
 3. **고치면 다시 1차부터.** 1차(실입력) 통과 → 2차(비전 감수) 통과 → 그때 `완료`.
-4. **최대 3회전.** 3회전에도 통과 못 하면 결함 목록과 막힌 이유를 남기고 `검수 대기` 로 멈춘다(무한 반복 금지).
+4. **최대 3회전(1차 고치기 기준).** 2차 제미나이 감수는 회차 전체에서 **1회만** 부르고 재감수하지 않는다(2026-12-10 지시: 3회 → 1회). 3회전에도 통과 못 하면 결함 목록과 막힌 이유를 남기고 `검수 대기` 로 멈춘다(무한 반복 금지).
 5. **결제·발송·삭제는 하지 않는다.** 이 명령은 화면과 파일만 다룬다.
 
 ## 1) 통과 기준을 먼저 적는다 (기계가 읽을 수 있게)
@@ -28,7 +28,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Task, mcp__playwright__*
     "PDF·이미지·한글(.hwpx)·워드(.docx) 저장이 실제로 파일을 만듦",
     "콘솔 에러 0건 · 390px 가로 스크롤 0",
     "1차 스크린샷 + 2차 비전 감수 판정 '합격'",
-    "2차 fixes 3개 적출 → 3개 모두 반영 → 재감수 합격"
+    "2차 1회 → fixes 반영 → 1차(Playwright)로 재확인 (재감수 없음)"
   ],
   "fail_notes": []
 }
@@ -42,7 +42,7 @@ allowed-tools: Read, Write, Edit, Bash, Glob, Grep, Task, mcp__playwright__*
   c. 배포 대기 — 라이브 URL 200 확인
   d. inspector 1차 — Playwright MCP로 실입력·실클릭·콘솔·390px·스크린샷
   e. inspector 2차 — /api/vision-qa 로 verdict + fixes(고칠 점 3개 이상) 적출
-  f. builder 가 fixes 3개를 모두 반영 → 1차 재검수(콘솔·390px·캡처) → 2차 재감수
+  f. builder 가 fixes 3개를 모두 반영 → 1차 재검수(콘솔·390px·캡처)로 확인 끝 (2차 재감수 없음 · 제미나이는 회차당 1회)
   g. "합격 + fixes 3개 반영" 이면 종료, 아니면 fail_notes 에 적고 회전 N+1
 ```
 
