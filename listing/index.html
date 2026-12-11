@@ -273,6 +273,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
 <link rel="stylesheet" href="../shared/kts-print.css">
 <link rel="stylesheet" href="print.css">
 <script src="../shared/profile-sync.js?v=20261128b"></script>
+<script src="mapcomp.js?v=20261211a"></script>
 <script src="../shared/kts-ui.js" defer></script>
 <link rel="stylesheet" href="/shared/tour.css?v=20261210b">
 <script src="/shared/tour.js?v=20261210b"></script>
@@ -758,7 +759,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
     var gongbuTarget = (EMB || PREV) ? ' target="_blank" rel="noopener"' : '';   /* 011 §3-1 — 만들기 화면(미리보기)에서는 새 탭: 쓰던 화면을 떠나지 않는다 */
     if (!EMB && has(l.address)) gongbuHref += '&from=' + (PREV ? 'build' : 'listing') + '&m=' + encodeURIComponent(l.id || '');
     /* 사진 중심 카드: 사진이 없으면 지적항공도를 대표사진으로 */
-    var mapImg = (l.map && /map-proxy/.test(l.map)) ? l.map : mapPx(vwMap(l.lat, l.lng, 1000, 680, 17));
+    var mapImg = vwMap(l.lat, l.lng, 1000, 680, 17);   /* 화면용 — 캔버스용 그림은 그린 뒤(KTS_MAPCOMP) data: 로 바꿔 끼운다 */
     var heroImg = photos[0] || mapImg;
     var p2Sheet = p2Of(l, c, p, f, ds);
 
@@ -769,7 +770,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
         '<div class="phead print-only"><b>KTS 원클릭 매물장</b><span>매물번호 ' + esc(l.id) + ' · 출력 ' + ds + '</span></div>' +
         '<div class="hero noprint' + (heroImg ? ' fill' : ' map') + '" id="hero">' +
           (heroImg
-            ? '<img id="heroImg"' + (photos[0] ? '' : ' crossorigin="anonymous" data-map="1"') + ' src="' + esc(heroImg) + '" alt="' + esc(l.title) + (photos[0] ? ' 사진' : ' 지적항공도') + '">' +
+            ? '<img id="heroImg"' + (photos[0] ? '' : ' data-map="1"') + ' src="' + esc(heroImg) + '" alt="' + esc(l.title) + (photos[0] ? ' 사진' : ' 지적항공도') + '">' +
               (photos[0] ? '' : '<span class="maplbl">지적항공도</span>')
             : '<p class="addrtxt"><b>' + esc(l.address || '주소 미확인') + '</b>사진을 넣으면 이 자리에 대표 사진이 들어갑니다</p>') +
           (l.private ? '<span class="pv">비공개 매물</span>' : '') +
@@ -777,7 +778,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
           (photos.length ? '<span class="cnt" id="cnt">1/' + photos.length + '</span>' : '') + '</div>' +
         (photos.length ? '<div class="thumb" id="thumbs">' + slots + '</div>' : '') +
         (photos.length ? '<div class="strip print-only">' + photos.map(function (s) { return '<img src="' + esc(s) + '" alt="">'; }).join('') + '</div>'
-          : (mapImg ? '<div class="strip print-only strip-map"><img crossorigin="anonymous" data-map="1" src="' + esc(mapImg) + '" alt="지적항공도"><span class="maplbl">지적항공도 · ' + esc(l.address || '') + '</span></div>' : '')) +   /* 011 — 사진 0장이면 지적항공도로 마감 */   /* 012 — 사진 0장이면 빈 46mm 띠를 만들지 않는다 */
+          : (mapImg ? '<div class="strip print-only strip-map"><img data-map="1" src="' + esc(mapImg) + '" alt="지적항공도"><span class="maplbl">지적항공도 · ' + esc(l.address || '') + '</span></div>' : '')) +   /* 011 — 사진 0장이면 지적항공도로 마감 */   /* 012 — 사진 0장이면 빈 46mm 띠를 만들지 않는다 */
         '<div class="titleblk"><div class="chips"><span class="chip deal">' + U(l.deal) + '</span><span class="chip">' + U(l.type) + '</span>' + (l.private ? '<span class="chip pvt">비공개 매물</span>' : '') + (l.sample ? '<span class="chip pvt">예시</span>' : '') + '</div>' +
           '<h1>' + esc(l.title) + '</h1><p class="addr">' + I('pin') + U(l.address) + '</p>' +
           '<div class="pricebox"><div class="price">' + priceMain + '</div><p class="psub">' + psub + '</p></div></div>' +
@@ -840,6 +841,15 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
     }
     if (!(l.leases || []).length) { var ls = S.querySelector('.leases'); if (ls) ls.remove(); }
     if (!pts.length) { var hl = S.querySelector('.highlights'); if (hl) hl.remove(); }
+
+    /* 011 §6-7 — 사진이 없으면 위성 타일 + 지적 경계로 지적항공도를 직접 그려 끼운다(캔버스·PNG에 그대로 담김) */
+    MAPJOB = null; MAPINFO = null;
+    if (!photos[0] && has(l.lat) && has(l.lng) && window.KTS_MAPCOMP) {
+      MAPJOB = KTS_MAPCOMP.draw(l.lat, l.lng, { w: 1000, h: 680, z: 18 }).then(function (r) {
+        MAPINFO = { ok: true, parcels: r.parcels, hit: r.hit };
+        Array.prototype.forEach.call(document.querySelectorAll('#sheet img[data-map]'), function (im) { im.src = r.url; });
+      }, function (e) { MAPINFO = { ok: false, err: (e && e.message) || String(e) }; });
+    }
 
     /* 11장 P2 — 표 안 「미확인」 칸을 누르면 그 주소로 4대 공부를 바로 연다 */
     Array.prototype.forEach.call(S.querySelectorAll('.overview tr'), function (tr) {
@@ -924,7 +934,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
   window.addEventListener('message', function (e) { if (e.origin !== location.origin && location.protocol !== 'file:') return; var d = e.data; if (d && d.type === 'kts-listing' && d.listing) { MSG = d.listing; if (READY) render(MSG); } });
   window.KTS_LISTING = { render: render, calc: calc, reply: reply, vcard: vcard, current: function () { return CUR; }, png: function (w) { return window.KTS_LISTING_PNG(w); } };
   /* ── 011 §6 — 이미지(PNG): 718px 폭 · 2배 · 흰 종이 · 지도는 프록시로(최대 4초 기다림) ── */
-  var H2C = null, PNG_INFO = null, MAPR = null;
+  var H2C = null, PNG_INFO = null, MAPR = null, MAPJOB = null, MAPINFO = null;
   function h2c() {
     if (window.html2canvas) return Promise.resolve(window.html2canvas);
     if (H2C) return H2C;
@@ -937,6 +947,10 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
   }
   function maps() { return Array.prototype.slice.call(document.querySelectorAll('#sheet img[data-map]')); }
   function waitMaps(ms) {
+    var t0 = Date.now();
+    return Promise.race([new Promise(function (r) { setTimeout(r, 9000); }), MAPJOB || Promise.resolve()]).then(function () { return waitImgs(Math.max(1000, ms - (Date.now() - t0))); });
+  }
+  function waitImgs(ms) {
     return Promise.race([new Promise(function (r) { setTimeout(r, ms); }), Promise.all(maps().map(function (im) {
       return im.complete ? 0 : new Promise(function (r) { im.addEventListener('load', r, { once: true }); im.addEventListener('error', r, { once: true }); });
     }))]);
@@ -974,7 +988,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
               var orig = maps(), tgc = doc.getElementById(which === 'p1' ? 'sheet' : which);
               Array.prototype.forEach.call(doc.querySelectorAll('#sheet img[data-map]'), function (im, i) {
                 var o = orig[i];
-                if (!(o && o.naturalWidth)) {
+                if (!(o && o.naturalWidth && /^data:/.test(o.currentSrc || o.src))) {
                   var d = doc.createElement('div'); d.className = 'addrcard';
                   d.innerHTML = '<b>' + esc((CUR && CUR.address) || '주소') + '</b><span>지적항공도는 잠시 뒤 다시</span>';
                   im.parentNode.replaceChild(d, im); im = d;
@@ -1003,13 +1017,14 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
   window.__KTS_MAPCHK = function () {                                 /* 지도가 캔버스에 실제로 담기는지(오염 없이) */
     var im = document.querySelector('#sheet [data-map]');
     if (!im) return { map: false };
+    if (MAPJOB && !MAPINFO) return { map: true, loaded: false, drawing: true };
     if (!im.complete || !im.naturalWidth) return { map: true, loaded: false };
     var c = document.createElement('canvas'); c.width = 48; c.height = 48;
     var x = c.getContext('2d');
     try { x.drawImage(im, 0, 0, 48, 48); var d = x.getImageData(0, 0, 48, 48).data; } catch (e) { return { map: true, loaded: true, cors: false, err: e.name }; }
     var set = {}, lum = 0;
     for (var i = 0; i < d.length; i += 4) { set[(d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)] = 1; lum += (d[i] + d[i + 1] + d[i + 2]) / 3; }
-    return { map: true, loaded: true, cors: true, nat: [im.naturalWidth, im.naturalHeight], colors: Object.keys(set).length, lum: Math.round(lum / (d.length / 4)) };
+    return { map: true, loaded: true, cors: true, nat: [im.naturalWidth, im.naturalHeight], colors: Object.keys(set).length, lum: Math.round(lum / (d.length / 4)), drawn: MAPINFO };
   };
   window.__KTS_PV2 = function () {
     return {
