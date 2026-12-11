@@ -8,15 +8,27 @@
  *   single : 일반 사진 1장 → 좌우 제한 회전(기본 ±45°, 넘지 않음). 벽이 휘지 않게 평면 이동 + 아주 약한 기울기만.
  *   multi  : 일반 사진 2~6장 → 공간 전환(‹ › · 자동 3초 · 멈춤 · 핫스팟). 시차는 낮게(살짝만 입체).
  *   360    : 2:1 사진 → 구형 360°(Three.js). 위아래 끝은 시야 제한 + 가림 띠로 이음새를 감춘다.
- *  Three.js 는 360 에만, CDN 1개(three@0.160). 실패하면 그 자리에 [사진으로 보기] 로 대체 — 빈 화면 금지.
+ *  Three.js 는 360 에만, CDN 2곳 + 로컬 사본(/shared/three.module.min.js) (three@0.160). 실패하면 그 자리에 [사진으로 보기] 로 대체 — 빈 화면 금지.
  */
 (function (root) {
   'use strict';
-  var THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
+  /* 015 — CDN 2곳 → 로컬 사본. 하나 막혀도 3D가 열린다. */
+  var THREE_URLS = [
+    'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js',
+    'https://unpkg.com/three@0.160.0/build/three.module.min.js',
+    '/shared/three.module.min.js'
+  ];
+  var THREE_URL = THREE_URLS[0];              /* 기존 키 이름 유지(다른 곳에서 읽어도 안 깨지게) */
   var threeP = null;
   function loadThree() {
     if (root.__KTS_THREE) return Promise.resolve(root.__KTS_THREE);
-    if (!threeP) threeP = new Function('u', 'return import(u)')(THREE_URL).then(function (m) { root.__KTS_THREE = m; return m; });
+    if (threeP) return threeP;
+    threeP = (function next(i) {
+      if (i >= THREE_URLS.length) return Promise.reject(new Error('three_unavailable'));
+      return new Function('u', 'return import(u)')(THREE_URLS[i])
+        .then(function (m) { root.__KTS_THREE = m; root.__KTS_THREE_SRC = THREE_URLS[i]; return m; })
+        .catch(function () { return next(i + 1); });
+    })(0).catch(function (e) { threeP = null; throw e; });   /* 실패는 캐시하지 않는다 */
     return threeP;
   }
   function h(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
@@ -295,5 +307,5 @@
     });
   }
 
-  root.KTSTour = { view: view, tabs: tabs, detect: detect, loadThree: loadThree, THREE_URL: THREE_URL, full: fullToggle };
+  root.KTSTour = { view: view, tabs: tabs, detect: detect, loadThree: loadThree, THREE_URL: THREE_URL, THREE_URLS: THREE_URLS, full: fullToggle };
 })(window);

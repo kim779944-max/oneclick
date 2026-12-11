@@ -2655,11 +2655,18 @@ function v3texPlan(vw){
 var v3sat=new Map();
 function v3satTile(z,x,y){
   var k=S.key+'/'+z+'/'+x+'/'+y, t=v3sat.get(k); if(t) return t;
-  t={img:new Image(),ok:false,fail:false};
+  var ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
+  t={img:new Image(),ok:false,fail:false,src:'vworld'};
   t.img.crossOrigin='anonymous'; t.img.decoding='async';
-  t.img.onload=function(){ t.ok=true; if(V3.TX) V3.TX.next=0 };
-  t.img.onerror=function(){ t.fail=true; if(V3.TX) V3.TX.next=0 };
-  t.img.src='https://api.vworld.kr/req/wmts/1.0.0/'+encodeURIComponent(S.key)+'/Satellite/'+z+'/'+y+'/'+x+'.jpeg';
+  t.img.onload=function(){ t.ok=true; if(!V3.st.satSrc) V3.st.satSrc=t.src; if(V3.TX) V3.TX.next=0 };
+  t.img.onerror=function(){
+    if(z<=18 && t.src!=='esri'){                     /* 015 — 브이월드 막히면 Esri(z18 상한 · 국내 z19는 회색) */
+      t.src='esri'; t.img.src=ESRI+z+'/'+y+'/'+x; return;
+    }
+    t.fail=true; if(V3.TX) V3.TX.next=0;
+  };
+  if(!S.key||z>19){ t.src='esri'; t.img.src=ESRI+Math.min(z,18)+'/'+y+'/'+x }   /* 키 없으면 바로 Esri(2D와 같게) */
+  else t.img.src='https://api.vworld.kr/req/wmts/1.0.0/'+encodeURIComponent(S.key)+'/Satellite/'+z+'/'+y+'/'+x+'.jpeg';
   v3sat.set(k,t); return t;
 }
 function v3texPaint(){
@@ -2668,9 +2675,8 @@ function v3texPaint(){
   g.fillStyle='rgb(115,115,115)'; g.fillRect(0,0,TX.c.width,TX.c.height);
   for(var ty=TX.ty0;ty<=TX.ty1;ty++) for(var tx=TX.tx0;tx<=TX.tx1;tx++){
     tot++;
-    if(!S.key){ fail++; continue }
     var t=v3satTile(TX.tz,((tx%TX.n)+TX.n)%TX.n,ty);
-    if(t.ok){ try{ g.drawImage(t.img,(tx-TX.tx0)*256,(ty-TX.ty0)*256,256,256); ok++ }catch(e){ fail++ } }
+    if(t.ok){ try{ g.drawImage(t.img,(tx-TX.tx0)*256,(ty-TX.ty0)*256,256,256); ok++; if(!V3.st.satSrc) V3.st.satSrc=t.src }catch(e){ fail++ } }
     else if(t.fail) fail++;
     else pend++;
   }
@@ -2689,11 +2695,23 @@ function v3texPaint(){
   return true;
 }
 function v3reset(){ V3.yaw=0; V3.pitch=38; V3.dist=V3.G?V3.G.ext*1.05:800; V3.dirty=true }
+/* 015 — 크기 재기는 v3draw 밖에서(열 때·창 크기 바뀔 때만). 회전 프레임마다 레이아웃을 강제하지 않는다 */
+var V3D={d:1,w:0,h:0,lw:60,lh:18,dt:null};
+function v3size(){
+  var c=V3.cv; if(!c) return;
+  var d=Math.min(2,window.devicePixelRatio||1), w=c.clientWidth||360, h=c.clientHeight||392;
+  if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){ c.width=Math.round(w*d); c.height=Math.round(h*d) }
+  V3D.d=d; V3D.w=w; V3D.h=h; v3dtMeasure();
+}
+function v3dtMeasure(){
+  var dtg=$('#demoTag');
+  V3D.dt=(dtg&&dtg.offsetParent&&dtg.style.display!=='none')?{t:dtg.offsetTop,b:dtg.offsetTop+dtg.offsetHeight,l:dtg.offsetLeft,r:dtg.offsetLeft+dtg.offsetWidth}:null;
+}
 function v3draw(){
   var gl=V3.gl, G=V3.G; if(!gl||!G) return;
-  var t0=performance.now(), cv3=V3.cv, d=Math.min(2,window.devicePixelRatio||1);
-  var w=cv3.clientWidth||360, h=cv3.clientHeight||392;
-  if(cv3.width!==Math.round(w*d)||cv3.height!==Math.round(h*d)){ cv3.width=Math.round(w*d); cv3.height=Math.round(h*d) }
+  var t0=performance.now(), cv3=V3.cv;
+  if(!V3D.w) v3size();
+  var d=V3D.d, w=V3D.w, h=V3D.h;
   gl.viewport(0,0,cv3.width,cv3.height);
   gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   var yr=V3.yaw*Math.PI/180, pr=V3.pitch*Math.PI/180;
@@ -2758,10 +2776,10 @@ function v3draw(){
   if(V3.lab&&PC&&PC.jibun!==undefined){
     var p=V3.lab, cx=M[0]*p[0]+M[4]*p[1]+M[8]*p[2]+M[12], cy=M[1]*p[0]+M[5]*p[1]+M[9]*p[2]+M[13], cw=M[3]*p[0]+M[7]*p[1]+M[11]*p[2]+M[15];
     var sx=(cx/cw*0.5+0.5)*w, sy=(1-(cy/cw*0.5+0.5))*h;
-    if(cw>0&&sx>20&&sx<w-20&&sy>22&&sy<h-4){ lb.textContent=PC.jibun||'내 필지';
-      var dtg=$('#demoTag'), lh=lb.offsetHeight||18, lw=lb.offsetWidth||60;   /* 473 — 예시 띠와 겹치면 띠 아래로 */
-      if(dtg&&dtg.offsetParent&&dtg.style.display!=='none'){ var dtT=dtg.offsetTop, dtB=dtT+dtg.offsetHeight, dtL=dtg.offsetLeft, dtR=dtL+dtg.offsetWidth;
-        if(sx+lw/2>dtL&&sx-lw/2<dtR&&sy>dtT&&sy-lh<dtB) sy=dtB+lh+3 }
+    if(cw>0&&sx>20&&sx<w-20&&sy>22&&sy<h-4){ var ltx=PC.jibun||'내 필지';
+      if(lb.textContent!==ltx){ lb.textContent=ltx; lb.classList.remove('hide'); V3D.lw=lb.offsetWidth||60; V3D.lh=lb.offsetHeight||18; v3dtMeasure() }   /* 015 — 글자를 바꿀 때만 잰다 */
+      var lh=V3D.lh, lw=V3D.lw, DT=V3D.dt;   /* 473 — 예시 띠와 겹치면 띠 아래로 */
+      if(DT){ if(sx+lw/2>DT.l&&sx-lw/2<DT.r&&sy>DT.t&&sy-lh<DT.b) sy=DT.b+lh+3 }
       lb.style.left=sx+'px'; lb.style.top=sy+'px'; lb.classList.remove('hide') }
     else lb.classList.add('hide');
   } else lb.classList.add('hide');
@@ -2784,7 +2802,7 @@ function v3start(){ if(V3.on&&!V3.raf&&!document.hidden) V3.raf=requestAnimation
 function v3paintMode(m){
   document.querySelectorAll('#vmode button').forEach(function(b){ b.classList.toggle('on',b.getAttribute('data-v')===m) });
   $('.mapwrap').classList.toggle('m3d',m==='3d');
-  if(m==='3d') setTimeout(v3placeTop,0);
+  if(m==='3d') setTimeout(function(){ v3placeTop(); if(V3.on){ v3size(); V3.dirty=true } },0);
 }
 function v3exit(){
   V3.want=false; V3.gen++; V3.on=false;
@@ -2812,9 +2830,10 @@ function v3enter(){
 function v3open(my){
   if(my!==V3.gen) return;
   v3destroy(); /* 중복 진입 대비 — 이전 컨텍스트를 먼저 지운다 */
-  V3.t0=performance.now(); V3.st.firstMs=-1;
+  V3.t0=performance.now(); V3.st.firstMs=-1; V3.st.satSrc='';
   var c=$('#cv3d'), gl=null;
   c.classList.remove('hide');
+  V3.cv=c; V3D.w=0; v3size();   /* 015 */
   try{ gl=c.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:true})||c.getContext('experimental-webgl',{alpha:true}) }catch(e){ gl=null }
   V3.cv=c;
   if(!gl){ v3fail('이 기기에서는 3D를 켤 수 없습니다 — 2D로 계속 봅니다'); return }
@@ -2880,7 +2899,8 @@ document.querySelectorAll('#ex3d button').forEach(function(b){
   });
 });
 document.addEventListener('visibilitychange',function(){ if(document.hidden){ if(V3.raf){ cancelAnimationFrame(V3.raf); V3.raf=0 } } else v3start() });
-window.addEventListener('resize',function(){ if(V3.on) V3.dirty=true });
+window.addEventListener('resize',function(){ if(V3.on){ v3size(); V3.dirty=true } });
+try{ new ResizeObserver(function(){ if(V3.on){ v3size(); V3.dirty=true } }).observe($('#cv3d')) }catch(e){}   /* 015 */
 /* 검수용 읽기 전용 상태(손님 화면에는 영향 없음) */
 window.__KTS_3D=function(){
   var med=0; if(V3.iv.length){ var a=V3.iv.slice().sort(function(x,y){return x-y}); med=a[a.length>>1] }
