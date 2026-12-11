@@ -87,7 +87,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:32px}
 .choose{border:2px solid var(--red);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--bg)}
 .hand{margin-top:18px}
 .hand .two{margin-top:4px}
-@media(max-width:600px){.top{grid-template-columns:1fr}.read b{font-size:32px}.read div{min-width:0;flex:1 1 0;padding:10px 12px}}
+@media(max-width:600px){.tabs{gap:0;padding:0 8px;scrollbar-width:none}.tabs button{padding:12px 9px;font-size:15px}.top{grid-template-columns:1fr}.read b{font-size:32px}.read div{min-width:0;flex:1 1 0;padding:10px 12px}}
 </style>
 <script src="../shared/kts-ui.js" defer></script>
 </head>
@@ -312,7 +312,7 @@ function addItems(bs,ss){let nb=0,ns=0,no=buyers.reduce((m,b)=>Math.max(m,+b.no|
   for(const o of ss){if(!o||typeof o!=='object')continue;const url=safeUrl(str(o.url));const k=keyOf({...o,url});if(sells.some(s=>keyOf(s)===k))continue;
     sells.push({_id:uid(),source:str(o.source),url,postedAt:str(o.postedAt),title:str(o.title),region:str(o.region),propType:str(o.propType),deal:str(o.deal),price:str(o.price),area:str(o.area),features:str(o.features),phone:str(o.phone),createdAt:Date.now()+ns});ns++}
   for(const o of bs){if(!o||typeof o!=='object')continue;const url=safeUrl(str(o.url));const k=keyOf({...o,url});if(buyers.some(b=>keyOf(b)===k))continue;
-    buyers.push({_id:uid(),no:++no,source:str(o.source),url,postedAt:str(o.postedAt),title:str(o.title),region:str(o.region),propType:str(o.propType),deal:str(o.deal),budget:str(o.budget),area:str(o.area),purpose:str(o.purpose),contact:str(o.contact),phone:str(o.phone),status:'신규',consentAt:'',memo:'',cands:[],createdAt:Date.now()});nb++}
+    buyers.push({_id:uid(),no:++no,source:str(o.source),url,postedAt:str(o.postedAt),title:str(o.title),region:str(o.region),propType:str(o.propType),deal:str(o.deal),budget:str(o.budget),area:str(o.area),purpose:str(o.purpose),contact:str(o.contact).replace(/0\d{1,2}-\*+-\*+/g,'').replace(/^[\s,·:/-]+|[\s,·:/-]+$/g,''),phone:str(o.phone),status:'신규',consentAt:'',memo:'',cands:[],createdAt:Date.now()});nb++}
   sortAll();saveNow();render();return {nb,ns}}
 async function goIn(t){
   const el=$('#inMsg');if(!t){el.textContent='붙여넣은 글이 없어요.';return}
