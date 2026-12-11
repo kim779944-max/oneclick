@@ -610,7 +610,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
       var rent = c.month != null ? c.month : (has(p.rent) ? +p.rent : 0);
       var intr = c.mi != null ? c.mi : (loan ? loan * 0.045 / 12 : 0);
       var debt = loan + dep, ratio = Math.round(debt / sale * 1000) / 10, inv = Math.max(0, sale - debt), net = rent - intr;
-      var yl = inv && rent ? Math.round(net * 12 / inv * 1000) / 100 : null;
+      var yl = inv && rent ? Math.round(net * 12 / inv * 10000) / 100 : null;
       var vd = (ratio >= 90 || net < 0) ? ['warn', '주의'] : (ratio >= 70 || (dep && dep / sale >= 0.25)) ? ['need', '확인 필요'] : ['safe', '안전'];
       var bad = [];
       bad.push('<span class="rbadge ' + vd[0] + '">' + vd[1] + '</span>');
@@ -628,7 +628,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
     if (hasTx) {
       h += '<section class="panel block" data-sec="실거래"><div class="sectitle">' + I('trend') + '<h2>주변 실거래가</h2><span class="tag">최근 ' + tx.length + '건</span></div>' +
         '<div class="ltw"><table><thead><tr><th>계약</th><th>위치</th><th>면적</th><th>금액</th><th>용도</th></tr></thead><tbody>' +
-        tx.map(function (t) { return '<tr><td>' + esc(t.ym || '') + '</td><td>' + esc(t.jibun || '') + '</td><td>' + esc(t.area || '') + '</td><td>' + esc(t.amount || '') + '</td><td>' + esc(t.name || '') + '</td></tr>'; }).join('') +
+        tx.map(function (t) { return '<tr><td>' + esc(t.ym || '') + '</td><td>' + esc(t.jibun || '') + '</td><td>' + esc(t.area || '') + '</td><td>' + (typeof t.amount === 'number' || /^\d+$/.test(String(t.amount || '')) ? wonE(+t.amount) : esc(t.amount || '')) + '</td><td>' + esc(t.name || '') + '</td></tr>'; }).join('') +
         '</tbody></table></div><p class="src">출처 — 국토교통부 실거래가 공개 자료(같은 읍·면·동 최근 거래, 최대 5건).</p></section>';
     }
     return h + '</section>';
@@ -695,7 +695,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
         if (has(ld.farmPyeong)) irows.push(['개간(전·답)', pyT(ld.farmPyeong)]);
       }
       if (Array.isArray(l.special) && l.special.length) irows.push(['특이사항', esc(l.special.join(' · '))]);
-      incomeHtml = '<section class="panel income block"><div class="sectitle">' + I('layers') + '<h2>' + (ic ? '수익형 개요' : '필지 개요') + '</h2><span class="tag">' + (ic ? '분양가와 매매가 따로' : '면적 단위 평·㎡') + '</span></div>' +
+      incomeHtml = '<section class="panel income block"><div class="sectitle">' + I('layers') + '<h2>' + (ic && (has(ic.bunyangPrice) || has(ic.buildingName)) ? '수익형 개요' : '필지 개요') + '</h2><span class="tag">' + (ic && has(ic.bunyangPrice) ? '분양가와 매매가 따로' : '면적 단위 평·㎡') + '</span></div>' +
         '<table class="spec"><tbody>' + irows.map(function (s) { return '<tr><th scope="row">' + s[0] + '</th><td>' + s[1] + '</td></tr>'; }).join('') + '</tbody></table></section>';
     }
     var calcHtml = '<details class="calc noprint"><summary>계산식·숫자 검증 보기</summary><ul>' +
@@ -861,6 +861,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
     var inc = S.querySelector('.income'); if (inc && !inc.querySelector('.spec tr')) inc.remove();
     /* 접힌 계산식 안의 빈 값은 「—」(1면 미확인 개수에 넣지 않는다) */
     Array.prototype.forEach.call(S.querySelectorAll('.calc span.unk'), function (u) { u.className = 'none'; u.textContent = '—'; });
+    Array.prototype.forEach.call(S.querySelectorAll('.stats .note'), function (n) { if (/^\s*감정가 미확인\s*$/.test(n.textContent)) n.textContent = ''; });
     var ovTag = S.querySelector('.overview .tag'); if (ovTag) ovTag.textContent = '부동산 제원 ' + S.querySelectorAll('.overview .spec tr').length + '항목';
     var stA = S.querySelectorAll('.stats .stat'), stN = 0;
     Array.prototype.forEach.call(stA, function (a) { if (a.querySelector('strong .unk, strong.unk') || /^\s*미확인\s*$/.test((a.querySelector('strong') || {}).textContent || '')) a.remove(); else stN++; });
