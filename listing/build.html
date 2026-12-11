@@ -60,7 +60,17 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
 .gap4{display:flex;flex-direction:column;gap:6px}
 .easy-h{font-size:17px;margin-bottom:8px;letter-spacing:-.5px}
 #easyBox #rawIn{min-height:96px;font-size:15px;line-height:1.55}
-.ebtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.ebtns{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px}
+/* 016 — 사진 고르기·지우기는 보조 접힘 */
+.ephoto{grid-template-columns:1fr}
+.ephoto #rvBtn{justify-self:start;padding:0 18px}
+.auxrow{display:grid;gap:8px;margin:8px 0 2px}
+.auxrow #ph{min-height:48px;padding:10px;width:100%}
+.auxrow .btn{min-height:48px;width:100%}
+#auxBox>summary{list-style:none;cursor:pointer}
+#auxBox>summary::-webkit-details-marker{display:none}
+#auxBox>summary::after{content:'+';margin-left:auto;font-weight:900;color:var(--amber2)}
+#auxBox[open]>summary::after{content:'−'}
 .ebtns .big{grid-column:1/-1;min-height:56px;font-size:17px;font-weight:800}
 .ebtns .btn{min-height:48px}
 .ephoto{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
@@ -111,7 +121,7 @@ html[data-kts-theme="light"] .rentcard .rw{color:#a16207}
 <script src="../shared/kts-ui.js" defer></script>
 </head>
 <body>
-<div class="bar"><span class="brandicon" aria-hidden="true"><i></i><i></i><i></i></span><b>매물장 만들기</b><span class="sp"></span><a class="btn" href="./" style="min-height:44px;font-size:13px">매물장 보기</a><span class="k-theme2" role="group" aria-label="화면 어두운·밝은 고르기"><button type="button" data-kts-theme-set="dark" aria-pressed="true" title="어두운 화면 — 남색 바탕에 주황" aria-label="어두운 화면 — 남색 바탕에 주황">어두운</button><button type="button" data-kts-theme-set="light" aria-pressed="false" title="밝은 화면 — 흰 바탕에 남색" aria-label="밝은 화면 — 흰 바탕에 남색">밝은</button></span></div>
+<div class="bar"><span class="brandicon" aria-hidden="true"><i></i><i></i><i></i></span><b>매물장 만들기</b><span class="sp"></span><a class="btn" href="./" style="min-height:44px;font-size:13px">매물장 보기</a><button class="k-theme" type="button" aria-label="화면 밝게 보기"></button></div>
 <main class="lay">
   <!-- 009 ① 첫 화면 — 글 한 칸 + 사진 한 칸 + 정리 두 버튼. 나머지 칸은 ③ 상세(접힘)로 내렸다 -->
   <section class="box noprint" id="easyBox">
@@ -124,18 +134,24 @@ html[data-kts-theme="light"] .rentcard .rw{color:#a16207}
     <div class="ebtns">
       <button type="button" class="btn or big" id="rawRule">1초 정리</button>
       <button type="button" class="btn" id="rawAi">AI 정밀 정리 <small id="aiLeft" class="note">오늘 2건</small></button>
-      <button type="button" class="btn" id="rawClr">지우기</button>
     </div>
     <p class="note" id="rawHint">[1초 정리]는 무료 · AI 정밀 정리는 <b>하루 2건</b>(<b>전화번호를 가린 원문</b>만 AI로, 서버 저장 없음)</p>
     <div id="rawList" class="note" hidden></div>
 
     <!-- ② 사진 한 칸 — 6번 박스에서 그대로 올라왔다(파일 선택·로드뷰·4칸). 칸 수·동작은 바꾸지 않는다 -->
     <div class="ephoto">
-      <input type="file" id="ph" accept="image/*" multiple>
       <button type="button" id="rvBtn" style="min-height:46px;border:1px solid #ff6b00;background:#ff6b00;color:#fff;border-radius:10px;padding:0 16px;font-weight:800">로드뷰 바로가기</button>
       <small id="rvHint" class="note"></small>
       <div class="photos" id="phs"></div>
     </div>
+    <!-- 016 — 사진 고르기·지우기는 보조 접힘으로. 첫 화면은 글 칸 + 사진 칸 + 정리 두 버튼 -->
+    <details class="chkbox noprint" id="auxBox">
+      <summary>사진 고르기 · 지우기</summary>
+      <div class="auxrow">
+        <input type="file" id="ph" accept="image/*" multiple>
+        <button type="button" class="btn" id="rawClr">지우기</button>
+      </div>
+    </details>
 
     <!-- 012 — 임대 내역 표 전용 칸 (건물 사진 4칸과 별개 · 1장) -->
     <div class="rentbox" id="rentBox">

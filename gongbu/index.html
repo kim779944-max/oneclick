@@ -47,6 +47,12 @@ main{padding:12px 14px 0}
 .chips button{flex:0 0 auto;border:1px solid var(--line);background:#0B1729;color:var(--ink2);border-radius:999px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap}
 .chips button b{color:var(--amber2)}
 .hide{display:none!important}
+/* 016 — 조회 전에는 4대 공부 탭을 감춘다(기존 has-p 스위치 재사용). 결과가 오면 탭이 나온다 */
+body:not(.has-p) #tabs{display:none!important}
+/* 016 — 지도 전환은 1개 토글. 문구 폭만큼만 */
+#mapTog{flex:0 0 auto;padding:0 12px;min-width:104px}
+/* 016 — 첫 화면 예시 칩은 1개. 입력칸을 누르면 모두 */
+#chips:not(.all) button:nth-child(n+2){display:none}
 .rows{display:grid;gap:0}
 .row{display:flex;gap:8px;align-items:baseline;padding:6px 0;border-bottom:1px dashed rgba(46,67,112,.7);font-size:12.5px}
 .row:last-child{border-bottom:0}
@@ -259,7 +265,7 @@ body.has-p .empty-hint{display:none!important}
       <button id="go" type="submit">조회</button>
     </form>
     <div class="chips" id="chips"></div>
-    <div class="hintline" id="chipHint">예시는 옆으로 넘겨 고르세요</div>
+    <div class="hintline" id="chipHint">예시는 입력칸을 누르면 모두 나옵니다</div>
     <div class="cands hide" id="cands"></div>
   </section>
 
@@ -285,9 +291,7 @@ body.has-p .empty-hint{display:none!important}
     <div class="card" id="cMap">
       <h2><i>③</i>지적도 <small>필지 경계·지번</small></h2>
       <div class="maptogs" id="mapTogs">
-        <button type="button" data-m="sat" class="on">위성 위에</button>
-        <button type="button" data-m="base">일반지도 위에</button>
-        <button type="button" data-m="line">지적도만</button>
+        <button type="button" data-m="sat" class="on" id="mapTog">위성 위에</button>
       </div>
       <canvas class="map" id="map" width="760" height="520" aria-label="지적도"></canvas>
       <p class="note">경계는 지적도(참고용)입니다. 법적 경계·면적은 지적공부 원본과 담당 관청 확인이 기준입니다.</p>
@@ -2089,8 +2093,14 @@ function wireSang(){
 
 /* ---------- 이벤트 연결 ---------- */
 $('#sf').addEventListener('submit',function(e){e.preventDefault();run()});
+/* 016 — 지도 전환 3개 → 1개 토글. data-m을 다음 값으로 바꾼 뒤 기존 규칙(S.mode·drawMap)을 그대로 쓴다 */
+var MAPTOG=[['sat','위성 위에'],['base','일반지도 위에'],['line','지적도만']];
 Array.prototype.forEach.call($('#mapTogs').querySelectorAll('button'),function(b){
   b.addEventListener('click',function(){
+    var i=0;
+    MAPTOG.forEach(function(m,k){ if(m[0]===b.getAttribute('data-m')) i=k });
+    var nx=MAPTOG[(i+1)%MAPTOG.length];
+    b.setAttribute('data-m',nx[0]); b.textContent=nx[1];
     Array.prototype.forEach.call($('#mapTogs').querySelectorAll('button'),function(x){x.classList.remove('on')});
     b.classList.add('on'); S.mode=b.getAttribute('data-m');
     if(S.rings) drawMap($('#map'));
@@ -2126,6 +2136,13 @@ Array.prototype.forEach.call($('#tabs').querySelectorAll('.tab'),function(b){
 (function(){
   var ch=$('#chips'), h=$('#chipHint');
   if(ch) ch.addEventListener('scroll',function(){ if(h&&ch.scrollLeft>6) h.style.display='none' },{passive:true});
+})();
+/* 016 — 첫 화면 예시 칩은 1개. 입력칸을 누르거나 칩을 누르면 4개 모두 나오고 안내는 지운다 */
+(function(){
+  var ch=$('#chips'), q=$('#q'); if(!ch) return;
+  function all(){ ch.classList.add('all'); var h=$('#chipHint'); if(h) h.style.display='none' }
+  if(q) q.addEventListener('focus',all);
+  ch.addEventListener('pointerdown',all,{passive:true});
 })();
 $('#dgSave').addEventListener('click',function(){
   var v=($('#dgk').value||'').trim();

@@ -58,6 +58,13 @@ main{padding:12px 14px 0}
 .card h2{display:flex;align-items:center;gap:7px;margin:0 0 9px;font-size:13.5px;font-weight:900;letter-spacing:-.4px}
 .card h2 i{width:19px;height:19px;border-radius:6px;background:var(--amber);color:var(--on);font-size:10.5px;font-weight:900;display:grid;place-items:center;font-style:normal;flex:0 0 auto}
 .card h2 small{margin-left:auto;font-size:10.5px;color:var(--gray);font-weight:700;white-space:nowrap}
+/* 016 — 4~7번 카드는 기본 접힘. 제목을 누르면 펼친다(기능·값은 그대로) */
+details.cfold>summary{list-style:none;cursor:pointer;display:block;position:relative;padding-right:20px}
+details.cfold>summary::-webkit-details-marker{display:none}
+details.cfold>summary::after{content:'▾';position:absolute;right:2px;top:1px;font-size:12px;color:var(--gray);transition:transform .18s}
+details.cfold[open]>summary::after{transform:rotate(180deg)}
+details.cfold>summary h2{margin:0}
+details.cfold[open]>summary{margin-bottom:9px}
 /* 검색 */
 .srch{display:flex;gap:6px}
 .srch input{flex:1;min-width:0;background:#0B1729;border:1px solid var(--line);border-radius:11px;color:var(--ink);font-size:14.5px;padding:11px 12px;outline:0;font-family:inherit}
@@ -478,7 +485,6 @@ details.adv .keyrow{margin-top:7px}
       </div>
       <div class="loadbar" id="ld"></div>
       <div class="mapbadge"><span id="bPos">—</span><span id="bEl">—</span><span class="warn" id="bSl">—</span></div>
-      <div class="zoomctl"><button type="button" id="zIn" aria-label="확대">+</button><button type="button" id="zOut" aria-label="축소">−</button></div>
       <div class="hint" id="hint">밀어서 필지에 맞추세요</div>
       <div class="plost hide" id="plost" role="status" aria-live="polite">
         <i class="sw" aria-hidden="true"></i><b id="plostT">필지 경계를 못 읽었습니다</b>
@@ -557,8 +563,8 @@ details.adv .keyrow{margin-top:7px}
     <p class="addrline" style="color:#8FA1B8">위 지도 카드의 <b>[확인하기]</b>를 누르면 이 결과가 전체뷰로 펼쳐지고, 거기서 <b>[저장]·[공유하기]</b>로 넘어갑니다.</p>
   </section>
 
-  <section class="card">
-    <h2><i>4</i>동–서 · 남–북 단면<small>±150m</small></h2>
+  <details class="card cfold" id="foldProf">
+    <summary><h2><i>4</i>동–서 · 남–북 단면<small>±150m</small></h2></summary>
     <div class="prof">
       <button type="button" data-p="ew">동 ↔ 서만</button>
       <button type="button" data-p="ns">남 ↔ 북만</button>
@@ -566,20 +572,20 @@ details.adv .keyrow{margin-top:7px}
     </div>
     <canvas id="pfcv" width="360" height="132" aria-label="지형 단면도"></canvas>
     <p class="pfnote" id="pfn">중심을 지나는 선의 표고를 1m 간격으로 이어 그립니다.</p>
-  </section>
+  </details>
 
-  <section class="card">
-    <h2><i>5</i>정밀 확인<small>공공 지도</small></h2>
+  <details class="card cfold" id="foldChk">
+    <summary><h2><i>5</i>정밀 확인<small>공공 지도</small></h2></summary>
     <div class="lnklist">
       <a href="https://map.ngii.go.kr/" target="_blank" rel="noopener"><i>▤</i>국토정보플랫폼 5m 수치지형도<em>정밀 등고</em></a>
       <a href="https://ecvam.neins.go.kr/" target="_blank" rel="noopener"><i>◈</i>국토환경성평가지도<em>경사·표고 주제도</em></a>
       <a href="https://www.vworld.kr/" target="_blank" rel="noopener"><i>◎</i>연속지적도<em>필지 경계</em></a>
     </div>
     <p class="note">지형은 <b>공개 수치표고(SRTM 계열 30m)를 5m 격자로 다시 계산</b>한 그림입니다. 30m 픽셀의 굵은 계단은 없어지지만, 5m 실측 등고와 100% 같지는 않습니다. <b>국토정보플랫폼 공개 DEM은 회원 로그인 뒤 img 파일로 받는 자료</b>라 화면에서 타일로 바로 불러올 수 없습니다(그래서 기본 DEM을 씁니다). 인허가·설계·매매 판단의 최종 수치는 위 <b>5m 수치지형도</b> 도엽으로 확인해 주세요.</p>
-  </section>
+  </details>
 
-  <section class="card" id="keyCard">
-    <h2><i>6</i>지도 연결<small>선택 · 이 기기에만</small></h2>
+  <details class="card cfold" id="keyCard">
+    <summary><h2><i>6</i>지도 연결<small>선택 · 이 기기에만</small></h2></summary>
     <div class="keyst" id="vkSt"><i></i><span>미연결 — 지도·경사도는 지금도 그대로 동작합니다.</span></div>
     <button type="button" class="keyopen" id="keyOpen">키 바꾸기 (필요할 때만)</button>
     <div id="keyBox" class="hide">
@@ -593,10 +599,10 @@ details.adv .keyrow{margin-top:7px}
       </details>
       <p class="note">키를 넣으면 <b>연속지적도 필지 경계·용도지역·위성지도</b>가 겹쳐 열립니다. 키는 서버로 보내지 않고 이 기기 브라우저에만 저장됩니다.</p>
     </div>
-  </section>
+  </details>
 
-  <section class="card">
-    <h2><i>7</i>이용 요금<small>문자 신청</small></h2>
+  <details class="card cfold" id="foldPlan">
+    <summary><h2><i>7</i>이용 요금<small>하루 3건 무료 · 10건권 9,000원</small></h2></summary>
     <div class="plans">
       <div class="plan on" id="planFree"><span class="ck"></span><span class="pk">FREE</span><b>무료</b>
         <span class="pr">하루 3건</span><span class="ds">매일 자정에 다시 채워짐</span></div>
@@ -613,7 +619,7 @@ details.adv .keyrow{margin-top:7px}
     </div>
     <a class="btn" id="buy" href="sms:01020022899">10건권 신청 (문자)</a>
     <p class="note">· 결제는 이 사이트에서 받지 않습니다. 문자로 신청하시면 입금 안내와 이용권 코드를 보내 드립니다.<br>· 하루 3건 무료를 다 쓰면 새 지번은 <b>미리보기(워터마크)</b>로 열리고, 저장한 그림에 안내선이 들어갑니다. 자정(한국시간 0시)에 다시 3건이 채워집니다.</p>
-  </section>
+  </details>
 
   <p class="foot">KTS 원클릭 · 지번·경사도 지도<br>
   지형 <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">공개 DEM(SRTM 계열)</a> ·
@@ -1513,11 +1519,17 @@ function endPtr(e){
   }
   if(ptrs.size===0){ moved=0; downPos=null; }
 }
+/* 016 — 접힌 4번 카드를 펼치면 단면도를 그 폭에 맞춰 다시 그린다(접힌 동안 clientWidth 0 → 340 대체값으로 그려짐) */
+document.addEventListener('DOMContentLoaded',function(){
+  var f=document.getElementById('foldProf'); if(!f) return;
+  f.addEventListener('toggle',function(){ if(f.open){ try{ drawProfile() }catch(e){} } });
+  /* 016 — #keyCard 로 가는 링크를 누르면 접힌 6번 카드를 편다 */
+  document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[href="#keyCard"]'); if(a){ var k=document.getElementById('keyCard'); if(k) k.open=true } });
+});
 cv.addEventListener('pointerup',endPtr);
 cv.addEventListener('pointercancel',endPtr);
 cv.addEventListener('wheel',function(e){ e.preventDefault(); var p=localPt(e); var f=Math.pow(1.0016,-e.deltaY); S.zoom=clamp(S.zoom+Math.log2(f),ZMIN,ZMAX); requestRender(); nudgeTerrain(); },{passive:false});
-$('#zIn').addEventListener('click',function(){S.zoom=clamp(S.zoom+(S.zoom>=17?0.5:0.7),ZMIN,ZMAX);requestRender();nudgeTerrain()});
-$('#zOut').addEventListener('click',function(){S.zoom=clamp(S.zoom-(S.zoom>17?0.5:0.7),ZMIN,ZMAX);requestRender();nudgeTerrain()});
+/* 016 — 확대·축소 버튼 삭제(손가락 벌리기·오므리기가 한다). 리스너도 같이 지운다: 남기면 null.addEventListener 로 스크립트가 죽는다 */
 
 /* ---------------- 지형값 읽기 ---------------- */
 function sampleGrid(arr,u,v){
@@ -1982,7 +1994,7 @@ $('#keyOpen').addEventListener('click',function(){
 var plA=$('#plostA');
 if(plA) plA.addEventListener('click',function(){
   var act=this.getAttribute('data-act')||'q';
-  if(act==='key'){ var kc=$('#keyCard'); if(kc&&kc.scrollIntoView) kc.scrollIntoView({behavior:'smooth',block:'center'}); var ko=$('#keyOpen'); if(ko&&$('#keyBox').classList.contains('hide')) ko.click(); }
+  if(act==='key'){ var kc=$('#keyCard'); if(kc&&'open' in kc) kc.open=true; /* 016 — 접힌 6번 카드를 펴고 간다 */ if(kc&&kc.scrollIntoView) kc.scrollIntoView({behavior:'smooth',block:'center'}); var ko=$('#keyOpen'); if(ko&&$('#keyBox').classList.contains('hide')) ko.click(); }
   else if(act==='url'){ location.href='https://autooneclick.com/slope/'+(location.hash||''); }
   else if(act==='retry'){ toast('필지 경계를 다시 확인합니다'); parcelFetch(S.lat,S.lon); }
   else { var q=$('#q'); if(q){ if(q.scrollIntoView) q.scrollIntoView({behavior:'smooth',block:'center'}); try{ q.focus({preventScroll:true}) }catch(e){ q.focus() } } }
