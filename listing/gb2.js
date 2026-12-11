@@ -58,6 +58,10 @@
     return out;
   }
 
+  /* 011 §6-7 — 지도 프록시 주소. autooneclick.com(GitHub Pages)에는 /api 가 없어 Pages 로 부른다(index.html 과 같은 문자열) */
+  var API_MAP = /pages\.dev$/.test(location.hostname) ? '/api/map-proxy' : 'https://oneclick-4ex.pages.dev/api/map-proxy';
+  function mapProxy(url) { return url ? API_MAP + '?url=' + encodeURIComponent(url) : ''; }
+
   function finish(o) {
     if (o.lat && o.lon) {
       try {
@@ -66,6 +70,8 @@
         o.jijukAir = KTS_GB.jijukAirUrl(o.lat, o.lon, 1400, 940, 17);
       } catch (e) { }
     }
+    o.mapPx = mapProxy(o.map);                        /* PNG·캔버스용 */
+    o.jijukAirPx = mapProxy(o.jijukAir) || o.mapPx;
     o.jiga = (o.char && +o.char.pblntfPclnd) || (o.price && +o.price.pblntfPclnd) || null;
     o.vwOk = !!(o.char && (o.char.lndcgrCodeNm || o.char.lndpclAr));
     if (!o.st || o.st === 'OK' || o.st === 'ERR') o.st = o.vwOk ? 'OK' : (o.lat && o.lon ? 'PARTIAL' : 'ERR');
@@ -135,5 +141,5 @@
     });
   }
 
-  g.KTS_GB2 = { lookup: lookup, kakao: kakao, pnuOf: function (q) { return kakao(q).then(function (k) { return k && k.pnu || ''; }); } };
+  g.KTS_GB2 = { lookup: lookup, kakao: kakao, mapProxy: mapProxy, pnuOf: function (q) { return kakao(q).then(function (k) { return k && k.pnu || ''; }); } };
 })(window);

@@ -41,6 +41,16 @@ const SCHEMA_NOTE = `너는 한국 부동산 매물 문자를 읽는 정리기�
 - floor: "○층"이라고 적혀 있을 때만(숫자). "203호"의 203은 층이 아니다 · phone: 연락처(원문 그대로)
 - special: 특이 조건 문자열 배열 (예: ["상권최고"], 최대 5개)
 - summary: 한 줄 요약(60자 이내)
+- pyeongPriceWon: 「입금평당/매가평당/평당 X만」의 평당가(원/평). 「주변평당·시세평당·인근평당」은 절대 매매가가 아니다 → marketPyeongWon 에 넣는다.
+- pyeongSource: "입금" | "매매" | "평당" (어디서 읽었는지)
+- marketPyeongWon: {"min":원/평, "max":원/평}  — 주변 시세 평당(범위면 min·max)
+- landPyeong: 「대지 80평」의 80 (숫자)
+- saleWon: 총액이 직접 적혀 있을 때만. 「평당 X만」만 있으면 saleWon 은 비우고 pyeongPriceWon·landPyeong 만 채운다(총액 계산은 앱이 한다).
+- depositFree: 「무보증·깔세·보증금 없음」이면 true (depositWon 은 0)
+- leaseNow: {"deposit":만원,"rent":만원} — 「월세 66만 받음」 같은 현재 임대 조건
+- zone: 용도지역(「3종일반주거지역」→「제3종일반주거지역」으로 정규화)
+- behind: 배후 상권(역세권·먹자골목·상권 등, 40자 이내) · currentUse: 현황(「유료주차장」 등)
+- deal: 매매가(직접 또는 평당×평수)가 있으면 「매매」. 월세·보증금 문구가 있어도 매매다.
 답 형식: {"items":[{"text":"원문 그대로","ai":{...}}]}`;
 
 export async function onRequestOptions() { return new Response(null, { status: 204, headers: CORS }); }

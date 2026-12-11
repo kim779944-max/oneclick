@@ -1,5 +1,5 @@
 // tools/realty-regress.mjs — 매물 규칙 회귀 시험 (462 · 463 S1)   node tools/realty-regress.mjs
-//   A 화성(융자≠매매가) · B 455 회귀 10건(직전 판과 diff 0) · C 세아빌딩 임대표 · D 비매물 6건 · 보류 1건
+//   A 화성(융자≠매매가) · B 455 회귀 10건(직전 판과 diff 0) · C 세아빌딩 임대표 · D 비매물 6건 · 보류 1건 · E 잠실동18(011)
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,4 +30,18 @@ ok('C 경고(표기 1,933 ↔ 계산 1,932.5)', (c.warn || []).some((w) => /1,93
 F.D.forEach((t, i) => ok('D' + (i + 1) + ' 매물 아님', !R.isRealty(t) && R.verdict(t).kind === 'noise', [R.isRealty(t), R.verdict(t)]));
 ok('보류(버리지 않음)', R.verdict(F.hold).kind === 'hold', R.verdict(F.hold));
 ok('MIME 파일명', R.decodeMime('=?UTF-8?B?7IKs7KeEMS5qcGc=?=') === '사진1.jpg' && R.decodeMime('=_UTF-8_B_7IKs_=.jpg') === '사진 1장 (jpg)', '');
+/* 011 — 잠실동 18 (평당가×평수 · 주변평당=시세 · 무보증 깔세=임대차) */
+const FE = fx('E_잠실동18.json'), e = R.parseOne(FE.text);
+ok('E 매매가 60억',        e.sale === 6e9 && e.price === '60억', [e.sale, e.price]);
+ok('E 거래구분 매매',       e.type === '매매', e.type);
+ok('E 대지 80평',          e.landPyeong === 80, e.landPyeong);
+ok('E 평당가 7,500만',      e.pyeongPrice === 75000000, e.pyeongPrice);
+ok('E 시세 평당 1억~1.3억', JSON.stringify(e.marketPyeong) === '{"min":100000000,"max":130000000}', e.marketPyeong);
+ok('E 보증금 0',           e.deposit === 0 && e.depositFree === true, [e.deposit, e.depositFree]);
+ok('E 월세 66만',           e.monthly === 660000, e.monthly);
+ok('E 임대차 1줄',          (e.leases || []).length === 1 && e.leases[0].rent === 66, e.leases);
+ok('E 용도지역',            e.zone === '제3종일반주거지역', e.zone);
+ok('E 배후상권',            /잠실새역세권/.test(e.behind) && /먹자골목/.test(e.behind), e.behind);
+ok('E 현황',               e.currentUse === '유료주차장', e.currentUse);
+ok('E 특이사항',            ['지인 사돈토지','투자가치최고'].every(x => (e.special||[]).includes(x)), e.special);
 console.log(fail ? fail + '건 실패' : '전부 통과'); process.exit(fail ? 1 : 0);
