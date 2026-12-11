@@ -59,7 +59,7 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
 #easyBox,#moreBox{margin-bottom:0}
 .gap4{display:flex;flex-direction:column;gap:6px}
 .easy-h{font-size:17px;margin-bottom:8px;letter-spacing:-.5px}
-#easyBox #rawIn{min-height:132px;font-size:15px;line-height:1.55}
+#easyBox #rawIn{min-height:96px;font-size:15px;line-height:1.55}
 .ebtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .ebtns .big{grid-column:1/-1;min-height:56px;font-size:17px;font-weight:800}
 .ebtns .btn{min-height:48px}
@@ -99,7 +99,7 @@ details.chkbox>summary{display:flex;align-items:center;gap:6px;min-height:44px;f
       <button type="button" class="btn" id="rawAi">AI 정밀 정리 <small id="aiLeft" class="note">오늘 2건</small></button>
       <button type="button" class="btn" id="rawClr">지우기</button>
     </div>
-    <p class="note" id="rawHint">규칙 정리([1초 정리])는 계속 무료, AI 정밀 정리는 <b>하루 2건</b>입니다. [AI 정밀 정리]를 누를 때만 <b>전화번호를 가린 원문</b>이 AI로 가고 서버에 저장하지 않습니다.</p>
+    <p class="note" id="rawHint">[1초 정리]는 무료 · AI 정밀 정리는 <b>하루 2건</b>(<b>전화번호를 가린 원문</b>만 AI로, 서버 저장 없음)</p>
     <div id="rawList" class="note" hidden></div>
 
     <!-- ② 사진 한 칸 — 6번 박스에서 그대로 올라왔다(파일 선택·로드뷰·4칸). 칸 수·동작은 바꾸지 않는다 -->
@@ -382,7 +382,8 @@ details.chkbox>summary{display:flex;align-items:center;gap:6px;min-height:44px;f
   document.getElementById('toPoster').addEventListener('click', function () {
     var l = read(), p = l.price || {}, ic = l.income || {}, RT = window.KTS_REALTY || {};
     function won(v) { v = Number(v) * 1e4; if (!v) return ''; return RT.wonText ? RT.wonText(v) : Math.round(v / 1e4) + '만'; }
-    var raw = String((document.getElementById('rawIn') || {}).value || '').trim(), txt = raw;
+    /* 천 단위 마침표 오타(12억1.600만)는 물건표 해석기가 1.6만으로 읽으므로 쉼표로 바꿔 넘긴다 */
+    var raw = String((document.getElementById('rawIn') || {}).value || '').trim().replace(/(\d)[.](\d{3})(?=\s*만)/g, '$1,$2'), txt = raw;
     if (!txt) {
       var head = [l.address || '', l.title || ''].filter(Boolean).join(' '), parts = [];
       if (has(p.sale)) parts.push('매매 ' + won(p.sale));
@@ -463,7 +464,8 @@ details.chkbox>summary{display:flex;align-items:center;gap:6px;min-height:44px;f
   });
   /* 009 검수 훅 — 첫 화면에 무엇이 보이는지 숫자로 읽는다 */
   window.__KTS_EASY = function () {
-    function vis(e) { return !!(e && e.offsetParent !== null); }
+    /* 접힌 <details> 안은 최신 크롬에서 offsetParent 가 남아 있으므로 checkVisibility 를 먼저 본다 */
+    function vis(e) { if (!e) return false; if (e.checkVisibility) return e.checkVisibility(); return e.offsetParent !== null; }
     var fields = Array.prototype.filter.call(F.elements, function (e) { return e.name && vis(e); });
     var t = '';
     try { var h = PV.contentDocument && PV.contentDocument.querySelector('h1'); t = h ? h.textContent.trim().slice(0, 30) : ''; } catch (e) { t = 'no-doc'; }
