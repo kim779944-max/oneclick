@@ -24,7 +24,14 @@ h1,h2,p{margin:0}
 .brandicon i{width:5px;background:var(--accent);height:12px;transform:skewY(-16deg);border-radius:1px}
 .brandicon i:nth-child(2){height:17px}.brandicon i:nth-child(3){height:21px}
 .lay{max-width:1180px;margin:auto;padding:14px 16px 40px;display:grid;gap:18px}
-@media(min-width:900px){.lay{grid-template-columns:1fr 410px;align-items:start}.pv{position:sticky;top:60px}}
+/* 009 — 순서가 곧 화면이다. DOM 순서 = ① 두 칸 → ② 한 장 미리보기 → ③ 상세(접힘).
+   폰(≤899px)은 한 열이라 이 순서 그대로 위에서 아래로: 두 칸 → 미리보기 → 상세.
+   PC(≥900px)는 오른쪽 410px 칸에 미리보기를 붙박이로 두고 왼쪽에 두 칸·상세를 쌓는다. */
+@media(min-width:900px){
+  .lay{grid-template-columns:1fr 410px;grid-template-areas:"easy pv" "more pv";align-items:start}
+  #easyBox{grid-area:easy}#moreBox{grid-area:more}
+  #pvPanel{grid-area:pv;position:sticky;top:60px;align-self:start}
+}
 .box{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:16px;margin-bottom:14px}
 .box h2{font-size:16px;margin-bottom:10px;letter-spacing:-.4px}
 .note{font-size:12.5px;color:var(--muted);line-height:1.6}
@@ -48,6 +55,27 @@ textarea{min-height:120px;font-size:13px;line-height:1.5;font-family:ui-monospac
 html[data-kts-theme="light"] .chk .ok{color:#15803d}html[data-kts-theme="light"] .chk .ng{color:#a16207}
 .chk b{float:right}
 iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);border-radius:12px;background:var(--bg);display:block;margin:auto}
+/* 009 ①②③ — 두 칸·접힘·손에 닿는 버튼 */
+#easyBox,#moreBox{margin-bottom:0}
+.gap4{display:flex;flex-direction:column;gap:6px}
+.easy-h{font-size:17px;margin-bottom:8px;letter-spacing:-.5px}
+#easyBox #rawIn{min-height:132px;font-size:15px;line-height:1.55}
+.ebtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.ebtns .big{grid-column:1/-1;min-height:56px;font-size:17px;font-weight:800}
+.ebtns .btn{min-height:48px}
+.ephoto{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.ephoto #rvHint,.ephoto .photos{grid-column:1/-1}
+#ph{min-height:48px;padding:10px}
+.acts .wide{grid-column:1/-1}
+.acts .sub{grid-column:1/-1;font-weight:600;color:var(--muted);min-height:40px}
+details.more>summary,details.chkbox>summary{list-style:none;cursor:pointer}
+details.more>summary::-webkit-details-marker,details.chkbox>summary::-webkit-details-marker{display:none}
+details.more>summary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;
+  border:1px dashed var(--b2);border-radius:12px;background:var(--panel);font-size:15px;font-weight:700}
+details.more[open]>summary{position:sticky;top:52px;z-index:4;background:var(--hd);border-style:solid}
+details.more[open]>summary .mch{transform:rotate(180deg)}
+details.chkbox{margin-top:10px}
+details.chkbox>summary{display:flex;align-items:center;gap:6px;min-height:44px;font-size:13px;font-weight:700;color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111827;color:#fff;border:1px solid #ff8126;padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
 .toast.on{opacity:1}
 </style>
@@ -58,26 +86,52 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
 <body>
 <div class="bar"><span class="brandicon" aria-hidden="true"><i></i><i></i><i></i></span><b>매물장 만들기</b><span class="sp"></span><a class="btn" href="./" style="min-height:44px;font-size:13px">매물장 보기</a><span class="k-theme2" role="group" aria-label="화면 어두운·밝은 고르기"><button type="button" data-kts-theme-set="dark" aria-pressed="true" title="어두운 화면 — 남색 바탕에 주황" aria-label="어두운 화면 — 남색 바탕에 주황">어두운</button><button type="button" data-kts-theme-set="light" aria-pressed="false" title="밝은 화면 — 흰 바탕에 남색" aria-label="밝은 화면 — 흰 바탕에 남색">밝은</button></span></div>
 <main class="lay">
-  <div class="noprint">
-    <div class="box">
-      <h2>1. 시작</h2>
-      <p class="note">입력한 내용·사진은 <b>이 브라우저 안에서만</b> 처리합니다. 금액 단위는 <b>만원</b>(45억 = 450000), 모르는 값은 비워 두면 매물장에 <b>미확인</b>으로 나옵니다.</p>
-      <div class="g" style="margin-top:10px"><label class="w">예시 매물 불러오기<select id="seed"></select></label></div>
-      <!-- 007 ① 문자·카톡 붙여넣기 → 규칙 / AI 정밀 정리 → 칸 채우기 -->
-      <div id="rawBox" style="margin-top:10px">
-        <label class="w" style="display:flex;flex-direction:column;gap:4px">
-          매물 문자·카톡 붙여넣기
-          <textarea id="rawIn" style="min-height:96px" spellcheck="false"
-            placeholder="예)&#10;경기 화성시 삼성1로5길5 알엔디스테이션 203호&#10;분양 38평/전용 24평 · 12억1.600만원 · 융자 무 · 입금33프로&#10;&#10;주소 한 줄만 넣어도 됩니다 — 가평군 조종면 신하리 162-9"></textarea>
-        </label>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px">
-          <button type="button" class="btn or" id="rawRule">1초 정리</button>
-          <button type="button" class="btn" id="rawAi">AI 정밀 정리 <small id="aiLeft" class="note">오늘 2건</small></button>
-          <button type="button" class="btn" id="rawClr">지우기</button>
-        </div>
-        <p class="note" id="rawHint">거친 문장·오타(<b>12억1.600만</b>)·도로명·분양/전용평·<b>융자 무</b>·<b>입금33프로</b>까지 읽어 칸에 채웁니다. 규칙 정리([1초 정리])는 계속 무료, AI 정밀 정리는 <b>하루 2건</b>입니다. [AI 정밀 정리]를 누를 때만 <b>전화번호를 가린 원문</b>이 AI로 가고 서버에 저장하지 않습니다.</p>
-        <div id="rawList" class="note" hidden></div>
-      </div>
+  <!-- 009 ① 첫 화면 — 글 한 칸 + 사진 한 칸 + 정리 두 버튼. 나머지 칸은 ③ 상세(접힘)로 내렸다 -->
+  <section class="box noprint" id="easyBox">
+    <h2 class="easy-h">문자·카톡 붙여넣기 → [1초 정리] → 매물장 한 장</h2>
+    <label class="gap4">
+      <span class="note">거친 문장·오타(<b>12억1.600만</b>)·도로명·분양/전용평·<b>융자 무</b>·<b>입금33프로</b>까지 읽어 칸에 채웁니다. 주소 한 줄만 넣어도 됩니다.</span>
+      <textarea id="rawIn" spellcheck="false"
+        placeholder="예)&#10;경기 화성시 삼성1로5길5 알엔디스테이션 203호&#10;분양 38평/전용 24평 · 12억1.600만원 · 융자 무 · 입금33프로&#10;&#10;주소 한 줄만 넣어도 됩니다 — 가평군 조종면 신하리 162-9"></textarea>
+    </label>
+    <div class="ebtns">
+      <button type="button" class="btn or big" id="rawRule">1초 정리</button>
+      <button type="button" class="btn" id="rawAi">AI 정밀 정리 <small id="aiLeft" class="note">오늘 2건</small></button>
+      <button type="button" class="btn" id="rawClr">지우기</button>
+    </div>
+    <p class="note" id="rawHint">규칙 정리([1초 정리])는 계속 무료, AI 정밀 정리는 <b>하루 2건</b>입니다. [AI 정밀 정리]를 누를 때만 <b>전화번호를 가린 원문</b>이 AI로 가고 서버에 저장하지 않습니다.</p>
+    <div id="rawList" class="note" hidden></div>
+
+    <!-- ② 사진 한 칸 — 6번 박스에서 그대로 올라왔다(파일 선택·로드뷰·4칸). 칸 수·동작은 바꾸지 않는다 -->
+    <div class="ephoto">
+      <input type="file" id="ph" accept="image/*" multiple>
+      <button type="button" id="rvBtn" style="min-height:46px;border:1px solid #ff6b00;background:#ff6b00;color:#fff;border-radius:10px;padding:0 16px;font-weight:800">로드뷰 바로가기</button>
+      <small id="rvHint" class="note"></small>
+      <div class="photos" id="phs"></div>
+    </div>
+  </section>
+
+  <!-- 009 ② 정리하면 바로 손에 닿는 한 장 — 버튼 → 미리보기 → (접힌) 체크리스트 -->
+  <aside class="pv" id="pvPanel">
+    <div class="acts noprint">
+      <button class="btn or wide" type="button" id="save">매물장 저장(HTML 1개)</button>
+      <button class="btn" type="button" id="print">A4 인쇄</button>
+      <button class="btn" type="button" id="toPoster">물건표로 넘기기</button>
+      <button class="btn sub" type="button" id="gongbu">4대 공부 →</button>
+    </div>
+    <iframe id="pvf" src="index.html?preview=1" title="매물장 미리보기(390)"></iframe>
+    <details class="chkbox noprint">
+      <summary>숫자 검증 체크리스트</summary>
+      <ol class="chk" id="chk"></ol>
+    </details>
+  </aside>
+
+  <!-- 009 ③ 상세 — 기본은 접힘. 고칠 때만 [자세히 수정하기 ▾] 로 펼친다 -->
+  <details class="more noprint" id="moreBox">
+    <summary class="mbtn"><span>자세히 수정하기</span><span class="mch">▾</span></summary>
+    <div class="box" style="margin-top:12px">
+      <div class="g"><label class="w">예시 매물 불러오기<select id="seed"></select></label></div>
+      <p class="note" style="margin-top:8px">칸을 고치면 미리보기가 바로 따라 바뀝니다. 금액 단위는 <b>만원</b>(45억 = 450000), 모르는 값은 비워 두면 <b>미확인</b>으로 나옵니다.</p>
     </div>
     <form id="f" autocomplete="off">
       <div class="box"><h2>2. 매물</h2>
@@ -129,12 +183,6 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
         <p class="note" id="leaseSum" aria-live="polite"></p>
         <label style="margin-top:10px">투자 포인트 — 한 줄에 <b>제목|부제</b> (감정가 대비 줄은 숫자로 자동 생성)<textarea name="points" style="min-height:80px"></textarea></label>
       </div>
-      <div class="box"><h2>6. 사진 2~4장</h2>
-        <p class="note">사진은 4칸 고정입니다. 2장만 넣어도 3·4칸은 빈 자리로 남고 위치가 올라오지 않습니다. 큰 사진은 긴 변 1600px로 줄여 이 파일 안에 담습니다.</p>
-        <input type="file" id="ph" accept="image/*" multiple style="margin-top:8px">
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px"><button type="button" id="rvBtn" style="min-height:40px;border:1px solid #ff6b00;background:#ff6b00;color:#fff;border-radius:10px;padding:0 14px;font-weight:800">로드뷰 바로가기</button><small id="rvHint" class="note"></small></div>
-        <div class="photos" id="phs"></div>
-      </div>
       <div class="box"><h2>7. 명함</h2>
         <div class="g">
           <label>이름<input name="b.name"></label><label>직함<input name="b.title" placeholder="공인중개사"></label>
@@ -143,15 +191,7 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
           <label>이메일<input name="b.email" type="email"></label><label>주소<input name="b.address"></label>
         </div></div>
     </form>
-  </div>
-  <aside class="pv">
-    <div class="box noprint">
-      <h2>숫자 검증 체크리스트</h2>
-      <ol class="chk" id="chk"></ol>
-    </div>
-    <div class="acts noprint"><button class="btn or" type="button" id="save">매물장 저장(HTML 1개)</button><button class="btn" type="button" id="print">A4 인쇄</button><button class="btn" type="button" id="gongbu">4대 공부 →</button></div>
-    <iframe id="pvf" src="index.html?preview=1" title="매물장 미리보기(390)"></iframe>
-  </aside>
+  </details>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="../shared/realty-rules.js?v=20261211b"></script>
@@ -164,6 +204,22 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
   function el(n) { return F.elements[n]; }
   function nv(v) { if (!has(String(v).trim())) return null; var n = Number(String(v).replace(/,/g, '')); return isNaN(n) ? null : n; }
   function sv(v) { v = String(v == null ? '' : v).trim(); return v ? v : null; }
+  /* 009 ④ — 주소를 '코드로' 채우면 input 이벤트가 안 나가 [로드뷰 바로가기]가 잠긴 채 남는다.
+     실측(2026-12-11): 주소를 비우면 disabled → 문자를 붙여 [1초 정리]로 주소가 다시 채워져도 disabled 그대로.
+     원인은 값만 넣는 세 곳(fill · clearListing · setFields). 셋 다 여기를 거치게 한다. */
+  function addrPing() {
+    var a = el('address'); if (!a) return;
+    try { a.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { }
+    if (typeof window.__ktsRvUpd === 'function') { try { window.__ktsRvUpd(); } catch (e) { } }
+  }
+  /* 009 ② — 폰(≤899px)에서는 정리한 순간 한 장 미리보기가 화면으로 올라온다.
+     넓은 화면은 이미 오른쪽에 붙어 있으니 아무것도 하지 않는다(스크롤 튐 방지). */
+  function revealPV() {
+    if (window.innerWidth >= 900) return;
+    var p = document.getElementById('pvPanel') || PV;
+    try { p.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+    catch (e) { try { p.scrollIntoView(); } catch (e2) { } }
+  }
 
   function fill(l) {
     BASE = JSON.parse(JSON.stringify(l));
@@ -190,7 +246,7 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
     el('i.bunyangReported').checked = !!ic.bunyangReported;
     var dv = { parcels: (ld.parcels || []).join(' '), parcelCount: ld.parcelCount, totalPyeong: ld.totalPyeong, landPyeong: ld.landPyeong, buildPyeong: ld.buildPyeong, farmPyeong: ld.farmPyeong };
     Object.keys(dv).forEach(function (k) { el('d.' + k).value = has(dv[k]) ? dv[k] : ''; });
-    PHOTOS = (l.photos || []).slice(0, 4); drawPhotos(); push();
+    PHOTOS = (l.photos || []).slice(0, 4); drawPhotos(); push(); addrPing();
   }
   function read() {
     var l = JSON.parse(JSON.stringify(BASE || {}));
@@ -265,11 +321,12 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
     document.getElementById('phs').innerHTML = h;
   }
   window.__ktsPhotoCount = function () { return PHOTOS.length; };
-  window.__ktsBuild = { el: el, push: push, toast: toast, has: has, photos: function () { return PHOTOS.length; },
+  window.__ktsBuild = { el: el, push: push, toast: toast, has: has, photos: function () { return PHOTOS.length; }, addrPing: addrPing, revealPV: revealPV,
     /* 007 — 붙여넣기 정리 전에 매물 칸만 비운다(명함 b.*·사진은 그대로, 예시 매물의 숨은 값도 끊는다) */
     clearListing: function () {
       BASE = null;
       Array.prototype.forEach.call(F.elements, function (e) { var n = e.name || ''; if (!n || /^b\./.test(n)) return; if (e.type === 'checkbox') e.checked = false; else if (e.tagName === 'SELECT') e.selectedIndex = 0; else e.value = ''; });
+      addrPing();
     } };
   window.__ktsAddPhoto = function (d, nm) { if (PHOTOS.length >= 4) { toast('사진은 4장까지입니다'); return; } PHOTOS.push(d); drawPhotos(); push(); toast('로드뷰 캡처를 사진 ' + PHOTOS.length + '칸에 넣었습니다 · ' + nm); };
   document.getElementById('phs').addEventListener('click', function (e) { var b = e.target.closest('[data-rm]'); if (!b) return; PHOTOS.splice(+b.getAttribute('data-rm'), 1); drawPhotos(); push(); });
@@ -320,6 +377,27 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
     }).catch(function (e) { toast('저장하지 못했습니다 · ' + (e && e.message || e)); });
   });
   document.getElementById('print').addEventListener('click', function () { try { PV.contentWindow.focus(); PV.contentWindow.print(); } catch (e) { window.open('index.html?m=' + encodeURIComponent(read().id), '_blank', 'noopener'); } });
+  /* 009 ② — 지금 폼 그대로 물건표로 넘긴다. 물건표가 kts_poster_hand 를 받아 스스로 정리한다
+     (붙여넣은 원문이 있으면 그 원문, 없으면 폼 값으로 만든 두 줄). 사진은 넘기지 않는다(용량). */
+  document.getElementById('toPoster').addEventListener('click', function () {
+    var l = read(), p = l.price || {}, ic = l.income || {}, RT = window.KTS_REALTY || {};
+    function won(v) { v = Number(v) * 1e4; if (!v) return ''; return RT.wonText ? RT.wonText(v) : Math.round(v / 1e4) + '만'; }
+    var raw = String((document.getElementById('rawIn') || {}).value || '').trim(), txt = raw;
+    if (!txt) {
+      var head = [l.address || '', l.title || ''].filter(Boolean).join(' '), parts = [];
+      if (has(p.sale)) parts.push('매매 ' + won(p.sale));
+      if (has(ic.bunyangPyeong)) parts.push('분양 ' + ic.bunyangPyeong + '평');
+      if (has(ic.jeonyongPyeong)) parts.push('전용 ' + ic.jeonyongPyeong + '평');
+      if (has(p.loanAmount)) parts.push(Number(p.loanAmount) === 0 ? '융자 무' : '융자 ' + won(p.loanAmount));
+      if (has(p.depositPct)) parts.push('입금 ' + p.depositPct + '프로');
+      txt = [head, parts.join(' · ')].filter(Boolean).join('\n');
+    }
+    if (!txt) { toast('주소나 매물 문자를 먼저 넣어 주세요'); return; }
+    try {
+      sessionStorage.setItem('kts_poster_hand', JSON.stringify({ raw: txt, address: l.address || '', title: l.title || '', price: { note: p.note || '' }, from: 'build' }));
+    } catch (e) { toast('물건표로 넘기지 못했습니다 · 브라우저 저장 공간을 확인해 주세요'); return; }
+    location.href = 'poster.html';
+  });
 
   /* 매물수집기(realty)에서 넘어온 매물 — 문자 하나로 매물장 5초 완성 */
   /* 440 — 4대 공부로 갔다가 돌아오면 쓰던 폼을 그대로(이 브라우저 탭 안에서만) */
@@ -383,6 +461,25 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
     if (window.__ktsRawUsed) return;
     if (PV.contentWindow && PV.contentWindow.KTS_LISTING) go(); else PV.addEventListener('load', function () { setTimeout(go, 150); }, { once: true });
   });
+  /* 009 검수 훅 — 첫 화면에 무엇이 보이는지 숫자로 읽는다 */
+  window.__KTS_EASY = function () {
+    function vis(e) { return !!(e && e.offsetParent !== null); }
+    var fields = Array.prototype.filter.call(F.elements, function (e) { return e.name && vis(e); });
+    var t = '';
+    try { var h = PV.contentDocument && PV.contentDocument.querySelector('h1'); t = h ? h.textContent.trim().slice(0, 30) : ''; } catch (e) { t = 'no-doc'; }
+    return {
+      detailsOpen: !!document.getElementById('moreBox').open,
+      visibleFields: fields.length,
+      visibleFieldNames: fields.map(function (e) { return e.name; }),
+      firstScreen: ['rawRule', 'rawAi', 'rawClr', 'ph', 'rvBtn', 'phs'].filter(function (id) { return vis(document.getElementById(id)); }),
+      rvDisabled: document.getElementById('rvBtn').disabled,
+      acts: Array.prototype.map.call(document.querySelectorAll('.acts button'), function (b) { return b.textContent.trim(); }),
+      pvTop: Math.round(document.getElementById('pvf').getBoundingClientRect().top + window.scrollY),
+      scrollY: Math.round(window.scrollY),
+      docH: document.documentElement.scrollHeight,
+      iframeTitle: t
+    };
+  };
 })();
 </script>
 <script>/* 007 ① — 매물장 안에서 문자·카톡 붙여넣기 → [1초 정리](규칙) / [AI 정밀 정리] → 칸 채우기.
@@ -485,6 +582,8 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
     var sel = $('seed'); if (sel) { var o0 = sel.querySelector('option[value="raw"]'); if (!o0) { o0 = document.createElement('option'); o0.value = 'raw'; sel.insertBefore(o0, sel.firstChild); } o0.textContent = '붙여넣은 문자 · ' + (l.title || ad || ''); sel.value = 'raw'; }
     window.__ktsRawUsed = true;
     B.push(); B.toast('문자에서 채웠습니다 · 금액·사진만 확인하세요');
+    if (B.addrPing) B.addrPing();     /* 009 ④ — [로드뷰 바로가기]를 그 자리에서 깨운다 */
+    if (B.revealPV) B.revealPV();     /* 009 ② — 폰이면 한 장 미리보기로 올린다 */
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function show(arr, how) {
@@ -548,7 +647,8 @@ iframe{width:100%;max-width:390px;height:780px;border:1px solid var(--line);bord
 (function(){ function go(){ if(!window.KTSRoadview) return; var f=document.getElementById('f'), ai=f&&f.querySelector('[name="address"]');
   var upd=KTSRoadview.init({btn:document.getElementById('rvBtn'), getAddr:function(){return ai?ai.value:''},
     maxNote:'4개', canAdd:function(){return window.__ktsPhotoCount?window.__ktsPhotoCount()<4:true}, addPhoto:function(d,nm){ if(window.__ktsAddPhoto) window.__ktsAddPhoto(d,nm); }});
-  if(ai&&upd) ai.addEventListener('input',upd); }
+  if(ai&&upd) ai.addEventListener('input',upd);
+  window.__ktsRvUpd=upd;   /* 009 ④ — 코드로 주소를 채운 뒤 버튼을 깨우는 통로(poster.js 와 같은 방식) */ }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',go); else go(); })();
 </script>
 <script src="/shared/back.js?v=20261129a" defer></script>
