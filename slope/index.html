@@ -1331,7 +1331,7 @@ function distRings(rings,px,py){
       d=distSeg(px,py,a[0],a[1],b[0],b[1]); if(d<m) m=d; } }
   return m;
 }
-function drawSlopeArrows(g,x0,y0,w,h){   /* 실행되지 않음 — 006 기준 실제 정의는 아래 drawSlopeArrows= 대입(arrTier2D 아래) */
+function drawSlopeArrows(g,x0,y0,w,h){   /* 실행되지 않음 — 008 기준 실제 정의는 아래 drawSlopeArrows= 대입(arrTier2D 아래) */
   if(!T||!T.elev) return;
   var ta=performance.now();
   var W=worldSize(S.zoom), mpp=mppAt(S.zoom,S.lat), mPerU=CIRC*Math.cos(S.lat*Math.PI/180), mPerV=CIRC;
@@ -3714,20 +3714,35 @@ drawBase=function(g,x0,y0,w,h){ _flBase.apply(this,arguments); if(S.lay.arrow&&!
 function ptInPolys(polys,x,y){ var ins=false; for(var p=0;p<polys.length;p++){ var r=polys[p]; for(var i=0,j=r.length-1;i<r.length;j=i++){ var a=r[i],b=r[j]; if(((a[1]>y)!==(b[1]>y))&&(x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])) ins=!ins } } return ins }
 /* 467 — 2D 화살표 3단계(원경 꽉 찬 삼각형 → 중경 짧고 굵은 꼬리 → 근경 지형 따라 휘는 긴 꼬리).
    경계(z 15.5·18.5) 앞뒤 0.25 줌 구간은 두 단계 값을 부드럽게 섞어 꼬리가 툭 튀지 않고 자라게 한다. */
+/* 008 — 화살표 크기를 줌 배율에 비례시킨다.
+   지도 바닥(지형·필지선)은 줌 한 단계마다 2배로 커지는데 화살표만 화면 픽셀 고정이라
+   "그림을 확대해도 화살표는 그대로"였다(실측 2026-12-11: 줌 16.2→18.6, 바닥 5.3배 / 화살표 1.37배).
+   이제 기준 줌 AR_Z0 대비 배율 s 로 머리·꼬리·굵기·간격을 한꺼번에 키우고 줄인다.
+   모양(꼬리/hd · 길이÷간격 · hw)만 3단계로 바뀐다 — 크기 단차가 없어져 경계(15.5·18.5)에서 툭 튀지 않는다. */
+var AR_Z0=16.0;                        /* 기준 줌 — 이 줌에서 기본 크기 그대로 */
+var AR_K=0.80;                         /* 배율 지수: 1.0=바닥과 완전 비례, 0.80=아주 깊은 줌에서 과대 방지 */
+var AR_SMIN=0.75, AR_SMAX=4.2;         /* 배율 하한·상한 */
+var AR_HD=10, AR_HDMIN=6, AR_HDMAX=44; /* 머리 높이 기준 · 상하한 */
+var AR_GAPMIN=8, AR_GAPMAX=100;        /* 간격 상하한 */
+function arrZoomScale(z){ return clamp(Math.pow(2,(z-AR_Z0)*AR_K),AR_SMIN,AR_SMAX) }
 function arrTier2D(z){
-  /* 006 — 3단계 크기를 확실히 벌린다(9 → 15 → 22px). 간격은 화살표가 서로 닿지 않게(길이의 1.06~1.28배).
-     원경 = 꼬리 없는 꽉 찬 삼각형 · 중경 = 짧고 굵은 꼬리 · 근경 = 긴 꼬리(지형 따라 휨) */
-  function A(z){ return {hd:9.0,  tl:0,    gap:11.5, hw:0.50, tw:0   } }
-  function B(z){ return {hd:10.0, tl:5.0,  gap:16.0, hw:0.58, tw:4.6 } }
-  function C(z){ return {hd:12.0, tl:10.0, gap:26.0, hw:0.60, tw:4.4 } }
+  /* tail=꼬리 길이/hd · ratio=길이÷간격 · twd=선 굵기/hd · hw=머리 폭/hd */
+  function A(){ return {tail:0,    ratio:0.78, hw:0.50, twd:0    } }   /* 원경 — 꼬리 없는 꽉 찬 삼각형 */
+  function B(){ return {tail:0.50, ratio:0.94, hw:0.58, twd:0.46 } }   /* 중경 — 짧고 굵은 꼬리 */
+  function C(){ return {tail:0.85, ratio:0.85, hw:0.60, twd:0.37 } }   /* 근경 — 긴 꼬리(지형 따라 휨) */
   function mix(p,q,f){ var o={}; for(var k in p) o[k]=p[k]+(q[k]-p[k])*f; return o }
   function sm(a,b,x){ var t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t) }
   var t, nm;
-  if(z<15.5+0.25&&z>15.5-0.25){ t=mix(A(15.25),B(15.75),sm(15.25,15.75,z)) }   /* 원경↔중경 연속 */
-  else if(z<18.5+0.25&&z>18.5-0.25){ t=mix(B(18.25),C(18.75),sm(18.25,18.75,z)) }   /* 중경↔근경 연속 */
-  else t=z<=15.5?A(z):z<18.5?B(z):C(z);
+  if(z<15.75&&z>15.25){ t=mix(A(),B(),sm(15.25,15.75,z)) }            /* 원경↔중경 연속 */
+  else if(z<18.75&&z>18.25){ t=mix(B(),C(),sm(18.25,18.75,z)) }        /* 중경↔근경 연속 */
+  else t=z<=15.5?A():z<18.5?B():C();
   nm=z<=15.5?'원경':z<18.5?'중경':'근경';
-  t.nm=nm; return t;
+  var s=arrZoomScale(z);
+  var hd=clamp(AR_HD*s,AR_HDMIN,AR_HDMAX);        /* 머리 높이 */
+  var tl=clamp(hd*t.tail,0,AR_HDMAX);             /* 꼬리 — 머리에 붙여 '모양'만 바뀐다 */
+  var tw=clamp(hd*t.twd,0,8);                     /* 꼬리 선 굵기 */
+  var gap=clamp((hd+tl)/t.ratio,AR_GAPMIN,AR_GAPMAX);
+  return {hd:hd, tl:tl, tw:tw, gap:gap, hw:t.hw, nm:nm, s:s, z0:AR_Z0, tail:t.tail, ratio:t.ratio};
 }
 /* 477-0 — 방향 함수(2D·3D 공용). 웹 메르카토르 월드 좌표는 동서·남북 모두 1단위 = CIRC·cos(위도) m 이라
    u·v 차분을 같은 축척으로 쓴다(예전 식은 남북을 CIRC m 로 잡아 동서 성분이 1/cos ≈ 1.27배 과대). 고도 조회 함수를 인자로 받는다. */
@@ -3862,7 +3877,7 @@ drawSlopeArrows=function(g,x0,y0,w,h,o){
   layer(TO,HO,0.5);      /* 분석 범위 밖 — 옅게(바깥 흐름 켰을 때만 있음) */
   layer(TI,HI,1);        /* 분석 범위 안 — 진하게 */
   g.restore();
-  if(g===ctx){ AR_SAMP=samp; AR_LAST={n:cnt,inside:nIn,tier:P.nm,gap:+gap.toFixed(2),hd:+P.hd.toFixed(2),tl:+P.tl.toFixed(2),tw:+(P.tw||0).toFixed(2),lw:+(P.tw||0).toFixed(2),head:+P.hd.toFixed(2),mode:'tier473',zoom:+z.toFixed(2),
+  if(g===ctx){ AR_SAMP=samp; AR_LAST={n:cnt,inside:nIn,tier:P.nm,s:+(P.s||1).toFixed(3),z0:AR_Z0,gap:+gap.toFixed(2),hd:+P.hd.toFixed(2),tl:+P.tl.toFixed(2),tw:+(P.tw||0).toFixed(2),lw:+(P.tw||0).toFixed(2),head:+P.hd.toFixed(2),mode:'tier473',zoom:+z.toFixed(2),
     gapM:+(gap*mpp).toFixed(2),lenPx:+(P.tl+P.hd).toFixed(2),ratio:+((P.tl+P.hd)/gap).toFixed(3),c4:c4,ms:+(performance.now()-ta).toFixed(2),ns:NS,blur:!!TBL,out:OUT};
     turns.sort(function(a,b){return a-b}); AR_STAT={turnMed:turns.length?+turns[Math.floor(turns.length/2)].toFixed(2):null,turnMax:turns.length?+turns[turns.length-1].toFixed(2):null,n:cnt,ms:AR_LAST.ms}; AR_DRAW.push(performance.now()-ta); if(AR_DRAW.length>200) AR_DRAW.shift() }
 };
