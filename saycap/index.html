@@ -383,6 +383,7 @@ body.has-badge .edit-hint{top:calc(70px + env(safe-area-inset-top,0px))}
 #home .home-talk small{display:block;font-size:11.5px;font-weight:700;color:#FFC08A;margin-top:2px}
 #home .home-talk .tk-go{flex:0 0 auto;font-size:22px;font-weight:900;color:#FFA24D;line-height:1}
 @media (max-height:600px){#home .home-talk{padding:11px 14px}#home .home-talk b{font-size:17px}}
+@media (max-width:340px){#home .home-talk{gap:10px;padding-left:12px;padding-right:12px}#home .home-talk .tk-go{display:none}#home .home-talk small{font-size:11px;letter-spacing:-.02em}}
 /* 013 ①-b 시작 시트 */
 #sheetTalk .talk-lead{font-size:12px;color:#9FB0C8;line-height:1.6;margin:2px 0 10px}
 #sheetTalk .talk-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 14px;
@@ -1004,6 +1005,7 @@ function show(name){
   screens.forEach(s => $('#'+s).classList.toggle('active', s===name));
   currentScreen = name;
   document.documentElement.setAttribute('data-sc', name);   /* 013: [?] 버튼 제어용 */
+  if(name === 'gallery' || name === 'viewer'){ try{ talkArmed = 0; }catch(e){} }
   if(name !== 'camera') stopCamera();
   if(name === 'gallery') renderGallery();
   if(name !== 'editor' && name !== 'viewer') stopLetterScroll();
@@ -1684,6 +1686,7 @@ $('#editSave').onclick = async () => {
    ========================================================= */
 /* ===== 013 ①-d 사진 확인 화면 상태 ===== */
 let micReady = false;   /* 013: 탭 안에서 마이크 허용을 이미 받았는가 */
+let talkArmed = 0;      /* 013: '말로 기록하기' 시트에서 출발한 시각 */
 let qvBase = '';        /* 이 화면에 들어올 때의 자막 — '다시 말하기' 기준점 */
 let qvBlocked = false;  /* 마이크를 못 쓰는 상태 */
 function quickHide(){
@@ -1736,7 +1739,9 @@ function quickAuto(){
   qvBase = (editing.rec.caption && editing.rec.caption.memo) || '';   /* '다시 말하기' 기준점 */
   qvBlocked = false;
   quickShow(false);
-  if(editing.mode !== 'new') return;
+  const fromTalk = talkArmed && (Date.now() - talkArmed < 180000);   /* 013: '말로 기록하기'로 들어온 사진은 고른 사진도 바로 듣기 */
+  talkArmed = 0;
+  if(editing.mode !== 'new' && !fromTalk) return;
   const tryStart = () => {
     if(editing && currentScreen === 'editor' && !sttRunning){ sttTarget = 'rec'; startSTT(); quickShow(false); }
   };
@@ -2964,6 +2969,7 @@ async function prewarmMic(){
 }
 function talkGo(which){
   closeSheet('sheetTalk');
+  talkArmed = Date.now();
   if(which === 'cam') openCamera(); else openPhonePhotos();   /* 기존 함수 그대로 */
   prewarmMic();                                 /* 같은 탭 안에서 마이크 허용을 미리 받는다 */
 }
