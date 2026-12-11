@@ -78,6 +78,30 @@ details.chkbox{margin-top:10px}
 details.chkbox>summary{display:flex;align-items:center;gap:6px;min-height:44px;font-size:13px;font-weight:700;color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111827;color:#fff;border:1px solid #ff8126;padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
 .toast.on{opacity:1}
+/* 012 — 임대 내역 표 사진 전용 칸(건물 사진 4칸과 별개 · 1장) */
+.rentbox{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.rhead{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}
+.rhead b{font-size:14px}
+.rhead small{color:var(--muted);font-size:12px;line-height:1.45}
+#rentPh{min-height:48px;padding:10px}
+.rentdrop{position:relative;min-height:104px;margin-top:8px;border:1.5px dashed var(--b2);border-radius:10px;
+  display:grid;place-items:center;padding:10px;text-align:center;font-size:12px;color:var(--muted);cursor:pointer}
+.rentdrop.over{border-color:#ff6b00;background:rgba(255,107,0,.06)}
+.rentdrop img{max-width:100%;max-height:260px;object-fit:contain;background:#fff;border-radius:6px}
+.rentdrop[aria-busy="true"]{opacity:.7}
+.racts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.racts .btn{min-height:44px}
+.racts .ck{font-size:13px}
+#rentMsg{min-height:18px;margin-top:6px}
+.rentcard{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--p3);font-size:12.5px;line-height:1.55}
+.rentcard dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0}
+.rentcard dt{color:var(--muted);white-space:nowrap}
+.rentcard dd{margin:0;font-weight:650;word-break:keep-all}
+.rentcard .rw{margin:0 0 6px;color:#ffd666;font-weight:700}
+html[data-kts-theme="light"] .rentcard .rw{color:#a16207}
+.rentcard .rb{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.rentcard .rb .btn{min-height:44px;flex:1 1 140px}
+.rentcard .rb .btn[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
 </style>
 <link rel="stylesheet" href="../shared/kts-print.css">
 <link rel="stylesheet" href="print.css">
@@ -108,6 +132,24 @@ details.chkbox>summary{display:flex;align-items:center;gap:6px;min-height:44px;f
       <button type="button" id="rvBtn" style="min-height:46px;border:1px solid #ff6b00;background:#ff6b00;color:#fff;border-radius:10px;padding:0 16px;font-weight:800">로드뷰 바로가기</button>
       <small id="rvHint" class="note"></small>
       <div class="photos" id="phs"></div>
+    </div>
+
+    <!-- 012 — 임대 내역 표 전용 칸 (건물 사진 4칸과 별개 · 1장) -->
+    <div class="rentbox" id="rentBox">
+      <div class="rhead"><b>임대 내역 표 사진</b><small>표 한 장을 넣으면 AI가 호실별 내역을 읽어 아래 「층별 임대차」에 채웁니다 · 표 읽기 <span id="rentLeft">오늘 2건</span></small></div>
+      <input type="file" id="rentPh" accept="image/*" hidden>
+      <div class="rentdrop" id="rentDrop" tabindex="0" role="button"
+           aria-label="임대 내역 표 사진 — 눌러서 고르기, 끌어다 놓기, 붙여넣기">
+        <span id="rentTip">표 사진을 끌어다 놓거나, 눌러서 고르거나, 복사한 뒤 Ctrl+V</span>
+        <img id="rentPrev" alt="임대 내역 표 미리보기" hidden>
+      </div>
+      <div class="racts">
+        <button type="button" class="btn" id="rentRetry" hidden>다시 읽기</button>
+        <button type="button" class="btn sub" id="rentDel">표 사진 빼기</button>
+        <label class="ck"><input type="checkbox" id="rentShow" checked>매물장에 표 사진도 넣기(2면)</label>
+      </div>
+      <p class="note" id="rentMsg" aria-live="polite"></p>
+      <div id="rentCard"></div>
     </div>
   </section>
 
@@ -178,7 +220,7 @@ details.chkbox>summary{display:flex;align-items:center;gap:6px;min-height:44px;f
           <label>개간 전·답(평)<input name="d.farmPyeong" type="number" step="0.1" inputmode="decimal"></label>
         </div></div>
       <div class="box"><h2>5. 층별 임대차 · 투자 포인트</h2>
-        <label>층별 임대차 — 한 줄에 <b>호실,상호,보증금,월세,관리비</b> (관리비 없으면 비움 · 예전 4칸도 그대로 읽힘 · 7줄 넘으면 인쇄 2장)<textarea name="leases"></textarea></label>
+        <label>층별 임대차 — 한 줄에 <b>호실,상호,보증금,월세,관리비,계약일,만기일,공실</b> (뒤 세 칸은 선택 · 예전 4·5칸도 그대로 읽힘 · 7줄 넘으면 인쇄 2장, 표 사진을 넣으면 1면 7줄 + 2면 표 원본)<textarea name="leases" id="leases"></textarea></label>
         <label style="margin-top:10px">부수 수익(중계기·주차·광고탑) — 한 줄에 <b>이름,설명,월 금액(만)</b> <small>예: 옥상,SK·LG 중계기,27.5</small><textarea name="incomes" style="min-height:56px"></textarea></label>
         <p class="note" id="leaseSum" aria-live="polite"></p>
         <label style="margin-top:10px">투자 포인트 — 한 줄에 <b>제목|부제</b> (감정가 대비 줄은 숫자로 자동 생성)<textarea name="points" style="min-height:80px"></textarea></label>
@@ -198,12 +240,32 @@ details.chkbox>summary{display:flex;align-items:center;gap:6px;min-height:44px;f
 <script>
 (function () {
   'use strict';
-  var F = document.getElementById('f'), PV = document.getElementById('pvf'), SEEDS = [], PHOTOS = [], BASE = null;
+  var F = document.getElementById('f'), PV = document.getElementById('pvf'), SEEDS = [], PHOTOS = [], BASE = null, RENT = { data: '', show: true };
   function has(v) { return v !== null && v !== undefined && v !== ''; }
   function toast(t) { var e = document.getElementById('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove('on'); }, 2600); }
   function el(n) { return F.elements[n]; }
   function nv(v) { if (!has(String(v).trim())) return null; var n = Number(String(v).replace(/,/g, '')); return isNaN(n) ? null : n; }
   function sv(v) { v = String(v == null ? '' : v).trim(); return v ? v : null; }
+  /* 012 — 층별 임대차 한 줄 = 호실,상호,보증금,월세,관리비,계약일,만기일,공실 (뒤 세 칸 선택 · 4·5칸도 그대로 읽힘).
+     쓰는 곳 셋(fill · setFields · applyRent)과 읽는 곳 하나(read)가 모두 이 두 함수를 거친다 */
+  function leaseLine(r) {
+    var a = [r.room || '', r.use || '', has(r.deposit) ? r.deposit : '', has(r.rent) ? r.rent : '', has(r.mgmt) ? r.mgmt : '', r.from || '', r.to || '', r.vacant ? '공실' : ''];
+    while (a.length > 4 && a[a.length - 1] === '') a.pop();
+    return a.join(',');
+  }
+  function leaseFromLine(s) {
+    var a = s.split(/\s*,\s*/).map(function (x) { return x.trim(); });
+    var r = { room: a[0] || '', use: sv(a[1]), deposit: nv(a[2] || ''), rent: nv(a[3] || '') };
+    var m = nv(a[4] || ''); if (m != null) r.mgmt = m;
+    var dates = [];
+    for (var i = 5; i < a.length; i++) {
+      if (!a[i]) continue;
+      if (/^\d{4}[.\-\/]\d{1,2}([.\-\/]\d{1,2})?$/.test(a[i])) dates.push(a[i].replace(/[.\/]/g, '-'));
+      else if (/공실|빈칸|비어|임대\s*없/.test(a[i])) r.vacant = true;
+    }
+    if (dates[0]) r.from = dates[0]; if (dates[1]) r.to = dates[1];
+    return r;
+  }
   /* 009 ④ — 주소를 '코드로' 채우면 input 이벤트가 안 나가 [로드뷰 바로가기]가 잠긴 채 남는다.
      실측(2026-12-11): 주소를 비우면 disabled → 문자를 붙여 [1초 정리]로 주소가 다시 채워져도 disabled 그대로.
      원인은 값만 넣는 세 곳(fill · clearListing · setFields). 셋 다 여기를 거치게 한다. */
@@ -235,7 +297,7 @@ details.chkbox>summary{display:flex;align-items:center;gap:6px;min-height:44px;f
     ['zone', 'built', 'site', 'gross', 'structure', 'use', 'lift', 'parking', 'landPrice', 'landPriceUnit', 'behind'].forEach(function (k) { el('f.' + k).value = has(f[k]) ? f[k] : ''; });
     ['name', 'title', 'office', 'regno', 'phone', 'email', 'address'].forEach(function (k) { el('b.' + k).value = has(b[k]) ? b[k] : ''; });
     /* 457 — 5칸(관리비) · 부수 수익은 따로 */
-    el('leases').value = (l.leases || []).filter(function (r) { return !r.income; }).map(function (r) { var a = [r.room, r.use || '', has(r.deposit) ? r.deposit : '', has(r.rent) ? r.rent : '']; if (has(r.mgmt)) a.push(r.mgmt); return a.join(','); }).join('\n');
+    el('leases').value = (l.leases || []).filter(function (r) { return !r.income; }).map(leaseLine).join('\n');
     el('incomes').value = (l.leases || []).filter(function (r) { return r.income; }).map(function (r) { return [r.room || '옥상', r.use || '', has(r.rent) ? r.rent : ''].join(','); }).join('\n');
     el('points').value = (l.points || []).map(function (x) { return x.t + '|' + (x.s || ''); }).join('\n');
     var ic = l.income || {}, ld = l.land || {}, ln = ic.leaseNow || {}, fl = ic.fullLease || {};
@@ -246,7 +308,10 @@ details.chkbox>summary{display:flex;align-items:center;gap:6px;min-height:44px;f
     el('i.bunyangReported').checked = !!ic.bunyangReported;
     var dv = { parcels: (ld.parcels || []).join(' '), parcelCount: ld.parcelCount, totalPyeong: ld.totalPyeong, landPyeong: ld.landPyeong, buildPyeong: ld.buildPyeong, farmPyeong: ld.farmPyeong };
     Object.keys(dv).forEach(function (k) { el('d.' + k).value = has(dv[k]) ? dv[k] : ''; });
-    PHOTOS = (l.photos || []).slice(0, 4); drawPhotos(); push(); addrPing();
+    PHOTOS = (l.photos || []).slice(0, 4); drawPhotos();
+    RENT = l.rentTable && l.rentTable.data ? JSON.parse(JSON.stringify(l.rentTable)) : { data: '', show: true };
+    if (window.__ktsRentPaint) window.__ktsRentPaint();
+    push(); addrPing();
   }
   function read() {
     var l = JSON.parse(JSON.stringify(BASE || {}));
@@ -262,11 +327,14 @@ details.chkbox>summary{display:flex;align-items:center;gap:6px;min-height:44px;f
     l.gross = l.facts.gross ? nv(l.facts.gross.replace(/[^0-9.,]/g, '')) : null;
     l.broker = {};
     ['name', 'title', 'office', 'regno', 'phone', 'email', 'address'].forEach(function (k) { l.broker[k] = sv(el('b.' + k).value); });
-    l.leases = el('leases').value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) { var a = s.split(/\s*,\s*/), r = { room: a[0] || '', use: sv(a[1]), deposit: nv(a[2] || ''), rent: nv(a[3] || '') }; var m = nv(a[4] || ''); if (m != null) r.mgmt = m; return r; })
+    l.leases = el('leases').value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean).map(leaseFromLine)
       .concat(el('incomes').value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) { var a = s.split(/\s*,\s*/); return { room: a[0] || '옥상', use: sv(a[1]), deposit: null, rent: nv(a[2] || ''), mgmt: null, income: true }; }));
     l.points = el('points').value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) { var a = s.split('|'); return { icon: 'bulb', t: a[0].trim(), s: (a[1] || '').trim() }; });
     (BASE && BASE.points || []).forEach(function (x, i) { if (l.points[i] && x.icon) l.points[i].icon = x.icon; });
     l.photos = PHOTOS.slice(0, 4);
+    /* 012 — 표 사진은 PHOTOS(4장·cover)에 넣지 않고 따로 싣는다 */
+    if (RENT.data) l.rentTable = { data: RENT.data, w: RENT.w || null, h: RENT.h || null, show: !!RENT.show, source: RENT.source || 'hand', model: RENT.model || '', at: RENT.at || '', calc: RENT.calc || null, title: RENT.title || '' };
+    else delete l.rentTable;
     /* 438 — 수익형·다필지 블록(값이 하나도 없으면 빼서 기존 매물장과 똑같이) */
     var ic = { buildingName: sv(el('i.buildingName').value), bunyangPyeong: nv(el('i.bunyangPyeong').value), jeonyongPyeong: nv(el('i.jeonyongPyeong').value), grossPyeong: nv(el('i.grossPyeong').value),
       siteSharePyeong: nv(el('i.siteSharePyeong').value), bunyangPrice: nv(el('i.bunyangPrice').value), salePrice: nv(el('i.salePrice').value),
@@ -294,6 +362,18 @@ details.chkbox>summary{display:flex;align-items:center;gap:6px;min-height:44px;f
       ['감정가 ≥ 매매가(저평가 문구 조건)', c.gap == null ? null : c.gap >= 0, c.gap != null ? c.gap.toFixed(1) + '%' : '미확인'],
       ['금리·대출액 모두 있음 → 월 이자', c.mi != null ? true : false, c.mi != null ? (Math.round(c.mi * 10) / 10).toLocaleString('ko-KR') + '만' : '미확인'],
       saleVsBunyang(l)
+    ].concat(rentChecks(l, c));
+  }
+  /* 012 — 표 사진 계산과 폼(층별 표)이 갈라졌는지 숫자로. 손으로 고치면 ⚠ 가 정상 */
+  function rentChecks(l, c) {
+    var rt = l.rentTable && l.rentTable.calc;
+    function mn(v) { return v == null ? '—' : Number(v).toLocaleString('ko-KR') + '만'; }
+    function eq(a, b) { return a != null && b != null && Math.abs(Number(a) - Number(b)) <= 0.5; }
+    var cn = c.now || {};
+    return [
+      ['공실 제외 실임대 = 표 사진 계산', !rt ? null : eq(rt.now.rent, cn.rent), rt ? mn(cn.rent) : '—'],
+      ['표 사진 만실 합계 = 층별 표 합계', !rt ? null : eq(rt.all.rent, c.rent), rt ? '만실 ' + mn(rt.all.rent) + ' / 표 ' + mn(c.rent) : '—'],
+      ['공실 칸 수 = 공실 행 수', !rt ? null : rt.vacantRows === c.vacant, rt ? (c.vacant || 0) + '칸' : '—']
     ];
   }
   /* 438 — 매매가 ≠ 분양가: 분양가(신고)를 매매가로 잘못 옮기지 않았는지 */
@@ -321,21 +401,23 @@ details.chkbox>summary{display:flex;align-items:center;gap:6px;min-height:44px;f
     document.getElementById('phs').innerHTML = h;
   }
   window.__ktsPhotoCount = function () { return PHOTOS.length; };
-  window.__ktsBuild = { el: el, push: push, toast: toast, has: has, photos: function () { return PHOTOS.length; }, addrPing: addrPing, revealPV: revealPV,
+  window.__ktsBuild = { el: el, push: push, leaseLine: leaseLine, read: function () { return read(); },
+    rent: function () { return RENT; }, setRent: function (o) { RENT = o; }, shrink: function (s, m, q) { return shrink(s, m, q); }, pv: PV, toast: toast, has: has, photos: function () { return PHOTOS.length; }, addrPing: addrPing, revealPV: revealPV,
     /* 007 — 붙여넣기 정리 전에 매물 칸만 비운다(명함 b.*·사진은 그대로, 예시 매물의 숨은 값도 끊는다) */
     clearListing: function () {
       BASE = null;
       Array.prototype.forEach.call(F.elements, function (e) { var n = e.name || ''; if (!n || /^b\./.test(n)) return; if (e.type === 'checkbox') e.checked = false; else if (e.tagName === 'SELECT') e.selectedIndex = 0; else e.value = ''; });
+      RENT.show = true; if (window.__ktsRentPaint) window.__ktsRentPaint();   /* 012 — 표 사진은 남기고 토글만 ON */
       addrPing();
     } };
   window.__ktsAddPhoto = function (d, nm) { if (PHOTOS.length >= 4) { toast('사진은 4장까지입니다'); return; } PHOTOS.push(d); drawPhotos(); push(); toast('로드뷰 캡처를 사진 ' + PHOTOS.length + '칸에 넣었습니다 · ' + nm); };
   document.getElementById('phs').addEventListener('click', function (e) { var b = e.target.closest('[data-rm]'); if (!b) return; PHOTOS.splice(+b.getAttribute('data-rm'), 1); drawPhotos(); push(); });
-  function shrink(src, max) {
+  function shrink(src, max, q) {
     return new Promise(function (ok, no) {
       var im = new Image(); im.onload = function () {
         var s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
         cv.width = Math.round(im.naturalWidth * s); cv.height = Math.round(im.naturalHeight * s);
-        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/jpeg', 0.82));
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/jpeg', q || 0.82));
       }; im.onerror = no; im.src = src;
     });
   }
@@ -473,7 +555,7 @@ details.chkbox>summary{display:flex;align-items:center;gap:6px;min-height:44px;f
       detailsOpen: !!document.getElementById('moreBox').open,
       visibleFields: fields.length,
       visibleFieldNames: fields.map(function (e) { return e.name; }),
-      firstScreen: ['rawRule', 'rawAi', 'rawClr', 'ph', 'rvBtn', 'phs'].filter(function (id) { return vis(document.getElementById(id)); }),
+      firstScreen: ['rawRule', 'rawAi', 'rawClr', 'ph', 'rvBtn', 'phs', 'rentBox'].filter(function (id) { return vis(document.getElementById(id)); }),
       rvDisabled: document.getElementById('rvBtn').disabled,
       acts: Array.prototype.map.call(document.querySelectorAll('.acts button'), function (b) { return b.textContent.trim(); }),
       pvTop: Math.round(document.getElementById('pvf').getBoundingClientRect().top + window.scrollY),
@@ -577,7 +659,7 @@ details.chkbox>summary{display:flex;align-items:center;gap:6px;min-height:44px;f
     if (fc.officialPrice) el('f.landPrice').value = R.wonText(fc.officialPrice) + '원';
     if (l.behind) el('f.behind').value = l.behind;
     if ((l.leases || []).length) {
-      el('leases').value = l.leases.filter(function (r) { return !r.income; }).map(function (r) { var a = [r.room, r.use || '', has(r.deposit) ? r.deposit : '', has(r.rent) ? r.rent : '']; if (has(r.mgmt)) a.push(r.mgmt); return a.join(','); }).join('\n');
+      el('leases').value = l.leases.filter(function (r) { return !r.income; }).map(B.leaseLine).join('\n');
       var inc = l.leases.filter(function (r) { return r.income; }); if (inc.length) el('incomes').value = inc.map(function (r) { return [r.room || '옥상', r.use || '', has(r.rent) ? r.rent : ''].join(','); }).join('\n');
     }
     if (l.phone && !String(el('b.phone').value).trim()) el('b.phone').value = l.phone;   /* 명함 전화가 있으면 덮지 않는다 */
@@ -642,6 +724,190 @@ details.chkbox>summary{display:flex;align-items:center;gap:6px;min-height:44px;f
   $('rawClr').addEventListener('click', function () { rawIn.value = ''; picks = []; list.hidden = true; list.innerHTML = ''; hint.innerHTML = HINT0; hint.style.color = ''; });
   aiPaint();
   window.__KTS_RAW = function () { var el = B.el; return { text: rawIn.value, n: picks.length, last: picks[0] && picks[0].title, filled: { sale: el('p.sale').value, bunyang: el('i.bunyangPyeong').value, jeonyong: el('i.jeonyongPyeong').value, loan: el('p.loanAmount').value, pct: el('p.depositPct').value, note: el('p.note').value, special: el('i.special').value, addr: el('address').value, broker: el('b.name').value, photos: B.photos() } }; };
+})();
+</script>
+<script>/* 012 — 임대 내역 표 사진 → AI 표 인식 → 층별 임대차 자동 채움 · 만실/실임대 두 합계 · 문자 값과 대조(덮지 않음) */
+(function () {
+  'use strict';
+  var B = window.__ktsBuild; if (!B) return;
+  var $ = function (id) { return document.getElementById(id); };
+  var el = B.el, has = B.has;
+  var RENT_API = 'https://oneclick-4ex.pages.dev/api/rent-table-parse';
+  var BUSY = false, LAST = null, WARNED = false;
+  function ymd(d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function rentQuota() { var d = ymd(), o = {}; try { o = JSON.parse(localStorage.getItem('kts_rent_ai_day') || '{}') || {}; } catch (e) { } if (o.d !== d) o = { d: d, n: 0 }; return o; }
+  function rentQuotaSave(o) { try { localStorage.setItem('kts_rent_ai_day', JSON.stringify(o)); } catch (e) { } }
+  function quotaPaint() { var left = Math.max(0, 2 - (rentQuota().n || 0)), e = $('rentLeft'); if (e) e.textContent = left ? '오늘 ' + left + '건' : '오늘 다 씀'; }
+  function msg(t) { $('rentMsg').textContent = t; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function num(n) { return Number(n).toLocaleString('ko-KR', { maximumFractionDigits: 1 }); }
+  function mn(v) { return v == null ? '—' : num(v) + '만'; }
+  function eok(n) { if (n == null) return '—'; n = Number(n); if (Math.abs(n) < 10000) return num(n) + '만'; return num(Math.round(n / 1000) / 10) + '억'; }
+  function near(a, b) { return a != null && b != null && Math.abs(Number(a) - Number(b)) <= 0.5; }
+  function r1(v) { return Math.round(v * 10) / 10; }
+
+  /* 미리보기·토글·카드를 RENT 상태대로 다시 그린다(fill·clearListing 이 부른다) */
+  function paint() {
+    var R = B.rent(), im = $('rentPrev'), tip = $('rentTip');
+    if (R.data) { im.src = R.data; im.hidden = false; tip.hidden = true; } else { im.removeAttribute('src'); im.hidden = true; tip.hidden = false; }
+    $('rentShow').checked = R.show !== false;
+    $('rentDel').hidden = !R.data;
+    $('rentRetry').hidden = !R.data || BUSY;
+    if (R.data && R.calc && LAST) drawRentCard(LAST); else if (R.data && R.calc) drawRentCard({ calc: R.calc, checks: R.checks || [], table: { printedTotals: R.printed || {} } }); else $('rentCard').innerHTML = '';
+    quotaPaint();
+  }
+  window.__ktsRentPaint = paint;
+
+  /* 세 숫자 카드 — 표 합계(만실) / 공실 제외 / 문자 값 / 차이. 고르는 건 대표님 */
+  function drawRentCard(j) {
+    var c = j.calc || {}, a = c.all || {}, n = c.now || {}, pt = (j.table && j.table.printedTotals) || {};
+    var tDep = B.rent().textDep, tRent = B.rent().textRent;
+    if (tDep === undefined) tDep = has(el('p.deposit').value) ? Number(el('p.deposit').value) : null;
+    if (tRent === undefined) tRent = has(el('p.rent').value) ? Number(el('p.rent').value) : null;
+    var warn = '';
+    var bad = (j.checks || []).filter(function (x) { return x.ok === false; });
+    if (bad.length) {
+      var nowMatch = bad.every(function (x) { return near(x.printed, n[x.k]); });
+      warn = nowMatch ? '표 하단 합계는 공실을 뺀 값입니다(' + bad.map(function (x) { return { deposit: '보증금', rent: '월세', mgmt: '관리비' }[x.k]; }).join('·') + ')'
+        : '표 하단 합계와 행 합계가 다릅니다 — 표를 한 번 더 봐 주세요(' + bad.map(function (x) { return { deposit: '보증금', rent: '월세', mgmt: '관리비' }[x.k] + ' 표 ' + mn(x.printed) + ' · 행 ' + mn(x.calc); }).join(' / ') + ')';
+    }
+    function dif(text, tab) { if (text == null || tab == null) return null; var d = r1(text - tab); return d === 0 ? '같음' : num(Math.abs(d)) + '만 ' + (d > 0 ? '적음' : '많음'); }
+    var dd = [];
+    var dDep = dif(tDep, a.deposit); if (dDep) dd.push('보 ' + dDep);
+    var dMon = dif(tRent, a.rentPlusMgmt); if (dMon) dd.push('월 ' + dMon);
+    var dNow = dif(tRent, n.rentPlusMgmt); if (dNow && (c.vacantRows || 0) > 0) dd.push('(공실 빼면 ' + dNow + ')');
+    var pick = B.rent().pick || 'text';
+    $('rentCard').innerHTML = '<div class="rentcard" id="rentNums">' + (warn ? '<p class="rw">' + esc(warn) + '</p>' : '') +
+      '<dl><dt>표 합계(만실)</dt><dd>보 ' + eok(a.deposit) + ' · 월세 ' + mn(a.rent) + ' · 관리비 ' + mn(a.mgmt) + ' → 월 ' + mn(a.rentPlusMgmt) + '</dd>' +
+      '<dt>공실 ' + (c.vacantRows || 0) + '칸 제외</dt><dd>월세 ' + mn(n.rent) + ' · 관리비 ' + mn(n.mgmt) + ' → 월 ' + mn(n.rentPlusMgmt) + '</dd>' +
+      '<dt>문자에 적힌 값</dt><dd>' + (tDep == null && tRent == null ? '없음' : '보 ' + eok(tDep) + ' · 월세 ' + mn(tRent)) + '</dd>' +
+      '<dt>차이</dt><dd id="rentDiff">' + (dd.length ? esc(dd.join(' · ')) : '—') + '</dd></dl>' +
+      '<div class="rb"><button type="button" class="btn" id="rentUseTable" aria-pressed="' + (pick === 'table') + '">표 값을 표기로</button>' +
+      '<button type="button" class="btn" id="rentKeepText" aria-pressed="' + (pick === 'text') + '">문자 값 유지</button></div></div>';
+  }
+  $('rentCard').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return; var R = B.rent(), a = R.calc && R.calc.all; if (!a) return;
+    if (b.id === 'rentUseTable') {
+      /* 월세 칸에는 '표의 월세 합'(관리비 제외) — 월세+관리비는 카드에만 */
+      if (a.deposit != null) el('p.deposit').value = a.deposit;
+      if (a.rent != null) el('p.rent').value = a.rent;
+      if (a.mgmt != null) el('p.mgmt').value = a.mgmt;
+      R.pick = 'table'; B.toast('표 값을 표기로 바꿨습니다 · 보 ' + eok(a.deposit) + ' · 월세 ' + mn(a.rent));
+    } else if (b.id === 'rentKeepText') { R.pick = 'text'; B.toast('문자 값을 그대로 둡니다 · 차이는 경고로 남습니다'); }
+    else return;
+    B.push(); paint();
+  });
+
+  /* 인식 성공 → 폼. 보증금·월세·매매가·융자 표기는 건드리지 않는다(문자 값 유지) */
+  function applyRent(j) {
+    var R = B.rent();
+    R.calc = j.calc; R.model = j.model; R.source = 'ai'; R.at = new Date().toISOString(); R.checks = j.checks || []; R.printed = (j.table || {}).printedTotals || {}; R.title = (j.table || {}).title || '';
+    R.textDep = has(el('p.deposit').value) ? Number(el('p.deposit').value) : null;
+    R.textRent = has(el('p.rent').value) ? Number(el('p.rent').value) : null;
+    R.pick = 'text';
+    el('leases').value = j.table.rows.map(function (r) {
+      return B.leaseLine({ room: (r.floor && !r.room ? r.floor + '층' : r.room), use: r.use, deposit: r.deposit, rent: r.rent, mgmt: r.mgmt, from: r.from, to: r.to, vacant: r.vacant });
+    }).join('\n');
+    var all = j.calc.all || {}, now = j.calc.now || {};
+    if (!has(String(el('p.mgmt').value).trim()) && all.mgmt != null) el('p.mgmt').value = all.mgmt;
+    if (now.rent != null) el('i.leaseRent').value = now.rent;
+    el('i.leaseDep').value = now.deposit != null ? now.deposit : '';
+    if (all.rent != null) el('i.fullRent').value = all.rent;
+    var vac = j.table.rows.filter(function (r) { return r.vacant; })
+      .map(function (r) { return (!/층/.test(r.room) && r.floor && !/^\d{3,}$/.test(r.room) ? r.floor + '층 ' : '') + (r.room || (r.floor ? r.floor + '층' : '')); });
+    if (vac.length) el('i.vacancy').value = vac.join('·');
+    var bn = String(R.title || '').replace(/\(.*?\)/g, '').replace(/임대\s*(현황|내역|현황표)?.*$/, '').trim();
+    if (bn && !has(String(el('i.buildingName').value).trim())) el('i.buildingName').value = bn;
+    LAST = j; drawRentCard(j); B.push(); paint();
+  }
+
+  function callAI() {
+    var R = B.rent(); if (!R.data || BUSY) return;
+    var q = rentQuota();
+    if ((q.n || 0) >= 2) { msg('오늘 표 읽기 2건을 다 썼습니다 — 표는 손으로 적을 수 있습니다(칸은 그대로)'); return; }
+    BUSY = true; $('rentDrop').setAttribute('aria-busy', 'true'); $('rentRetry').hidden = true;
+    msg('표를 읽는 중… (사진 1장에 10~30초 걸립니다)');
+    var ac = window.AbortController ? new AbortController() : null, tm = setTimeout(function () { if (ac) ac.abort(); }, 75000);
+    fetch(RENT_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac ? ac.signal : undefined,
+      body: JSON.stringify({ image: R.data, mimeType: 'image/jpeg', hint: String(el('address').value || '').slice(0, 120) }) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, code: 'http_' + r.status }; }); })
+      .then(function (j) {
+        if (!j || !j.ok) {
+          if (j && j.code === 'no_key') msg('표 읽기가 아직 켜지지 않았습니다 — 표는 손으로 적을 수 있습니다(사진은 2면에 그대로)');
+          else if (j && j.code === 'too_large') msg('사진이 너무 큽니다 — 다시 찍거나 화면을 캡처해 주세요');
+          else msg('표를 읽지 못했습니다 — 표 전체가 보이게 다시 찍어 주세요');
+          return;
+        }
+        q.n = (q.n || 0) + 1; rentQuotaSave(q);
+        applyRent(j);
+        var c = j.calc;
+        msg(j.needs_check ? '표를 읽었지만 숫자가 맞지 않습니다 — 아래 세 숫자를 확인해 주세요'
+          : '표 ' + c.rows + '행을 읽었습니다 · 공실 ' + c.vacantRows + '칸 · 만실 월 ' + mn(c.all.rentPlusMgmt) + ' / 실임대 ' + mn(c.now.rentPlusMgmt));
+      })
+      .catch(function () { msg('표를 읽지 못했습니다 — 표 전체가 보이게 다시 찍어 주세요'); })
+      .then(function () { clearTimeout(tm); BUSY = false; $('rentDrop').removeAttribute('aria-busy'); paint(); });
+  }
+
+  /* 세 길(클릭·드래그·붙여넣기)이 모두 여기로 */
+  function takeRentImage(f, how) {
+    if (!f || !/^image\//.test(f.type || '')) { B.toast('사진 파일만 넣을 수 있습니다'); return; }
+    if (f.size > 12 * 1024 * 1024) { msg('사진이 너무 큽니다 — 다시 찍거나 화면을 캡처해 주세요'); return; }
+    var rd = new FileReader();
+    rd.onload = function () {
+      B.shrink(rd.result, 2000, 0.9).then(function (d) {
+        var R = B.rent(), had = !!R.data, filled = !!String(el('leases').value).trim();
+        var im = new Image(); im.onload = function () {
+          var nr = { data: d, w: im.naturalWidth, h: im.naturalHeight, show: R.data ? R.show !== false : true, source: 'hand', model: '', at: '', calc: null };
+          B.setRent(nr); LAST = null; $('rentCard').innerHTML = '';
+          B.toast({ '붙여넣기': '표 사진을 붙여넣었습니다', '끌어다 놓기': '표 사진을 끌어다 놓았습니다' }[how] || '표 사진을 골랐습니다');
+          paint(); B.push();
+          if (!WARNED) { WARNED = true; setTimeout(function () { B.toast('표에 세입자 이름·연락처가 보이면 매물장에 넣기 전에 가려 주세요'); }, 2700); }
+          /* 빈 표에 처음 넣을 때만 자동 인식 — 손으로 고친 줄은 덮지 않는다 */
+          if (!had && !filled) callAI(); else { $('rentRetry').hidden = false; msg('층별 임대차에 이미 줄이 있어 자동으로 덮지 않았습니다 — 표로 바꾸려면 [다시 읽기]'); }
+        };
+        im.src = d;
+      }, function () { msg('사진을 열지 못했습니다 — 다른 사진으로 넣어 주세요'); });
+    };
+    rd.readAsDataURL(f);
+  }
+  var drop = $('rentDrop'), inp = $('rentPh');
+  drop.addEventListener('click', function () { inp.click(); });
+  drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } });
+  inp.addEventListener('change', function () { var f = this.files && this.files[0]; if (f) takeRentImage(f, '고르기'); this.value = ''; });
+  ['dragenter', 'dragover'].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+  drop.addEventListener('drop', function (e) { var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) takeRentImage(f, '끌어다 놓기'); });
+  document.addEventListener('paste', function (e) {
+    var t = e.target || {};
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable) return;   /* 문자 붙여넣기는 건드리지 않는다 */
+    var it = Array.prototype.slice.call((e.clipboardData && e.clipboardData.items) || []).filter(function (i) { return /^image\//.test(i.type); })[0];
+    if (!it) return;
+    var f = it.getAsFile(); if (!f) return;
+    e.preventDefault(); takeRentImage(f, '붙여넣기');
+  });
+  $('rentRetry').addEventListener('click', callAI);
+  $('rentDel').addEventListener('click', function () { B.setRent({ data: '', show: true }); LAST = null; paint(); B.push(); msg(''); B.toast('표 사진을 뺐습니다 · 층별 임대차 숫자는 그대로입니다'); });
+  $('rentShow').addEventListener('change', function () { B.rent().show = this.checked; B.push(); });
+  paint();
+
+  /* 012 검수 훅 — 눈이 아니라 숫자로 */
+  window.__KTS_RENT = function () {
+    var l = B.read(), rt = l.rentTable || {}, pv = B.pv, c = pv.contentWindow && pv.contentWindow.KTS_LISTING ? pv.contentWindow.KTS_LISTING.calc(l) : null;
+    var im = $('rentPrev');
+    return {
+      has: !!rt.data, show: !!rt.show, model: rt.model || '', source: rt.source || '',
+      img: im ? { w: im.naturalWidth, h: im.naturalHeight, shown: !im.hidden } : null,
+      rows: (l.leases || []).filter(function (r) { return !r.income; }).length,
+      vacant: (l.leases || []).filter(function (r) { return r.vacant; }).length,
+      lines: el('leases').value.split('\n').filter(Boolean).length,
+      all: rt.calc ? rt.calc.all : null, now: rt.calc ? rt.calc.now : null,
+      form: { deposit: el('p.deposit').value, rent: el('p.rent').value, mgmt: el('p.mgmt').value, vacancy: el('i.vacancy').value, leaseRent: el('i.leaseRent').value, fullRent: el('i.fullRent').value },
+      calc: c ? { dep: c.dep, rent: c.rent, mg: c.mg, vacant: c.vacant, now: c.now } : null,
+      msg: $('rentMsg').textContent || '', diff: ($('rentDiff') || {}).textContent || '', quota: rentQuota()
+    };
+  };
+  /* 검수용 — 네트워크 없이 같은 응답 모양으로 폼 채우기를 시험(화면 버튼 없음) */
+  window.__KTS_RENT_APPLY = function (j) { applyRent(j); };
 })();
 </script>
 <script src="roadview.js?v=20261211b"></script>

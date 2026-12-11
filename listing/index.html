@@ -94,6 +94,17 @@ html[data-kts-theme="light"] .warn{background:#fff8db;border-color:#e0b100;color
 .ed:focus{outline:2px solid var(--accent);outline-offset:0}
 .ltw{overflow-x:auto}
 .leases tr.inc td{color:var(--accent)}
+/* 012 — 공실 행·기간 열·실임대 줄·2면 표 원본 */
+.leases tr.vac td{color:var(--muted)}
+.leases td .tag{margin-left:0;font-size:10.5px;padding:1px 5px}
+.leases td .tag.vac{color:var(--ink);border-color:var(--muted)}
+.leases td.per{white-space:nowrap;font-size:12px;color:var(--muted)}
+.leases tr.nowrow td{color:var(--muted);font-weight:600}
+.leases tr.rsum{display:none}
+.p2{margin-top:18px}
+.rentshot figure{margin:0;display:flex;flex-direction:column;gap:6px;align-items:center}
+.rentshot img{display:block;width:100%;height:auto;max-height:none;object-fit:contain;background:#fff;border:1px solid var(--b2);border-radius:6px}
+.rentshot .cap{font-size:12px;color:var(--muted);line-height:1.45;text-align:center}
 .sumline{margin:8px 0 0;font-size:12.5px;line-height:1.55;color:var(--ink);word-break:keep-all}
 .invest{margin-top:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:8px 12px}
 .ivrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:3px 0;font-size:12.5px;color:var(--muted)}
@@ -344,6 +355,25 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
     if (has(p.monthlyInterest) && c.miCalc != null && Math.abs(Number(p.monthlyInterest) - c.miCalc) >= 10) w.push('월이자 표기 ' + num(p.monthlyInterest) + '만 ↔ 계산(' + p.loanRate + '%) ' + num(Math.round(c.miCalc)) + '만');
     if (has(p.yield) && c.y != null && Math.abs(p.yield - c.y) > 0.3) w.push('표기 수익률 ' + p.yield + '% ↔ 계산 ' + c.y.toFixed(2) + '% (차이 ' + Math.abs(p.yield - c.y).toFixed(2) + '%p)');
     if (c.gap != null && c.gap < 0) w.push('감정가(' + eok(p.appraisal) + ')가 매매가(' + eok(p.sale) + ')보다 낮음 — 감정가보다 비쌈');
+    /* 012 — 공실 행을 뺀 실임대 합계(c.now)는 따로. 위 dep·rent·mg 는 공실 포함 전체(표 하단 합계와 맞춤) */
+    var nowDep = 0, nowRent = 0, nowMg = 0, nowDepN = 0, vacN = 0;
+    L.forEach(function (r) {
+      if (r.income || r.vacant) { if (r.vacant && !r.income) vacN++; return; }
+      if (has(r.deposit)) { nowDep += Number(r.deposit); nowDepN++; }
+      if (has(r.rent)) nowRent += Number(r.rent);
+      if (has(r.mgmt)) nowMg += Number(r.mgmt);
+    });
+    c.vacant = vacN;
+    c.now = { dep: nowDepN ? r2(nowDep) : null, rent: r2(nowRent), mg: r2(nowMg), rentPlusMg: r2(nowRent + nowMg) };
+    var rtc = l.rentTable && l.rentTable.calc;
+    if (rtc && rtc.all) {
+      /* 표 사진 합계 ↔ 폼 표기 — 폼을 고치면 따라 움직인다(위의 층별 표 경고와 겹치는 두 줄은 이 문장으로 바꿈) */
+      w = w.filter(function (x) { return !/^보증금 합계 표기|^월세 표기/.test(x); });
+      var ta = rtc.all, rpm = has(ta.rentPlusMgmt) ? ta.rentPlusMgmt : null;
+      if (has(p.deposit) && has(ta.deposit) && Math.abs(Number(p.deposit) - ta.deposit) > 0.5) w.push('보증금 표기 ' + num(p.deposit) + '만 ↔ 표 합계 ' + num(ta.deposit) + '만 (차 ' + num(r2(Math.abs(p.deposit - ta.deposit))) + '만 — 공실 보증금 확인)');
+      if (has(p.rent) && rpm != null && Math.abs(Number(p.rent) - rpm) > 0.5 && Math.abs(Number(p.rent) - (ta.rent || 0)) > 0.5) w.push('월세 표기 ' + num(p.rent) + '만 ↔ 표 합계(월세+관리비) ' + num(rpm) + '만 (차 ' + num(r2(Math.abs(p.rent - rpm))) + '만)');
+      if (vacN) w.push('공실 ' + vacN + '칸' + ((l.income && (l.income.vacancy || []).length) ? '(' + l.income.vacancy.join('·') + ')' : '') + ' 제외 실수입 월 ' + num(c.now.rentPlusMg) + '만');
+    }
     c.warn = w; return c;
   }
   function thumbOf(src) { return /^img\/[^?]+\.jpg$/.test(src) ? src.replace(/\.jpg$/, '_sm.jpg') : src; }
@@ -507,7 +537,10 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
     document.getElementById('barWho').innerHTML = esc(b.name || '중개사') + '<small>' + esc(b.title || '공인중개사') + '</small>';
     var tel = 'tel:' + digits(b.phone), sms = smsHref(b, '[KTS 매물문의] ' + l.title + '(' + l.id + ') 상담을 요청드립니다.');
     document.getElementById('fabTel').href = tel; document.getElementById('fabSms').href = sms;
-    var multi = (l.leases || []).length > 7;
+    /* 012 — 표 사진을 2면에 붙이면 1면은 7행 요약(1장 유지) · 표 사진이 없으면 예전 그대로(8행 이상 2장) */
+    var rt = l.rentTable || null, rentOn = !!(rt && rt.show && rt.data);
+    var leaseN = (l.leases || []).filter(function (r) { return !r.income; }).length;
+    var multi = (l.leases || []).length > 7 && !rentOn;
     var today = new Date(), ds = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2) + '-' + ('0' + today.getDate()).slice(-2);
 
     var priceMain = l.deal === '월세' ? (has(p.deposit) && has(p.rent) ? num(p.deposit) + ' / ' + num(p.rent) + '<small>만 원</small>' : UNK) : (has(p.sale) ? eok(p.sale) + '<small>원</small>' : UNK);
@@ -587,12 +620,31 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
     (l.points || []).forEach(function (x) { if (x && x.t && pts.length < 3) pts.push(x); });
 
     /* 457 — 층/호실·상호·보증금·월세·관리비, 숫자 칸은 바로 고칠 수 있다(고치면 합계·순수익·수익률이 즉시 다시 계산) */
-    var leaseRows = '', incRows = '';
+    /* 012 — 6열(기간) · 공실 행은 회색 + 배지 · 만기 6개월 이내는 '만기 임박' · 날짜 없으면 칸을 비운다 */
+    var leaseRows = '', incRows = '', shownL = 0;
+    function ym(d) { var m = String(d || '').match(/^(\d{4})-(\d{1,2})/); return m ? m[1].slice(2) + '.' + ('0' + m[2]).slice(-2) : ''; }
+    function soon(d) { var m = String(d || '').match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?/); if (!m) return false; var t = new Date(+m[1], +m[2] - 1, +(m[3] || 28)), now = new Date(); var lim = new Date(now.getFullYear(), now.getMonth() + 6, now.getDate()); return t >= now && t <= lim; }
     (l.leases || []).forEach(function (r, i) {
       var rm = r.income ? esc(r.room || '옥상') + ' · 부수 수익' : (r.floor && !/층/.test(r.room) ? esc(r.floor) + '층 ' : '') + esc(r.room) + (/^\d+$/.test(r.room) ? '호' : '');
-      var row = '<tr' + (r.income ? ' class="inc"' : (multi && i === 6 ? ' class="pgbrk"' : '')) + '><td>' + rm + '</td><td>' + U(r.use) + '</td><td>' + (r.income ? '–' : edIn('L.' + i + '.deposit', r.deposit, r.room + ' 보증금')) + '</td><td>' + edIn('L.' + i + '.rent', r.rent, r.room + ' 월세') + '</td><td>' + (r.income ? '–' : edIn('L.' + i + '.mgmt', r.mgmt, r.room + ' 관리비')) + '</td></tr>';
+      var per = r.income ? '' : r.vacant ? '공실' : (r.from && r.to ? ym(r.from) + '~' + ym(r.to) : r.to ? '만기 ' + ym(r.to) : '');
+      var hide = !r.income && rentOn && leaseN > 7 && shownL >= 7;
+      if (!r.income) shownL++;
+      var cls = r.income ? 'inc' : (r.vacant ? 'vac' : '') + (multi && i === 6 ? ' pgbrk' : '') + (hide ? ' rsum-hide' : '');
+      var use = r.vacant ? '<span class="tag vac">공실</span>' + (r.use ? ' ' + esc(r.use) : '') : U(r.use) + (!r.income && soon(r.to) ? ' <span class="tag">만기 임박</span>' : '');
+      var money = function (k, lb) { return r.vacant && !has(r[k]) ? '—' : edIn('L.' + i + '.' + k, r[k], r.room + ' ' + lb); };
+      var row = '<tr' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') + '><td>' + rm + '</td><td>' + use + '</td><td>' + (r.income ? '–' : money('deposit', '보증금')) + '</td><td>' + money('rent', '월세') + '</td><td>' + (r.income ? '–' : money('mgmt', '관리비')) + '</td><td class="per">' + esc(per) + '</td></tr>';
       if (r.income) incRows += row; else leaseRows += row;
     });
+    if (rentOn && leaseN > 7) leaseRows += '<tr class="rsum print-only-row"><td colspan="6">외 ' + (leaseN - 7) + '실 — 2면 표 원본 참조</td></tr>';
+    function hhmm(s) { var d = s ? new Date(s) : null; if (!d || isNaN(d)) return ''; return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+    var p2Html = !rentOn ? '' :
+      '<div class="p2" id="p2">' +
+        '<div class="phead print-only"><b>KTS 원클릭 매물장</b><span>매물번호 ' + esc(l.id) + ' · 2면(임대 현황표 원본) · 출력 ' + ds + '</span></div>' +
+        '<section class="panel rentshot block" id="rentShot"><div class="sectitle">' + I('layers') + '<h2>임대 현황표</h2><span class="tag">원본 사진</span></div>' +
+          '<figure><img src="' + esc(rt.data) + '" alt="임대 현황표 원본">' +
+          '<figcaption class="cap">' + (rt.title ? esc(rt.title) + ' · ' : '') + '표 사진 원본' + (rt.source === 'ai' ? ' · AI 인식 ' + hhmm(rt.at) : '(손입력)') + ' · 단위 만원' +
+          (c.vacant ? ' · 공실 ' + c.vacant + '칸 제외 실수입 월 ' + num(c.now.rentPlusMg) + '만' : '') + '</figcaption></figure></section>' +
+      '</div>';
     var sumLine = '총 보증금 ' + (c.dep != null ? num(c.dep) + '만' : '미확인') + ' · 총 월세 ' + (c.rent != null ? num(c.rent) + '만' : '미확인') + (c.inc != null ? ' · 부수 수익 ' + num(c.inc) + '만 · 월 합계 ' + num(c.month) + '만' : '') + (c.mg != null ? ' · 관리비 ' + num(c.mg) + '만(별도)' : '');
     var edited = !!l._edited;
     var investHtml = '<section class="invest block"><div class="ivrow"><span>순수익(월)</span><b id="ivNet">' + (c.net != null ? num(c.net) + '만' : UNK) + '</b><small>= (월세 ' + (c.rent != null ? num(c.rent) : '?') + (c.inc != null ? ' + 부수 수익 ' + num(c.inc) : '') + ') − 월이자 ' + (c.mi != null ? num(Math.round(c.mi * 10) / 10) : '0') + '</small></div>' +
@@ -619,7 +671,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
     var heroImg = photos[0] || mapImg;
 
     var S = document.getElementById('sheet');
-    S.className = 'sheet' + (multi ? ' multi' : '');
+    S.className = 'sheet' + (multi ? ' multi' : '') + (rentOn ? ' has2' : '');
     S.innerHTML =
       '<div class="sheet-top">' +
         '<div class="phead print-only"><b>KTS 원클릭 매물장</b><span>매물번호 ' + esc(l.id) + ' · 출력 ' + ds + '</span></div>' +
@@ -632,7 +684,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
           '<div class="hero-tools">' + (photos[0] ? '<button type="button" id="fillBtn" aria-pressed="true">' + I('fill') + '원본 비율</button>' : '') + '<button type="button" class="printbtn" data-print>' + I('print') + 'A4 인쇄 · PDF</button></div>' +
           (photos.length ? '<span class="cnt" id="cnt">1/' + photos.length + '</span>' : '') + '</div>' +
         (photos.length ? '<div class="thumb" id="thumbs">' + slots + '</div>' : '') +
-        '<div class="strip print-only">' + photos.map(function (s) { return '<img src="' + esc(s) + '" alt="">'; }).join('') + '</div>' +
+        (photos.length ? '<div class="strip print-only">' + photos.map(function (s) { return '<img src="' + esc(s) + '" alt="">'; }).join('') + '</div>' : '') +   /* 012 — 사진 0장이면 빈 46mm 띠를 만들지 않는다 */
         '<div class="titleblk"><div class="chips"><span class="chip deal">' + U(l.deal) + '</span><span class="chip">' + U(l.type) + '</span>' + (l.private ? '<span class="chip pvt">비공개 매물</span>' : '') + (l.sample ? '<span class="chip pvt">예시</span>' : '') + '</div>' +
           '<h1>' + esc(l.title) + '</h1><p class="addr">' + I('pin') + U(l.address) + '</p>' +
           '<div class="pricebox"><div class="price">' + priceMain + '</div><p class="psub">' + psub + '</p></div></div>' +
@@ -647,8 +699,9 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
         '<section class="panel overview block"><div class="sectitle">' + I('clip') + '<h2>물건 개요</h2><span class="tag">부동산 제원 9항목</span></div>' +
           '<table class="spec"><tbody>' + specs.map(function (s) { return '<tr><th scope="row">' + s[0] + '</th><td>' + s[1] + '</td></tr>'; }).join('') + '</tbody></table></section>' + incomeHtml +
         '<section class="panel leases block"><div class="sectitle">' + I('layers') + '<h2>층별 임대차 현황</h2><span class="tag">단위: 만원</span></div>' +
-          '<div class="ltw"><table><thead><tr><th>층/호실</th><th>상호</th><th>보증금</th><th>월세</th><th>관리비</th></tr></thead><tbody>' + (leaseRows || '<tr><td colspan="5">' + UNK + '</td></tr>') + '</tbody>' +
-          '<tfoot><tr><td colspan="2">합계</td><td>' + (c.dep != null ? num(c.dep) : '—') + '</td><td>' + (c.rent != null ? num(c.rent) : '—') + '</td><td>' + (c.mg != null ? num(c.mg) : '—') + '</td></tr>' + incRows + '</tfoot></table></div>' +
+          '<div class="ltw"><table><thead><tr><th>층/호실</th><th>상호</th><th>보증금</th><th>월세</th><th>관리비</th><th>기간</th></tr></thead><tbody>' + (leaseRows || '<tr><td colspan="6">' + UNK + '</td></tr>') + '</tbody>' +
+          '<tfoot><tr><td colspan="2">합계' + (leaseN ? ' (' + leaseN + '실' + (c.vacant ? ' · 공실 ' + c.vacant : '') + ')' : '') + '</td><td>' + (c.dep != null ? num(c.dep) : '—') + '</td><td>' + (c.rent != null ? num(c.rent) : '—') + '</td><td>' + (c.mg != null ? num(c.mg) : '—') + '</td><td></td></tr>' +
+          (c.vacant ? '<tr class="nowrow"><td colspan="2">공실 제외 실임대</td><td>' + (c.now.dep != null ? num(c.now.dep) : '') + '</td><td>' + num(c.now.rent) + '</td><td>' + num(c.now.mg) + '</td><td>월 ' + num(c.now.rentPlusMg) + '</td></tr>' : '') + incRows + '</tfoot></table></div>' +
           '<p class="sumline" id="sumLine">' + sumLine + '</p></section>' +
         '<section class="panel highlights block"><div class="sectitle">' + I('bulb') + '<h2>투자 포인트</h2></div>' +
           pts.map(function (x) { return '<div class="point' + (x.bad ? ' bad' : '') + '"><i>' + I(x.icon) + '</i><div><b>' + esc(x.t) + '</b><p>' + esc(x.s || '') + '</p></div></div>'; }).join('') + '</section>' +
@@ -675,7 +728,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
           (others.length ? others.map(function (x) { var cx = calc(x); var ph = (x.photos || [])[0] || '', mp = ph ? '' : vwMap(x.lat, x.lng, 240, 160); return '<a class="oitem" href="?m=' + encodeURIComponent(x.id) + '">' + (ph || mp ? '<img src="' + esc(thumbOf(ph || mp)) + '" alt="" loading="lazy">' : '<span class="oimg">지적항공도</span>') + '<span><b>' + esc(x.title) + '</b>' + esc(x.deal) + ' ' + (eok((x.price || {}).sale) || '미확인') + (cx.y != null ? ' · 수익률 ' + cx.y.toFixed(1) + '%' : '') + '</span>' + I('chev') + '</a>'; }).join('') : '') +
           '<a class="btn" href="' + SELF + 'home.html" role="button">전체 매물 보기 ' + I('chev') + '</a></div></section>') +
         '<p class="footnote">' + ((EMB || MSG) ? '' : '예시 매물(가상 데이터) · ') + '거래 전 등기부·건축물대장 등 공부(公簿) 확인 · 사진·문자는 이 브라우저 안에서만 처리 · autooneclick.com</p>' +
-      '</div>';
+      '</div>' + p2Html;
 
     /* 11장 P2 — 표 안 「미확인」 칸을 누르면 그 주소로 4대 공부를 바로 연다 */
     Array.prototype.forEach.call(S.querySelectorAll('.overview tr'), function (tr) {
@@ -748,6 +801,17 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
   // 빌더 미리보기(build.html → postMessage)
   window.addEventListener('message', function (e) { if (e.origin !== location.origin && location.protocol !== 'file:') return; var d = e.data; if (d && d.type === 'kts-listing' && d.listing) { MSG = d.listing; if (READY) render(MSG); } });
   window.KTS_LISTING = { render: render, calc: calc, reply: reply, vcard: vcard, current: function () { return CUR; } };
+  /* 012 검수 훅 — 2면 표 원본·6열 표를 숫자로 */
+  window.KTS_LISTING.rentInfo = function () {
+    var l = CUR || {}, rt = l.rentTable || {}, img = document.querySelector('#rentShot img');
+    return { show: !!rt.show, has: !!rt.data, page2: !!document.getElementById('p2'),
+      img: img ? { naturalW: img.naturalWidth, naturalH: img.naturalHeight, cssW: Math.round(img.clientWidth), cssH: Math.round(img.clientHeight), fit: getComputedStyle(img).objectFit } : null,
+      cols: document.querySelectorAll('.leases table thead th').length,
+      vacRows: document.querySelectorAll('.leases tr.vac').length,
+      hiddenInPrint: document.querySelectorAll('.leases tr.rsum-hide').length,
+      sumRow: (document.querySelector('.leases tr.rsum') || {}).textContent || '',
+      sheetClass: document.getElementById('sheet').className };
+  };
 
   if (EMB) { DB = { listings: EMB.listings || [], broker: EMB.broker || {} }; start(); }
   else Promise.all([fetch('data/listings.json').then(function (r) { return r.json(); }), fetch('data/broker.json').then(function (r) { return r.json(); })])
