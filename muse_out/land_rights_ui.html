@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>토지의 권리분석 사전진단기</title>
+<style>
+  :root{
+    --bg:#0B1729;
+    --bg-2:#0E1E35;
+    --card:#12233B;
+    --card-2:#0F1F36;
+    --line:#22385A;
+    --line-soft:#1B2E4B;
+    --text:#F2F7FF;
+    --sub:#DCE6F2;
+    --muted:#8FA1B8;
+    --orange:#FF6B00;
+    --orange-ink:#FFF3E8;
+    --ok:#2FD08C;
+    --ok-bg:rgba(47,208,140,.13);
+    --warn:#FFB020;
+    --warn-bg:rgba(255,176,32,.13);
+    --bad:#FF7A6B;
+    --bad-bg:rgba(255,122,107,.13);
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:
+      radial-gradient(560px 300px at 85% -60px, rgba(255,107,0,.14), rgba(255,107,0,0) 62%),
+      radial-gradient(520px 340px at -10% 240px, rgba(47,110,200,.16), rgba(47,110,200,0) 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Segoe UI",sans-serif;
+    line-height:1.5;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  .wrap{max-width:480px;margin:0 auto;padding:0 16px 28px}
+
+  /* ---------- header (badge always visible) ---------- */
+  header{
+    position:sticky;top:0;z-index:20;
+    background:rgba(11,23,41,.92);
+    backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line-soft);
+  }
+  .header-in{max-width:480px;margin:0 auto;padding:14px 16px 12px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  h1{font-size:19px;line-height:1.3;margin:0;font-weight:800;letter-spacing:-.02em;word-break:keep-all}
+  .badge-example{
+    flex:none;display:inline-flex;align-items:center;
+    font-size:12px;font-weight:800;letter-spacing:.02em;
+    color:#1A0E00;background:var(--orange);
+    padding:3px 9px;border-radius:999px;
+  }
+  .header-sub{flex-basis:100%;margin:2px 0 0;font-size:13px;color:var(--muted);word-break:keep-all}
+
+  /* ---------- cards ---------- */
+  .card{
+    background:linear-gradient(180deg,var(--card),var(--card-2));
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:18px 16px;
+    margin-top:16px;
+    min-width:0;
+  }
+  .card h2{font-size:16px;margin:0;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .tag-example{
+    font-size:11px;font-weight:800;color:var(--orange);
+    border:1px solid rgba(255,107,0,.55);border-radius:999px;padding:1px 7px;
+    background:rgba(255,107,0,.1);flex:none;
+  }
+  .card .lead{margin:6px 0 0;font-size:13px;color:var(--muted);word-break:keep-all}
+
+  /* ---------- input ---------- */
+  .field-label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin:16px 0 7px}
+  label.field-label{margin-top:14px}
+  input[type="text"]{
+    width:100%;min-height:48px;
+    background:#0A1626;border:1px solid var(--line);border-radius:12px;
+    color:var(--text);font-size:16px;padding:12px 14px;
+    font-family:inherit;
+  }
+  input[type="text"]::placeholder{color:#5E7189}
+  input[type="text"]:focus{outline:2px solid var(--orange);outline-offset:1px;border-color:transparent}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{
+    appearance:none;border:1px solid var(--line);background:#0A1626;color:var(--sub);
+    font-family:inherit;font-size:14px;font-weight:700;
+    min-height:42px;padding:9px 15px;border-radius:999px;cursor:pointer;
+  }
+  .chip[aria-pressed="true"]{background:var(--orange);border-color:var(--orange);color:#fff}
+  .chip:focus-visible,.btn-diagnose:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+  .btn-diagnose{
+    width:100%;min-height:52px;margin-top:18px;
+    appearance:none;border:0;border-radius:13px;cursor:pointer;
+    background:var(--orange);color:#fff;
+    font-family:inherit;font-size:16px;font-weight:800;letter-spacing:-.01em;
+    display:flex;align-items:center;justify-content:center;gap:9px;
+  }
+  .btn-diagnose:active{transform:translateY(1px)}
+  .btn-diagnose[disabled]{opacity:.75;cursor:wait}
+  .spinner{
+    width:18px;height:18px;flex:none;border-radius:50%;
+    border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;
+    animation:spin .6s linear infinite;display:none;
+  }
+  .btn-diagnose.loading .spinner{display:block}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){
+    .spinner{animation:none}
+    .btn-diagnose:active{transform:none}
+    .flash{animation:none !important}
+  }
+  .input-note{margin:10px 0 0;font-size:12.5px;color:var(--muted);word-break:keep-all}
+
+  /* ---------- result summary ---------- */
+  .result-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .result-meta{margin-top:12px;display:grid;gap:5px;font-size:13.5px;color:var(--sub)}
+  .result-meta div{display:flex;gap:8px;flex-wrap:wrap;min-width:0}
+  .result-meta dt{flex:none;color:var(--muted);font-weight:700}
+  .result-meta dd{margin:0;min-width:0;overflow-wrap:anywhere}
+  dl{margin:0}
+
+  .verdict{
+    margin-top:14px;border:1px solid rgba(255,107,0,.45);
+    background:rgba(255,107,0,.09);border-radius:13px;padding:13px 14px;
+  }
+  .verdict .v-label{font-size:12px;font-weight:800;color:var(--orange);letter-spacing:.03em}
+  .verdict .v-main{margin:3px 0 0;font-size:16.5px;font-weight:800;letter-spacing:-.01em;word-break:keep-all}
+  .verdict .v-sub{margin:4px 0 0;font-size:13px;color:var(--sub);word-break:keep-all}
+
+  section.block{margin-top:22px}
+  section.block > h3{
+    font-size:15px;margin:0 0 11px;font-weight:800;letter-spacing:-.01em;
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  }
+  section.block > h3 .count{margin-left:auto;font-size:12.5px;font-weight:700;color:var(--muted)}
+
+  /* 4대 공부 */
+  .docs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .doc{
+    border:1px solid var(--line-soft);background:rgba(10,22,38,.55);
+    border-radius:13px;padding:13px 12px;min-width:0;
+  }
+  .doc .doc-name{font-size:14px;font-weight:800;word-break:keep-all}
+  .doc .doc-detail{margin:7px 0 0;font-size:12.5px;color:var(--muted);word-break:keep-all;overflow-wrap:anywhere}
+  .pill{
+    display:inline-flex;align-items:center;gap:5px;margin-top:8px;
+    font-size:12px;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap;
+  }
+  .pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+  .pill.ok{color:var(--ok);background:var(--ok-bg)}
+  .pill.warn{color:var(--warn);background:var(--warn-bg)}
+  .pill.bad{color:var(--bad);background:var(--bad-bg)}
+
+  /* 경사도 */
+  .slope-top{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+  .slope-big{font-size:38px;line-height:1;font-weight:800;letter-spacing:-.03em}
+  .slope-big small{font-size:19px;font-weight:800;color:var(--sub)}
+  .slope-pct{font-size:16px;font-weight:800;color:var(--orange);padding-bottom:3px}
+  .slope-grade{font-size:13px;color:var(--muted);padding-bottom:4px;word-break:keep-all}
+  .slope-fig{margin:12px 0 0;border:1px solid var(--line-soft);border-radius:13px;background:rgba(10,22,38,.55);padding:8px 10px 2px}
+  .slope-fig svg{display:block;width:100%;height:auto}
+  .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+  .tile{border:1px solid var(--line-soft);background:rgba(10,22,38,.55);border-radius:13px;padding:11px 12px;min-width:0}
+  .tile .t-label{font-size:12px;font-weight:700;color:var(--muted)}
+  .tile .t-value{margin-top:3px;font-size:16px;font-weight:800;overflow-wrap:anywhere;word-break:keep-all}
+  .tile .t-value small{font-size:12.5px;color:var(--sub);font-weight:700}
+
+  /* 규제 · 실사 rows */
+  .rows{border:1px solid var(--line-soft);border-radius:13px;overflow:hidden;background:rgba(10,22,38,.55)}
+  .row{
+    display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;
+    padding:12px 14px;min-width:0;
+  }
+  .row + .row{border-top:1px solid var(--line-soft)}
+  .row .r-name{flex:0 1 118px;font-size:13.5px;font-weight:800;color:var(--sub);word-break:keep-all;padding-top:1px}
+  .row .r-body{flex:1 1 160px;min-width:0}
+  .row .r-value{font-size:14.5px;font-weight:700;overflow-wrap:anywhere;word-break:keep-all}
+  .row .r-note{margin:2px 0 0;font-size:12.5px;color:var(--muted);word-break:keep-all;overflow-wrap:anywhere}
+  .row .pill{margin-top:1px;margin-left:auto}
+
+  .flash{animation:flash .7s ease}
+  @keyframes flash{0%{border-color:var(--orange)}100%{border-color:var(--line)}}
+
+  footer{margin-top:18px;padding:0 2px}
+  footer p{margin:0;font-size:12.5px;line-height:1.6;color:var(--muted);word-break:keep-all}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-in">
+    <h1>토지의 권리분석 — 사전진단</h1>
+    <span class="badge-example">예시</span>
+    <p class="header-sub">지번 하나로 공부·경사도·규제·현장 실사를 한 장으로 먼저 보는 사전진단 예시 화면입니다.</p>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- 입력 -->
+  <form class="card" id="diagnose-form" novalidate>
+    <h2>진단 대상 입력 <span class="tag-example">예시</span></h2>
+
+    <label class="field-label" for="address">지번 · 주소</label>
+    <input type="text" id="address" name="address" autocomplete="off"
+           value="예시) ○○시 ○○면 ○○리 산 ○○-○"
+           placeholder="예시) ○○시 ○○면 ○○리 산 ○○-○">
+
+    <span class="field-label" id="purpose-label" style="display:block">진단 목적</span>
+    <div class="chips" role="group" aria-labelledby="purpose-label" id="purpose-chips">
+      <button type="button" class="chip" data-purpose="매매 검토" aria-pressed="true">매매 검토</button>
+      <button type="button" class="chip" data-purpose="경매 입찰" aria-pressed="false">경매 입찰</button>
+      <button type="button" class="chip" data-purpose="개발" aria-pressed="false">개발</button>
+      <button type="button" class="chip" data-purpose="임대" aria-pressed="false">임대</button>
+      <button type="button" class="chip" data-purpose="기타" aria-pressed="false">기타</button>
+    </div>
+
+    <button type="submit" class="btn-diagnose" id="diagnose-btn">
+      <span class="spinner" aria-hidden="true"></span>
+      <span id="diagnose-btn-text">진단하기</span>
+    </button>
+    <p class="input-note">예시 화면이라 어떤 지번을 넣어도 아래 값은 예시 데이터로 갱신됩니다. 실제 공부 조회는 되지 않습니다.</p>
+  </form>
+
+  <!-- 결과 -->
+  <article class="card" id="result-card" aria-live="polite">
+    <div class="result-head">
+      <h2>사전진단 결과 한 장 요약 <span class="tag-example">예시</span></h2>
+    </div>
+
+    <dl class="result-meta">
+      <div><dt>대상</dt><dd id="r-target">예시) ○○시 ○○면 ○○리 산 ○○-○</dd></div>
+      <div><dt>목적</dt><dd id="r-purpose">예시 · 매매 검토</dd></div>
+    </dl>
+
+    <div class="verdict">
+      <div class="v-label">예시 종합 의견</div>
+      <p class="v-main" id="r-verdict">추가 확인 후 검토 가능</p>
+      <p class="v-sub" id="r-verdict-sub">예시) 미확인 공부와 경계 확인이 끝나기 전에는 계약·입찰 판단을 미루는 쪽이 안전합니다.</p>
+    </div>
+
+    <!-- 4대 공부 -->
+    <section class="block" aria-labelledby="h-docs">
+      <h3 id="h-docs">4대 공부 체크 <span class="tag-example">예시</span>
+        <span class="count" id="docs-count">예시 확인 3 · 미확인 1</span></h3>
+      <div class="docs" id="docs"></div>
+    </section>
+
+    <!-- 경사도 -->
+    <section class="block" aria-labelledby="h-slope">
+      <h3 id="h-slope">경사도 <span class="tag-example">예시</span></h3>
+      <div class="slope-top">
+        <div class="slope-big"><span id="slope-deg">12.4</span><small>°</small></div>
+        <div class="slope-pct" id="slope-pct">예시 22.0%</div>
+        <div class="slope-grade" id="slope-grade">예시) 완만한 편 — 절·성토 부담 보통</div>
+      </div>
+      <figure class="slope-fig" aria-hidden="true">
+        <svg viewBox="0 0 300 118" role="presentation">
+          <line x1="14" y1="100" x2="288" y2="100" stroke="#22385A" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <polygon id="slope-fill" points="30,100 272,100 272,47" fill="rgba(255,107,0,.14)"/>
+          <line id="slope-line" x1="30" y1="100" x2="272" y2="47" stroke="#FF6B00" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="30" cy="100" r="4" fill="#FF6B00"/>
+          <text id="slope-fig-label" x="44" y="76" fill="#DCE6F2" font-size="13" font-weight="700">예시 12.4°</text>
+        </svg>
+      </figure>
+      <div class="tiles">
+        <div class="tile"><div class="t-label">예시 경사</div><div class="t-value" id="tile-slope">12.4° <small>/ 22.0%</small></div></div>
+        <div class="tile"><div class="t-label">예시 표고</div><div class="t-value" id="tile-elev">86<small> m</small></div></div>
+        <div class="tile"><div class="t-label">예시 향</div><div class="t-value" id="tile-aspect">남동향</div></div>
+      </div>
+    </section>
+
+    <!-- 규제 -->
+    <section class="block" aria-labelledby="h-reg">
+      <h3 id="h-reg">규제 <span class="tag-example">예시</span></h3>
+      <div class="rows" id="reg-rows"></div>
+    </section>
+
+    <!-- 현장 실사 -->
+    <section class="block" aria-labelledby="h-field">
+      <h3 id="h-field">현장 실사 <span class="tag-example">예시</span></h3>
+      <div class="rows" id="field-rows"></div>
+    </section>
+  </article>
+
+  <footer>
+    <p>이 화면은 사전진단 예시이며 법적 효력이 없습니다. 공부(公簿) 원본 확인이 필요합니다.</p>
+  </footer>
+
+  <p class="sr-only" id="live-status" aria-live="polite"></p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* 전부 가짜 예시 데이터. 실존 지번·수치가 아닙니다. */
+  var DATASETS = [
+    {
+      verdict: "추가 확인 후 검토 가능",
+      verdictSub: "예시) 미확인 공부와 경계 확인이 끝나기 전에는 계약·입찰 판단을 미루는 쪽이 안전합니다.",
+      docs: [
+        { name:"토지대장", status:"확인", tone:"ok",   detail:"예시) 지목 전 · 면적 1,240㎡ · 소유 관계 대조 필요" },
+        { name:"건축물대장", status:"미확인", tone:"warn", detail:"예시) 건축물 유무와 위반 여부 원본 대조 필요" },
+        { name:"지적도", status:"확인", tone:"ok",   detail:"예시) 필지 형상·인접 필지 경계 확인" },
+        { name:"토지이용계획확인서", status:"확인", tone:"ok", detail:"예시) 용도지역·지구·구역 열람" }
+      ],
+      slopeDeg: 12.4, slopePct: 22.0,
+      slopeGrade: "예시) 완만한 편 — 절·성토 부담 보통",
+      elev: 86, aspect: "남동향",
+      reg: [
+        { name:"용도지역", value:"예시 계획관리지역", note:"예시) 건폐율·용적률은 조례 확인 필요", status:"확인", tone:"ok" },
+        { name:"지구", value:"예시 해당 없음", note:"예시) 지구 지정 여부 원본 재확인", status:"확인", tone:"ok" },
+        { name:"구역", value:"예시 해당 없음", note:"예시) 개발제한·상수원 등 구역 해당 여부 재확인", status:"확인", tone:"ok" },
+        { name:"개발행위 제한", value:"예시 허가 대상 여부 확인 필요", note:"예시) 형질변경·건축 전 관할 부서 협의 필요", status:"확인 필요", tone:"warn" }
+      ],
+      field: [
+        { name:"접도", value:"예시 4m 도로 접함", note:"예시) 도로 폭과 포장 상태 현장 확인", status:"양호", tone:"ok" },
+        { name:"진입로", value:"예시 진입 가능", note:"예시) 좁아지는 구간이 있어 차량 진입 폭 확인 필요", status:"보통", tone:"warn" },
+        { name:"배수", value:"예시 배수로 인접", note:"예시) 우기 배수 방향과 침수 흔적 확인", status:"양호", tone:"ok" },
+        { name:"경계", value:"예시 경계 표지 일부 불명확", note:"예시) 지적 측량으로 경계 확정 권장", status:"확인 필요", tone:"warn" },
+        { name:"인접 민원", value:"예시 탐문 전", note:"예시) 인접 토지 이용·분쟁 여부 현장 탐문 필요", status:"미확인", tone:"warn" }
+      ]
+    },
+    {
+      verdict: "제한 요인이 많아 신중 검토",
+      verdictSub: "예시) 경사가 크고 개발행위 제한이 있어, 목적에 맞는 인허가 가능 여부부터 확인해야 합니다.",
+      docs: [
+        { name:"토지대장", status:"확인", tone:"ok",   detail:"예시) 지목 임야 · 면적 3,860㎡ · 공유 지분 여부 대조 필요" },
+        { name:"건축물대장", status:"확인", tone:"ok",   detail:"예시) 등재 건축물 없음으로 표시" },
+        { name:"지적도", status:"미확인", tone:"warn", detail:"예시) 임야도 경계와 실제 경계 대조 필요" },
+        { name:"토지이용계획확인서", status:"확인", tone:"ok", detail:"예시) 용도지역·지구·구역 열람" }
+      ],
+      slopeDeg: 21.8, slopePct: 40.0,
+      slopeGrade: "예시) 가파른 편 — 개발 시 절토·옹벽 비용 큼",
+      elev: 142, aspect: "남향",
+      reg: [
+        { name:"용도지역", value:"예시 보전관리지역", note:"예시) 건축 가능 용도가 제한될 수 있음", status:"제한 있음", tone:"bad" },
+        { name:"지구", value:"예시 경관지구 해당", note:"예시) 건축 높이·형태 제한 여부 확인 필요", status:"확인 필요", tone:"warn" },
+        { name:"구역", value:"예시 해당 없음", note:"예시) 구역 해당 여부 원본 재확인", status:"확인", tone:"ok" },
+        { name:"개발행위 제한", value:"예시 제한 있음", note:"예시) 평균경사도 기준 초과 시 허가 어려울 수 있음", status:"제한 있음", tone:"bad" }
+      ],
+      field: [
+        { name:"접도", value:"예시 비포장 도로 접함", note:"예시) 도로 지목과 실제 이용 상태 대조 필요", status:"보통", tone:"warn" },
+        { name:"진입로", value:"예시 급경사 진입", note:"예시) 겨울철·우기 차량 진입 가능 여부 확인 필요", status:"주의", tone:"bad" },
+        { name:"배수", value:"예시 계곡 배수 인접", note:"예시) 집중호우 시 토사 유출 흔적 확인", status:"확인 필요", tone:"warn" },
+        { name:"경계", value:"예시 경계 표지 없음", note:"예시) 지적 측량 없이는 경계 확정 불가", status:"확인 필요", tone:"warn" },
+        { name:"인접 민원", value:"예시 탐문 전", note:"예시) 인접 토지 이용·분쟁 여부 현장 탐문 필요", status:"미확인", tone:"warn" }
+      ]
+    },
+    {
+      verdict: "조건은 무난하나 원본 대조 필수",
+      verdictSub: "예시) 경사와 접도는 무난한 편이지만, 공부 원본과 현장 경계 대조가 끝나야 판단할 수 있습니다.",
+      docs: [
+        { name:"토지대장", status:"확인", tone:"ok",   detail:"예시) 지목 대 · 면적 495㎡ · 소유 관계 대조 필요" },
+        { name:"건축물대장", status:"확인", tone:"ok",   detail:"예시) 등재 건축물 1동 · 용도 대조 필요" },
+        { name:"지적도", status:"확인", tone:"ok",   detail:"예시) 필지 형상·도로 접면 확인" },
+        { name:"토지이용계획확인서", status:"미확인", tone:"warn", detail:"예시) 규제 항목 열람 전 — 원본 발급 필요" }
+      ],
+      slopeDeg: 6.2, slopePct: 10.9,
+      slopeGrade: "예시) 평탄한 편 — 조성 부담 작음",
+      elev: 38, aspect: "동남향",
+      reg: [
+        { name:"용도지역", value:"예시 자연녹지지역", note:"예시) 건폐율·용적률은 조례 확인 필요", status:"확인", tone:"ok" },
+        { name:"지구", value:"예시 해당 없음", note:"예시) 지구 지정 여부 원본 재확인", status:"확인", tone:"ok" },
+        { name:"구역", value:"예시 해당 없음", note:"예시) 구역 해당 여부 원본 재확인", status:"확인", tone:"ok" },
+        { name:"개발행위 제한", value:"예시 허가 대상 여부 확인 필요", note:"예시) 건축 전 관할 부서 협의 필요", status:"확인 필요", tone:"warn" }
+      ],
+      field: [
+        { name:"접도", value:"예시 6m 도로 접함", note:"예시) 도로 폭과 포장 상태 현장 확인", status:"양호", tone:"ok" },
+        { name:"진입로", value:"예시 진입 양호", note:"예시) 차량 회전 공간 확보 여부 확인", status:"양호", tone:"ok" },
+        { name:"배수", value:"예시 공공 배수 연결 가능", note:"예시) 연결 위치와 구배 확인 필요", status:"보통", tone:"warn" },
+        { name:"경계", value:"예시 경계 표지 확인", note:"예시) 담장·구조물 침범 여부 대조 필요", status:"양호", tone:"ok" },
+        { name:"인접 민원", value:"예시 탐문 전", note:"예시) 인접 토지 이용·분쟁 여부 현장 탐문 필요", status:"미확인", tone:"warn" }
+      ]
+    }
+  ];
+
+  var currentIndex = 0;
+  var selectedPurpose = "매매 검토";
+  var loading = false;
+
+  function $(id){ return document.getElementById(id); }
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+
+  function render(data, target, purpose){
+    $("r-target").textContent = target;
+    $("r-purpose").textContent = "예시 · " + purpose;
+    $("r-verdict").textContent = data.verdict;
+    $("r-verdict-sub").textContent = data.verdictSub;
+
+    var okCount = data.docs.filter(function(d){ return d.status === "확인"; }).length;
+    $("docs-count").textContent =
+      "예시 확인 " + okCount + " · 미확인 " + (data.docs.length - okCount);
+    $("docs").innerHTML = data.docs.map(function(d){
+      return '<div class="doc">' +
+        '<div class="doc-name">예시 ' + esc(d.name) + '</div>' +
+        '<span class="pill ' + d.tone + '">' + esc(d.status) + '</span>' +
+        '<p class="doc-detail">' + esc(d.detail) + '</p>' +
+      '</div>';
+    }).join("");
+
+    $("slope-deg").textContent = data.slopeDeg.toFixed(1);
+    $("slope-pct").textContent = "예시 " + data.slopePct.toFixed(1) + "%";
+    $("slope-grade").textContent = data.slopeGrade;
+    $("tile-slope").innerHTML =
+      data.slopeDeg.toFixed(1) + "° <small>/ " + data.slopePct.toFixed(1) + "%</small>";
+    $("tile-elev").innerHTML = data.elev + "<small> m</small>";
+    $("tile-aspect").textContent = data.aspect;
+
+    /* 경사 그림: 각도를 그대로 그리되 화면 높이에 맞게 축소 */
+    var x1 = 30, y1 = 100, x2 = 272;
+    var rise = Math.tan(data.slopeDeg * Math.PI / 180) * (x2 - x1) * 0.72;
+    var y2 = Math.max(14, y1 - rise);
+    var line = $("slope-line"), fill = $("slope-fill"), label = $("slope-fig-label");
+    line.setAttribute("x2", x2); line.setAttribute("y2", y2.toFixed(1));
+    fill.setAttribute("points", x1 + "," + y1 + " " + x2 + "," + y1 + " " + x2 + "," + y2.toFixed(1));
+    label.textContent = "예시 " + data.slopeDeg.toFixed(1) + "°";
+
+    function rows(list){
+      return list.map(function(r){
+        return '<div class="row">' +
+          '<div class="r-name">예시 ' + esc(r.name) + '</div>' +
+          '<div class="r-body"><div class="r-value">' + esc(r.value) + '</div>' +
+          '<p class="r-note">' + esc(r.note) + '</p></div>' +
+          '<span class="pill ' + r.tone + '">' + esc(r.status) + '</span>' +
+        '</div>';
+      }).join("");
+    }
+    $("reg-rows").innerHTML = rows(data.reg);
+    $("field-rows").innerHTML = rows(data.field);
+  }
+
+  /* 목적 칩 */
+  var chips = Array.prototype.slice.call(document.querySelectorAll("#purpose-chips .chip"));
+  chips.forEach(function(chip){
+    chip.addEventListener("click", function(){
+      chips.forEach(function(c){ c.setAttribute("aria-pressed", "false"); });
+      chip.setAttribute("aria-pressed", "true");
+      selectedPurpose = chip.getAttribute("data-purpose");
+    });
+  });
+
+  /* 진단하기: 0.6초 로딩 후 같은 화면에서 값만 갱신 */
+  $("diagnose-form").addEventListener("submit", function(e){
+    e.preventDefault();
+    if (loading) return;
+    loading = true;
+
+    var btn = $("diagnose-btn"), btnText = $("diagnose-btn-text");
+    btn.disabled = true;
+    btn.classList.add("loading");
+    btnText.textContent = "진단 중…";
+    $("live-status").textContent = "예시 진단 중입니다.";
+
+    var raw = $("address").value.trim();
+    var target = raw ? ("예시) " + raw.replace(/^예시\)\s*/, "")) : "예시) ○○시 ○○면 ○○리 산 ○○-○";
+
+    /* 입력값으로 예시 세트를 고르되, 같은 세트면 다음 세트로 넘어가 갱신이 보이게 */
+    var seed = target + "|" + selectedPurpose, hash = 0;
+    for (var i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+    var next = hash % DATASETS.length;
+    if (next === currentIndex) next = (next + 1) % DATASETS.length;
+
+    setTimeout(function(){
+      currentIndex = next;
+      render(DATASETS[currentIndex], target, selectedPurpose);
+
+      var card = $("result-card");
+      card.classList.remove("flash");
+      void card.offsetWidth;
+      card.classList.add("flash");
+
+      btn.disabled = false;
+      btn.classList.remove("loading");
+      btnText.textContent = "진단하기";
+      $("live-status").textContent = "예시 진단 결과가 갱신됐습니다.";
+      loading = false;
+    }, 600);
+  });
+
+  /* 열자마자 예시 데이터가 채워진 결과 표시 */
+  render(DATASETS[0], "예시) ○○시 ○○면 ○○리 산 ○○-○", selectedPurpose);
+})();
+</script>
+</body>
+</html>
