@@ -237,6 +237,7 @@ function ok(el){return true}
 const day=()=>{let d;try{d=JSON.parse(ls.get(KDAY)||'{}')}catch{d={}}if(!d||d.d!==today())d={d:today(),split:0,match:0};return d};
 const CAP={split:10,match:100};
 const useDay=k=>{const d=day();if((d[k]||0)>=CAP[k])return false;d[k]=(d[k]||0)+1;ls.set(KDAY,JSON.stringify(d));return true};
+const unDay=k=>{const d=day();d[k]=Math.max(0,(d[k]||0)-1);ls.set(KDAY,JSON.stringify(d))};
 const ERR=c=>{const e=new Error(c);e.code=c;return e};
 async function api(body){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),90000);
   try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:ac.signal});
@@ -275,7 +276,7 @@ const attach=async b=>{
   const pool=sells.filter(s=>!used.has(s._id)).slice(0,150).map(s=>({id:s._id,t:s.title,r:s.region,k:s.propType,d:s.deal,p:s.price,a:s.area,f:s.features}));
   if(!pool.length)return 0;
   if(!useDay('match'))throw ERR('quota_match');
-  const r=await api({mode:'match',buyer:{지역:b.region,종류:b.propType,거래:b.deal,예산:b.budget,면적:b.area,조건:b.purpose},sells:pool});
+  let r;try{r=await api({mode:'match',buyer:{지역:b.region,종류:b.propType,거래:b.deal,예산:b.budget,면적:b.area,조건:b.purpose},sells:pool})}catch(e){if(e.code==='offline')unDay('match');throw e}
   const ids=new Set(pool.map(p=>p.id)),now=Date.now();
   const add=(r&&Array.isArray(r.picks)?r.picks:[]).filter(p=>p&&ids.has(p.id)).slice(0,3).map(p=>({id:p.id,score:Math.max(0,Math.min(100,Math.round(+p.score||0))),reason:str(p.reason).slice(0,60),at:now,sent:false}));
   if(add.length){b.cands=[...(b.cands||[]),...add];saveNow();render()}
@@ -322,7 +323,7 @@ async function goIn(t){
   const btn=$('#inGo');btn.disabled=true;$('#inAgain').disabled=true;el.innerHTML='<span class="spin">AI가 글을 나누는 중…</span>';
   try{
     let r;try{r=await api({mode:'split',text:t,defaultSource:$('#inSrc').value.trim()})}
-    catch(e){el.textContent=`AI가 지금 안 됩니다(${WHY[e.code]||'알 수 없음'}). 붙여넣은 글은 보관해 두었어요 — [다시 시도]를 누르거나, 손으로 [한 건 직접 넣기]로 넣을 수 있어요.`;$('#inRetry').hidden=false;return}
+    catch(e){if(e.code==='offline')unDay('split');el.textContent=`AI가 지금 안 됩니다(${WHY[e.code]||'알 수 없음'}). 붙여넣은 글은 보관해 두었어요 — [다시 시도]를 누르거나, 손으로 [한 건 직접 넣기]로 넣을 수 있어요.`;$('#inRetry').hidden=false;return}
     const bs=Array.isArray(r.buyers)?r.buyers:[],ss=Array.isArray(r.sellers)?r.sellers:[];
     pairPhones(t,bs,ss);
     const {nb,ns}=addItems(bs,ss);
@@ -435,6 +436,7 @@ const offer=(o,from)=>{incoming=o;$('#xInfo').textContent=`${from}: ${counts(o)}
 $('#xIn').addEventListener('click',()=>{$('#xFile').value='';$('#xFile').click()});
 $('#xFile').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;let o=null;
   try{o=JSON.parse(await f.text())}catch{}
+  e.target.value='';
   if(!shape(o)){$('#xChoose').hidden=true;incoming=null;$('#xMsg').textContent='이 파일은 매칭장 백업이 아니에요.';return}
   offer(o,f.name)});
 $('#xCancel').addEventListener('click',()=>{incoming=null;$('#xChoose').hidden=true});
