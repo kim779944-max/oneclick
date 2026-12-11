@@ -33,11 +33,20 @@ export async function onRequestGet({ request }) {
       && (u.searchParams.get('service') !== 'image' || u.searchParams.get('request') !== 'getmap'))
     return put({ ok: false, code: 'bad_url' }, 400);
 
-  let r;
-  try {
-    /* 요청 헤더(쿠키·인증)는 위로 넘기지 않는다 */
-    r = await fetch(u.toString(), { method: 'GET', redirect: 'follow', cf: { cacheTtl: 604800, cacheEverything: true } });
-  } catch (e) { return put({ ok: false, code: 'upstream_fetch' }, 502); }
+  /* 요청 헤더(쿠키·인증)는 위로 넘기지 않는다 — 브라우저와 같은 UA·Referer 만(브이월드는 빈 UA 요청을 끊는다) */
+  const H = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+    'Referer': 'https://autooneclick.com/', 'Accept': 'image/png,image/*;q=0.9,*/*;q=0.5' };
+  const tries = [u.toString()];
+  if (host === 'api.vworld.kr') tries.push(u.toString().replace(/^https:/, 'http:'));   /* https 가 끊기면 같은 주소 http 로 한 번 더 */
+  let r = null, last = 'fetch';
+  for (const t of tries) {
+    try {
+      r = await fetch(t, { method: 'GET', redirect: 'follow', headers: H, cf: { cacheTtl: 604800, cacheEverything: true } });
+      if (r.ok && /^image\//i.test(r.headers.get('Content-Type') || '')) break;
+      last = String(r.status); r = null;
+    } catch (e) { last = 'fetch'; r = null; }
+  }
+  if (!r) return put({ ok: false, code: 'upstream_' + last }, 502);
   const ct = r.headers.get('Content-Type') || '';
   if (!r.ok || !/^image\//i.test(ct)) return put({ ok: false, code: 'upstream_' + r.status }, 502);
   if (+(r.headers.get('Content-Length') || 0) > 4 * 1024 * 1024) return put({ ok: false, code: 'too_large' }, 502);
