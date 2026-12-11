@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>수지분석표 자동 생성기</title>
+<style>
+  * { box-sizing: border-box; }
+  :root{
+    --bg:#0B1729;
+    --panel:#10233C;
+    --panel2:#0E1E34;
+    --line:#1E3555;
+    --line2:#2A4A73;
+    --text:#DCE6F2;
+    --muted:#8FA1B8;
+    --orange:#FF6B00;
+    --orange-soft:rgba(255,107,0,.14);
+    --green:#2ED3A3;
+    --red:#FF6B6B;
+    --input:#0A1526;
+  }
+  html{ scroll-behavior:smooth; }
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",sans-serif;
+    font-size:15px;
+    line-height:1.5;
+    padding-bottom:calc(76px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    -webkit-font-smoothing:antialiased;
+  }
+  button,input{ font:inherit; }
+  button{ cursor:pointer; }
+  .num{ font-variant-numeric:tabular-nums; letter-spacing:-.01em; }
+
+  /* ===== 상단 바 (예시 배지 고정) ===== */
+  .topbar{
+    position:sticky; top:0; z-index:30;
+    display:flex; align-items:center; gap:10px;
+    padding:10px 16px;
+    background:rgba(11,23,41,.94);
+    border-bottom:1px solid var(--line);
+    backdrop-filter:blur(8px);
+  }
+  .badge{
+    flex:none;
+    display:inline-flex; align-items:center;
+    padding:3px 10px; border-radius:999px;
+    border:1.5px solid var(--orange); color:var(--orange);
+    background:var(--orange-soft);
+    font-size:13px; font-weight:800; letter-spacing:.04em;
+  }
+  .topbar .t{ font-weight:800; font-size:16px; white-space:nowrap; }
+  .topbar .hint{ color:var(--muted); font-size:12.5px; margin-left:auto; text-align:right; }
+
+  main{
+    max-width:1180px; margin:0 auto;
+    padding:16px 14px 8px;
+    display:grid; grid-template-columns:1fr; gap:16px;
+    align-items:start;
+  }
+  @media (min-width:920px){
+    main{ grid-template-columns:minmax(0,5fr) minmax(0,6fr); padding:22px 20px 12px; }
+    body{ padding-bottom:24px; }
+    .result-wrap{ position:sticky; top:64px; }
+    .bottombar{ display:none !important; }
+  }
+
+  /* ===== 입력 패널 ===== */
+  .panel{
+    background:var(--panel2);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:16px 16px 18px;
+    margin-bottom:14px;
+  }
+  .panel h2{
+    margin:0 0 4px; font-size:16px; font-weight:800;
+    display:flex; align-items:center; gap:8px;
+  }
+  .panel h2 .no{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:22px; height:22px; border-radius:7px; flex:none;
+    background:var(--orange); color:#fff; font-size:13px; font-weight:800;
+  }
+  .panel .desc{ margin:0 0 12px; color:var(--muted); font-size:13px; }
+  .actions{ display:flex; gap:8px; margin-bottom:14px; }
+  .btn{
+    min-height:42px; padding:0 16px; border-radius:11px;
+    border:1px solid var(--line2); background:var(--panel); color:var(--text);
+    font-weight:700; font-size:14px;
+  }
+  .btn.primary{ background:var(--orange); border-color:var(--orange); color:#fff; flex:1; }
+  .btn:active{ transform:translateY(1px); }
+
+  .field{ margin-bottom:12px; }
+  .field:last-child{ margin-bottom:0; }
+  .field label{
+    display:block; font-size:13.5px; font-weight:700; color:var(--text);
+    margin-bottom:6px;
+  }
+  .field label .unit{ color:var(--muted); font-weight:500; }
+  .inrow{ display:flex; align-items:center; gap:8px; }
+  .inrow input{ flex:1; min-width:0; }
+  input[type="text"]{
+    width:100%; min-height:46px;
+    padding:10px 12px; border-radius:11px;
+    border:1px solid var(--line2);
+    background:var(--input); color:var(--text);
+    font-size:16px; outline:none;
+  }
+  input[type="text"]:focus{ border-color:var(--orange); box-shadow:0 0 0 3px var(--orange-soft); }
+  input::placeholder{ color:#5C718C; font-size:14px; }
+  input.money, input.dec{ text-align:right; font-variant-numeric:tabular-nums; }
+  .suffix{ flex:none; color:var(--muted); font-size:13.5px; min-width:2em; }
+  .conv{
+    flex:none; min-width:104px; text-align:right;
+    color:var(--muted); font-size:13.5px; font-variant-numeric:tabular-nums;
+  }
+  .conv b{ color:var(--text); font-weight:700; }
+  .help{ margin-top:5px; color:var(--muted); font-size:12.5px; font-variant-numeric:tabular-nums; }
+  .help b{ color:var(--orange); font-weight:700; }
+  .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:420px){ .grid2{ grid-template-columns:1fr 1fr; gap:10px; } }
+  .grid3{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+  .grid3 .suffix{ min-width:0; }
+
+  .seg{
+    display:inline-flex; border:1px solid var(--line2); border-radius:10px;
+    overflow:hidden; margin-bottom:8px;
+  }
+  .seg button{
+    min-height:38px; padding:0 14px; border:0; background:transparent;
+    color:var(--muted); font-size:13.5px; font-weight:700;
+  }
+  .seg button.on{ background:var(--orange); color:#fff; }
+  .formula{
+    margin-top:12px; padding:10px 12px; border-radius:11px;
+    background:var(--input); border:1px dashed var(--line2);
+    color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums;
+  }
+  .formula b{ color:var(--text); }
+  .formula .big{ color:var(--orange); font-weight:800; font-size:15px; }
+
+  /* ===== 결과 표 ===== */
+  .result{
+    background:var(--panel);
+    border:1px solid var(--line2);
+    border-radius:16px;
+    padding:18px 16px 14px;
+  }
+  .print-head{ display:none; }
+  .ov-name{ font-size:20px; font-weight:800; line-height:1.3; margin:0; word-break:keep-all; }
+  .ov-sub{ color:var(--muted); font-size:13.5px; margin:4px 0 0; }
+  .ov-chips{ display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+  .chip{
+    padding:5px 10px; border-radius:999px;
+    border:1px solid var(--line2); background:var(--panel2);
+    font-size:12.5px; color:var(--muted); font-variant-numeric:tabular-nums;
+  }
+  .chip b{ color:var(--text); font-weight:700; }
+
+  .kpis{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:16px 0 6px; }
+  @media (min-width:560px){ .kpis{ grid-template-columns:repeat(4,1fr); } }
+  .kpi{
+    background:var(--panel2); border:1px solid var(--line);
+    border-radius:12px; padding:10px 12px;
+  }
+  .kpi .k{ color:var(--muted); font-size:12px; font-weight:700; }
+  .kpi .v{ font-size:16px; font-weight:800; margin-top:2px; font-variant-numeric:tabular-nums; letter-spacing:-.03em; white-space:nowrap; }
+  .kpi .s{ color:var(--muted); font-size:11.5px; font-variant-numeric:tabular-nums; }
+  .kpi.profit{ border-color:var(--orange); background:var(--orange-soft); }
+  .kpi.profit .v{ color:var(--orange); }
+  .kpi .v.neg{ color:var(--red); }
+
+  table{ width:100%; border-collapse:collapse; margin-top:10px; }
+  caption{ text-align:left; font-weight:800; font-size:15px; padding:6px 0 8px; }
+  th,td{ padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  thead th{ color:var(--muted); font-size:12px; font-weight:700; text-align:right; border-bottom:1px solid var(--line2); white-space:nowrap; }
+  thead th:first-child{ text-align:left; }
+  td.item{ font-size:14px; }
+  td.item .note{ display:block; color:var(--muted); font-size:11.5px; margin-top:1px; font-variant-numeric:tabular-nums; }
+  td.amt{ text-align:right; font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  td.amt .sub{ display:block; color:var(--muted); font-size:11.5px; font-weight:500; }
+  td.pct{ text-align:right; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap; width:64px; }
+  tr.sec td{
+    background:var(--panel2); font-weight:800; font-size:13px;
+    color:var(--text); padding:7px 6px; border-bottom:1px solid var(--line2);
+  }
+  tr.total td{ font-weight:800; border-top:1px solid var(--line2); border-bottom:2px solid var(--line2); }
+  tr.total td.amt{ font-size:15px; }
+  tr.profit-row td{ background:var(--orange-soft); border-bottom:1px solid var(--orange); }
+  tr.profit-row td.item{ font-weight:800; }
+  tr.profit-row td.amt{ color:var(--orange); font-size:16px; font-weight:800; }
+  tr.profit-row td.amt.neg{ color:var(--red); }
+  .disclaimer{
+    margin:14px 2px 2px; color:var(--muted); font-size:12px; line-height:1.55;
+  }
+  .print-guide{
+    margin-top:12px; color:var(--muted); font-size:12.5px;
+    border:1px dashed var(--line2); border-radius:11px; padding:10px 12px;
+  }
+  .print-guide b{ color:var(--text); }
+
+  /* ===== 모바일 하단 요약 바 ===== */
+  .bottombar{
+    position:fixed; left:0; right:0; bottom:0; z-index:30;
+    display:flex; align-items:center; gap:12px;
+    padding:10px 16px calc(10px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    background:rgba(14,30,52,.97); border-top:1px solid var(--line2);
+  }
+  .bottombar .lab{ color:var(--muted); font-size:12px; font-weight:700; }
+  .bottombar .val{ font-size:18px; font-weight:800; color:var(--orange); font-variant-numeric:tabular-nums; line-height:1.2; }
+  .bottombar .val.neg{ color:var(--red); }
+  .bottombar .rate{ color:var(--muted); font-size:12.5px; font-variant-numeric:tabular-nums; }
+  .bottombar a{
+    margin-left:auto; flex:none; text-decoration:none;
+    background:var(--orange); color:#fff; font-weight:800; font-size:14px;
+    padding:12px 18px; border-radius:11px; min-height:44px;
+    display:inline-flex; align-items:center;
+  }
+
+  /* ===== A4 인쇄 ===== */
+  @page{ size:A4; margin:12mm; }
+  @media print{
+    :root{ --text:#111; --muted:#555; --line:#ccc; --line2:#999; --panel:#fff; --panel2:#f2f2f2; --orange-soft:#fff3ea; }
+    body{ background:#fff; color:#111; padding:0; font-size:12px; }
+    .topbar,.inputs,.bottombar,.print-guide{ display:none !important; }
+    main{ display:block; max-width:none; padding:0; }
+    .result-wrap{ position:static; }
+    .result{ border:0; border-radius:0; padding:0; background:#fff; }
+    .print-head{
+      display:flex; align-items:center; gap:10px;
+      border-bottom:2.5px solid #111; padding-bottom:8px; margin-bottom:12px;
+    }
+    .print-head .pt{ font-size:20px; font-weight:800; }
+    .print-head .pd{ margin-left:auto; color:#555; font-size:11px; }
+    .badge{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .ov-name{ font-size:17px; }
+    .chip{ background:#fff; border-color:#bbb; }
+    .kpis{ grid-template-columns:repeat(4,1fr); margin:12px 0 2px; }
+    .kpi{ background:#fff; border-color:#bbb; padding:7px 9px; }
+    .kpi .v{ font-size:14px; }
+    table{ margin-top:6px; }
+    th,td{ padding:5px 6px; }
+    td.item,td.amt{ font-size:12px; }
+    tr.sec td{ background:#eee; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    tr.profit-row td{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .disclaimer{ color:#444; font-size:10.5px; margin-top:10px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <span class="badge">예시</span>
+  <span class="t">수지분석표</span>
+  <span class="hint">숫자를 바꾸면 표가<br>바로 다시 계산돼요</span>
+</header>
+
+<main>
+  <!-- ============ 입력 ============ -->
+  <section class="inputs" aria-label="입력">
+    <div class="actions">
+      <button type="button" class="btn primary" id="btnExample">예시 숫자로 채우기</button>
+      <button type="button" class="btn" id="btnClear">모두 비우기</button>
+    </div>
+
+    <div class="panel">
+      <h2><span class="no">1</span>사업개요</h2>
+      <p class="desc">표 맨 위에 그대로 찍히는 내용이에요.</p>
+      <div class="field">
+        <label for="bizName">사업명</label>
+        <input type="text" id="bizName" placeholder="(예시) 근린생활시설 신축사업" autocomplete="off">
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="bizLoc">위치</label>
+          <input type="text" id="bizLoc" placeholder="(예시) ○○시 ○○동 123-4" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="bizUse">용도</label>
+          <input type="text" id="bizUse" placeholder="(예시) 근린생활시설 지하1층·지상4층" autocomplete="off">
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2><span class="no">2</span>면적</h2>
+      <p class="desc">㎡로 넣으면 평(3.3㎡)으로 바로 바꿔 보여줘요. 분양가·공사비의 3.3㎡당 계산은 연면적 기준이에요.</p>
+      <div class="field">
+        <label for="landArea">대지면적 <span class="unit">(㎡)</span></label>
+        <div class="inrow">
+          <input type="text" id="landArea" class="dec" inputmode="decimal" placeholder="(예시) 1,000" autocomplete="off">
+          <span class="conv" id="landPyeong">= <b>0평</b></span>
+        </div>
+      </div>
+      <div class="field">
+        <label for="floorArea">연면적 <span class="unit">(㎡)</span></label>
+        <div class="inrow">
+          <input type="text" id="floorArea" class="dec" inputmode="decimal" placeholder="(예시) 2,500" autocomplete="off">
+          <span class="conv" id="floorPyeong">= <b>0평</b></span>
+        </div>
+        <div class="help" id="farHelp"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2><span class="no">3</span>분양가 · 공사비</h2>
+      <p class="desc">3.3㎡당 금액으로 넣어도 되고, 총액으로 넣어도 돼요. 방식을 바꾸면 금액이 자동으로 환산돼요.</p>
+
+      <div class="field">
+        <label>예상 분양가</label>
+        <div class="seg" role="group" aria-label="분양가 입력 방식">
+          <button type="button" id="saleModePer" class="on">3.3㎡당</button>
+          <button type="button" id="saleModeTotal">총액</button>
+        </div>
+        <div class="inrow">
+          <input type="text" id="saleAmt" class="money" inputmode="numeric" placeholder="(예시) 12,000,000" autocomplete="off">
+          <span class="suffix" id="saleSuffix">원/3.3㎡</span>
+        </div>
+        <div class="help" id="saleHelp"></div>
+      </div>
+
+      <div class="field">
+        <label>공사비</label>
+        <div class="seg" role="group" aria-label="공사비 입력 방식">
+          <button type="button" id="buildModePer" class="on">3.3㎡당</button>
+          <button type="button" id="buildModeTotal">총액</button>
+        </div>
+        <div class="inrow">
+          <input type="text" id="buildAmt" class="money" inputmode="numeric" placeholder="(예시) 6,000,000" autocomplete="off">
+          <span class="suffix" id="buildSuffix">원/3.3㎡</span>
+        </div>
+        <div class="help" id="buildHelp"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2><span class="no">4</span>토지비 · 기타 지출</h2>
+      <p class="desc">모르는 항목은 비워 두면 0원으로 계산돼요.</p>
+      <div class="field">
+        <label for="landCost">① 토지비</label>
+        <div class="inrow">
+          <input type="text" id="landCost" class="money" inputmode="numeric" placeholder="(예시) 2,000,000,000" autocomplete="off">
+          <span class="suffix">원</span>
+        </div>
+        <div class="help" data-help-for="landCost"></div>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="designCost">③ 설계·감리비</label>
+          <div class="inrow">
+            <input type="text" id="designCost" class="money" inputmode="numeric" placeholder="(예시) 180,000,000" autocomplete="off">
+            <span class="suffix">원</span>
+          </div>
+          <div class="help" data-help-for="designCost"></div>
+        </div>
+        <div class="field">
+          <label for="permitCost">④ 인허가·부대비</label>
+          <div class="inrow">
+            <input type="text" id="permitCost" class="money" inputmode="numeric" placeholder="(예시) 100,000,000" autocomplete="off">
+            <span class="suffix">원</span>
+          </div>
+          <div class="help" data-help-for="permitCost"></div>
+        </div>
+        <div class="field">
+          <label for="marketCost">⑤ 분양·마케팅비</label>
+          <div class="inrow">
+            <input type="text" id="marketCost" class="money" inputmode="numeric" placeholder="(예시) 270,000,000" autocomplete="off">
+            <span class="suffix">원</span>
+          </div>
+          <div class="help" data-help-for="marketCost"></div>
+        </div>
+        <div class="field">
+          <label for="reserveCost">⑦ 예비비</label>
+          <div class="inrow">
+            <input type="text" id="reserveCost" class="money" inputmode="numeric" placeholder="(예시) 150,000,000" autocomplete="off">
+            <span class="suffix">원</span>
+          </div>
+          <div class="help" data-help-for="reserveCost"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2><span class="no">5</span>금융비 (대출 이자)</h2>
+      <p class="desc">대출금은 (토지비 + 공사비) × LTV로 잡고, 이자는 대출금 × 연금리 × 기간으로 계산해요.</p>
+      <div class="grid3">
+        <div class="field">
+          <label for="rate">금리 <span class="unit">연 %</span></label>
+          <div class="inrow">
+            <input type="text" id="rate" class="dec" inputmode="decimal" placeholder="(예시) 6" autocomplete="off">
+            <span class="suffix">%</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="months">기간 <span class="unit">개월</span></label>
+          <div class="inrow">
+            <input type="text" id="months" class="dec" inputmode="numeric" placeholder="(예시) 18" autocomplete="off">
+            <span class="suffix">개월</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="ltv">LTV <span class="unit">%</span></label>
+          <div class="inrow">
+            <input type="text" id="ltv" class="dec" inputmode="decimal" placeholder="(예시) 60" autocomplete="off">
+            <span class="suffix">%</span>
+          </div>
+        </div>
+      </div>
+      <div class="formula" id="financeFormula"></div>
+    </div>
+  </section>
+
+  <!-- ============ 결과 표 ============ -->
+  <section class="result-wrap" id="resultSection" aria-label="수지분석표">
+    <div class="result">
+      <div class="print-head">
+        <span class="badge">예시</span>
+        <span class="pt">수지분석표</span>
+        <span class="pd" id="printDate"></span>
+      </div>
+
+      <p class="ov-name" id="ovName">사업명을 입력해 주세요</p>
+      <p class="ov-sub" id="ovSub"></p>
+      <div class="ov-chips" id="ovChips"></div>
+
+      <div class="kpis">
+        <div class="kpi">
+          <div class="k">총수입</div>
+          <div class="v num" id="kpiIncome">0원</div>
+          <div class="s num" id="kpiIncomeSub"></div>
+        </div>
+        <div class="kpi">
+          <div class="k">총지출</div>
+          <div class="v num" id="kpiExpense">0원</div>
+          <div class="s num" id="kpiExpenseSub"></div>
+        </div>
+        <div class="kpi profit">
+          <div class="k">사업이익</div>
+          <div class="v num" id="kpiProfit">0원</div>
+          <div class="s num" id="kpiProfitSub"></div>
+        </div>
+        <div class="kpi">
+          <div class="k">이익률 (총수입 대비)</div>
+          <div class="v num" id="kpiRate">0%</div>
+          <div class="s num" id="kpiPerPyeong"></div>
+        </div>
+      </div>
+
+      <table>
+        <caption>수입 · 지출 · 사업손익</caption>
+        <thead>
+          <tr><th>항목</th><th>금액</th><th>총수입 대비</th></tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+
+      <p class="disclaimer">이 수지분석은 입력값에 따른 예시 계산이며, 실제 사업성 판단은 별도 검토가 필요합니다.</p>
+
+      <div class="print-guide">
+        <b>A4 인쇄:</b> 브라우저 메뉴에서 인쇄(또는 PDF 저장)를 누르면 입력칸은 빠지고 사업개요와 이 표만 A4 한 장으로 나와요.
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="bottombar">
+  <div>
+    <div class="lab">사업이익</div>
+    <div class="val num" id="barProfit">0원</div>
+  </div>
+  <div class="rate num" id="barRate">이익률 0%</div>
+  <a href="#resultSection">표 보기</a>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var PYEONG = 3.3058;
+
+  var $ = function(id){ return document.getElementById(id); };
+  var saleMode = "per";   // per | total
+  var buildMode = "per";
+
+  function parseNum(v){
+    if (v == null) return 0;
+    var n = parseFloat(String(v).replace(/[^0-9.\-]/g, ""));
+    if (!isFinite(n) || isNaN(n)) return 0;
+    return n < 0 ? 0 : n;
+  }
+  function val(id){ return parseNum($(id).value); }
+
+  function comma(n){
+    n = Math.round(isFinite(n) ? n : 0);
+    var neg = n < 0;
+    var s = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return (neg ? "-" : "") + s;
+  }
+  function won(n){ return comma(n) + "원"; }
+
+  /* 큰 금액 억·만원 병기: 90억 7,500만원 */
+  function shortWon(n){
+    if (!isFinite(n)) n = 0;
+    var neg = n < 0;
+    n = Math.abs(Math.round(n));
+    if (n === 0) return "0원";
+    var eok = Math.floor(n / 100000000);
+    var man = Math.floor((n % 100000000) / 10000);
+    var rest = n % 10000;
+    var parts = [];
+    if (eok > 0) parts.push(comma(eok) + "억");
+    if (man > 0) parts.push(comma(man) + "만");
+    if (parts.length === 0) return (neg ? "-" : "") + comma(n) + "원";
+    var out = parts.join(" ") + "원";
+    if (eok === 0 && rest > 0) out = comma(man) + "만 " + comma(rest) + "원";
+    return (neg ? "-" : "") + out;
+  }
+  function pct(part, whole){
+    if (!whole || !isFinite(whole)) return "0%";
+    var p = part / whole * 100;
+    if (!isFinite(p)) return "0%";
+    return (Math.round(p * 10) / 10).toLocaleString("ko-KR") + "%";
+  }
+  function pyeong(m2){ return m2 > 0 ? m2 / PYEONG : 0; }
+  function fmtPyeong(m2){
+    var p = pyeong(m2);
+    return (Math.round(p * 10) / 10).toLocaleString("ko-KR") + "평";
+  }
+
+  function row(cls, item, note, amount, ratioBase){
+    var negCls = amount < 0 ? " neg" : "";
+    return '<tr class="' + cls + '">' +
+      '<td class="item">' + item + (note ? '<span class="note">' + note + '</span>' : '') + '</td>' +
+      '<td class="amt' + negCls + '">' + won(amount) +
+        (shortWon(amount) !== won(amount) ? '<span class="sub">' + shortWon(amount) + '</span>' : '') + '</td>' +
+      '<td class="pct">' + (ratioBase == null ? "" : pct(amount, ratioBase)) + '</td></tr>';
+  }
+  function secRow(label){
+    return '<tr class="sec"><td colspan="3">' + label + '</td></tr>';
+  }
+
+  function calc(){
+    var landM2 = val("landArea");
+    var floorM2 = val("floorArea");
+    var floorPy = pyeong(floorM2);
+
+    var saleInput = val("saleAmt");
+    var buildInput = val("buildAmt");
+    var income = saleMode === "per" ? saleInput * floorPy : saleInput;
+    var buildCost = buildMode === "per" ? buildInput * floorPy : buildInput;
+
+    var landCost = val("landCost");
+    var designCost = val("designCost");
+    var permitCost = val("permitCost");
+    var marketCost = val("marketCost");
+    var reserveCost = val("reserveCost");
+
+    var rate = val("rate"), months = val("months"), ltv = val("ltv");
+    var loan = (landCost + buildCost) * ltv / 100;
+    var financeCost = loan * rate / 100 * months / 12;
+
+    var expense = landCost + buildCost + designCost + permitCost + marketCost + financeCost + reserveCost;
+    var profit = income - expense;
+    var perPyProfit = floorPy > 0 ? profit / floorPy : 0;
+    var perPyIncome = floorPy > 0 ? income / floorPy : 0;
+    var perPyExpense = floorPy > 0 ? expense / floorPy : 0;
+
+    /* 면적 환산 표시 */
+    $("landPyeong").innerHTML = "= <b>" + fmtPyeong(landM2) + "</b>";
+    $("floorPyeong").innerHTML = "= <b>" + fmtPyeong(floorM2) + "</b>";
+    $("farHelp").innerHTML = (landM2 > 0 && floorM2 > 0)
+      ? "용적률 약 <b>" + pct(floorM2, landM2) + "</b> (연면적 ÷ 대지면적)"
+      : "";
+
+    /* 분양가·공사비 도움말 */
+    $("saleHelp").innerHTML = saleMode === "per"
+      ? "연면적 " + fmtPyeong(floorM2) + " × " + won(saleInput) + " = 분양수입 <b>" + shortWon(income) + "</b>"
+      : "분양수입 총액 <b>" + shortWon(income) + "</b>" +
+        (floorPy > 0 ? " · 3.3㎡당 약 " + won(income / floorPy) : "");
+    $("buildHelp").innerHTML = buildMode === "per"
+      ? "연면적 " + fmtPyeong(floorM2) + " × " + won(buildInput) + " = 공사비 <b>" + shortWon(buildCost) + "</b>"
+      : "공사비 총액 <b>" + shortWon(buildCost) + "</b>" +
+        (floorPy > 0 ? " · 3.3㎡당 약 " + won(buildCost / floorPy) : "");
+
+    /* 기타 지출 억·만원 병기 */
+    var helps = document.querySelectorAll("[data-help-for]");
+    for (var i = 0; i < helps.length; i++){
+      var v = val(helps[i].getAttribute("data-help-for"));
+      helps[i].innerHTML = v > 0 ? "= <b>" + shortWon(v) + "</b>" : "";
+    }
+
+    /* 금융비 공식 */
+    $("financeFormula").innerHTML =
+      "대출금 (토지비 " + shortWon(landCost) + " + 공사비 " + shortWon(buildCost) + ") × LTV " +
+      (Math.round(ltv * 10) / 10) + "% = <b>" + shortWon(loan) + "</b><br>" +
+      "⑥ 금융비(이자) = 대출금 × 연 " + (Math.round(rate * 10) / 10) + "% × " +
+      comma(months) + "개월 ÷ 12 = <span class=\"big\">" + shortWon(financeCost) + "</span>";
+
+    /* 사업개요 요약 */
+    var name = $("bizName").value.trim();
+    var loc = $("bizLoc").value.trim();
+    var use = $("bizUse").value.trim();
+    $("ovName").textContent = name || "사업명을 입력해 주세요";
+    var sub = [loc, use].filter(Boolean).join(" · ");
+    $("ovSub").textContent = sub;
+    $("ovSub").style.display = sub ? "" : "none";
+    var chips = "";
+    if (landM2 > 0) chips += '<span class="chip">대지 <b>' + comma(landM2) + '㎡ (' + fmtPyeong(landM2) + ')</b></span>';
+    if (floorM2 > 0) chips += '<span class="chip">연면적 <b>' + comma(floorM2) + '㎡ (' + fmtPyeong(floorM2) + ')</b></span>';
+    if (landM2 > 0 && floorM2 > 0) chips += '<span class="chip">용적률 <b>' + pct(floorM2, landM2) + '</b></span>';
+    if (loan > 0) chips += '<span class="chip">대출금 <b>' + shortWon(loan) + '</b></span>';
+    $("ovChips").innerHTML = chips;
+    $("ovChips").style.display = chips ? "" : "none";
+
+    /* KPI */
+    $("kpiIncome").textContent = shortWon(income);
+    $("kpiIncomeSub").textContent = won(income);
+    $("kpiExpense").textContent = shortWon(expense);
+    $("kpiExpenseSub").textContent = won(expense);
+    var kp = $("kpiProfit");
+    kp.textContent = shortWon(profit);
+    kp.className = "v num" + (profit < 0 ? " neg" : "");
+    $("kpiProfitSub").textContent = won(profit);
+    var kr = $("kpiRate");
+    kr.textContent = pct(profit, income);
+    kr.className = "v num" + (profit < 0 ? " neg" : "");
+    $("kpiPerPyeong").textContent = floorPy > 0 ? "3.3㎡당 " + shortWon(perPyProfit) : "";
+
+    /* 표 */
+    var saleNote = saleMode === "per"
+      ? "연면적 " + fmtPyeong(floorM2) + " × 3.3㎡당 " + won(saleInput)
+      : "총액 입력" + (floorPy > 0 ? " · 3.3㎡당 약 " + won(income / floorPy) : "");
+    var buildNote = buildMode === "per"
+      ? "연면적 " + fmtPyeong(floorM2) + " × 3.3㎡당 " + won(buildInput)
+      : "총액 입력" + (floorPy > 0 ? " · 3.3㎡당 약 " + won(buildCost / floorPy) : "");
+    var finNote = "대출금 " + shortWon(loan) + " × 연 " + (Math.round(rate * 10) / 10) +
+                  "% × " + comma(months) + "개월";
+
+    var html = "";
+    html += secRow("수입");
+    html += row("", "분양수입", saleNote, income, income);
+    html += row("total", "총수입", "", income, income);
+    html += secRow("지출");
+    html += row("", "① 토지비", "", landCost, income);
+    html += row("", "② 공사비", buildNote, buildCost, income);
+    html += row("", "③ 설계·감리비", "", designCost, income);
+    html += row("", "④ 인허가·부대비", "", permitCost, income);
+    html += row("", "⑤ 분양·마케팅비", "", marketCost, income);
+    html += row("", "⑥ 금융비", finNote, financeCost, income);
+    html += row("", "⑦ 예비비", "", reserveCost, income);
+    html += row("total", "총지출", "", expense, income);
+    html += secRow("사업손익");
+    html += row("profit-row", "사업이익 (총수입 − 총지출)", "", profit, income);
+    html += '<tr><td class="item">이익률<span class="note">사업이익 ÷ 총수입</span></td>' +
+            '<td class="amt">' + pct(profit, income) + '</td><td class="pct"></td></tr>';
+    html += '<tr><td class="item">3.3㎡당 수지<span class="note">수입 ' + shortWon(perPyIncome) +
+            ' − 지출 ' + shortWon(perPyExpense) + ' (연면적 기준)</span></td>' +
+            '<td class="amt' + (perPyProfit < 0 ? " neg" : "") + '">' + won(perPyProfit) +
+            '<span class="sub">' + shortWon(perPyProfit) + '</span></td><td class="pct"></td></tr>';
+    $("tbody").innerHTML = html;
+
+    /* 하단 바 */
+    var bp = $("barProfit");
+    bp.textContent = shortWon(profit);
+    bp.className = "val num" + (profit < 0 ? " neg" : "");
+    $("barRate").textContent = "이익률 " + pct(profit, income);
+  }
+
+  /* 금액 입력: 치는 대로 콤마 */
+  function formatMoneyInput(el){
+    var digits = el.value.replace(/[^0-9]/g, "");
+    if (!digits){ el.value = ""; return; }
+    el.value = comma(parseInt(digits, 10));
+  }
+
+  var moneyIds = ["saleAmt","buildAmt","landCost","designCost","permitCost","marketCost","reserveCost"];
+  moneyIds.forEach(function(id){
+    $(id).addEventListener("input", function(){ formatMoneyInput(this); calc(); });
+  });
+  ["bizName","bizLoc","bizUse","landArea","floorArea","rate","months","ltv"].forEach(function(id){
+    $(id).addEventListener("input", calc);
+  });
+
+  /* 분양가·공사비 방식 전환 (금액 자동 환산) */
+  function setMode(kind, mode){
+    var input = kind === "sale" ? $("saleAmt") : $("buildAmt");
+    var cur = kind === "sale" ? saleMode : buildMode;
+    if (cur === mode) return;
+    var floorPy = pyeong(val("floorArea"));
+    var v = parseNum(input.value);
+    if (v > 0 && floorPy > 0){
+      v = mode === "total" ? v * floorPy : v / floorPy;
+      input.value = comma(v);
+    }
+    if (kind === "sale"){
+      saleMode = mode;
+      $("saleModePer").className = mode === "per" ? "on" : "";
+      $("saleModeTotal").className = mode === "total" ? "on" : "";
+      $("saleSuffix").textContent = mode === "per" ? "원/3.3㎡" : "원";
+    } else {
+      buildMode = mode;
+      $("buildModePer").className = mode === "per" ? "on" : "";
+      $("buildModeTotal").className = mode === "total" ? "on" : "";
+      $("buildSuffix").textContent = mode === "per" ? "원/3.3㎡" : "원";
+    }
+    calc();
+  }
+  $("saleModePer").addEventListener("click", function(){ setMode("sale", "per"); });
+  $("saleModeTotal").addEventListener("click", function(){ setMode("sale", "total"); });
+  $("buildModePer").addEventListener("click", function(){ setMode("build", "per"); });
+  $("buildModeTotal").addEventListener("click", function(){ setMode("build", "total"); });
+
+  var EXAMPLE = {
+    bizName: "(예시) 근린생활시설 신축사업",
+    bizLoc: "(예시) ○○시 ○○동 123-4",
+    bizUse: "(예시) 근린생활시설 지하1층·지상4층",
+    landArea: "1,000",
+    floorArea: "2,500",
+    saleAmt: "12,000,000",
+    buildAmt: "6,000,000",
+    landCost: "2,000,000,000",
+    designCost: "180,000,000",
+    permitCost: "100,000,000",
+    marketCost: "270,000,000",
+    reserveCost: "150,000,000",
+    rate: "6",
+    months: "18",
+    ltv: "60"
+  };
+  function fillExample(){
+    /* 방식을 먼저 3.3㎡당으로 되돌린 뒤 예시값 입력 */
+    saleMode = "per"; buildMode = "per";
+    $("saleModePer").className = "on"; $("saleModeTotal").className = "";
+    $("buildModePer").className = "on"; $("buildModeTotal").className = "";
+    $("saleSuffix").textContent = "원/3.3㎡";
+    $("buildSuffix").textContent = "원/3.3㎡";
+    Object.keys(EXAMPLE).forEach(function(id){ $(id).value = EXAMPLE[id]; });
+    calc();
+  }
+  function clearAll(){
+    Object.keys(EXAMPLE).forEach(function(id){ $(id).value = ""; });
+    calc();
+  }
+  $("btnExample").addEventListener("click", fillExample);
+  $("btnClear").addEventListener("click", clearAll);
+
+  var today = new Date();
+  $("printDate").textContent = "작성일 " + today.getFullYear() + "년 " +
+    (today.getMonth() + 1) + "월 " + today.getDate() + "일";
+
+  fillExample();
+})();
+</script>
+</body>
+</html>
