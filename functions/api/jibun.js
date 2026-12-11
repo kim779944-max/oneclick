@@ -37,15 +37,13 @@ async function getJSON(url, headers, ms) {
 
 /* 브이월드 결과에서 번지(법정리 뒤) 잘라내기 */
 function bunjiOf(res) {
-  const s = res && res.structure;
-  if (s && (s.level5 || s.level4L)) {
-    const b = String(s.level5 || '').trim();
-    if (b) return b;
-  }
+  /* text 꼬리가 1순위 ("… 신하리 산 102") — structure.level5 는 "산102임" 처럼 지목이 붙어 온다 */
   const toks = String((res && res.text) || '').trim().split(/\s+/);
-  if (toks.length >= 2 && /^산$/.test(toks[toks.length - 2])) return toks.slice(-2).join(' ');
   const last = toks[toks.length - 1] || '';
-  return /\d/.test(last) ? last : '';
+  if (/^\d+(-\d+)?$/.test(last)) return (toks[toks.length - 2] === '산' ? '산 ' : '') + last;
+  const l5 = String((res && res.structure && res.structure.level5) || '').trim();
+  const m = l5.match(/^(산)?\s*(\d+(?:-\d+)?)/);
+  return m ? (m[1] ? '산 ' : '') + m[2] : '';
 }
 
 async function viaVworld(lat, lon, key) {
