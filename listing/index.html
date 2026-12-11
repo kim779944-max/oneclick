@@ -831,6 +831,22 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
       var rest = tr.querySelector('td').textContent.replace(/미확인|승강기|주차|대출|월이자|[\/·\s]/g, '');
       if (!rest) tr.remove();
     });
+    /* 건물이 등재되지 않은 필지(주차장·나대지) — 건축 칸은 「미확인」이 아니라 「건물 없음」 */
+    if (l.gbSum && l.gbSum.bldEmpty) Array.prototype.forEach.call(S.querySelectorAll('.overview .spec tr'), function (tr) {
+      var th = (tr.querySelector('th') || {}).textContent || '';
+      if (!/준공연도|대지\/연면적|구조·용도/.test(th)) return;
+      Array.prototype.forEach.call(tr.querySelectorAll('span.unk'), function (u) { var t = document.createElement('span'); t.className = 'none'; t.textContent = /준공/.test(th) ? '건물 미등재 필지' : '건물 없음'; u.parentNode.replaceChild(t, u); });
+    });
+    /* 보증금 0(무보증)은 위 요약에 이미 있다 — 제원 줄에서 뺀다 */
+    if (c.dep === 0) Array.prototype.forEach.call(S.querySelectorAll('.overview .spec tr'), function (tr) { if (/보증금 합계/.test((tr.querySelector('th') || {}).textContent || '')) tr.remove(); });
+    /* 수익형·필지 개요도 값 없는 줄은 뺀다 · 다 빠지면 칸째 */
+    Array.prototype.forEach.call(S.querySelectorAll('.income .spec tr'), function (tr) {
+      var td = tr.querySelector('td'); if (!td) return;
+      if (!td.textContent.replace(/미확인|보증금|월세|없음 또는|[\/·\s()]/g, '')) tr.remove();
+    });
+    var inc = S.querySelector('.income'); if (inc && !inc.querySelector('.spec tr')) inc.remove();
+    /* 접힌 계산식 안의 빈 값은 「—」(1면 미확인 개수에 넣지 않는다) */
+    Array.prototype.forEach.call(S.querySelectorAll('.calc span.unk'), function (u) { u.className = 'none'; u.textContent = '—'; });
     var ovTag = S.querySelector('.overview .tag'); if (ovTag) ovTag.textContent = '부동산 제원 ' + S.querySelectorAll('.overview .spec tr').length + '항목';
     var stA = S.querySelectorAll('.stats .stat'), stN = 0;
     Array.prototype.forEach.call(stA, function (a) { if (a.querySelector('strong .unk, strong.unk') || /^\s*미확인\s*$/.test((a.querySelector('strong') || {}).textContent || '')) a.remove(); else stN++; });
