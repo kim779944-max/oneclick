@@ -340,7 +340,20 @@ h1 em{font-style:normal;color:var(--or)}
     etc:'카페 쿠폰·백화점 세일처럼 값이 정해지지 않은 행사입니다. 조건만 있어서 % 를 붙이지 않았습니다.'
   };
 
+  /* 만료 정리: 소비기한·행사 종료일이 오늘보다 지난 상품은 숨긴다 */
+  function isExpired(g){
+    var now = new Date(); now.setHours(0,0,0,0);
+    var yr = now.getFullYear();
+    return g.offers.every(function(o){
+      var txt = ((o.c||'') + ' ' + (o.u||''));
+      var m = /소비기한\s*(\d{1,2})\/(\d{1,2})/.exec(txt) || /^(\d{1,2})\/(\d{1,2})$/.exec(String(o.u||'').trim());
+      if (!m) return false;
+      var d = new Date(yr, +m[1]-1, +m[2]);
+      return d < now;
+    });
+  }
   function pass(g){
+    if (isExpired(g)) return false;
     if (state.kind !== 'all' && g.k !== state.kind) return false;
     if (state.filter === 'all' || state.filter === 'each') return true;
     return g.offers.some(function(o){
