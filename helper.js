@@ -219,7 +219,7 @@
 
   /* ---------- 화면 ---------- */
   var CSS =
-    '#kts-helper-btn{position:fixed;z-index:240;right:max(12px,calc(50% - 274px));bottom:14px;width:38px;height:38px;border:0;border-radius:12px;' +
+    '#kts-helper-btn{position:fixed;z-index:240;right:max(12px,calc(50% - 274px));bottom:76px;width:38px;height:38px;border:0;border-radius:12px;' +
     'background:linear-gradient(160deg,#FF8A2B,#FF6B00);color:#0A1224;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;opacity:.86;' +
     'box-shadow:0 4px 12px rgba(255,107,0,.32),0 1px 4px rgba(0,0,0,.35);cursor:grab;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;' +
     'padding:0;margin:0;line-height:1;-webkit-tap-highlight-color:transparent;transition:bottom .15s,left .15s,right .15s,opacity .15s;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}' +
