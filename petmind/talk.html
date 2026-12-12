@@ -154,7 +154,7 @@ body.pvon .toast{bottom:auto;top:64px}
     <div class="cam" id="camBox"><div class="vw"><video id="vid" playsinline muted></video></div><p>머리부터 꼬리까지 전신이 다 보이게 해 주세요. 영상은 저장하지 않아요.</p></div>
     <div class="msg" id="micMsg"></div><div class="msg" id="camMsg"></div>
     <label class="auto"><input type="checkbox" id="autoOn" checked><span>짖으면 자동으로 찍고 듣고, 상태를 보고 <b>소리로 대답</b>해요</span></label>
-    <div hidden><i id="micBar"></i><em id="micTh"></em><b id="micVal">0</b><b id="micThV">40</b><input type="range" id="micRange" min="15" max="95" value="40"><i id="camBar"></i><em id="camTh"></em><b id="camVal">0</b><b id="camThV">18</b><input type="range" id="camRange" min="4" max="60" value="18"></div>
+    <div hidden><i id="micBar"></i><em id="micTh"></em><b id="micVal">0</b><b id="micThV">40</b><input type="range" id="micRange" min="15" max="95" value="30"><i id="camBar"></i><em id="camTh"></em><b id="camVal">0</b><b id="camThV">18</b><input type="range" id="camRange" min="4" max="60" value="18"></div>
   </section>
 
   <section class="card">
@@ -336,7 +336,14 @@ function loopMic(){
   var lv = Math.max(0, Math.min(100, Math.round((20 * Math.log10(rms + 1e-6) + 60) / 50 * 100)));   /* -60dB~-10dB → 0~100 */
   $('micBar').style.width = lv + '%'; $('micVal').textContent = lv;
   var th = +$('micRange').value, now = Date.now();
-  if (lv >= th && now - lastMicHit > 8000){ lastMicHit = now; if ($('autoOn').checked && !AI_BUSY){ autoAnswer = true; aiRun(); } else addLog('큰 소리', '(자동 대답 끔)', lv); }
+  /* 026 — 으르릉처럼 낮고 긴 소리도 잡는다: 기준 근처 소리가 이어지면 감지 */
+  if (lv >= th - 8){ if (!loopMic.since) loopMic.since = now; } else loopMic.since = 0;
+  var sustained = loopMic.since && now - loopMic.since > 700;
+  if ((lv >= th || sustained) && now - lastMicHit > 8000){ lastMicHit = now; loopMic.since = 0;
+    if ($('autoOn').checked && !AI_BUSY){ autoAnswer = true; aiMsg('소리를 들었어요 — 찍고 상태를 보는 중…'); aiRun(); }
+    else addLog('큰 소리', '(자동 대답 끔)', lv); }
+  if (!loopMic.msgT || now - loopMic.msgT > 500){ loopMic.msgT = now;
+    $('micMsg').textContent = '🎤 듣는 중 · 지금 소리 ' + lv + '% (기준 ' + th + '%)'; }
   micRaf = requestAnimationFrame(loopMic);
 }
 function stopMic(){
