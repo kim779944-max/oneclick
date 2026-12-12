@@ -82,6 +82,103 @@ figcaption b{color:#fff}
   </section>
 
   <section class="card" id="fixBox" aria-live="polite"></section>
+  <section class="card" id="mechCard">
+    <h2><span class="n">메커니즘</span>스윙 메커니즘 — 순서와 절대 움직이면 안 되는 것</h2>
+    <p class="note">한 자세에서 슬로모션으로 봅니다. 컷이 바뀔 때마다 <b>먼저 움직이는 것</b>과 <b>절대 움직이면 안 되는 것</b>을 가리켜 설명해요.</p>
+    <svg id="mechSvg" viewBox="0 0 360 300" style="width:100%;border-radius:12px;background:#0b1729" role="img" aria-label="스윙 메커니즘 그림"></svg>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button type="button" id="mechPlay" style="flex:1;min-height:52px;border:0;border-radius:12px;background:#ff6b00;color:#fff;font-size:16px;font-weight:800">▶ 슬로모션 재생</button>
+      <button type="button" id="mechPrev" style="min-height:52px;padding:0 16px;border-radius:12px;border:1px solid #2b4365;background:#16263f;color:#dce6f2;font-weight:800">◀ 컷</button>
+      <button type="button" id="mechNext" style="min-height:52px;padding:0 16px;border-radius:12px;border:1px solid #2b4365;background:#16263f;color:#dce6f2;font-weight:800">컷 ▶</button>
+    </div>
+    <div id="mechCuts" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px"></div>
+    <div id="mechInfo" style="margin-top:12px;line-height:1.65"></div>
+    <h3 style="margin:18px 0 8px">구질 — 먼저 움직임이 만든 증상</h3>
+    <div id="flightBtns" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+    <svg id="flightSvg" viewBox="0 0 360 180" style="width:100%;border-radius:12px;background:#0b1729;margin-top:10px" role="img" aria-label="구질 그림"></svg>
+    <p class="note" id="flightInfo"></p>
+  </section>
+<script>
+(function(){
+  var PHASES=[
+    {n:'어드레스',head:[168,52],sh:[172,82],hip:[158,140],knee:[166,196],foot:[160,252],hand:[196,150],club:[214,244],ball:[218,252],first:'아직 아무것도 움직이지 않아요. 체중은 양발 가운데, 그립 압력은 10 중 4예요.',never:'머리 위치와 척추 각도를 여기서 정해요. 이 각도가 스윙 내내 기준이에요.',point:'head'},
+    {n:'테이크어웨이',head:[168,52],sh:[170,82],hip:[158,140],knee:[166,196],foot:[160,252],hand:[222,140],club:[262,196],ball:[218,252],first:'먼저 어깨와 팔이 한 덩어리로 움직여요. 클럽 헤드가 손보다 먼저 나가면 안 돼요.',never:'머리와 골반은 제자리예요. 골반이 먼저 돌면 몸이 들려요.',point:'hand'},
+    {n:'백스윙 절반',head:[168,52],sh:[166,80],hip:[156,140],knee:[164,196],foot:[160,252],hand:[238,104],club:[286,96],ball:[218,252],first:'어깨 회전이 먼저, 손목 코킹은 그다음에 자연히 생겨요.',never:'왼팔은 펴진 채, 머리는 공 뒤에 그대로예요.',point:'sh'},
+    {n:'탑',head:[168,54],sh:[164,78],hip:[154,140],knee:[162,196],foot:[160,252],hand:[216,52],club:[150,26],ball:[218,252],first:'어깨가 골반보다 더 돌아 꼬임이 생겨요. 체중은 오른발 안쪽이에요.',never:'왼쪽 무릎이 무너지거나 머리가 들리면 안 돼요.',point:'hip'},
+    {n:'다운스윙 시작',head:[168,54],sh:[166,80],hip:[158,140],knee:[166,196],foot:[160,252],hand:[228,74],club:[196,30],ball:[218,252],first:'먼저 왼쪽 골반이 옆으로 밀리며 돌아요. 팔과 클럽은 뒤따라 내려와요.',never:'어깨와 손이 먼저 덤비면 엎어쳐서 슬라이스가 나요. 머리는 그대로예요.',point:'hip'},
+    {n:'임팩트',head:[170,52],sh:[172,82],hip:[162,140],knee:[168,196],foot:[160,252],hand:[200,148],club:[216,242],ball:[240,238],first:'골반이 먼저 열리고, 손이 공보다 앞에 있어요. 체중은 왼발로 옮겨졌어요.',never:'머리는 공 뒤, 척추 각도는 어드레스와 같아요. 손목이 먼저 풀리면 안 돼요.',point:'hand'},
+    {n:'팔로스루',head:[172,52],sh:[176,80],hip:[164,140],knee:[168,196],foot:[162,252],hand:[176,104],club:[110,96],ball:[300,180],first:'팔과 클럽이 목표 쪽으로 뻗어 나가요. 몸 회전이 팔을 끌어요.',never:'오른발 뒤꿈치는 자연히 들려도, 머리가 먼저 들리면 안 돼요.',point:'club'},
+    {n:'피니시',head:[176,50],sh:[180,78],hip:[166,138],knee:[168,196],foot:[164,252],hand:[150,66],club:[96,110],ball:[330,140],first:'체중이 왼발에 다 실리고 배가 목표를 봐요. 균형 잡고 3초 서 있어요.',never:'피니시에서 흔들리면 스윙 중 어딘가에서 기준이 무너진 거예요.',point:'foot'}
+  ];
+  var FLIGHTS=[
+    {n:'스트레이트',path:'M40,150 L320,40',cause:'클럽 패스와 페이스가 같은 방향이에요. 먼저 움직임 순서가 맞아요.'},
+    {n:'드로우',path:'M40,150 Q210,60 320,70',cause:'패스가 안쪽에서 나가고 페이스가 패스보다 살짝 닫혔어요. 골반이 먼저 열린 좋은 움직임이에요.'},
+    {n:'페이드',path:'M40,150 Q210,40 320,80',cause:'패스가 바깥에서 들어오고 페이스가 패스보다 살짝 열렸어요. 어깨가 조금 먼저 나간 거예요.'},
+    {n:'훅',path:'M40,150 Q160,90 210,20',cause:'손이 먼저 돌아 페이스가 확 닫혔어요. 몸 회전이 멈추고 손만 먼저 움직인 증상이에요.'},
+    {n:'슬라이스',path:'M40,150 Q170,30 330,130',cause:'어깨와 손이 먼저 덤벼 엎어치고 페이스가 열렸어요. 다운스윙에서 골반이 먼저 움직여야 해요.'}
+  ];
+  var svg=document.getElementById('mechSvg'),info=document.getElementById('mechInfo'),cuts=document.getElementById('mechCuts'),cur=0,playing=false,timer=null;
+  function lerp(a,b,t){return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];}
+  function draw(p,phase){
+    function line(a,b,c,w){return '<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round"/>';}
+    var pt=p[phase.point]||p.hand;
+    svg.innerHTML='<line x1="20" y1="252" x2="340" y2="252" stroke="#2b4365" stroke-width="3"/>'+
+      line(p.sh,p.hip,'#dce6f2',7)+line(p.hip,p.knee,'#dce6f2',6)+line(p.knee,p.foot,'#dce6f2',6)+
+      line(p.sh,p.hand,'#ffa347',6)+line(p.hand,p.club,'#8fa1b8',4)+
+      '<circle cx="'+p.head[0]+'" cy="'+p.head[1]+'" r="15" fill="#dce6f2"/>'+
+      '<circle cx="'+p.club[0]+'" cy="'+p.club[1]+'" r="6" fill="#8fa1b8"/>'+
+      '<circle cx="'+p.ball[0]+'" cy="'+p.ball[1]+'" r="6" fill="#ffffff"/>'+
+      '<circle cx="'+pt[0]+'" cy="'+pt[1]+'" r="20" fill="none" stroke="#ff6b00" stroke-width="3"/>'+
+      '<text x="18" y="30" fill="#ffffff" font-size="17" font-weight="800">'+phase.n+'</text>';
+  }
+  function show(i){
+    cur=(i+PHASES.length)%PHASES.length;var p=PHASES[cur];draw(p,p);
+    info.innerHTML='<b style="color:#ffa347">먼저 움직이는 것</b><br>'+p.first+'<br><b style="color:#ff6b00">절대 움직이면 안 되는 것</b><br>'+p.never;
+    Array.prototype.forEach.call(cuts.children,function(b,j){b.style.background=j===cur?'#ff6b00':'#16263f';b.style.color=j===cur?'#fff':'#dce6f2';});
+  }
+  PHASES.forEach(function(p,i){
+    var b=document.createElement('button');b.type='button';b.textContent=(i+1)+'. '+p.n;
+    b.style.cssText='min-height:40px;padding:0 12px;border-radius:999px;border:1px solid #2b4365;font-weight:700';
+    b.addEventListener('click',function(){stop();show(i);});cuts.appendChild(b);
+  });
+  function stop(){playing=false;clearTimeout(timer);document.getElementById('mechPlay').textContent='▶ 슬로모션 재생';}
+  function playFrom(i){
+    if(!playing)return;
+    if(i>=PHASES.length-1){show(PHASES.length-1);stop();return;}
+    var a=PHASES[i],b=PHASES[i+1],t0=Date.now(),dur=1600;show(i);
+    (function step(){
+      if(!playing)return;
+      var t=Math.min(1,(Date.now()-t0)/dur),p={};
+      ['head','sh','hip','knee','foot','hand','club','ball'].forEach(function(k){p[k]=lerp(a[k],b[k],t);});
+      draw(p,t<0.5?a:b);
+      if(t<1)timer=setTimeout(step,40);else{show(i+1);timer=setTimeout(function(){playFrom(i+1);},1400);}
+    })();
+  }
+  document.getElementById('mechPlay').addEventListener('click',function(){
+    if(playing){stop();return;}playing=true;this.textContent='⏸ 멈추기';playFrom(0);
+  });
+  document.getElementById('mechPrev').addEventListener('click',function(){stop();show(cur-1);});
+  document.getElementById('mechNext').addEventListener('click',function(){stop();show(cur+1);});
+  show(0);
+  var fb=document.getElementById('flightBtns'),fs=document.getElementById('flightSvg'),fi=document.getElementById('flightInfo');
+  function showFlight(i){
+    var f=FLIGHTS[i];
+    fs.innerHTML='<line x1="40" y1="150" x2="320" y2="40" stroke="#2b4365" stroke-width="2" stroke-dasharray="5 5"/>'+
+      '<path d="'+f.path+'" fill="none" stroke="#ff6b00" stroke-width="4" stroke-linecap="round"/>'+
+      '<circle cx="40" cy="150" r="6" fill="#fff"/><text x="18" y="26" fill="#ffffff" font-size="16" font-weight="800">'+f.n+'</text>'+
+      '<text x="250" y="30" fill="#8fa1b8" font-size="12">점선 = 목표 방향</text>';
+    fi.textContent=f.cause;
+    Array.prototype.forEach.call(fb.children,function(b,j){b.style.background=j===i?'#ff6b00':'#16263f';b.style.color=j===i?'#fff':'#dce6f2';});
+  }
+  FLIGHTS.forEach(function(f,i){
+    var b=document.createElement('button');b.type='button';b.textContent=f.n;
+    b.style.cssText='min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #2b4365;font-weight:800';
+    b.addEventListener('click',function(){showFlight(i);});fb.appendChild(b);
+  });
+  showFlight(4);
+})();
+</script>
+
 
   <section class="card">
     <h2><span class="n">A/B</span>같은 그립, 좋은 예 · 나쁜 예</h2>
@@ -103,7 +200,7 @@ figcaption b{color:#fff}
     <p class="note">연습장에서 찍은 내 스윙 사진을 올리면, 좋은 예 사진과 나란히 놓고 각도를 맞출 수 있어요. 사진은 이 폰에서만 보이고 저장·전송하지 않습니다.</p>
     <button type="button" id="myBtn" style="width:100%;min-height:52px;border:0;border-radius:12px;background:#ff6b00;color:#fff;font-size:16px;font-weight:800">📷 내 스윙 사진 올리기</button>
     <input type="file" id="myFile" accept="image/*" hidden>
-    <div class="pair" id="myPair" hidden style="margin-top:10px">
+    <div class="pair" id="myPair" hidden style="margin-top:10px;display:none">
       <figure><span class="tag good">좋은 예</span><img class="ph port" src="img/ab_grip_good.webp" alt="좋은 그립 예시 사진"><figcaption>좋은 예와 손·손목 각도를 맞춰 보세요.</figcaption></figure>
       <figure><span class="tag bad">내 사진</span><img class="ph port" id="myImg" alt="내가 올린 스윙 사진"><figcaption id="myCap">내 사진이에요. 위 증상 교정 1·2·3을 하나씩 해보세요.</figcaption></figure>
     </div>
@@ -229,7 +326,7 @@ window.__GOLF={FIX:FIX,ORDER:ORDER,GAL:GAL};
   var b=document.getElementById('myBtn'), f=document.getElementById('myFile');
   if(b&&f){ b.addEventListener('click',function(){ f.click(); });
     f.addEventListener('change',function(){ var file=f.files&&f.files[0]; if(!file) return;
-      var rd=new FileReader(); rd.onload=function(){ document.getElementById('myImg').src=rd.result; document.getElementById('myPair').hidden=false; };
+      var rd=new FileReader(); rd.onload=function(){ document.getElementById('myImg').src=rd.result; var mp=document.getElementById('myPair'); mp.hidden=false; mp.style.display=''; };
       rd.readAsDataURL(file); f.value=''; }); }
   var vb=document.getElementById('vidBtn'), vf=document.getElementById('vidFile'), mv=document.getElementById('myVid');
   if(vb&&vf){ vb.addEventListener('click',function(){ vf.click(); });
