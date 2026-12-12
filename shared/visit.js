@@ -174,7 +174,7 @@
     ['home', '쇼룸 홈'], ['land', '1호 통합'], ['area', '면적그리기'], ['slope', '경사도·토지정보'], ['gongbu', '4대 공부'],
     ['contract', '5초 계약서'], ['theform', '양식만들기'], ['sign', '더싸인'], ['viewer', '더뷰'],
     ['bizcard', '전자명함·매물장'], ['listing', '매물장·포스터'], ['realty', '매물수집기'], ['exchange', '교환급매물'],
-    ['hogang', '경공매 내비'], ['redev', '재개발 조회'], ['loan', '사업자 대출'],
+    ['hogang', '호갱탈출'], ['redev', '재개발 조회'], ['loan', '사업자 대출'],
     ['thedetail', '설명서 제작기'], ['sale', '오늘의 특가'], ['gagebu', '가계부'], ['interior', '인테리어'],
     ['thescan', '더스캔'], ['theeraser', '더지우개'], ['seller', '원클릭 셀러'],
     ['organizer', '폰정리'], ['saycap', '세이캡'], ['navi2', '독심술'], ['thetongyeok', '더통역']
