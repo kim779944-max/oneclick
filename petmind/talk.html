@@ -167,6 +167,11 @@ body.pvon .toast{bottom:auto;top:64px}
     <label class="auto"><input type="checkbox" id="autoOn" checked><span>짖으면 자동으로 찍고 듣고, 상태를 보고 <b>소리로 대답</b>해요</span></label>
   </section>
 
+  <section class="card">
+    <button type="button" id="talkBtn" style="width:100%;min-height:64px;border:0;border-radius:14px;background:#ff6b00;color:#fff;font-size:19px;font-weight:900">🐶 이야기 시작하기</button>
+    <p class="guide">이 버튼 하나만 누르세요. 카메라·마이크가 켜지고, 짖으면 찍고 듣고 상태를 보고 소리로 대답해요.</p>
+  </section>
+
   <section class="card" id="aiCard">
     <h2><i>AI</i>지금 상태 보기 <span style="font-weight:700;color:var(--ink2);font-size:12px">사진 1장 + 3초 소리 크기</span></h2>
     <button type="button" class="aibtn" id="aiBtn">AI로 상태 보기 (3초)</button>
@@ -551,6 +556,14 @@ async function aiRun(){
 }
 $('aiBtn').onclick = null;
 $('aiBtn').addEventListener('click', aiRun);
+/* 021 — 버튼 하나: 카메라·마이크 켜고 짖음 대기 → 자동 대답 */
+$('talkBtn').addEventListener('click', async function(){
+  $('autoOn').checked = true;
+  this.textContent = '🐶 듣고 있어요 — 짖으면 대답할게요';
+  aiMsg('카메라·마이크를 켜는 중… 개가 화면에 보이게 해 주세요.');
+  if (!cam) $('camBtn').onclick();
+  if (!mic) $('micBtn').onclick();
+});
 /* 019 — 방울이·망고 구분 · 하루 기분 일기 · 밥·산책 알림 */
 var petName = '방울이';
 try{ petName = localStorage.getItem('kts_pet_name') || '방울이'; }catch(e){}
