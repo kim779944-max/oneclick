@@ -3876,13 +3876,13 @@ drawSlopeArrows=function(g,x0,y0,w,h,o){
   var sa=pbb?Math.max(1,(pbb.x1-pbb.x0)*(pbb.y1-pbb.y0)):Math.max(1,w*h*0.55);
   /* 018-1 — 간격은 미터로 정하고 픽셀로 바꾼다. 화면 간격 18~36px를 벗어나면 미터 간격을 2배/절반으로 단계 조절(LOD) */
   var pxPerM=1/mpp, gapM=20;
-  while(gapM*pxPerM<18) gapM*=2;
-  while(gapM>5&&gapM*pxPerM>36) gapM/=2;
+  while(gapM*pxPerM<12) gapM*=2;   /* 018-6 — 필지 대비 화살표 축소: 화면 간격 12~24px */
+  while(gapM>5&&gapM*pxPerM>24) gapM/=2;
   var gap=gapM*pxPerM;
   var est=(w/gap+2)*(h/gap+2); while(est>2000){ gapM*=2; gap=gapM*pxPerM; est=(w/gap+2)*(h/gap+2) }   /* 477-5 — 2,000개 넘으면 미터 간격만 넓힌다 */
   /* 018-3 — 모양도 줌 단계별로: 멀리(gapM 40m↑)=꽉 찬 삼각형만, 중간=짧은 꼬리, 가까이(gapM 10m↓)=긴 곡선 꼬리+길쭉한 촉 */
   var tShape=clamp((40-gapM)/30,0,1);
-  var lenPx=gap*(0.55+0.37*tShape), headPx=lenPx*(1-0.68*tShape), halfW=lenPx*(0.30-0.12*tShape),
+  var lenPx=gap*(0.45+0.25*tShape), headPx=lenPx*(1-0.68*tShape), halfW=lenPx*(0.26-0.10*tShape),
       shaftPx=clamp(lenPx*(0.06+0.06*tShape),1.0,3.2), shaftLen=Math.max(0,lenPx-headPx);
   var eps=T.cellW, TBL=S._noBlur?null:elevBlurT(), efn=TBL?function(a,b){ return tbAt(TBL,a,b) }:elevAt;
   function dir(u,v){ return arrDirAt(efn,u,v,eps) }   /* 477-0 — 블러 고도 + 같은 축척 차분 */
