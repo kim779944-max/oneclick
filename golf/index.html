@@ -355,10 +355,10 @@ window.__GOLF={FIX:FIX,ORDER:ORDER,GAL:GAL};
   }
   function diff(a,b){
     var ga=a.getContext('2d').getImageData(0,0,360,480).data,gb=b.getContext('2d').getImageData(0,0,360,480).data,s=0;
-    for(var i=0;i<ga.length;i+=40)s+=Math.abs(ga[i]-gb[i]);
+    for(var i=0;i<ga.length;i+=44)s+=Math.abs(ga[i]-gb[i]);
     return s;
   }
-  async function startTime(v){
+  async function swingTimes(v){
     /* 출발 시점: 가장 빠른 순간(임팩트 부근)에서 거꾸로 올라가, 0.5초 넘게 멈춰 있던 어드레스의 끝을 찾는다 */
     var STEP=0.1,QUIET=5,prev=null,ds=[],end=Math.min(v.duration,20);
     for(var t=0;t<end;t+=STEP){
@@ -366,20 +366,33 @@ window.__GOLF={FIX:FIX,ORDER:ORDER,GAL:GAL};
       ds.push(prev?diff(prev,f):0);
       prev=f;
     }
-    if(ds.length<3)return 0;
+    if(ds.length<3)return {start:0,hit:v.duration*0.7,end:v.duration};
     var peak=1;
     for(var i=1;i<ds.length;i++)if(ds[i]>ds[peak])peak=i;
     var sorted=ds.slice(1).sort(function(a,b){return a-b;}),noise=sorted[Math.floor(sorted.length*0.2)];
-    var limit=noise+(ds[peak]-noise)*0.1,first=peak,quiet=0;
+    var limit=noise+(ds[peak]-noise)*0.06,first=peak,quiet=0;
     for(var k=peak;k>0;k--){
+      /* 슬로모션은 탑에서 멈추는 시간도 길어진다 → 지금까지 거슬러 온 길이에 비례해 기다린다 */
       if(ds[k]>limit){first=k;quiet=0;}
+      else if(++quiet>=Math.max(QUIET,(peak-first)*0.6))break;
+    }
+    var start=Math.max(0,(first-1)*STEP-0.2),hit=Math.max(start+0.1,(peak-0.5)*STEP),last=peak;
+    quiet=0;
+    for(var m=peak;m<ds.length;m++){
+      if(ds[m]>limit){last=m;quiet=0;}
       else if(++quiet>=QUIET)break;
     }
-    return Math.max(0,(first-1)*STEP-0.2);
+    /* 끝: 피니시로 멈출 때까지. 친 뒤 걸어가는 장면이 섞이지 않게 백스윙~임팩트 길이만큼까지만 */
+    var stop=Math.min(v.duration-0.05,last*STEP+0.2,hit+(hit-start));
+    return {start:start,hit:hit,end:Math.max(hit,stop)};
   }
   async function frames(v){
-    var st=await startTime(v),end=Math.min(v.duration,st+3.2),out=[];
-    for(var i=0;i<16;i++){await seek(v,st+(end-st)*i/15);out.push(grab(v));}
+    /* 컷 이름과 동작을 맞춘다: 7컷=탑(출발~임팩트의 3/4, 스윙 박자 3:1), 12컷=임팩트, 16컷=피니시 */
+    var w=await swingTimes(v),top=w.start+(w.hit-w.start)*0.75,out=[];
+    for(var i=0;i<16;i++){
+      var t=i<=6?w.start+(top-w.start)*i/6:i<=11?top+(w.hit-top)*(i-6)/5:w.hit+(w.end-w.hit)*(i-11)/4;
+      await seek(v,t);out.push(grab(v));
+    }
     return out;
   }
   function show(i){
