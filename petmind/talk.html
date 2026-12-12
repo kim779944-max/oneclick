@@ -625,20 +625,7 @@ function drawParts(src, parts){
         g.fillStyle = hot ? '#ffffff' : '#ffa347'; g.textBaseline = 'middle'; g.fillText(t, tx + 5, ty + 9.5);
         if (hot){ g.lineWidth = 5; g.strokeStyle = 'rgba(255,107,0,.45)'; g.beginPath(); g.arc(x, y, r + 7, 0, Math.PI * 2); g.stroke(); }
       };
-      var list = parts || [];
-      if (!list.length){ res(); return; }
-      list.forEach(function(p){ drawOne(p, false); });
-      var idx = 0;
-      var tick = function(){
-        g.drawImage(im, 0, 0, cw, ch);
-        list.forEach(function(p, i){ drawOne(p, i === idx); });
-        var cur = list[idx];
-        var li = document.querySelectorAll('#aiParts li');
-        li.forEach(function(el, i){ el.style.background = i === idx ? 'rgba(255,107,0,.18)' : ''; el.style.borderRadius = '8px'; });
-        idx++;
-        if (idx < list.length) setTimeout(tick, 1100); else res();
-      };
-      setTimeout(tick, 350);
+      (parts || []).forEach(function(p){ drawOne(p, true); }); res();   /* 025 — 화면 움직임 줄이기: 한 번에 표시 */
     };
     im.onerror = function(){ res(); };
     im.src = src;
