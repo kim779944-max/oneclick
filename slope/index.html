@@ -3894,7 +3894,7 @@ drawSlopeArrows=function(g,x0,y0,w,h,o){
     var c=dirC(iu,iv); if(!c){ DS[k]=null; return null }
     var sx=c[0]*2.0, sy=c[1]*2.0;
     for(var dy=-1;dy<=1;dy++) for(var dx=-1;dx<=1;dx++){
-      if(!dx&&!dy) continue; var d=dirC(iu+dx,iv+dy); if(!d) continue; var wt=Math.exp(-(dx*dx+dy*dy));
+      if(!dx&&!dy) continue; var d=dirC(iu+dx,iv+dy); if(!d) continue; var wt=Math.exp(-2.2*(dx*dx+dy*dy));   /* 018-5 — 스무딩 약하게, 곡선 꺾임 살리기 */
       sx+=d[0]*wt; sy+=d[1]*wt }
     var L=Math.hypot(sx,sy); var r=L<1e-9?c:[sx/L,sy/L]; DS[k]=r; return r }
   function dirSm(u,v){
@@ -3909,7 +3909,7 @@ drawSlopeArrows=function(g,x0,y0,w,h,o){
   var turns=[], bends=[], lastD=null, lastIu=-1e9, lastIv=-1e9;
   for(var b=0;b<5;b++){ SHP.push(new Path2D()); HHP.push(new Path2D()); OHP.push(new Path2D()); OHPH.push(new Path2D()) }
   var stepU=gap/W, iu0=Math.floor((x0-gap)/W/stepU), iu1=Math.ceil((x0+w+gap)/W/stepU), iv0=Math.floor((y0-gap)/W/stepU), iv1=Math.ceil((y0+h+gap)/W/stepU);
-  var STEPS=8, segW=(shaftLen/STEPS)/W, halfSteps=STEPS/2;   /* 018-2 — RK2 8걸음 */
+  var STEPS=12, segW=(shaftLen/STEPS)/W, halfSteps=STEPS/2;   /* 018-2 — RK2 8걸음 */
   for(var iv=iv0;iv<=iv1;iv++){
     for(var iu=iu0;iu<=iu1;iu++){
       /* 473 — 반듯한 정격자(월드 고정 — 팬·줌에 흔들리지 않게) */
