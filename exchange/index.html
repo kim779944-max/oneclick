@@ -302,4 +302,18 @@ document.querySelectorAll('.card').forEach(function(c){
   c.appendChild(box);
 });
 </script>
+<script src="/shared/drone3d.js?v=20261212a"></script>
+<script>
+/* 카드 사진 클릭하면 그 자리에서 드론 가동 (주소 data-drone 또는 카드 주소 글자) */
+document.querySelectorAll('.card .ph').forEach(function(ph){
+  ph.style.cursor='pointer';
+  ph.addEventListener('click',function(){
+    var c=ph.closest('.card'); var addr=c.getAttribute('data-drone')||'';
+    if(!addr){var t=c.textContent.match(/([가-힣]+[시군구]\s[^\n]{2,40}?\d[\d-]*)/); addr=t?t[1]:'';}
+    if(!addr||!window.KTSDrone) return;
+    ph.innerHTML=''; ph.style.aspectRatio='3/2';
+    KTSDrone.view(ph,{q:addr});
+  },{once:true});
+});
+</script>
 </body></html>
