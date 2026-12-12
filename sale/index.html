@@ -293,17 +293,33 @@ h1 em{font-style:normal;color:var(--or)}
   function gEach(g){
     return g.offers.reduce(function(a, o){ var e = eachOf(o); return (e != null && e < a) ? e : a; }, Infinity);
   }
-  /* (수정 2026-11-22) 기준일(D.asOf)에서 계산 — 날짜를 코드에 박지 않는다 */
-  function isEndToday(u){
-    if (!u) return false;
-    if (/오늘/.test(u)) return true;
-    var part = String(u).split('~').pop()          // '11/12~11/18' → '11/18'
-                  .replace(/까지|부터|\(.*?\)/g, '');
-    var m = /(\d{1,2})\/(\d{1,2})/.exec(part);
-    if (!m) return false;
-    var b = D.asOf.split('-');                     // '2026-11-22'
-    return (+m[1] === +b[1]) && (+m[2] === +b[2]); // 끝나는 날 == 기준일
+  /* 끝나는 날 — '11/30까지' · '11/12~11/25' · '11/24' · '오늘' · '11월 행사'(그 달 말일). 모르면 null(숨기지 않는다) */
+  var BASE = D.asOf.split('-').map(Number), TODAY = new Date(); TODAY.setHours(0,0,0,0);
+  function mkDate(mo, da){
+    /* 해가 적혀 있지 않다 → 자료 기준일보다 반년 넘게 앞선 달이면 이듬해 (12월 자료의 '1/15') */
+    return new Date(BASE[0] + (mo < BASE[1] - 6 ? 1 : 0), mo - 1, da);
   }
+  function endOf(u){
+    u = String(u || '');
+    if (/오늘/.test(u)) return new Date(BASE[0], BASE[1] - 1, BASE[2]);
+    var m = /^\s*(\d{1,2})월/.exec(u);
+    if (m) return mkDate(+m[1] + 1, 0);
+    var part = u.split('~').pop();
+    if (/부터/.test(part)) return null;
+    m = /(\d{1,2})\/(\d{1,2})/.exec(part);
+    return m ? mkDate(+m[1], +m[2]) : null;
+  }
+  function isExpired(o){
+    var m = /(?:소비|유통)기한\s*(\d{1,2})\/(\d{1,2})/.exec((o.c || '') + ' ' + (o.u || ''));
+    var use = m ? mkDate(+m[1], +m[2]) : null, end = endOf(o.u);
+    return !!((use && use < TODAY) || (end && end < TODAY));
+  }
+  /* 만료 정리: 소비기한·행사 종료일이 지난 특가는 처음부터 뺀다(한 품목에 여러 판매처면 지난 곳만) */
+  D.groups = D.groups.filter(function(g){
+    g.offers = g.offers.filter(function(o){ return !isExpired(o); });
+    return g.offers.length > 0;
+  });
+  function isEndToday(u){ var e = endOf(u); return !!e && +e === +TODAY; }
   function isBogo(g, o){ return /1\+1|2\+1/.test((o && o.c) || '') || /^1\+1$|^2\+1$/.test(g.tag || ''); }
 
   /* ── 탭: 물건 기준 (전체 · 식자재 · 공산품 · 생활용품 · 기타) ── */
@@ -340,20 +356,7 @@ h1 em{font-style:normal;color:var(--or)}
     etc:'카페 쿠폰·백화점 세일처럼 값이 정해지지 않은 행사입니다. 조건만 있어서 % 를 붙이지 않았습니다.'
   };
 
-  /* 만료 정리: 소비기한·행사 종료일이 오늘보다 지난 상품은 숨긴다 */
-  function isExpired(g){
-    var now = new Date(); now.setHours(0,0,0,0);
-    var yr = now.getFullYear();
-    return g.offers.every(function(o){
-      var txt = ((o.c||'') + ' ' + (o.u||''));
-      var m = /소비기한\s*(\d{1,2})\/(\d{1,2})/.exec(txt) || /^(\d{1,2})\/(\d{1,2})$/.exec(String(o.u||'').trim());
-      if (!m) return false;
-      var d = new Date(yr, +m[1]-1, +m[2]);
-      return d < now;
-    });
-  }
   function pass(g){
-    if (isExpired(g)) return false;
     if (state.kind !== 'all' && g.k !== state.kind) return false;
     if (state.filter === 'all' || state.filter === 'each') return true;
     return g.offers.some(function(o){
