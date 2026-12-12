@@ -164,7 +164,7 @@ body.pvon .toast{bottom:auto;top:64px}
         <div class="msg" id="camMsg"></div>
       </div>
     </div>
-    <label class="auto"><input type="checkbox" id="autoOn" checked><span>기준을 넘으면 신호음 자동 반응 — 큰 소리 → <b>진정</b> · 움직임 → <b>이리와</b></span></label>
+    <label class="auto"><input type="checkbox" id="autoOn" checked><span>짖으면 자동으로 찍고 듣고, 상태를 보고 <b>소리로 대답</b>해요</span></label>
   </section>
 
   <section class="card" id="aiCard">
@@ -267,7 +267,7 @@ $('pets').addEventListener('click', function(e){
 /* ---------- ③ 신호음 (WebAudio · 파일·서버 없음) ---------- */
 var ac = null;
 function audio(){ if (!ac){ var A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ac = new A(); } if (ac.state === 'suspended') ac.resume(); return ac; }
-var playing = false;
+var playing = false, autoAnswer = false;   /* 020 — 짖음 감지 → 찍고 듣고 상태 보고 소리로 대답 */
 function play(k, why, lvl){
   var s = SIG.filter(function(x){ return x.k === k; })[0]; if (!s) return;
   var a = audio();
@@ -341,7 +341,7 @@ function loopMic(){
   var lv = Math.max(0, Math.min(100, Math.round((20 * Math.log10(rms + 1e-6) + 60) / 50 * 100)));   /* -60dB~-10dB → 0~100 */
   $('micBar').style.width = lv + '%'; $('micVal').textContent = lv;
   var th = +$('micRange').value, now = Date.now();
-  if (lv >= th && now - lastMicHit > 2500){ lastMicHit = now; if ($('autoOn').checked) play('calm', '큰 소리', lv); else addLog('큰 소리', '(자동 반응 끔)', lv); }
+  if (lv >= th && now - lastMicHit > 8000){ lastMicHit = now; if ($('autoOn').checked && !AI_BUSY){ autoAnswer = true; aiRun(); } else addLog('큰 소리', '(자동 대답 끔)', lv); }
   micRaf = requestAnimationFrame(loopMic);
 }
 function stopMic(){
@@ -379,7 +379,7 @@ function stepCam(){
     var lv = Math.min(100, Math.round(moved / n * 100 * 2));
     $('camBar').style.width = lv + '%'; $('camVal').textContent = lv;
     var th = +$('camRange').value, now = Date.now();
-    if (lv >= th && now - lastCamHit > 3000){ lastCamHit = now; if ($('autoOn').checked) play('come', '움직임', lv); else addLog('움직임', '(자동 반응 끔)', lv); }
+    if (lv >= th && now - lastCamHit > 3000){ lastCamHit = now; addLog('움직임', '(기록만)', lv); }   /* 020 — 움직임만으로는 소리 내지 않는다 */
   }
   cam.prev = g;
 }
@@ -636,6 +636,12 @@ function aiShow(j, audioF){
   $('aiSig').hidden = sg === 'none'; $('aiSig').dataset.k = sg; $('aiSig').textContent = '추천 신호 내기 — ' + (SIGNAME[sg] || sg);
   lastAi = {t: Date.now(), pet: pet, label: low ? '판단 어려움' : j.label, conf: j.confidence, signal: null, react: null, audio: audioF, parts: parts.map(function(p){ return p.part; })};
   ALOG.unshift(lastAi); ALOG = ALOG.slice(0, 40); aiSave(ALOG); aiRender();
+  /* 020 — 자동 대답: 상태를 보고 그 상태에 맞는 신호음으로 대답한다 */
+  if (autoAnswer){
+    autoAnswer = false;
+    if (sg && sg !== 'none') setTimeout(function(){ play(sg, 'AI 추천', null); }, 400);
+    if ($('autoOn').checked) setTimeout(function(){ if (!mic) $('micBtn').onclick(); if (!cam) $('camBtn').onclick(); }, 6000);
+  }
 }
 /* 추천 신호를 누르면 반응을 5초 재려고 그때만 다시 켜고, 다 재면 다시 끈다(441) */
 $('aiSig').onclick = async function(){
