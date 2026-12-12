@@ -166,7 +166,9 @@ body.pvon .toast{bottom:auto;top:64px}
   <section class="card" id="aiCard">
     <h2><i>AI</i>지금 상태 보기 <span style="font-weight:700;color:var(--ink2);font-size:12px">사진 1장 + 3초 소리 크기</span></h2>
     <button type="button" class="aibtn" id="aiBtn">AI로 상태 보기 (3초)</button>
-    <p class="guide">📸 <b>머리부터 꼬리까지 전신이 다 보이게</b> 찍어 주세요. 사진을 찍으면 카메라·마이크는 바로 꺼지고, 그 사진으로 귀·입·앞다리·꼬리를 짚어 드립니다.</p>
+    <button type="button" class="aibtn" id="upBtn" style="margin-top:8px;background:#16263f;color:#dce6f2;border:1px solid #2b4365">📷 사진 올려서 보기 (카메라 없이)</button>
+    <input type="file" id="upFile" accept="image/*" hidden>
+    <p class="guide">📸 <b>머리부터 꼬리까지 전신이 다 보이게</b> 찍어 주세요. 사진을 찍으면 카메라·마이크는 바로 꺼지고, 그 사진으로 귀·입·이빨·앞다리·꼬리를 짚어 드립니다.</p>
     <div class="aimsg" id="aiMsg" role="status" aria-live="polite"></div>
     <div class="shot" id="shotBox" hidden><canvas id="shotCv" role="img" aria-label="찍은 사진과 부위 표시"></canvas><small>찍은 사진은 이 화면에만 보이고 저장·전송하지 않습니다(분석 1회 제외).</small></div>
     <div class="aires" id="aiRes" hidden>
@@ -182,7 +184,7 @@ body.pvon .toast{bottom:auto;top:64px}
   </section>
 
   <section class="card">
-    <h2><i>③</i>신호 4종 · 클리커·휘슬</h2>
+    <h2><i>③</i>신호 5종 · 클리커·휘슬·밥 줄게</h2>
     <div class="sigs" id="sigs"></div>
     <div class="big" id="bigNow"><span class="face" id="bigFace">🐶</span><div><b id="bigT">대기 중</b><span id="bigS">신호음을 누르거나 마이크·카메라를 켜 보세요.</span></div></div>
   </section>
@@ -223,9 +225,10 @@ var SIG = [
   {k:'clicker', n:'클리커', d:'딸깍 — 잘한 행동 바로 표시', src:'audio/clicker.mp3'},
   {k:'whistle', n:'휘슬',   d:'삐— 부르기·주의 돌리기',   src:'audio/whistle.mp3'},
   {k:'calm', n:'진정',     d:'천천히 내려가는 부드러운 소리', f:[[520,330,.9]], w:'sine'},
-  {k:'come', n:'이리와',   d:'높낮이 두 음 반복',       f:[[880,880,.12],[660,660,.12],[880,880,.12],[660,660,.12]], w:'triangle'}
+  {k:'come', n:'이리와',   d:'높낮이 두 음 반복',       f:[[880,880,.12],[660,660,.12],[880,880,.12],[660,660,.12]], w:'triangle'},
+  {k:'food', n:'밥 줄게',  d:'밥그릇 소리처럼 맑게 두 음', f:[[660,880,.15],[880,1175,.3]], w:'sine'}
 ];
-var FACE = {dog:{clicker:'🐶',whistle:'🐕',calm:'🐕‍🦺',come:'🐾'}, cat:{clicker:'😺',whistle:'🙀',calm:'🐈',come:'🐾'}};
+var FACE = {dog:{clicker:'🐶',whistle:'🐕',calm:'🐕‍🦺',come:'🐾',food:'🍚'}, cat:{clicker:'😺',whistle:'🙀',calm:'🐈',come:'🐾',food:'🐟'}};
 /* 클리커·휘슬은 실제 소리 파일 — iPhone 도 탭한 뒤 <audio> 로 재생된다 */
 var SAMPLE = {};
 SIG.forEach(function(x){ if (x.src){ var a = new Audio(x.src); a.preload = 'auto'; SAMPLE[x.k] = a; } });
@@ -426,7 +429,7 @@ document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeP
 /* ---------- AI 상태 보기 (432) — 사진 1장 + 3초 소리 숫자 → /api/petmind ---------- */
 var API = /pages\.dev$|^localhost$|^127\./.test(location.hostname) ? '/api/petmind' : 'https://oneclick-4ex.pages.dev/api/petmind';
 var AKEY = 'kts_pet_log_v1';
-var SIGNAME = {clicker:'클리커', whistle:'휘슬', calm:'진정', come:'이리와', none:'지켜보기'};
+var SIGNAME = {clicker:'클리커', whistle:'휘슬', calm:'진정', come:'이리와', food:'밥 줄게', none:'지켜보기'};
 var lastAi = null, watch = null;
 function aiLoad(){ try{ var v = JSON.parse(localStorage.getItem(AKEY) || '[]'); return Array.isArray(v) ? v : []; }catch(e){ return []; } }
 function aiSave(a){ try{ localStorage.setItem(AKEY, JSON.stringify(a.slice(0, 40))); }catch(e){} }
@@ -472,7 +475,25 @@ async function aiPost(body){
   }
   return last;
 }
-var AI_BUSY = false;
+var AI_BUSY = false, uploadSrc = '';
+$('upBtn').addEventListener('click', function(){ $('upFile').click(); });
+$('upFile').addEventListener('change', function(){
+  var f = this.files && this.files[0]; if (!f) return;
+  var rd = new FileReader();
+  rd.onload = function(){
+    var im = new Image();
+    im.onload = function(){
+      var sc = Math.min(1, 640 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(im.naturalWidth * sc); c.height = Math.round(im.naturalHeight * sc);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      uploadSrc = c.toDataURL('image/jpeg', 0.8); shotSrc = uploadSrc;
+      $('shotBox').hidden = false; drawParts(uploadSrc, []);
+      aiMsg('사진을 올렸어요. 위 [AI로 상태 보기]를 누르면 이 사진으로 봅니다.');
+    };
+    im.src = rd.result;
+  };
+  rd.readAsDataURL(f); this.value = '';
+});
 async function aiRun(){
   if (AI_BUSY) return;
   var btn = $('aiBtn'); AI_BUSY = true; btn.disabled = true; $('aiRes').hidden = true; $('shotBox').hidden = true; shotSrc = '';
@@ -480,8 +501,8 @@ async function aiRun(){
   var notes = [];
   try{
     var cDen = await permDenied('camera'), mDen = await permDenied('microphone');
-    var camOk = cDen ? false : await ensure($('camBtn'), function(){ return !!cam; });
-    if (!camOk) notes.push((cDen ? 'E1' : camFailCode()) + ' 카메라 없음/거부 — 소리 숫자만으로 분석합니다');
+    var camOk = uploadSrc ? false : (cDen ? false : await ensure($('camBtn'), function(){ return !!cam; }));
+    if (uploadSrc) notes.push('올린 사진으로 분석합니다'); else if (!camOk) notes.push((cDen ? 'E1' : camFailCode()) + ' 카메라 없음/거부 — 소리 숫자만으로 분석합니다');
     var micOk = mDen ? false : await ensure($('micBtn'), function(){ return !!mic; });
     if (!micOk) notes.push('E3 마이크 없음/거부');
     await new Promise(function(r){ setTimeout(r, 300); });
@@ -490,7 +511,7 @@ async function aiRun(){
     await new Promise(function(r){
       var t0 = Date.now(), t = setInterval(function(){ var m = micLevelNow(); if (m){ acc.n++; acc.rms += m.rms; acc.zcr += m.zcr; if (m.peak > acc.peak) acc.peak = m.peak; } if (Date.now() - t0 >= 3000){ clearInterval(t); r(); } }, 60);
     });
-    var img = camOk ? frameJpeg() : null;
+    var img = uploadSrc || (camOk ? frameJpeg() : null);
     stopCam(); stopMic();                       /* 441 — 사진 확보 즉시 끈다 */
     if (img){ shotSrc = img; $('shotBox').hidden = false; drawParts(img, []); }
     var audioF = acc.n ? {rms: Math.round(acc.rms / acc.n), peak: acc.peak, zcr: Math.min(100, Math.round(acc.zcr / acc.n)), seconds: 3} : null;
@@ -513,7 +534,7 @@ $('aiBtn').addEventListener('click', aiRun);
 window.__KTS_PETAI = function(){ return {api: API_LIST, busy: AI_BUSY, msg: $('aiMsg').textContent, res: !$('aiRes').hidden, label: $('aiLabel').textContent}; };
 /* 441 — 정지화면 위에 부위별 동그라미(좌표는 사진 기준 0~1000) */
 function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-var shotSrc = '', PART_ORDER = ['귀', '앞다리', '입', '꼬리'];
+var shotSrc = '', PART_ORDER = ['귀', '앞다리', '입', '이빨', '꼬리'];
 function drawParts(src, parts){
   return new Promise(function(res){
     var im = new Image();

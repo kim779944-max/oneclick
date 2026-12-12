@@ -98,6 +98,19 @@ figcaption b{color:#fff}
     <p class="note">사진은 실제 라운드 장면입니다. 정확한 각도는 사람마다 다르니, 숫자는 시작점으로만 쓰세요.</p>
   </section>
 
+  <section class="card">
+    <h2><span class="n">내 사진</span>내 스윙 사진 올려서 비교하기</h2>
+    <p class="note">연습장에서 찍은 내 스윙 사진을 올리면, 좋은 예 사진과 나란히 놓고 각도를 맞출 수 있어요. 사진은 이 폰에서만 보이고 저장·전송하지 않습니다.</p>
+    <button type="button" id="myBtn" style="width:100%;min-height:52px;border:0;border-radius:12px;background:#ff6b00;color:#fff;font-size:16px;font-weight:800">📷 내 스윙 사진 올리기</button>
+    <input type="file" id="myFile" accept="image/*" hidden>
+    <div class="pair" id="myPair" hidden style="margin-top:10px">
+      <figure><span class="tag good">좋은 예</span><img class="ph port" src="img/ab_grip_good.webp" alt="좋은 그립 예시 사진"><figcaption>좋은 예와 손·손목 각도를 맞춰 보세요.</figcaption></figure>
+      <figure><span class="tag bad">내 사진</span><img class="ph port" id="myImg" alt="내가 올린 스윙 사진"><figcaption id="myCap">내 사진이에요. 위 증상 교정 1·2·3을 하나씩 해보세요.</figcaption></figure>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:700"><input type="checkbox" id="todayChk" style="width:22px;height:22px"> 오늘 교정 1·2·3 연습했어요</label>
+    <p class="note" id="todayMsg"></p>
+  </section>
+
   <p class="disc">연습 참고용입니다. 진단·처방이 아니며, 손목·팔꿈치·허리에 통증이 있으면 연습을 멈추고 전문가와 상담하십시오.</p>
   <a class="credit" href="img/CREDITS.html" target="_blank" rel="noopener">사진 출처</a>
 </main>
@@ -204,6 +217,22 @@ window.__GOLF={FIX:FIX,ORDER:ORDER,GAL:GAL};
 })();
 </script>
 <script src="../helper.js?v=20261125c"></script>
+<script>
+(function(){
+  var b=document.getElementById('myBtn'), f=document.getElementById('myFile');
+  if(b&&f){ b.addEventListener('click',function(){ f.click(); });
+    f.addEventListener('change',function(){ var file=f.files&&f.files[0]; if(!file) return;
+      var rd=new FileReader(); rd.onload=function(){ document.getElementById('myImg').src=rd.result; document.getElementById('myPair').hidden=false; };
+      rd.readAsDataURL(file); f.value=''; }); }
+  var chk=document.getElementById('todayChk'), msg=document.getElementById('todayMsg');
+  function today(){ var d=new Date(); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); }
+  try{ if(localStorage.getItem('kts_golf_today')===today()){ chk.checked=true; msg.textContent='오늘 연습 완료로 표시돼 있어요. 내일 또 1·2·3만 하세요.'; } }catch(e){}
+  if(chk) chk.addEventListener('change',function(){
+    try{ if(chk.checked){ localStorage.setItem('kts_golf_today',today()); msg.textContent='좋아요. 오늘은 여기까지, 내일 또 1·2·3만 하세요.'; }
+         else { localStorage.removeItem('kts_golf_today'); msg.textContent=''; } }catch(e){}
+  });
+})();
+</script>
 <script src="/shared/pwa-install.js?v=20261126" data-name="골프교정" data-start="/golf/" data-manifest="/shared/pwa/golf.webmanifest" defer></script>
 <script src="/shared/back.js?v=20261129a" defer></script>
 </body>
