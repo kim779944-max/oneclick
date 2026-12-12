@@ -343,7 +343,7 @@ window.__GOLF={FIX:FIX,ORDER:ORDER,GAL:GAL};
 <script src="/shared/back.js?v=20261129a" defer></script>
 <script>
 (function(){
-  var NAMES=['어드레스','테이크어웨이','백스윙 절반','백스윙 3/4','탑','전환','다운스윙 절반','임팩트 직전','임팩트','릴리스','팔로스루 절반','팔로스루','피니시 직전','피니시','피니시 유지','마무리'];
+  var NAMES=['어드레스','테이크어웨이','백스윙 시작','백스윙 절반','백스윙 3/4','탑 직전','탑','전환','다운스윙 시작','다운스윙 절반','임팩트 직전','임팩트','릴리스','팔로스루','피니시 직전','피니시'];
   var proFrames=[],myFrames=[],cur=0,playing=false,timer=null;
   function $(id){return document.getElementById(id);}
   function seek(v,t){return new Promise(function(res){var d=function(){v.removeEventListener('seeked',d);res();};v.addEventListener('seeked',d);v.currentTime=t;setTimeout(res,800);});}
@@ -359,14 +359,23 @@ window.__GOLF={FIX:FIX,ORDER:ORDER,GAL:GAL};
     return s;
   }
   async function startTime(v){
-    /* 출발 시점: 화면 변화가 커지기 시작하는 순간 */
-    var prev=null,best=0,bestD=0;
-    for(var t=0;t<Math.min(v.duration,4);t+=0.1){
+    /* 출발 시점: 가장 빠른 순간(임팩트 부근)에서 거꾸로 올라가, 0.5초 넘게 멈춰 있던 어드레스의 끝을 찾는다 */
+    var STEP=0.1,QUIET=5,prev=null,ds=[],end=Math.min(v.duration,20);
+    for(var t=0;t<end;t+=STEP){
       await seek(v,t);var f=grab(v);
-      if(prev){var d=diff(prev,f);if(d>bestD){bestD=d;best=t;}}
+      ds.push(prev?diff(prev,f):0);
       prev=f;
     }
-    return Math.max(0,best-0.2);
+    if(ds.length<3)return 0;
+    var peak=1;
+    for(var i=1;i<ds.length;i++)if(ds[i]>ds[peak])peak=i;
+    var sorted=ds.slice(1).sort(function(a,b){return a-b;}),noise=sorted[Math.floor(sorted.length*0.2)];
+    var limit=noise+(ds[peak]-noise)*0.1,first=peak,quiet=0;
+    for(var k=peak;k>0;k--){
+      if(ds[k]>limit){first=k;quiet=0;}
+      else if(++quiet>=QUIET)break;
+    }
+    return Math.max(0,(first-1)*STEP-0.2);
   }
   async function frames(v){
     var st=await startTime(v),end=Math.min(v.duration,st+3.2),out=[];
