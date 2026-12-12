@@ -107,6 +107,13 @@ figcaption b{color:#fff}
       <figure><span class="tag good">좋은 예</span><img class="ph port" src="img/ab_grip_good.webp" alt="좋은 그립 예시 사진"><figcaption>좋은 예와 손·손목 각도를 맞춰 보세요.</figcaption></figure>
       <figure><span class="tag bad">내 사진</span><img class="ph port" id="myImg" alt="내가 올린 스윙 사진"><figcaption id="myCap">내 사진이에요. 위 증상 교정 1·2·3을 하나씩 해보세요.</figcaption></figure>
     </div>
+    <button type="button" id="vidBtn" style="width:100%;min-height:52px;border:1px solid #2b4365;border-radius:12px;background:#16263f;color:#dce6f2;font-size:16px;font-weight:800;margin-top:10px">🎬 내 스윙 영상 올리기</button>
+    <input type="file" id="vidFile" accept="video/*" hidden>
+    <video id="myVid" controls playsinline hidden style="width:100%;border-radius:12px;margin-top:10px;background:#000"></video>
+    <p class="note">영상은 이 폰에서만 재생되고 저장·전송하지 않습니다. 멈춰 놓고 좋은 예와 비교하세요.</p>
+    <button type="button" id="angBtn" style="width:100%;min-height:52px;border:1px solid #2b4365;border-radius:12px;background:#16263f;color:#dce6f2;font-size:16px;font-weight:800;margin-top:6px">📐 내 사진에 각도선 그리기 (두 점 터치)</button>
+    <canvas id="angCv" hidden style="width:100%;border-radius:12px;margin-top:10px;touch-action:none"></canvas>
+    <p class="note" id="angMsg"></p>
     <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:700"><input type="checkbox" id="todayChk" style="width:22px;height:22px"> 오늘 교정 1·2·3 연습했어요</label>
     <p class="note" id="todayMsg"></p>
   </section>
@@ -224,6 +231,24 @@ window.__GOLF={FIX:FIX,ORDER:ORDER,GAL:GAL};
     f.addEventListener('change',function(){ var file=f.files&&f.files[0]; if(!file) return;
       var rd=new FileReader(); rd.onload=function(){ document.getElementById('myImg').src=rd.result; document.getElementById('myPair').hidden=false; };
       rd.readAsDataURL(file); f.value=''; }); }
+  var vb=document.getElementById('vidBtn'), vf=document.getElementById('vidFile'), mv=document.getElementById('myVid');
+  if(vb&&vf){ vb.addEventListener('click',function(){ vf.click(); });
+    vf.addEventListener('change',function(){ var file=vf.files&&vf.files[0]; if(!file) return;
+      mv.src=URL.createObjectURL(file); mv.hidden=false; vf.value=''; }); }
+  var ab=document.getElementById('angBtn'), cv=document.getElementById('angCv'), am=document.getElementById('angMsg'), pts=[];
+  function drawAng(){ var img=document.getElementById('myImg'); if(!img||!img.src) return;
+    var w=cv.clientWidth||320, h=Math.round(w*img.naturalHeight/img.naturalWidth);
+    cv.width=w; cv.height=h; var g=cv.getContext('2d'); g.drawImage(img,0,0,w,h);
+    g.strokeStyle='#ff6b00'; g.lineWidth=3; g.fillStyle='#ff6b00';
+    pts.forEach(function(p){ g.beginPath(); g.arc(p[0],p[1],6,0,7); g.fill(); });
+    if(pts.length===2){ g.beginPath(); g.moveTo(pts[0][0],pts[0][1]); g.lineTo(pts[1][0],pts[1][1]); g.stroke();
+      var dx=pts[1][0]-pts[0][0], dy=pts[0][1]-pts[1][1];
+      am.textContent='각도 약 '+Math.abs(Math.round(Math.atan2(dy,dx)*180/Math.PI))+'° — 좋은 예 사진과 맞춰 보세요. 다시 그리려면 버튼을 또 누르세요.'; } }
+  if(ab&&cv){ ab.addEventListener('click',function(){ var img=document.getElementById('myImg');
+      if(!img||!img.getAttribute('src')){ am.textContent='먼저 내 스윙 사진을 올려 주세요.'; return; }
+      pts=[]; cv.hidden=false; am.textContent='사진에서 두 점을 차례로 터치하세요. 예: 어깨 → 손'; drawAng(); });
+    cv.addEventListener('pointerdown',function(e){ var r=cv.getBoundingClientRect();
+      pts.push([e.clientX-r.left, e.clientY-r.top]); if(pts.length>2) pts=pts.slice(-2); drawAng(); }); }
   var chk=document.getElementById('todayChk'), msg=document.getElementById('todayMsg');
   function today(){ var d=new Date(); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); }
   try{ if(localStorage.getItem('kts_golf_today')===today()){ chk.checked=true; msg.textContent='오늘 연습 완료로 표시돼 있어요. 내일 또 1·2·3만 하세요.'; } }catch(e){}

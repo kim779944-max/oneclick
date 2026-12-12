@@ -139,6 +139,10 @@ body.pvon .toast{bottom:auto;top:64px}
       <button type="button" class="on" data-p="dog"><span>🐶</span>강아지</button>
       <button type="button" data-p="cat"><span>🐱</span>고양이</button>
     </div>
+    <div class="pets" id="petNames" style="margin-top:8px">
+      <button type="button" class="on" data-n="방울이"><span>🔔</span>방울이</button>
+      <button type="button" data-n="망고"><span>🥭</span>망고</button>
+    </div>
   </section>
 
   <section class="card">
@@ -203,6 +207,22 @@ body.pvon .toast{bottom:auto;top:64px}
     <table class="log"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"></colgroup>
       <thead><tr><th>시각</th><th>계기</th><th>신호음</th><th style="text-align:right">강도</th></tr></thead><tbody id="logBody"></tbody></table>
     <div class="empty" id="logEmpty">아직 기록이 없습니다.</div>
+  </section>
+
+  <section class="card">
+    <h2><i>⑥</i>하루 기분 일기 · 밥·산책 알림</h2>
+    <p class="guide" id="diaryNow">오늘 기분을 눌러 남겨 보세요. 방울이·망고 따로 저장돼요.</p>
+    <div class="pets" id="moodBtns">
+      <button type="button" data-m="편안해요"><span>😌</span>편안</button>
+      <button type="button" data-m="신나요"><span>🎾</span>신남</button>
+      <button type="button" data-m="졸려요"><span>😴</span>졸림</button>
+      <button type="button" data-m="불안해요"><span>😟</span>불안</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
+      <label style="font-weight:700">🍚 밥 시간<input type="time" id="feedTime" style="display:block;width:100%;min-height:48px;margin-top:6px;border-radius:10px;border:1px solid #2b4365;background:#0b1729;color:#dce6f2;padding:0 10px"></label>
+      <label style="font-weight:700">🦮 산책 시간<input type="time" id="walkTime" style="display:block;width:100%;min-height:48px;margin-top:6px;border-radius:10px;border:1px solid #2b4365;background:#0b1729;color:#dce6f2;padding:0 10px"></label>
+    </div>
+    <p class="guide" id="careMsg">밥·산책 시간을 정하면 이 폰에 저장돼요. 시간이 되면 이 화면에서 알려드려요.</p>
   </section>
 
   <div class="foot">신호음은 사람이 정한 <b>시연용 소리</b>입니다(동물 행동학 처방 아님). 짖음·불안이 계속되면 <a href="./">동물 번역기</a>의 행동 비교와 교정 1·2·3을 보고, 필요하면 수의사·훈련사와 상담하세요.</div>
@@ -517,7 +537,7 @@ async function aiRun(){
     var audioF = acc.n ? {rms: Math.round(acc.rms / acc.n), peak: acc.peak, zcr: Math.min(100, Math.round(acc.zcr / acc.n)), seconds: 3} : null;
     if (!img && !audioF){ aiMsg('[' + notes.join(' · ') + '] 카메라와 마이크 둘 다 쓸 수 없어 분석할 자료가 없습니다 — 주소창 왼쪽 자물쇠에서 카메라·마이크를 허용한 뒤 다시 눌러 주세요.'); return; }
     aiMsg('AI가 보는 중…');
-    var body = {species: pet, prev: lastAi ? lastAi.label : '', audio: audioF}; if (img) body.image = img;
+    var body = {species: pet, name: (typeof petName !== 'undefined' ? petName : ''), prev: lastAi ? lastAi.label : '', audio: audioF}; if (img) body.image = img;
     var j = await aiPost(body);
     if (!j.ok){
       var M = {no_key:'AI 열쇠가 없습니다 — 사장님이 서버에 열쇠를 넣으면 바로 동작합니다.', quota:'AI 사용 한도가 다 찼습니다 — 잠시 뒤 다시 눌러 주세요.', bad:'AI 응답을 읽지 못했습니다 — 다시 눌러 주세요.', net:'인터넷 연결을 확인해 주세요 — 서버에 닿지 못했습니다.'};
@@ -531,6 +551,32 @@ async function aiRun(){
 }
 $('aiBtn').onclick = null;
 $('aiBtn').addEventListener('click', aiRun);
+/* 019 — 방울이·망고 구분 · 하루 기분 일기 · 밥·산책 알림 */
+var petName = '방울이';
+try{ petName = localStorage.getItem('kts_pet_name') || '방울이'; }catch(e){}
+function petNameUI(){ Array.prototype.forEach.call($('petNames').querySelectorAll('button'), function(b){ b.classList.toggle('on', b.dataset.n === petName); }); diaryUI(); }
+$('petNames').addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return; petName = b.dataset.n;
+  try{ localStorage.setItem('kts_pet_name', petName); }catch(err){} petNameUI(); careUI(); });
+function todayKey(){ var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function diaryUI(){
+  var v = ''; try{ v = localStorage.getItem('kts_pet_diary_' + petName + '_' + todayKey()) || ''; }catch(e){}
+  $('diaryNow').textContent = v ? ('오늘 ' + petName + ' 기분: ' + v) : ('오늘 ' + petName + ' 기분을 눌러 남겨 보세요.');
+}
+$('moodBtns').addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return;
+  try{ localStorage.setItem('kts_pet_diary_' + petName + '_' + todayKey(), b.dataset.m); }catch(err){} diaryUI(); });
+function careUI(){
+  var f = '', w = ''; try{ f = localStorage.getItem('kts_pet_feed_' + petName) || ''; w = localStorage.getItem('kts_pet_walk_' + petName) || ''; }catch(e){}
+  $('feedTime').value = f; $('walkTime').value = w;
+  $('careMsg').textContent = (f || w) ? (petName + ' 밥 ' + (f || '—') + ' · 산책 ' + (w || '—') + ' (이 폰에 저장됨)') : '밥·산책 시간을 정하면 이 폰에 저장돼요.';
+}
+$('feedTime').addEventListener('change', function(){ try{ localStorage.setItem('kts_pet_feed_' + petName, this.value); }catch(e){} careUI(); });
+$('walkTime').addEventListener('change', function(){ try{ localStorage.setItem('kts_pet_walk_' + petName, this.value); }catch(e){} careUI(); });
+setInterval(function(){
+  var d = new Date(), hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  if ($('feedTime').value === hm) $('careMsg').textContent = '🍚 ' + petName + ' 밥 시간이에요 (' + hm + ')';
+  if ($('walkTime').value === hm) $('careMsg').textContent = '🦮 ' + petName + ' 산책 시간이에요 (' + hm + ')';
+}, 30000);
+petNameUI(); careUI();
 window.__KTS_PETAI = function(){ return {api: API_LIST, busy: AI_BUSY, msg: $('aiMsg').textContent, res: !$('aiRes').hidden, label: $('aiLabel').textContent}; };
 /* 441 — 정지화면 위에 부위별 동그라미(좌표는 사진 기준 0~1000) */
 function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
