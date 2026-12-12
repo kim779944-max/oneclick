@@ -3874,14 +3874,18 @@ drawSlopeArrows=function(g,x0,y0,w,h,o){
   /* 칸 간격 — 필지 짧은 변/11 과 면적/100 의 제곱근 중 큰 쪽(작은 필지에서 화살표가 너무 작아지지 않게), 10~34px */
   var sw=pbb?Math.min(pbb.x1-pbb.x0,pbb.y1-pbb.y0):Math.min(w,h);
   var sa=pbb?Math.max(1,(pbb.x1-pbb.x0)*(pbb.y1-pbb.y0)):Math.max(1,w*h*0.55);
-  var gap=clamp(Math.sqrt(sa/AR2.area),AR2.gapMin,AR2.gapMax);   /* 면적만 보고 칸 간격을 정한다 — 큰 필지는 촘촘히, 작은 필지는 12px 바닥 */
-  var est=(w/gap+2)*(h/gap+2); if(est>2000) gap*=Math.sqrt(est/2000);   /* 477-5 — 2,000개 넘으면 간격만 넓힌다 */
-  var lenPx=gap*AR2.len, headPx=lenPx*AR2.head, halfW=lenPx*AR2.hw, shaftPx=Math.max(1.2,lenPx*AR2.shaft), shaftLen=lenPx-headPx;
+  /* 018-1 — 간격은 미터로 정하고 픽셀로 바꾼다. 화면 간격 18~36px를 벗어나면 미터 간격을 2배/절반으로 단계 조절(LOD) */
+  var pxPerM=1/mpp, gapM=20;
+  while(gapM*pxPerM<18) gapM*=2;
+  while(gapM>5&&gapM*pxPerM>36) gapM/=2;
+  var gap=gapM*pxPerM;
+  var est=(w/gap+2)*(h/gap+2); while(est>2000){ gapM*=2; gap=gapM*pxPerM; est=(w/gap+2)*(h/gap+2) }   /* 477-5 — 2,000개 넘으면 미터 간격만 넓힌다 */
+  var lenPx=gap*AR2.len, headPx=lenPx*AR2.head, halfW=lenPx*AR2.hw, shaftPx=clamp(lenPx*AR2.shaft,1.0,3.2), shaftLen=lenPx-headPx;
   var eps=T.cellW, TBL=S._noBlur?null:elevBlurT(), efn=TBL?function(a,b){ return tbAt(TBL,a,b) }:elevAt;
   function dir(u,v){ return arrDirAt(efn,u,v,eps) }   /* 477-0 — 블러 고도 + 같은 축척 차분 */
   var OUT=!!S.flowOut||REP;                            /* 477-4 — 기본은 필지 안만 */
   /* 504 — 방향 스무딩은 3×3(반경 1칸). 5×5 반경 2칸은 이웃 각도를 뭉개 골짜기·능선이 직선으로 보였다 */
-  var sgU=gap/W, DC=Object.create(null), DS=Object.create(null);
+  var sgU=10/mPerU, DC=Object.create(null), DS=Object.create(null);   /* 018-2 — 방향 격자는 화면 간격이 아니라 고정 10m */
   function dirC(iu,iv){ var k=iu+','+iv, d=DC[k]; if(d===undefined){ d=dir((iu+0.5)*sgU,(iv+0.5)*sgU); DC[k]=d } return d }
   function dirG(iu,iv){ var k=iu+','+iv; if(k in DS) return DS[k];
     var c=dirC(iu,iv); if(!c){ DS[k]=null; return null }
@@ -3902,11 +3906,11 @@ drawSlopeArrows=function(g,x0,y0,w,h,o){
   var turns=[], bends=[], lastD=null, lastIu=-1e9, lastIv=-1e9;
   for(var b=0;b<5;b++){ SHP.push(new Path2D()); HHP.push(new Path2D()); OHP.push(new Path2D()); OHPH.push(new Path2D()) }
   var stepU=gap/W, iu0=Math.floor((x0-gap)/W/stepU), iu1=Math.ceil((x0+w+gap)/W/stepU), iv0=Math.floor((y0-gap)/W/stepU), iv1=Math.ceil((y0+h+gap)/W/stepU);
-  var segW=(shaftLen/AR2.steps)/W, halfSteps=AR2.steps/2;
+  var STEPS=8, segW=(shaftLen/STEPS)/W, halfSteps=STEPS/2;   /* 018-2 — RK2 8걸음 */
   for(var iv=iv0;iv<=iv1;iv++){
     for(var iu=iu0;iu<=iu1;iu++){
       /* 473 — 반듯한 정격자(월드 고정 — 팬·줌에 흔들리지 않게) */
-      var u=(iu+0.5)*stepU, v=(iv+0.5)*stepU, s0=sampleGrid(T.slope,u,v); if(s0==null) continue;
+      var u=(iu+0.5+(iv%2?0.5:0))*stepU, v=(iv+0.5)*stepU, s0=sampleGrid(T.slope,u,v); if(s0==null) continue;   /* 018-2 — 행마다 반 칸 어긋나 격자 줄 깨기 */
       var x=u*W-x0, y=v*W-y0, inn=inside(x,y);
       if(!inn&&!OUT) continue;
       var TS=TBL?tbSlopeDir(TBL,u,v,mPerU):null, s=TS?TS.slope:s0;   /* 477-1 — 색·길이는 블러 경사 */
@@ -3917,8 +3921,11 @@ drawSlopeArrows=function(g,x0,y0,w,h,o){
       var bi=bandOf(s); bi=bi<0?0:bi; var b4=arrowBand5(s); b4=b4<0?0:b4;   /* 486 — 5색 */
       var faint=s<2;   /* 477-2 — 2° 미만은 옅은 흰 화살표 */
       /* 꼬리 → 촉: 몸통을 4걸음 따라가며 그 자리 방향으로 꺾인다(지형을 따라 휘는 물길 화살표) */
-      var pu=u-d0[0]*segW*halfSteps, pv=v-d0[1]*segW*halfSteps, pd=d0, dA=d0, dL=d0, pts=[[pu,pv]], k;
-      for(k=0;k<AR2.steps;k++){ var db=dirSm(pu,pv)||pd; pu+=db[0]*segW; pv+=db[1]*segW; pts.push([pu,pv]); if(!k) dA=db; dL=db; pd=db }
+      /* 018-2 — RK2(중점법): 중심에서 거꾸로 4걸음 물러나 꼬리를 잡고, 반 걸음 앞 방향을 다시 재며 8걸음 따라간다 */
+      var pu=u, pv=v, pd=d0, dA=d0, dL=d0, k;
+      for(k=0;k<halfSteps;k++){ var b1=dirSm(pu,pv)||pd, bu=pu-b1[0]*segW*0.5, bv=pv-b1[1]*segW*0.5, b2=dirSm(bu,bv)||b1; pu-=b2[0]*segW; pv-=b2[1]*segW; pd=b2 }
+      var pts=[[pu,pv]]; pd=d0;
+      for(k=0;k<STEPS;k++){ var d1=dirSm(pu,pv)||pd, mu=pu+d1[0]*segW*0.5, mv=pv+d1[1]*segW*0.5, d2=dirSm(mu,mv)||d1; pu+=d2[0]*segW; pv+=d2[1]*segW; pts.push([pu,pv]); if(!k) dA=d2; dL=d2; pd=d2 }
       bends.push(Math.abs(((Math.atan2(dL[1],dL[0])-Math.atan2(dA[1],dA[0]))*180/Math.PI+540)%360-180));
       var Sp=faint?FT:(inn?SHP[b4]:OHP[b4]), Hp=faint?FH:(inn?HHP[b4]:OHPH[b4]);
       Sp.moveTo(pts[0][0]*W-x0,pts[0][1]*W-y0);
@@ -3948,7 +3955,7 @@ drawSlopeArrows=function(g,x0,y0,w,h,o){
   if(g===ctx){ AR_SAMP=samp;
     var ms=+(performance.now()-ta).toFixed(2);
     AR_LAST={n:cnt,inside:nIn,tier:'물길',gap:+gap.toFixed(2),hd:+headPx.toFixed(2),tl:+shaftLen.toFixed(2),tw:+shaftPx.toFixed(2),head:+headPx.toFixed(2),mode:'stream504',zoom:+z.toFixed(2),
-      gapM:+(gap*mpp).toFixed(2),lenPx:+lenPx.toFixed(2),ratio:+(lenPx/gap).toFixed(3),c4:c4,ms:ms,steps:AR2.steps,blur:!!TBL,out:OUT};
+      gapM:gapM,lenPx:+lenPx.toFixed(2),ratio:+(lenPx/gap).toFixed(3),c4:c4,ms:ms,steps:STEPS,blur:!!TBL,out:OUT};
     turns.sort(function(a,b){return a-b}); bends.sort(function(a,b){return a-b});
     AR_STAT={turnMed:turns.length?+turns[Math.floor(turns.length/2)].toFixed(2):null,turnMax:turns.length?+turns[turns.length-1].toFixed(2):null,
       bendMed:bends.length?+bends[Math.floor(bends.length/2)].toFixed(2):null,bendMax:bends.length?+bends[bends.length-1].toFixed(2):null,n:cnt,ms:ms};
