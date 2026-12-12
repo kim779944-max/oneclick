@@ -538,7 +538,7 @@ async function aiRun(){
       var t0 = Date.now(), t = setInterval(function(){ var m = micLevelNow(); if (m){ acc.n++; acc.rms += m.rms; acc.zcr += m.zcr; if (m.peak > acc.peak) acc.peak = m.peak; } if (Date.now() - t0 >= 3000){ clearInterval(t); r(); } }, 60);
     });
     var img = uploadSrc || (camOk ? frameJpeg() : null);
-    stopCam(); stopMic();                       /* 441 — 사진 확보 즉시 끈다 */
+    if (!$('autoOn').checked){ stopCam(); stopMic(); }   /* 024 — 이야기 중에는 카메라·마이크를 끄지 않는다 */
     if (img){ shotSrc = img; $('shotBox').hidden = false; drawParts(img, []); }
     var audioF = acc.n ? {rms: Math.round(acc.rms / acc.n), peak: acc.peak, zcr: Math.min(100, Math.round(acc.zcr / acc.n)), seconds: 3} : null;
     if (!img && !audioF){ aiMsg('[' + notes.join(' · ') + '] 카메라와 마이크 둘 다 쓸 수 없어 분석할 자료가 없습니다 — 주소창 왼쪽 자물쇠에서 카메라·마이크를 허용한 뒤 다시 눌러 주세요.'); return; }
@@ -697,7 +697,7 @@ $('aiSig').onclick = async function(){
   if (!wasCam) await ensure($('camBtn'), function(){ return !!cam; });
   if (!wasMic) await ensure($('micBtn'), function(){ return !!mic; });
   play(k, 'AI 추천', null);
-  setTimeout(function(){ if (!wasCam) stopCam(); if (!wasMic) stopMic(); }, 5300);
+  setTimeout(function(){ if ($('autoOn').checked) return; if (!wasCam) stopCam(); if (!wasMic) stopMic(); }, 5300);
 };
 $('aiRetake').onclick = function(){
   if ($('aiRes').classList.contains('low')){ $('aiRes').hidden = true; aiRun(); return; }   /* 468 — 40% 미만이면 바로 다시 분석 */
