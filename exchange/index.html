@@ -265,14 +265,20 @@ var NEW=[{"no":49,"date":"11.14","name":"경북 성주 임야 약 10만평 + 강
 <script src="/shared/pwa-install.js?v=20261126" data-name="교환급매" data-start="/exchange/" data-manifest="/shared/pwa/exchange.webmanifest" defer></script>
 <script src="/shared/back.js?v=20261129a" defer></script>
 <script>
-/* 3D·드론 자리: 카드에 data-tour(3D 영상 주소) 또는 data-drone(주소·지번)을 넣으면 버튼이 나타난다. 없으면 안 보인다(빈칸 아님) */
+/* 대표 사진 우선순위: 1순위 3D(data-tour) > 2순위 건물사진(data-photo) > 3순위 드론(data-drone 주소)
+   주소만 있으면 무조건 드론, 사진 없으면 무조건 드론이 대표로 나온다 */
 document.querySelectorAll('.card').forEach(function(c){
-  var tour=c.getAttribute('data-tour'), drone=c.getAttribute('data-drone');
-  if(!tour && !drone) return;
+  var tour=c.getAttribute('data-tour'), photo=c.getAttribute('data-photo'), drone=c.getAttribute('data-drone');
+  var ph=c.querySelector('.ph')||c;
+  var label=tour?'3D 영상':(photo?'건물 사진':(drone?'드론 뷰':''));
+  if(!label) return;
+  if(photo && !tour){var img=document.createElement('img');img.src=photo;img.alt='건물 사진';img.style.cssText='width:100%;height:100%;object-fit:cover';ph.prepend(img);}
   var bar=document.createElement('div'); bar.style.cssText='display:flex;gap:6px;padding:8px 10px';
-  if(tour){var a=document.createElement('a');a.href=tour;a.textContent='3D 영상 보기';a.style.cssText='flex:1;text-align:center;padding:10px;border-radius:10px;background:#FF6B00;color:#fff;font-weight:900;text-decoration:none';bar.appendChild(a);}
-  if(drone){var b=document.createElement('a');b.href='/drone/?q='+encodeURIComponent(drone);b.textContent='드론 뷰 보기';b.style.cssText='flex:1;text-align:center;padding:10px;border-radius:10px;background:#12203C;color:#FFA24D;font-weight:900;text-decoration:none;border:1px solid #26375F';bar.appendChild(b);}
-  c.appendChild(bar);
+  var a=document.createElement('a');
+  a.href=tour||(photo?'#':'/drone/?q='+encodeURIComponent(drone));
+  a.textContent=label+' 보기';
+  a.style.cssText='flex:1;text-align:center;padding:10px;border-radius:10px;background:#FF6B00;color:#fff;font-weight:900;text-decoration:none';
+  bar.appendChild(a); c.appendChild(bar);
 });
 </script>
 </body></html>
