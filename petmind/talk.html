@@ -268,13 +268,13 @@ function play(k, why, lvl){
   var a = audio();
   var mul = pet === 'cat' ? 1.35 : 1;
   if (s.src && SAMPLE[s.k]){
-    try{ var el = SAMPLE[s.k]; el.currentTime = 0; el.playbackRate = pet === 'cat' ? 1.15 : 1; var pr = el.play(); if (pr && pr.catch) pr.catch(function(){}); }catch(e){}
+    try{ var el = SAMPLE[s.k]; el.currentTime = 0; el.volume = 1; el.playbackRate = pet === 'cat' ? 1.15 : 1; var pr = el.play(); if (pr && pr.catch) pr.catch(function(){}); }catch(e){}
   } else if (a){
     var t = a.currentTime + 0.02;
     s.f.forEach(function(seg){
       var o = a.createOscillator(), g = a.createGain();
       o.type = s.w; o.frequency.setValueAtTime(seg[0] * mul, t); o.frequency.linearRampToValueAtTime(seg[1] * mul, t + seg[2]);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + seg[2]);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.65, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + seg[2]);
       o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + seg[2] + 0.02);
       t += seg[2] + 0.05;
     });
