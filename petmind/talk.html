@@ -40,12 +40,12 @@ button{font-family:inherit;cursor:pointer}
 .sen .st{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:11px;color:var(--ink2)}
 .sen .st b{color:var(--ink);font-variant-numeric:tabular-nums}
 .sen input[type=range]{width:100%;margin-top:6px;accent-color:#ff6b00}
-.cam{display:none;margin-top:9px;gap:8px;align-items:flex-start}
+.cam{display:none;margin-top:9px;gap:8px;flex-direction:column}
 .cam.on{display:flex}
-.cam video{width:120px;height:90px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#000;transform:scaleX(-1)}
+.cam video{width:100%;aspect-ratio:4/3;height:auto;object-fit:cover;border-radius:12px;border:1px solid var(--line);background:#000}
 .cam p{margin:0;font-size:11px;color:var(--ink2);line-height:1.5}
 /* 441 — 전신 점선 프레임 · 정지화면 위 부위 동그라미 */
-.cam .vw{position:relative;flex:0 0 auto;line-height:0}
+.cam .vw{position:relative;width:100%;line-height:0}
 .cam .vw::after{content:'';position:absolute;inset:5px;border:1.5px dashed var(--org2);border-radius:6px;pointer-events:none}
 .cam p b{display:block;margin-top:3px;font-size:12px;color:var(--org2);word-break:keep-all}
 .guide{margin:8px 0 0;font-size:12px;color:var(--ink2);line-height:1.55;word-break:keep-all}
@@ -362,7 +362,7 @@ $('camBtn').onclick = async function(){
   $('camMsg').textContent = '';
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ $('camMsg').textContent = '이 브라우저는 카메라를 쓸 수 없습니다 — 신호음 버튼은 그대로 쓸 수 있습니다.'; return; }
   try{
-    var st = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 320}, height: {ideal: 240}}, audio: false});
+    var st = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 1280}, height: {ideal: 960}}, audio: false});
     var v = $('vid'); v.srcObject = st; await v.play().catch(function(){});
     var c = document.createElement('canvas'); c.width = 64; c.height = 48;
     cam = {st: st, c: c, g: c.getContext('2d', {willReadFrequently: true}), prev: null};
@@ -471,7 +471,7 @@ function micLevelNow(){
 function ensure(btn, isOn){ return new Promise(function(res){ if (isOn()) return res(true); btn.onclick(); var n = 0, t = setInterval(function(){ n++; var msgEl = btn === $('camBtn') ? $('camMsg') : $('micMsg'); if (isOn()){ clearInterval(t); res(true); } else if (msgEl.textContent || n > 60){ clearInterval(t); res(false); } }, 100); }); }
 function frameJpeg(){
   var v = $('vid'); if (!v.videoWidth) return null;
-  var s = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
+  var s = Math.min(1, 960 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
   c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s);
   c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.8);
@@ -604,7 +604,8 @@ function drawParts(src, parts){
       var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.drawImage(im, 0, 0, cw, ch);
       var F = '"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
-      (parts || []).forEach(function(p){
+      /* 022 — 부위별 움직임 특징을 하나씩 가리키며 행동 분석 */
+      var drawOne = function(p, hot){
         var x = p.x / 1000 * cw, y = p.y / 1000 * ch, r = Math.max(10, p.r / 1000 * Math.min(cw, ch));
         g.lineWidth = 3; g.strokeStyle = '#ff6b00';
         g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
@@ -612,9 +613,23 @@ function drawParts(src, parts){
         var tw = g.measureText(t).width + 10, tx = Math.min(cw - tw - 2, Math.max(2, x - tw / 2)), ty = y - r - 20;
         if (ty < 2) ty = Math.min(ch - 20, y + r + 4);
         g.fillStyle = 'rgba(11,21,38,.88)'; g.fillRect(tx, ty, tw, 18);
-        g.fillStyle = '#ffa347'; g.textBaseline = 'middle'; g.fillText(t, tx + 5, ty + 9.5);
-      });
-      res();
+        g.fillStyle = hot ? '#ffffff' : '#ffa347'; g.textBaseline = 'middle'; g.fillText(t, tx + 5, ty + 9.5);
+        if (hot){ g.lineWidth = 5; g.strokeStyle = 'rgba(255,107,0,.45)'; g.beginPath(); g.arc(x, y, r + 7, 0, Math.PI * 2); g.stroke(); }
+      };
+      var list = parts || [];
+      if (!list.length){ res(); return; }
+      list.forEach(function(p){ drawOne(p, false); });
+      var idx = 0;
+      var tick = function(){
+        g.drawImage(im, 0, 0, cw, ch);
+        list.forEach(function(p, i){ drawOne(p, i === idx); });
+        var cur = list[idx];
+        var li = document.querySelectorAll('#aiParts li');
+        li.forEach(function(el, i){ el.style.background = i === idx ? 'rgba(255,107,0,.18)' : ''; el.style.borderRadius = '8px'; });
+        idx++;
+        if (idx < list.length) setTimeout(tick, 1100); else res();
+      };
+      setTimeout(tick, 350);
     };
     im.onerror = function(){ res(); };
     im.src = src;
