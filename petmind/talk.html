@@ -45,7 +45,7 @@ button{font-family:inherit;cursor:pointer}
 .cam video{width:100%;aspect-ratio:4/3;height:auto;object-fit:cover;border-radius:12px;border:1px solid var(--line);background:#000}
 .cam p{margin:0;font-size:11px;color:var(--ink2);line-height:1.5}
 /* 441 — 전신 점선 프레임 · 정지화면 위 부위 동그라미 */
-.cam .vw{position:relative;width:100%;line-height:0}
+.cam .vw{position:relative;width:100%;line-height:0;overflow:hidden;border-radius:12px}
 .cam .vw::after{content:'';position:absolute;inset:5px;border:1.5px dashed var(--org2);border-radius:6px;pointer-events:none}
 .cam p b{display:block;margin-top:3px;font-size:12px;color:var(--org2);word-break:keep-all}
 .guide{margin:8px 0 0;font-size:12px;color:var(--ink2);line-height:1.55;word-break:keep-all}
@@ -151,7 +151,12 @@ body.pvon .toast{bottom:auto;top:64px}
       <button type="button" class="tg" id="micBtn" style="flex:1;min-height:44px">🎤 마이크 켜기</button>
       <button type="button" class="tg" id="camBtn" style="flex:1;min-height:44px">📷 카메라 켜기</button>
     </div>
-    <div class="cam" id="camBox"><div class="vw"><video id="vid" playsinline muted></video></div><p>머리부터 꼬리까지 전신이 다 보이게 해 주세요. 영상은 저장하지 않아요.</p></div>
+    <div class="cam" id="camBox"><div class="vw"><video id="vid" playsinline muted style="transform:scale(2)"></video></div><p>머리부터 꼬리까지 전신이 다 보이게 해 주세요. 영상은 저장하지 않아요.</p></div>
+    <div style="display:flex;gap:8px;margin-top:8px" id="zoomBtns">
+      <button type="button" data-z="1" style="flex:1;min-height:44px;border-radius:10px;border:1px solid #2b4365;background:#16263f;color:#dce6f2;font-weight:800">1배</button>
+      <button type="button" data-z="2" style="flex:1;min-height:44px;border-radius:10px;border:1px solid #2b4365;background:#ff6b00;color:#fff;font-weight:800">2배 가까이</button>
+      <button type="button" data-z="3" style="flex:1;min-height:44px;border-radius:10px;border:1px solid #2b4365;background:#16263f;color:#dce6f2;font-weight:800">3배</button>
+    </div>
     <div class="msg" id="micMsg"></div><div class="msg" id="camMsg"></div>
     <label class="auto"><input type="checkbox" id="autoOn" checked><span>짖으면 자동으로 찍고 듣고, 상태를 보고 <b>소리로 대답</b>해요</span></label>
     <div hidden><i id="micBar"></i><em id="micTh"></em><b id="micVal">0</b><b id="micThV">40</b><input type="range" id="micRange" min="15" max="95" value="30"><i id="camBar"></i><em id="camTh"></em><b id="camVal">0</b><b id="camThV">18</b><input type="range" id="camRange" min="4" max="60" value="18"></div>
@@ -470,13 +475,25 @@ function micLevelNow(){
   return {rms: lv(Math.sqrt(s / b.length)), peak: lv(pk), zcr: Math.round(z / b.length * 100 * 4)};
 }
 function ensure(btn, isOn){ return new Promise(function(res){ if (isOn()) return res(true); btn.onclick(); var n = 0, t = setInterval(function(){ n++; var msgEl = btn === $('camBtn') ? $('camMsg') : $('micMsg'); if (isOn()){ clearInterval(t); res(true); } else if (msgEl.textContent || n > 60){ clearInterval(t); res(false); } }, 100); }); }
+var ZOOM = 2;   /* 027 — 멀리서도 가깝게: 기본 2배 확대해서 찍는다 */
 function frameJpeg(){
   var v = $('vid'); if (!v.videoWidth) return null;
-  var s = Math.min(1, 960 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
-  c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s);
-  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', 0.8);
+  var zw = v.videoWidth / ZOOM, zh = v.videoHeight / ZOOM;
+  var sx = (v.videoWidth - zw) / 2, sy = (v.videoHeight - zh) / 2;
+  var s = Math.min(1, 960 / Math.max(zw, zh)), c = document.createElement('canvas');
+  c.width = Math.round(zw * s); c.height = Math.round(zh * s);
+  c.getContext('2d').drawImage(v, sx, sy, zw, zh, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85);
 }
+document.addEventListener('click', function(e){
+  var b = e.target.closest('#zoomBtns button'); if (!b) return;
+  ZOOM = +b.dataset.z;
+  $('vid').style.transform = 'scale(' + ZOOM + ')';
+  Array.prototype.forEach.call($('zoomBtns').children, function(x){
+    var on = +x.dataset.z === ZOOM;
+    x.style.background = on ? '#ff6b00' : '#16263f'; x.style.color = on ? '#fff' : '#dce6f2';
+  });
+});
 /* 468 — 무반응 수리: 버튼 핸들러는 addEventListener 1회. 카메라·마이크가 안 돼도 분석은 진행(소리 숫자 + 직전 라벨).
    실패하면 이유를 코드로 화면에: E1 권한 · E2 카메라 · E3 마이크 · E4 네트워크 · no_key · quota · bad.
    같은 출처 /api/petmind 를 먼저, 안 되면(정적 호스팅 405 등) pages.dev 로. */
