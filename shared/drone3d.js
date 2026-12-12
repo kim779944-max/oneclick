@@ -104,7 +104,7 @@
           diag = Math.max(30, Math.hypot((e - w) * mLon, (n - s) * mLat));
           c.lat = (s + n) / 2; c.lon = (w + e) / 2;
         }
-        var R = Math.max(90, diag * 1.6), E = Math.max(220, R * 1.5);          /* 카메라 반경 · 지형 반폭(m) */
+        var R = Math.max(90, diag * 1.0), E = Math.max(220, R * 1.5);          /* 카메라 반경 · 지형 반폭(m) */
         var b = { w: c.lon - E / mLon, e: c.lon + E / mLon, s: c.lat - E / mLat, n: c.lat + E / mLat };
         var narrow = (root.innerWidth || 1024) <= 480;                    /* 폰 세로 */
         var TW = Math.min(narrow ? 1024 : 2048, maxTex());                  /* 015 — 480px 이하 1024 (479: 데스크톱 2048) */
