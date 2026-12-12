@@ -102,8 +102,8 @@ figcaption b{color:#fff}
     </div>
     <p class="note">영상 설정에서 재생 속도를 0.25배로 낮추면 한 컷씩 보듯 볼 수 있어요. 위 마네킹 컷 설명과 같이 보세요.</p>
       <section class="card" id="cmpCard">
-    <h2><span class="n">비교 교정</span>선수 영상 16컷 · 내 영상과 출발 맞춰 비교</h2>
-    <p class="note">선수 영상 파일과 내 스윙 영상을 올리면, 출발 시점(움직이기 시작하는 순간)을 자동으로 맞춰 16컷으로 나눠 한 자리에서 한 컷씩 비교해요. 영상은 폰·피시 안에서만 처리하고 전송하지 않아요.</p>
+    <h2><span class="n">아래 화면</span>프로 16컷 + 내 영상 16컷 반투명 비교</h2>
+    <p class="note">위 화면은 프로의 잘된 영상 16컷과 설명이에요. 아래 화면은 프로 16컷과 고객이 올린 영상을 16컷으로 나눠 반투명으로 겹쳐, 어디가 틀린지 잡아내는 비교예요. 출발 시점은 자동으로 맞춰요.</p>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <label style="font-weight:800">선수 영상<input type="file" id="proFile" accept="video/*" style="display:block;width:100%;margin-top:6px"></label>
       <label style="font-weight:800">내 영상<input type="file" id="myFile2" accept="video/*" style="display:block;width:100%;margin-top:6px"></label>
@@ -119,6 +119,10 @@ figcaption b{color:#fff}
       <button type="button" id="cmpPrev" style="min-height:52px;padding:0 16px;border-radius:12px;border:1px solid #2b4365;background:#16263f;color:#dce6f2;font-weight:800">◀ 컷</button>
       <button type="button" id="cmpNext" style="min-height:52px;padding:0 16px;border-radius:12px;border:1px solid #2b4365;background:#16263f;color:#dce6f2;font-weight:800">컷 ▶</button>
     </div>
+    <figure style="margin:12px 0 0"><figcaption style="font-weight:800;margin-bottom:6px">반투명 겹치기 — 프로 위에 내 자세를 겹쳐 틀린 곳 찾기</figcaption>
+    <canvas id="ovCv" width="360" height="480" style="width:100%;max-width:420px;display:block;margin:0 auto;border-radius:12px;background:#0b1729"></canvas></figure>
+    <label style="display:block;margin-top:10px;font-weight:800">내 자세 투명도
+      <input type="range" id="ovAlpha" min="10" max="90" value="50" style="width:100%"></label>
     <div id="cmpInfo" style="margin-top:12px;line-height:1.65"></div>
     <video id="proVid" playsinline muted hidden></video>
     <video id="myVid2" playsinline muted hidden></video>
@@ -428,6 +432,9 @@ window.__GOLF={FIX:FIX,ORDER:ORDER,GAL:GAL};
     cur=(i+16)%16;
     if(proFrames[cur])$('proCv').getContext('2d').drawImage(proFrames[cur],0,0);
     if(myFrames[cur])$('myCv').getContext('2d').drawImage(myFrames[cur],0,0);
+    var og=$('ovCv').getContext('2d');og.clearRect(0,0,360,480);
+    if(proFrames[cur])og.drawImage(proFrames[cur],0,0);
+    if(myFrames[cur]){og.globalAlpha=+$('ovAlpha').value/100;og.drawImage(myFrames[cur],0,0);og.globalAlpha=1;}
     var info=document.querySelectorAll('#mechInfo');
     $('cmpInfo').innerHTML='<b style="font-size:18px">'+(cur+1)+'컷 · '+NAMES[cur]+'</b><br>선수와 내 자세를 나란히 보세요. 손 위치, 골반 방향, 머리 위치가 선수와 얼마나 다른지 이 컷에서 확인하고 바로 고쳐보세요.';
   }
@@ -448,6 +455,7 @@ window.__GOLF={FIX:FIX,ORDER:ORDER,GAL:GAL};
     playing=true;this.textContent='⏸ 멈추기';
     (function step(i){if(!playing)return;if(i>=16){stop();return;}show(i);timer=setTimeout(function(){step(i+1);},1100);})(0);
   });
+  $('ovAlpha').addEventListener('input',function(){show(cur);});
   $('cmpPrev').addEventListener('click',function(){stop();show(cur-1);});
   $('cmpNext').addEventListener('click',function(){stop();show(cur+1);});
 })();
