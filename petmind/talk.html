@@ -139,9 +139,9 @@ body.pvon .toast{bottom:auto;top:64px}
       <button type="button" class="on" data-p="dog"><span>🐶</span>강아지</button>
       <button type="button" data-p="cat"><span>🐱</span>고양이</button>
     </div>
-    <div class="pets" id="petNames" style="margin-top:8px">
-      <button type="button" class="on" data-n="방울이"><span>🔔</span>방울이</button>
-      <button type="button" data-n="망고"><span>🥭</span>망고</button>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <input type="text" id="petNameIn" placeholder="내 펫 이름 (예: 방울이)" maxlength="12" style="flex:1;min-height:52px;border-radius:12px;border:1px solid #2b4365;background:#0b1729;color:#dce6f2;padding:0 14px;font-size:16px">
+      <button type="button" id="petNameSave" style="min-height:52px;padding:0 18px;border:0;border-radius:12px;background:#ff6b00;color:#fff;font-weight:800">저장</button>
     </div>
   </section>
 
@@ -216,7 +216,7 @@ body.pvon .toast{bottom:auto;top:64px}
 
   <section class="card">
     <h2><i>⑥</i>하루 기분 일기 · 밥·산책 알림</h2>
-    <p class="guide" id="diaryNow">오늘 기분을 눌러 남겨 보세요. 방울이·망고 따로 저장돼요.</p>
+    <p class="guide" id="diaryNow">오늘 기분을 눌러 남겨 보세요. 내 펫 이름으로 저장돼요.</p>
     <div class="pets" id="moodBtns">
       <button type="button" data-m="편안해요"><span>😌</span>편안</button>
       <button type="button" data-m="신나요"><span>🎾</span>신남</button>
@@ -565,11 +565,14 @@ $('talkBtn').addEventListener('click', async function(){
   if (!mic) $('micBtn').onclick();
 });
 /* 019 — 방울이·망고 구분 · 하루 기분 일기 · 밥·산책 알림 */
-var petName = '방울이';
-try{ petName = localStorage.getItem('kts_pet_name') || '방울이'; }catch(e){}
-function petNameUI(){ Array.prototype.forEach.call($('petNames').querySelectorAll('button'), function(b){ b.classList.toggle('on', b.dataset.n === petName); }); diaryUI(); }
-$('petNames').addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return; petName = b.dataset.n;
-  try{ localStorage.setItem('kts_pet_name', petName); }catch(err){} petNameUI(); careUI(); });
+var petName = '우리 아이';
+try{ petName = localStorage.getItem('kts_pet_name') || '우리 아이'; }catch(e){}
+function petNameUI(){ $('petNameIn').value = petName === '우리 아이' ? '' : petName; diaryUI(); }
+$('petNameSave').addEventListener('click', function(){
+  petName = $('petNameIn').value.trim() || '우리 아이';
+  try{ localStorage.setItem('kts_pet_name', petName); }catch(err){}
+  petNameUI(); careUI(); toast(petName + ' 이름으로 저장했어요');
+});
 function todayKey(){ var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 function diaryUI(){
   var v = ''; try{ v = localStorage.getItem('kts_pet_diary_' + petName + '_' + todayKey()) || ''; }catch(e){}
