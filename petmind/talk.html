@@ -140,9 +140,10 @@ body.pvon .toast{bottom:auto;top:64px}
       <button type="button" data-p="cat"><span>🐱</span>고양이</button>
     </div>
     <div style="display:flex;gap:8px;margin-top:8px">
-      <input type="text" id="petNameIn" placeholder="내 펫 이름 (예: 방울이)" maxlength="12" style="flex:1;min-height:52px;border-radius:12px;border:1px solid #2b4365;background:#0b1729;color:#dce6f2;padding:0 14px;font-size:16px">
-      <button type="button" id="petNameSave" style="min-height:52px;padding:0 18px;border:0;border-radius:12px;background:#ff6b00;color:#fff;font-weight:800">저장</button>
+      <input type="text" id="petNameIn" placeholder="펫 이름 추가 (여러 마리 가능)" maxlength="12" style="flex:1;min-height:52px;border-radius:12px;border:1px solid #2b4365;background:#0b1729;color:#dce6f2;padding:0 14px;font-size:16px">
+      <button type="button" id="petNameSave" style="min-height:52px;padding:0 18px;border:0;border-radius:12px;background:#ff6b00;color:#fff;font-weight:800">추가</button>
     </div>
+    <div class="pets" id="petList" style="margin-top:8px;flex-wrap:wrap"></div>
   </section>
 
   <section class="card">
@@ -565,13 +566,27 @@ $('talkBtn').addEventListener('click', async function(){
   if (!mic) $('micBtn').onclick();
 });
 /* 019 — 방울이·망고 구분 · 하루 기분 일기 · 밥·산책 알림 */
-var petName = '우리 아이';
-try{ petName = localStorage.getItem('kts_pet_name') || '우리 아이'; }catch(e){}
-function petNameUI(){ $('petNameIn').value = petName === '우리 아이' ? '' : petName; diaryUI(); }
+var petNames = [], petName = '우리 아이';
+try{ petNames = JSON.parse(localStorage.getItem('kts_pet_names') || '[]'); petName = localStorage.getItem('kts_pet_name') || petNames[0] || '우리 아이'; }catch(e){}
+function petSave(){ try{ localStorage.setItem('kts_pet_names', JSON.stringify(petNames)); localStorage.setItem('kts_pet_name', petName); }catch(e){} }
+function petNameUI(){
+  $('petList').innerHTML = petNames.map(function(n, i){
+    return '<button type="button" data-i="' + i + '" class="' + (n === petName ? 'on' : '') + '">' + esc(n) + ' <small data-del="' + i + '" title="삭제">✕</small></button>';
+  }).join('') || '<span style="color:var(--ink2);font-size:13px">아직 등록한 펫이 없어요. 이름을 적고 추가하세요.</span>';
+  diaryUI();
+}
+$('petList').addEventListener('click', function(e){
+  var del = e.target.closest('[data-del]');
+  if (del){ var dn = petNames[+del.dataset.del]; petNames.splice(+del.dataset.del, 1);
+    if (petName === dn) petName = petNames[0] || '우리 아이'; petSave(); petNameUI(); careUI(); return; }
+  var b = e.target.closest('button[data-i]'); if (!b) return;
+  petName = petNames[+b.dataset.i]; petSave(); petNameUI(); careUI();
+});
 $('petNameSave').addEventListener('click', function(){
-  petName = $('petNameIn').value.trim() || '우리 아이';
-  try{ localStorage.setItem('kts_pet_name', petName); }catch(err){}
-  petNameUI(); careUI(); toast(petName + ' 이름으로 저장했어요');
+  var n = $('petNameIn').value.trim(); if (!n){ toast('펫 이름을 적어 주세요'); return; }
+  if (petNames.indexOf(n) < 0) petNames.push(n);
+  petName = n; $('petNameIn').value = ''; petSave(); petNameUI(); careUI();
+  toast(n + ' 추가했어요 — 지금 ' + petNames.length + '마리');
 });
 function todayKey(){ var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 function diaryUI(){
