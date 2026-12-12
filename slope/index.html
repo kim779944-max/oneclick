@@ -3882,7 +3882,7 @@ drawSlopeArrows=function(g,x0,y0,w,h,o){
   var est=(w/gap+2)*(h/gap+2); while(est>2000){ gapM*=2; gap=gapM*pxPerM; est=(w/gap+2)*(h/gap+2) }   /* 477-5 — 2,000개 넘으면 미터 간격만 넓힌다 */
   /* 018-3 — 모양도 줌 단계별로: 멀리(gapM 40m↑)=꽉 찬 삼각형만, 중간=짧은 꼬리, 가까이(gapM 10m↓)=긴 곡선 꼬리+길쭉한 촉 */
   var tShape=clamp((40-gapM)/30,0,1);
-  var lenPx=gap*(0.55+0.25*tShape), headPx=lenPx*(1-0.68*tShape), halfW=lenPx*(0.30-0.12*tShape),
+  var lenPx=gap*(0.55+0.37*tShape), headPx=lenPx*(1-0.68*tShape), halfW=lenPx*(0.30-0.12*tShape),
       shaftPx=clamp(lenPx*(0.06+0.06*tShape),1.0,3.2), shaftLen=Math.max(0,lenPx-headPx);
   var eps=T.cellW, TBL=S._noBlur?null:elevBlurT(), efn=TBL?function(a,b){ return tbAt(TBL,a,b) }:elevAt;
   function dir(u,v){ return arrDirAt(efn,u,v,eps) }   /* 477-0 — 블러 고도 + 같은 축척 차분 */
@@ -3945,8 +3945,15 @@ drawSlopeArrows=function(g,x0,y0,w,h,o){
   }
   g.save(); g.lineCap='round'; g.lineJoin='round';
   function layer(A,B2,alpha){
+    /* 018-4 — 입체감: 아래 그림자 → 본체 → 위 하이라이트. 지형 위에 떠서 꺾이는 것처럼 보인다 */
+    g.save(); g.translate(1.2,1.8); g.globalAlpha=alpha*0.38; g.strokeStyle='#000000'; g.fillStyle='#000000'; g.lineWidth=shaftPx;
+    for(var c=0;c<5;c++){ g.stroke(A[c]); g.fill(B2[c]) }
+    g.restore();
     g.globalAlpha=alpha;
     for(var c=0;c<5;c++){ g.strokeStyle=ARROW5[c].hex; g.lineWidth=shaftPx; g.stroke(A[c]); g.fillStyle=ARROW5[c].hex; g.fill(B2[c]) }
+    g.save(); g.translate(-0.6,-0.6); g.globalAlpha=alpha*0.30; g.strokeStyle='#FFFFFF'; g.lineWidth=Math.max(0.6,shaftPx*0.45);
+    for(var c=0;c<5;c++) g.stroke(A[c]);
+    g.restore(); g.globalAlpha=alpha;
   }
   /* 477-4 — 필지 안쪽만 살짝 어둡게(위성 위·화살표 아래) */
   if(polys.length){ var dk=new Path2D(); polys.forEach(function(a){ dk.moveTo(a[0][0],a[0][1]); for(var q2=1;q2<a.length;q2++) dk.lineTo(a[q2][0],a[q2][1]); dk.closePath() }); g.fillStyle='rgba(0,0,0,0.30)'; g.fill(dk,'evenodd') }
