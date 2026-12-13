@@ -297,6 +297,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
   <span class="brandicon" aria-hidden="true"><i></i><i></i><i></i></span>
   <span class="who" id="barWho">매물장</span>
   <span class="sp"></span>
+  <a class="aibtn noprint" id="deskLink" href="/buyer-match/" hidden title="통합 데스크" aria-label="통합 데스크" style="text-decoration:none;display:none;white-space:nowrap">데스크 →</a>
   <button class="aibtn" type="button" id="aiTop" aria-label="AI 상담으로 이동">AI</button>
   <span class="k-theme2" role="group" aria-label="화면 어두운·밝은 고르기"><button type="button" data-kts-theme-set="dark" aria-pressed="true" title="어두운 화면 — 남색 바탕에 주황" aria-label="어두운 화면 — 남색 바탕에 주황">어두운</button><button type="button" data-kts-theme-set="light" aria-pressed="false" title="밝은 화면 — 흰 바탕에 남색" aria-label="밝은 화면 — 흰 바탕에 남색">밝은</button></span>
 </div>
@@ -322,6 +323,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="/shared/kts-dealbox.js?v=20261213c"></script>
 <script id="embedded" type="application/json"></script>
 <script>
 (function () {
@@ -793,7 +795,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
         (photos.length ? '<div class="thumb" id="thumbs">' + slots + '</div>' : '') +
         (photos.length ? '<div class="strip print-only">' + photos.map(function (s) { return '<img src="' + esc(s) + '" alt="">'; }).join('') + '</div>'
           : (mapImg ? '<div class="strip print-only strip-map"><img data-map="1" src="' + esc(mapImg) + '" alt="지적항공도"><span class="maplbl">지적항공도 · ' + esc(l.address || '') + '</span></div>' : '')) +   /* 011 — 사진 0장이면 지적항공도로 마감 */   /* 012 — 사진 0장이면 빈 46mm 띠를 만들지 않는다 */
-        '<div class="titleblk"><div class="chips"><span class="chip deal">' + U(l.deal) + '</span><span class="chip">' + U(l.type) + '</span>' + (l.private ? '<span class="chip pvt">비공개 매물</span>' : '') + (l.sample ? '<span class="chip pvt">예시</span>' : '') + '</div>' +
+        '<div class="titleblk"><div class="chips"><span class="chip deal">' + U(l.deal) + '</span><span class="chip">' + U(l.type) + '</span>' + (l.private ? '<span class="chip pvt">비공개 매물</span>' : '') + (l.ai ? '<span class="chip pvt">AI 수집</span>' : '') + (l.sample ? '<span class="chip pvt">예시</span>' : '') + '</div>' +
           '<h1>' + esc(l.title) + '</h1><p class="addr">' + I('pin') + U(l.address) + '</p>' +
           '<div class="pricebox"><div class="price">' + priceMain + '</div><p class="psub">' + psub + '</p></div></div>' +
         '<section class="stats block" aria-label="투자 요약">' +
@@ -835,7 +837,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
         (!others.length ? '' : '<section class="panel noprint"><div class="sectitle">' + I('home') + '<h2>이 중개사의 다른 매물</h2></div><div class="others">' +
           (others.length ? others.map(function (x) { var cx = calc(x); var ph = (x.photos || [])[0] || '', mp = ph ? '' : vwMap(x.lat, x.lng, 240, 160); return '<a class="oitem" href="?m=' + encodeURIComponent(x.id) + '">' + (ph || mp ? '<img src="' + esc(thumbOf(ph || mp)) + '" alt="" loading="lazy">' : '<span class="oimg">지적항공도</span>') + '<span><b>' + esc(x.title) + '</b>' + esc(x.deal) + ' ' + (eok((x.price || {}).sale) || '미확인') + (cx.y != null ? ' · 수익률 ' + cx.y.toFixed(1) + '%' : '') + '</span>' + I('chev') + '</a>'; }).join('') : '') +
           '<a class="btn" href="' + SELF + 'home.html" role="button">전체 매물 보기 ' + I('chev') + '</a></div></section>') +
-        '<p class="footnote">' + ((EMB || MSG) ? '' : '예시 매물(가상 데이터) · ') + '거래 전 등기부·건축물대장 등 공부(公簿) 확인 · 사진·문자는 이 브라우저 안에서만 처리 · autooneclick.com</p>' +
+        '<p class="footnote">' + ((EMB || MSG || l.ai) ? '' : '예시 매물(가상 데이터) · ') + '거래 전 등기부·건축물대장 등 공부(公簿) 확인 · 사진·문자는 이 브라우저 안에서만 처리 · autooneclick.com</p>' +
       '</div>' + p2Sheet + p2Html;
 
     /* 011 §5-1 — 「미확인」 도배 걷기: 값 없는 제원 줄(필수 5줄 제외)·값 없는 요약 카드·빈 수익 줄·빈 임대차 표는 그리지 않는다 */
@@ -940,7 +942,7 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
         png(ids[i]).then(function (cv) { out.push(cv); next(i + 1); }, function (e) { toast('이미지를 만들지 못했습니다 · ' + ((e && e.message) || e) + ' — [A4 인쇄 · PDF]로 저장해 주세요'); bt.disabled = false; });
       })(0);
     });
-    document.getElementById('copyBtn').addEventListener('click', function () { copy(shortUrl(l)).then(function (ok) { toast(ok ? '복사했습니다 · ' + shortUrl(l) : '복사하지 못했습니다 · ' + shortUrl(l)); }); });
+    document.getElementById('copyBtn').addEventListener('click', function () { if (l.ai) { toast('수집한 매물은 이 기기에서만 열립니다 · 손님에게는 이미지나 PDF로 보내 주세요'); return; } copy(shortUrl(l)).then(function (ok) { toast(ok ? '복사했습니다 · ' + shortUrl(l) : '복사하지 못했습니다 · ' + shortUrl(l)); }); });
     document.getElementById('homeBtn').addEventListener('click', function () { document.getElementById('homeSheet').showModal(); });
     document.getElementById('slopeBtn').addEventListener('click', function () { if (l.address) copy(l.address).then(function () { toast('주소를 복사했습니다 · 경사도 화면에 붙여넣으세요'); }); });
   }
@@ -952,6 +954,8 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
     d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
   });
 
+  /* 023 — 매칭장을 쓰는 기기(사무실)에서만 보인다. 손님 화면에는 나오지 않는다 */
+  try { if (!EMB && qs.get('preview') !== '1' && localStorage.getItem('kts_bm_v1')) { var dk = document.getElementById('deskLink'); dk.hidden = false; dk.style.display = 'inline-flex'; dk.style.alignItems = 'center'; } } catch (e) {}
   function pick() {
     var id = qs.get('m'), L = DB.listings, hit = null;
     if (id) for (var i = 0; i < L.length; i++) if (L[i].id === id) hit = L[i];
@@ -1107,7 +1111,11 @@ dialog .lim{font-size:12.5px;color:var(--muted);background:var(--p2);padding:10p
 
   if (EMB) { DB = { listings: EMB.listings || [], broker: EMB.broker || {} }; start(); }
   else Promise.all([fetch('data/listings.json').then(function (r) { return r.json(); }), fetch('data/broker.json').then(function (r) { return r.json(); })])
-    .then(function (a) { DB = { listings: a[0].listings || [], broker: a[1] || {} }; start(); })
+    .then(function (a) {
+      var L = (a[0].listings || []).slice();
+      if (window.KtsDeal) L = L.concat(KtsDeal.forListing());   /* 023 — 이 기기에서 수집한 매물(비공개). 손님 기기에는 없다 */
+      DB = { listings: L, broker: a[1] || {} }; start();
+    })
     .catch(function () { document.getElementById('sheet').innerHTML = '<p class="loading">매물 정보를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.</p>'; });
 })();
 </script>
