@@ -6,10 +6,10 @@
 import io, os, sys
 P = os.path.join(os.path.dirname(__file__), '..', 'index.html')
 MARK = '<!-- 459 tour -->'
-BLOCK = (MARK + '\n<link rel="stylesheet" href="/shared/tour.css?v=20261209a">\n'
+BLOCK = (MARK + '\n<link rel="stylesheet" href="/shared/tour.css?v=20261212a">\n'
          '<style>.card .ph .kts-tour-badge{left:auto;right:7px;top:7px;font-size:10px;padding:2px 7px}</style>\n'
-         '<script src="/shared/tour-data.js?v=20261209a"></script>\n<script src="/shared/tour.js?v=20261209a"></script>\n'
-         '<script src="/exchange/build/exchange-tour.js?v=20261209a"></script>\n')
+         '<script src="/shared/tour-data.js?v=20261209a"></script>\n<script src="/shared/tour.js?v=20261212a"></script>\n'
+         '<script src="/exchange/build/exchange-tour.js?v=20261213a"></script>\n')
 s = io.open(P, encoding='utf-8', newline='').read()
 if MARK in s:
     print('이미 들어 있음'); sys.exit(0)
