@@ -16,7 +16,7 @@
     var r = '<table class="sj rv"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="ct"><col class="c4"><col class="c5"></colgroup><thead><tr><th>수입</th><th>금액</th><th>비율</th><th>Type</th><th>산출근거</th><th>1세대</th></tr></thead><tbody>' +
       B.rev.map(function (l) { return tr('', [l.name, [F(l.v), 'n'], [pc(l.v, rt), 'n'], [esc(l.type), ''], [esc(l.why), 'w'], [F(l.one), 'n']]) }).join('') +
       tr('st', ['소계', [F(B.revSub), 'n'], [pc(B.revSub, rt), 'n'], ['', ''], ['', 'w'], [one(B.revSub), 'n']]) + tr('', ['부가세 ' + B.a.vat + '%', [F(B.revVat), 'n'], [pc(B.revVat, rt), 'n'], ['', ''], ['소계 × ' + B.a.vat + '%', 'w'], [one(B.revVat), 'n']]) + tr('tt', ['수입 총계', [F(rt), 'n'], ['100.0%', 'n'], ['', ''], ['', 'w'], [one(rt), 'n']]) + '</tbody></table>';
-    function ln(l) { return tr(l.v ? '' : 'zr', [esc(l.name), [l.v ? F(l.v) : '—', 'n'], [l.v ? pc(l.v, ct) : '', 'n'], [esc(l.why), 'w'], [one(l.v), 'n']]) }
+    function ln(l) { return tr(l.v ? '' : 'zr', [esc(l.name), [l.v ? F(l.v) : '—', 'n'], [l.v ? pc(l.v, ct) : '—', 'n'], [esc(l.why), 'w'], [one(l.v), 'n']]) }
     var e = '<table class="sj ex"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"></colgroup><thead><tr><th>지출</th><th>금액</th><th>비율</th><th>산출근거</th><th>1세대</th></tr></thead><tbody>' +
       B.G.map(function (x) { return tr('gp', [x.name, [F(x.v), 'n'], [pc(x.v, ct), 'n'], ['', 'w'], [one(x.v), 'n']]) + x.L.map(ln).join('') }).join('') +
       tr('st', ['소계', [F(B.expSub), 'n'], [pc(B.expSub, ct), 'n'], ['', 'w'], [one(B.expSub), 'n']]) + tr('', ['부가세 ' + B.a.vat + '%', [F(B.expVat), 'n'], [pc(B.expVat, ct), 'n'], ['소계 × ' + B.a.vat + '%', 'w'], [one(B.expVat), 'n']]) +
