@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko"><head>
+<!-- 토지의 권리분석 (020 · 2026-12-13) — 숫자는 앱이 계산한다. AI는 해설만 쓴다.
+     조회 parcel.js · 경사 terrain.js · 판정 gates.js · 등기부 deed-parse.js · 해설 ai.js · A4 sheet.js/print.html -->
+<script src="../master.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark">
+<title>토지의 권리분석 — 지번 하나로 공부·규제·경사·진입로 | KTS 원클릭</title>
+<meta name="description" content="지번 하나를 넣으면 토지대장·공시지가·토지이용계획·경사·도로접면을 모아 네 관문을 판정하고 A4 한 장으로 저장합니다.">
+<link rel="canonical" href="https://autooneclick.com/rights/"><link rel="icon" href="/favicon.ico">
+<meta property="og:title" content="토지의 권리분석 — 지번 하나로 A4 한 장"><meta property="og:description" content="공부·규제·경사·진입로를 한 번에 확인합니다."><meta property="og:url" content="https://autooneclick.com/rights/">
+<style>
+:root{--navy:#0b1526;--navy2:#0f1c30;--line:#22324e;--ink:#e9effb;--ink2:#b9c7db;--org:#ff6b00;--org2:#ffa347;--gold:#e0b25a}
+*{box-sizing:border-box}html{background:var(--navy)}body{margin:0;background:var(--navy);color:var(--ink);font:15px/1.55 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere;padding-bottom:60px}
+a{color:var(--org2)}button,input{font:inherit}.wrap{max-width:1180px;margin:0 auto;padding:12px 14px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:8px}.top a{color:var(--ink2);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}.top b i{color:var(--org);font-style:normal}
+h1{font-size:25px;line-height:1.3;margin:4px 0}.lede{color:var(--ink2);margin:0 0 14px;font-size:14.5px;max-width:640px}
+.card{background:var(--navy2);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}.card h2{font-size:17px;margin:0 0 9px}.card h2 small{font-weight:400;font-size:13px;color:var(--ink2);margin-left:6px}
+.q{display:flex;gap:8px}.q input{flex:1;min-width:0}input[type=text],input[type=number]{width:100%;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--navy);color:var(--ink);padding:10px 12px}input::placeholder{color:#8296b3}
+input:focus-visible,button:focus-visible,a:focus-visible,.file:focus-within{outline:2px solid var(--org2);outline-offset:1px}
+.b{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--navy);color:var(--ink);font-weight:700;padding:0 15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}.b.p{background:var(--org);border-color:var(--org);color:#1a0d02}.b:disabled{opacity:.5;cursor:default}
+.ex{margin:9px 0 0;font-size:13.5px;color:var(--ink2)}.ex button{background:none;border:0;color:var(--org2);text-decoration:underline;cursor:pointer;min-height:44px;padding:0 5px}
+#msg{display:none;border-left:4px solid var(--org);background:var(--navy2);border-radius:8px;padding:12px 14px;margin-bottom:12px}#msg.on{display:block}
+#out{display:none}#out.on{display:block}
+.band{border:1px solid var(--line);background:#16263f;border-radius:14px;padding:14px;margin-bottom:12px}.band .a{font-size:14px;color:var(--ink2)}.band .h{font-size:20px;font-weight:800;line-height:1.35;margin:2px 0}.band .r{color:var(--org2);font-weight:700}.band .act{display:flex;gap:8px;margin-top:11px;flex-wrap:wrap}
+.gate{display:grid;grid-template-columns:auto 1fr;gap:2px 11px;border-top:1px solid var(--line);padding:10px 0}.gate:first-child{border-top:0;padding-top:0}.gate .bd{grid-row:span 3;align-self:start}.gate .n{font-size:15.5px}.gate p{margin:0;font-size:14.5px}.gate em{font-style:normal;font-size:12.5px;color:var(--ink2)}
+.bd{display:inline-block;min-width:68px;text-align:center;border-radius:7px;padding:4px 7px;font-size:13px;color:#fff;font-weight:800}.ok{background:#22804a}.ask{background:#b84c00}.no{background:#d32f2f}.wait{background:#33486b}
+table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{text-align:left;vertical-align:top;padding:7px 0;border-top:1px solid var(--line);font-size:14.5px}tr:first-child th,tr:first-child td{border-top:0}th{width:104px;color:var(--ink2);font-weight:500;padding-right:8px}td b{color:#fff}.ld{color:var(--ink2)}
+.pfs{display:flex;gap:10px;margin-top:8px}.pf{flex:1;min-width:0}.pf svg{width:100%;height:44px;background:#eef1f6;border-radius:6px;display:block}.pf em{font-style:normal;font-size:12.5px;color:var(--ink2)}
+.map{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;background:#16263f;display:block}
+.f{display:grid;gap:10px}.f label{font-size:14px;color:var(--ink2);display:grid;gap:4px}.f .ck{display:flex;align-items:center;gap:9px;color:var(--ink);min-height:44px}.ck input{width:22px;height:22px;accent-color:var(--org);flex:none}
+.file{position:relative;width:100%}.file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.note{font-size:13px;color:var(--ink2);margin:7px 0 0}
+.th{display:flex;gap:8px;margin-top:8px}.th:empty{display:none}.th img{width:84px;height:64px;object-fit:cover;border-radius:8px}ol{margin:4px 0 0;padding-left:20px}li{margin:4px 0}
+#ai h3{font-size:14.5px;margin:11px 0 2px;color:var(--org2)}#ai p{margin:0}#aiGo{width:100%}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.foot{color:var(--ink2);font-size:13px;margin-top:6px}
+@media(min-width:1000px){.cols{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;align-items:start}h1{font-size:31px}.in{max-width:760px}}
+@media(max-width:420px){.q .b{padding:0 12px}.band .act .b{flex:1}}
+</style></head><body><div class="wrap">
+<div class="top"><a href="/">‹ 처음</a><b>KTS <i>원클릭</i></b></div>
+<h1>이 땅, 사도 되는지 지번 하나로</h1>
+<p class="lede">토지대장·공시지가·이용계획·경사·도로접면을 모아 네 관문을 판정하고, A4 한 장으로 저장합니다.</p>
+<form class="card in" id="f"><div class="q"><input id="q" type="text" autocomplete="off" aria-label="지번 또는 주소" placeholder="예: 이동교리 산99 (시·군부터)"><button class="b p" id="go">분석하기</button></div>
+<p class="ex">보기 <button type="button" data-q="포천시 소흘읍 이동교리 산99">이동교리 산99</button><button type="button" data-q="가평군 조종면 신하리 162">신하리 162</button></p></form>
+<div id="msg" role="alert"></div>
+<div id="out"><div class="band"><div class="a" id="bA"></div><div class="h" id="bH" aria-live="polite"></div><div class="r" id="bR"></div><div class="act"><button class="b p" id="a4">A4로 보기·저장</button><a class="b" id="toSuji" style="display:none" href="/suji/">수지분석으로</a></div></div>
+<div class="cols"><div>
+ <section class="card"><h2>네 관문</h2><div id="gates"></div></section>
+ <section class="card"><h2>공부 요약</h2><table><tbody id="gb"></tbody></table></section>
+ <section class="card"><h2>경사 실측</h2><div id="sl"></div></section>
+ <section class="card" id="exB"><h2>산지라서 더 볼 것</h2><div id="ext"></div></section>
+</div><div>
+ <section class="card"><h2>AI 해설<small>표의 값만 풀어 씁니다</small></h2><button class="b" id="aiGo">해설 보기</button><div id="ai" aria-live="polite"></div></section>
+ <section class="card"><h2>더 넣으면 정확해집니다<small>선택</small></h2><div class="f">
+  <label>개발할 면적(㎡) — 일부만 쓸 때<input type="number" id="plan" min="0" inputmode="decimal" placeholder="비우면 필지 전체"></label>
+  <label class="ck"><input type="checkbox" id="noL"><span>관청과 토지이용계획확인서로 제한 저촉이 없음을 확인했습니다</span></label>
+  <label>임대차<input type="text" id="lease" placeholder="예: 201호 500만/35만" maxlength="60"></label>
+  <div><div class="b file">등기부 PDF·사진 올리기<input type="file" id="deed" accept="application/pdf,image/*" multiple aria-label="등기부 PDF 또는 사진"></div><p class="note">PDF는 이 기기 안에서만 읽습니다. 사진은 글자를 읽으려고 AI 서버로 보냅니다.</p></div>
+  <div><div class="b file">현장 사진 올리기 (3장까지)<input type="file" id="pho" accept="image/*" multiple aria-label="현장 사진"></div><div class="th" id="th"></div></div>
+ </div></section>
+ <section class="card"><h2>권리 요약</h2><table><tbody id="rt"></tbody></table></section>
+ <section class="card"><h2>위치</h2><img class="map" id="map" alt="지적항공도"><div class="links"><a class="b" id="lS">경사도 지도</a><a class="b" id="lG">4대 공부</a><a class="b" id="lD">드론 뷰</a></div></section>
+</div></div></div>
+<p class="foot">참고용 · 법적 판단은 공부(公簿)와 담당 관청 확인이 기준입니다. 공시지가는 시세가 아닙니다.</p>
+</div>
+<script src="/bizcard/gongbu.js?v=20261213a"></script><script src="/rights/terrain.js?v=20261213a"></script><script src="/rights/gates.js?v=20261213a"></script><script src="/rights/parcel.js?v=20261213a"></script><script src="/rights/deed-parse.js?v=20261213a"></script><script src="/rights/ai.js?v=20261213a"></script><script src="/rights/sheet.js?v=20261213a"></script>
+<script src="/rights/app.js?v=20261213a"></script>
+</body></html>
