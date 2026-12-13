@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko"><head>
+<!-- 수지분석표 (021 · 2026-12-13) — 계산은 calc.js 하나. AI는 해설만. 지번 조회는 rights/parcel.js 를 같이 쓴다 -->
+<script src="../master.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark">
+<title>수지분석표 — 네 칸이면 수입·지출·손익 A4 한 장 | KTS 원클릭</title>
+<meta name="description" content="대지면적·토지 평단가·세대수·분양가 네 칸을 넣으면 수입·지출·사업손익·민감도가 바로 나오고 PDF와 엑셀로 저장합니다.">
+<link rel="canonical" href="https://autooneclick.com/suji/"><link rel="icon" href="/favicon.ico">
+<meta property="og:title" content="수지분석표 — 네 칸이면 A4 한 장"><meta property="og:description" content="수입·지출·손익·민감도를 바로 계산하고 PDF·엑셀로 저장합니다."><meta property="og:url" content="https://autooneclick.com/suji/">
+<style>
+:root{--navy:#0b1526;--navy2:#0f1c30;--line:#22324e;--ink:#e9effb;--ink2:#b9c7db;--org:#ff6b00;--org2:#ffa347;--gold:#e0b25a}
+*{box-sizing:border-box}html{background:var(--navy)}body{margin:0;background:var(--navy);color:var(--ink);font:15px/1.55 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere;padding-bottom:60px}
+a{color:var(--org2)}button,input,select{font:inherit}.wrap{max-width:1180px;margin:0 auto;padding:12px 14px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:6px}.top a{color:var(--ink2);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}.top b i{color:var(--org);font-style:normal}
+h1{font-size:25px;line-height:1.3;margin:2px 0}.lede{color:var(--ink2);margin:0 0 12px;font-size:14.5px}
+.card{background:var(--navy2);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;min-width:0}.card h2{font-size:17px;margin:0 0 9px}.card h2 small{font-weight:400;font-size:13px;color:var(--ink2);margin-left:6px}
+input,select{width:100%;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--navy);color:var(--ink);padding:8px 11px}input::placeholder{color:#8296b3}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--org2);outline-offset:1px}
+.b{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--navy);color:var(--ink);font-weight:700;padding:0 15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}.b.p{background:var(--org);border-color:var(--org);color:#1a0d02}.b:disabled{opacity:.5}
+.q{display:flex;gap:8px}.q input{flex:1;min-width:0}.note,#pc{font-size:13px;color:var(--ink2);margin:7px 0 0}#pc:empty{display:none}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:9px 10px}.g label,#items label{display:grid;gap:3px;font-size:13.5px;color:var(--ink2);align-content:start}.g em{font-style:normal;font-size:12.5px;color:var(--org2)}.g em:empty{display:none}.w2{grid-column:1/-1}
+details{margin-top:10px;border-top:1px solid var(--line)}summary{min-height:46px;display:flex;align-items:center;cursor:pointer;font-weight:700;color:var(--org2)}summary::before{content:"＋";margin-right:7px}details[open]>summary::before{content:"－"}
+#items{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}#items h4{grid-column:1/-1;margin:8px 0 0;font-size:14px}.ty{display:grid;grid-template-columns:1.1fr 1fr .9fr 1.3fr;gap:6px;margin-bottom:6px}.ty input{padding:8px 7px}
+.go{display:flex;gap:8px;margin-top:12px}.go .p{flex:1}
+#msg{display:none;border-left:4px solid var(--org);background:var(--navy2);border-radius:8px;padding:12px 14px;margin-bottom:12px}#msg.on{display:block}
+#out{display:none;scroll-margin-top:8px}#out.on{display:block}
+.band{border:1px solid var(--line);background:#16263f;border-radius:14px;padding:14px;margin-bottom:12px}.band .t{font-size:14px;color:var(--ink2)}.k{font-size:27px;font-weight:800;line-height:1.25;font-variant-numeric:tabular-nums}.k.p{color:#5fd68a}.k.m{color:#ff8d80}.k.z{color:var(--ink2)}.rc{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px;font-size:14px;color:var(--ink2)}.rc b{color:var(--ink);font-variant-numeric:tabular-nums}.act{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.sc{overflow-x:auto;border:1px solid var(--line);border-radius:10px;margin-bottom:10px}table{border-collapse:collapse;width:100%}th,td{font-size:13.5px;padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sj{min-width:720px}.sj th:first-child{position:sticky;left:0;background:var(--navy2);min-width:118px;max-width:150px;border-right:1px solid var(--line);font-weight:500;z-index:1}.sj thead th{background:#1a2b47!important;color:var(--gold);white-space:nowrap}.sj .w{color:var(--ink2);font-size:13px}
+.sj .gp th,.sj .gp td,.sj .st th,.sj .st td{background:#14233b;font-weight:700}.sj .tt th,.sj .tt td{background:#3a2a0d;color:#ffe0ae;font-weight:800}.sj .pf th,.sj .pf td{font-weight:800;font-size:15px;background:#14233b}.sj .pf.p .n{color:#5fd68a}.sj .pf.m .n{color:#ff8d80}.sj .zr td,.sj .zr th{color:#8fa2bf}
+.ov{table-layout:fixed}.ov th{width:84px;color:var(--ink2);font-weight:500}.ov .o1{width:84px}
+.sn{table-layout:fixed}.sn th{text-align:center;font-size:13px;font-weight:600;padding:7px 3px}.sn td{text-align:center;padding:8px 3px;border:1px solid var(--navy2);color:#fff}.sn td b,.sn td span{display:block;font-variant-numeric:tabular-nums;font-size:13px}.sn .p{background:#1d6b40}.sn .m{background:#a32a2a}.sn .z{background:#4a5568}.sn .bs{outline:2px solid var(--org2);outline-offset:-3px}.be{font-weight:700;color:var(--org2);margin:9px 0 0}
+#warn{margin:0;padding-left:19px;font-size:14px}#warn li{margin:4px 0}#ai h3{font-size:14.5px;margin:11px 0 2px;color:var(--org2)}#ai p{margin:0}#ai .note{margin-top:8px}#aiGo{width:100%}
+@media(min-width:1000px){.sj{min-width:0}.sj th,.sj td{padding:7px 6px}.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;align-items:start}h1{font-size:31px}.in{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}#items{grid-template-columns:1fr 1fr 1fr}}
+@media(max-width:600px){.ov,.ov tbody,.ov tr{display:block}.ov tr{display:grid;grid-template-columns:78px 1fr}.ov th,.ov td{width:auto}.act .b{flex:1 1 40%}}
+</style></head><body><div class="wrap">
+<div class="top"><a href="/">‹ 처음</a><b>KTS <i>원클릭</i></b></div>
+<h1>네 칸이면 수지분석표 한 장</h1>
+<p class="lede">숫자를 넣으면 수입·지출·손익이 바로 나옵니다. 단위는 천원, 부가세 별도입니다.</p>
+<div class="in"><form class="card" id="f">
+ <div class="g">
+  <label>대지면적 (㎡)<input id="land" type="text" inputmode="decimal" autocomplete="off" placeholder="660"></label>
+  <label>토지 평단가 (천원/평)<input id="landP" type="text" inputmode="numeric" autocomplete="off" placeholder="6,000"><em id="landH"></em></label>
+  <label>세대수·호수<input id="units" type="text" inputmode="numeric" autocomplete="off" placeholder="16"></label>
+  <label><span id="priceL">분양가 (천원/평)</span><input id="price" type="text" inputmode="numeric" autocomplete="off" placeholder="14,500"></label>
+ </div>
+ <div class="go"><button class="b p">계산하기</button><button class="b" type="button" id="ex0">예시 보기</button></div>
+ <details><summary>용적률·공사비·PF 바꾸기</summary><div class="g">
+  <label>사업 방식<select id="kind"><option value="sale">분양</option><option value="rent">임대</option></select></label>
+  <label id="rentB">임대 계산 기간 (개월)<input id="rentM" type="text" inputmode="numeric"></label>
+  <label>용적률 (%)<input id="far" type="text" inputmode="decimal"><em id="farH"></em></label>
+  <label>건폐율 (%)<input id="bcr" type="text" inputmode="decimal"></label>
+  <label>공사비 (천원/평)<input id="build" type="text" inputmode="numeric"></label>
+  <label>간접공사비 (직접비의 %)<input id="ind" type="text" inputmode="decimal"></label>
+  <label>분양비 (매출의 %)<input id="sell" type="text" inputmode="decimal"></label>
+  <label>사업기간 (개월)<input id="months" type="text" inputmode="numeric"></label>
+  <label>PF 금액 (천원)<input id="pf" type="text" inputmode="numeric"></label>
+  <label>PF 금리 (연 %)<input id="rate" type="text" inputmode="decimal"></label>
+  <label>취득세 등 (%)<input id="acq" type="text" inputmode="decimal"></label>
+  <label>등기비용 (%)<input id="reg" type="text" inputmode="decimal"></label>
+  <label>부가세 (%)<input id="vat" type="text" inputmode="decimal"></label>
+  <label>층수<input id="floors" type="text" placeholder="예: 지하1/지상5"></label>
+  <label class="w2">대지위치<input id="site" type="text"></label><label class="w2">지역지구<input id="zone" type="text"></label>
+ </div></details>
+ <details><summary>타입별로 나눠 넣기</summary><p class="note" style="margin:0 0 8px">이름 · 분양면적(㎡) · 세대수 · 평단가. 넣으면 위 세대수 대신 이 표로 계산합니다.</p><div id="types"></div></details>
+ <details><summary>세부 항목 직접 입력 (천원)</summary><div id="items"></div></details>
+</form>
+<form class="card" id="fq"><h2>지번으로 채우기<small>선택</small></h2><div class="q"><input id="q" type="text" autocomplete="off" aria-label="지번" placeholder="가평군 조종면 신하리 162"><button class="b" id="qGo">채우기</button></div><p class="note">면적·용도지역·공시지가·경사를 가져옵니다.</p><p id="pc"></p></form></div>
+<div id="msg" role="alert"></div>
+<div id="out"><div class="band"><div class="t">사업손익</div><div class="k" id="kP" aria-live="polite"></div><div id="kM"></div><div class="rc"><span>수입 총계 <b id="kR"></b></span><span>지출 총계 <b id="kC"></b></span></div><div class="act"><button class="b p" id="a4">A4로 보기·PDF</button><button class="b" id="xls">엑셀 저장</button><button class="b" id="link">링크 복사</button></div></div>
+<div class="cols"><div>
+ <section class="card"><h2>수지표<small>단위 천원 · VAT 별도</small></h2><div class="sc" tabindex="0" aria-label="수입 표">
+ <div id="rv"></div></div><div class="sc" tabindex="0" aria-label="지출 표"><div id="ex"></div></div></section>
+</div><div>
+ <section class="card"><h2>민감도<small>사업손익 · 천원</small></h2><div id="sn"></div></section>
+ <section class="card"><h2>먼저 확인할 것</h2><ul id="warn"></ul></section>
+ <section class="card"><h2>AI 해설<small>표의 값만 풀어 씁니다</small></h2><button class="b" id="aiGo">해설 보기 (하루 3건)</button><div id="ai" aria-live="polite"></div></section>
+ <section class="card"><h2>사업개요</h2><div id="ov"></div></section>
+</div></div></div>
+<p class="note">참고용 계산입니다. 공시지가는 시세가 아니며, 세금과 인허가는 세무사·담당 관청과 확인하세요.</p>
+</div>
+<script src="/bizcard/gongbu.js?v=20261213a"></script><script src="/rights/terrain.js?v=20261213a"></script><script src="/rights/parcel.js?v=20261213a"></script><script src="/rights/ai.js?v=20261213a"></script>
+<script src="/suji/calc.js?v=20261213a"></script><script src="/suji/sheet.js?v=20261213a"></script><script src="/suji/ai.js?v=20261213a"></script><script src="/suji/app.js?v=20261213a"></script>
+</body></html>
