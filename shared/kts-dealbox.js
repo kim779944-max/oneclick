@@ -149,7 +149,7 @@
       addr: sell ? S(l.addr || '', 80) : '', man: sell ? m : undefined, phone: tel(b.t) || b.tel || '', who: b.who || '',
       src: { type: src.type || 'paste', name: S(o.source, 60) || S((b.t.match(/^\s*출처\s*[:：]\s*(.+)$/m) || [])[1], 60) || src.name || '붙여넣기', url: url, postedAt: S(o.postedAt, 20) || src.postedAt || ymd(new Date()) },
       raw: b.t.slice(0, 500), gotAt: stamp(), ai: !!ai };
-    if (!sell && !S(o.title, 80) && (x.region || x.propType)) x.title = [x.region, x.propType, x.deal, '구합니다'].filter(Boolean).join(' ');
+    if (!sell && !S(o.title, 80) && (x.region || x.propType)) x.title = [x.region, x.propType, x.deal === '미정' ? '' : x.deal, '구합니다'].filter(Boolean).join(' ');
     if (!sell) { var rb = l.price && r ? r.wonNum(l.price) : 0, ab = o.budget && r ? r.wonNum(o.budget) : 0; x.budget = rb && ab && Math.abs(rb - ab) > 1e4 ? l.price : S(o.budget, 60) || S(l.price, 60) }
     x.fp = h53(sell && l.jibun ? 's|' + squash(l.jibun) + '|' + x.propType + '|' + squash(x.price) + '|' + squash(x.area) : kind + '|' + squash(b.t).slice(0, 900) + (one ? '' : '|' + squash(x.title)), 23);
     x.id = 'dl-' + x.fp; return x;
