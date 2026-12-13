@@ -1752,7 +1752,15 @@ function run(){
       return;
     }
   }
-  busy(true); setHead('조회 중'); setQ('주소 찾는 중');
+  runGo(q,null);
+}
+/* 022 — 사진 화면이 좌표만 넘겼을 때: 주소 찾기를 건너뛰고 그 자리 필지부터(이후는 run 과 같은 코드) */
+function runFromPoint(lat,lon){
+  if(S.busy||!isFinite(lat)||!isFinite(lon)) return;
+  $('#q').value=''; runGo('',{lat:lat,lon:lon,text:''});
+}
+function runGo(q,pt){
+  busy(true); setHead('조회 중'); setQ(pt?'넘겨받은 좌표 · 필지 찾는 중':'주소 찾는 중');
   ['#cSum'].forEach(function(s){ $(s).classList.add('hide') });
   $('#tojiBody').innerHTML=state('ing','토지대장 조회 중…');
   $('#bldBody').innerHTML=state('ing','건축물대장 조회 중…');
@@ -1760,7 +1768,7 @@ function run(){
   S.pnu='';S.jibun='';S.rings=null;S.range=null;S.toji=null;S.ch=null;S.price=null;S.use=null;S.bld=null;S.box=null;
   S.flr=null;S.expo=null;S.units=null;S.unitsAll=null;S.hoSel='';S.bldTotExcl=0;S.bldTotComplete=false;S.cands=null;S.geoNote='';
   var cd=$('#cands'); if(cd){ cd.classList.add('hide'); cd.innerHTML='' }
-  geocode(q).then(function(g){
+  (pt?Promise.resolve(pt):geocode(q)).then(function(g){
     if(!g) throw new Error('주소를 찾지 못했습니다'+(S.geoNote?' (지오코딩 '+S.geoNote+')':'')+' — 지번(예: 조종면 신하리 162-9)으로 다시 넣어 보세요');
     S.lat=g.lat; S.lon=g.lon; S.addr=g.text||q; S.geoPnu=g.pnu||'';
     setQ('필지 찾는 중');
@@ -1772,6 +1780,7 @@ function run(){
     if(!/^\d{19}$/.test(pc.pnu||'')&&/^\d{19}$/.test(S.geoPnu||'')) pc.pnu=S.geoPnu;
     S.pnu=pc.pnu; S.jibun=jp.no; S.jm=jp.jm; S.rings=pc.rings; S.area=pc.area;
     if(pc.addr) S.addr=pc.addr;
+    if(pt) $('#q').value=S.addr||'';
     S.box=expand(bboxOf(pc.rings),2.4);
     paintSum();
     setQ('4대 공부 받는 중');
@@ -2190,6 +2199,7 @@ var KTS_FROM=(location.search.match(/[?&]from=([^&]*)/)||[])[1]||'';
 var KTS_M=decodeURIComponent((location.search.match(/[?&]m=([^&]*)/)||[])[1]||'');
 function ktsBackUrl(){
   if(KTS_FROM==='realty') return '/realty/';
+  if(KTS_FROM==='phj') return '/photo-jibeon/';   /* 022 */
   if(KTS_FROM==='listing') return '/listing/?m='+encodeURIComponent(KTS_M);
   if(KTS_FROM==='build') return '/listing/build.html?m='+encodeURIComponent(KTS_M||'back');
   return '';
@@ -2206,6 +2216,8 @@ if(ktsBackUrl()){
 if(window.KtsParcel){ KtsParcel.bind('#navArea','/area/'); KtsParcel.bind('#navSlope','/slope/') }
 var KP0=window.KtsParcel?KtsParcel.read():{};
 if(KP0.pnu){ try{ runFromParam(KP0) }catch(e){} }
+/* 022 — 주소 없이(또는 주소 칸에 좌표만) 넘어오면 그 좌표의 필지로 시작 */
+else if(KP0.lat!=null&&KP0.lon!=null&&(!KP0.q||/^\s*-?\d+\.\d+\s*,\s*-?\d+\.\d+\s*$/.test(KP0.q))){ if(KP0.tab&&GB_TABS[KP0.tab]) S.tab=KP0.tab; try{ runFromPoint(+KP0.lat,+KP0.lon) }catch(e){} }
 else{
   var pq=KP0.q?encodeURIComponent(KP0.q):(location.search.match(/[?&]q=([^&]*)/)||[])[1];
   if(KP0.tab&&GB_TABS[KP0.tab]) S.tab=KP0.tab;

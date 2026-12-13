@@ -5,9 +5,11 @@
   var API = /pages\.dev$/.test(location.hostname) ? '/api/rights' : 'https://oneclick-4ex.pages.dev/api/rights', F = g.KTS_SUJI.F;
   function payload(B, P) {
     var a = B.a, s = B.sens, S = P && P.slope;
-    return { type: B.rent ? '임대' : '분양', site: a.site || '미입력', zone: a.zone || '', gfa: Math.round(B.gfa), units: B.units, revenue: B.revTot, cost: B.cost, profit: B.profit, margin: Math.round(B.margin * 10) / 10,
-      price: F(B.avgP, 1) + '천원/평', breakeven: B.be ? F(B.be) + '천원/평' : '범위 밖', sensitivity: { priceDown: s[1][0].profit, priceUp: s[1][2].profit, costDown: s[0][1].profit, costUp: s[2][1].profit }, sensitivityRule: '각각 5%씩 바꾼 손익',
-      slopeOver15: S ? S.over15 : null, flags: flags(B, P) };
+    var h = B.rent ? '임대료' : '분양가', w = function (v) { return F(v) + '천원' }, dp = s[1][2].profit - B.profit, dc = s[0][1].profit - B.profit;
+    return { type: B.rent ? '임대' : '분양', site: a.site || '미입력', zone: a.zone || '', units: B.units, revenue: w(B.revTot), cost: w(B.cost), profit: w(B.profit), margin: (Math.round(B.margin * 10) / 10) + '%',
+      price: h + ' ' + F(B.avgP, 1) + '천원/평', breakeven: B.be ? '손익분기 ' + h + ' ' + F(B.be) + '천원/평' : '손익분기는 범위 밖',
+      sensitivity: [h + ' 5% 내리면 손익 ' + w(s[1][0].profit), h + ' 5% 올리면 손익 ' + w(s[1][2].profit), '공사비 5% 내리면 손익 ' + w(s[0][1].profit), '공사비 5% 올리면 손익 ' + w(s[2][1].profit)],
+      mostSensitive: Math.abs(dp) >= Math.abs(dc) ? h : '공사비', slopeOver15: S ? '경사 15° 이상 ' + S.over15 + '%' : '', flags: flags(B, P) };
   }
   function flags(B, P) {
     var f = [], S = P && P.slope; if (S && S.over15 >= 30) f.push('경사 15° 초과 구간이 넓어 토목비 별도'); if (P && /맹지/.test(P.roadSide || '')) f.push('맹지 — 진입도로 확보 비용'); if (!g.KTS_SUJI.N(B.a.pf)) f.push('PF 이자 미반영'); if (B.blank) f.push('분담금·신탁 등 미입력 항목 있음'); if (B.profit < 0) f.push('현재 조건은 손실'); f.push('분양·임대 미달 가능성'); return f;

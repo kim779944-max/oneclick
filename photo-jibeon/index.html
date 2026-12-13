@@ -10,7 +10,7 @@
   · 역지오코딩으로 지번을 뽑아 경사도 앱(autooneclick.com/slope/)으로 넘깁니다.
   · 번지까지 정확한 지번은 브이월드(VWorld) 무료 키가 있을 때 나옵니다.
     키가 없으면 법정리까지 + 좌표로 넘깁니다.
-  · 경사도 앱으로 주소 넘기는 부분은 아래 sendToSlope() 함수 하나입니다.
+  · 경사도·4대 공부로 넘기는 부분은 sendToSlope()·sendToGongbu() 두 함수입니다.
     기존 필지 넘김 규약(/shared/kts-parcel.js)의 {q, jibun, lat, lon} 형식입니다.
   ============================================================ -->
 <meta charset="utf-8" />
@@ -269,10 +269,11 @@
 
     <div class="send">
       <button class="btn primary" id="btnSend" type="button">이 땅 경사도 바로 보기 →</button>
+      <button class="btn primary" id="btnGongbu" type="button">4대 공부 바로 보기 →</button>
       <button class="btn" id="btnCopy" type="button">지번 복사하기</button>
     </div>
     <p class="hint">기존 필지 넘김 규약(q·jibun·lat·lon)대로 주소와 좌표가 함께 넘어가,
-      경사도 앱이 그 자리로 바로 분석을 시작합니다. 주소도 함께 복사해 둡니다.</p>
+      경사도와 4대 공부가 그 자리로 바로 시작합니다. 주소도 함께 복사해 둡니다.</p>
   </section>
 
   <!-- 5. 소스 -->
@@ -689,7 +690,18 @@
     if (addr) copyText(addr, "주소를 복사했습니다 — 경사도 앱에서 붙여넣기 하세요");
     window.open(url, "_blank", "noopener");
   }
+  /* 022 — 같은 자리를 4대 공부로. 번지까지 못 읽었으면(법정리까지만) 주소 대신 좌표로 넘긴다 — 동네 한가운데 필지가 열리지 않게 */
+  function sendToGongbu(){
+    var addr = effectiveAddress(), full = /\d(?:-\d+)?\s*(?:번지)?\s*$/.test(addr || "");
+    var lat = target.lat.toFixed(6), lon = target.lng.toFixed(6);
+    var url = "/gongbu/?q=" + encodeURIComponent(full ? addr : lat + "," + lon) +
+              "&jibun=" + encodeURIComponent(full ? addr : "") +
+              "&lat=" + lat + "&lon=" + lon + "&tab=basic&from=phj";
+    if (full) copyText(addr, "주소를 복사했습니다 — 4대 공부에서 확인하세요");
+    window.open(url, "_blank", "noopener");
+  }
   $("btnSend").onclick = sendToSlope;
+  $("btnGongbu").onclick = sendToGongbu;
   $("btnCopy").onclick = function(){
     var addr = effectiveAddress();
     if (!addr){ toast("아직 조회된 지번이 없습니다"); return; }
