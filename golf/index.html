@@ -61,6 +61,7 @@ figcaption b{color:#fff}
 .sitebar a i{font-style:normal;font-size:10.5px;font-weight:700;color:#C7D7FF;background:rgba(255,255,255,.14);border-radius:6px;padding:1px 6px}
 #toast{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:60;background:#1d2c4f;border:1px solid var(--or);border-radius:999px;padding:9px 15px;font-size:13.5px;max-width:92vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.on{opacity:1}
+#cmpOut[hidden]{display:none!important}
 @media print{.sitebar{display:none}body{padding-bottom:0}}
 </style>
 <link rel="manifest" href="/shared/pwa/golf.webmanifest"></head>
@@ -100,6 +101,7 @@ figcaption b{color:#fff}
     </div>
     <button type="button" id="cmpBtn" style="width:100%;min-height:56px;border:0;border-radius:12px;background:#ff6b00;color:#fff;font-size:17px;font-weight:900;margin-top:12px">출발 맞춰 16컷 비교하기</button>
     <p class="note" id="cmpMsg"></p>
+    <div id="cmpOut" hidden><!-- 505: 영상 올리기 전에는 통째로 숨김 -->
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <figure style="margin:0"><figcaption style="font-weight:800;margin-bottom:6px">선수</figcaption><canvas id="proCv" width="360" height="480" style="width:100%;border-radius:12px;background:#0b1729"></canvas></figure>
       <figure style="margin:0"><figcaption style="font-weight:800;margin-bottom:6px">나</figcaption><canvas id="myCv" width="360" height="480" style="width:100%;border-radius:12px;background:#0b1729"></canvas></figure>
@@ -114,6 +116,7 @@ figcaption b{color:#fff}
     <label style="display:block;margin-top:10px;font-weight:800">내 자세 투명도
       <input type="range" id="ovAlpha" min="10" max="90" value="50" style="width:100%"></label>
     <div id="cmpInfo" style="margin-top:12px;line-height:1.65"></div>
+    </div>
     <video id="proVid" playsinline muted hidden></video>
     <video id="myVid2" playsinline muted hidden></video>
   </section>
@@ -397,6 +400,7 @@ window.__GOLF={FIX:FIX,ORDER:ORDER,GAL:GAL};
   }
   function show(i){
     if(!proFrames.length&&!myFrames.length)return;
+    $('cmpOut').hidden=false;   /* 505 — 첫 컷이 그려질 때 연다 */
     cur=(i+16)%16;
     if(proFrames[cur])$('proCv').getContext('2d').drawImage(proFrames[cur],0,0);
     if(myFrames[cur])$('myCv').getContext('2d').drawImage(myFrames[cur],0,0);
