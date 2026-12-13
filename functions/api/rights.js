@@ -47,7 +47,7 @@ async function ask(key, model, parts, schema, max, ms) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: ac.signal,
-      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.2, maxOutputTokens: max } }),
+      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.2, maxOutputTokens: max, thinkingConfig: { thinkingLevel: 'low' } } }),
     });
     const t = await r.text();
     if (!r.ok) { const e = new Error('upstream_' + r.status); e.status = r.status; throw e; }
