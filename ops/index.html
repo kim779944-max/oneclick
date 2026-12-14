@@ -563,6 +563,19 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   body.mt-open{overflow:hidden}
   body.mt-open .kts-pwa{display:none!important}    /* 앱 설치 띠가 입력창을 가리지 않게 */
   @media(max-width:520px){ .mt-thread .body .mt-in{padding:10px} .mt-c{max-width:92%} }
+  /* ───── 025 응답 가능 불빛 ───── */
+  .mt-pres{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0 14px 10px}
+  .mt-led{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:0;
+    padding:5px 4px;border-radius:12px;border:1px solid var(--line2);background:#0b162c;
+    color:var(--ink3);font-size:12px;font-weight:800;text-align:center}
+  .mt-led .d{flex:none;width:8px;height:8px;border-radius:50%;background:#39496A}
+  .mt-led .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mt-led .sub{display:none;font-size:9.5px;font-weight:700;color:var(--ink3);
+    max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mt-led.on{border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.08);color:var(--ink)}
+  .mt-led.on .d{background:#22C55E;box-shadow:0 0 0 3px rgba(34,197,94,.16),0 0 10px rgba(34,197,94,.5)}
+  .mt-led.on .sub{color:#8FE7B0}
+  @media(min-width:560px){ .mt-led{flex-direction:column;gap:2px;min-height:52px} .mt-led .sub{display:block} }
 </style>
 <link rel="manifest" href="/shared/pwa/ops.webmanifest">
 </head>
@@ -611,6 +624,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   <!-- 024 — 군단 회의실 목록 (ops/meeting.json) -->
   <section class="card mt" id="mtRoom" hidden>
     <div class="ph">💬 군단 회의실 <span class="sub" id="mtCount">불러오는 중…</span></div>
+    <div class="mt-pres" id="mtPres" role="group" aria-label="응답 가능 상태"></div>
     <div class="mt-band" id="mtBand" hidden></div>
     <div class="mt-filters" id="mtFilters"></div>
     <div class="mt-list" id="mtList"></div>
@@ -808,7 +822,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
       pos:{idle:[22.5,49.0], work:[5.5,56.0],  report:[22.5,33.5]}},
     {id:'claude', no:2, name:'클로드(PC)', short:'클로드', role:'PC 클로드 코드팀', dept:'PC 클로드 코드팀',
       pos:{idle:[18.5,21.5], work:[14.8,56.0], report:[4.5,52.0]}},
-    {id:'gemini', no:3, name:'제미나이',   role:'개발팀',          dept:'개발팀',
+    {id:'gemini', no:3, name:'제니', old:'제미나이', role:'개발팀',    dept:'개발팀',
       pos:{idle:[37.6,32.5], work:[25.5,56.0], report:[11.5,52.0]}},
     {id:'gpt',    no:4, name:'챗GPT',     role:'광고/숏츠팀',     dept:'광고/숏츠팀',
       pos:{idle:[58.5,32.5], work:[72.0,56.0], report:[73.0,52.0]}},
@@ -913,6 +927,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
       var s = SEATS[i];
       if (s.dept && (w.indexOf(s.dept) >= 0 || s.dept.indexOf(w) >= 0)) return s.id;
       if (s.name && w.indexOf(s.name) >= 0) return s.id;
+      if (s.old && w.indexOf(s.old) >= 0) return s.id;      /* 025 — 옛 이름으로 적힌 기록도 같은 자리 */
     }
     if (w.indexOf('지니') >= 0) return 'jini';
     return null;
@@ -1520,7 +1535,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     sh.innerHTML = '<div class="sh"><span class="led o"></span>열쇠 — 이 브라우저에만 저장</div>';
     b.appendChild(sh);
     [['gh','GitHub 토큰','지휘창 — inbox/에 지시 올리기'],
-     ['gem','Gemini 열쇠','제미나이(개발팀) 챗'],
+     ['gem','Gemini 열쇠','제니(개발팀) 챗'],
      ['oai','OpenAI 열쇠','챗GPT(광고/숏츠팀) 챗']].forEach(function(t){
       var v = keyGet(t[0]);
       var row = document.createElement('div'); row.className = 'setrow';
@@ -1618,10 +1633,10 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     }, {passive:false});
   })();
 
-  /* ══════════════ 팀 챗 (제미나이 · 챗GPT) ══════════════ */
+  /* ══════════════ 팀 챗 (제니 · 챗GPT) ══════════════ */
   var TEAMS = {
-    gemini: { id:'gemini', name:'제미나이', dept:'개발팀', key:'gem', store:'kts_ops_chat_gemini',
-      sys:'너는 KTS 원클릭(부동산 교환·원클릭 상품)의 개발팀장 제미나이다. 대표님에게 한국어로 짧고 실무적으로 답한다. 실제로 할 수 있는 것만 말하고, 모르면 모른다고 밝힌다.' },
+    gemini: { id:'gemini', name:'제니', dept:'개발팀', key:'gem', store:'kts_ops_chat_gemini',
+      sys:'너는 KTS 원클릭(부동산 교환·원클릭 상품)의 개발팀장 제니다. 대표님에게 한국어로 짧고 실무적으로 답한다. 실제로 할 수 있는 것만 말하고, 모르면 모른다고 밝힌다.' },
     gpt: { id:'gpt', name:'챗GPT', dept:'광고/숏츠팀', key:'oai', store:'kts_ops_chat_gpt',
       sys:'너는 KTS 원클릭의 광고·숏츠팀장 챗GPT다. 대표님에게 한국어로 짧게, 과장 없이 답한다.' }
   };
@@ -1917,6 +1932,10 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   var MT_PEND = 'kts_mt_pending', MT_TAB = 'kts_ops_tab', MT_POLL = 60000;
   var MT_BOSS = '대표님', MT_KINDS = ['의견','반박','질문','확인','결정'];
   var mtData = null, mtFilter = 'open', mtOpenId = null, mtSending = [], mtBusy = false, mtLoadFail = false;
+  var mtStick = true, mtPinT = 0;                  /* 025 — 바닥 고정 */
+  var MT_ALIAS = { '제미나이':'제니' };            /* 025 — 기록은 옛 이름 그대로, 화면에서만 지금 이름 */
+  var MT_PEOPLE = ['지니','코드','써니','제니'];
+  var MT_TTL = { '지니':720, '코드':240, '써니':720, '제니':720 };   /* 분 */
 
   function mt$(id){ return document.getElementById(id); }
   function mtToast(m){ if (window.KTSOPS && window.KTSOPS.toast) window.KTSOPS.toast(m); }
@@ -2122,8 +2141,9 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   }
 
   /* ── 그리기 ── */
+  function mtAlias(n){ return ((mtData && mtData.aliases) || MT_ALIAS)[n] || n; }
   function mtRole(name){
-    var r = (mtData && mtData.roles && mtData.roles[name]) || {};
+    var all = (mtData && mtData.roles) || {}, r = all[mtAlias(name)] || all[name] || {};
     return /^#[0-9a-f]{6}$/i.test(r.color || '') ? r.color : '#A6B4CC';
   }
   function mtFind(id){ return mtData ? mtData.agendas.find(function(a){ return a.id === id; }) : null; }
@@ -2137,6 +2157,29 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
         '<button type="button" class="go" data-up' + (mtBusy ? ' disabled' : '') + '>' + (mtBusy ? '올리는 중…' : '지금 올리기') + '</button>';
       b.querySelector('[data-up]').onclick = mtFlush;
       var k = b.querySelector('[data-k]'); if (k) k.onclick = mtSettings;
+    });
+  }
+  /* 025 — 켜짐 = 스스로 남긴 기록이 on 이고 아직 유효할 때만. 모르면 꺼짐 */
+  function mtPres(name){
+    var p = (mtData && mtData.presence && mtData.presence[name]) || null;
+    if (!p) return { on:false, why:'기록 없음', at:'', by:'' };
+    var t = Date.parse(p.at), ttl = (Number(p.ttlMin) > 0 ? Number(p.ttlMin) : (MT_TTL[name] || 720)) * 60000;
+    var age = Date.now() - t, fresh = isFinite(t) && age > -300000 && age <= ttl;
+    return { on: p.on === true && fresh,
+      why: p.on !== true ? (p.note || '자리 비움') : (fresh ? (p.note || '응답 가능') : '기록 오래됨'), at: p.at || '', by: p.by || '' };
+  }
+  function mtPresence(){
+    var box = mt$('mtPres'); box.textContent = '';
+    MT_PEOPLE.forEach(function(n){
+      var s = mtPres(n), el = document.createElement('div');
+      el.className = 'mt-led' + (s.on ? ' on' : ''); el.dataset.who = n;
+      el.setAttribute('role', 'img');
+      el.setAttribute('aria-label', n + ' ' + (s.on ? '응답 가능' : s.why));
+      el.title = n + ' · ' + (s.on ? '지금 답할 수 있음' : s.why) +
+        (s.at ? ' · 마지막 기록 ' + mtWhen(s.at) + (s.by ? ' (' + s.by + ')' : '') : '');
+      el.innerHTML = '<span class="d"></span><span class="nm">' + mtEsc(n) + '</span><span class="sub">' +
+        mtEsc(s.on ? '응답 가능' : s.why) + '</span>';
+      box.appendChild(el);
     });
   }
   function mtList(){
@@ -2162,7 +2205,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
       box.appendChild(w);
     });
     (mtFilter === 'open' ? op : mtFilter === 'decided' ? de : op.concat(de)).forEach(function(a){
-      var who = a.comments.map(function(c){ return c.by; }).filter(function(n, i, s){ return s.indexOf(n) === i; });
+      var who = a.comments.map(function(c){ return mtAlias(c.by); }).filter(function(n, i, s){ return s.indexOf(n) === i; });
       var b = document.createElement('button'); b.type = 'button'; b.className = 'mt-item'; b.dataset.id = a.id;
       b.innerHTML = '<div class="tp"><span>#' + mtEsc(a.no) + '</span><span class="mt-pill"></span></div>' +
         '<div class="ttl">' + mtEsc(a.title) + '</div><div class="bd">' + mtEsc(a.body) + '</div>' +
@@ -2186,9 +2229,10 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     el.className = 'mt-c' + (c.by === MT_BOSS ? ' me' : '') + (state ? ' wait' : '');
     el.dataset.kind = c.kind;
     var re = c.re && ag.comments.find(function(x){ return x.id === c.re; });
-    el.innerHTML = '<div class="who"><span class="mt-badge" style="color:' + mtRole(c.by) + '">' + mtEsc(c.by) + '</span>' +
+    var shown = mtAlias(c.by), raw = c.by !== shown ? ' title="기록명: ' + mtEsc(c.by) + '"' : '';
+    el.innerHTML = '<div class="who"><span class="mt-badge" style="color:' + mtRole(c.by) + '"' + raw + '>' + mtEsc(shown) + '</span>' +
       '<span class="mt-kind">' + mtEsc(c.kind) + '</span><time>' + mtWhen(c.at) + '</time></div>' +
-      (re ? '<span class="re">↳ ' + mtEsc(re.by) + ': ' + mtEsc(String(re.text).slice(0, 40)) + '</span>' : '') + mtEsc(c.text);
+      (re ? '<span class="re">↳ ' + mtEsc(mtAlias(re.by)) + ': ' + mtEsc(String(re.text).slice(0, 40)) + '</span>' : '') + mtEsc(c.text);
     if (state === 'fail'){
       var b = document.createElement('button'); b.type = 'button'; b.className = 'retry';
       b.textContent = '전송 안 됨 · 다시 시도'; b.onclick = mtFlush; el.appendChild(b);
@@ -2199,7 +2243,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     if (!mtOpenId) return;
     var ag = mtFind(mtOpenId); if (!ag) return;
     var sc = mt$('mtThBody'), box = mt$('mtThIn');
-    var end = toEnd || sc.scrollHeight - sc.scrollTop - sc.clientHeight < 60, keep = sc.scrollTop;
+    var keep = sc.scrollTop;
     mt$('mtThNo').textContent = ag.id; mt$('mtThTitle').textContent = ag.title;
     mtPill(mt$('mtThPill'), ag.status === 'decided' ? 'decided' : 'open');
     box.innerHTML = '<div class="mt-org">' + mtEsc(ag.body) + '<small>' + mtEsc(ag.by) + ' · ' + mtWhen(ag.at) + '</small></div>';
@@ -2212,12 +2256,25 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     mt$('mtDone').hidden = !d;
     if (d) mt$('mtDoneTxt').textContent = '✓ 결정 · ' + mtWhen(d.at) + ' · ' + d.by;
     mtEntry();
-    sc.scrollTop = end ? sc.scrollHeight : keep;
+    if (toEnd || mtStick) mtPin(toEnd); else sc.scrollTop = keep;   /* 위로 올려 읽는 중이면 그 자리 */
   }
+  /* 025 — 높이가 바뀌어도(키보드·글꼴·결정 띠·새 댓글) 다시 바닥에 붙인다 */
+  function mtAtEnd(sc){ return sc.scrollHeight - sc.scrollTop - sc.clientHeight < 48; }
+  function mtPin(force){
+    var sc = mt$('mtThBody');
+    if (mt$('mtThread').hidden) return;
+    if (force) mtStick = true;
+    if (!mtStick) return;
+    var run = function(){ if (mtStick) sc.scrollTop = sc.scrollHeight; };
+    clearTimeout(mtPinT); run();
+    requestAnimationFrame(function(){ run(); requestAnimationFrame(run); });
+    mtPinT = setTimeout(run, 180);
+  }
+  mt$('mtThBody').addEventListener('scroll', function(){ if (!mtBusy) mtStick = mtAtEnd(this); }, { passive:true });
   function mtEntry(){
     var by = mt$('mtBy'), kd = mt$('mtKind');
-    var names = Object.keys((mtData && mtData.roles) || {});
-    if (by.options.length !== names.length){
+    var names = Object.keys((mtData && mtData.roles) || {}).map(mtAlias).filter(function(n, i, a){ return a.indexOf(n) === i; });
+    if (Array.prototype.map.call(by.options, function(o){ return o.value; }).join() !== names.join()){
       var was = by.value; by.textContent = '';
       names.forEach(function(n){ by.add(new Option(n, n)); });
       if (names.indexOf(was) >= 0) by.value = was;
@@ -2230,7 +2287,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     mt$('mtSend').disabled = mt$('mtReopen').disabled = mt$('mtAgSend').disabled = mtBusy;
     mt$('mtSend').textContent = mt$('mtAgSend').textContent = mtBusy ? '올리는 중…' : '올리기';
   }
-  function mtRender(toEnd){ mtBands(); mtList(); mtEntry(); mtThread(toEnd); }
+  function mtRender(toEnd){ mtBands(); mtPresence(); mtList(); mtEntry(); mtThread(toEnd); }
 
   /* ── 탭 · 스레드 열고 닫기 (주소는 replaceState 로만 바꾼다) ── */
   function mtHash(h){ try{ history.replaceState(history.state, '', location.pathname + location.search + h); }catch(e){} }
@@ -2249,16 +2306,19 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     /* 키보드가 올라온 만큼만 줄인다 — 손가락 확대 중에는 건드리지 않는다 */
     var kb = v.scale < 1.05 && window.innerHeight - v.height > 80;
     t.style.height = kb ? v.height + 'px' : ''; t.style.top = kb ? v.offsetTop + 'px' : '';
+    mtPin(false);
   }
   function mtOpen(id){
     mtOpenId = id;
     mt$('mtThread').hidden = false; document.body.classList.add('mt-open');
     mt$('mtMenu').hidden = true; mt$('mtMore').setAttribute('aria-expanded', 'false');
     mtHash('#meeting/' + id); mtThread(true); mtFit();
+    setTimeout(function(){ mtPin(false); }, 260);            /* 높이가 자리 잡은 뒤 — 그새 위로 올렸으면 그대로 */
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ mtPin(false); });
   }
   function mtClose(){
     if (!mtOpenId) return;
-    mtOpenId = null; mt$('mtThread').hidden = true; document.body.classList.remove('mt-open');
+    mtOpenId = null; mtStick = true; mt$('mtThread').hidden = true; document.body.classList.remove('mt-open');
     mtHash('#meeting');
   }
   function mtRoute(){
@@ -2307,6 +2367,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     ta.value = '';
     var ok = await mtSubmit({ t: kind === '결정' ? 'decide' : 'comment', at: at, payload: {
       agenda: mtOpenId, id: 'c-' + mtDay(at) + '-' + at.slice(11, 19).replace(/:/g, '') + '-' + by, by: by, kind: kind, text: text } });
+    mtPin(true);                                     /* 올린 내 댓글이 화면 밖이면 안 된다 */
     if (!ok && !ta.value) ta.value = raw;
     if (ok && kind === '결정') mt$('mtKind').value = '의견';
   }
@@ -2335,6 +2396,7 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   window.addEventListener('storage', function(e){ if (e.key === MT_PEND || e.key === 'kts_gh_token') mtRender(); });
   document.addEventListener('visibilitychange', function(){ if (!document.hidden) mtLoad(); });
   setInterval(function(){ if (!document.hidden) mtLoad(); }, MT_POLL);
+  setInterval(function(){ if (!document.hidden) mtPresence(); }, 60000);   /* 유효 시간이 지나면 저절로 꺼진다 */
 
   if (!/^#meeting/.test(location.hash)) mtTab(mtGet(MT_TAB) === 'room');
   mtRoute(); mtRender();
