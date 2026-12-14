@@ -148,7 +148,7 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 </section>
 
 <section id="v-list" class="band view" hidden>
-  <div class="row" style="margin-top:0"><b id="lHead" style="flex:1 1 200px"></b><input id="lQ" type="search" placeholder="제목·지역 검색"><button class="btn" type="button" data-go="in">수집함에서 더 가져오기</button></div>
+  <div class="row" style="margin-top:0"><b id="lHead" style="flex:1 1 200px"></b><input id="lQ" type="search" placeholder="제목·지역 검색"><button class="btn" type="button" data-go="in">수집함에서 더 가져오기</button><a class="btn" id="deepLink" href="/deep/" hidden>심화편 매물장</a></div>
   <p class="meta">이 목록은 이 기기에만 있는 내부 장부예요. 손님에게는 [매물장 열기]에서 만든 인쇄물·이미지를 보내세요.</p>
   <div id="listBox"></div>
 </section>
@@ -626,6 +626,7 @@ load();pullInbox();fill();render();
 const getJ=u=>fetch(u).then(r=>r.ok?r.json():Promise.reject());
 getJ('data/communities.json?v=20261213a').then(j=>{COMM=j.items||[];cm.data=COMM;saveCm()}).catch(()=>{COMM=Array.isArray(cm.data)?cm.data:[]}).then(()=>{paintCm();buildPrompt();render()});
 getJ('data/msg-presets.json?v=20261213a').then(j=>{PRE=j.items||[];(j.cats||[]).forEach(c=>{CATN[c.id]=c.name});render()}).catch(()=>{});
+if(localStorage.getItem('kts_bm_v1'))$('#deepLink').hidden=false;  /* 027 — 사무실 기기에서만 */
 getJ('/listing/data/listings.json').then(j=>{D.setBase(j.listings);render()}).catch(()=>{});
 const last=ls.get(KLAST);if(last&&!$('#inText').value)$('#inText').value=last;
 fetch(API,{cache:'no-store'}).then(r=>r.json()).then(j=>{kv=!!(j&&j.kv);$('#kvSave').hidden=!kv;$('#kvLoad').hidden=!kv}).catch(()=>{});
