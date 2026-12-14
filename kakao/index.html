@@ -570,7 +570,13 @@ input:focus,textarea:focus,.tab:focus-visible,.chip:focus-visible,a:focus-visibl
     var slow = setTimeout(function () { note('처음 한 번은 PDF 도구를 받느라 조금 걸립니다 — 그동안 등기부 글자를 붙여넣어도 바로 됩니다') }, 12000);
     return Promise.all([lib(), f.arrayBuffer()]).then(function (r) {
       note('등기부 글자 읽는 중…');
-      return r[0].getDocument({ data: r[1], isEvalSupported: false, cMapUrl: '/rights/vendor/cmaps/', cMapPacked: true }).promise;
+      var buf = r[1], alt = buf.slice(0), o = { isEvalSupported: false, cMapUrl: '/rights/vendor/cmaps/', cMapPacked: true };
+      o.data = buf;
+      return r[0].getDocument(o).promise.catch(function (e) {   /* 기기 사본(블롭) 워커를 못 쓰는 브라우저면 원래 주소로 한 번 더 */
+        if (g.pdfjsLib.GlobalWorkerOptions.workerSrc === PJ_WORK) throw e;
+        g.pdfjsLib.GlobalWorkerOptions.workerSrc = PJ_WORK; o.data = alt;
+        return g.pdfjsLib.getDocument(o).promise;
+      });
     }).then(function (d) {
       var out = [], p = Promise.resolve();
       var n = Math.min(d.numPages, 40);
