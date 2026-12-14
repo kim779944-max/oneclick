@@ -126,7 +126,7 @@ input:focus,textarea:focus,.tab:focus-visible,.chip:focus-visible,a:focus-visibl
 (function (g) {
   'use strict';
   var $ = function (s) { return document.querySelector(s); }, root = $('#kakao'), D = root.dataset, P = new URLSearchParams(location.search);
-  var K = g.KTSK = { state: {}, svc: {} }, seq = 0, file = null, svc = 'land', demo = P.get('demo') === '1';
+  var K = g.KTSK = { state: {}, svc: {} }, seq = 0, file = null, svc = 'land', demo = P.get('demo') === '1', sampleOnly = P.get('sample') === '1';
   var VW = '0C4AD93D-75D2-447B-B533-C5ADDD4A5B2F', DOM = 'autooneclick.com', n = 0;   /* 저장소 공용 지도 키(도메인 전용) */
   var TITLE = { land: '1초 토지·건물 종합진단', deed: '등기부 1초 진단' };
   var NOTE = {
@@ -236,6 +236,7 @@ input:focus,textarea:focus,.tab:focus-visible,.chip:focus-visible,a:focus-visibl
     $('#kNote').innerHTML = NOTE[s];
     K.step(2); history.pushState({ k: 2 }, '');
     D.frameMs = Math.round(performance.now() - t0);
+    if (sampleOnly) { var st = sampleFor(s); if (st) { paintSample(st); return Promise.resolve(K.state); } }
     /* 12초 넘게 골격만 남아 있으면 예시 결과로라도 화면을 채운다(시연 보장) */
     var guard = setTimeout(function () {
       if (my !== seq) return;
