@@ -1184,6 +1184,16 @@ function fitToParcel(){
   commitPlace(); setNavLinks(); requestRender(); buildTerrain();
   setTimeout(function(){ buildTerrain() },1200);
 }
+/* 2026-12-14 — 브이월드가 잠깐 막히면(끊김·시간초과·서버 오류) 0.8초·2초 뒤 두 번 더 묻는다.
+   '필지 없음'·열쇠·도메인·한도처럼 다시 물어도 같은 답은 되묻지 않는다. 그 사이 다른 지점을 고르면 멈춘다 */
+function parcelAsk(url,seq,n){
+  function again(){ return new Promise(function(ok){ setTimeout(ok,[800,2000][n]) }).then(function(){ return seq===PCseq?parcelAsk(url,seq,n+1):null }) }
+  return jsonp(url).then(function(j){
+    var rs=j&&j.response, st=String((rs&&rs.status)||'').toUpperCase(), ec=String((rs&&rs.error&&rs.error.code)||'').toUpperCase();
+    var keep=st==='OK'||st==='NOT_FOUND'||/KEY|DOMAIN|LIMIT|PARAM|RANGE|TYPE/.test(st+' '+ec);
+    return keep||n>=2||seq!==PCseq ? j : again();
+  },function(e){ if(n>=2||seq!==PCseq) throw e; return again() });
+}
 function parcelFetch(lat,lon,opt){
   var FIT=!!(opt&&opt.fit);
   if(!S.key){ PC=null; PCF={st:'nokey'}; paintParcelInfo(); paintRangeNotice(); requestRender(); return }
@@ -1193,7 +1203,7 @@ function parcelFetch(lat,lon,opt){
     +'&key='+encodeURIComponent(S.key)+'&domain=autooneclick.com'
     +'&format=json&size=1&page=1&geometry=true&attribute=true&crs=EPSG:4326'
     +'&geomFilter='+encodeURIComponent('POINT('+lon.toFixed(7)+' '+lat.toFixed(7)+')');
-  jsonp(url).then(function(j){
+  parcelAsk(url,seq,0).then(function(j){
     if(seq!==PCseq) return; /* 그 사이 다른 지점을 골랐으면 버린다 */
     var rs=j&&j.response, code=String((rs&&rs.status)||'OK').toUpperCase();
     if(code!=='OK'){ /* 203: 왜 못 읽었는지 구분해서 알린다 */
