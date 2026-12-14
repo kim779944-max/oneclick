@@ -63,6 +63,11 @@ input:focus,textarea:focus,.tab:focus-visible,.chip:focus-visible,a:focus-visibl
 .card ol{margin:8px 0 0;padding-left:20px;font-size:13.5px}
 .card ol li{display:list-item;padding:3px 0;border:0}
 .em{display:inline-block;padding:0 5px;border-radius:5px;background:#FEE500;font-size:11.5px;font-weight:700}
+.gauge{display:flex;gap:4px;margin:2px 0 10px}
+.gauge i{flex:1;height:6px;border-radius:3px;background:#ededed}
+.gauge i.on.good{background:#1E9E6A}
+.gauge i.on.mid{background:#E5A100}
+.gauge i.on.bad{background:#E5533D}
 .sample{margin:0 0 12px;padding:9px 12px;border-radius:10px;background:#fff6cc;color:#6b5a00;font-size:12px;line-height:1.5}
 .note{margin:14px 0 0;color:#6f6f6f;font-size:11.5px;line-height:1.6}
 .note a{color:inherit}
@@ -612,7 +617,7 @@ input:focus,textarea:focus,.tab:focus-visible,.chip:focus-visible,a:focus-visibl
           ['위반건축물', null, '미확인 — 정부24 건축물대장 열람']
         ], cnt = sg.filter(function (x) { return x[1]; }).length;
         D.risks = cnt; K.state.risks = cnt;
-        put('risk', '<div class="big ' + (cnt ? 'bad">위험' : 'na">주의') + ' <small>' + (cnt ? '신호 ' + cnt + '개' : '읽은 범위에 신호 없음 · 미확인 1개') + '</small></div><ul>' + sg.map(function (x) {
+        put('risk', '<div class="gauge"><i></i><i class="' + (cnt ? '' : 'on mid') + '"></i><i class="' + (cnt ? 'on bad' : '') + '"></i></div><div class="big ' + (cnt ? 'bad">위험' : 'na">주의') + ' <small>' + (cnt ? '신호 ' + cnt + '개' : '읽은 범위에 신호 없음 · 미확인 1개') + '</small></div><ul>' + sg.map(function (x) {
           return '<li><b class="' + (x[1] ? 'bad">있음' : x[1] === null ? 'na">미확인' : 'good">없음') + '</b><span>' + (x[1] || x[1] === null ? (x[1] === null ? x[0] + ' ' : '') + x[2] : x[0]) + '</span></li>';
         }).join('') + '</ul><p class="s">소유자 ' + (R.owner ? esc(g.KTS_DEED.mask(R.owner)) : '미확인') + ' · 읽은 기준: ' + esc(R.live) + (etc.length ? '<br>그 밖의 권리: ' + esc(etc.filter(function (x, i) { return etc.indexOf(x) === i; }).join('·')) : '') + '</p>');
 
@@ -632,7 +637,7 @@ input:focus,textarea:focus,.tab:focus-visible,.chip:focus-visible,a:focus-visibl
           } else if (p.sale) {
             var rt = dep ? dep / p.sale * 100 : 0; if (dep) sf = rt >= 80 ? 'high' : 'low';
             h = (dep ? '<div class="big ' + (rt >= 80 ? 'bad' : '') + '">전세가율 ' + rt.toFixed(0) + '% <small>' + (rt >= 80 ? '위험 신호' : '80% 미만') + '</small></div><p>내 보증금 ' + fmt(dep) + ' ÷ 추정 시세 ' + fmt(p.sale) + '</p>' : '<div class="big">추정 시세 ' + fmt(p.sale) + '</div><p class="s">보증금을 넣으면 전세가율을 계산해 드립니다.</p>') +
-              '<p class="s">시세 = ' + F.kind + ' 매매 실거래 ' + p.sn + '건의 ㎡당 중위가 × ' + num(F.area, 2) + '㎡ (' + span() + ' · ' + esc(p.sw) + ' · 면적 ±10%). 전세 실거래는 받지 못해 매매 기준입니다.</p>' + (dep ? '<p class="s">80%는 일반적 참고 기준 · 법정 기준 아님</p>' : '');
+              '<p class="s">시세 = ' + F.kind + ' 매매 실거래 ' + p.sn + '건의 ㎡당 중위가 × ' + num(F.area, 2) + '㎡ (' + span() + ' · ' + esc(p.sw) + ' · 면적 ±10%). 전세 실거래는 받지 못해 매매 기준입니다.</p>' + (dep ? '<p>참고 적정 보증금(전세가율 80%) = <b>' + fmt(p.sale * 0.8) + '</b></p><p class="s">80%는 일반적 참고 기준 · 법정 기준 아님</p>' : '');
           } else h = '<div class="big na">실거래 미확인</div><p class="s">' + p.why + '</p>';
           D.safety = K.state.safety = sf; put('safe', h);
 
