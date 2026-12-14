@@ -10,6 +10,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0b1526">
 <link rel="stylesheet" href="/shared/tour.css?v=20261212a">
+<link rel="stylesheet" href="/tour/3d/b3d.css?v=20261214a">
 <style>
 :root{--navy:#0b1526;--navy2:#0f1c30;--line:#22324e;--ink:#e9effb;--ink2:#b9c7db;--org:#ff6b00;--org2:#ffa347;--gold:#e0b25a}
 *{box-sizing:border-box}
@@ -77,6 +78,15 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
     <select id="pick"><option value="">매물을 불러오는 중…</option></select>
     <div style="margin-top:8px"><label for="tid">매물 번호(직접 입력 가능 · 교환급매물은 EX-001 식)</label><input type="text" id="tid" placeholder="예: BN-2048" autocomplete="off"><small id="tidAuto" style="display:block;color:var(--ink2);font-size:11.5px;margin-top:4px"></small></div>
     <div style="margin-top:8px"><label for="taddr">주소(선택 · 공유 미리보기 제목에 씀)</label><input type="text" id="taddr" placeholder="예: 가평군 조종면 신하리 162-9" autocomplete="off"></div>
+  </div>
+
+  <div class="card" id="b3dCard"><!-- 028 — 3D 통합 -->
+    <h2><i>3D</i>입체로 보기 <small style="color:var(--ink2);font-weight:400">드론 · 건물 · 지형</small></h2>
+    <label for="b3q">주소·지번(위 주소칸과 같은 값)</label>
+    <div class="b3dq"><input type="text" id="b3q" placeholder="예: 서울 동대문구 장안동 310-4" autocomplete="off"><button type="button" class="btn pri" id="b3dOpen" disabled>3D 열기</button></div>
+    <p class="b3dh" id="b3dHint"></p>
+    <div class="b3dsw" id="b3dSw" role="tablist" aria-label="3D 보기 방식"><button type="button" role="tab" data-m="sat" aria-selected="true" disabled>🚁 위성 드론</button><button type="button" role="tab" data-m="city" aria-selected="false" disabled>🏢 도심 3D</button><button type="button" role="tab" data-m="terrain" aria-selected="false" disabled>⛰ 고정밀 3D</button></div>
+    <div id="b3d" hidden></div>
   </div>
 
 
@@ -438,6 +448,17 @@ pre{white-space:pre-wrap;word-break:break-all;background:#0b1526;border:1px soli
   if (toD) toD.onclick = function (e) { var q = addrNow(); if (q) { e.preventDefault(); location.href = '/drone/?q=' + encodeURIComponent(q); } };
   window.__tour = { P: P, build: build, zip: zip, crc32: crc32, single: single };   /* 검수용 */
 })();
+</script>
+<script defer src="/tour/3d/app.js?v=20261214a"></script>
+<script>/* 028 — 3D 카드 켜기. 모듈이 없어도 카드 1~6은 그대로 */
+addEventListener('DOMContentLoaded', function () {
+  var $ = function (i) { return document.getElementById(i); };
+  if (!window.KTS3D) { $('b3dHint').textContent = '3D를 열 수 없습니다 — 인터넷을 확인해 주세요'; return; }
+  var api = KTS3D.mount({ root: $('b3d'), sw: $('b3dSw'), addrInput: $('taddr'), box: $('b3q'), openBtn: $('b3dOpen'), hint: $('b3dHint'), pick: $('pick') });
+  var u = new URLSearchParams(location.search), q = (u.get('q') || '').trim(), m = u.get('b3d');
+  if (q) { $('taddr').value = q; $('taddr').dispatchEvent(new Event('input', { bubbles: true })); }
+  if (m) { $('b3dCard').scrollIntoView(); if (q) api.setMode(m); }
+});
 </script>
 </body>
 </html>

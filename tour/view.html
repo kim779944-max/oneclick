@@ -16,6 +16,7 @@
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="/shared/tour.css?v=20261211d">
+<link rel="stylesheet" href="/tour/3d/b3d.css?v=20261214a">
 <style>
 :root{--navy:#0b1526;--navy2:#0f1c30;--line:#22324e;--ink:#e9effb;--ink2:#b9c7db;--org:#ff6b00;--org2:#ffa347;--gold:#e0b25a}
 *{box-sizing:border-box}
@@ -42,10 +43,13 @@ details.nt{margin-top:8px}details.nt summary{color:var(--ink2);font-size:12px;cu
   <div class="vsw hide" id="vsw" hidden><button type="button" data-v="photo" class="on">📷 입체 사진</button><button type="button" data-v="drone">🚁 드론 뷰</button></div>
   <div id="box"></div>
   <div id="drone" hidden></div>
+  <div class="b3dsw" id="b3dSw" hidden role="tablist" aria-label="3D 보기 방식"><button type="button" role="tab" data-m="sat" aria-selected="true">🚁 위성 드론</button><button type="button" role="tab" data-m="city" aria-selected="false">🏢 도심 3D</button><button type="button" role="tab" data-m="terrain" aria-selected="false">⛰ 고정밀 3D</button></div>
+  <div id="b3d" hidden></div>
   <details class="nt"><summary>보는 방법</summary><p class="note" id="nt"></p></details>
 </div>
 <script src="/shared/tour.js?v=20261211c"></script>
 <script src="/shared/drone3d.js?v=20261211d"></script>
+<script defer src="/tour/3d/app.js?v=20261214a"></script>
 <script>
 (function () {
   var id = (new URLSearchParams(location.search).get('id') || '').replace(/[^A-Za-z0-9_-]/g, '');
@@ -62,6 +66,7 @@ details.nt{margin-top:8px}details.nt summary{color:var(--ink2);font-size:12px;cu
     KTSTour.view(box, t, base);
     nt.textContent = NOTE[t.type] || '';
     droneSetup(t);
+    if (document.readyState === 'loading') addEventListener('DOMContentLoaded', function () { b3dSetup(t); }); else b3dSetup(t);
   }
   /* 475 — 주소·좌표가 있는 투어(또는 &q=)면 [드론 뷰] 스위치를 연다 */
   function droneSetup(t) {
@@ -78,6 +83,21 @@ details.nt{margin-top:8px}details.nt summary{color:var(--ink2);font-size:12px;cu
       nt.textContent = v === 'drone' ? '드론 뷰 · 60초에 한 바퀴 자동 회전 · 가로로 밀어 돌리기 · 두 손가락으로 거리 (내려보는 각 50° 고정) (지형 공개 DEM · 위성 참고용)' : (NOTE[t.type] || '');
     });
     if (qp.get('v') === 'drone') { var db = sw.querySelector('[data-v="drone"]'); if (db) db.click(); }
+  }
+  /* 028 — 드론 뷰 아래 3단(위성·도심·고정밀). 사진 모드·주소 없는 투어에서는 숨긴다 */
+  function b3dSetup(t) {
+    var qp = new URLSearchParams(location.search), q = (qp.get('q') || t.addr || '').trim(), lat = +(qp.get('lat') || t.lat), lon = +(qp.get('lon') || t.lon), m = qp.get('m');
+    var loc = (isFinite(lat) && isFinite(lon) && lat && lon) ? { lat: lat, lon: lon, q: q } : (q ? { q: q } : null);
+    var two = document.getElementById('vsw'), sw = document.getElementById('b3dSw'), root = document.getElementById('b3d'), dr = document.getElementById('drone');
+    if (!loc || two.hidden || !window.KTS3D) return;
+    var api = KTS3D.mount({ root: root, sw: sw, satEl: dr, loc: loc });
+    two.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.v === 'drone') { sw.hidden = false; api.setMode('sat'); } else { sw.hidden = true; root.hidden = true; api.rest(); }
+    });
+    sw.addEventListener('click', function () { nt.textContent = sw.querySelector('[aria-selected="true"]').textContent + ' · 가로로 밀어 돌리기 · 두 손가락으로 거리'; });
+    if (!dr.hidden) sw.hidden = false;
+    if (m === 'city' || m === 'terrain' || m === 'sat') { two.querySelector('[data-v="drone"]').click(); api.setMode(m); }
   }
   function fail() { box.className = 'kts-tour'; box.innerHTML = '<div class="fallback">이 매물의 입체 투어를 찾지 못했습니다.<br><small>링크가 오래됐거나 잘못 복사됐을 수 있습니다. 보낸 분께 다시 받아 주세요.</small></div>'; }
   function fromApi() {      /* 464 — 등록 화면에서 [공유 링크 만들기]로 올린 투어 */
