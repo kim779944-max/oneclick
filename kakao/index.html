@@ -877,7 +877,8 @@ details .body{padding:2px 0 4px}
       if (dep > TT.limit) topWhy = '보증금 ' + fmt(dep) + '이 ' + TT.nm + ' 기준 ' + fmt(TT.limit) + '을 넘어 최우선변제 대상이 아닙니다.';
       else { top = Math.min(TT.amt, dep, price ? price / 2 : TT.amt); topWhy = TT.nm + ' 기준 · 보증금 ' + fmt(TT.limit) + ' 이하 → 최우선변제 ' + fmt(TT.amt) + (price ? ' (주택가액 1/2 한도 적용)' : ''); }
     }
-    var rr = rateOf(F.kind, addr), win = price ? price * rr.rate / 100 : 0;
+    var kk = F.set ? F.kind : (st.kind || F.kind);
+    var rr = rateOf(kk, addr), win = price ? price * rr.rate / 100 : 0;
     var payTop = 0, payRest = 0, pool = 0;
     if (win && dep) {
       payTop = Math.min(dep, top);
@@ -901,7 +902,7 @@ details .body{padding:2px 0 4px}
     var od = R.ownDate, ago = od ? days(od, today()) : 0;
     add('단기 소유권 이전', !od ? 'na' : ago <= 90 ? 'bad' : ago <= 200 ? 'warn' : 'good', !od ? '소유권 취득일을 읽지 못했습니다' : '소유자 취득 ' + dstr(od) + ' (' + Math.floor(ago / 30) + '개월 전)' + (ago <= 200 ? ' — 3~6개월 내 소유권 변동은 전세사기 전형입니다. 집주인 신분·등기권리증을 확인하세요' : ''));
     var gapd = R.ownDate && R.causeDate ? days(R.causeDate, R.ownDate) : 0;
-    add('등기원인–접수 간격', !gapd ? 'na' : gapd > 180 ? 'warn' : 'good', !gapd ? '등기원인일을 읽지 못했습니다' : (R.cause || '원인') + ' ' + dstr(R.causeDate) + ' → 접수 ' + dstr(R.ownDate) + ' (' + Math.round(gapd / 30) + '개월 차)' + (gapd > 180 ? ' — 간격이 크면 명의·서류 이상 여부를 확인하세요' : ''));
+    add('등기원인–접수 간격', !gapd ? 'na' : gapd > 180 ? 'warn' : 'good', !gapd ? '날짜가 하나뿐이라 간격을 보지 못했습니다 — 등기원인일을 확인하세요' : (R.cause || '원인') + ' ' + dstr(R.causeDate) + ' → 접수 ' + dstr(R.ownDate) + ' (' + Math.round(gapd / 30) + '개월 차)' + (gapd > 180 ? ' — 간격이 크면 명의·서류 이상 여부를 확인하세요' : ''));
     var riskyPurpose = F.kind === '오피스텔' || /근린|업무시설/.test(st.purps || '');
     add('용도(위반건축물)', riskyPurpose ? 'warn' : 'na', riskyPurpose ? '오피스텔·근린생활·업무시설은 주거용 임대 시 위반건축물·전입 제한이 있을 수 있습니다 — 정부24 건축물대장에서 위반건축물 표시를 확인하세요' : '건축물대장의 위반건축물 표시는 여기서 볼 수 없습니다 — 정부24에서 확인하세요');
     if (F.kind === '단독·다가구') add('다가구 선순위 보증금', 'na', '다가구는 다른 세입자의 보증금이 등기부에 나오지 않습니다 — 주민센터 전입세대 열람으로 선순위 보증금을 확인하세요');
