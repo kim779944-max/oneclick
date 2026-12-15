@@ -233,6 +233,7 @@ label.lb em{font-style:normal;color:var(--amber2);font-size:10px;margin-left:4px
 .stdgrid button{min-height:46px;font-size:12.5px;font-weight:900;color:#E6EDF7;background:#12203C;border:1px solid var(--line2);border-radius:11px;padding:8px 6px;line-height:1.25;letter-spacing:-.3px}
 .stdgrid button:active{transform:scale(.98);border-color:var(--amber)}
 .stdgrid button b{display:block;font-size:10px;font-weight:800;color:#8FA1B8;margin-top:2px}
+.stdgrid button.wide{grid-column:1 / -1;background:#0F1B33;border-color:rgba(255,107,0,.55);color:#FFD9A6}
 .start .kv.sm{font-size:10.5px;margin-top:6px}
 /* 값 입력 — 화면에 늘 붙어 있는 [이전 칸][다음 칸] + [말해서 넣기][신분증] */
 /* 한 줄로 슬림하게 — 3단(185px)이 입력칸을 덮던 것(2026-11-25) */
@@ -362,6 +363,14 @@ body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.
    <button type="button" data-std="p_consult">컨설팅 전속약정서</button>
   </div>
   <p class="kv sm">비워 둔 칸은 원본 빈칸 그대로 나옵니다 · 표준 양식은 열쇠 없이 무료</p>
+  <div class="stdttl">🗂 채권양도 세트 <em>6칸 → 서류 3장이 한 번에</em></div>
+  <div class="stdgrid" id="crGrid">
+   <button type="button" data-cr="will">채권양도행위 위임장<b>인감 날인 · 민법 제450조</b></button>
+   <button type="button" data-cr="contract">채권양도계약서<b>양도대금 · 진술보증</b></button>
+   <button type="button" data-cr="notice">채권양도 통지서<b>내용증명용 · 사본</b></button>
+   <button type="button" data-cr="set" class="wide">세트로 한 번에 쓰기 — 6칸 → 3장<b>미리보기 · 워드(.docx) · 인쇄</b></button>
+  </div>
+  <p class="kv sm">같은 6칸(위임인 · 수임인 · 양수인 · 채무자 · 채권 종류 · 금액)이 세 서류에 함께 들어갑니다</p>
   <p class="kv sm" style="margin-top:8px">이미 가진 엑셀·한글 파일의 표·글자를 고치려면 → <a href="../viewer/edit.html" style="font-weight:900">표·글자 고치기</a></p>
   <input type="file" id="photoIn" accept="image/*,application/pdf" hidden>
   <div id="regBox" style="display:none">
@@ -571,7 +580,14 @@ body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.
    <button type="button" data-doc="confirm">중개대상물 확인설명서</button>
    <button type="button" data-doc="fee">중개보수 영수증</button>
   </div>
-  <p class="kv">①은 이 앱에서 그대로 작성합니다 · ②·③은 5초 계약서에서 열립니다(한 번에 채우기·4대 공부·별지 자동).</p>
+  <div class="grp">④ 채권양도 세트 — 같은 6칸으로 위임장·계약서·통지서 3장</div>
+  <div class="grid">
+   <button type="button" data-cr2="will">채권양도행위 위임장</button>
+   <button type="button" data-cr2="contract">채권양도계약서</button>
+   <button type="button" data-cr2="notice">채권양도 통지서</button>
+   <button type="button" class="wide" data-cr2="set">세트로 한 번에 쓰기 (3장 · 워드·PDF·이미지)</button>
+  </div>
+  <p class="kv">①은 이 앱에서 그대로 작성합니다 · ②·③은 5초 계약서에서 열립니다(한 번에 채우기·4대 공부·별지 자동). ④는 6칸만 넣으면 세 장이 함께 채워집니다.</p>
  </div>
 </div>
 <script src="../shared/kts-handoff.js?v=20261124b"></script>
@@ -2220,6 +2236,9 @@ $('#formList').onclick = async e => {
   else if (b.dataset.dup) dupForm(b.dataset.dup);
   else if (b.dataset.del) delForm(b.dataset.del);
 };
+/* 516 — 채권양도 세트(위임장·계약서·통지서) — 같은 6칸으로 3장이 함께 채워진다 */
+function goCredit(d){ location.href = 'credit.html' + (d && d !== 'set' ? '?doc=' + encodeURIComponent(d) : ''); }
+$('#crGrid').onclick = e => { const b = e.target.closest('[data-cr]'); if (b) goCredit(b.dataset.cr); };
 
 /* ---------- ② 빈칸 지정 ---------- */
 function snap(){ UNDO.push(JSON.stringify(CUR.fields)); if (UNDO.length > 50) UNDO.shift(); REDO = []; }
@@ -4803,6 +4822,8 @@ $('#storeSheet').addEventListener('click', async e => {
   if (e.target && e.target.id === 'storeSheet'){ $('#storeSheet').classList.remove('on'); return; }
   const cf = e.target.closest('[data-cf]');
   if (cf){ location.href = '/contract/?form=' + encodeURIComponent(cf.dataset.cf); return; }
+  const ccr = e.target.closest('[data-cr2]');
+  if (ccr){ $('#storeSheet').classList.remove('on'); goCredit(ccr.dataset.cr2); return; }
   const dc = e.target.closest('[data-doc]');
   if (dc){
     /* 344 — 중개대상물 확인설명서는 페이지를 떠나지 않고 그 자리에서 바로 연다 */
