@@ -6,7 +6,7 @@
   function $(s, r) { return (r || document).querySelector(s); }
   function each(s, f) { Array.prototype.forEach.call(document.querySelectorAll(s), f); }
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  var DB = { v: 1, cases: {}, ui: { page: 1, audience: 'seller', allView: false } }, id = '', zones = {}, pages = 1, job = null, stage = null, cv = [], zoom = 0, lastP = null, lastShort = false;
+  var DB = { v: 1, cases: {}, ui: { page: 1, audience: 'seller', allView: false } }, id = '', zones = {}, pages = 1, job = null, stage = null, cv = [], zoom = 0, lastP = null, lastShort = false, lastPaper = '';
   try { var o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.cases) { DB = o; DB.ui = DB.ui || { page: 1, audience: 'seller' }; } } catch (e) { }
   function cur() { return DB.cases[id] || null; }
   function view(c) { c = Object.assign({}, c || {}); delete c.internal; return c; }
@@ -108,6 +108,7 @@
     box.innerHTML = P.html(short).join('').replace(/ data-sum="\d+"/g, '').replace(/ contenteditable="true"/g, '');
   }
   function paperClear() { var b = $('#paper'); if (b) b.innerHTML = ''; }
+  function paperRestore() { var b = $('#paper'); if (b && lastPaper) b.innerHTML = lastPaper; }   /* 접기까지 끝낸 종이판을 그대로 되살린다 */
   function fit(P) {                                   /* 종이판: 1장이 넘치면 임대를 부속으로, 표가 넘치면 아래 줄부터 접고 몇 건인지 적는다 */
     var box = $('#paper');
     paperPut(P, false); var short = box.firstChild ? box.firstChild.offsetHeight > A4 : false; if (short) paperPut(P, true);
@@ -119,6 +120,7 @@
         });
       });
     });
+    lastPaper = box.innerHTML;                          /* 접기·생략 표시가 끝난 상태를 그대로 보관 — 인쇄·이미지가 이걸 쓴다 */
     paperClear();
     return short;
   }
@@ -231,7 +233,7 @@
   function shoot() {
     cv = []; $('#prev').innerHTML = '<p>미리보기를 만드는 중입니다…</p>'; zoom = 0;
     var box = $('#paper');
-    return lib().then(function () { paperPut(lastP, lastShort); box.classList.add('cap'); return Array.prototype.slice.call(box.children).reduce(function (p, el) { return p.then(function () { return window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', logging: false, windowWidth: 1280 }).then(function (c) { cv.push(c); }); }); }, Promise.resolve()); })
+    return lib().then(function () { paperRestore(); box.classList.add('cap'); return Array.prototype.slice.call(box.children).reduce(function (p, el) { return p.then(function () { return window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', logging: false, windowWidth: 1280 }).then(function (c) { cv.push(c); }); }); }, Promise.resolve()); })
       .then(function () { box.classList.remove('cap'); paperClear(); $('#prev').innerHTML = ''; cv.forEach(function (c) { $('#prev').appendChild(c); }); size(0); },
         function () { box.classList.remove('cap'); paperClear(); cv = []; $('#prev').innerHTML = '<p>이미지를 만들지 못했습니다. [A4 인쇄·PDF]로 저장해 주세요.</p>'; });
   }
@@ -249,7 +251,7 @@
     back: function () { if (history.length > 1 && document.referrer.indexOf(location.origin) === 0) history.back(); else location.href = '/buyer-match/'; },
     sheet: function () { var on = document.body.classList.toggle('inp'); $('#inBtn').textContent = on ? '종이 보기' : '입력'; $('#inBtn').setAttribute('aria-expanded', on); scrollTo(0, 0); },
     save: function () { $('#dlg').showModal(); shoot(); }, close: function () { $('#dlg').close(); }, png: png,
-    pdf: function () { $('#dlg').close(); paperPut(lastP, lastShort); var t = document.title; document.title = '심화편_' + fname() + '_' + day(); print(); document.title = t; paperClear(); },
+    pdf: function () { $('#dlg').close(); paperRestore(); var t = document.title; document.title = '심화편_' + fname() + '_' + day(); print(); document.title = t; paperClear(); },
     json: function () { out(false); }, backup: function () { out(true); },
     gb: function () { gb(cur(), true); }, tx: function () { paperView(); getTx(cur()); }, ai: function () { paperView(); aiGo(cur()); }, listing: fromListing,
     stok: function () { cur().leases = stage.rows; stage = null; save(); form(); draw(); msg('임대현황을 넣었습니다.'); }, stno: function () { stage = null; $('#stage').innerHTML = ''; },
@@ -296,7 +298,7 @@
   });
   addEventListener('resize', function () { if ($('#dlg').open) size(0); });
   /* 화면에서 인쇄(Ctrl+P·공유)를 바로 눌러도 종이판이 있게. 인쇄 뒤엔 다시 비춰 화면에 겹치지 않게. */
-  addEventListener('beforeprint', function () { var b = $('#paper'); if (!b.children.length) paperPut(lastP, lastShort); });
+  addEventListener('beforeprint', function () { var b = $('#paper'); if (!b.children.length) paperRestore(); });
   addEventListener('afterprint', function () { paperClear(); });
 
   /* 틀 먼저(빈 값 —), 자료는 그다음 */
