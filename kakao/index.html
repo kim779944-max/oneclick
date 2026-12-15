@@ -382,8 +382,8 @@ details .body{padding:2px 0 4px}
       if (own) {
         var m = own.txt.match(/(?:소유자|공유자)\s+([가-힣A-Za-z()㈜]{2,20})/); if (m) R.owner = m[1];
         R.ownDate = own.ds[0] || 0;
-        var c = own.txt.match(/(\d{4}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일)\s*(매매|증여|상속|협의분할에\s*의한\s*상속|신탁|임의경매로\s*인한\s*매각|강제경매로\s*인한\s*매각|공매|교환|판결|분할|현물출자|합병)/);
-        if (c) { R.cause = c[2].replace(/\s+/g, ' '); R.causeDate = own.ds[1] || 0; }
+        var c = own.txt.match(/(매매|증여|상속|협의분할에\s*의한\s*상속|신탁재산의처분|임의경매로\s*인한\s*매각|강제경매로\s*인한\s*매각|공매|교환|판결|분할|현물출자|합병)/);
+        if (c) { R.cause = c[1].replace(/\s+/g, ' '); R.causeDate = own.ds[1] || own.ds[0] || 0; }
         else if (/보존/.test(own.what)) R.cause = '소유권보존';
         var v = own.txt.match(/거래가액\s*금?\s*([\d,]+)/); if (v) R.value = nw(v[1]);
       }
@@ -422,7 +422,7 @@ details .body{padding:2px 0 4px}
       t = t.replace(/\s+/g, ' '); var set = /집합건물|전유부분/.test(t), kind, area = 0, m;
       if (set) {
         kind = /오피스텔|업무시설/.test(t) ? '오피스텔' : /아파트/.test(t) ? '아파트' : '빌라·연립';
-        m = t.slice(Math.max(0, t.search(/전유부분/))).match(/([\d,]+(?:\.\d+)?)\s*(?:㎡|m²|제곱미터)/); area = m ? nw(m[1]) : 0;
+        m = t.slice(Math.max(0, t.search(/전유부분/))).match(/([\d,]+(?:\.\d+)?)\s*(?:㎡|m²|제곱미터)/); area = m ? parseFloat(String(m[1]).replace(/,/g, '')) || 0 : 0;
       } else {
         var h = t.split(/갑\s*구/)[0], rx = /층[^\d㎡]{0,14}([\d,]+(?:\.\d+)?)\s*㎡/g;
         while ((m = rx.exec(h))) area += nw(m[1]);
@@ -682,7 +682,7 @@ details .body{padding:2px 0 4px}
       if (t || q) {
         t = t || {}; q = q || {};
         var up = +t.grndFlrCnt || +q.grnd_flr || 0, dn = +t.ugrndFlrCnt || +q.ugrnd_flr || 0, ht = +t.heit || +q.height || 0;
-        h = [esc(t.bldNm || ''), esc(t.mainPurpsCdNm || ''), esc(t.strctCdNm || ''), up ? (dn ? '지하' + dn + '/' : '') + '지상' + up : '', ht ? '높이 ' + num(ht, 1) + 'm' : up ? '높이 ' + num(up * 3.3, 1) + 'm <span class="em">추정</span>' : ''].filter(Boolean).join(' · ') || '있음(세부 미확인)';
+        h = [String(t.bldNm || '').trim() ? esc(t.bldNm) : '', String(t.mainPurpsCdNm || '').trim() ? esc(t.mainPurpsCdNm) : '', String(t.strctCdNm || '').trim() ? esc(t.strctCdNm) : '', up ? (dn ? '지하' + dn + '/' : '') + '지상' + up : '', ht ? '높이 ' + num(ht, 1) + 'm' : up ? '높이 ' + num(up * 3.3, 1) + 'm <span class="em">추정</span>' : ''].filter(Boolean).join(' · ') || '있음(세부 미확인)';
         S.bldgArea = +t.totArea || 0; S.purps = String(t.mainPurpsCdNm || '') + ' ' + String(t.etcPurps || ''); S.bldgName = String(t.bldNm || '');
         setCell('bldg', h);
         setCell('booknote', [S.bldgArea ? '연면적 ' + num(S.bldgArea, 2) + '㎡' : '', /^\d{8}$/.test(String(t.useAprDay || '').trim()) ? '준공 ' + String(t.useAprDay).trim().replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') : '', (r[3] || []).length > 1 ? '건물 ' + r[3].length + '동 중 가장 큰 동' : ''].filter(Boolean).join(' · ') || '건축물대장 기준');
@@ -874,7 +874,7 @@ details .body{padding:2px 0 4px}
       pool = Math.max(0, win - payTop - senior);
       payRest = Math.min(dep - payTop, pool);
     }
-    var recover = payTop + payRest, short = dep ? Math.max(0, dep - recover) : 0, spare = pool - (dep - payTop);
+    var recover = payTop + payRest, short = dep && win ? Math.max(0, dep - recover) : 0, spare = pool - (dep - payTop);
     var ratio = price && dep ? (dep + senior) / price * 100 : 0;
 
     var sg = [];
@@ -927,7 +927,7 @@ details .body{padding:2px 0 4px}
       + '<div class="grid">'
       + '<div><span>선순위 채권</span><b>' + (senior ? fmt(senior) : '없음') + '</b></div>'
       + '<div><span>예상 낙찰가</span><b>' + (win ? fmt(win) : '시세 필요') + '</b></div>'
-      + '<div><span>회수 가능</span><b class="' + (short ? 'bad' : dep ? 'good' : '') + '">' + (dep ? fmt(recover) : '보증금 필요') + '</b></div>'
+      + '<div><span>회수 가능</span><b class="' + (short ? 'bad' : dep && win ? 'good' : '') + '">' + (dep ? (win ? fmt(recover) : '시세 필요') : '보증금 필요') + '</b></div>'
       + '<div><span>최우선변제</span><b>' + (dep ? fmt(top) : '보증금 필요') + '</b></div>'
       + '</div>'
       + '<h3>전세사기 위험 신호</h3><ul>' + sg.map(function (x) {
