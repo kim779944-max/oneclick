@@ -6,7 +6,7 @@
   function $(s, r) { return (r || document).querySelector(s); }
   function each(s, f) { Array.prototype.forEach.call(document.querySelectorAll(s), f); }
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  var DB = { v: 1, cases: {}, ui: { page: 1, audience: 'seller', allView: false } }, id = '', zones = {}, pages = 1, job = null, stage = null, cv = [], zoom = 0;
+  var DB = { v: 1, cases: {}, ui: { page: 1, audience: 'seller', allView: false } }, id = '', zones = {}, pages = 1, job = null, stage = null, cv = [], zoom = 0, lastP = null, lastShort = false;
   try { var o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.cases) { DB = o; DB.ui = DB.ui || { page: 1, audience: 'seller' }; } } catch (e) { }
   function cur() { return DB.cases[id] || null; }
   function view(c) { c = Object.assign({}, c || {}); delete c.internal; return c; }
@@ -83,8 +83,11 @@
       '<h2>급매 적정가<small>추정 · 시세 = 연 임대 ÷ 목표 수익률 ' + (R.ex === null ? '미입력' : R.ex + '%') + '</small></h2>' + tbl(['기준', '시세', '공사비', '적정 매수가'], R.fair.map(function (f) { return tr([f.n, f.value === null ? '계산 불가' : eok(f.value), f.cost === null ? '미확인' : f.cost ? eok(f.cost) : '없음', f.buy === null ? '계산 불가' : eok(f.buy)], '', [1, 2, 3]); }), 'sm') +
       '<p class="fn">적정 매수가 = (시세 − 공사비) ÷ (1 + 부대비 ' + com((num(nb.acqPct) || 0) + (num(c.riskPct) || 0), 1) + '%)' + (num(c.roadPremiumPct) ? ' · 대로변 프리미엄 ' + num(c.roadPremiumPct) + '% 반영' : '') + '</p>' +
       '<h2>신축 vs 리모델링</h2>' + tbl(['구분', '법정 상한', '조례 상한' + (R.city ? '(' + R.city + ')' : ''), '이 건물'], [
-        tr(['용적률', z ? z.farMax + '%' : '미확인', R.ord === null ? '조례 확인 필요' : R.ord + '%', R.far === null ? '미확인' : R.far.toFixed(1) + '%'], '', [1, 2, 3]), tr(['건폐율', z ? z.bcr + '%' : '미확인', '조례 확인 필요', num(c.bcr) === null ? '미확인' : num(c.bcr) + '%'], '', [1, 2, 3])], 'sm') +
-      '<p class="fn">신축 지상 ' + (R.newPy === null ? '계산 불가' : com(c.site, 1) + '㎡ × ' + R.ord + '% = ' + com(R.newPy, 1) + '평') + ' · 기존 지상 ' + (R.groundPy === null ? '미확인' : com(R.groundPy, 1) + '평') + (R.diffPy === null ? '' : ' → ' + (R.diffPy < 0 ? '−' : '+') + Math.abs(R.diffPy).toFixed(1) + '평') + '</p>' +
+        tr(['용적률', R.lawFar === null ? '미확인' : R.lawFar + '%', R.ord === null ? '조례 확인 필요' : R.ord + '%' + (R.ordBasis === '법정' ? '*' : R.ordBasis === '입력' ? '†' : ''), R.far === null ? '미확인' : R.far.toFixed(1) + '%'], '', [1, 2, 3]),
+        tr(['건폐율', R.lawBcr === null ? '미확인' : R.lawBcr + '%', R.ordBcr === null ? '조례 확인 필요' : R.ordBcr + '%' + (R.ordBasis === '법정' ? '*' : R.ordBasis === '입력' ? '†' : ''), num(c.bcr) === null ? '미확인' : num(c.bcr) + '%'], '', [1, 2, 3])], 'sm') +
+      '<p class="fn">신축 지상 ' + (R.newPy === null ? '계산 불가' : com(c.site, 1) + '㎡ × ' + R.ord + '% = ' + com(R.newPy, 1) + '평') + ' · 기존 지상 ' + (R.groundPy === null ? '미확인' : com(R.groundPy, 1) + '평') + (R.diffPy === null ? '' : ' → ' + (R.diffPy < 0 ? '−' : '+') + Math.abs(R.diffPy).toFixed(1) + '평') +
+        (num(c.bcr) === null || R.ordBcr === null ? '' : ' · 건폐율 ' + num(c.bcr) + '% ' + (num(c.bcr) > R.ordBcr ? '> 조례 ' + R.ordBcr + '% (이미 넘음 — 증축·별동 불가)' : '≤ 조례 ' + R.ordBcr + '%')) + '</p>' +
+      (R.ordSrc || R.ordBasis === '법정' || R.ordBasis === '입력' ? '<p class="fn">' + [R.ordSrc ? '조례 기준: ' + esc(R.ordSrc) : '', R.ordBasis === '법정' ? (R.cityFull ? '* ' + esc(R.cityFull) + ' 조례표에 이 용도지역이 없어 법정 상한으로 계산했습니다' : '* 조례 표에 없는 지자체라 법정 상한으로 계산했습니다 — 조례는 이보다 낮은 것이 보통입니다') : '', R.ordBasis === '입력' ? '† 조례 용적률·건폐율은 입력한 값' : '', '지구단위계획·완화 특례는 따로 봅니다'].filter(Boolean).join(' · ') + '</p>' : '') +
       '<h2>수지 비교<small>추정 · 매입가 ' + eok(buy) + ' 기준 · 관리비 제외</small></h2>' + tbl(['항목', '현상유지', '리모델링', '신축'], [
         row('총투자비', function (p) { return p.inv === null ? '계산 불가' : eok(p.inv); }), row('월 임대', function (p) { return p.rent === null ? '계산 불가' : com(p.rent) + '만'; }), row('연 수익률', function (p) { return pct(p.yld, 2); }), row('엑시트가', function (p) { return p.exit === null ? '계산 불가' : eok(p.exit); }), row('손익', function (p) { return p.pnl === null ? '계산 불가' : C.sEok(p.pnl); })], 'sm') +
       (own !== null ? '<h2>신축 사업비</h2>' + tbl(['항목', '매입 인수', '기보유 인수', '산출 근거'], [
@@ -99,9 +102,15 @@
     function html(short) { return kinds.map(function (k, i) { return wrap(k, i, k === '요약' ? sumPage(v, R, S, short && R.need1) : k === '부속 1' ? page2(v, R, S) : page3(v, R, S)); }); }
     return { html: html, n: N, R: R, S: S };
   }
+  /* 종이판(#paper)은 인쇄·이미지용으로만 쓴다. 화면에 두 번 나오지 않게 필요한 동안만 채우고 바로 비운다. */
+  function paperPut(P, short) {
+    var box = $('#paper'); if (!P) return;
+    box.innerHTML = P.html(short).join('').replace(/ data-sum="\d+"/g, '').replace(/ contenteditable="true"/g, '');
+  }
+  function paperClear() { var b = $('#paper'); if (b) b.innerHTML = ''; }
   function fit(P) {                                   /* 종이판: 1장이 넘치면 임대를 부속으로, 표가 넘치면 아래 줄부터 접고 몇 건인지 적는다 */
-    var box = $('#paper'), put = function (s) { box.innerHTML = P.html(s).join('').replace(/ data-sum="\d+"/g, '').replace(/ contenteditable="true"/g, ''); };
-    put(false); var short = box.firstChild.offsetHeight > A4; if (short) put(true);
+    var box = $('#paper');
+    paperPut(P, false); var short = box.firstChild ? box.firstChild.offsetHeight > A4 : false; if (short) paperPut(P, true);
     Array.prototype.forEach.call(box.children, function (pg) {
       ['.tx', '.trim'].forEach(function (q) {
         Array.prototype.forEach.call(pg.querySelectorAll(q), function (t) {
@@ -110,10 +119,12 @@
         });
       });
     });
+    paperClear();
     return short;
   }
   function draw() {
-    var c = cur(), P = build(c); pages = P.n; document.body.classList.toggle('has', !!c); var short = fit(P);
+    var c = cur(), P = build(c); pages = P.n; document.body.classList.toggle('has', !!c);
+    lastP = P; var short = lastShort = fit(P);
     $('#deepSheet').innerHTML = P.html(short).join('');
     turn(Math.min(DB.ui.page || 1, pages), true);
     each('[data-aud]', function (b) { b.setAttribute('aria-pressed', b.dataset.aud === DB.ui.audience); });
@@ -129,13 +140,14 @@
 
   /* ── 입력 ── 칸 순서 = 종이 순서. [이름, 라벨, 종류(없으면 숫자)] */
   var TX = 't', BOOL = 'b';
+  var ORDC = ['자동(주소로)'].concat(window.KTS_ORD ? window.KTS_ORD.names() : []);   /* 조례 표에 든 지자체 */
   var SEC = [
-    ['물건', [['title', '물건명', TX], ['jibun', '지번 주소', TX], ['road', '도로명', TX], ['site', '대지 ㎡'], ['zone', '용도지역', TX], ['built', '준공', TX], ['floors', '층수', TX], ['grossGround', '지상 연면적 ㎡'], ['grossTotal', '전체 연면적 ㎡'], ['far', '용적률 %'], ['bcr', '건폐율 %'], ['ask', '호가(만원)'], ['buy', '매입가(만원)']], null, '<div class="act"><button type="button" class="b" data-a="gb">4대 공부 다시 받기</button></div>'],
+    ['물건', [['title', '물건명', TX], ['jibun', '지번 주소', TX], ['road', '도로명', TX], ['site', '대지 ㎡'], ['zone', '용도지역', TX], ['ordCity', '지자체 조례', ORDC], ['built', '준공', TX], ['floors', '층수', TX], ['grossGround', '지상 연면적 ㎡'], ['grossTotal', '전체 연면적 ㎡'], ['far', '용적률 %'], ['bcr', '건폐율 %'], ['ask', '호가(만원)'], ['buy', '매입가(만원)']], null, '<div class="act"><button type="button" class="b" data-a="gb">4대 공부 다시 받기</button></div>'],
     ['① 등기부 요약', [['fx', '환율 원/$'], ['cancel.mode', '말소 방식', ['상환말소', '인수후말소']], ['cancel.pledgeeConsent', '동의할 질권자', TX]], [['debts', '채무', [['no', '순위', TX], ['date', '접수일', TX], ['bank', '권리자', TX], ['debtor', '채무자', TX], ['max', '채권최고액(만원)'], ['maxUsd', '외화 최고액($)'], ['principal', '실제 원금(만원)'], ['note', '비고', TX], ['unlisted', '요약표 미기재', BOOL]]], ['liens', '질권·부기등기(합계 제외)', [['no', '순위', TX], ['holder', '질권자', TX], ['kind', '종류', TX], ['amount', '금액(만원)']]]], '<div class="act"><label class="b">등기부 PDF 읽기<input type="file" accept="application/pdf" data-file="deed"></label></div><p class="hint">PDF는 이 기기 안에서만 읽고 표의 칸만 남깁니다.</p>'],
     ['② 권리분석', ['가압류', '압류', '가처분', '경매개시결정', '공동담보', '지상권', '전세권', '임차권', '말소미확인'].map(function (k) { return ['risks.' + k, k + ' 건수']; }).concat([['risks.신탁', '신탁등기', BOOL]])],
     ['③ 임대현황', [], [['leases', '호실', [['room', '층·호수', TX], ['use', '상호', TX], ['pyeong', '평수'], ['deposit', '보증금(만원)'], ['rent', '월임대(만원)'], ['mgmt', '관리비(만원)'], ['from', '계약일', TX], ['to', '만기일', TX], ['note', '비고', TX], ['vacant', '공실', BOOL]]]], '<div class="act"><label class="b">임대표 사진 읽기<input type="file" accept="image/*" data-file="rent"></label><button type="button" class="b" data-a="listing">매물장에서 가져오기</button></div><div id="stage"></div>'],
     ['④ 시세·실거래', [['txKind', '거래 종류', D.kinds], ['txWindowMonths', '기간(개월)', ['24', '36']], ['exitYieldPct', '목표 수익률 %'], ['roadPremiumPct', '대로변 프리미엄 %'], ['riskPct', '추가 여유 %'], ['record.price', '아는 신고가 평당(만원)'], ['record.date', '그 시기', TX], ['record.src', '그 출처', TX]], [['rentMarket', '주변 임대시세 (출처가 없으면 표에 나오지 않습니다)', [['part', '구분', TX], ['low', '평당 최저(만원)'], ['high', '평당 최고(만원)'], ['dep', '보증금 조건', TX], ['src', '출처(필수)', TX], ['date', '확인일', TX], ['real', '실계약', BOOL]]]], '<div class="act"><button type="button" class="b o" data-a="tx">실거래 받기</button></div>'],
-    ['⑤ 신축 vs 리모델링', [['ordFar', '조례 용적률 %'], ['renew.costPerPyeong', '리모델링 평당(만원)'], ['renew.cost', '리모델링 총액(만원)'], ['newBuild.grossPyeong', '신축 연면적(평)'], ['newBuild.buildPerPyeong', '신축 평당(만원)'], ['newBuild.demo', '철거(만원)'], ['newBuild.designFin', '설계·감리·금융(만원)'], ['newBuild.returnYieldPct', '신축 후 수익률 %']]],
+    ['⑤ 신축 vs 리모델링', [['ordFar', '조례 용적률 %'], ['ordBcr', '조례 건폐율 %'], ['renew.costPerPyeong', '리모델링 평당(만원)'], ['renew.cost', '리모델링 총액(만원)'], ['newBuild.grossPyeong', '신축 연면적(평)'], ['newBuild.buildPerPyeong', '신축 평당(만원)'], ['newBuild.demo', '철거(만원)'], ['newBuild.designFin', '설계·감리·금융(만원)'], ['newBuild.returnYieldPct', '신축 후 수익률 %']]],
     ['⑥ 수지분석', [['newBuild.acqPct', '취득세·부대비 %'], ['finance.loan', '승계 대출(만원)'], ['finance.ratePct', '금리 %'], ['finance.depositTakeover', '승계 보증금(만원)'], ['finance.cost', '금융비(만원)']]],
     ['⑦ 협상 포인트', [], null, '<p class="hint">문장은 종이에서 바로 눌러 고칩니다. 다 지우면 자동 문장으로 돌아갑니다.</p><div class="act"><button type="button" class="b" data-a="ai">AI 보강</button></div>'],
     ['내부 메모 (종이·저장에 나오지 않음)', [['internal.targetExit', '목표 엑시트가(만원)'], ['internal.memo', '메모', 'm']], null, '<div class="act"><button type="button" class="b" data-a="backup">내부 포함 백업</button><button type="button" class="b" data-a="del">이 물건 지우기</button></div>']
@@ -175,6 +187,7 @@
     return D.gongbu(c.jibun).then(function (r) {
       if (!r.ok) { msg(r.why + '. 칸은 손으로 채울 수 있습니다.'); return false; }
       Object.keys(r.v).forEach(function (k) { var v = r.v[k]; if (v !== null && v !== '' && (fill || k === 'pnu' || c[k] === undefined || c[k] === null || c[k] === '')) c[k] = v; });
+      if (r.addrFull && (fill || !c.addrFull)) c.addrFull = r.addrFull;      /* 「장안동 310-4」만 적어도 조례를 찾을 수 있게 전체 주소를 남긴다 */
       c.gbAt = new Date().toISOString().slice(0, 10); save(); if (cur() === c) { form(); draw(); picker(); }
       msg('4대 공부를 채웠습니다(토지이음·건축HUB).' + (r.miss.length ? ' 못 받은 것: ' + r.miss.join(', ') : '') + (r.more ? ' 건물이 ' + r.more + '동이라 가장 큰 동을 넣었습니다.' : '')); return true;
     });
@@ -217,10 +230,10 @@
   function lib() { return window.html2canvas ? Promise.resolve() : new Promise(function (ok, no) { var s = document.createElement('script'); s.src = '/v/lib/html2canvas.min.js'; s.onload = ok; s.onerror = function () { s.remove(); no(new Error('lib')); }; document.head.appendChild(s); }); }
   function shoot() {
     cv = []; $('#prev').innerHTML = '<p>미리보기를 만드는 중입니다…</p>'; zoom = 0;
-    var box = $('#paper'), list = Array.prototype.slice.call(box.children);
-    return lib().then(function () { box.classList.add('cap'); return list.reduce(function (p, el) { return p.then(function () { return window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', logging: false, windowWidth: 1280 }).then(function (c) { cv.push(c); }); }); }, Promise.resolve()); })
-      .then(function () { box.classList.remove('cap'); $('#prev').innerHTML = ''; cv.forEach(function (c) { $('#prev').appendChild(c); }); size(0); },
-        function () { box.classList.remove('cap'); cv = []; $('#prev').innerHTML = '<p>이미지를 만들지 못했습니다. [A4 인쇄·PDF]로 저장해 주세요.</p>'; });
+    var box = $('#paper');
+    return lib().then(function () { paperPut(lastP, lastShort); box.classList.add('cap'); return Array.prototype.slice.call(box.children).reduce(function (p, el) { return p.then(function () { return window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', logging: false, windowWidth: 1280 }).then(function (c) { cv.push(c); }); }); }, Promise.resolve()); })
+      .then(function () { box.classList.remove('cap'); paperClear(); $('#prev').innerHTML = ''; cv.forEach(function (c) { $('#prev').appendChild(c); }); size(0); },
+        function () { box.classList.remove('cap'); paperClear(); cv = []; $('#prev').innerHTML = '<p>이미지를 만들지 못했습니다. [A4 인쇄·PDF]로 저장해 주세요.</p>'; });
   }
   function size(d) { zoom = d ? Math.max(-3, Math.min(6, zoom + d)) : 0; var w = Math.min(718, $('#prev').clientWidth - 16) * Math.pow(1.25, zoom); cv.forEach(function (c) { c.style.width = w + 'px'; c.style.height = 'auto'; c.style.maxWidth = 'none'; }); }
   function png() {
@@ -236,7 +249,7 @@
     back: function () { if (history.length > 1 && document.referrer.indexOf(location.origin) === 0) history.back(); else location.href = '/buyer-match/'; },
     sheet: function () { var on = document.body.classList.toggle('inp'); $('#inBtn').textContent = on ? '종이 보기' : '입력'; $('#inBtn').setAttribute('aria-expanded', on); scrollTo(0, 0); },
     save: function () { $('#dlg').showModal(); shoot(); }, close: function () { $('#dlg').close(); }, png: png,
-    pdf: function () { $('#dlg').close(); var t = document.title; document.title = '심화편_' + fname() + '_' + day(); print(); document.title = t; },
+    pdf: function () { $('#dlg').close(); paperPut(lastP, lastShort); var t = document.title; document.title = '심화편_' + fname() + '_' + day(); print(); document.title = t; paperClear(); },
     json: function () { out(false); }, backup: function () { out(true); },
     gb: function () { gb(cur(), true); }, tx: function () { paperView(); getTx(cur()); }, ai: function () { paperView(); aiGo(cur()); }, listing: fromListing,
     stok: function () { cur().leases = stage.rows; stage = null; save(); form(); draw(); msg('임대현황을 넣었습니다.'); }, stno: function () { stage = null; $('#stage').innerHTML = ''; },
@@ -282,6 +295,9 @@
     this.addr.value = ''; this.addr.blur(); open(k); gb(c, false).then(function (ok) { if (ok && cur() === c) getTx(c); });
   });
   addEventListener('resize', function () { if ($('#dlg').open) size(0); });
+  /* 화면에서 인쇄(Ctrl+P·공유)를 바로 눌러도 종이판이 있게. 인쇄 뒤엔 다시 비춰 화면에 겹치지 않게. */
+  addEventListener('beforeprint', function () { var b = $('#paper'); if (!b.children.length) paperPut(lastP, lastShort); });
+  addEventListener('afterprint', function () { paperClear(); });
 
   /* 틀 먼저(빈 값 —), 자료는 그다음 */
   picker(); form(); draw(); window.__deepReady = performance.now();

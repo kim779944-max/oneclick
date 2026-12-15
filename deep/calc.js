@@ -76,10 +76,18 @@
     R.gap = gap(R.mkt.med); R.gapLow = gap(R.mkt.low); R.gapHigh = gap(R.mkt.high);
     R.upRent = all(R.mkt.high, R.rentPy, R.inn.py) ? (R.mkt.high - R.rentPy) * R.inn.py : null;
 
-    /* ⑤ 신축 vs 리모델링 */
-    var z = (zones || {})[c.zone] || null, city = z && z.ord ? Object.keys(z.ord).filter(function (n) { return String(c.jibun || '').indexOf(n) === 0; })[0] : null;
-    R.zone = z; R.city = city || '';
-    R.ord = num(c.ordFar) || (city ? z.ord[city] : null);
+    /* ⑤ 신축 vs 리모델링 — 조례 상한은 주소로 지자체를 찾아 내장 표에서 꺼낸다 (data/ordinance.js)
+       지자체를 못 찾으면 법정 상한으로 계산하되 「법정 상한 기준」이라고 밝힌다. 조례값을 법정값으로 바꿔 말하지 않는다. */
+    var z = (zones || {})[c.zone] || null, O = g.KTS_ORD || null;
+    var oc = O ? ((c.ordCity && !/^자동/.test(String(c.ordCity))) ? O.byName(c.ordCity) : O.city(String(c.addrFull || c.jibun || '') + ' ' + String(c.road || ''))) : null;
+    R.zone = z; R.city = oc ? oc.short : ''; R.cityFull = oc ? oc.name : ''; R.ordSrc = oc ? oc.src : '';
+    R.lawFar = z && z.farMax !== undefined ? z.farMax : (O && O.law.far[c.zone] !== undefined ? O.law.far[c.zone] : null);
+    R.lawBcr = z && z.bcr !== undefined ? z.bcr : (O && O.law.bcr[c.zone] !== undefined ? O.law.bcr[c.zone] : null);
+    var ordFar = oc && c.zone ? oc.far[c.zone] : undefined, ordBcr = oc && c.zone ? oc.bcr[c.zone] : undefined;
+    ordFar = ordFar === undefined ? null : ordFar; ordBcr = ordBcr === undefined ? null : ordBcr;
+    R.ordBasis = num(c.ordFar) !== null ? '입력' : ordFar !== null ? '조례' : R.lawFar !== null ? '법정' : '';
+    R.ord = num(c.ordFar) !== null ? num(c.ordFar) : ordFar !== null ? ordFar : R.lawFar;
+    R.ordBcr = num(c.ordBcr) !== null ? num(c.ordBcr) : ordBcr !== null ? ordBcr : R.lawBcr;
     R.far = num(c.far) || (all(num(c.grossGround), num(c.site)) ? c.grossGround / c.site * 100 : null);
     R.newPy = all(R.ord, num(c.site)) ? c.site * R.ord / 100 / PY : null;
     R.diffPy = all(R.newPy, R.groundPy) ? r1(r1(R.newPy) - r1(R.groundPy)) : null;        /* 표기값(소수 1자리)끼리 뺀다 */
@@ -142,8 +150,14 @@
     else if (R.ord === null) S.build = '비교 보류 (조례 확인 전) — 기존 용적률 ' + R.far.toFixed(1) + '%, 이 지자체 조례 상한 확인 필요';
     else {
       var d = R.far - R.ord, cost = R.costGap === null ? '' : ', 공사비 ' + sEok(R.costGap) + E;
-      S.build = d > 0 ? '결론: 대수선·리모델링 유리 — 기득권 ' + R.far.toFixed(1) + '% > 조례 ' + R.ord + '%, 신축 시 지상 ' + (R.diffPy === null ? '면적 미확인' : '−' + Math.abs(R.diffPy).toFixed(1) + '평') + cost
-        : '결론: 신축 검토 가치 있음 — 기존 ' + R.far.toFixed(1) + '% < 조례 ' + R.ord + '%, 신축 시 지상 ' + (R.diffPy === null ? '면적 미확인' : '+' + Math.abs(R.diffPy).toFixed(1) + '평') + cost;
+      var what = R.ordBasis === '입력' ? '입력한 조례 상한 ' : R.ordBasis === '조례' ? '조례 ' : '법정 상한 ';
+      var who = R.ordBasis === '조례' && R.city ? R.city + ' ' : '';
+      var tail = R.ordBasis === '법정' ? (R.cityFull ? ' (' + R.cityFull + ' 조례표에 이 용도지역이 없어 법정 상한으로 계산 — 조례 확인 필요)' : ' (조례 표에 없는 지자체 — 법정 상한 기준, 조례는 더 낮을 수 있음)') : '';
+      var dd = R.diffPy === null ? '면적 미확인' : (R.diffPy < 0 ? '−' : '+') + Math.abs(R.diffPy).toFixed(1) + '평';
+      if (d > 0.5) S.build = '결론: 기존 건물이 조례 초과 — 리모델링 유지 유리 (기존 ' + R.far.toFixed(1) + '% > ' + who + what + R.ord + '%, 신축 시 지상 ' + dd + cost + ')' + tail;
+      else if (d > -1) S.build = '결론: 조례 상한에 붙어 있음 — 신축 여력 없음, 리모델링 유지 유리 (기존 ' + R.far.toFixed(1) + '% = ' + who + what + R.ord + '%' + cost + ')' + tail;
+      else if (R.ord - R.far < 20) S.build = '결론: 신축 여력 거의 없음 — 리모델링 우선 (기존 ' + R.far.toFixed(1) + '% < ' + who + what + R.ord + '%, 신축 시 지상 ' + dd + cost + ')' + tail;
+      else S.build = '결론: 신축 여력 있음 (기존 ' + R.far.toFixed(1) + '% < ' + who + what + R.ord + '% = +' + (R.ord - R.far).toFixed(1) + '%p, 신축 시 지상 ' + dd + cost + ')' + tail;
     }
     var b = R.best[1];
     S.suji = b.inv === null ? null : R.best[0] + ': 총투자비 ' + eok(b.inv) + ' · 연 수익률 ' + (b.yld === null ? '계산 불가' : b.yld.toFixed(2) + '%') + ' · 엑시트 ' + (b.exit === null ? '계산 불가' : eok(b.exit) + ' (목표 수익률 ' + R.ex + '%, 손익 ' + sEok(b.pnl) + ', 추정)') + (R.ren.pnl === null && R.renewCost !== null ? ' · 리모델링 후는 주변 임대시세가 없어 계산 불가' : '');

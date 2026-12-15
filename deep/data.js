@@ -23,7 +23,7 @@
         o.lift = (n(t.rideUseElvtCnt) || 0) + (n(t.emgenUseElvtCnt) || 0); o.parking = ['indrMechUtcnt', 'oudrMechUtcnt', 'indrAutoUtcnt', 'oudrAutoUtcnt'].reduce(function (a, k) { return a + (n(t[k]) || 0); }, 0);
       }
       var miss = [o.zone ? '' : '용도지역', o.site ? '' : '대지면적', t ? '' : '건축물대장'].filter(Boolean);
-      return { ok: true, v: o, more: list.length > 1 ? list.length : 0, miss: miss };
+      return { ok: true, v: o, addrFull: o.jibun || null, more: list.length > 1 ? list.length : 0, miss: miss };
     }).catch(function () { return { ok: false, why: '공부 서버가 응답하지 않습니다' }; });
   }
 
