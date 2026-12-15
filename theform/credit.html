@@ -922,7 +922,7 @@ i.ln{display:inline-block;border-bottom:1px solid #111;min-width:34px;height:1em
   /* 확대 미리보기 */
   function zRender() {
     var blocks = blocksFor(CUR, COPY);
-    var html = '<div class="zp" id="zPaper" style="width:210mm">' + htmlDoc(blocks) + '</div>';
+    var html = '<div class="paper zp" id="zPaper">' + htmlDoc(blocks) + '</div>';
     $('#zBody').innerHTML = html;
     $('#zName').textContent = DOCS[CUR].name + (CUR === 'notice' ? (COPY === 'copy' ? ' (사본)' : ' (원본)') : '');
     zApply();
@@ -931,12 +931,13 @@ i.ln{display:inline-block;border-bottom:1px solid #111;min-width:34px;height:1em
     var p = $('#zPaper'); if (!p) return;
     var bodyW = ($('#zBody').clientWidth || 360) - 24;
     var natural = 793.7;
-    var fit = bodyW / natural;
-    var s = ZFIT ? fit : fit * ZP;
-    p.style.transformOrigin = 'top left';
-    p.style.transform = 'scale(' + s + ')';
-    p.style.marginBottom = (p.offsetHeight * (s - 1)) + 'px';
-    $('#zLv').textContent = ZFIT ? '맞춤' : Math.round(ZP * 100) + '%';
+    var fit = Math.min(1, bodyW / natural);          /* 맞춤 — A4 폭에 맞추고, 100%를 넘기지 않는다 */
+    var s = ZFIT ? fit : Math.min(2.4, fit * ZP);
+    /* zoom 은 글자를 다시 그리므로 확대해도 선명하다(transform 은 흐려짐) */
+    p.style.transform = '';
+    p.style.marginBottom = '';
+    p.style.zoom = s;
+    $('#zLv').textContent = ZFIT ? '맞춤' : Math.round(s * 100) + '%';
     $$('#zoom .zh button[data-z]').forEach(function (b) { b.classList.toggle('on', b.dataset.z === 'fit' ? ZFIT : false); });
   }
   $('#zoomBtn').onclick = function () { $('#zoom').classList.add('on'); $('#zoom').setAttribute('aria-hidden', 'false'); ZFIT = true; ZP = 1; zRender(); };
