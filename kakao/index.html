@@ -1586,8 +1586,8 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       Array.prototype.forEach.call(c.querySelectorAll('[hidden]'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
       var chips = c.querySelector('[data-k="kindchips"]');
       if (chips) {
-        var kd = (K.state && K.state.kind) || '';
-        if (kd) chips.insertAdjacentHTML('beforebegin', '<p class="s">유형 <b>' + esc(kd) + '</b></p>');
+        var kd = (K.state && K.state.kind) || '', cell = c.querySelector('[data-c="kind"]');
+        if (kd && !cell) chips.insertAdjacentHTML('beforebegin', '<p class="s">유형 <b>' + esc(kd) + '</b></p>');
         if (chips.parentNode) chips.parentNode.removeChild(chips);
       }
       var row = c.querySelector('.row2');
@@ -1649,7 +1649,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         + '<div class="pvshot" id="kPvShot">' + pvHTML + '</div>'
         + '<div class="pvft"><button type="button" class="svb bk" id="kPvBack">← 뒤로가기</button>'
         + '<button type="button" class="svb p" id="kPvSave">저장하기</button>'
-        + '<button type="button" class="svb sm" id="kPvPdf">PDF·인쇈</button></div></div>';
+        + '<button type="button" class="svb sm" id="kPvPdf">PDF·인쇄</button></div></div>';
       document.body.appendChild(p);
       document.body.style.overflow = 'hidden';
       p.scrollTop = 0;
@@ -1723,7 +1723,11 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         var s = document.createElement('div'); s.className = 'pk np';
         s.innerHTML = '<label class="pkc"><input type="checkbox" data-pick="' + it.id + '"><span>선택</span></label>'
           + '<button type="button" class="pkb" data-one="' + it.id + '">낱장 저장</button>';
-        var host = it.host || it.el, anchor = it.anchor || host.firstChild;
+        var host = it.host || it.el, anchor = it.anchor;
+        if (!anchor) {
+          var h = it.el.querySelector ? it.el.querySelector('h2') : null;
+          anchor = h ? h.nextSibling : host.firstChild;
+        }
         host.insertBefore(s, anchor);
         if (it.el.classList) it.el.classList.add('pickon');
         n++;
