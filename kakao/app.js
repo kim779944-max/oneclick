@@ -20,7 +20,7 @@
   K.hide = function (k) { var e = $('#kOut [data-k="' + k + '"]'); if (e) e.remove(); };
   K.data = D;
   K.median = function (a) { a = a.slice().sort(function (x, y) { return x - y; }); var m = a.length >> 1; return !a.length ? 0 : a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
-  function jsonp(url) {   /* 브이월드는 CORS 가 없다. 늦게 온 응답이 에러가 되지 않게 빈 함수로 남겨 둔다 */
+  function jsonp(url) {   /* 외부 조회 서버는 CORS 가 없다. 늦게 온 응답이 에러가 되지 않게 빈 함수로 남겨 둔다 */
     return new Promise(function (ok, no) {
       var cb = '__ktsk' + (++n), s = document.createElement('script'), end = false;
       function done(f, v) { if (end) return; end = true; clearTimeout(t); s.remove(); g[cb] = function () { }; setTimeout(function () { delete g[cb]; }, 60000); f(v); }

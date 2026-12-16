@@ -94,6 +94,17 @@ details .body{padding:2px 0 4px}
 .deedsec{margin-top:14px;padding-top:12px;border-top:1px solid #f0f0f0}
 .deedsec:first-child{margin-top:0;padding-top:0;border-top:0}
 .deedsec h2{color:#191919}
+.mapwrap{position:relative;margin-top:10px;border-radius:12px;overflow:hidden;background:#F7F3EA;border:1px solid #e3e3e3}
+.mapwrap canvas{display:block;width:100%;height:auto;cursor:pointer;touch-action:manipulation}
+.mapmode{position:absolute;left:8px;top:8px;display:flex;gap:6px}
+.mapmode button{min-height:36px;padding:4px 14px;border-radius:999px;border:1px solid rgba(0,0,0,.15);background:rgba(255,255,255,.94);font:700 13px inherit;color:#191919;cursor:pointer}
+.mapmode button.on{background:#FEE500;border-color:#FEE500;font-weight:800}
+.mapst{position:absolute;right:8px;bottom:8px;padding:3px 9px;border-radius:8px;background:rgba(20,26,38,.72);color:#fff;font-size:11.5px}
+.mapst:empty{display:none}
+.mapsel{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:8px 10px;border-radius:10px;background:#fffbe0;font-size:12.5px;line-height:1.45}
+.mapsel .mb{display:flex;gap:6px;flex:none}
+.mapsel button{padding:5px 10px;border-radius:8px;border:1px solid #e3d27a;background:#fff;font:700 12px inherit;color:#191919;cursor:pointer;white-space:nowrap}
+.mapsel button#kMapGo{background:#FEE500;border-color:#FEE500;font-weight:800}
 .file{display:flex;align-items:center;justify-content:center;min-height:58px;margin-top:10px;padding:10px 14px;border-radius:14px;background:#FEE500;color:#191919;font-size:16px;font-weight:800;cursor:pointer;text-align:center}
 .file.on{background:#fff;border:1px solid #e3e3e3;font-weight:700;font-size:14px;min-height:50px}
 .row2{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;align-items:center;margin-top:10px}
@@ -252,7 +263,7 @@ details .body{padding:2px 0 4px}
   function addDay(iso) { var d = new Date(iso + 'T00:00:00'); if (isNaN(d)) return 0; d.setDate(d.getDate() + 1); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
   K.esc = esc; K.num = num; K.fmt = fmt; K.won = won; K.wait = wait; K.median = median; K.data = D;
 
-  function jsonp(url) {   /* 브이월드는 CORS 헤더가 없다 → JSONP. 늦게 온 응답이 에러가 되지 않게 빈 함수로 남긴다 */
+  function jsonp(url) {   /* 외부 조회 서버는 CORS 헤더가 없다 → JSONP. 늦게 온 응답이 에러가 되지 않게 빈 함수로 남긴다 */
     return new Promise(function (ok, no) {
       var cb = '__ktsk' + (++n), s = document.createElement('script'), end = false;
       function done(f, v) { if (end) return; end = true; clearTimeout(t); s.remove(); g[cb] = function () { }; setTimeout(function () { delete g[cb]; }, 60000); f(v); }
@@ -557,6 +568,7 @@ details .body{padding:2px 0 4px}
 
   /* ---------- 결과 틀 ---------- */
   function frame(addr) {
+    var e3 = encodeURIComponent(String(addr || ''));
     return '<p class="q">' + esc(addr) + '</p>'
       + card('book', '공시지가 · 면적 · 지목 · 건축물',
         '<div class="grid">'
@@ -582,7 +594,19 @@ details .body{padding:2px 0 4px}
         + '</div>')
       + card('slope', '경사도', '<p class="s">지형을 받아 경사를 계산하는 중… (1~3초)</p>')
       + card('meng', '맹지 · 사도 지번', '<p class="s">접한 필지를 확인하는 중…</p>')
-      + '<div data-k="drone" hidden><a class="btn" id="kDrone" href="#" target="_blank" rel="noopener">🚁 3D 드론뷰 바로보기</a><p class="s" style="margin-top:8px">이 필지의 지형과 주변을 위성 드론뷰로 3차원으로 봅니다.</p></div>';
+      + card('map', '지도 · 3D',
+        '<div class="toolbtns">'
+        + '<button type="button" class="btn toolbtn" id="kMapToggle" aria-expanded="false" aria-controls="kMapBody">🗺 지도 · 지적도 보기</button>'
+        + '<a class="btn toolbtn" id="kDrone" href="/tour/?addr=' + e3 + '&q=' + e3 + '&b3d=sat&from=kakao_land" target="_blank" rel="noopener">🚁 3D 드론뷰</a>'
+        + '<a class="btn toolbtn" id="kCity" href="/tour/?addr=' + e3 + '&q=' + e3 + '&b3d=city&from=kakao_land" target="_blank" rel="noopener">🏢 도심 3D · 이 건물</a>'
+        + '</div>'
+        + '<div id="kMapBody" hidden>'
+        + '<div class="mapwrap"><canvas id="kMap" width="720" height="520" aria-label="위성·지적도 지도"></canvas>'
+        + '<div class="mapmode" id="kMapMode"><button type="button" data-v="sat" class="on">위성</button><button type="button" data-v="line">지적도</button></div>'
+        + '<div class="mapst" id="kMapSt"></div></div>'
+        + '<div class="mapsel" id="kMapSel" hidden><span id="kMapSelT"></span><span class="mb"><button type="button" id="kMapGo">이 필지 분석하기</button><button type="button" id="kMapClear">선택 초기화</button></span></div>'
+        + '<p class="s">지도를 누르면 필지가 선택됩니다. 1필지는 그 필지 분석, 2필지 이상은 면적 합산 분석.</p>'
+        + '</div>');
   }
 
   /* ---------- 예시값(통신이 막혔을 때만) ---------- */
@@ -636,16 +660,17 @@ details .body{padding:2px 0 4px}
 
   function land(c, my) {
     var S = K.state; S.lat = c.lat; S.lon = c.lon; S.pnu = c.pnu; S.refined = c.addr;
+    var a2d = c.addr || S.addr;
     K.feat('LP_PA_CBND_BUBUN', 'POINT(' + c.lon + ' ' + c.lat + ')', 1).then(function (f) {
       if (my !== seq) return;
       if (!f || !f.length) return noParcel();
       var pr = f[0].properties, rings = [].concat.apply([], polys(f[0].geometry)), jb = split(pr.jibun);
       S.pnu = pr.pnu || c.pnu; S.jibun = jb.no; S.rings = rings; S.jiga = +pr.jiga || 0; S.gosi = pr.gosi_year || '';
-      S.parcels = [{ pnu: S.pnu, jiga: S.jiga, area: 0 }];   /* 공시지가 합계는 이 목록(필지들)의 합 — 필지가 여러 개로 묶이면 모두 더한다 */
+      S.origPnu = S.pnu;
+      S.parcels = [{ pnu: S.pnu, jibun: S.jibun, jiga: S.jiga, area: 0, rings: rings }];   /* 공시지가 합계는 이 목록(필지들)의 합 — 필지가 여러 개로 묶이면 모두 더한다 */
       setCell('jibun', esc(jb.no) + (jb.mok ? '(' + esc(jb.mok) + ')' : ''));
       setCell('jiga', S.jiga ? num(S.jiga, 0) + '원/㎡' + (S.gosi ? ' <small>(' + esc(S.gosi) + ')</small>' : '') : '');
-      var a2 = encodeURIComponent(S.addr);
-      var d = $('#kDrone'); if (d) { d.href = '/tour/?addr=' + a2 + '&q=' + a2 + '&b3d=sat&from=kakao_land'; $('#kOut [data-k="drone"]').hidden = false; }
+      set3dLinks(c.addr || a2d);
       slopeCard(rings, my);
       near(rings, pr, my);
       book(c, pr, jb, my);
@@ -1175,6 +1200,205 @@ details .body{padding:2px 0 4px}
   });
   $('#kOut').addEventListener('change', function (e) {
     if (e.target && e.target.id === 'kExcl') applyKind(K.state.kind);
+  });
+
+  /* ---------- 지도(위성·지적도) · 필지 선택 → 분석 ---------- */
+  var MAPW = 720, MAPH = 520, mapTiles = {}, mapSeq = 0;
+  function lon2x(lon, z) { return (lon + 180) / 360 * 256 * Math.pow(2, z); }
+  function lat2y(lat, z) { var s = Math.sin(lat * Math.PI / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 * Math.pow(2, z); }
+  function x2lon(x, z) { return x / (256 * Math.pow(2, z)) * 360 - 180; }
+  function y2lat(y, z) { var n = Math.PI - 2 * Math.PI * y / (256 * Math.pow(2, z)); return 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))); }
+  function featRings(f) { return [].concat.apply([], polys((f && f.geometry) || {})); }
+  function bboxOfRings(rs) { var b = { minx: 1e9, miny: 1e9, maxx: -1e9, maxy: -1e9 }; rs.forEach(function (r) { r.forEach(function (p) { if (!isFinite(p[0]) || !isFinite(p[1])) return; if (p[0] < b.minx) b.minx = p[0]; if (p[0] > b.maxx) b.maxx = p[0]; if (p[1] < b.miny) b.miny = p[1]; if (p[1] > b.maxy) b.maxy = p[1]; }); }); return b; }
+  function inRings(x, y, rs) { var c = false; rs.forEach(function (r) { for (var i = 0, j = r.length - 1; i < r.length; j = i++) { if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; } }); return c; }
+  function set3dLinks(addr) {
+    var e = encodeURIComponent(String(addr || '').trim()); if (!e) return;
+    var a = document.getElementById('kDrone'), b = document.getElementById('kCity');
+    if (a) a.href = '/tour/?addr=' + e + '&q=' + e + '&b3d=sat&from=kakao_land';
+    if (b) b.href = '/tour/?addr=' + e + '&q=' + e + '&b3d=city&from=kakao_land';
+  }
+  function kTile(z, x, y) {
+    var k = z + '|' + x + '|' + y; if (mapTiles[k]) return mapTiles[k];
+    var im = new Image(); im.crossOrigin = 'anonymous';
+    mapTiles[k] = new Promise(function (ok) { im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; });
+    im.src = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + y + '/' + x;
+    return mapTiles[k];
+  }
+  function mapFit() {
+    var S = K.state, mp = S.map; if (!mp) return;
+    var b = bboxOfRings(S.rings || []); if (!isFinite(b.minx)) return;
+    mp.cx = (b.minx + b.maxx) / 2; mp.cy = (b.miny + b.maxy) / 2;
+    var z = 20;
+    for (; z > 14; z--) { var w = lon2x(b.maxx, z) - lon2x(b.minx, z), h = lat2y(b.miny, z) - lat2y(b.maxy, z); if (w <= MAPW * 0.6 && h <= MAPH * 0.6) break; }
+    mp.z = z;
+  }
+  function mapDraw() {
+    var S = K.state, mp = S.map; if (!mp) return;
+    var cv = document.getElementById('kMap'); if (!cv) return;
+    var g = cv.getContext('2d'), W = cv.width, H = cv.height, z = mp.z, my = ++mapSeq;
+    var t = { x: lon2x(mp.cx, z) - W / 2, y: lat2y(mp.cy, z) - H / 2 };
+    function px(lon, lat) { return [lon2x(lon, z) - t.x, lat2y(lat, z) - t.y]; }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#F7F3EA'; g.fillRect(0, 0, W, H);
+    function overlay() {
+      if (my !== mapSeq) return;
+      mp.items.forEach(function (it) {
+        var sel = !!mp.sel[it.pnu];
+        g.beginPath();
+        it.rings.forEach(function (r) { for (var i = 0; i < r.length; i++) { var q = px(r[i][0], r[i][1]); if (i === 0) g.moveTo(q[0], q[1]); else g.lineTo(q[0], q[1]); } g.closePath(); });
+        if (mp.view === 'line') { g.fillStyle = sel ? 'rgba(226,58,46,.25)' : 'rgba(255,255,255,.55)'; g.strokeStyle = sel ? '#E23A2E' : 'rgba(30,42,66,.55)'; }
+        else { g.fillStyle = sel ? 'rgba(226,58,46,.30)' : 'rgba(255,255,255,.05)'; g.strokeStyle = sel ? '#ff5b3d' : 'rgba(255,255,255,.85)'; }
+        g.fill(); g.lineWidth = sel ? 3.5 : 1.4; g.stroke();
+      });
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      mp.items.forEach(function (it) {
+        var b = it.bb, w = lon2x(b.maxx, z) - lon2x(b.minx, z), h = lat2y(b.miny, z) - lat2y(b.maxy, z);
+        if (w < 44 || h < 20) return;
+        var c = px((b.minx + b.maxx) / 2, (b.miny + b.maxy) / 2);
+        if (c[0] < -30 || c[0] > W + 30 || c[1] < -30 || c[1] > H + 30) return;
+        g.font = '800 16px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+        var tw = g.measureText(it.no).width;
+        g.fillStyle = mp.view === 'line' ? 'rgba(255,255,255,.78)' : 'rgba(6,14,30,.62)';
+        g.fillRect(c[0] - tw / 2 - 4, c[1] - 11, tw + 8, 22);
+        g.fillStyle = mp.view === 'line' ? '#16233D' : '#EAF1FB';
+        g.fillText(it.no, c[0], c[1]);
+      });
+      g.lineWidth = 1;
+    }
+    if (mp.view === 'sat') {
+      var tz = Math.min(19, Math.round(z)), ts = Math.pow(2, z - tz), tl = 256 * ts;
+      var tx0 = Math.floor(t.x / tl), tx1 = Math.floor((t.x + W) / tl), ty0 = Math.floor(t.y / tl), ty1 = Math.floor((t.y + H) / tl), n = Math.pow(2, tz), jobs = [];
+      for (var tx = tx0; tx <= tx1; tx++) for (var ty = ty0; ty <= ty1; ty++) {
+        (function (tx, ty) {
+          if (ty < 0 || ty >= n) return;
+          var mx = ((tx % n) + n) % n;
+          jobs.push(kTile(tz, mx, ty).then(function (im) { if (im && my === mapSeq) g.drawImage(im, tx * tl - t.x, ty * tl - t.y, tl + 0.6, tl + 0.6); }));
+        })(tx, ty);
+      }
+      Promise.all(jobs).then(overlay);
+    } else overlay();
+  }
+  function mapItems(feats) {
+    var out = [], seen = {};
+    (feats || []).forEach(function (f) {
+      var pr = f.properties || {}, rs = featRings(f); if (!pr.pnu || !rs.length || seen[pr.pnu]) return;
+      seen[pr.pnu] = 1;
+      var jb = split(pr.jibun);
+      out.push({ pnu: pr.pnu, jibun: pr.jibun, no: jb.no, mok: jb.mok, jiga: +pr.jiga || 0, gosi: pr.gosi_year || '', rings: rs, bb: bboxOfRings(rs) });
+    });
+    return out;
+  }
+  function mapSelList() { var mp = K.state.map; if (!mp) return []; return Object.keys(mp.sel).map(function (k) { return mp.sel[k]; }).filter(Boolean); }
+  function mapStatus() {
+    var S = K.state, mp = S.map; if (!mp) return;
+    var el = document.getElementById('kMapSel'), tx = document.getElementById('kMapSelT'), go = document.getElementById('kMapGo');
+    if (!el) return;
+    var list = mapSelList();
+    if (!list.length) { el.hidden = true; return; }
+    list.forEach(function (it) { if (!(it.area > 0)) it.area = ringArea(it.rings, (it.bb.miny + it.bb.maxy) / 2); });
+    var area = list.reduce(function (t, it) { return t + it.area; }, 0), tot = list.reduce(function (t, it) { return t + (it.jiga || 0) * it.area; }, 0);
+    el.hidden = false;
+    tx.textContent = '선택 ' + list.length + '필지 · ' + num(area, 1) + '㎡ (' + num(area / 3.305785, 1) + '평)' + (tot > 0 ? ' · 공시지가 합계 ' + fmt(tot) : '');
+    go.textContent = list.length === 1 ? '이 필지 분석하기' : '선택 ' + list.length + '필지 합산 분석';
+    list.forEach(function (it) {   /* 토지대장 공부면적 우선으로 보정 */
+      if (it.off !== undefined) return; it.off = 1;
+      K.ned('ladfrlList', it.pnu, 'ladfrlVOList').then(function (a) { var ar = +((a[0] || {}).lndpclAr) || 0; if (ar > 0 && K.state.map === mp) { it.area = ar; mapStatus(); } }, function () { });
+    });
+  }
+  function mapOpen() {
+    var S = K.state; if (!S.rings || !S.rings.length) return;
+    if (!S.map) S.map = { view: 'sat', items: [], sel: {}, z: 19, cx: S.lon, cy: S.lat };
+    var mp = S.map;
+    mapFit();
+    setPanel('#kMapToggle', '#kMapBody', true);
+    mapStatus(); mapDraw();
+    if (mp.items.length) return;
+    var st = document.getElementById('kMapSt'); if (st) st.textContent = '지적도 필지를 받는 중…';
+    var dj = 110, dA = dj / 111132, dO = dj / (111320 * Math.cos(mp.cy * RAD));
+    K.feat('LP_PA_CBND_BUBUN', 'BOX(' + [mp.cx - dO, mp.cy - dA, mp.cx + dO, mp.cy + dA].join(',') + ')', 300).then(function (fs) {
+      if (K.state !== S) return;
+      mp.items = mapItems(fs || []);
+      var have = {}; mp.items.forEach(function (it) { have[it.pnu] = 1; });
+      (S.parcels || []).forEach(function (p) {
+        if (have[p.pnu] || !p.rings || !p.rings.length) return;
+        mp.items.push({ pnu: p.pnu, jibun: p.jibun, no: p.jibun, mok: '', jiga: p.jiga || 0, gosi: S.gosi || '', rings: p.rings, bb: bboxOfRings(p.rings) });
+      });
+      if (st) st.textContent = (mp.view === 'sat' ? '위성' : '지적도') + ' · 필지를 누르면 선택';
+      mapDraw();
+    }, function () { if (K.state === S && st) st.textContent = '지적도를 받지 못했습니다'; });
+  }
+  function mapClick(ev) {
+    var S = K.state, mp = S.map; if (!mp || !mp.items.length) return;
+    var cv = document.getElementById('kMap'); if (!cv) return;
+    var r = cv.getBoundingClientRect(), X = (ev.clientX - r.left) * (cv.width / r.width), Y = (ev.clientY - r.top) * (cv.height / r.height);
+    var t = { x: lon2x(mp.cx, mp.z) - cv.width / 2, y: lat2y(mp.cy, mp.z) - cv.height / 2 };
+    var lon = x2lon(t.x + X, mp.z), lat = y2lat(t.y + Y, mp.z);
+    var hit = null;
+    for (var i = 0; i < mp.items.length; i++) if (inRings(lon, lat, mp.items[i].rings)) { hit = mp.items[i]; break; }
+    if (!hit) return;
+    if (mp.sel[hit.pnu]) delete mp.sel[hit.pnu]; else mp.sel[hit.pnu] = hit;
+    mapStatus(); mapDraw();
+  }
+  function analyzeParcels(list) {
+    var S = K.state, my = ++seq; if (!list || !list.length) return;
+    var prefix = String(S.refined || S.addr || '').replace(/\s*(?:산\s*)?\d+(?:-\d+)?\s*$/, '').trim();
+    setCell('sale', '시세 확인 중…'); setCell('salewhy', '주변 실거래를 받는 중…');
+    setCell('perM', ''); setCell('cnt', ''); setCell('gap', ''); setCell('gapnote', '');
+    if (list.length === 1) {
+      var it = list[0], addr = (prefix + ' ' + it.no).trim();
+      S.addr = addr; S.refined = addr; S.pnu = it.pnu; S.rings = it.rings; S.jibun = it.no; S.jiga = it.jiga; S.gosi = it.gosi;
+      S.parcels = [{ pnu: it.pnu, jibun: it.no, jiga: it.jiga, area: 0, rings: it.rings }];
+      S.lat = (it.bb.miny + it.bb.maxy) / 2; S.lon = (it.bb.minx + it.bb.maxx) / 2; S.price = null; S.slope = null;
+      var qEl = $('#kOut .q'); if (qEl) qEl.textContent = addr;
+      $('#kAddr').value = addr; ready(); $('#kDeedAddr').value = addr;
+      set3dLinks(addr);
+      setCell('jibun', esc(it.no) + (it.mok ? '(' + esc(it.mok) + ')' : ''));
+      setCell('jiga', S.jiga ? num(S.jiga, 0) + '원/㎡' + (S.gosi ? ' <small>(' + esc(S.gosi) + ')</small>' : '') : '');
+      slopeCard(it.rings, my);
+      near(it.rings, { pnu: it.pnu }, my);
+      book({ lat: S.lat, lon: S.lon }, { pnu: it.pnu }, { no: it.no, mok: it.mok }, my);
+      return;
+    }
+    var parcels = list.map(function (x) { return { pnu: x.pnu, jibun: x.no, mok: x.mok, jiga: x.jiga, gosi: x.gosi, rings: x.rings, area: x.area || ringArea(x.rings, (x.bb.miny + x.bb.maxy) / 2) }; });
+    S.parcels = parcels;
+    S.rings = [].concat.apply([], parcels.map(function (x) { return x.rings; }));
+    var bb = bboxOfRings(S.rings);
+    S.lat = (bb.miny + bb.maxy) / 2; S.lon = (bb.minx + bb.maxx) / 2;
+    S.pnu = parcels[0].pnu; S.jiga = 0; S.gosi = parcels[0].gosi || '';
+    S.jibun = parcels[0].jibun + ' 외 ' + (parcels.length - 1) + '필지';
+    var addr2 = (prefix + ' ' + S.jibun).trim();
+    S.addr = addr2; S.refined = prefix + ' ' + parcels[0].jibun;
+    S.price = null; S.bldgArea = 0; S.bldgRaw = null; S.purps = ''; S.bldgName = ''; S.multi = false; S.excl = 0; S.slope = null;
+    var qEl2 = $('#kOut .q'); if (qEl2) qEl2.textContent = addr2;
+    $('#kAddr').value = addr2; ready(); $('#kDeedAddr').value = addr2;
+    set3dLinks(prefix + ' ' + parcels[0].jibun);
+    setCell('jibun', esc(S.jibun)); setCell('jiga', ''); setCell('bldg', ''); setCell('booknote', ''); setCell('area', ''); setCell('jigatot', '');
+    Promise.all(parcels.map(function (x) {
+      return K.ned('ladfrlList', x.pnu, 'ladfrlVOList').then(function (a) { var ar = +((a[0] || {}).lndpclAr) || 0; if (ar > 0) x.area = ar; }, function () { });
+    })).then(function () {
+      if (my !== seq) return;
+      S.landArea = parcels.reduce(function (t, x) { return t + x.area; }, 0); S.area = S.landArea;
+      setCell('area', num(S.landArea, 1) + '㎡ (' + num(S.landArea / 3.305785, 1) + '평) <small>합산 ' + parcels.length + '필지</small>');
+      setCell('jigatot', fmt(jigaSum()) + (S.gosi ? ' <small>(' + esc(S.gosi) + ' 기준)</small>' : ''));
+      setCell('booknote', '선택 ' + parcels.length + '필지 합산 경계 기준');
+      slopeCard(S.rings, my);
+      near(S.rings, { pnu: parcels[0].pnu }, my);
+      applyKind('토지');
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t || !t.closest) return;
+    if (t.id === 'kMap') { mapClick(e); return; }
+    if (t.closest('#kMapToggle')) { var p = document.getElementById('kMapBody'); if (p && p.hidden) mapOpen(); else { if (p) p.hidden = true; var b = document.getElementById('kMapToggle'); if (b) b.setAttribute('aria-expanded', 'false'); } return; }
+    var mv = t.closest('#kMapMode button');
+    if (mv) {
+      var mp = K.state.map; if (!mp) return;
+      mp.view = mv.getAttribute('data-v') === 'line' ? 'line' : 'sat';
+      Array.prototype.forEach.call(document.querySelectorAll('#kMapMode button'), function (x) { x.classList.toggle('on', x === mv); });
+      var st = document.getElementById('kMapSt'); if (st) st.textContent = (mp.view === 'sat' ? '위성' : '지적도') + ' · 필지를 누르면 선택';
+      mapDraw(); return;
+    }
+    if (t.closest('#kMapGo')) { var list = mapSelList(); if (list.length) analyzeParcels(list); return; }
+    if (t.closest('#kMapClear')) { var mp2 = K.state.map; if (mp2) { mp2.sel = {}; mapStatus(); mapDraw(); } return; }
   });
 
   /* ---------- 도구 접기/펼치기 — 기본 접힘, 누르면 그 자리에서 펼침 ---------- */

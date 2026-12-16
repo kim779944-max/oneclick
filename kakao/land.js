@@ -160,7 +160,7 @@
       S.bldg = h;
       put('book', grid([['공시지가', jiga ? num(jiga / 1e4, 1) + '만원/㎡ (' + esc(pr.gosi_year) + ')' : '미확인'], ['면적', ar ? num(ar, 1) + '㎡ (' + num(ar / 3.305785, 1) + '평)' : '미확인'], ['지번·지목', esc(jb.no) + (jb.mok ? '(' + esc(jb.mok) + ')' : '')], ['건축물', h]]) +
         (t && (t.totArea || t.useAprDay) ? '<p class="s">' + [+t.totArea ? '연면적 ' + num(t.totArea, 2) + '㎡' : '', /^\d{8}$/.test(String(t.useAprDay).trim()) ? '준공 ' + String(t.useAprDay).trim().replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') : '', r[2].length > 1 ? '건물 ' + r[2].length + '동 중 가장 큰 동' : ''].filter(Boolean).join(' · ') + '</p>' : '') +
-        (bad ? '<p class="s">대장 미확인 — 브이월드 자료만 표시</p>' : ''));
+        (bad ? '<p class="s">대장 미확인 — 공공 자료만 표시</p>' : ''));
     });
   }
 })(window);
