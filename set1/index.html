@@ -57,6 +57,15 @@ header .sp{flex:1}
 #zvS img{display:block;margin:0 auto 12px;background:#fff;width:100%}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111c30;border:1px solid var(--org);color:#fff;font-size:13px;font-weight:700;padding:8px 14px;border-radius:999px;z-index:80;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92vw;text-align:center}
 #toast.on{opacity:1}
+.opt{font-size:11px;font-weight:900;color:var(--org2);border:1px solid rgba(255,107,0,.55);border-radius:999px;padding:1px 7px}
+.phnote{font-size:12px;color:var(--ink2);margin:0 0 8px}
+#phList{display:flex;gap:8px;flex-wrap:wrap;align-items:center;min-height:30px}
+#phList .phempty{font-size:12.5px;color:#8a98ae}
+#phList .ph{position:relative;width:86px;height:86px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#0b1526}
+#phList .ph img{width:100%;height:100%;object-fit:cover;display:block}
+#phList .phx{position:absolute;right:2px;top:2px;width:22px;height:22px;border:0;border-radius:999px;background:rgba(5,10,20,.82);color:#fff;font-size:14px;font-weight:900;line-height:1;cursor:pointer}
+.phact{display:flex;gap:8px;margin-top:10px}
+.phact .btn{flex:0 0 auto;padding:0 14px;display:inline-flex;align-items:center;justify-content:center}
 #printSheet{display:none}
 @media print{
   @page{size:A4 portrait;margin:0}
@@ -87,13 +96,18 @@ header .sp{flex:1}
 <div class="hero"><h1>1·2·3, 한 장에</h1><p>체크한 것만 한 장 요약 또는 낱장 합본으로 — 저장·인쇄 한 번에</p></div>
 
 <section class="card"><h2><b>1</b> 항목 고르기</h2><div id="items"></div></section>
-<section class="card"><h2><b>2</b> 출력 형식</h2>
+<section class="card"><h2><b>2</b> 현장 사진 <span class="opt">선택</span></h2>
+  <p class="phnote">A4 1장 요약의 빈 아래 자리에 들어갑니다. 휴대폰으로 찍은 현장 사진이나 위성·지적도 화면 캡처를 그대로 고르세요 (최대 3장 · 이 탭 안에서만).</p>
+  <div id="phList"></div>
+  <div class="phact"><label class="btn sm">사진 넣기<input type="file" id="phIn" accept="image/*" multiple hidden></label><button class="btn sm" type="button" id="phClear">비우기</button></div>
+</section>
+<section class="card"><h2><b>3</b> 출력 형식</h2>
   <div class="mode" id="modes">
     <label class="on"><input type="radio" name="md" value="sum" checked><div><b>1장 요약</b><span>A4 한 장에 지도 · 경사도 · 4대 공부를 압축해서</span></div></label>
     <label><input type="radio" name="md" value="merge"><div><b>낱장 합본</b><span>체크한 항목을 지금 쓰는 A4 판 그대로 1장씩 이어 붙여서</span></div></label>
   </div>
 </section>
-<section class="card"><h2><b>3</b> 미리보기</h2><div id="pvInfo"></div><div id="pvList"><div class="empty">항목을 고르면 여기에 출력될 모습이 나옵니다.</div></div></section>
+<section class="card"><h2><b>4</b> 미리보기</h2><div id="pvInfo"></div><div id="pvList"><div class="empty">항목을 고르면 여기에 출력될 모습이 나옵니다.</div></div></section>
 <p class="note">각 앱에서 계산한 값과 A4 판을 그대로 받아 그립니다(다시 계산하지 않음). 이 탭(세션) 안에서만 넘어가며, 다른 필지 값은 합치지 않습니다. 참고용 · 법적 효력 없음.</p>
 </div>
 <div class="bar"><div id="lockNote" hidden>항목을 1개 이상 고르면 저장·인쇄가 열립니다</div><div class="in"><button class="btn main" id="bSave" type="button" disabled>저장</button><button class="btn" id="bPrint" type="button" disabled>인쇄</button></div></div>
@@ -143,6 +157,61 @@ header .sp{flex:1}
   function mode(){ return (document.querySelector('#modes input:checked')||{}).value||'sum' }
   function loadImg(src){ return new Promise(function(ok){ if(!src){ ok(null); return } var im=new Image(); im.onload=function(){ ok(im) }; im.onerror=function(){ ok(null) }; im.src=src }) }
 
+  /* ---------- 2 현장 사진 (526) — A4 1장 요약의 빈 아래 자리에 들어간다 ---------- */
+  var PHK='kts_set1_photo_v1', PH=[];
+  try{ PH=(JSON.parse(sessionStorage.getItem(PHK)||'[]')||[]).filter(function(s){ return /^data:image\//.test(String(s)) }).slice(0,3) }catch(e){ PH=[] }
+  function phSave(){ try{ sessionStorage.setItem(PHK,JSON.stringify(PH)); return true }catch(e){ return false } }
+  function phPaint(){
+    var box=$('#phList'); if(!box) return;
+    box.innerHTML=PH.length?PH.map(function(s,i){ return '<span class="ph"><img src="'+s+'" alt="현장 사진 '+(i+1)+'"><button type="button" class="phx" data-ph="'+i+'" aria-label="사진 '+(i+1)+' 빼기">×</button></span>' }).join(''):'<span class="phempty">아직 사진이 없습니다 — 없으면 A4 아래 자리를 비워 둡니다</span>';
+    [].forEach.call(box.querySelectorAll('[data-ph]'),function(b){ b.onclick=function(){ PH.splice(+b.dataset.ph,1); phSave(); phPaint(); build() } });
+  }
+  function phAdd(files){
+    var list=[].slice.call(files||[]).slice(0,Math.max(0,3-PH.length));
+    if(!list.length){ toast('사진은 3장까지 넣을 수 있습니다'); return }
+    Promise.all(list.map(function(f){ return new Promise(function(ok){
+      var im=new Image(), u=URL.createObjectURL(f);
+      im.onload=function(){ try{
+        var w=(im.naturalWidth||im.width||800), h=(im.naturalHeight||im.height||600), k=Math.min(1,1200/Math.max(w,h));
+        var cv=document.createElement('canvas'); cv.width=Math.round(w*k); cv.height=Math.round(h*k);
+        var c2=cv.getContext('2d'); c2.fillStyle='#fff'; c2.fillRect(0,0,cv.width,cv.height); c2.drawImage(im,0,0,cv.width,cv.height);
+        ok(cv.toDataURL('image/jpeg',0.82));
+      }catch(e){ ok('') } finally { URL.revokeObjectURL(u) } };
+      im.onerror=function(){ URL.revokeObjectURL(u); ok('') }; im.src=u;
+    }) })).then(function(arr){
+      arr.filter(Boolean).forEach(function(s){ if(PH.length<3) PH.push(s) });
+      if(!phSave()) toast('사진이 커서 이 탭에 담지 못했습니다 — 장수를 줄여 주세요');
+      phPaint(); build();
+    });
+  }
+  if($('#phIn')) $('#phIn').addEventListener('change',function(e){ phAdd(e.target.files); this.value='' });
+  if($('#phClear')) $('#phClear').addEventListener('click',function(){ PH=[]; phSave(); phPaint(); build() });
+  phPaint();
+
+  /* 아래 빈 자리 — 사진이 있으면 그 사진, 없으면 넣을 자리를 옅게 표시 */
+  function photoBand(g,y,room,ph){
+    var M=54,W=1240,IW=W-2*M;
+    y=band(g,y,ph.length?('현장 사진 '+ph.length+'장'):'현장 사진 · 위성·지적도 캡처');
+    var hh=Math.max(110,Math.min(room-50,620)), n=ph.length;
+    if(!n){
+      g.save(); g.fillStyle='#F9FAFB'; g.fillRect(M,y,IW,hh); g.setLineDash([12,8]); g.strokeStyle='#C7CDD6'; g.lineWidth=2; g.strokeRect(M+1,y+1,IW-2,hh-2); g.restore();
+      f(g,20,1,'#9AA3AF'); g.textAlign='center'; g.fillText('현장 사진 · 위성·지적도 캡처를 넣으면 이 자리에 들어갑니다',W/2,y+hh/2-4);
+      f(g,15,0,'#B3BAC5'); g.fillText('휴대폰으로 찍은 사진이나 화면 캡처를 위 [사진 넣기]에서 고르세요',W/2,y+hh/2+26); g.textAlign='left';
+      return y+hh;
+    }
+    var gap=14, cells=[], ch;
+    if(n===1){ ch=Math.min(hh,700); var cw1=Math.min(IW,Math.round(ch*1.4)); cells=[[M+Math.round((IW-cw1)/2),cw1,ch]] }
+    else { var cw2=Math.floor((IW-gap*(n-1))/n); ch=Math.min(hh,700,Math.round(cw2*1.35)); for(var i=0;i<n;i++) cells.push([M+i*(cw2+gap),cw2,ch]) }
+    ph.forEach(function(im,i){
+      var ce=cells[i]||cells[cells.length-1], x=ce[0], cw=ce[1];
+      g.save(); g.beginPath(); g.rect(x,y,cw,ch); g.clip();
+      var s=Math.max(cw/im.width,ch/im.height), dw=im.width*s, dh=im.height*s;
+      g.drawImage(im,x+(cw-dw)/2,y+(ch-dh)/2,dw,dh); g.restore();
+      g.strokeStyle='#374151'; g.lineWidth=1.5; g.strokeRect(x,y,cw,ch);
+    });
+    return y+ch;
+  }
+
   /* ---------- 1장 요약 판 (A4 세로 1240×1754) ---------- */
   var F='"Noto Sans KR","Malgun Gothic",-apple-system,sans-serif';
   function f(g,sz,b,col){ g.font=(b?'900 ':'700 ')+sz+'px '+F; g.fillStyle=col||'#111827' }
@@ -154,7 +223,8 @@ header .sp{flex:1}
     return y+Math.ceil(rows.length/cols)*rh }
   function summary(){
     var A=ON.area&&D.area, S=ON.slope&&D.slope, G=ON.gongbu&&D.gongbu;
-    return loadImg(A&&A.imgs&&A.imgs.map).then(function(mapIm){
+    return Promise.all([loadImg(A&&A.imgs&&A.imgs.map)].concat(PH.map(function(s){ return loadImg(s) }))).then(function(ims){
+      var mapIm=ims[0], ph=ims.slice(1).filter(Boolean);
       var W=1240,H=1754,M=54,c=document.createElement('canvas'); c.width=W; c.height=H; var g=c.getContext('2d');
       g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.strokeStyle='#111'; g.lineWidth=2; g.strokeRect(M/2,M/2,W-M,H-M);
       var y=M+6; f(g,34,1); g.fillText('1호 세트 통합 리포트',M,y+34);
@@ -166,7 +236,8 @@ header .sp{flex:1}
       var multi=A&&LIST.length>1, pr=Math.min(LIST.length,6), gr=G?(G.rows||[]).slice(0,8):[];
       /* 007 — 이용계획·표제부 건수 한 줄(8줄 예산 안에서) */
       if(G&&(G.useCount||G.bldDong)){ var gx=[G.useCount?'이용계획 '+G.useCount+'건':'',G.bldDong?'표제부 '+G.bldDong+'동':''].filter(Boolean).join(' · '); gr=gr.slice(0,7).concat([['토지이용계획·건축물',gx]]) }
-      function need(){ return (multi?(44+34*(pr+1)+(LIST.length>pr?26:0)+12):0)+(S?(44+2*58+(S.verdict?54:0)+12):0)+(G?(44+Math.ceil(gr.length/2)*56+12):0)+70 }
+      var phNeed=ph.length?250:0;
+      function need(){ return (multi?(44+34*(pr+1)+(LIST.length>pr?26:0)+12):0)+(S?(44+2*58+(S.verdict?54:0)+12):0)+(G?(44+Math.ceil(gr.length/2)*56+12):0)+70+phNeed }
       var mapH=0; if(A){ mapH=H-M-y-need()-10; while(mapH<380&&(gr.length>5||pr>4)){ if(gr.length>5) gr=gr.slice(0,gr.length-1); else pr--; mapH=H-M-y-need()-10 } mapH=Math.min(Math.max(mapH,300),940) }
       if(A){ if(mapIm){ var mw=W-2*M, iw=mapIm.width, ih=mapIm.height, s2=Math.min(mw/iw,mapH/ih), dw=iw*s2, dh=ih*s2; g.fillStyle='#F3F4F6'; g.fillRect(M,y,mw,mapH); g.drawImage(mapIm,M+(mw-dw)/2,y+(mapH-dh)/2,dw,dh) }
         else { g.fillStyle='#E5E7EB'; g.fillRect(M,y,W-2*M,mapH); f(g,18,1,'#6B7280'); g.textAlign='center'; g.fillText('지도를 못 실었습니다',W/2,y+mapH/2); g.textAlign='left' }
@@ -181,6 +252,9 @@ header .sp{flex:1}
         y=kvTable(g,y,sr,3,58); var vt=(S.rows||[]).filter(function(r){ return r[0]==='판정' })[0];
         if(vt){ g.fillStyle='#FFF4EA'; g.fillRect(M,y+6,W-2*M,46); f(g,16,1,'#B45309'); var t2='판정 · '+vt[1]+(S.verdict?' — '+S.verdict:''); while(g.measureText(t2).width>W-2*M-24&&t2.length>8) t2=t2.slice(0,-2)+'…'; g.fillText(t2,M+12,y+35); y+=54 } y+=12 }
       if(G){ y=band(g,y,'4대 공부 — '+(multi?'대표 '+rep+' 기준':rep+' 기준')); y=kvTable(g,y,gr,2,56)+12 }
+      /* 526 — 경사도·4대 공부 아래 빈 자리에 현장 사진(또는 위성·지적도 캡처 자리) */
+      var room=(H-M-46)-y;
+      if(room>=160){ y=photoBand(g,y,room,ph); y+=12 }
       if(!A&&!S&&!G){ f(g,20,1,'#6B7280'); g.fillText('체크한 항목이 없습니다',M,y+30) }
       f(g,13,0,'#4B5563'); g.fillText('출처: 브이월드 연속지적도·토지이용계획·공시지가, 국토부 토지·건축물대장, 공개 수치표고(SRTM). 각 앱 계산값을 그대로 옮김 · 참고용',M,H-M-30);
       g.fillText('인허가·계약 판단은 관할 관청 공부(公簿)로 확인하세요.',M,H-M-10); g.textAlign='right'; f(g,14,1); g.fillText('autooneclick.com/set1/',W-M,H-M-10); g.textAlign='left';
@@ -230,7 +304,7 @@ header .sp{flex:1}
       var d=document.createElement('div'); d.className='pg'; var im=new Image(); im.src=src.toDataURL('image/jpeg',0.93); d.appendChild(im); ps.appendChild(d) });
     setTimeout(function(){ try{ window.print() }catch(e){ toast('인쇄 창을 열지 못했습니다 — [저장]으로 PDF를 받아 인쇄해 주세요') } },250);
   };
-  window.__KTS_SET1=function(){ return { cur:CUR, list:LIST.length, have:{area:!!(D.area&&!D.area.stale),slope:!!(D.slope&&!D.slope.stale),gongbu:!!(D.gongbu&&!D.gongbu.stale)}, on:ON, mode:mode(), pages:PAGES.map(function(p){ return [p.cv.width,p.cv.height,p.land?'가로':'세로'] }), d:{area:D.area&&D.area.rows,slope:D.slope&&D.slope.rows,gongbu:D.gongbu&&D.gongbu.rows} } };
+  window.__KTS_SET1=function(){ return { cur:CUR, list:LIST.length, have:{area:!!(D.area&&!D.area.stale),slope:!!(D.slope&&!D.slope.stale),gongbu:!!(D.gongbu&&!D.gongbu.stale)}, on:ON, mode:mode(), photos:PH.length, pages:PAGES.map(function(p){ return [p.cv.width,p.cv.height,p.land?'가로':'세로'] }), d:{area:D.area&&D.area.rows,slope:D.slope&&D.slope.rows,gongbu:D.gongbu&&D.gongbu.rows} } };
   build();
 })();
 </script>

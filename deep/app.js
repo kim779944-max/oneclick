@@ -28,13 +28,22 @@
     function ai(k) { return c.ai && c.ai[k] ? '<p><span contenteditable="true" spellcheck="false" data-ai="' + k + '">' + esc(c.ai[k]) + '</span> <span class="bdg y">AI 문장 · 확인 필요</span></p>' : ''; }
     function p(t, a) { return '<p>' + (t ? esc(t) : '<span class="none">미확인</span>') + (a ? go(a) : '') + '</p>'; }
     var g = { '위험': 'r', '주의': 'y', '없음': 'g' }[R.grade], talk = S[aud].map(function (t, i) { return ed(aud + i, t); });
+    /* 523 — 값이 비어 있거나 '미확인'인 줄은 요약·인쇄·이미지에서 아예 빼고, 채워진 줄만 남긴다.
+       입력 폼은 그대로라 칸은 다 있고, 값이 들어오면 그 줄이 다시 나타난다. */
+    var talkOn = S[aud].some(function (t, i) { return txt[aud + i] || t; });
     var L = [
-      ['① 물건', p(S.obj)], ['② 채무', p(S.debt, 1)], ['③ 말소 조건', '<p>' + ed('cancel', S.cancel) + '</p>'],
-      ['④ 리스크', '<p>' + (g ? '<span class="bdg ' + g + '">' + R.grade + '</span>' : '') + (S.risk ? esc(S.risk) : '<span class="none">미확인</span>') + go(1) + '</p>' + ai('risk')],
-      ['⑤ 임대', short ? '<p>임대 상세 → 부속 1</p>' : p(S.lease, 1)], ['⑥ 시세', p(S.price, 2)], ['⑦ 임대시세', p(S.rentLine, 1)],
-      ['⑧ 판단', '<p>' + ed('build', S.build) + go(2) + '</p>', 'k'], ['⑨ 수지', p(S.suji, 2) + ai('suji')],
-      ['⑩ 협상', '<p>' + name + '에게</p><ol>' + talk.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ol>']
-    ];
+      ['① 물건', p(S.obj), '', !!S.obj],
+      ['② 채무', p(S.debt, 1), '', !!S.debt],
+      ['③ 말소 조건', '<p>' + ed('cancel', S.cancel) + '</p>', '', !!(txt.cancel || S.cancel)],
+      ['④ 리스크', '<p>' + (g ? '<span class="bdg ' + g + '">' + R.grade + '</span>' : '') + (S.risk ? esc(S.risk) : '<span class="none">미확인</span>') + go(1) + '</p>' + ai('risk'), '', !!(S.risk || (c.ai && c.ai.risk))],
+      ['⑤ 임대', short ? '<p>임대 상세 → 부속 1</p>' : p(S.lease, 1), '', !!S.lease],
+      ['⑥ 시세', p(S.price, 2), '', !!S.price],
+      ['⑦ 임대시세', p(S.rentLine, 1), '', !!S.rentLine],
+      ['⑧ 판단', '<p>' + ed('build', S.build) + go(2) + '</p>', 'k', !!(txt.build || S.build)],
+      ['⑨ 수지', p(S.suji, 2) + ai('suji'), '', !!(S.suji || (c.ai && c.ai.suji))],
+      ['⑩ 협상', '<p>' + name + '에게</p><ol>' + talk.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ol>', '', talkOn]
+    ].filter(function (l) { return l[3]; });
+    if (!L.length) return '<div class="ln"><b>요약</b><div><p class="note">채워진 항목만 여기에 나옵니다. [입력]에서 값을 넣으면 바로 나타납니다.</p></div></div>';
     return L.map(function (l, i) { return '<div class="ln ' + (l[2] || '') + '" data-sum="' + (i + 1) + '"><b>' + l[0] + '</b><div>' + l[1] + '</div></div>'; }).join('');
   }
   var CHECKS = ['등기부 말소 확인', '질권자 해지 동의서', '공동담보 물건 목록', '임대차 계약서 원본 대조', '보증금 반환 채무 승계 범위', '건축물대장 위반건축물 여부', '국세·지방세 완납증명'];
