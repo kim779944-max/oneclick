@@ -1576,9 +1576,23 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 
     /* ---------- 시트 만들기 (조작 버튼·숨긴 칸 제외) ---------- */
     function cleanNode(el) {
+      /* 복제본은 캔버스 내용이 비어 있다 — 원본에서 그림으로 떠서 넣는다 */
+      var canv = [];
+      if (el.querySelectorAll) Array.prototype.forEach.call(el.querySelectorAll('canvas'), function (cv) { try { canv.push(cv.toDataURL('image/png')); } catch (e) { canv.push(''); } });
+      var drone = (function () { var d = $('#kDrone'); return d ? String(d.href || '') : ''; })();
       var c = el.cloneNode(true);
       c.removeAttribute('id');
       Array.prototype.forEach.call(c.querySelectorAll('[id]'), function (x) { x.removeAttribute('id'); });
+      var ci = 0;
+      Array.prototype.forEach.call(c.querySelectorAll('canvas'), function (cv) {
+        var u = canv[ci++];
+        if (!u) { if (cv.parentNode) cv.parentNode.removeChild(cv); return; }
+        var im = document.createElement('img');
+        im.src = u; im.alt = '지도'; im.setAttribute('style', 'display:block;width:100%;height:auto');
+        if (cv.parentNode) cv.parentNode.replaceChild(im, cv);
+      });
+      var tb = c.querySelector('.toolbtns');
+      if (tb && drone) tb.insertAdjacentHTML('beforebegin', '<p class="s">3D 드론뷰 · 도심 3D: ' + esc(drone.replace(/^https?:\/\//, '')) + '</p>');
       Array.prototype.forEach.call(c.querySelectorAll('.np,.pk,.toolbtns,.mapsel,.mapmode,.mapst,input,textarea,select,button,script,style,.file,.chip'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
       Array.prototype.forEach.call(c.querySelectorAll('details'), function (d) { d.setAttribute('open', ''); });
       Array.prototype.forEach.call(c.querySelectorAll('summary'), function (s) { if (s.parentNode) s.parentNode.removeChild(s); });
