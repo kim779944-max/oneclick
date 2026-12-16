@@ -103,6 +103,20 @@ figcaption b{color:#fff}
 .resultbox li{margin:5px 0}
 .resultbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
 .resultbtns button{min-height:48px;border-radius:12px;border:1px solid var(--line2);background:var(--card2);color:var(--ink);font-family:inherit;font-size:13px;font-weight:900;cursor:pointer;padding:8px 4px;word-break:keep-all}
+.pickwrap{margin-top:16px;border-top:1px solid rgba(255,162,77,.35);padding-top:14px}
+.pickwrap h3{font-size:16px;margin:0 0 4px;word-break:keep-all}
+.pickwrap .picksub{font-size:12px;color:var(--ink2);margin:0 0 10px;word-break:keep-all}
+#pickCats{display:flex;gap:7px;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+#pickCats .catbtn{flex:0 0 auto}
+#pickSearch{width:100%;margin:8px 0;padding:11px;border-radius:12px;border:1px solid var(--line2);background:#0A1224;color:var(--ink);font-family:inherit;font-size:15px}
+#pickList{display:grid;gap:7px;max-height:380px;overflow:auto;padding-right:2px}
+.pickitem{text-align:left;font-family:inherit;border:1px solid var(--line2);background:var(--card2);color:var(--ink);border-radius:12px;padding:10px 12px;cursor:pointer}
+.pickitem b{display:block;font-size:14px;word-break:keep-all}
+.pickitem span{display:block;font-size:11.5px;color:var(--gray);margin-top:2px;word-break:keep-all}
+.pickitem .sp{display:inline-block;font-size:10.5px;font-weight:900;color:var(--or2);border:1px solid rgba(255,162,77,.5);border-radius:6px;padding:0 6px;margin-right:6px}
+#pickResult{display:none;margin-top:6px}
+#pickResult.on{display:block}
+.resultlabel{display:inline-block;font-size:11.5px;font-weight:900;color:#fff;background:var(--or);border-radius:999px;padding:3px 11px;margin-top:12px}
 #zoomBox{display:none;position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.94);padding:18px;align-items:center;justify-content:center;flex-direction:column;gap:14px}
 #zoomBox.on{display:flex}
 #zoomBox img{max-width:100%;max-height:82vh;object-fit:contain;border-radius:12px}
@@ -128,6 +142,14 @@ figcaption b{color:#fff}
     </div>
     <input class="camfile" id="cameraInput" type="file" accept="image/*" capture="environment">
     <input class="camfile" id="uploadInput" type="file" accept="image/*">
+    <div class="pickwrap" id="pickWrap">
+      <h3>어떤 행동이 가장 걱정되세요?</h3>
+      <p class="picksub">사진을 찍지 않아도 됩니다. 행동을 누르면 바로 고칠 점이 나옵니다.</p>
+      <div id="pickCats" aria-label="행동 종류 고르기"></div>
+      <input id="pickSearch" type="search" placeholder="예: 입질, 짖기, 숨기, 배변" aria-label="행동 검색">
+      <div id="pickList" aria-live="polite"></div>
+      <div id="pickResult" aria-live="polite"></div>
+    </div>
     <div id="camWork">
       <img id="camPreview" alt="찍거나 올린 반려동물 사진">
       <div class="camlabel">누구인가요?</div>
@@ -413,14 +435,14 @@ var FALLBACK=[
 {id:'F5',cat:'건강·통증',sp:'공통',name:'과도한 몸 핥기',triggers:['핥기','그루밍'],look:'한 부위를 반복해서 핥습니다.',why:'불안의 대체 행동이거나 피부·관절 통증 신호일 수 있습니다.',next:'언제 몰리는지, 만지면 피하는지 보세요.',warn:'털 빠짐·붉은 피부가 있으면 병원 확인이 먼저입니다.'},
 {id:'F6',cat:'경계·위협',sp:'공통',name:'갑자기 굳음',triggers:['굳음','경직'],look:'갑자기 멈춰 굳고 한 곳을 봅니다.',why:'자극을 처리하는 순간이며 다음 행동이 갈릴 수 있습니다.',next:'시선 끝과 귀·꼬리 방향을 보세요.',warn:'떨림·침 흘림이 함께 있으면 병원에 가세요.'}
 ];
-var patterns=FALLBACK.slice(), species='개', category='전체', selected=[], photoURL='', photoName='petmind-result.png';
+var patterns=FALLBACK.slice(), species='개', category='전체', selected=[], photoURL='', photoName='petmind-result.png', pickCat='전체', resultMode='사진으로 분석';
 function setDictInfo(){ $('#dictInfo').textContent='행동 패턴 '+patterns.length+'종에서 골라 판독을 돕습니다.'; }
 function loadDict(){
   fetch('analyzer/index.html',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('load');return r.text();}).then(function(t){
     var m=t.match(/id="dict-embedded">([\s\S]*?)<\/script>/); if(!m)throw new Error('dict');
     var d=JSON.parse(m[1]); if(d.patterns&&d.patterns.length){patterns=d.patterns;}
-    setDictInfo(); paintCats(); paintSignals();
-  }).catch(function(){ setDictInfo(); paintCats(); paintSignals(); });
+    setDictInfo(); paintCats(); paintSignals(); paintPickCats(); paintPickList();
+  }).catch(function(){ setDictInfo(); paintCats(); paintSignals(); paintPickCats(); paintPickList(); });
 }
 function cats(){
   var seen={}, out=['전체'];
@@ -470,22 +492,84 @@ function resultHTML(){
   var whys=selected.map(function(p){return p.why;}).join(' ');
   var first=selected[0];
   var warns=selected.map(function(p){return p.warn;}).filter(Boolean).join(' ');
-  return '<div class="resultbox"><h3>① 지금 아이 상태</h3><p><b style="color:#fff">'+esc(names)+'</b><br>'+esc(looks)+'</p></div>'
+  var bite=selected.some(function(p){return p.cat==='입질·공격성'||/물|입질|공격/.test(p.name);});
+  return '<span class="resultlabel">'+esc(resultMode)+'</span>'
+  +'<div class="resultbox"><h3>① 관찰되는 신호 — 지금 아이 상태</h3><p><b style="color:#fff">'+esc(names)+'</b><br>'+esc(looks)+'</p></div>'
   +'<div class="resultbox"><h3>② 왜 이런 행동을 할까요?</h3><p>'+esc(whys)+'</p></div>'
   +'<div class="resultbox"><h3>③ 오늘 바로 할 고칠 점 1·2·3</h3><ol>'
   +'<li>'+esc(first.next)+'</li>'
-  +'<li><b style="color:#fff">2.</b> 같은 상황이 오면 거리를 벌리고, 오늘 본 신호가 언제·어디서·누구 앞에서 나왔는지 한 줄로 적어 두세요.</li>'
-  +'<li>'+esc(warns||'갑자기 행동이 바뀌었거나 아파 보이면 먼저 병원에서 확인하세요.')+'</li>'
-  +'</ol><p class="note">진단·처방이 아닙니다. 사진과 고른 신호를 바탕으로 한 참고입니다.</p></div>'
-  +'<div class="resultbtns"><button type="button" id="zoomBtn">확대 미리보기</button><button type="button" id="backBtn">뒤로가기</button><button type="button" id="saveBtn">이미지 저장하기</button></div>';
+  +'<li>같은 상황이 오면 거리를 벌리고, 오늘 본 신호가 언제·어디서·누구 앞에서 나왔는지 한 줄로 적어 두세요.</li>'
+  +'<li>혼내거나 손으로 제지하지 말고, 차분히 멈춘 뒤 잘한 순간에만 간식·칭찬으로 보상하세요.</li>'
+  +'</ol></div>'
+  +'<div class="resultbox"><h3>④ 주의</h3><p>'+esc(warns||'갑자기 행동이 바뀌었거나 아파 보이면 먼저 병원에서 확인하세요.')
+  +(bite?' 사람이 다치는 문제는 전문가 대면 도움이 먼저입니다.':'')
+  +'</p><p class="note">진단·처방이 아닙니다. 고른 행동을 바탕으로 한 참고입니다.</p></div>'
+  +'<div class="resultbtns">'
+  +(resultMode==='사진으로 분석'?'<button type="button" id="zoomBtn">확대 미리보기</button>':'')
+  +'<button type="button" id="backBtn">뒤로가기</button><button type="button" id="saveBtn">이미지 저장하기</button></div>';
+}
+function bindResultButtons(container){
+  var z=container.querySelector('#zoomBtn'); if(z)z.addEventListener('click',function(){$('#zoomBox').classList.add('on');});
+  container.querySelector('#backBtn').addEventListener('click',function(){container.classList.remove('on');container.innerHTML='';$('#camCard').scrollIntoView({behavior:'smooth',block:'start'});});
+  container.querySelector('#saveBtn').addEventListener('click',saveImage);
+}
+/* 행동 골라보기: 15개 카테고리 칩 → 세부 항목, 개·고양이 섞어서 노출 */
+function pickCatsList(){
+  var seen={},out=['전체'];
+  patterns.forEach(function(p){if(!seen[p.cat]){seen[p.cat]=1;out.push(p.cat);}});
+  return out;
+}
+function paintPickCats(){
+  if(pickCatsList().indexOf(pickCat)<0)pickCat='전체';
+  $('#pickCats').innerHTML=pickCatsList().map(function(c){
+    var n=c==='전체'?patterns.length:patterns.filter(function(p){return p.cat===c;}).length;
+    return '<button type="button" class="catbtn'+(c===pickCat?' on':'')+'" data-pcat="'+esc(c)+'">'+esc(c)+' '+n+'</button>';
+  }).join('');
+  [].forEach.call(document.querySelectorAll('[data-pcat]'),function(b){b.addEventListener('click',function(){pickCat=b.dataset.pcat;paintPickCats();paintPickList();});});
+}
+function paintPickList(){
+  var q=$('#pickSearch').value.trim();
+  var list=patterns.filter(function(p){
+    if(pickCat!=='전체'&&p.cat!==pickCat)return false;
+    if(!q)return true;
+    return (p.name+' '+p.cat+' '+p.sp+' '+(p.triggers||[]).join(' ')+' '+p.look).indexOf(q)>=0;
+  });
+  if(pickCat==='전체'&&!q){
+    /* 첫 화면에서 개 입질이 바로 보이게 대표 항목 먼저, 나머지는 개·고양이·공통 섞어서 */
+    var featured=['보호자를 지키려는 입질','걷는 중 발끝·뒤꿈치 물기','옷자락을 물고 끌기','놀이 공격(물기)','만지려 하면 무는'];
+    var head=[],rest=list.slice();
+    featured.forEach(function(nm){var i=rest.findIndex(function(p){return p.name===nm;});if(i>=0)head.push(rest.splice(i,1)[0]);});
+    var bySp={'개':[],'고양이':[],'공통':[]};
+    rest.forEach(function(p){(bySp[p.sp]||bySp['공통']).push(p);});
+    var mixed=[];while(bySp['개'].length||bySp['고양이'].length||bySp['공통'].length){
+      if(bySp['개'].length)mixed.push(bySp['개'].shift());
+      if(bySp['공통'].length)mixed.push(bySp['공통'].shift());
+      if(bySp['고양이'].length)mixed.push(bySp['고양이'].shift());
+    }
+    list=head.concat(mixed);
+  }
+  $('#pickList').innerHTML=list.length?list.map(function(p){
+    return '<button type="button" class="pickitem" data-pid="'+esc(p.id)+'"><b><span class="sp">'+esc(p.sp)+'</span>'+esc(p.name)+'</b><span>'+esc(p.cat)+' · '+esc(p.look)+'</span></button>';
+  }).join(''):'<p class="note">찾는 행동이 없어요. 다른 말로 검색해 보세요.</p>';
+  [].forEach.call(document.querySelectorAll('.pickitem'),function(b){b.addEventListener('click',function(){
+    var p=patterns.filter(function(x){return x.id===b.dataset.pid;})[0];if(!p)return;
+    selected=[p];resultMode='행동 선택';
+    var box=$('#pickResult');box.innerHTML=resultHTML();box.classList.add('on');bindResultButtons(box);
+    box.scrollIntoView({behavior:'smooth',block:'start'});
+  });});
 }
 function saveImage(){
   var img=new Image();
-  img.onload=function(){
+  img.onload=function(){ drawSave(img); };
+  img.onerror=function(){ drawSave(null); };
+  if(photoURL){img.src=photoURL;}else{drawSave(null);}
+}
+function drawSave(img){
     var c=document.createElement('canvas'); c.width=900; c.height=1250; var x=c.getContext('2d');
     x.fillStyle='#0A1128'; x.fillRect(0,0,c.width,c.height);
-    var iw=820, ih=560, scale=Math.max(iw/img.width,ih/img.height), dw=img.width*scale, dh=img.height*scale;
-    x.save(); x.beginPath(); x.rect(40,40,iw,ih); x.clip(); x.drawImage(img,40+(iw-dw)/2,40+(ih-dh)/2,dw,dh); x.restore();
+    if(img){var iw=820, ih=560, scale=Math.max(iw/img.width,ih/img.height), dw=img.width*scale, dh=img.height*scale;
+    x.save(); x.beginPath(); x.rect(40,40,iw,ih); x.clip(); x.drawImage(img,40+(iw-dw)/2,40+(ih-dh)/2,dw,dh); x.restore();}
+    else{x.fillStyle='#12203C';x.fillRect(40,40,820,560);x.fillStyle='#FFA24D';x.font='bold 44px sans-serif';x.fillText(selected[0]?selected[0].name:'펫 소통기',70,330);}
     x.fillStyle='#FF6B00'; x.font='bold 38px sans-serif'; x.fillText('펫 소통기 결과',40,670);
     x.fillStyle='#F3F6FA'; x.font='bold 30px sans-serif';
     wrap(x,'① '+selected.map(function(p){return p.name;}).join(', '),40,730,820,42,3);
@@ -493,8 +577,6 @@ function saveImage(){
     wrap(x,'② '+selected.map(function(p){return p.why;}).join(' '),40,880,820,38,4);
     wrap(x,'③ '+selected[0].next,40,1080,820,38,3);
     var a=document.createElement('a'); a.download=photoName; a.href=c.toDataURL('image/png'); a.click();
-  };
-  img.src=photoURL;
 }
 function wrap(x,text,left,top,maxW,lh,maxLines){
   var words=String(text).split(' '), line='', lines=[];
@@ -514,15 +596,15 @@ $('#uploadInput').addEventListener('change',function(e){showPhoto(e.target.files
 $('#signalSearch').addEventListener('input',paintSignals);
 $('#resultBtn').addEventListener('click',function(){
   if(!selected.length)return;
+  resultMode='사진으로 분석';
   $('#camResult').innerHTML=resultHTML(); $('#camResult').classList.add('on');
-  $('#zoomBtn').addEventListener('click',function(){$('#zoomBox').classList.add('on');});
-  $('#backBtn').addEventListener('click',function(){$('#camResult').classList.remove('on');$('#camCard').scrollIntoView({behavior:'smooth',block:'start'});});
-  $('#saveBtn').addEventListener('click',saveImage);
+  bindResultButtons($('#camResult'));
   $('#camResult').scrollIntoView({behavior:'smooth',block:'start'});
 });
+$('#pickSearch').addEventListener('input',paintPickList);
 $('#zoomClose').addEventListener('click',function(){$('#zoomBox').classList.remove('on');});
-setDictInfo(); paintCats(); paintSignals(); loadDict();
-window.__PETMIND_CAM={patterns:function(){return patterns.length;},selected:function(){return selected.length;}};
+setDictInfo(); paintCats(); paintSignals(); paintPickCats(); paintPickList(); loadDict();
+window.__PETMIND_CAM={patterns:function(){return patterns.length;},selected:function(){return selected.length;},pickItems:function(){return document.querySelectorAll('.pickitem').length;}};
 })();
 </script>
 <script src="../helper.js?v=20261125c"></script>
