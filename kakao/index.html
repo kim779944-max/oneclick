@@ -1672,9 +1672,16 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       $('#kPvSave').addEventListener('click', savePng);
       $('#kPvPdf').addEventListener('click', doPrint);
       var shot = $('#kPvShot'), btn = $('#kPvSave');
+      var miss = 0;
+      Array.prototype.forEach.call(document.querySelectorAll('#kOut .card[data-k]'), function (c) { if (isLoading(c)) miss++; });
+      if (miss) {
+        var w0 = document.createElement('p'); w0.className = 'pvwarn';
+        w0.textContent = '계산 중인 항목 ' + miss + '개는 빼고 담았습니다 — 잠시 뒤 다시 저장하면 들어갑니다';
+        shot.insertBefore(w0, shot.firstChild);
+      }
       btn.disabled = true; btn.textContent = '그림 만드는 중…';
       fonts().then(function () { return lib(); }).then(function (h2c) {
-        var box = shot.firstChild;
+        var box = shot.querySelector('.sheet') || shot.firstChild;
         return h2c(box, {
           scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
           width: box.offsetWidth, height: box.scrollHeight,
