@@ -710,7 +710,14 @@ details .body{padding:2px 0 4px}
   }
 
   /* ---------- 유형 · 면적 → 실거래 ---------- */
-  var SVC = { '아파트': ['RTMSDataSvcAptTrade', 'excluUseAr'], '빌라·연립': ['RTMSDataSvcSHTrade', 'totalFloorAr'], '상가·업무': ['RTMSDataSvcNrgTrade', 'buildingAr'], '토지': ['RTMSDataSvcLandTrade', 'dealArea'] };
+  var SVC = {
+    '아파트': ['RTMSDataSvcAptTrade', 'excluUseAr'],
+    '오피스텔': ['RTMSDataSvcOffiTrade', 'excluUseAr'],
+    '빌라·연립': ['RTMSDataSvcRHTrade2', 'excluUseAr'],
+    '단독·다가구': ['RTMSDataSvcSHTrade', 'totalFloorAr'],
+    '상가·업무': ['RTMSDataSvcNrgTrade', 'buildingAr'],
+    '토지': ['RTMSDataSvcLandTrade', 'dealArea']
+  };
   var txCache = {};
   function txKey() { var k = null; try { k = localStorage.getItem('kts_deep_txkey'); } catch (e) { } return k && k.trim().length >= 30 ? k.trim() : DEF; }
   function month(svc, lawd, ym) {
@@ -750,15 +757,10 @@ details .body{padding:2px 0 4px}
       setCell('perM', '—'); setCell('cnt', '—');
       gemeLine(); return;
     }
-    var area = need ? S.excl : (S.kind === '상가·업무' ? (S.bldgArea || S.landArea) : (S.landArea || S.bldgArea));
+    var area = need ? S.excl : ((S.kind === '상가·업무' || S.kind === '단독·다가구') ? (S.bldgArea || S.landArea) : (S.landArea || S.bldgArea));
     S.priceArea = area || 0;
     if (!S.pnu || !area) { setCell('sale', '<span class="na">미확인</span>'); gemeLine(); return; }
     var sc = SVC[kind] || SVC['아파트'];
-    if (kind === '오피스텔' || kind === '단독·다가구') {
-      setCell('sale', '<span class="na">실거래 미확인</span>');
-      setCell('salewhy', kind + ' 실거래는 국토부 열쇠가 이 서비스에 승인되어 있지 않습니다 — 시세를 직접 넣으면 아래 낙찰가 계산이 이어집니다.');
-      setCell('perM', '—'); setCell('cnt', '—'); gemeLine(); return;
-    }
     tx(sc[0], S.pnu.slice(0, 5)).then(function (a) {
       if (S.kind !== kind) return;
       if (a.err) {
