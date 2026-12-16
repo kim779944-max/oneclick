@@ -1894,6 +1894,10 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
           w.textContent = '그림 도구를 불러오지 못했습니다 — [PDF·인쇄]로 저장해 주세요';
           shot.insertBefore(w, shot.firstChild);
         });
+      }).catch(function (e) {
+        var w = $('#kPvWait');
+        if (w) w.textContent = '시트를 만들지 못했습니다 — ' + String((e && e.message) || e).slice(0, 120);
+        else toast('저장 시트를 만들지 못했습니다');
       });
     }
 
@@ -1982,6 +1986,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       });
     } catch (e) { }
     K.saveReset = function () { if (pickOn) exitPick(); if ($('#kPrev')) closePrev(); };    K.saveInfo = function () { return { items: pickables().map(function (x) { return x.id; }), pick: pickOn, png: pvCanvas ? { w: pvCanvas.width, h: pvCanvas.height } : null }; };
+    K.saveSheet = function (label) { try { var h = sheetHTML(pickables(), label || '한페이지'); return { ok: true, len: h.length, imgs: (h.match(/data:image/g) || []).length }; } catch (e) { return { ok: false, err: String((e && e.stack) || e).slice(0, 300) }; } };
   })();
 
   /* ---------- 도구 접기/펼치기 — 기본 접힘, 누르면 그 자리에서 펼침 ---------- */
