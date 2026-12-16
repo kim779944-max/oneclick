@@ -85,6 +85,15 @@ details .body{padding:2px 0 4px}
 .deed{border:2px dashed #FEE500;background:#fffdf3;scroll-margin-top:10px}
 .deed.on{border-style:solid;background:#fff}
 .deed h2{color:#191919}
+.toolbtns{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px}
+.toolbtn{margin-top:0;justify-content:space-between!important;padding:8px 18px!important;text-align:left!important}
+.toolbtn::after{content:"▾";font-size:14px;font-weight:700;opacity:.6}
+.toolbtn[aria-expanded=true]{background:#fff!important;border:1px solid #FEE500!important;margin-top:0}
+.toolbtn[aria-expanded=true]::after{content:"▴"}
+#kDeedBody,#kAlarmBody{margin-top:12px}
+.deedsec{margin-top:14px;padding-top:12px;border-top:1px solid #f0f0f0}
+.deedsec:first-child{margin-top:0;padding-top:0;border-top:0}
+.deedsec h2{color:#191919}
 .file{display:flex;align-items:center;justify-content:center;min-height:58px;margin-top:10px;padding:10px 14px;border-radius:14px;background:#FEE500;color:#191919;font-size:16px;font-weight:800;cursor:pointer;text-align:center}
 .file.on{background:#fff;border:1px solid #e3e3e3;font-weight:700;font-size:14px;min-height:50px}
 .row2{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;align-items:center;margin-top:10px}
@@ -126,6 +135,12 @@ details .body{padding:2px 0 4px}
 
     <div class="card deed" id="kDeed">
       <h2>등기부 · 보증금 지킴이</h2>
+      <div class="toolbtns">
+        <button type="button" class="btn toolbtn" id="kDeedToggle" aria-expanded="false" aria-controls="kDeedBody">등기부 분석하기</button>
+        <button type="button" class="btn toolbtn" id="kMsgToggle" aria-expanded="false" aria-controls="kMsgBody">보증금 지킴이</button>
+        <button type="button" class="btn toolbtn" id="kAlarmToggle" aria-expanded="false" aria-controls="kAlarmBody">내집 등기변동 알림신청</button>
+      </div>
+      <div id="kDeedBody" hidden>
       <p class="lead">등기부 PDF를 고르면 <b>선순위 채권 · 대항력 · 최우선변제 · 깡통전세 · 낙찰가 안전선</b>을 바로 계산합니다.</p>
       <label class="file" id="kFileLbl"><span id="kFileName">등기부 PDF 고르기</span><input type="file" id="kFile" accept="application/pdf,.pdf" hidden></label>
       <p class="hint">PDF가 안 열리면 <a href="#" id="kTextToggle">등기부 글자 붙여넣기</a></p>
@@ -145,9 +160,9 @@ details .body{padding:2px 0 4px}
       </div>
       <p class="hint">전입일을 넣으면 근저당과의 순위를 계산합니다. 등기부 내용은 이 기기를 떠나지 않고, 분석 직후 파기합니다.</p>
       <div id="kGuard"></div>
-    </div>
-
-    <div class="card" id="kAlarm">
+      </div>
+      <div id="kAlarmBody" hidden>
+    <div class="deedsec" id="kAlarm">
       <h2>내 집 등기변동 무료 알림 켜기 <span class="tag">한 번만</span></h2>
       <p class="lead">집주인이 바뀌거나 근저당이 잡히면 <b>은행이 무료로 알림</b>을 보내 줍니다. 등기부는 공적 장부라 <b>집주인 동의 없이 세입자가 혼자</b> 신청할 수 있습니다.</p>
       <div class="banks">
@@ -187,12 +202,16 @@ details .body{padding:2px 0 4px}
       <p class="s">메뉴 위치는 2023.2 확인값이라 앱 개편으로 바뀔 수 있습니다. 알림이 오면 아래에 붙여넣어 위험도를 보세요.</p>
     </div>
 
-    <div class="card" id="kMsg">
+      </div>
+      <div id="kMsgBody" hidden>
+    <div class="deedsec" id="kMsg">
       <h2>은행 알림 문자, 위험한가?</h2>
       <p class="lead">「근저당 설정 신청 접수」 같은 문자를 <b>그대로 붙여넣으면</b> 위험도와 지금 할 일을 알려 드립니다.</p>
       <textarea id="kSms" autocomplete="off" placeholder="예: [○○은행] 귀하의 부동산에 근저당권설정 신청이 접수되었습니다."></textarea>
       <button type="button" class="btn2" id="kSmsGo">문자 판정</button>
       <div id="kSmsOut"></div>
+    </div>
+      </div>
     </div>
 
     <a class="btn" id="kCta" href="/slope/">경사도 · 맹지 정밀분석 →</a>
@@ -266,9 +285,29 @@ details .body{padding:2px 0 4px}
 
   /* ---------- 카드 그리기 ---------- */
   function card(k, t, b) { return '<div class="card" data-k="' + k + '"><h2>' + t + '</h2><div class="bd">' + b + '</div></div>'; }
-  function put(k, h) { var e = $('#kOut [data-k="' + k + '"] .bd'); if (e) e.innerHTML = h; }
-  function append(k, h) { var e = $('#kOut [data-k="' + k + '"] .bd'); if (e) e.insertAdjacentHTML('beforeend', h); }
-  function setCell(k, h) { var e = $('#kOut [data-c="' + k + '"]'); if (e) e.innerHTML = h; }
+  /* 없는 값(— · 빈칸 · 0 · 미확인)은 칸을 비워 두지 않고 아예 숨긴다 */
+  function isBlankVal(h) {
+    var t = String(h == null ? '' : h).replace(/<[^>]*>/g, ' ').replace(/&#?[a-z0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
+    if (!t) return true;
+    if (/^(—|-|–|null|undefined|NaN)$/.test(t)) return true;
+    if (/^(실거래\s*|대지\s*|공시지가\s*)?미확인(\s*[—\-–·,(…]|\s*$)/.test(t)) return true;
+    if (/^0(\.0+)?\s*(%|°|m|건|원|㎡|평)?$/.test(t)) return true;
+    return false;
+  }
+  function tidyCard(k) {
+    var c = $('#kOut [data-k="' + k + '"]'); if (!c) return;
+    Array.prototype.forEach.call(c.querySelectorAll('.grid > div'), function (d) { var b = d.querySelector('b'); d.hidden = !b || isBlankVal(b.innerHTML); });
+    Array.prototype.forEach.call(c.querySelectorAll('.big'), function (b) { b.hidden = isBlankVal(b.innerHTML); });
+    Array.prototype.forEach.call(c.querySelectorAll('p'), function (p) { if (!p.querySelector('a,button,input') && isBlankVal(p.innerHTML)) p.hidden = true; });
+  }
+  function put(k, h) { var e = $('#kOut [data-k="' + k + '"] .bd'); if (e) { e.innerHTML = h; tidyCard(k); } }
+  function append(k, h) { var e = $('#kOut [data-k="' + k + '"] .bd'); if (e) { e.insertAdjacentHTML('beforeend', h); tidyCard(k); } }
+  function setCell(k, h) {
+    var e = $('#kOut [data-c="' + k + '"]'); if (!e) return;
+    e.innerHTML = h;
+    var blank = isBlankVal(h), box = e.closest ? e.closest('.grid > div') : null;
+    if (box) box.hidden = blank; else e.hidden = blank;
+  }
   K.setCell = setCell; K.put = put;
 
   /* ---------- 경사: terrarium z15 → Sobel → 필지 안 5/3m 칸 평균 ---------- */
@@ -299,18 +338,18 @@ details .body{padding:2px 0 4px}
         return (S[k] = Math.atan(Math.hypot(dx, dy)) / RAD);
       }
       function bil(f, u, w) { var ix = Math.floor(u), iy = Math.floor(w), a = u - ix, b = w - iy; return (f(ix, iy) * (1 - a) + f(ix + 1, iy) * a) * (1 - b) + (f(ix, iy + 1) * (1 - a) + f(ix + 1, iy + 1) * a) * b; }
-      var st = 5 / 3 / (40075016.68 * Math.cos(lat * RAD)), o = { n: 0, sum: 0, a15: 0, a25: 0, max: 0, lo: 1e9, hi: -1e9 };
+      var st = 5 / 3 / (40075016.68 * Math.cos(lat * RAD)), o = { n: 0, sum: 0, a15: 0, a25: 0, min: 1e9, max: 0, lo: 1e9, hi: -1e9 };
       for (var j = Math.floor(by[0] / st); j <= Math.floor(by[1] / st); j++) {
         var v = (j + 0.5) * st, X = [];
         R.forEach(function (r) { for (var i = 0; i < r.length; i++) { var a = r[i], b = r[(i + 1) % r.length]; if ((a[1] > v) !== (b[1] > v)) X.push(a[0] + (v - a[1]) * (b[0] - a[0]) / (b[1] - a[1])); } });
         X.sort(function (a, b) { return a - b; });
         for (var q = 0; q + 1 < X.length; q += 2) for (i = Math.ceil(X[q] / st - 0.5); i <= Math.floor(X[q + 1] / st - 0.5); i++) {
           var fx = (i + 0.5) * st * N - x0 * 256, fy = v * N - y0 * 256, sv = bil(s, fx, fy), ev = bil(e, fx, fy);
-          o.n++; o.sum += sv; if (sv >= 15) o.a15++; if (sv >= 25) o.a25++; if (sv > o.max) o.max = sv; if (ev < o.lo) o.lo = ev; if (ev > o.hi) o.hi = ev;
+          o.n++; o.sum += sv; if (sv >= 15) o.a15++; if (sv >= 25) o.a25++; if (sv < o.min) o.min = sv; if (sv > o.max) o.max = sv; if (ev < o.lo) o.lo = ev; if (ev > o.hi) o.hi = ev;
         }
       }
       if (!o.n) throw new Error('empty');
-      return { avg: o.sum / o.n, p15: 100 * o.a15 / o.n, p25: 100 * o.a25 / o.n, max: o.max, dh: o.hi - o.lo };
+      return { avg: o.sum / o.n, min: o.min, p15: 100 * o.a15 / o.n, p25: 100 * o.a25 / o.n, max: o.max, dh: o.hi - o.lo, lo: o.lo, hi: o.hi };
     });
   }
 
@@ -510,7 +549,7 @@ details .body{padding:2px 0 4px}
   function ready() { $('#kGo').disabled = $('#kAddr').value.trim().length < 2; }
   function step(s) {
     D.step = s; [1, 2].forEach(function (i) { var e = $('section[data-step="' + i + '"]'); if (e) e.hidden = i !== s; });
-    if (s === 1) { seq++; $('#kOut').innerHTML = ''; K.state = {}; $('#kGuard').innerHTML = ''; $('#kDeed').classList.remove('on'); ready(); }
+    if (s === 1) { seq++; $('#kOut').innerHTML = ''; K.state = {}; $('#kGuard').innerHTML = ''; $('#kDeed').classList.remove('on'); collapseTools(); ready(); }
     g.scrollTo(0, 0);
   }
   var skip = false;
@@ -521,27 +560,28 @@ details .body{padding:2px 0 4px}
     return '<p class="q">' + esc(addr) + '</p>'
       + card('book', '공시지가 · 면적 · 지목 · 건축물',
         '<div class="grid">'
-        + '<div><span>공시지가</span><b data-c="jiga">—</b></div>'
-        + '<div><span>면적</span><b data-c="area">—</b></div>'
-        + '<div><span>지번·지목</span><b data-c="jibun">—</b></div>'
-        + '<div><span>건축물</span><b data-c="bldg">—</b></div></div>'
+        + '<div hidden><span>공시지가</span><b data-c="jiga">—</b></div>'
+        + '<div hidden><span>공시지가 합계</span><b data-c="jigatot">—</b></div>'
+        + '<div hidden><span>면적</span><b data-c="area">—</b></div>'
+        + '<div hidden><span>지번·지목</span><b data-c="jibun">—</b></div>'
+        + '<div hidden><span>건축물</span><b data-c="bldg">—</b></div></div>'
         + '<p class="s" data-c="booknote">토지대장·건축물대장을 받는 중…</p>'
         + '<div class="row2" id="kAreaRow" hidden><label for="kExcl">전용면적(㎡)</label><input type="text" id="kExcl" inputmode="decimal" autocomplete="off" placeholder="예: 84.99"><span class="s">아파트·오피스텔·빌라는 전용면적을 넣어야 시세가 맞습니다. 등기부를 올리면 자동으로 채웁니다.</span></div>')
       + card('price', '참고 실거래가',
         '<div class="big" data-c="sale">시세 확인 중…</div>'
         + '<p class="s" data-c="salewhy">주변 실거래를 받는 중…</p>'
         + '<div class="grid">'
-        + '<div><span>㎡당 중위</span><b data-c="perM">—</b></div>'
-        + '<div><span>거래</span><b data-c="cnt">—</b></div>'
-        + '<div><span>공시지가 대비</span><b data-c="gap">—</b></div>'
-        + '<div><span>유형</span><b data-c="kind">—</b></div></div>'
-        + '<p class="s" data-c="geme">대지 공시지가 총액 —</p>'
-        + '<p class="s" data-c="gapnote"></p>'
+        + '<div hidden><span>㎡당 중위</span><b data-c="perM">—</b></div>'
+        + '<div hidden><span>거래</span><b data-c="cnt">—</b></div>'
+        + '<div hidden><span>공시지가 대비</span><b data-c="gap">—</b></div>'
+        + '<div hidden><span>유형</span><b data-c="kind">—</b></div></div>'
+        + '<p class="s" data-c="geme" hidden></p>'
+        + '<p class="s" data-c="gapnote" hidden></p>'
         + '<div class="chips" data-k="kindchips"><i>유형</i>'
         + ['아파트', '오피스텔', '빌라·연립', '단독·다가구', '상가·업무', '토지'].map(function (k) { return '<span class="chip" role="button" tabindex="0" data-kind="' + k + '" aria-pressed="false">' + k + '</span>'; }).join('')
         + '</div>')
-      + card('slope', '경사도', '<div class="big na">—</div><p class="s">지형을 받아 경사를 계산하는 중… (1~3초)</p>')
-      + card('meng', '맹지 · 사도 지번', '<div class="big na">—</div>')
+      + card('slope', '경사도', '<p class="s">지형을 받아 경사를 계산하는 중… (1~3초)</p>')
+      + card('meng', '맹지 · 사도 지번', '<p class="s">접한 필지를 확인하는 중…</p>')
       + '<div data-k="drone" hidden><a class="btn" id="kDrone" href="#" target="_blank" rel="noopener">🚁 3D 드론뷰 바로보기</a><p class="s" style="margin-top:8px">이 필지의 지형과 주변을 위성 드론뷰로 3차원으로 봅니다.</p></div>';
   }
 
@@ -559,11 +599,11 @@ details .body{padding:2px 0 4px}
     $('#kOut').insertAdjacentHTML('afterbegin', '<p class="sample" style="margin:0 0 12px;padding:9px 12px;border-radius:10px;background:#fff6cc;color:#6b5a00;font-size:12px">통신이 막혀 <b>2026-12-14 실제 조회값</b>으로 보여 드립니다. 화면 구성은 실시간과 같습니다.</p>');
     setCell('jiga', v.jiga); setCell('area', v.area); setCell('jibun', v.jibun); setCell('bldg', v.bldg);
     setCell('booknote', v.note || '공부 자료 기준');
-    put('slope', '<div class="big">평균 ' + v.slope.avg + '° <small>필지 안 전체 평균</small></div><div class="grid"><div><span>15° 이상 면적</span><b>' + v.slope.p15 + '%</b></div><div><span>25° 이상 면적</span><b>' + v.slope.p25 + '%</b></div><div><span>가장 가파른 곳</span><b>' + v.slope.max + '°</b></div><div><span>필지 안 고저차</span><b>' + v.slope.dh + 'm</b></div></div><p class="s">공개 지형자료(30m급)를 잘게 나눠 계산한 값입니다.</p>');
+    put('slope', slopeHtml(v.slope));
     put('meng', v.meng === 'yes'
-      ? '<div class="big good">도로 접면 있음</div><p>접한 도로 필지: <b>' + v.road + '(도)</b></p><p>공부상 도로접면: <b>' + v.side + '</b></p><p class="s">건축법 §44 접도요건(4m)은 지적도·현장 확인이 필요합니다.</p>'
-      : '<div class="big bad">맹지 의심</div><p>접한 필지에 도로가 없습니다.</p>' + (v.side ? '<p>공부상 도로접면: <b>' + v.side + '</b></p><p class="bad">공부와 지적이 다릅니다 — 토지대장·지적도 확인</p>' : '') + '<p class="s">건축법 §44 접도요건(4m)은 지적도·현장 확인이 필요합니다.</p>');
-    setCell('sale', '<span class="na">실거래 미확인</span>'); setCell('salewhy', '통신이 막혀 실거래는 받지 못했습니다.');
+      ? '<div class="big good">맹지 아님 · 도로 접면 있음</div><p>맹지 아님 · 토지사용승낙서 불필요 <span class="s">(근거: 건축법 제44조 제1항 — 대지가 2m 이상 도로에 접하면 접도 의무 충족)</span></p><p>접한 도로 필지: <b>' + v.road + '(도)</b></p>' + (v.side ? '<p>공부상 도로접면: <b>' + v.side + '</b></p>' : '')
+      : '<div class="big bad">맹지 의심</div><p>접한 필지에 도로가 없습니다.</p>' + (v.side ? '<p>공부상 도로접면: <b>' + v.side + '</b></p>' : '') + '<p class="bad">공부와 지적이 다릅니다 — 토지대장·지적도 확인</p>');
+    setCell('sale', ''); setCell('salewhy', '통신이 막혀 실거래는 받지 못했습니다.');
     return true;
   }
 
@@ -574,7 +614,7 @@ details .body{padding:2px 0 4px}
     K.state = { addr: a, price: null, kind: null };
     $('#kOut').innerHTML = frame(a);
     $('#kDeedAddr').value = a;
-    $('#kGuard').innerHTML = ''; $('#kDeed').classList.remove('on');
+    $('#kGuard').innerHTML = ''; $('#kDeed').classList.remove('on'); collapseTools();
     $('#kNote').innerHTML = NOTE.land;
     var enc = encodeURIComponent(a);
     $('#kCta').textContent = '경사도 · 맹지 정밀분석 →'; $('#kCta').href = '/slope/?q=' + enc + '&from=kakao_slope';
@@ -601,8 +641,9 @@ details .body{padding:2px 0 4px}
       if (!f || !f.length) return noParcel();
       var pr = f[0].properties, rings = [].concat.apply([], polys(f[0].geometry)), jb = split(pr.jibun);
       S.pnu = pr.pnu || c.pnu; S.jibun = jb.no; S.rings = rings; S.jiga = +pr.jiga || 0; S.gosi = pr.gosi_year || '';
+      S.parcels = [{ pnu: S.pnu, jiga: S.jiga, area: 0 }];   /* 공시지가 합계는 이 목록(필지들)의 합 — 필지가 여러 개로 묶이면 모두 더한다 */
       setCell('jibun', esc(jb.no) + (jb.mok ? '(' + esc(jb.mok) + ')' : ''));
-      setCell('jiga', S.jiga ? num(S.jiga / 1e4, 1) + '만원/㎡' + (S.gosi ? ' <small>(' + esc(S.gosi) + ')</small>' : '') : '—');
+      setCell('jiga', S.jiga ? num(S.jiga, 0) + '원/㎡' + (S.gosi ? ' <small>(' + esc(S.gosi) + ')</small>' : '') : '');
       var a2 = encodeURIComponent(S.addr);
       var d = $('#kDrone'); if (d) { d.href = '/tour/?addr=' + a2 + '&q=' + a2 + '&b3d=sat&from=kakao_land'; $('#kOut [data-k="drone"]').hidden = false; }
       slopeCard(rings, my);
@@ -612,19 +653,29 @@ details .body{padding:2px 0 4px}
   }
   function noParcel() {
     setCell('booknote', '이 지점의 지적 자료를 받지 못했습니다 — 잠시 뒤 다시 조회해 주세요.');
-    put('slope', '<div class="big na">미확인</div><p class="s">지적 자료가 없어 계산하지 않았습니다.</p>');
-    put('meng', '<div class="big na">미확인 — 지적도 확인 필요</div>');
-    setCell('sale', '<span class="na">미확인</span>'); setCell('salewhy', '지적 자료를 받지 못했습니다.');
+    put('slope', '<p class="s">지적 자료가 없어 계산하지 않았습니다.</p>');
+    put('meng', '<p class="s">지적 자료가 없어 판정하지 않았습니다.</p>');
+    setCell('sale', ''); setCell('salewhy', '지적 자료를 받지 못했습니다.');
   }
 
+  function jigaSum() {
+    var S = K.state, ps = S.parcels && S.parcels.length ? S.parcels : [{ jiga: S.jiga || 0, area: S.landArea || 0 }];
+    return ps.reduce(function (t, p) { return t + (p.jiga || 0) * (p.area || 0); }, 0);
+  }
+  function slopeHtml(o) {
+    function cell(l, v, u) { if (v == null || !isFinite(+v)) return ''; return '<div><span>' + l + '</span><b>' + (+v).toFixed(1) + u + '</b></div>'; }
+    var g = cell('최소 경사', o.min, '°') + cell('최대 경사', o.max, '°') + cell('15° 이상 면적', o.p15, '%') + cell('25° 이상 면적', o.p25, '%') + cell('필지 안 고저차', o.dh, 'm');
+    if (o.lo != null && o.hi != null && isFinite(+o.lo) && isFinite(+o.hi)) g += '<div><span>표고</span><b>' + num(o.lo, 1) + '~' + num(o.hi, 1) + 'm</b></div>';
+    return '<div class="big">평균 ' + (+o.avg).toFixed(1) + '° <small>필지 안 전체 평균</small></div><div class="grid">' + g + '</div><p class="s">공개 지형자료(30m급)를 잘게 나눠 계산한 값입니다.</p>';
+  }
   function slopeCard(rings, my) {
     var S = K.state;
     return slope(rings).then(function (o) {
       if (my !== seq) return; S.slope = o; D.slope = o.avg.toFixed(1);
-      put('slope', '<div class="big">평균 ' + o.avg.toFixed(1) + '° <small>필지 안 전체 평균</small></div><div class="grid"><div><span>15° 이상 면적</span><b>' + o.p15.toFixed(1) + '%</b></div><div><span>25° 이상 면적</span><b>' + o.p25.toFixed(1) + '%</b></div><div><span>가장 가파른 곳</span><b>' + o.max.toFixed(1) + '°</b></div><div><span>필지 안 고저차</span><b>' + num(o.dh, 1) + 'm</b></div></div><p class="s">공개 지형자료(30m급)를 잘게 나눠 계산한 값입니다.</p>');
+      put('slope', slopeHtml(o));
     }, function (e) {
       if (my !== seq) return;
-      put('slope', '<div class="big na">미확인</div><p class="s">' + (e.message === 'big' ? '필지가 매우 넓어 여기서는 계산하지 않습니다 — 정밀 분석을 이용해 주세요.' : '지형 자료를 받지 못했습니다.') + '</p>');
+      put('slope', '<p class="s">' + (e.message === 'big' ? '필지가 매우 넓어 여기서는 계산하지 않습니다 — 정밀 분석을 이용해 주세요.' : '지형 자료를 받지 못했습니다.') + '</p>');
     });
   }
 
@@ -641,14 +692,21 @@ details .body{padding:2px 0 4px}
       var f = r[1].sort(function (a, b) { return String(b.stdrYear + (b.lastUpdtDt || '')).localeCompare(String(a.stdrYear + (a.lastUpdtDt || ''))); })[0] || {}, side = f.roadSideCodeNm || '';
       var m = !t.length || (!road.length && dark) ? 'unknown' : road.length ? 'yes' : 'suspect';
       S.meng = D.meng = m; S.roadJibun = D.roadJibun = road.length ? road[0].no : '';
-      var h = m === 'yes' ? '<div class="big good">도로 접면 있음</div><p>접한 도로 필지: <b>' + road.slice(0, 3).map(function (x) { return esc(x.no) + '(도)'; }).join(' · ') + '</b>' + (road.length > 3 ? ' 외 ' + (road.length - 3) + '건' : '') + '</p>'
-        : m === 'suspect' ? '<div class="big bad">맹지 의심</div><p>접한 필지에 도로가 없습니다 — 사도(私道)로 통행하는지 확인하세요.</p>'
-          : '<div class="big na">미확인</div><p>지적도 확인이 필요합니다.</p>';
-      if (t.length) h += '<p class="s">접한 필지 ' + t.length + '곳: ' + t.slice(0, 8).map(function (x) { return esc(x.no) + (x.mok ? '(' + esc(x.mok) + ')' : '(지목 미확인)'); }).join(', ') + (t.length > 8 ? ' 외 ' + (t.length - 8) + '곳' : '') + '</p>';
+      var h;
+      if (m === 'yes') {
+        h = '<div class="big good">맹지 아님 · 도로 접면 있음</div>'
+          + '<p>맹지 아님 · 토지사용승낙서 불필요 <span class="s">(근거: 건축법 제44조 제1항 — 대지가 2m 이상 도로에 접하면 접도 의무 충족)</span></p>'
+          + '<p>접한 도로 필지: <b>' + road.slice(0, 3).map(function (x) { return esc(x.no) + '(도)'; }).join(' · ') + '</b>' + (road.length > 3 ? ' 외 ' + (road.length - 3) + '건' : '') + '</p>'
+          + '<p class="s">인접 도 필지가 개인·법인 사도인 경우 — 국공유 도로에 이미 접해 있으면 별도 승낙서 불필요 · 지정되지 않은 개인 사도만 도로로 쓰는 경우에만 건축법 제45조 제1항에 따라 소유자 사용승낙(또는 건축위원회 심의) 필요</p>';
+      } else if (m === 'suspect') {
+        h = '<div class="big bad">맹지 의심</div><p>접한 필지에 도로가 없습니다 — 지정되지 않은 개인 사도만 도로로 쓰는 경우에만 건축법 제45조 제1항에 따라 소유자 사용승낙(또는 건축위원회 심의) 필요</p>';
+      } else {
+        h = '<p>접한 필지의 도로 접면을 판정하지 못했습니다 — 지적도로 확인하세요.</p>';
+      }
+      if (t.length) h += '<p class="s">접한 필지 ' + t.length + '곳: ' + t.slice(0, 8).map(function (x) { return esc(x.no) + (x.mok ? '(' + esc(x.mok) + ')' : ''); }).join(', ') + (t.length > 8 ? ' 외 ' + (t.length - 8) + '곳' : '') + '</p>';
       if (side) h += '<p>공부상 도로접면: <b>' + esc(side) + '</b></p>';
       if (side && m !== 'unknown' && (/맹지/.test(side)) === (m === 'yes')) h += '<p class="bad">공부와 지적이 다릅니다 — 토지대장·지적도 확인</p>';
-      if (road.length) h += '<p>접한 도로 필지가 사유지라면 그 소유자의 <b>토지사용승낙서</b>가 필요합니다.</p>';
-      put('meng', h + '<p class="s">건축법 §44 접도요건(4m)은 지적도·현장 확인이 필요합니다.</p>');
+      put('meng', h);
     });
   }
 
@@ -676,7 +734,10 @@ details .body{padding:2px 0 4px}
       var ar = +L.lndpclAr || +CH.lndpclAr || 0, src = ar ? '' : '';
       if (!ar) { var g = ringArea(S.rings || [], c.lat); if (g > 1) { ar = g; src = ' <small>지적도 계산</small>'; } }
       S.area = ar; S.landArea = ar;
-      setCell('area', ar ? num(ar, 1) + '㎡ (' + num(ar / 3.305785, 1) + '평)' + src : '미확인 — 토지대장 확인');
+      if (S.parcels && S.parcels[0]) S.parcels[0].area = ar;
+      var jt0 = jigaSum();
+      if (jt0 > 0) setCell('jigatot', fmt(jt0) + (S.gosi ? ' <small>(' + esc(S.gosi) + ' 기준)</small>' : ''));
+      setCell('area', ar ? num(ar, 1) + '㎡ (' + num(ar / 3.305785, 1) + '평)' + src : '');
       var q = r[2] && r[2][0] && r[2][0].properties, t = (r[3] === 'err' ? [] : (r[3] || [])).slice().sort(function (a, b) { return (+b.totArea || 0) - (+a.totArea || 0); })[0];
       S.bldgRaw = t || q || null;
       var h;
@@ -689,7 +750,7 @@ details .body{padding:2px 0 4px}
         setCell('bldg', h);
         setCell('booknote', [S.bldgArea ? '연면적 ' + num(S.bldgArea, 2) + '㎡' : '', /^\d{8}$/.test(String(t.useAprDay || '').trim()) ? '준공 ' + String(t.useAprDay).trim().replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') : '', (r[3] || []).length > 1 ? '건물 ' + r[3].length + '동 중 가장 큰 동' : ''].filter(Boolean).join(' · ') || '건축물대장 기준');
       } else if (r[3] === 'err' || r[2] === null) {
-        setCell('bldg', '미확인 — 건축물대장 열람');
+        setCell('bldg', '');
         setCell('booknote', '대장 서버가 응답하지 않았습니다 — 정부24 건축물대장에서 확인하세요.');
       } else {
         setCell('bldg', '건축물 없음 (나대지·임야)');
@@ -752,21 +813,23 @@ details .body{padding:2px 0 4px}
     var need = /아파트|오피스텔|빌라/.test(kind), row = $('#kAreaRow');
     if (row) row.hidden = !need;
     if (need && !(S.excl > 0)) {
+      S.price = null;
       setCell('sale', '<span class="na">전용면적 필요</span>');
       setCell('salewhy', '아파트·오피스텔·빌라는 전용면적을 넣어야 시세가 맞습니다. (등기부를 올리면 자동으로 채웁니다)');
-      setCell('perM', '—'); setCell('cnt', '—');
+      setCell('perM', ''); setCell('cnt', '');
       gemeLine(); return;
     }
     var area = need ? S.excl : ((S.kind === '상가·업무' || S.kind === '단독·다가구') ? (S.bldgArea || S.landArea) : (S.landArea || S.bldgArea));
     S.priceArea = area || 0;
-    if (!S.pnu || !area) { setCell('sale', '<span class="na">미확인</span>'); gemeLine(); return; }
+    if (!S.pnu || !area) { S.price = null; setCell('sale', ''); setCell('salewhy', ''); setCell('perM', ''); setCell('cnt', ''); gemeLine(); return; }
     var sc = SVC[kind] || SVC['아파트'];
     tx(sc[0], S.pnu.slice(0, 5)).then(function (a) {
       if (S.kind !== kind) return;
       if (a.err) {
-        setCell('sale', '<span class="na">실거래 미확인</span>');
+        S.price = null;
+        setCell('sale', '');
         setCell('salewhy', a.err === 'key' ? '이 유형의 실거래 열쇠가 승인되지 않았습니다 — 시세를 직접 넣으면 계산이 이어집니다.' : a.err === 'limit' ? '실거래 조회 한도를 넘었습니다 — 잠시 뒤 다시.' : '실거래 서버가 응답하지 않습니다.');
-        setCell('perM', '—'); setCell('cnt', '—'); gemeLine(); return;
+        setCell('perM', ''); setCell('cnt', ''); gemeLine(); return;
       }
       var umd = (String(S.refined || '').match(/(\S+[동가리])\s+(?:산\s*)?\d/) || [])[1] || '';
       var list = a.filter(function (x) {
@@ -780,9 +843,10 @@ details .body{padding:2px 0 4px}
       var same = list.filter(function (x) { return umd && x.umd === umd; });
       var use = same.length >= 3 ? { a: same, where: umd } : list.length >= 3 ? { a: list, where: '같은 시·군·구' } : null;
       if (!use) {
-        setCell('sale', '<span class="na">실거래 미확인</span>');
+        S.price = null;
+        setCell('sale', '');
         setCell('salewhy', '최근 6개월에 비슷한 면적(±25%) 거래가 3건이 안 됩니다 — 시세를 직접 넣어 주세요.');
-        setCell('perM', '—'); setCell('cnt', String(list.length) + '건'); gemeLine(); return;
+        setCell('perM', ''); setCell('cnt', list.length ? String(list.length) + '건' : ''); gemeLine(); return;
       }
       var perM = median(use.a.map(function (x) { return x.v; })), sale = perM * area;
       S.price = { sale: sale, perM: perM, n: use.a.length, where: use.where, kind: kind };
@@ -797,17 +861,17 @@ details .body{padding:2px 0 4px}
     });
   }
   function gemeLine() {
-    var S = K.state, jt = (S.jiga || 0) * (S.landArea || 0);
+    var S = K.state, jt = jigaSum();
     S.jigaTotal = jt;
     var unit = /아파트|오피스텔|빌라/.test(S.kind || '');
-    if (!jt) { setCell('geme', '대지 공시지가 총액 —'); setCell('gap', '—'); setCell('gapnote', ''); return; }
+    if (!jt) { setCell('geme', ''); setCell('gap', ''); setCell('gapnote', ''); return; }
     setCell('geme', '대지 공시지가 총액 ' + fmt(jt) + (S.gosi ? ' (' + esc(S.gosi) + ' 기준)' : ''));
     if (unit || S.multi) {
       setCell('gap', '집합·단지');
       setCell('gapnote', '대지 공시지가는 ' + (S.multi ? '단지 전체' : '건물 전체') + ' 기준이라 한 세대 시세와 직접 비교하지 않습니다.');
       return;
     }
-    if (!S.price) { setCell('gap', '—'); setCell('gapnote', ''); return; }
+    if (!S.price) { setCell('gap', ''); setCell('gapnote', ''); return; }
     var r = jt / S.price.sale * 100;
     setCell('gap', '공시지가가 시세의 ' + num(r, 0) + '%');
     setCell('gapnote', r >= 100
@@ -1079,11 +1143,11 @@ details .body{padding:2px 0 4px}
     $('#kGuard').innerHTML = ''; $('#kDeed').classList.add('on');
     $('#kNote').innerHTML = NOTE.deed;
     $('#kCta').textContent = '📄 원클릭 부동산 권리분석 보고서 →'; $('#kCta').href = '/deep/?from=kakao_deed';
-    step(2); history.pushState({ k: 2 }, ''); $('#kDeed').scrollIntoView();
+    step(2); history.pushState({ k: 2 }, ''); setDeedOpen(true); $('#kDeed').scrollIntoView();
   });
   document.addEventListener('click', function (e) {
     var t = e.target;
-    if (t && t.id === 'kToDeed') { $('#kDeed').scrollIntoView(); var f = $('#kFile'); if (f) f.focus(); }
+    if (t && t.id === 'kToDeed') { setDeedOpen(true); $('#kDeed').scrollIntoView(); var f = $('#kFile'); if (f) f.focus(); }
   });
   ['pointerdown', 'keydown'].forEach(function (ev) { $('#kFileLbl').addEventListener(ev, function () { try { g.KTS_DEED.warm(); } catch (e) { } }); });
   $('#kFile').addEventListener('change', function () { readFile(this.files[0] || null); });
@@ -1112,6 +1176,19 @@ details .body{padding:2px 0 4px}
   $('#kOut').addEventListener('change', function (e) {
     if (e.target && e.target.id === 'kExcl') applyKind(K.state.kind);
   });
+
+  /* ---------- 도구 접기/펼치기 — 기본 접힘, 누르면 그 자리에서 펼침 ---------- */
+  function setPanel(btn, body, open) {
+    var b = $(btn), p = $(body); if (!b || !p) return;
+    p.hidden = !open; b.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  function setDeedOpen(open) { setPanel('#kDeedToggle', '#kDeedBody', open); }
+  function setMsgOpen(open) { setPanel('#kMsgToggle', '#kMsgBody', open); }
+  function setAlarmOpen(open) { setPanel('#kAlarmToggle', '#kAlarmBody', open); }
+  function collapseTools() { setDeedOpen(false); setMsgOpen(false); setAlarmOpen(false); }
+  $('#kDeedToggle').addEventListener('click', function () { setDeedOpen($('#kDeedBody').hidden); });
+  $('#kMsgToggle').addEventListener('click', function () { setMsgOpen($('#kMsgBody').hidden); });
+  $('#kAlarmToggle').addEventListener('click', function () { setAlarmOpen($('#kAlarmBody').hidden); });
 
   /* ---------- 시작 ---------- */
   step(1);
