@@ -226,7 +226,7 @@ header .sp{flex:1}
   function photoBand(g,y,room,ph){
     var M=54,W=1240,IW=W-2*M;
     y=band(g,y,ph.length?('현장 사진 '+ph.length+'장'):'현장 사진 · 위성·지적도 캡처');
-    var hh=Math.max(110,Math.min(room-50,620)), n=ph.length;
+    var n=ph.length, hh=Math.max(110,Math.min(room-50,n?780:620));
     if(!n){
       g.save(); g.fillStyle='#F9FAFB'; g.fillRect(M,y,IW,hh); g.setLineDash([12,8]); g.strokeStyle='#C7CDD6'; g.lineWidth=2; g.strokeRect(M+1,y+1,IW-2,hh-2); g.restore();
       f(g,20,1,'#9AA3AF'); g.textAlign='center'; g.fillText('현장 사진 · 위성·지적도 캡처를 넣으면 이 자리에 들어갑니다',W/2,y+hh/2-4);
@@ -234,7 +234,7 @@ header .sp{flex:1}
       return y+hh;
     }
     var gap=14, cells=[], ch;
-    if(n===1){ ch=Math.min(hh,700); var cw1=Math.min(IW,Math.round(ch*1.4)); cells=[[M+Math.round((IW-cw1)/2),cw1,ch]] }
+    if(n===1){ ch=hh; var cw1=(ch>=IW*0.5?IW:Math.max(300,Math.round(ch*1.4))); cells=[[M+Math.round((IW-cw1)/2),cw1,ch]] }
     else { var cw2=Math.floor((IW-gap*(n-1))/n); ch=Math.min(hh,700,Math.round(cw2*1.35)); for(var i=0;i<n;i++) cells.push([M+i*(cw2+gap),cw2,ch]) }
     ph.forEach(function(im,i){
       var ce=cells[i]||cells[cells.length-1], x=ce[0], cw=ce[1];
