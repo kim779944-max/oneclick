@@ -259,7 +259,12 @@ header .sp{flex:1}
       return y+hh;
     }
     var gap=14, cells=[], ch;
-    if(n===1){ ch=hh; var cw1=(ch>=IW*0.5?IW:Math.max(300,Math.round(ch*1.4))); cells=[[M+Math.round((IW-cw1)/2),cw1,ch]] }
+    if(n===1){                                    /* 한 장은 잘리지 않게 사진 비율 그대로 */
+      var im0=ph[0], ar=(im0.height?im0.width/im0.height:1.4);
+      ch=hh; var cw1=Math.round(ch*ar);
+      if(cw1>IW){ cw1=IW; ch=Math.round(IW/ar) }
+      cells=[[M+Math.round((IW-cw1)/2),cw1,ch]]
+    }
     else { var cw2=Math.floor((IW-gap*(n-1))/n); ch=Math.min(hh,700,Math.round(cw2*1.6)); for(var i=0;i<n;i++) cells.push([M+i*(cw2+gap),cw2,ch]) }
     if(hh-ch>40) y+=Math.round((hh-ch)/2);            /* 남는 자리는 위·아래로 나눠 가운데에 */
     ph.forEach(function(im,i){
