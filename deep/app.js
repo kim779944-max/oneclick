@@ -39,7 +39,7 @@
       ['⑤ 임대', short ? '<p>임대 상세 → 부속 1</p>' : p(S.lease, 1), '', !!S.lease],
       ['⑥ 시세', p(S.price, 2), '', !!S.price],
       ['⑦ 임대시세', p(S.rentLine, 1), '', !!S.rentLine],
-      ['⑧ 판단', '<p>' + ed('build', S.build) + go(2) + '</p>', 'k', !!(txt.build || S.build)],
+      ['⑧ 판단', '<p>' + ed('build', S.build) + go(2) + '</p>', 'k', !!(txt.build || S.build) && !/^비교\s*불가/.test(txt.build || S.build || '')],
       ['⑨ 수지', p(S.suji, 2) + ai('suji'), '', !!(S.suji || (c.ai && c.ai.suji))],
       ['⑩ 협상', '<p>' + name + '에게</p><ol>' + talk.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ol>', '', talkOn]
     ].filter(function (l) { return l[3]; });
