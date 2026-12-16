@@ -1592,7 +1592,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         if (cv.parentNode) cv.parentNode.replaceChild(im, cv);
       });
       var tb = c.querySelector('.toolbtns');
-      if (tb && drone) tb.insertAdjacentHTML('beforebegin', '<p class="s">3D 드론뷰 · 도심 3D: ' + esc(drone.replace(/^https?:\/\//, '')) + '</p>');
+      if (tb && drone) tb.insertAdjacentHTML('beforebegin', '<p class="s">3D 드론뷰 · 도심 3D: ' + esc(drone.replace(/^https?:\/\//, '').split('?')[0]) + ' (주소를 넣으면 3차원으로 봅니다)</p>');
       Array.prototype.forEach.call(c.querySelectorAll('.np,.pk,.toolbtns,.mapsel,.mapmode,.mapst,input,textarea,select,button,script,style,.file,.chip'), function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
       Array.prototype.forEach.call(c.querySelectorAll('details'), function (d) { d.setAttribute('open', ''); });
       Array.prototype.forEach.call(c.querySelectorAll('summary'), function (s) { if (s.parentNode) s.parentNode.removeChild(s); });
@@ -1680,8 +1680,9 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         shot.insertBefore(w0, shot.firstChild);
       }
       btn.disabled = true; btn.textContent = '그림 만드는 중…';
+      var sheetEl = null;
       fonts().then(function () { return lib(); }).then(function (h2c) {
-        var box = shot.querySelector('.sheet') || shot.firstChild;
+        var box = sheetEl = shot.querySelector('.sheet') || shot.firstChild;
         return h2c(box, {
           scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
           width: box.offsetWidth, height: box.scrollHeight,
@@ -1689,13 +1690,14 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         });
       }).then(function (cv) {
         pvCanvas = cv;
-        shot.innerHTML = '<img alt="저장 미리보기" src="' + cv.toDataURL('image/png') + '">';
+        var img = '<img alt="저장 미리보기" src="' + cv.toDataURL('image/png') + '">';
+        if (sheetEl) sheetEl.outerHTML = img; else shot.innerHTML = img;
         btn.disabled = false; btn.textContent = '저장하기';
       }).catch(function () {
         pvCanvas = null;
         btn.textContent = '저장하기';
         var w = document.createElement('p'); w.className = 'pvwarn';
-        w.textContent = '그림 도구를 불러오지 못했습니다 — [PDF·인쇈]로 저장해 주세요';
+        w.textContent = '그림 도구를 불러오지 못했습니다 — [PDF·인쇄]로 저장해 주세요';
         shot.insertBefore(w, shot.firstChild);
       });
     }
