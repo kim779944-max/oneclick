@@ -68,6 +68,46 @@ figcaption b{color:#fff}
 .sitebar a i{font-style:normal;font-size:10.5px;font-weight:700;color:#C7D7FF;background:rgba(255,255,255,.14);border-radius:6px;padding:1px 6px}
 #toast{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:60;background:#1d2c4f;border:1px solid var(--or);border-radius:999px;padding:9px 15px;font-size:13.5px;max-width:92vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.on{opacity:1}
+
+/* 카메라 촬영 + 행동 신호 선택 */
+.camcard{margin:12px 0 0;padding:14px;border-radius:16px;border:1px solid rgba(255,107,0,.65);background:linear-gradient(150deg,rgba(255,107,0,.18),rgba(15,27,51,.96) 62%)}
+.camcard h2{font-size:17px;margin:0 0 6px;word-break:keep-all}
+.camcard .sub{font-size:12.5px;color:var(--ink2);line-height:1.55;margin:0 0 12px;word-break:keep-all}
+.cambtns{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.cambtn{min-height:58px;border:0;border-radius:14px;background:var(--or);color:#fff;font-family:inherit;font-size:16px;font-weight:900;cursor:pointer;padding:10px 8px;word-break:keep-all}
+.cambtn.alt{background:var(--card2);color:var(--ink);border:1px solid var(--line2)}
+.camfile{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+#camWork{display:none;margin-top:14px}
+#camWork.on{display:block}
+#camPreview{display:block;width:100%;max-height:360px;object-fit:cover;border-radius:14px;border:1px solid var(--line2);background:#16264A}
+.camlabel{font-size:14px;font-weight:900;margin:14px 0 8px;word-break:keep-all}
+.camlabel small{display:block;font-size:11.5px;color:var(--gray);font-weight:600;margin-top:2px}
+.spbtns,.catbtns{display:flex;gap:7px;flex-wrap:wrap}
+.spbtn,.catbtn{font-family:inherit;border:1px solid var(--line2);background:var(--card2);color:var(--ink);border-radius:999px;padding:8px 12px;font-size:13px;font-weight:800;cursor:pointer}
+.spbtn.on,.catbtn.on{background:var(--or);border-color:var(--or);color:#fff}
+#signalSearch{width:100%;margin:10px 0;padding:12px;border-radius:12px;border:1px solid var(--line2);background:#0A1224;color:var(--ink);font-family:inherit;font-size:15px}
+#signalList{display:grid;gap:7px;max-height:330px;overflow:auto;padding-right:2px}
+.signal{text-align:left;font-family:inherit;border:1px solid var(--line2);background:var(--card2);color:var(--ink);border-radius:12px;padding:10px 12px;cursor:pointer}
+.signal b{display:block;font-size:14px;word-break:keep-all}
+.signal span{display:block;font-size:11.5px;color:var(--gray);margin-top:2px;word-break:keep-all}
+.signal.on{border-color:var(--or);background:rgba(255,107,0,.16);box-shadow:0 0 0 2px rgba(255,107,0,.25)}
+.biggo{width:100%;min-height:54px;margin-top:12px;border:0;border-radius:14px;background:var(--or);color:#fff;font-family:inherit;font-size:16px;font-weight:900;cursor:pointer}
+.biggo:disabled{opacity:.45;cursor:not-allowed}
+#camResult{display:none;margin-top:14px}
+#camResult.on{display:block}
+.resultbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px;margin-top:10px}
+.resultbox h3{font-size:15px;margin:0 0 7px;color:var(--or2);word-break:keep-all}
+.resultbox p,.resultbox li{font-size:13.5px;line-height:1.65;color:var(--ink2);word-break:keep-all}
+.resultbox p{margin:0}
+.resultbox ol{margin:0;padding-left:20px}
+.resultbox li{margin:5px 0}
+.resultbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.resultbtns button{min-height:48px;border-radius:12px;border:1px solid var(--line2);background:var(--card2);color:var(--ink);font-family:inherit;font-size:13px;font-weight:900;cursor:pointer;padding:8px 4px;word-break:keep-all}
+#zoomBox{display:none;position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.94);padding:18px;align-items:center;justify-content:center;flex-direction:column;gap:14px}
+#zoomBox.on{display:flex}
+#zoomBox img{max-width:100%;max-height:82vh;object-fit:contain;border-radius:12px}
+#zoomBox button{min-height:48px;padding:10px 22px;border:0;border-radius:12px;background:var(--or);color:#fff;font-family:inherit;font-size:15px;font-weight:900;cursor:pointer}
+@media(max-width:380px){.cambtn{font-size:14.5px}.resultbtns{grid-template-columns:1fr}}
 @media print{.sitebar{display:none}body{padding-bottom:0}}
 </style>
 <link rel="manifest" href="/shared/pwa/petmind.webmanifest"></head>
@@ -78,6 +118,32 @@ figcaption b{color:#fff}
 </div></header>
 
 <main class="wrap">
+
+  <section class="camcard" id="camCard" aria-label="카메라로 찍어 행동 신호 고르기">
+    <h2>📷 지금 아이 모습부터 찍어 보세요</h2>
+    <p class="sub">사진을 찍은 뒤, 사진에서 보이는 행동 신호를 골라 주세요. <span id="dictInfo">행동 패턴 사전을 불러오는 중입니다.</span> 사진만으로 마음을 단정하지 않습니다.</p>
+    <div class="cambtns">
+      <button type="button" class="cambtn" id="cameraBtn">📷 카메라로 찍기</button>
+      <button type="button" class="cambtn alt" id="uploadBtn">사진 올리기</button>
+    </div>
+    <input class="camfile" id="cameraInput" type="file" accept="image/*" capture="environment">
+    <input class="camfile" id="uploadInput" type="file" accept="image/*">
+    <div id="camWork">
+      <img id="camPreview" alt="찍거나 올린 반려동물 사진">
+      <div class="camlabel">누구인가요?</div>
+      <div class="spbtns">
+        <button type="button" class="spbtn on" data-sp="개">강아지</button>
+        <button type="button" class="spbtn" data-sp="고양이">고양이</button>
+      </div>
+      <div class="camlabel">사진에서 보이는 신호를 골라 주세요<small>최대 3개까지 고를 수 있어요. 검색하거나 종류를 눌러 좁혀 보세요.</small></div>
+      <div class="catbtns" id="catBtns"></div>
+      <input id="signalSearch" type="search" placeholder="예: 하품, 꼬리, 숨기, 짖기" aria-label="행동 신호 검색">
+      <div id="signalList" aria-live="polite"></div>
+      <button type="button" class="biggo" id="resultBtn" disabled>고른 신호로 결과 보기</button>
+      <div id="camResult" aria-live="polite"></div>
+    </div>
+  </section>
+  <div id="zoomBox" role="dialog" aria-label="사진 확대 미리보기"><img id="zoomImg" alt="확대한 반려동물 사진"><button type="button" id="zoomClose">닫기</button></div>
   <div class="hero">
     <b>그 행동이 무슨 뜻인지 사진 두 장으로 맞춰 보세요</b>
     <span>꼬리·귀·입·몸짓을 <b style="display:inline;color:var(--or2)">편안할 때 / 불편할 때</b> 실제 사진으로 나란히 놓았습니다. 아래에서 고민되는 행동을 고르면 원인 판별부터 1·2·3단계, 악화 신호, 수의사·훈련사 의뢰 기준까지 보여 드립니다.</span>
@@ -331,6 +397,132 @@ function fromHash(){
 window.addEventListener('hashchange',function(){ var r=fromHash(); setMode(r.w,r.k); });
 var h0=fromHash(); setMode(h0.w, FIX[h0.k]||FIX_CAT[h0.k] ? h0.k : (h0.w==='cat'?'hiss':'sep'));
 window.__PET={FIX:FIX,ORDER:ORDER,PAIRS:PAIRS,GAL:GAL,FIX_CAT:FIX_CAT,ORDER_CAT:ORDER_CAT,GAL_CAT:GAL_CAT,mode:function(){return W;}};
+})();
+</script>
+
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s);};
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+var FALLBACK=[
+{id:'F1',cat:'불안·스트레스',sp:'개',name:'상황과 무관한 하품',triggers:['하품'],look:'졸릴 상황이 아닌데 입을 크게 벌려 하품합니다.',why:'긴장을 스스로 낮추려는 신호일 수 있습니다.',next:'하품 직전에 무엇이 있었는지 적어 보세요.',warn:'더위·호흡 문제로도 하품합니다. 반복되면 병원에서 확인하세요.'},
+{id:'F2',cat:'불안·스트레스',sp:'개',name:'귀를 뒤로 접음',triggers:['귀'],look:'귀를 뒤쪽·옆으로 바짝 붙입니다.',why:'겁이나 불편함을 담은 신호일 수 있습니다.',next:'꼬리 높이와 몸이 굽었는지 함께 보세요.',warn:'원래 귀가 접힌 품종은 기준이 다릅니다.'},
+{id:'F3',cat:'불안·스트레스',sp:'개',name:'꼬리 말림',triggers:['꼬리'],look:'꼬리를 다리 사이에 넣습니다.',why:'강한 위축·공포 신호일 수 있습니다.',next:'상대와의 거리를 벌리고 강제로 만지지 마세요.',warn:'갑자기 시작됐거나 떨면 병원 확인이 먼저입니다.'},
+{id:'F4',cat:'고양이',sp:'고양이',name:'숨기',triggers:['숨'],look:'가구 뒤나 구석에 숨어 나오지 않습니다.',why:'환경 변화에 적응 중이거나 몸이 불편할 수 있습니다.',next:'밥·물·화장실을 쓰는지 확인하세요.',warn:'하루 넘게 먹지 않거나 화장실을 안 쓰면 병원에 가세요.'},
+{id:'F5',cat:'건강·통증',sp:'공통',name:'과도한 몸 핥기',triggers:['핥기','그루밍'],look:'한 부위를 반복해서 핥습니다.',why:'불안의 대체 행동이거나 피부·관절 통증 신호일 수 있습니다.',next:'언제 몰리는지, 만지면 피하는지 보세요.',warn:'털 빠짐·붉은 피부가 있으면 병원 확인이 먼저입니다.'},
+{id:'F6',cat:'경계·위협',sp:'공통',name:'갑자기 굳음',triggers:['굳음','경직'],look:'갑자기 멈춰 굳고 한 곳을 봅니다.',why:'자극을 처리하는 순간이며 다음 행동이 갈릴 수 있습니다.',next:'시선 끝과 귀·꼬리 방향을 보세요.',warn:'떨림·침 흘림이 함께 있으면 병원에 가세요.'}
+];
+var patterns=FALLBACK.slice(), species='개', category='전체', selected=[], photoURL='', photoName='petmind-result.png';
+function setDictInfo(){ $('#dictInfo').textContent='행동 패턴 '+patterns.length+'종에서 골라 판독을 돕습니다.'; }
+function loadDict(){
+  fetch('analyzer/index.html',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('load');return r.text();}).then(function(t){
+    var m=t.match(/id="dict-embedded">([\s\S]*?)<\/script>/); if(!m)throw new Error('dict');
+    var d=JSON.parse(m[1]); if(d.patterns&&d.patterns.length){patterns=d.patterns;}
+    setDictInfo(); paintCats(); paintSignals();
+  }).catch(function(){ setDictInfo(); paintCats(); paintSignals(); });
+}
+function cats(){
+  var seen={}, out=['전체'];
+  patterns.forEach(function(p){ if((p.sp===species||p.sp==='공통')&&!seen[p.cat]){seen[p.cat]=1;out.push(p.cat);} });
+  return out;
+}
+function paintCats(){
+  if(cats().indexOf(category)<0)category='전체';
+  $('#catBtns').innerHTML=cats().map(function(c){return '<button type="button" class="catbtn'+(c===category?' on':'')+'" data-cat="'+esc(c)+'">'+esc(c)+'</button>';}).join('');
+  [].forEach.call(document.querySelectorAll('.catbtn'),function(b){b.addEventListener('click',function(){category=b.dataset.cat;paintCats();paintSignals();});});
+}
+function filtered(){
+  var q=$('#signalSearch').value.trim();
+  return patterns.filter(function(p){
+    if(!(p.sp===species||p.sp==='공통'))return false;
+    if(category!=='전체'&&p.cat!==category)return false;
+    if(!q)return true;
+    return (p.name+' '+p.cat+' '+(p.triggers||[]).join(' ')+' '+p.look).indexOf(q)>=0;
+  }).slice(0,80);
+}
+function paintSignals(){
+  var list=filtered();
+  $('#signalList').innerHTML=list.length?list.map(function(p){
+    var on=selected.some(function(x){return x.id===p.id;});
+    return '<button type="button" class="signal'+(on?' on':'')+'" data-id="'+esc(p.id)+'"><b>'+esc(p.name)+'</b><span>'+esc(p.cat)+' · '+esc(p.look)+'</span></button>';
+  }).join(''):'<p class="note">찾는 신호가 없어요. 다른 말로 검색해 보세요.</p>';
+  [].forEach.call(document.querySelectorAll('.signal'),function(b){b.addEventListener('click',function(){
+    var p=patterns.filter(function(x){return x.id===b.dataset.id;})[0]; if(!p)return;
+    var i=selected.findIndex(function(x){return x.id===p.id;});
+    if(i>=0)selected.splice(i,1); else { if(selected.length>=3){alert('신호는 최대 3개까지 고를 수 있어요.');return;} selected.push(p); }
+    $('#resultBtn').disabled=!selected.length;
+    $('#resultBtn').textContent=selected.length?('고른 신호 '+selected.length+'개로 결과 보기'):'고른 신호로 결과 보기';
+    paintSignals();
+  });});
+}
+function showPhoto(file){
+  if(!file)return;
+  if(photoURL)URL.revokeObjectURL(photoURL);
+  photoURL=URL.createObjectURL(file); photoName='petmind-'+Date.now()+'.png';
+  $('#camPreview').src=photoURL; $('#zoomImg').src=photoURL;
+  $('#camWork').classList.add('on'); $('#camResult').classList.remove('on'); $('#camResult').innerHTML='';
+  $('#camWork').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function resultHTML(){
+  var names=selected.map(function(p){return p.name;}).join(', ');
+  var looks=selected.map(function(p){return p.look;}).join(' ');
+  var whys=selected.map(function(p){return p.why;}).join(' ');
+  var first=selected[0];
+  var warns=selected.map(function(p){return p.warn;}).filter(Boolean).join(' ');
+  return '<div class="resultbox"><h3>① 지금 아이 상태</h3><p><b style="color:#fff">'+esc(names)+'</b><br>'+esc(looks)+'</p></div>'
+  +'<div class="resultbox"><h3>② 왜 이런 행동을 할까요?</h3><p>'+esc(whys)+'</p></div>'
+  +'<div class="resultbox"><h3>③ 오늘 바로 할 고칠 점 1·2·3</h3><ol>'
+  +'<li><b style="color:#fff">1.</b> '+esc(first.next)+'</li>'
+  +'<li><b style="color:#fff">2.</b> 같은 상황이 오면 거리를 벌리고, 오늘 본 신호가 언제·어디서·누구 앞에서 나왔는지 한 줄로 적어 두세요.</li>'
+  +'<li><b style="color:#fff">3.</b> '+esc(warns||'갑자기 행동이 바뀌었거나 아파 보이면 먼저 병원에서 확인하세요.')+'</li>'
+  +'</ol><p class="note">진단·처방이 아닙니다. 사진과 고른 신호를 바탕으로 한 참고입니다.</p></div>'
+  +'<div class="resultbtns"><button type="button" id="zoomBtn">확대 미리보기</button><button type="button" id="backBtn">뒤로가기</button><button type="button" id="saveBtn">이미지 저장하기</button></div>';
+}
+function saveImage(){
+  var img=new Image();
+  img.onload=function(){
+    var c=document.createElement('canvas'); c.width=900; c.height=1250; var x=c.getContext('2d');
+    x.fillStyle='#0A1128'; x.fillRect(0,0,c.width,c.height);
+    var iw=820, ih=560, scale=Math.max(iw/img.width,ih/img.height), dw=img.width*scale, dh=img.height*scale;
+    x.save(); x.beginPath(); x.rect(40,40,iw,ih); x.clip(); x.drawImage(img,40+(iw-dw)/2,40+(ih-dh)/2,dw,dh); x.restore();
+    x.fillStyle='#FF6B00'; x.font='bold 38px sans-serif'; x.fillText('펫 소통기 결과',40,670);
+    x.fillStyle='#F3F6FA'; x.font='bold 30px sans-serif';
+    wrap(x,'① '+selected.map(function(p){return p.name;}).join(', '),40,730,820,42,3);
+    x.font='26px sans-serif'; x.fillStyle='#AFBDD0';
+    wrap(x,'② '+selected.map(function(p){return p.why;}).join(' '),40,880,820,38,4);
+    wrap(x,'③ '+selected[0].next,40,1080,820,38,3);
+    var a=document.createElement('a'); a.download=photoName; a.href=c.toDataURL('image/png'); a.click();
+  };
+  img.src=photoURL;
+}
+function wrap(x,text,left,top,maxW,lh,maxLines){
+  var words=String(text).split(' '), line='', lines=[];
+  words.forEach(function(w){ var t=line?line+' '+w:w; if(x.measureText(t).width>maxW&&line){lines.push(line);line=w;}else line=t; });
+  if(line)lines.push(line);
+  lines.slice(0,maxLines).forEach(function(l,i){x.fillText(l,left,top+i*lh);});
+}
+$('#cameraBtn').addEventListener('click',function(){$('#cameraInput').click();});
+$('#uploadBtn').addEventListener('click',function(){$('#uploadInput').click();});
+$('#cameraInput').addEventListener('change',function(e){showPhoto(e.target.files[0]);});
+$('#uploadInput').addEventListener('change',function(e){showPhoto(e.target.files[0]);});
+[].forEach.call(document.querySelectorAll('.spbtn'),function(b){b.addEventListener('click',function(){
+  species=b.dataset.sp; selected=[]; $('#resultBtn').disabled=true; $('#resultBtn').textContent='고른 신호로 결과 보기';
+  [].forEach.call(document.querySelectorAll('.spbtn'),function(x){x.classList.toggle('on',x===b);});
+  paintCats(); paintSignals();
+});});
+$('#signalSearch').addEventListener('input',paintSignals);
+$('#resultBtn').addEventListener('click',function(){
+  if(!selected.length)return;
+  $('#camResult').innerHTML=resultHTML(); $('#camResult').classList.add('on');
+  $('#zoomBtn').addEventListener('click',function(){$('#zoomBox').classList.add('on');});
+  $('#backBtn').addEventListener('click',function(){$('#camResult').classList.remove('on');$('#camCard').scrollIntoView({behavior:'smooth',block:'start'});});
+  $('#saveBtn').addEventListener('click',saveImage);
+  $('#camResult').scrollIntoView({behavior:'smooth',block:'start'});
+});
+$('#zoomClose').addEventListener('click',function(){$('#zoomBox').classList.remove('on');});
+setDictInfo(); paintCats(); paintSignals(); loadDict();
+window.__PETMIND_CAM={patterns:function(){return patterns.length;},selected:function(){return selected.length;}};
 })();
 </script>
 <script src="../helper.js?v=20261125c"></script>
