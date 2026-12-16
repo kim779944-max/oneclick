@@ -191,8 +191,13 @@
         el.dataset.ready = '1'; el.dataset.elvLock = '1';
         var ELV = 50, az = 0, elv = ELV, r = D.R, auto = true, last = performance.now(), fr = 0, ft = last, cy = hAt(0, 0);
         var ptrs = {}, pinch0 = 0, r0 = r;
-        /* 485 — 손가락 수리: touch 이벤트를 1순위로(카톡 인앱·삼성인터넷 포함), PC 는 포인터/휠 */
+        /* 536 — 끌기 입력: 손가락(touch)과 포인터(마우스·트랙패드·터치노트북·일부 인앱웹뷰)를 **둘 다** 받는다.
+         *  예전에는 'ontouchstart' 가 있으면 포인터를 아예 안 붙였는데, 그런 기기에서도 브라우저가 포인터로만
+         *  입력을 주면(예: 마우스·덱스·일부 웹뷰) 드래그가 전혀 먹지 않았다. 같은 손가락이 두 번 세어지지 않게
+         *  방금 손가락(touch)으로 들어온 입력이 있으면 그 직후의 포인터 이벤트는 무시한다. */
         var touchOK = ('ontouchstart' in root) || (root.navigator && root.navigator.maxTouchPoints > 0);
+        var lastTouch = 0, dragging = false;
+        try { el.style.touchAction = 'none'; } catch (e0) { }
         /* 015 — 손가락 수가 바뀔 때만 핀치 기준을 다시 잡는다 */
         function rebase() {
           var ks = Object.keys(ptrs);
@@ -206,28 +211,44 @@
           az -= (x - p.x) * 0.35; p.x = x; p.y = y;   /* 006 — 세로 성분은 버린다(각도 50° 잠금) */
         }
         function ptrUp(id) { delete ptrs[id]; rebase(); }
-        if (touchOK) {
-          el.addEventListener('touchstart', function (e) {
-            if (e.target.closest('button')) return;
-            for (var i = 0; i < e.touches.length; i++) { var t = e.touches[i]; if (!ptrs['f' + t.identifier]) ptrSet('f' + t.identifier, t.clientX, t.clientY); }
-          }, { passive: true });
-          el.addEventListener('touchmove', function (e) {
-            e.preventDefault();
-            for (var i = 0; i < e.touches.length; i++) { var t = e.touches[i]; ptrMove('f' + t.identifier, t.clientX, t.clientY); }
-          }, { passive: false });
-          function tEnd(e) {
-            for (var i = 0; i < e.changedTouches.length; i++) delete ptrs['f' + e.changedTouches[i].identifier];
-            for (var j = 0; j < e.touches.length; j++) { var t = e.touches[j]; ptrs['f' + t.identifier] = { x: t.clientX, y: t.clientY }; }   /* 남은 손가락 좌표를 지금 자리로(점프 방지) */
-            rebase();
-          }
-          el.addEventListener('touchend', tEnd); el.addEventListener('touchcancel', tEnd);
-        } else {
-          el.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; ptrSet(e.pointerId, e.clientX, e.clientY); try { el.setPointerCapture(e.pointerId); } catch (er) { } });
-          el.addEventListener('pointermove', function (e) { ptrMove(e.pointerId, e.clientX, e.clientY); });
-          function up(e) { ptrUp(e.pointerId); }
-          el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-          el.addEventListener('wheel', function (e) { e.preventDefault(); r = clamp(r * (e.deltaY > 0 ? 1.1 : 0.9), D.R * 0.4, D.R * 2.6); }, { passive: false });
+        function dropPtr() { Object.keys(ptrs).forEach(function (k) { if (k.charAt(0) === 'p') delete ptrs[k]; }); rebase(); }   /* 손가락이 시작되면 포인터 쪽 것은 버린다(한 제스처를 두 번 세지 않게) */
+        /* ── 손가락 ── */
+        el.addEventListener('touchstart', function (e) {
+          lastTouch = Date.now(); dropPtr();
+          if (e.target.closest('button')) return;
+          for (var i = 0; i < e.touches.length; i++) { var t = e.touches[i]; if (!ptrs['f' + t.identifier]) ptrSet('f' + t.identifier, t.clientX, t.clientY); }
+          dragging = true;
+        }, { passive: true });
+        el.addEventListener('touchmove', function (e) {
+          lastTouch = Date.now();
+          e.preventDefault();
+          for (var i = 0; i < e.touches.length; i++) { var t = e.touches[i]; ptrMove('f' + t.identifier, t.clientX, t.clientY); }
+        }, { passive: false });
+        function tEnd(e) {
+          lastTouch = Date.now();
+          for (var i = 0; i < e.changedTouches.length; i++) delete ptrs['f' + e.changedTouches[i].identifier];
+          for (var j = 0; j < e.touches.length; j++) { var t = e.touches[j]; ptrs['f' + t.identifier] = { x: t.clientX, y: t.clientY }; }   /* 남은 손가락 좌표를 지금 자리로(점프 방지) */
+          rebase(); if (!e.touches.length) dragging = false;
         }
+        el.addEventListener('touchend', tEnd); el.addEventListener('touchcancel', tEnd);
+        /* ── 포인터(마우스·펜·터치 겸용 기기): touchOK 여부와 상관없이 항상 붙인다 ── */
+        el.addEventListener('pointerdown', function (e) {
+          if (e.pointerType === 'touch' && (Date.now() - lastTouch) < 700) return;   /* 손가락은 touch 쪽이 처리 */
+          if (e.target.closest('button')) return;
+          ptrSet('p' + e.pointerId, e.clientX, e.clientY); dragging = true;
+          try { el.setPointerCapture(e.pointerId); } catch (er) { }
+        });
+        el.addEventListener('pointermove', function (e) {
+          if (e.pointerType === 'touch' && (Date.now() - lastTouch) < 700) return;
+          ptrMove('p' + e.pointerId, e.clientX, e.clientY);
+        });
+        function pEnd(e) { if (e.pointerType === 'touch' && (Date.now() - lastTouch) < 700) return; ptrUp('p' + e.pointerId); dragging = false; }
+        el.addEventListener('pointerup', pEnd); el.addEventListener('pointercancel', pEnd);
+        /* 캡처가 풀려도(el 밖으로 나가도) 끊기지 않게 창에서도 받는다 */
+        root.addEventListener('pointermove', function (e) {
+          if (!dragging || e.pointerType === 'touch') return; ptrMove('p' + e.pointerId, e.clientX, e.clientY);
+        }, { passive: true });
+        root.addEventListener('pointerup', function (e) { if (e.pointerType !== 'touch') { ptrUp('p' + e.pointerId); dragging = false; } }, { passive: true });        el.addEventListener('wheel', function (e) { e.preventDefault(); r = clamp(r * (e.deltaY > 0 ? 1.1 : 0.9), D.R * 0.4, D.R * 2.6); }, { passive: false });
         bar.addEventListener('click', function (e) {
           var b = e.target.closest('button'); if (!b) return; var k = b.dataset.k;
           if (k === 'auto') { auto = !auto; b.classList.toggle('on', auto); }

@@ -134,6 +134,14 @@ function mount(o) {
  var c = cur = { key: key, msg: {}, opt: { parcel: true, bld: true } };
  Object.keys(D).forEach(k => { delete D[k]; });
  root.innerHTML = FRAME; root.hidden = false; set('addr', esc(q()) || '—'); all('주소를 찾고 있습니다…');
+ /* 536 — 아래 고정 바에 3D 화면이 가리면 드래그가 바(bar)에 먹혀 '안 움직이는' 것처럼 보인다 → 열 때 화면 안으로 데려온다 */
+ try {
+  setTimeout(() => {
+   var st = root.querySelector('.b3dv'); if (!st || root.hidden) return;
+   var r = st.getBoundingClientRect(), vh = g.innerHeight || 800;
+   if (r.bottom > vh - 40 || r.top < 0) st.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, 350);
+ } catch (e) { }
  paint(); if (q()) ls('kts_b3d_last', q());
  requestAnimationFrame(() => { D.frameMs = Math.round(performance.now() - t0); });
  K.ensure(L).then(p => {

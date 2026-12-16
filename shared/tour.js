@@ -55,14 +55,18 @@
   function dist2(t) { var a = t[0], b = t[1]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1; }
   function drag(el, onMove, onEnd, onPinch) {
     var on = false, x0 = 0, y0 = 0, pinch = 0, touchOK = ('ontouchstart' in root) || (root.navigator && root.navigator.maxTouchPoints > 0);
+    var lastTouch = 0;   /* 536 — 손가락과 포인터가 같이 오는 기기에서 한 제스처를 두 번 세지 않게 */
+    try { el.style.touchAction = 'none'; } catch (e0) { }
     function up() { if (on || pinch) { on = false; pinch = 0; onEnd && onEnd(); } }
     /* ── 손가락 ── */
     el.addEventListener('touchstart', function (e) {
+      lastTouch = Date.now();
       if (e.target.closest('button')) return;
       if (e.touches.length >= 2) { pinch = dist2(e.touches); on = false; return; }
       on = true; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
     }, { passive: true });
     el.addEventListener('touchmove', function (e) {
+      lastTouch = Date.now();
       if (e.touches.length >= 2) {
         if (!onPinch) return;
         e.preventDefault();
@@ -73,15 +77,20 @@
       var t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
       x0 = t.clientX; y0 = t.clientY; onMove(dx, dy);
     }, { passive: false });
-    el.addEventListener('touchend', function (e) { if (!e.touches.length) up(); }, { passive: true });
+    el.addEventListener('touchend', function (e) { lastTouch = Date.now(); if (!e.touches.length) up(); }, { passive: true });
     el.addEventListener('touchcancel', up, { passive: true });
-    /* ── 마우스·포인터(PC) ── */
-    if (!touchOK) {
-      el.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; on = true; x0 = e.clientX; y0 = e.clientY; try { el.setPointerCapture(e.pointerId); } catch (er) { } });
-      el.addEventListener('pointermove', function (e) { if (!on) return; onMove(e.clientX - x0, e.clientY - y0); x0 = e.clientX; y0 = e.clientY; });
-      el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
-      el.addEventListener('wheel', function (e) { if (!onPinch) return; e.preventDefault(); onPinch(e.deltaY < 0 ? 1.08 : 1 / 1.08); }, { passive: false });
-    }
+    /* ── 마우스·포인터: touchOK 여부와 상관없이 항상 붙인다(536) ── */
+    el.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'touch' && (Date.now() - lastTouch) < 700) return;
+      if (e.target.closest('button')) return; on = true; x0 = e.clientX; y0 = e.clientY;
+      try { el.setPointerCapture(e.pointerId); } catch (er) { }
+    });
+    el.addEventListener('pointermove', function (e) {
+      if (e.pointerType === 'touch' && (Date.now() - lastTouch) < 700) return;
+      if (!on) return; onMove(e.clientX - x0, e.clientY - y0); x0 = e.clientX; y0 = e.clientY;
+    });
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
+    el.addEventListener('wheel', function (e) { if (!onPinch) return; e.preventDefault(); onPinch(e.deltaY < 0 ? 1.08 : 1 / 1.08); }, { passive: false });
   }
 
   /* ---------- single: 2.5D (475) ----------

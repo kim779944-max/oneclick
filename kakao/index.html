@@ -99,12 +99,19 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 .mapmode{position:absolute;left:8px;top:8px;display:flex;gap:6px}
 .mapmode button{min-height:36px;padding:4px 14px;border-radius:999px;border:1px solid rgba(0,0,0,.15);background:rgba(255,255,255,.94);font:700 13px inherit;color:#191919;cursor:pointer}
 .mapmode button.on{background:#FEE500;border-color:#FEE500;font-weight:800}
-.mapst{position:absolute;right:8px;bottom:8px;padding:3px 9px;border-radius:8px;background:rgba(20,26,38,.72);color:#fff;font-size:11.5px}
+.mapst{position:absolute;right:8px;bottom:8px;padding:3px 9px;border-radius:8px;background:rgba(25,25,25,.74);color:#fff;font-size:11.5px}
 .mapst:empty{display:none}
 .mapsel{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:8px 10px;border-radius:10px;background:#fffbe0;font-size:12.5px;line-height:1.45}
 .mapsel .mb{display:flex;gap:6px;flex:none}
 .mapsel button{padding:5px 10px;border-radius:8px;border:1px solid #e3d27a;background:#fff;font:700 12px inherit;color:#191919;cursor:pointer;white-space:nowrap}
 .mapsel button#kMapGo{background:#FEE500;border-color:#FEE500;font-weight:800}
+/* 533 — 테두리 범례(이 필지·국공유 도로·개인 사도·소유 미확인) */
+.maplegend{margin-top:7px;font-size:11.5px;line-height:1.6;color:#6f6f6f}
+.maplegend:empty{display:none}
+.maplegend i{display:inline-block;width:14px;height:0;margin:0 4px 0 8px;vertical-align:middle;border-top:3px solid #999;border-radius:2px}
+.maplegend i:first-child{margin-left:0}
+.maplegend i.o{border-color:#ff6b00}.maplegend i.g{border-color:#12b06a}.maplegend i.y{border-color:#ffd200}.maplegend i.r{border-color:#ff5b3d;border-top-style:dashed}
+.maplegend b{color:#191919;font-weight:800}
 .file{display:flex;align-items:center;justify-content:center;min-height:58px;margin-top:10px;padding:10px 14px;border-radius:14px;background:#FEE500;color:#191919;font-size:16px;font-weight:800;cursor:pointer;text-align:center}
 .file.on{background:#fff;border:1px solid #e3e3e3;font-weight:700;font-size:14px;min-height:50px}
 .row2{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;align-items:center;margin-top:10px}
@@ -162,22 +169,52 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 .lu{margin-top:10px}
 .lu>b{display:block;margin-bottom:2px;font-size:12.5px;font-weight:800}
 .lur{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:start;padding:8px 0;border-top:1px solid #f0f0f0}
-.lur>span{padding-top:1px;font-size:11.5px;font-weight:700;color:#5b7fa6}
+.lur>span{padding-top:1px;font-size:11.5px;font-weight:700;color:#6b5a00}
 .lur>b{font-size:12.5px;font-weight:800;line-height:1.55;text-align:right}
 .lm th:first-child,.lm td:first-child{width:92px;white-space:nowrap;color:#555}
 /* ── 알림 ── */
 #kToast{position:fixed;left:50%;bottom:22px;z-index:9999;max-width:86%;padding:11px 16px;border-radius:12px;background:#191919;color:#fff;font-size:13px;line-height:1.45;text-align:center;opacity:0;transform:translate(-50%,16px);transition:opacity .18s,transform .18s;pointer-events:none}
 #kToast.on{opacity:1;transform:translate(-50%,0)}
 #kPrint{display:none}
+/* 534 — 저장본 속 위성·지적도 그림 */
+.snapfig{margin:0}
+.snapfig+.snapfig{margin-top:6px}
+.snapfig img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid #e3e3e3}
+.snapfig figcaption{margin-top:2px;font-size:10.5px;color:#7a7a7a}
 @media print{
-  @page{size:A4 portrait;margin:10mm}
+  @page{size:A4 portrait;margin:7mm}
   html,body{margin:0;padding:0;background:#fff!important}
   body>*:not(#kPrint){display:none!important}
   #kPrint{display:block!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  #kPrint .sheet{width:190mm;max-width:190mm;padding:0;font-size:9.6pt;line-height:1.5}
-  #kPrint .sheet .card{break-inside:avoid;page-break-inside:avoid;margin:0 0 3mm;padding:3mm;border:1px solid #dcdcdc}
-  #kPrint .sheet .sf{font-size:7.6pt}
+  /* 535 — 인쇄·PDF는 무조건 A4 1장: 2단 그리드 + 여백·글자 축소 */
+  #kPrint .sheet{width:196mm;max-width:196mm;padding:0;font-size:8.3pt;line-height:1.4;
+    display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:min-content;column-gap:3mm;row-gap:2mm;align-content:start}
+  #kPrint .sheet>.sh{grid-column:1/-1;padding-bottom:1.6mm;margin-bottom:0}
+  #kPrint .sheet>.sh b{font-size:13pt}
+  #kPrint .sheet .sha{font-size:11pt;margin-top:1mm}
+  #kPrint .sheet .shs{font-size:6.6pt}
+  #kPrint .sheet>p{grid-column:1/-1;margin:0}
+  #kPrint .sheet .card{break-inside:avoid;page-break-inside:avoid;margin:0;padding:2mm 2.4mm;border:1px solid #dcdcdc;border-radius:2mm}
+  #kPrint .sheet .card h2{font-size:8.4pt;margin:0 0 1mm}
+  #kPrint .sheet .card{padding:1.8mm 2.2mm}
+  #kPrint .sheet .sf{grid-column:1/-1;font-size:6.6pt;margin:0}
+  #kPrint .sheet .big{font-size:11.5pt;line-height:1.25}
+  #kPrint .sheet .big small{font-size:7pt}
+  #kPrint .sheet .big2{font-size:10pt}
+  #kPrint .sheet .grid{grid-template-columns:1fr 1fr;gap:1.2mm;margin-top:1.2mm}
+  #kPrint .sheet .grid div{padding:1.2mm 1.6mm}
+  #kPrint .sheet .grid span{font-size:6.8pt}
+  #kPrint .sheet .grid b{font-size:8pt;line-height:1.3}
+  #kPrint .sheet .card li{grid-template-columns:52px minmax(0,1fr);gap:2mm;padding:1mm 0;font-size:7.8pt}
+  #kPrint .sheet .card li b{font-size:7.4pt}
+  #kPrint .sheet .tbl{font-size:7pt;margin-top:0.6mm}
+  #kPrint .sheet .tbl th,#kPrint .sheet .tbl td{padding:0.7mm 1mm}
   #kPrint .sheet details>.body{display:block!important}
+  #kPrint .sheet .mapwrap{margin-top:1mm;border:0;display:grid;grid-template-columns:1fr 1fr;gap:1.4mm}
+  #kPrint .snapfig img{border-radius:1mm;max-height:34mm;object-fit:cover;object-position:center}
+  #kPrint .snapfig figcaption{font-size:6pt}
+  #kPrint .sheet .s{font-size:6.8pt;line-height:1.35}
+  #kPrint .sheet .maplegend{font-size:6.4pt;line-height:1.3;margin-top:0.8mm}
 }
 @media (max-width:360px){.grid{grid-template-columns:1fr}.two{grid-template-columns:1fr}.svb{font-size:12.5px}.svb.p{font-size:13.5px}.svb.bk{flex-basis:84px;font-size:12.5px}}
 </style>
@@ -384,15 +421,23 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     Array.prototype.forEach.call(c.querySelectorAll('.big'), function (b) { b.hidden = isBlankVal(b.innerHTML); });
     Array.prototype.forEach.call(c.querySelectorAll('p'), function (p) { if (!p.querySelector('a,button,input') && isBlankVal(p.innerHTML)) p.hidden = true; });
   }
-  function put(k, h) { var e = $('#kOut [data-k="' + k + '"] .bd'); if (e) { e.innerHTML = h; tidyCard(k); } }
-  function append(k, h) { var e = $('#kOut [data-k="' + k + '"] .bd'); if (e) { e.insertAdjacentHTML('beforeend', h); tidyCard(k); } }
+  function put(k, h) { var e = $('#kOut [data-k="' + k + '"] .bd'); if (e) { e.innerHTML = scrubCodes(h); tidyCard(k); } }
+  function append(k, h) { var e = $('#kOut [data-k="' + k + '"] .bd'); if (e) { e.insertAdjacentHTML('beforeend', scrubCodes(h)); tidyCard(k); } }
   function setCell(k, h) {
     var e = $('#kOut [data-c="' + k + '"]'); if (!e) return;
+    h = scrubCodes(h);
     e.innerHTML = h;
     var blank = isBlankVal(h), box = e.closest ? e.closest('.grid > div') : null;
     if (box) box.hidden = blank; else e.hidden = blank;
   }
   K.setCell = setCell; K.put = put;
+  /* 525 — 손님 화면·인쇄에 내부 코드번호(PNU 19자리·법정동 10자리·용도지역 UQA… )는 내보내지 않는다 */
+  function scrubCodes(h) {
+    return String(h == null ? '' : h)
+      .replace(/\b\d{19}\b/g, '')
+      .replace(/\b\d{10}\b/g, '')
+      .replace(/(^|[^A-Za-z0-9])U[A-Z]{1,2}\d{2,}[A-Za-z0-9]*/g, '$1');
+  }
 
   /* ---------- 경사: terrarium z15 → Sobel → 필지 안 5/3m 칸 평균 ---------- */
   var RAD = Math.PI / 180;
@@ -476,7 +521,10 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     return go(2);
   }
   K.slope = slope; K.touching = touching; K.ned = ned; K.title = title; K.split = split;
-
+  /* 검수용 — 지도 그림·범례·역할을 밖에서도 부를 수 있게 */
+  K.mapSnap = function () { return mapSnap(); };
+  K.mapRoles = function () { return K.state.map ? mapRoles(K.state.map) : Promise.resolve(); };
+  K.mapDrawNow = function () { return mapDraw(); };
   /* ============================================================
      등기부 글자 → 권리 사건(날짜 포함)
      ============================================================ */
@@ -680,6 +728,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         + '<div class="mapmode" id="kMapMode"><button type="button" data-v="sat" class="on">위성</button><button type="button" data-v="line">지적도</button></div>'
         + '<div class="mapst" id="kMapSt"></div></div>'
         + '<div class="mapsel" id="kMapSel" hidden><span id="kMapSelT"></span><span class="mb"><button type="button" id="kMapGo">이 필지 분석하기</button><button type="button" id="kMapClear">선택 초기화</button></span></div>'
+        + '<div class="maplegend" id="kMapLg"></div>'
         + '<p class="s">지도를 누르면 필지가 선택됩니다. 1필지는 그 필지 분석, 2필지 이상은 면적 합산 분석.</p>'
         + '</div>');
   }
@@ -1348,11 +1397,19 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     if (a) a.href = '/tour/?addr=' + e + '&q=' + e + '&b3d=sat&from=kakao_land';
     if (b) b.href = '/tour/?addr=' + e + '&q=' + e + '&b3d=city&from=kakao_land';
   }
-  function kTile(z, x, y) {
-    var k = z + '|' + x + '|' + y; if (mapTiles[k]) return mapTiles[k];
-    var im = new Image(); im.crossOrigin = 'anonymous';
-    mapTiles[k] = new Promise(function (ok) { im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; });
-    im.src = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + y + '/' + x;
+  /* 532 — 위성 타일: 국내 위성은 국토정보(Vworld Satellite)를 먼저 쓴다.
+   *  해외 ArcGIS World_Imagery 는 국내 소형 필지 확대(z19 이상)에서 타일이 없어
+   *  "Map data not yet available" 회색 그림이 와서 지도가 회색으로 덮였다.
+   *  Vworld 가 막힌 환경에서는 ArcGIS z18(상한)로 자동 전환한다(늘린 그림). */
+  var ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
+  function kTile(z, x, y, src) {
+    var k = src + '|' + z + '|' + x + '|' + y; if (mapTiles[k]) return mapTiles[k];
+    mapTiles[k] = new Promise(function (ok) {
+      var im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = function () { ok(im); }; im.onerror = function () { ok(null); };
+      im.src = src === 'esri' ? ESRI + Math.min(z, 18) + '/' + y + '/' + x
+        : 'https://api.vworld.kr/req/wmts/1.0.0/' + VW + '/Satellite/' + Math.min(z, 19) + '/' + y + '/' + x + '.jpeg';
+    });
     return mapTiles[k];
   }
   function mapFit() {
@@ -1363,22 +1420,39 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     for (; z > 14; z--) { var w = lon2x(b.maxx, z) - lon2x(b.minx, z), h = lat2y(b.miny, z) - lat2y(b.maxy, z); if (w <= MAPW * 0.6 && h <= MAPH * 0.6) break; }
     mp.z = z;
   }
-  function mapDraw() {
-    var S = K.state, mp = S.map; if (!mp) return;
-    var cv = document.getElementById('kMap'); if (!cv) return;
-    var g = cv.getContext('2d'), W = cv.width, H = cv.height, z = mp.z, my = ++mapSeq;
+  /* 533 — 테두리 색: 이 필지(오렌지) · 국공유·공사 도로(초록) · 개인 사도(노랑) · 소유 미확인(빨강 점선) */
+  function ownClass(nm) {
+    nm = String(nm || '').trim(); if (!nm) return '';
+    if (/개인|사유|법인|종교|기타|외국/.test(nm)) return 'priv';
+    return 'pub';
+  }
+  function roleStyle(view, sel, role) {
+    if (sel) return { c: view === 'line' ? '#E23A2E' : '#ff5b3d', w: 3.6, f: 'rgba(226,58,46,.26)' };
+    if (role === 'self') return { c: '#ff6b00', w: 3.4, f: 'rgba(255,107,0,.16)' };
+    if (role === 'pub') return { c: '#12b06a', w: 3.0, f: 'rgba(18,176,106,.12)' };
+    if (role === 'priv') return { c: '#ffd200', w: 3.0, f: 'rgba(255,210,0,.14)' };
+    if (role === 'unk') return { c: '#ff5b3d', w: 2.6, f: 'rgba(255,91,61,.08)', dash: [7, 4] };
+    return view === 'line' ? { c: 'rgba(30,42,66,.55)', w: 1.4, f: 'rgba(255,255,255,.55)' }
+      : { c: 'rgba(255,255,255,.85)', w: 1.4, f: 'rgba(255,255,255,.05)' };
+  }
+  /* 캠버스 한 장에 그리기 — 화면(#kMap)과 저장용 사본이 같은 함수를 쓴다(534) */
+  function paintMap(cv, mp, view, token) {
+    if (!cv || !mp) return Promise.resolve(0);
+    var S = K.state, g = cv.getContext('2d'), W = cv.width, H = cv.height;
+    token = token || { my: ++mapSeq, screen: true };
+    var z = Math.min(mp.z || 19, mp.src === 'esri' ? 18.4 : 19.4), my = token.my;
     var t = { x: lon2x(mp.cx, z) - W / 2, y: lat2y(mp.cy, z) - H / 2 };
     function px(lon, lat) { return [lon2x(lon, z) - t.x, lat2y(lat, z) - t.y]; }
+    function alive() { return !token.screen || token.my === mapSeq; }
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#F7F3EA'; g.fillRect(0, 0, W, H);
     function overlay() {
-      if (my !== mapSeq) return;
+      if (!alive()) return;
       mp.items.forEach(function (it) {
-        var sel = !!mp.sel[it.pnu];
+        var st = roleStyle(view, !!mp.sel[it.pnu], (mp.role || {})[it.pnu]);
         g.beginPath();
         it.rings.forEach(function (r) { for (var i = 0; i < r.length; i++) { var q = px(r[i][0], r[i][1]); if (i === 0) g.moveTo(q[0], q[1]); else g.lineTo(q[0], q[1]); } g.closePath(); });
-        if (mp.view === 'line') { g.fillStyle = sel ? 'rgba(226,58,46,.25)' : 'rgba(255,255,255,.55)'; g.strokeStyle = sel ? '#E23A2E' : 'rgba(30,42,66,.55)'; }
-        else { g.fillStyle = sel ? 'rgba(226,58,46,.30)' : 'rgba(255,255,255,.05)'; g.strokeStyle = sel ? '#ff5b3d' : 'rgba(255,255,255,.85)'; }
-        g.fill(); g.lineWidth = sel ? 3.5 : 1.4; g.stroke();
+        g.setLineDash(st.dash || []);
+        g.fillStyle = st.f; g.strokeStyle = st.c; g.fill(); g.lineWidth = st.w; g.stroke(); g.setLineDash([]);
       });
       g.textAlign = 'center'; g.textBaseline = 'middle';
       mp.items.forEach(function (it) {
@@ -1388,25 +1462,35 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         if (c[0] < -30 || c[0] > W + 30 || c[1] < -30 || c[1] > H + 30) return;
         g.font = '800 16px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
         var tw = g.measureText(it.no).width;
-        g.fillStyle = mp.view === 'line' ? 'rgba(255,255,255,.78)' : 'rgba(6,14,30,.62)';
+        g.fillStyle = view === 'line' ? 'rgba(255,255,255,.78)' : 'rgba(6,14,30,.62)';
         g.fillRect(c[0] - tw / 2 - 4, c[1] - 11, tw + 8, 22);
-        g.fillStyle = mp.view === 'line' ? '#16233D' : '#EAF1FB';
+        g.fillStyle = view === 'line' ? '#16233D' : '#EAF1FB';
         g.fillText(it.no, c[0], c[1]);
       });
       g.lineWidth = 1;
     }
-    if (mp.view === 'sat') {
-      var tz = Math.min(19, Math.round(z)), ts = Math.pow(2, z - tz), tl = 256 * ts;
-      var tx0 = Math.floor(t.x / tl), tx1 = Math.floor((t.x + W) / tl), ty0 = Math.floor(t.y / tl), ty1 = Math.floor((t.y + H) / tl), n = Math.pow(2, tz), jobs = [];
-      for (var tx = tx0; tx <= tx1; tx++) for (var ty = ty0; ty <= ty1; ty++) {
-        (function (tx, ty) {
-          if (ty < 0 || ty >= n) return;
-          var mx = ((tx % n) + n) % n;
-          jobs.push(kTile(tz, mx, ty).then(function (im) { if (im && my === mapSeq) g.drawImage(im, tx * tl - t.x, ty * tl - t.y, tl + 0.6, tl + 0.6); }));
-        })(tx, ty);
-      }
-      Promise.all(jobs).then(overlay);
-    } else overlay();
+    if (view !== 'sat') { overlay(); return Promise.resolve(0); }
+    var tz = Math.min(mp.src === 'esri' ? 18 : 19, Math.round(z)), ts = Math.pow(2, z - tz), tl = 256 * ts;
+    var tx0 = Math.floor(t.x / tl), tx1 = Math.floor((t.x + W) / tl), ty0 = Math.floor(t.y / tl), ty1 = Math.floor((t.y + H) / tl), n2 = Math.pow(2, tz), jobs = [], miss = 0;
+    for (var tx = tx0; tx <= tx1; tx++) for (var ty = ty0; ty <= ty1; ty++) {
+      (function (tx, ty) {
+        if (ty < 0 || ty >= n2) return;
+        var mx = ((tx % n2) + n2) % n2;
+        jobs.push(kTile(tz, mx, ty, mp.src === 'esri' ? 'esri' : 'vworld').then(function (im) { if (im && alive()) g.drawImage(im, tx * tl - t.x, ty * tl - t.y, tl + 0.6, tl + 0.6); if (!im) miss++; }));
+      })(tx, ty);
+    }
+    return Promise.all(jobs).then(function () { overlay(); return miss; });
+  }
+  function mapDraw() {
+    var S = K.state, mp = S.map; if (!mp) return;
+    var cv = document.getElementById('kMap'); if (!cv) return;
+    var my = ++mapSeq;
+    return paintMap(cv, mp, mp.view, { my: my, screen: true }).then(function (miss) {
+      if (my !== mapSeq) return;
+      if (miss > 0 && mp.src !== 'esri') { mp.src = 'esri'; mapDraw(); return; }   /* 532 — Vworld 가 비면 ArcGIS z18 로 자동 전환 */
+      var st = document.getElementById('kMapSt');
+      if (st && /지도를 누르면|필지를 누르면/.test(st.textContent)) st.textContent = (mp.view === 'sat' ? '위성' : '지적도') + (mp.src === 'esri' ? '(대체)' : '') + ' · 필지를 누르면 선택';
+    });
   }
   function mapItems(feats) {
     var out = [], seen = {};
@@ -1419,6 +1503,78 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     return out;
   }
   function mapSelList() { var mp = K.state.map; if (!mp) return []; return Object.keys(mp.sel).map(function (k) { return mp.sel[k]; }).filter(Boolean); }
+  /* ---------- 533 — 지도를 열면 대상 필지·접한 도로 필지를 바로 칠해 준다 ---------- */
+  function mapLoad() {
+    var S = K.state, mp = S.map; if (!mp) return Promise.resolve([]);
+    if (mp.items && mp.items.length) return Promise.resolve(mp.items);
+    if (mp.loading) return mp.loading;
+    var dj = 110, dA = dj / 111132, dO = dj / (111320 * Math.cos(mp.cy * RAD));
+    mp.loading = K.feat('LP_PA_CBND_BUBUN', 'BOX(' + [mp.cx - dO, mp.cy - dA, mp.cx + dO, mp.cy + dA].join(',') + ')', 300).then(function (fs) {
+      if (K.state !== S) return [];
+      mp.items = mapItems(fs || []);
+      var have = {}; mp.items.forEach(function (it) { have[it.pnu] = 1; });
+      (S.parcels || []).forEach(function (p) {
+        if (have[p.pnu] || !p.rings || !p.rings.length) return;
+        mp.items.push({ pnu: p.pnu, jibun: p.jibun, no: p.jibun, mok: '', jiga: p.jiga || 0, gosi: S.gosi || '', rings: p.rings, bb: bboxOfRings(p.rings) });
+      });
+      return mp.items;
+    }, function () { mp.loading = null; return []; });
+    return mp.loading;
+  }
+  function mapRoles(mp) {
+    var S = K.state; if (!mp) return Promise.resolve();
+    mp.role = mp.role || {}; mp.roles = mp.roles || [];
+    var pnus = [];
+    (S.parcels || []).forEach(function (p) { if (p.pnu) { pnus.push(p.pnu); mp.role[p.pnu] = 'self'; } });
+    if (mp.roleDone) return Promise.resolve();
+    var base = [];
+    (S.parcels || []).forEach(function (p) { if (p.rings && p.rings.length) base = base.concat(p.rings); });
+    if (!base.length) base = S.rings || [];
+    if (!base.length) { mp.roleDone = 1; return Promise.resolve(); }
+    var feats = (mp.items || []).filter(function (it) { return pnus.indexOf(it.pnu) < 0; })
+      .map(function (it) { return { properties: { pnu: it.pnu, jibun: it.jibun || it.no }, geometry: { type: 'Polygon', coordinates: it.rings } }; });
+    var t = touching(base, feats, pnus[0] || '', S.lat);
+    var roads = t.filter(function (x) { return x.mok === '도'; }).slice(0, 8);
+    roads.forEach(function (x) { mp.role[x.pnu] = mp.role[x.pnu] === 'self' ? 'self' : 'unk'; });
+    if (!roads.length) { mp.roleDone = 1; return Promise.resolve(); }
+    return Promise.all(roads.map(function (x) {
+      return K.ned('ladfrlList', x.pnu, 'ladfrlVOList').then(function (a) {
+        var nm = String(((a[0] || {}).posesnSeCodeNm) || '').trim();
+        if (mp.role[x.pnu] !== 'self') mp.role[x.pnu] = ownClass(nm) || 'unk';
+        mp.roles.push({ no: x.no, own: nm, role: mp.role[x.pnu] });
+      }, function () { mp.roles.push({ no: x.no, own: '', role: 'unk' }); });
+    })).then(function () { mp.roleDone = 1; });
+  }
+  function mapLegend() {
+    var mp = K.state.map, el = document.getElementById('kMapLg'); if (!el) return;
+    if (!mp || !mp.role || !Object.keys(mp.role).length) { el.innerHTML = ''; return; }
+    var nm = { pub: '국공유·공사', priv: '개인', unk: '소유 미확인' };
+    var roads = (mp.roles || []).filter(function (r) { return r.role !== 'self'; });
+    var txt = roads.length ? ' · 접한 도로: ' + roads.slice(0, 5).map(function (r) { return r.no + '(' + (r.own || nm[r.role] || '미확인') + ')'; }).join(' · ') : '';
+    el.innerHTML = '<i class="o"></i>이 필지 <i class="g"></i>국공유·공사 도로 <i class="y"></i>개인 사도 <i class="r"></i>소유 미확인' + (txt ? '<br><b>' + esc(txt.replace(/^ · /, '')) + '</b>' : '');
+  }
+  /* 534 — 저장할 때 지도 카드를 접어 둔 상태라도 위성·지적도 그림을 담는다(화면에 안 띄우고 캠버스에 그린다) */
+  function mapSnap() {
+    var S = K.state;
+    if (!S || !S.rings || !S.rings.length) return Promise.resolve(null);
+    if (S.map && S.map._snap) return Promise.resolve(S.map._snap);
+    if (!S.map) S.map = { view: 'sat', items: [], sel: {}, role: {}, roles: [], src: 'vworld', z: 19, cx: S.lon, cy: S.lat };
+    var mp = S.map; mapFit();
+    return mapLoad().then(function () { return mapRoles(mp); }).then(function () {
+      var a = document.createElement('canvas'), b = document.createElement('canvas');
+      a.width = MAPW; a.height = MAPH; b.width = MAPW; b.height = MAPH;
+      return paintMap(a, mp, 'sat', { screen: false, my: -1 }).then(function (miss) {
+        if (miss > 0 && mp.src !== 'esri') { mp.src = 'esri'; return paintMap(a, mp, 'sat', { screen: false, my: -1 }); }
+      }).then(function () { return paintMap(b, mp, 'line', { screen: false, my: -1 }); }).then(function () {
+        var out = { sat: '', line: '' };
+        try { out.sat = a.toDataURL('image/jpeg', 0.9); } catch (e) { }
+        try { out.line = b.toDataURL('image/png'); } catch (e) { }
+        if (out.sat || out.line) mp._snap = out; else mp._snap = null;
+        mapLegend();
+        return out;
+      });
+    }).catch(function () { return null; });
+  }
   function mapStatus() {
     var S = K.state, mp = S.map; if (!mp) return;
     var el = document.getElementById('kMapSel'), tx = document.getElementById('kMapSelT'), go = document.getElementById('kMapGo');
@@ -1437,25 +1593,22 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   }
   function mapOpen() {
     var S = K.state; if (!S.rings || !S.rings.length) return;
-    if (!S.map) S.map = { view: 'sat', items: [], sel: {}, z: 19, cx: S.lon, cy: S.lat };
+    if (!S.map) S.map = { view: 'sat', items: [], sel: {}, role: {}, roles: [], src: 'vworld', z: 19, cx: S.lon, cy: S.lat };
     var mp = S.map;
+    if (!mp.role) mp.role = {};
+    if (!mp.roles) mp.roles = [];
     mapFit();
     setPanel('#kMapToggle', '#kMapBody', true);
     mapStatus(); mapDraw();
-    if (mp.items.length) return;
+    if (mp.items.length) { mapRoles(mp).then(function () { mapLegend(); mapDraw(); }); return; }
     var st = document.getElementById('kMapSt'); if (st) st.textContent = '지적도 필지를 받는 중…';
-    var dj = 110, dA = dj / 111132, dO = dj / (111320 * Math.cos(mp.cy * RAD));
-    K.feat('LP_PA_CBND_BUBUN', 'BOX(' + [mp.cx - dO, mp.cy - dA, mp.cx + dO, mp.cy + dA].join(',') + ')', 300).then(function (fs) {
+    mapLoad().then(function (items) {
       if (K.state !== S) return;
-      mp.items = mapItems(fs || []);
-      var have = {}; mp.items.forEach(function (it) { have[it.pnu] = 1; });
-      (S.parcels || []).forEach(function (p) {
-        if (have[p.pnu] || !p.rings || !p.rings.length) return;
-        mp.items.push({ pnu: p.pnu, jibun: p.jibun, no: p.jibun, mok: '', jiga: p.jiga || 0, gosi: S.gosi || '', rings: p.rings, bb: bboxOfRings(p.rings) });
-      });
       if (st) st.textContent = (mp.view === 'sat' ? '위성' : '지적도') + ' · 필지를 누르면 선택';
+      if (!items || !items.length) { if (st) st.textContent = '지적도를 받지 못했습니다'; }
+      mapRoles(mp).then(function () { mapLegend(); });
       mapDraw();
-    }, function () { if (K.state === S && st) st.textContent = '지적도를 받지 못했습니다'; });
+    });
   }
   function mapClick(ev) {
     var S = K.state, mp = S.map; if (!mp || !mp.items.length) return;
@@ -1540,7 +1693,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   (function () {
     var H2C = '/v/lib/html2canvas.min.js';
     var H2C2 = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
-    var libP = null, pvCanvas = null, pvHTML = '', pvLabel = '', pickOn = false, pickMap = {};
+    var libP = null, pvCanvas = null, pvHTML = '', pvLabel = '', pickOn = false, pickMap = {}, SNAP = null;
 
     function toast(m) {
       var t = $('#kToast');
@@ -1561,7 +1714,6 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         Array.prototype.forEach.call(o.querySelectorAll('.card[data-k]'), function (c) {
           if (c.hasAttribute('hidden') || isLoading(c)) return;
           var k = c.getAttribute('data-k');
-          if (k === 'map') { var mb = $('#kMapBody'); if (!mb || mb.hidden) return; }
           out.push({ id: k, title: cardTitle(c), el: c, host: c });
         });
       }
@@ -1610,6 +1762,40 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         if (v) row.insertAdjacentHTML('beforebegin', '<p>전용면적 <b>' + esc(v) + '㎡</b></p>');
         if (row.parentNode) row.parentNode.removeChild(row);
       }
+      /* 534 — 지도 카드를 접어 두었어도 위성·지적도 그림을 담는다 + 코드번호·'미확인' 문구는 지운다 */
+      if (SNAP && c.querySelector('.mapwrap')) {
+        var mw = c.querySelector('.mapwrap');
+        mw.innerHTML = (SNAP.sat ? '<figure class="snapfig"><img alt="위성" src="' + SNAP.sat + '"><figcaption>위성</figcaption></figure>' : '')
+          + (SNAP.line ? '<figure class="snapfig"><img alt="지적도" src="' + SNAP.line + '"><figcaption>지적도(필지 경계)</figcaption></figure>' : '');
+      }
+      scrub(c);
+      return c;
+    }
+    /* 525 · 534 — 화면·인쇄·저장본에서 내부 코드번호와 '미확인' 문구를 지운다 */
+    function scrub(c) {
+      try {
+        var w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT, null), t, list = [];
+        while ((t = w.nextNode())) list.push(t);
+        list.forEach(function (n) {
+          var v = String(n.nodeValue || '');
+          if (!v) return;
+          v = v.replace(/\b\d{19}\b/g, '').replace(/\b\d{10}\b/g, '')
+               .replace(/\bU[A-Z]{1,2}[A-Z0-9]{2,}\b/g, '')
+               .replace(/\(\s*세부\s*미확인\s*\)/g, '')
+               .replace(/(?<=—)\s*미확인\s*/g, ' ')
+               .replace(/^\s*미확인\s*$/,'');
+          n.nodeValue = v;
+        });
+        Array.prototype.forEach.call(c.querySelectorAll('.grid > div, .card li'), function (d) {
+          if (!String(d.textContent || '').trim()) { if (d.parentNode) d.parentNode.removeChild(d); }
+        });
+        /* 값이 빈 격자 칸(예: '유형'만 있고 값이 빈 칸)은 걷어낸다 */
+        Array.prototype.forEach.call(c.querySelectorAll('.grid > div'), function (d) {
+          var b = d.querySelector('b');
+          if (!String((b ? b.textContent : d.textContent) || '').trim()) { if (d.parentNode) d.parentNode.removeChild(d); }
+        });
+        Array.prototype.forEach.call(c.querySelectorAll('b.na, .na'), function (d) { if (/^\s*미확인\s*$/.test(d.textContent || '')) { if (d.parentNode) d.parentNode.removeChild(d); } });
+      } catch (e) { }
       return c;
     }
     function itemHTML(it) {
@@ -1655,14 +1841,14 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     function openPrev(items, label) {
       if (!items.length) { toast('저장할 항목이 없습니다'); return; }
       closePrev();
-      pvHTML = sheetHTML(items, label); pvLabel = label || '';
+      pvLabel = label || '';
       var p = document.createElement('div');
       p.id = 'kPrev'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-label', '저장 미리보기');
       p.innerHTML = '<div class="pvbox"><div class="pvhd"><b>저장 미리보기<span>' + esc(label || '') + '</span></b>'
         + '<button type="button" class="pvx" id="kPvX" aria-label="닫기">✕</button></div>'
-        + '<div class="pvshot" id="kPvShot">' + pvHTML + '</div>'
+        + '<div class="pvshot" id="kPvShot"><p class="pvwarn" id="kPvWait">지도·지적도 그림도 함께 담고 있습니다… (1~2초)</p></div>'
         + '<div class="pvft"><button type="button" class="svb bk" id="kPvBack">← 뒤로가기</button>'
-        + '<button type="button" class="svb p" id="kPvSave">저장하기</button>'
+        + '<button type="button" class="svb p" id="kPvSave" disabled>저장하기</button>'
         + '<button type="button" class="svb sm" id="kPvPdf">PDF·인쇄</button></div></div>';
       document.body.appendChild(p);
       document.body.style.overflow = 'hidden';
@@ -1672,33 +1858,41 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       $('#kPvSave').addEventListener('click', savePng);
       $('#kPvPdf').addEventListener('click', doPrint);
       var shot = $('#kPvShot'), btn = $('#kPvSave');
-      var miss = 0;
-      Array.prototype.forEach.call(document.querySelectorAll('#kOut .card[data-k]'), function (c) { if (isLoading(c)) miss++; });
-      if (miss) {
-        var w0 = document.createElement('p'); w0.className = 'pvwarn';
-        w0.textContent = '계산 중인 항목 ' + miss + '개는 빼고 담았습니다 — 잠시 뒤 다시 저장하면 들어갑니다';
-        shot.insertBefore(w0, shot.firstChild);
-      }
       btn.disabled = true; btn.textContent = '그림 만드는 중…';
       var sheetEl = null;
-      fonts().then(function () { return lib(); }).then(function (h2c) {
-        var box = sheetEl = shot.querySelector('.sheet') || shot.firstChild;
-        return h2c(box, {
-          scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
-          width: box.offsetWidth, height: box.scrollHeight,
-          windowWidth: box.offsetWidth + 40, windowHeight: box.scrollHeight + 40
+      /* 534 — 지도 카드를 접어 두었어도 위성·지적도 그림을 먼저 떠서 저장본에 담는다 */
+      var needMap = items.some(function (it) { return it.id === 'map'; });
+      SNAP = null;
+      (needMap ? mapSnap().then(function (s) { SNAP = s; }) : Promise.resolve()).catch(function () { }).then(function () {
+        if (!$('#kPrev')) return;
+        pvHTML = sheetHTML(items, label);
+        var w0 = $('#kPvWait'); if (w0) w0.parentNode.removeChild(w0);
+        var miss = 0;
+        Array.prototype.forEach.call(document.querySelectorAll('#kOut .card[data-k]'), function (c) { if (isLoading(c)) miss++; });
+        if (miss) {
+          var wo = document.createElement('p'); wo.className = 'pvwarn';
+          wo.textContent = '계산 중인 항목 ' + miss + '개는 빼고 담았습니다 — 잠시 뒤 다시 저장하면 들어갑니다';
+          shot.insertBefore(wo, shot.firstChild);
+        }
+        fonts().then(function () { return lib(); }).then(function (h2c) {
+          var box = sheetEl = shot.querySelector('.sheet') || shot.firstChild;
+          return h2c(box, {
+            scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
+            width: box.offsetWidth, height: box.scrollHeight,
+            windowWidth: box.offsetWidth + 40, windowHeight: box.scrollHeight + 40
+          });
+        }).then(function (cv) {
+          pvCanvas = cv;
+          var img = '<img alt="저장 미리보기" src="' + cv.toDataURL('image/png') + '">';
+          if (sheetEl) sheetEl.outerHTML = img; else shot.innerHTML = img;
+          btn.disabled = false; btn.textContent = '저장하기';
+        }).catch(function () {
+          pvCanvas = null;
+          btn.textContent = '저장하기';
+          var w = document.createElement('p'); w.className = 'pvwarn';
+          w.textContent = '그림 도구를 불러오지 못했습니다 — [PDF·인쇄]로 저장해 주세요';
+          shot.insertBefore(w, shot.firstChild);
         });
-      }).then(function (cv) {
-        pvCanvas = cv;
-        var img = '<img alt="저장 미리보기" src="' + cv.toDataURL('image/png') + '">';
-        if (sheetEl) sheetEl.outerHTML = img; else shot.innerHTML = img;
-        btn.disabled = false; btn.textContent = '저장하기';
-      }).catch(function () {
-        pvCanvas = null;
-        btn.textContent = '저장하기';
-        var w = document.createElement('p'); w.className = 'pvwarn';
-        w.textContent = '그림 도구를 불러오지 못했습니다 — [PDF·인쇄]로 저장해 주세요';
-        shot.insertBefore(w, shot.firstChild);
       });
     }
 
@@ -1786,8 +1980,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         if (on) { var it = pickMap[on.getAttribute('data-one')]; if (it) openPrev([it], '낱장'); }
       });
     } catch (e) { }
-    K.saveReset = function () { if (pickOn) exitPick(); if ($('#kPrev')) closePrev(); };
-    K.saveInfo = function () { return { items: pickables().map(function (x) { return x.id; }), pick: pickOn, png: pvCanvas ? { w: pvCanvas.width, h: pvCanvas.height } : null }; };
+    K.saveReset = function () { if (pickOn) exitPick(); if ($('#kPrev')) closePrev(); };    K.saveInfo = function () { return { items: pickables().map(function (x) { return x.id; }), pick: pickOn, png: pvCanvas ? { w: pvCanvas.width, h: pvCanvas.height } : null }; };
   })();
 
   /* ---------- 도구 접기/펼치기 — 기본 접힘, 누르면 그 자리에서 펼침 ---------- */
