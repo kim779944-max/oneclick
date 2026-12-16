@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>매물 브리핑 현황판</title>
+<style>
+:root{--navy:#0b1f3a;--navy2:#122c52;--orange:#ff7a1a;--bg:#f4f6fa;--line:#d7dee9;--txt:#16233a;--mut:#64748f;--y:#f6c90e;--g:#22b573;--r:#e5484d}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;background:var(--bg);color:var(--txt)}
+header{background:var(--navy);color:#fff;padding:14px 16px 12px}
+header h1{margin:0;font-size:22px;letter-spacing:-.5px}header h1 b{color:var(--orange)}
+header p{margin:4px 0 0;font-size:13px;color:#b9c7de}
+.bar{display:flex;gap:8px;flex-wrap:wrap;padding:10px 12px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+button{border:0;border-radius:10px;padding:10px 14px;font-size:15px;font-weight:700;cursor:pointer;background:#e8edf5;color:var(--navy)}
+button.on{background:var(--orange);color:#fff}button.navy{background:var(--navy);color:#fff}button.danger{background:#fde8e8;color:#b4232a}
+main{max-width:1200px;margin:0 auto;padding:10px}
+.stats{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 10px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;font-weight:700}
+.stat span{color:var(--orange)}
+#filterInfo{display:none;align-items:center;gap:8px;background:#fff3e8;border:1px solid #ffc79a;border-radius:12px;padding:8px 12px;margin-bottom:10px;font-weight:700}
+.tablewrap{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:auto;max-height:calc(100vh - 230px)}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th{position:sticky;top:0;background:var(--navy2);color:#fff;font-size:13px;text-align:left;padding:8px}
+td{border-top:1px solid #e6ebf2;padding:5px 8px;font-size:14px;vertical-align:middle}
+tr.zero td{background:#fffaf0}tr.zero td:first-child{border-left:3px dashed var(--orange)}
+.name{font-weight:800;white-space:nowrap}.zeroTag{font-size:11px;color:#b45309;border:1px dashed var(--orange);border-radius:6px;padding:1px 5px;margin-left:5px;font-weight:800}
+.chip{display:inline-block;background:#eef3fb;border:1px solid #cfddf2;border-radius:999px;padding:3px 9px;margin:2px 3px 2px 0;font-weight:700;cursor:pointer;font-size:13px}
+.chip.sel{background:var(--orange);color:#fff;border-color:var(--orange)}
+.small{font-size:12px;color:var(--mut)}
+.dots{display:flex;gap:5px}.dot{width:22px;height:22px;border-radius:50%;padding:0;border:2px solid #fff;box-shadow:0 0 0 1px #cbd5e1;opacity:.28}
+.dot.on{opacity:1;box-shadow:0 0 0 2px var(--navy)}
+.dot.y{background:var(--y)}.dot.g{background:var(--g)}.dot.r{background:var(--r)}
+.rowbtn{padding:6px 9px;font-size:13px;border-radius:8px}
+.empty{padding:34px 16px;text-align:center;color:var(--mut);font-size:16px;line-height:1.7}
+#editor{display:none;background:#fff;border:2px solid var(--orange);border-radius:14px;padding:14px;margin-bottom:12px}
+#editor h2{margin:0 0 10px;font-size:18px}
+label{display:block;font-size:13px;font-weight:800;color:var(--mut);margin:10px 0 5px}
+input[type=text],input[type=date],textarea,select{width:100%;padding:11px;border:1px solid #bfcadd;border-radius:10px;font-size:16px;background:#fff}
+.clientRow{display:grid;grid-template-columns:1.2fr .9fr 1fr auto;gap:6px;margin-bottom:6px}
+@media(max-width:560px){.clientRow{grid-template-columns:1fr 1fr}.clientRow .del{grid-column:span 2}}
+.seg{display:flex;gap:6px}.seg button{flex:1}
+.colorRow{display:flex;align-items:center;gap:10px}input[type=color]{width:56px;height:42px;border:1px solid #bfcadd;border-radius:10px;background:#fff;padding:3px}
+#graphWrap{display:none;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.gbar{display:flex;gap:8px;flex-wrap:wrap;padding:10px;border-bottom:1px solid var(--line);align-items:center}
+#svgBox{height:calc(100vh - 280px);min-height:420px;touch-action:none;overflow:hidden;background:linear-gradient(#fbfcfe,#f2f6fb)}
+svg{width:100%;height:100%;display:block}
+.node{cursor:pointer}.node rect{rx:10}.node text{font-size:13px;font-weight:800;fill:#fff;pointer-events:none}
+.legend{font-size:13px;color:var(--mut);font-weight:700}
+@media(max-width:560px){header h1{font-size:20px}button{padding:9px 11px;font-size:14px}main{padding:8px}.tablewrap{max-height:calc(100vh - 250px)}table{min-width:0}th{font-size:11px;padding:6px 4px}td{font-size:12px;padding:4px}.name{white-space:normal}.chip{font-size:11px;padding:2px 6px}.dot{width:16px;height:16px}.dots{gap:3px}.rowbtn{padding:5px 6px;font-size:12px}.small{font-size:11px}}
+</style>
+</head>
+<body>
+<header><h1>매물 <b>브리핑</b> 현황판</h1><p>누구에게 보여줬는지 한 화면에서 바로 확인</p></header>
+<div class="bar">
+  <button id="tabTable" class="on" onclick="setView('table')">표 보기</button>
+  <button id="tabGraph" onclick="setView('graph')">관계도 보기</button>
+  <button class="navy" onclick="openEditor()">+ 매물 추가</button>
+  <button onclick="loadSample()">샘플 불러오기</button>
+  <button class="danger" onclick="clearAll()">전부 지우기</button>
+</div>
+<main>
+  <div class="stats" id="stats"></div>
+  <div id="filterInfo"><span id="filterText"></span><button class="rowbtn" onclick="setFilter(null)">필터 해제</button></div>
+
+  <section id="editor">
+    <h2 id="editorTitle">매물 추가</h2>
+    <label>매물명 (지번)</label>
+    <input type="text" id="fName" placeholder="예: 가평읍 123-4">
+    <label>상태 (신호등)</label>
+    <div class="seg" id="fStatus">
+      <button type="button" data-s="yellow" onclick="pickStatus('yellow')">노랑 · 브리핑 중</button>
+      <button type="button" data-s="green" onclick="pickStatus('green')">초록 · 관심·진행</button>
+      <button type="button" data-s="red" onclick="pickStatus('red')">빨강 · 거절·보류</button>
+    </div>
+    <label>관계도 선 색</label>
+    <div class="colorRow"><input type="color" id="fColor" value="#ff7a1a"><span class="small">이 매물에서 나가는 선 색</span></div>
+    <label>브리핑한 손님</label>
+    <div id="clientRows"></div>
+    <button type="button" onclick="addClientRow()">+ 손님 추가</button>
+    <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+      <button class="on" style="flex:1" onclick="saveEditor()">저장</button>
+      <button style="flex:1" onclick="closeEditor()">닫기</button>
+      <button class="danger" id="delBtn" onclick="deleteEditing()">삭제</button>
+    </div>
+  </section>
+
+  <section id="tableView">
+    <div class="tablewrap"><table>
+      <thead><tr><th>매물명(지번)</th><th>브리핑한 손님</th><th>날짜</th><th>반응</th><th>상태</th><th></th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table><div class="empty" id="emptyMsg" style="display:none">아직 매물이 없어요.<br><b>+ 매물 추가</b>를 누르거나 <b>샘플 불러오기</b>를 눌러보세요.</div></div>
+  </section>
+
+  <section id="graphView">
+    <div id="graphWrap">
+      <div class="gbar">
+        <button onclick="zoomBy(1.25)">확대 +</button>
+        <button onclick="zoomBy(0.8)">축소 −</button>
+        <button class="navy" onclick="fitGraph()">전체보기</button>
+        <span class="legend">왼쪽 매물 · 오른쪽 손님 · 선 색은 매물 수정에서 변경</span>
+      </div>
+      <div id="svgBox"><svg id="svg" xmlns="http://www.w3.org/2000/svg"><g id="viewport"></g></svg></div>
+    </div>
+  </section>
+</main>
+<script>
+var KEY='dealboard_v1';
+var items=[]; try{items=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){items=[]}
+var view='table', filterClient=null, editingId=null, editStatus='yellow';
+var scale=1, panX=0, panY=0;
+function save(){localStorage.setItem(KEY,JSON.stringify(items))}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function statusLabel(s){return s==='green'?'관심·진행':s==='red'?'거절·보류':'브리핑 중'}
+function setView(v){view=v;document.getElementById('tabTable').className=v==='table'?'on':'';document.getElementById('tabGraph').className=v==='graph'?'on':'';
+ document.getElementById('tableView').style.display=v==='table'?'block':'none';
+ document.getElementById('graphWrap').style.display=v==='graph'?'block':'none';
+ if(v==='graph'){drawGraph();fitGraph()}}
+function setFilter(name){filterClient=(filterClient===name?null:name);render()}
+function render(){
+ var total=items.length, zero=items.filter(function(i){return !i.clients.length}).length;
+ var clients={}; items.forEach(function(i){i.clients.forEach(function(c){clients[c.name]=1})});
+ document.getElementById('stats').innerHTML=
+  '<div class="stat">매물 <span>'+total+'</span>건</div><div class="stat">손님 <span>'+Object.keys(clients).length+'</span>명</div><div class="stat">아직 안 보여준 매물 <span>'+zero+'</span>건</div>';
+ var fi=document.getElementById('filterInfo');
+ if(filterClient){fi.style.display='flex';document.getElementById('filterText').textContent=filterClient+' 님이 받은 매물만 보는 중'}else fi.style.display='none';
+ var rows=items.filter(function(i){return !filterClient||i.clients.some(function(c){return c.name===filterClient})});
+ document.getElementById('emptyMsg').style.display=rows.length?'none':'block';
+ document.getElementById('tbody').innerHTML=rows.map(function(i){
+  var chips=i.clients.length?i.clients.map(function(c){return '<span class="chip'+(filterClient===c.name?' sel':'')+'" onclick="setFilter(\''+esc(c.name).replace(/'/g,"\\'")+'\')">'+esc(c.name)+'</span>'}).join(''):'<span class="small">아직 없음</span>';
+  var dates=i.clients.map(function(c){return esc(c.date?c.date.slice(5):'-')}).join('<br>')||'-';
+  var reacts=i.clients.map(function(c){return esc(c.reaction||'-')}).join('<br>')||'-';
+  function dot(s,cls){return '<button class="dot '+cls+(i.status===s?' on':'')+'" title="'+statusLabel(s)+'" onclick="setStatus(\''+i.id+'\',\''+s+'\')"></button>'}
+  return '<tr class="'+(i.clients.length?'':'zero')+'"><td class="name">'+esc(i.name)+(i.clients.length?'':'<span class="zeroTag">브리핑 0건</span>')+'</td><td>'+chips+'</td><td class="small">'+dates+'</td><td>'+reacts+'</td><td><div class="dots">'+dot('yellow','y')+dot('green','g')+dot('red','r')+'</div><div class="small">'+statusLabel(i.status)+'</div></td><td><button class="rowbtn" onclick="openEditor(\''+i.id+'\')">수정</button></td></tr>';
+ }).join('');
+ if(view==='graph')drawGraph();
+}
+function setStatus(id,s){var i=items.find(function(x){return x.id===id});if(i){i.status=s;save();render()}}
+function pickStatus(s){editStatus=s;document.querySelectorAll('#fStatus button').forEach(function(b){b.className=b.dataset.s===s?'on':''})}
+function addClientRow(c){c=c||{name:'',date:new Date().toISOString().slice(0,10),reaction:''};
+ var d=document.createElement('div');d.className='clientRow';
+ d.innerHTML='<input type="text" class="cName" placeholder="손님 이름" value="'+esc(c.name)+'"><input type="date" class="cDate" value="'+esc(c.date||'')+'"><input type="text" class="cReact" placeholder="반응 예: 관심" value="'+esc(c.reaction||'')+'"><button type="button" class="del danger" onclick="this.parentNode.remove()">지우기</button>';
+ document.getElementById('clientRows').appendChild(d)}
+function openEditor(id){editingId=id||null;var i=items.find(function(x){return x.id===id});
+ document.getElementById('editorTitle').textContent=i?'매물 수정':'매물 추가';
+ document.getElementById('fName').value=i?i.name:'';
+ document.getElementById('fColor').value=i?(i.lineColor||'#ff7a1a'):'#ff7a1a';
+ pickStatus(i?i.status:'yellow');
+ document.getElementById('clientRows').innerHTML='';
+ if(i&&i.clients.length)i.clients.forEach(addClientRow);else addClientRow();
+ document.getElementById('delBtn').style.display=i?'block':'none';
+ document.getElementById('editor').style.display='block';
+ document.getElementById('editor').scrollIntoView({behavior:'smooth',block:'start'});
+ document.getElementById('fName').focus()}
+function closeEditor(){document.getElementById('editor').style.display='none';editingId=null}
+function saveEditor(){var name=document.getElementById('fName').value.trim();if(!name){alert('매물명(지번)을 입력해 주세요.');return}
+ var clients=[];document.querySelectorAll('.clientRow').forEach(function(r){var n=r.querySelector('.cName').value.trim();if(n)clients.push({name:n,date:r.querySelector('.cDate').value,reaction:r.querySelector('.cReact').value.trim()})});
+ var data={name:name,status:editStatus,lineColor:document.getElementById('fColor').value,clients:clients};
+ if(editingId){var i=items.find(function(x){return x.id===editingId});Object.assign(i,data)}
+ else{data.id=uid();items.push(data)}
+ save();closeEditor();render()}
+function deleteEditing(){if(!editingId)return;if(!confirm('이 매물을 삭제할까요?'))return;items=items.filter(function(x){return x.id!==editingId});save();closeEditor();render()}
+function loadSample(){
+ var today=new Date().toISOString().slice(0,10);
+ var sample=[
+  {id:uid(),name:'[샘플] 가평읍 123-4',status:'yellow',lineColor:'#ff7a1a',clients:[{name:'김손님',date:today,reaction:'검토 중'}]},
+  {id:uid(),name:'[샘플] 가평읍 567-8',status:'green',lineColor:'#22b573',clients:[{name:'김손님',date:today,reaction:'관심'},{name:'박손님',date:today,reaction:'현장 보자고 함'}]},
+  {id:uid(),name:'[샘플] 장안동 12-3',status:'yellow',lineColor:'#2563eb',clients:[{name:'이손님',date:today,reaction:'가격 문의'}]},
+  {id:uid(),name:'[샘플] 장안동 45-6',status:'red',lineColor:'#e5484d',clients:[{name:'박손님',date:today,reaction:'보류'}]},
+  {id:uid(),name:'[샘플] 설악면 78-9',status:'yellow',lineColor:'#9333ea',clients:[]}
+ ];
+ items=items.concat(sample);save();render();alert('샘플 5건을 불러왔어요.')}
+function clearAll(){if(!confirm('전부 지울까요? 되돌릴 수 없어요.'))return;items=[];filterClient=null;save();closeEditor();render()}
+/* 관계도 */
+function drawGraph(){
+ var clients=[];items.forEach(function(i){i.clients.forEach(function(c){if(clients.indexOf(c.name)<0)clients.push(c.name)})});
+ var rowH=54, top=36, leftX=10, rightX=430, nodeW=190, nodeH=38;
+ var h=Math.max(items.length,clients.length,1)*rowH+top+30;
+ var g=document.getElementById('viewport');var s='';
+ s+='<text x="'+(leftX+nodeW/2)+'" y="22" text-anchor="middle" font-size="15" font-weight="800" fill="#0b1f3a">매물 '+items.length+'건</text>';
+ s+='<text x="'+(rightX+nodeW/2)+'" y="22" text-anchor="middle" font-size="15" font-weight="800" fill="#0b1f3a">손님 '+clients.length+'명</text>';
+ var cy={};clients.forEach(function(n,idx){cy[n]=top+idx*rowH+nodeH/2});
+ items.forEach(function(i,idx){var y=top+idx*rowH+nodeH/2;
+  i.clients.forEach(function(c){s+='<line x1="'+(leftX+nodeW)+'" y1="'+y+'" x2="'+rightX+'" y2="'+cy[c.name]+'" stroke="'+esc(i.lineColor||'#ff7a1a')+'" stroke-width="3" stroke-opacity="0.75"/>'})});
+ items.forEach(function(i,idx){var y=top+idx*rowH;var fill=i.status==='green'?'#22b573':i.status==='red'?'#e5484d':'#d9a400';
+  var dash=i.clients.length?'':' stroke="#ff7a1a" stroke-width="3" stroke-dasharray="7 5"';
+  s+='<g class="node" onclick="openEditor(\''+i.id+'\')"><rect x="'+leftX+'" y="'+y+'" width="'+nodeW+'" height="'+nodeH+'" rx="10" fill="'+fill+'"'+dash+'/><text x="'+(leftX+nodeW/2)+'" y="'+(y+24)+'" text-anchor="middle">'+esc(i.name.slice(0,18))+'</text></g>'});
+ clients.forEach(function(n,idx){var y=top+idx*rowH;
+  s+='<g class="node" onclick="setFilter(\''+esc(n).replace(/'/g,"\\'")+'\');setView(\'table\')"><rect x="'+rightX+'" y="'+y+'" width="'+nodeW+'" height="'+nodeH+'" rx="10" fill="#122c52"/><text x="'+(rightX+nodeW/2)+'" y="'+(y+24)+'" text-anchor="middle">'+esc(n.slice(0,18))+'</text></g>'});
+ if(!items.length)s+='<text x="320" y="120" text-anchor="middle" font-size="16" fill="#64748f">매물을 추가하거나 샘플을 불러오세요.</text>';
+ g.innerHTML=s;g.dataset.h=h;applyTransform();
+}
+function applyTransform(){document.getElementById('viewport').setAttribute('transform','translate('+panX+','+panY+') scale('+scale+')')}
+function zoomBy(f){scale=Math.min(3,Math.max(0.15,scale*f));applyTransform()}
+function fitGraph(){var box=document.getElementById('svgBox');var w=box.clientWidth||390,h=box.clientHeight||500;
+ var gh=parseFloat(document.getElementById('viewport').dataset.h||500);
+ scale=Math.min(w/640,h/gh,1.2);panX=Math.max(0,(w-640*scale)/2);panY=8;applyTransform()}
+(function(){var box=document.getElementById('svgBox'),drag=null;
+ box.addEventListener('pointerdown',function(e){drag={x:e.clientX,y:e.clientY,px:panX,py:panY};box.setPointerCapture(e.pointerId)});
+ box.addEventListener('pointermove',function(e){if(!drag)return;panX=drag.px+(e.clientX-drag.x);panY=drag.py+(e.clientY-drag.y);applyTransform()});
+ box.addEventListener('pointerup',function(){drag=null});
+ box.addEventListener('wheel',function(e){e.preventDefault();zoomBy(e.deltaY<0?1.1:0.9)},{passive:false});
+})();
+render();
+</script>
+</body>
+</html>
