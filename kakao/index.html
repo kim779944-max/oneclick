@@ -225,7 +225,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       </div>
     </div>
 
-    <a class="btn" id="kCta" href="/slope/">경사도 · 맹지 정밀분석 →</a>
+    <a class="btn" id="kCta" href="/slope/" target="_blank" rel="noopener">경사도 · 맹지 정밀분석 →</a>
     <p class="note" id="kNote"></p>
   </section>
 </main>
@@ -564,7 +564,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     g.scrollTo(0, 0);
   }
   var skip = false;
-  function fail(h) { step(1); if (history.state && history.state.k === 2) { skip = true; history.back(); } var e = $('#kErr'); e.innerHTML = h; e.hidden = false; }
+  function fail(h) { step(1); var e = $('#kErr'); e.innerHTML = h; e.hidden = false; }
 
   /* ---------- 결과 틀 ---------- */
   function frame(addr) {
@@ -1158,12 +1158,11 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     c.addEventListener('click', pick);
     c.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
   });
-  $('#kBack').addEventListener('click', function (e) { e.preventDefault(); if (history.state && history.state.k === 2) history.back(); else step(1); });
+  $('#kBack').addEventListener('click', function (e) { e.preventDefault(); if (history.state && history.state.k === 2) history.replaceState(null, ''); step(1); });
   g.addEventListener('popstate', function () { if (skip) { skip = false; return; } if (+D.step === 2) step(1); });
 
   $('#kDeedOnly').addEventListener('click', function (e) {
-    e.preventDefault();
-    K.state = { addr: '', price: null, kind: null };
+    e.preventDefault();    K.state = { addr: '', price: null, kind: null };
     $('#kOut').innerHTML = '<div class="card"><h2>등기부만으로 진단</h2><p class="s" style="margin:0">아래에 등기부를 올리면 권리·보증금을 계산합니다. 주소를 함께 넣으면 시세·공시지가와 낙찰가까지 계산합니다.</p></div>';
     $('#kGuard').innerHTML = ''; $('#kDeed').classList.add('on');
     $('#kNote').innerHTML = NOTE.deed;
