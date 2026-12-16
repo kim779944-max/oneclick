@@ -77,8 +77,8 @@ K.lib = { features: features, polys: polys, esc: esc, num: num, ls: ls };
 var FRAME = '<div class="b3dv"><div class="stage"><div class="pane" data-p="sat"></div><div class="pane" data-p="city" id="b3dCity"></div><div class="pane" data-p="terrain"></div><div class="say" role="status"></div></div><div class="tools"></div></div>' +
  '<dl><div><dt>주소</dt><dd data-v="addr">—</dd></div><div><dt>필지</dt><dd data-v="lot">—</dd></div><div><dt>공시지가</dt><dd data-v="jiga">—</dd></div><div class="c"><dt>건축물대장</dt><dd data-v="bld">—</dd></div></dl>' +
  '<div class="c" data-v="floors"><table><thead><tr><th>층</th><th>주용도</th><th>면적</th><th>비고</th></tr></thead></table></div><p class="legend c" data-v="legend"></p>' +
- '<p class="legend t">브이월드가 제공하는 3D 지형·건물을 실시간으로 받아 보여 줍니다. 공개 DEM(격자 30~90m)을 직접 조립하는 위성 드론 뷰와 달리 서버 지형을 그대로 씁니다. 측량 성과가 아닙니다.</p>' +
- '<div class="foot"><p class="src">지형·건물: 국토교통부 브이월드 · 건축물대장</p><button class="cp">링크 복사</button></div>';
+ '<p class="legend t">공공 3D 지형·건물 서버에서 실시간으로 받아 보여 줍니다. 공개 DEM(격자 30~90m)을 직접 조립하는 위성 드론 뷰와 달리 서버 지형을 그대로 씁니다. 측량 성과가 아닙니다.</p>' +
+ '<div class="foot"><p class="src">지형·건물: 공공 공간정보 · 건축물대장</p><button class="cp">링크 복사</button></div>';
 function mount(o) {
  var root = o.root, sw = o.sw, main = o.addrInput, box = o.box, btn = [].slice.call(sw.querySelectorAll('button'));
  var mode = 'sat', D = root.dataset, cur = null, seq = 0, aux = null, api = {};
@@ -124,7 +124,7 @@ function mount(o) {
  function onMsg(e) {
  var d = e.data; if (e.origin !== location.origin || !d || !cur || !cur.frame || e.source !== cur.frame.contentWindow) return;
  if (d.kts3d === 'ready') { clearTimeout(cur.tm); cur.tReady = 1; D.tReady = '1'; say('terrain', ''); tell({ kts3d: 'ring', rings: cur.p.ring }); if (mode !== 'terrain') tell({ kts3d: 'pause' }); }
- if (d.kts3d === 'error') { clearTimeout(cur.tm); say('terrain', d.msg === 'key' ? '브이월드 3D 지도 인증이 막혔습니다' : '3D 지도를 열지 못했습니다 — 네트워크를 확인하거나 아래로 보세요', ['city', 'sat']); }
+ if (d.kts3d === 'error') { clearTimeout(cur.tm); say('terrain', d.msg === 'key' ? '3D 지도를 열 수 없습니다' : '3D 지도를 열지 못했습니다 — 네트워크를 확인하거나 아래로 보세요', ['city', 'sat']); }
  }
  function drop() { if (!cur) return; clearTimeout(cur.tm); if (cur.sat) cur.sat.destroy(); if (cur.city) cur.city.destroy(); cur = null; }
  function open() {

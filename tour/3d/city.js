@@ -1,4 +1,4 @@
-/* 028 — 도심 3D 건물. 브이월드 LT_C_BLDGINFO 외곽선·높이 + 건축물대장 층별개요. 높이는 받은 값만, 없으면 층수×3.3m '추정'. */
+/* 028 — 도심 3D 건물. 공공 공간정보 LT_C_BLDGINFO 외곽선·높이 + 건축물대장 층별개요. 높이는 받은 값만, 없으면 층수×3.3m '추정'. */
 (function (g) {
   'use strict';
   var K = g.KTS3D, L = K.lib, esc = L.esc, num = L.num;

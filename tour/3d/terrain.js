@@ -1,10 +1,10 @@
-/* 028 — 고정밀 3D(브이월드 WebGL 3D 지도 3.0). 부모(/tour/)와 postMessage 로만 이야기한다. */
+/* 028 — 고정밀 3D(공공 공간정보 WebGL 3D 지도 3.0). 부모(/tour/)와 postMessage 로만 이야기한다. */
 (function () {
   'use strict';
   var Q = new URLSearchParams(location.search), lat = +Q.get('lat'), lon = +Q.get('lon'), d = +Q.get('d') || 100, map = null, shown = true, rings = [], up = false;
   function post(m) { if (parent !== window) parent.postMessage(m, location.origin); }
   function fail(m) { post({ kts3d: 'error', msg: m }); }
-  /* 좌표는 '보는 지점'. 브이월드가 스스로 남쪽으로 물러서고 높이는 약 1.9배가 된다(실측) */
+  /* 좌표는 '보는 지점'. 공공 공간정보가 스스로 남쪽으로 물러서고 높이는 약 1.9배가 된다(실측) */
   function cam(la, lo, z) { return new vw.CameraPosition(new vw.CoordZ(lo, la, z), new vw.Direction(0, -55, 0)); }
   function draw() {
     if (!up) return;
