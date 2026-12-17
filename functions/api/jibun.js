@@ -7,7 +7,8 @@
  * 1순위 브이월드 역지오코딩(type=PARCEL) · 2순위 Nominatim(법정리까지).
  * 키는 서버 환경변수 → 기존 코드 상수(bizcard/gongbu.js 와 같은 값). 응답·로그에 키·좌표를 남기지 않는다.
  */
-const VW_DEF = '0C4AD93D-75D2-447B-B533-C5ADDD4A5B2F';
+/* 034 — 키는 서버 환경변수(VWORLD_KEY)에서만 읽는다. 저장소에 값 금지 */
+const VW_DEF = '';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -86,8 +87,8 @@ export async function onRequestGet({ request, env }) {
   if (!isFinite(la) || !isFinite(lo) || la < -90 || la > 90 || lo < -180 || lo > 180) return put({ ok: false, code: 'bad_point' }, 400);
   const lat = la.toFixed(5), lon = lo.toFixed(5);
   const key = (env && (env.VWORLD_KEY || env.VWORLD_API_KEY)) || VW_DEF;
-  let first = null;
-  try { first = await viaVworld(lat, lon, key); } catch (e) { first = { ok: false, code: 'upstream_fail' }; }
+  let first = { ok: false, code: 'no_key' };
+  if (key) { try { first = await viaVworld(lat, lon, key); } catch (e) { first = { ok: false, code: 'upstream_fail' }; } }
   if (first.ok) return put(first, 200, 'public, max-age=86400');
   let second = null;
   try { second = await viaOsm(lat, lon); } catch (e) { second = { ok: false, code: 'upstream_fail' }; }

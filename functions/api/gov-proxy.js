@@ -1,0 +1,100 @@
+/**
+ * KTS 원클릭 — 공공 데이터 프록시 (지시서큐 034 · P0-4 · 2026-12-18)
+ * 브라우저에 있던 브이월드·공공데이터포털 열쇠를 서버(환경변수)로 옮기기 위한 통로.
+ *
+ *   GET /api/gov-proxy?u=<encodeURIComponent(원래 URL)>[&callback=fn]
+ *     → 원문 JSON 그대로(가공 없음) · callback 이 있으면 fn(<json>) (JSONP — /kakao/ K.vw 호환)
+ *   GET /api/gov-proxy?status=1
+ *     → {ok:true, vw:<VWORLD_KEY 있음>, dg:<DATA_GO_KR_KEY 있음>}  (값은 절대 돌려주지 않는다)
+ *
+ * · 호스트+경로 화이트리스트 밖은 403 (오픈 프록시 금지 — map-proxy.js 와 같은 원칙)
+ * · 들어온 URL 의 key / serviceKey 는 지우고 서버 환경변수(context.env.VWORLD_KEY · DATA_GO_KR_KEY)로 바꿔 끼운다
+ * · 이 파일에 열쇠 문자열 0건. wrangler.toml · .env 도 커밋하지 않는다
+ * · 실패는 200 으로 감싸지 않는다 — 클라이언트가 '미확인 — 다시 시도'(033)를 그릴 수 있게
+ * · 캐시: cf.cacheTtl — 필지·용도지역·토지특성 86400 · 건축물대장·실거래 3600 (같은 지번 반복 조회가 쿼터를 두 번 먹지 않게)
+ */
+const ALLOW = [
+  { host: 'api.vworld.kr', path: /^\/req\/data$/, key: 'vw', ttl: 86400 },
+  { host: 'api.vworld.kr', path: /^\/req\/address$/, key: 'vw', ttl: 86400 },
+  { host: 'api.vworld.kr', path: /^\/ned\/data\/(getLandCharacteristics|getLandUseAttr|getLandMoveAttr|ladfrlList|getIndvdLandPriceAttr|getPossessionAttr)$/, key: 'vw', ttl: 86400 },
+  { host: 'api.vworld.kr', path: /^\/req\/image$/, key: 'vw', ttl: 604800, image: true },
+  { host: 'apis.data.go.kr', path: /^\/1613000\/BldRgstHubService\/(getBrTitleInfo|getBrRecapTitleInfo|getBrExposPubuseAreaInfo|getBrExposInfo|getBrFlrOulnInfo|getBrBasisOulnInfo|getBrJijiguInfo)$/, key: 'dg', ttl: 3600 },
+  { host: 'apis.data.go.kr', path: /^\/1613000\/RTMSDataSvc[A-Za-z0-9]+\/getRTMSDataSvc[A-Za-z0-9]+$/, key: 'dg', ttl: 3600 }
+];
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Expose-Headers': 'Content-Type, Content-Length, X-KTS-Cache'
+};
+const CB_RE = /^[A-Za-z_$][\w$.]{0,63}$/;
+
+function put(o, s, cb) {
+  const body = JSON.stringify(o);
+  return new Response(cb ? cb + '(' + body + ');' : body, {
+    status: s,
+    headers: { ...CORS, 'Content-Type': cb ? 'application/javascript;charset=UTF-8' : 'application/json;charset=UTF-8', 'Cache-Control': 'no-store' }
+  });
+}
+
+export async function onRequestOptions() { return new Response(null, { status: 204, headers: CORS }); }
+
+export async function onRequestGet({ request, env }) {
+  const q = new URL(request.url).searchParams;
+  const cbRaw = q.get('callback') || '';
+  const cb = CB_RE.test(cbRaw) ? cbRaw : '';
+  if (q.get('status')) return put({ ok: true, vw: !!(env && env.VWORLD_KEY), dg: !!(env && env.DATA_GO_KR_KEY) }, 200, cb);
+  /* 통로 점검 — 열쇠 없이 고정 주소 한 번만 두드려 '서버 → 원천'이 열려 있는지(HTTP 상태만) 본다 */
+  const probe = q.get('probe');
+  if (probe === 'vw' || probe === 'dg') {
+    const t = probe === 'vw' ? 'https://api.vworld.kr/req/address?service=address&request=getcoord&version=2.0&type=parcel&address=x&format=json'
+      : 'https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo?sigunguCd=11230&bjdongCd=10600&_type=json&numOfRows=1&pageNo=1';
+    try {
+      const pr = await fetch(t, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0', 'Referer': 'https://autooneclick.com/' }, signal: AbortSignal.timeout(10000) });
+      return put({ ok: pr.status < 500, probe, status: pr.status }, 200, cb);
+    } catch (e) { return put({ ok: false, probe, status: 0 }, 200, cb); }
+  }
+
+  const raw = q.get('u') || '';
+  if (!raw || raw.length > 4096) return put({ ok: false, code: 'bad_url' }, 400, cb);
+  let u; try { u = new URL(raw); } catch (e) { return put({ ok: false, code: 'bad_url' }, 400, cb); }
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password || u.port) return put({ ok: false, code: 'bad_url' }, 400, cb);
+  u.protocol = 'https:';
+  const host = u.hostname.toLowerCase();
+  const rule = ALLOW.find((r) => r.host === host && r.path.test(u.pathname));
+  if (!rule) return put({ ok: false, code: 'host_not_allowed' }, 403, cb);
+
+  /* 옛 열쇠가 지나가지도 않게 지우고 서버 열쇠로 */
+  const secret = rule.key === 'vw' ? (env && env.VWORLD_KEY) : (env && env.DATA_GO_KR_KEY);
+  if (!secret) return put({ ok: false, code: 'no_key' }, 503, cb);
+  let target;
+  if (rule.key === 'vw') {
+    u.searchParams.delete('key'); u.searchParams.delete('callback');
+    u.searchParams.set('key', secret);
+    if (!u.searchParams.get('domain')) u.searchParams.set('domain', 'autooneclick.com');
+    target = u.toString();
+  } else {
+    u.searchParams.delete('serviceKey'); u.searchParams.delete('ServiceKey');
+    const qs = u.searchParams.toString();
+    /* 공공데이터포털 '인코딩 키'(이미 % 가 들어 있음)는 다시 인코딩하지 않는다 */
+    const sk = /%[0-9A-Fa-f]{2}/.test(secret) ? secret : encodeURIComponent(secret);
+    target = u.origin + u.pathname + '?serviceKey=' + sk + (qs ? '&' + qs : '');
+  }
+
+  const H = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+    'Referer': 'https://autooneclick.com/', 'Accept': rule.image ? 'image/png,image/*;q=0.9,*/*;q=0.5' : 'application/json,text/plain,*/*' };
+  let r;
+  try {
+    r = await fetch(target, { method: 'GET', redirect: 'follow', headers: H, signal: AbortSignal.timeout(15000), cf: { cacheTtl: rule.ttl, cacheEverything: true } });
+  } catch (e) { return put({ ok: false, code: 'upstream_fetch' }, 502, cb); }
+  if (!r.ok) return put({ ok: false, code: 'upstream_' + r.status }, 502, cb);
+  const ct = r.headers.get('Content-Type') || '';
+  const hit = r.headers.get('CF-Cache-Status') || '';
+  if (rule.image) {
+    if (!/^image\//i.test(ct)) return put({ ok: false, code: 'upstream_not_image' }, 502, cb);
+    return new Response(r.body, { status: 200, headers: { ...CORS, 'Content-Type': ct, 'Cache-Control': 'public, max-age=604800', 'X-KTS-Cache': hit } });
+  }
+  const text = await r.text();
+  if (cb) return new Response(cb + '(' + text + ');', { status: 200, headers: { ...CORS, 'Content-Type': 'application/javascript;charset=UTF-8', 'Cache-Control': 'no-store', 'X-KTS-Cache': hit } });
+  return new Response(text, { status: 200, headers: { ...CORS, 'Content-Type': /json/i.test(ct) ? 'application/json;charset=UTF-8' : (ct || 'text/plain;charset=UTF-8'), 'Cache-Control': 'public, max-age=300', 'X-KTS-Cache': hit } });
+}
