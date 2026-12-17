@@ -112,7 +112,7 @@
   var A4 = 1040;                                      /* 277mm = 1,047px 에서 조금 여유 */
   function build(c) {
     var v = view(c), R = C.calc(v, zones), S = C.say(v, R), kinds = ['요약'].concat(R.need1 ? ['부속 1'] : [], R.need2 ? ['부속 2'] : []), N = kinds.length;
-    function wrap(k, i, b) { return '<article class="pg p' + (i + 1) + '"><div class="ph"><small>KTS 심화편 매물장</small><small>' + (i + 1) + '/' + N + ' · ' + k + '</small><strong>' + esc([v.title || (v.jibun ? '' : '물건을 골라 주세요'), v.jibun ? v.jibun.replace(/^\S+\s+(?=\S+[구군시]\s)/, '') + (v.road ? ' (' + v.road + ')' : '') : ''].filter(Boolean).join(' · ')) + '</strong></div><div class="pgb">' + b + '</div></article>'; }
+    function wrap(k, i, b) { return '<article class="pg p' + (i + 1) + '"><div class="ph"><small>KTS 심화편 매물장</small><small>' + (i + 1) + '/' + N + ' · ' + k + '</small><strong>' + esc([v.title || (v.jibun ? '' : '물건을 골라 주세요'), v.jibun ? v.jibun.replace(/^\S+\s+(?=\S+[구군시]\s)/, '') + (v.road ? ' (' + v.road + ')' : '') : ''].filter(Boolean).join(' · ')) + '' + (c && c.sample ? ' <small class="smp">(가상 예시)</small>' : '') + '</strong></div><div class="pgb">' + b + '</div></article>'; }
     function html(short) { return kinds.map(function (k, i) { return wrap(k, i, k === '요약' ? sumPage(v, R, S, short && R.need1) : k === '부속 1' ? page2(v, R, S) : page3(v, R, S)); }); }
     return { html: html, n: N, R: R, S: S };
   }
@@ -191,7 +191,7 @@
   }
   function picker() {
     var ks = Object.keys(DB.cases);
-    $('#pick').innerHTML = '<option value="">새 물건 (주소 넣기)</option>' + ks.map(function (k) { var c = DB.cases[k]; return '<option value="' + esc(k) + '"' + (k === id ? ' selected' : '') + '>' + esc([c.title, (c.jibun || '').split(' ').slice(-2).join(' ')].filter(Boolean).join(' · ')) + '</option>'; }).join('') + (DB.cases['JN310-4'] ? '' : '<option value="@JN310-4">사례 불러오기: JN310-4</option>');
+    $('#pick').innerHTML = '<option value="">새 물건 (주소 넣기)</option>' + ks.map(function (k) { var c = DB.cases[k]; return '<option value="' + esc(k) + '"' + (k === id ? ' selected' : '') + '>' + esc([c.title, (c.jibun || '').split(' ').slice(-2).join(' ')].filter(Boolean).join(' · ')) + '</option>'; }).join('') + (DB.cases['JN310-4'] ? '' : '<option value="@JN310-4">사례 불러오기: 가상 예시</option>');
   }
   function open(k) { if (job) job.stop = 1; id = k; stage = null; DB.ui.page = 1; DB.ui.last = k; save(); msg(''); picker(); form(); draw(); try { history.replaceState(null, '', k ? '?c=' + encodeURIComponent(k) : location.pathname); } catch (e) { } }
   function sample(k) {

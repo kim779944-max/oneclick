@@ -504,11 +504,17 @@ header .sp{flex:1}
     cx.fillStyle = '#e9effb'; cx.font = '800 26px "Noto Sans KR","Malgun Gothic",sans-serif'; var lb = String((me.properties || {}).jibun || '').replace(/[^\d\-산].*$/, ''), cp = P(c0); cx.fillText(lb, cp[0], cp[1] + 9);
     cx.fillStyle = '#b9c7db'; cx.font = '600 19px "Noto Sans KR","Malgun Gothic",sans-serif'; cx.textAlign = 'left'; var bar = 20 * sc; cx.fillRect(16, H - 22, bar, 4); cx.fillText('20m', 24 + bar, H - 14); cx.textAlign = 'right'; cx.fillText('▲ 북', W - 14, 28);
   }
+  /* 033 P0-2 — 공시지가: 브이월드·토지특성 중 기준연도가 최신인 값 · 연도를 못 읽으면 괄호 없이 값만 */
+  function jigaPick(vj, vy, cj, cy) {
+    vy = +(String(vy || '').match(/\d{4}/) || [0])[0]; cy = +(String(cy || '').match(/\d{4}/) || [0])[0];
+    var useC = cy > vy && +cj > 0, jg = (useC ? +cj : +vj) || +cj || +vj || 0, yr = useC ? cy : (+vj ? vy : cy);
+    return { jg: jg, yr: yr || '' };
+  }
   var busy = false;
   function fail(e) {
     st(OFF || /off|timeout|net|tile/.test(e && e.message) ? (OFF ? 'off' : 'timeout') : 'fail');
     if (e && e.message === 'addr') { note.innerHTML = '주소를 찾지 못했습니다 — 「동 + 지번」(예: 장안동 310-4)으로 다시 넣어 보세요.'; }
-    else note.innerHTML = '지금 브이월드 응답이 없습니다. 12/18 18:00~12/19 06:00 점검 시간대에는 지적·경사 조회가 되지 않습니다 — 넘겨받은 판으로 계속 보실 수 있습니다. <button type="button" class="btn sm" id="s1retry">다시 시도</button>';
+    else note.innerHTML = '지금 브이월드 응답이 없습니다. 잠시 뒤 [다시 시도]를 눌러 주세요. 넘겨받은 판으로 계속 보실 수 있습니다. <button type="button" class="btn sm" id="s1retry">다시 시도</button>';
     note.hidden = false; var b = $('#s1retry'); if (b) b.onclick = go;
   }
   function go() {
@@ -521,7 +527,7 @@ header .sp{flex:1}
         if (!me) throw new Error('addr');
         var pr = me.properties || {};
         return Promise.all([landChar(pr.pnu), dem(a.lon, a.lat, me).catch(function () { return null; })]).then(function (r) {
-          var L = r[0], D = r[1], ar = +L.lndpclAr || areaM2(me), jg = +pr.jiga || +L.pblntfPclnd || 0, yr = pr.gosi_year || L.stdrYear || '';
+          var L = r[0], D = r[1], ar = +L.lndpclAr || areaM2(me), jp = jigaPick(pr.jiga, pr.gosi_year, L.pblntfPclnd, L.stdrYear), jg = jp.jg, yr = jp.yr;   /* 033 — 최신 기준연도 우선(카톡 진단과 같은 규칙) */
           var mok = String(L.lndcgrCodeNm || '').trim() || (String(pr.jibun || '').match(/[가-힣]+$/) || [''])[0];
           var addr = String(pr.addr || '').replace(/\s*\d{19}\s*/g, ' ').trim();
           var rows = [['지번', esc(addr || String(pr.jibun || '').replace(/[가-힣]+$/, ''))], ['지목', esc(mok)], ['면적', ar ? num(ar, 1) + '㎡ (' + num(ar / 3.305785, 1) + '평)' : ''],
