@@ -57,13 +57,13 @@ export async function onRequestGet({ request, env }) {
   const sp = new URL(request.url).searchParams;
   const pin = env && env.MASTER_PIN;
   if (sp.get('status')) return out({ ok: true, ready: !!pin });
-  if (!pin) return out({ ok: false, code: 'no_pin' }, 503);
+  if (!pin) return out({ ok: false, code: 'no_pin' });   // 200 — 페이지는 이 기기 비교로 폴백(콘솔 에러 0)
   return out({ ok: await checkToken(pin, sp.get('token')) });
 }
 
 export async function onRequestPost({ request, env }) {
   const pin = env && env.MASTER_PIN;
-  if (!pin) return out({ ok: false, code: 'no_pin' }, 503);
+  if (!pin) return out({ ok: false, code: 'no_pin' });   // 200 — 페이지는 이 기기 비교로 폴백(콘솔 에러 0)
   const ip = ipOf(request);
   const n = await fails(env, ip);
   if (n >= MAX_FAIL) return out({ ok: false, code: 'locked', wait: WIN }, 429);
