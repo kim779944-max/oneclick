@@ -32,19 +32,24 @@
        입력 폼은 그대로라 칸은 다 있고, 값이 들어오면 그 줄이 다시 나타난다. */
     var talkOn = S[aud].some(function (t, i) { return txt[aud + i] || t; });
     var L = [
-      ['① 물건', p(S.obj), '', !!S.obj],
-      ['② 채무', p(S.debt, 1), '', !!S.debt],
-      ['③ 말소 조건', '<p>' + ed('cancel', S.cancel) + '</p>', '', !!(txt.cancel || S.cancel)],
-      ['④ 리스크', '<p>' + (g ? '<span class="bdg ' + g + '">' + R.grade + '</span>' : '') + (S.risk ? esc(S.risk) : '<span class="none">미확인</span>') + go(1) + '</p>' + ai('risk'), '', !!(S.risk || (c.ai && c.ai.risk))],
-      ['⑤ 임대', short ? '<p>임대 상세 → 부속 1</p>' : p(S.lease, 1), '', !!S.lease],
-      ['⑥ 시세', p(S.price, 2), '', !!S.price],
-      ['⑦ 임대시세', p(S.rentLine, 1), '', !!S.rentLine],
-      ['⑧ 판단', '<p>' + ed('build', S.build) + go(2) + '</p>', 'k', !!(txt.build || S.build) && !/^비교\s*불가/.test(txt.build || S.build || '')],
-      ['⑨ 수지', p(S.suji, 2) + ai('suji'), '', !!(S.suji || (c.ai && c.ai.suji))],
-      ['⑩ 협상', '<p>' + name + '에게</p><ol>' + talk.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ol>', '', talkOn]
+      ['물건', p(S.obj), '', !!S.obj],
+      ['채무', p(S.debt, 1), '', !!S.debt],
+      ['말소 조건', '<p>' + ed('cancel', S.cancel) + '</p>', '', !!(txt.cancel || S.cancel)],
+      ['리스크', '<p>' + (g ? '<span class="bdg ' + g + '">' + R.grade + '</span>' : '') + (S.risk ? esc(S.risk) : '<span class="none">미확인</span>') + go(1) + '</p>' + ai('risk'), '', !!(S.risk || (c.ai && c.ai.risk))],
+      ['임대', short ? '<p>임대 상세 → 부속 1</p>' : p(S.lease, 1), '', !!S.lease],
+      ['시세', p(S.price, 2), '', !!S.price],
+      ['임대시세', p(S.rentLine, 1), '', !!S.rentLine],
+      ['판단', '<p>' + ed('build', S.build) + go(2) + '</p>', 'k', !!(txt.build || S.build) && !/^비교\s*불가/.test(txt.build || S.build || '')],
+      ['수지', p(S.suji, 2) + ai('suji'), '', !!(S.suji || (c.ai && c.ai.suji))],
+      ['협상', '<p>' + name + '에게</p><ol>' + talk.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ol>', '', talkOn]
     ].filter(function (l) { return l[3]; });
     if (!L.length) return '<div class="ln"><b>요약</b><div><p class="note">채워진 항목만 여기에 나옵니다. [입력]에서 값을 넣으면 바로 나타납니다.</p></div></div>';
-    return L.map(function (l, i) { return '<div class="ln ' + (l[2] || '') + '" data-sum="' + (i + 1) + '"><b>' + l[0] + '</b><div>' + l[1] + '</div></div>'; }).join('');
+    /* 031·538 — 번호는 라벨에 박지 않고, 빈 줄을 거른 뒤 보이는 줄만 ①부터 다시 매긴다 */
+    var CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+    return L.map(function (l, i) {
+      var no = CIRC.charAt(i) || ('(' + (i + 1) + ')');
+      return '<div class="ln ' + (l[2] || '') + '" data-sum="' + (i + 1) + '"><b>' + no + ' ' + l[0] + '</b><div>' + l[1] + '</div></div>';
+    }).join('');
   }
   var CHECKS = ['등기부 말소 확인', '질권자 해지 동의서', '공동담보 물건 목록', '임대차 계약서 원본 대조', '보증금 반환 채무 승계 범위', '건축물대장 위반건축물 여부', '국세·지방세 완납증명'];
   function page2(c, R, S) {
@@ -137,6 +142,8 @@
     var c = cur(), P = build(c); pages = P.n; document.body.classList.toggle('has', !!c);
     lastP = P; var short = lastShort = fit(P);
     $('#deepSheet').innerHTML = P.html(short).join('');
+    var sums = [].map.call(document.querySelectorAll('#deepSheet [data-sum]'), function (e) { return e.getAttribute('data-sum'); });   /* 031 검수용 */
+    $('#deepSheet').dataset.sumN = String(sums.length); $('#deepSheet').dataset.sumNums = sums.join(',');
     turn(Math.min(DB.ui.page || 1, pages), true);
     each('[data-aud]', function (b) { b.setAttribute('aria-pressed', b.dataset.aud === DB.ui.audience); });
     return P;
