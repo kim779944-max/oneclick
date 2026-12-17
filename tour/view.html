@@ -15,7 +15,7 @@
 <meta property="og:site_name" content="KTS 원클릭">
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="/shared/tour.css?v=20261218a">
+<link rel="stylesheet" href="/shared/tour.css?v=20261218b">
 <link rel="stylesheet" href="/tour/3d/b3d.css?v=20261214a">
 <style>
 :root{--navy:#0b1526;--navy2:#0f1c30;--line:#22324e;--ink:#e9effb;--ink2:#b9c7db;--org:#ff6b00;--org2:#ffa347;--gold:#e0b25a}
@@ -39,7 +39,7 @@ details.nt{margin-top:8px}details.nt summary{color:var(--ink2);font-size:12px;cu
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><a href="javascript:history.length>1?history.back():location.assign('/listing/home.html')">← 뒤로</a><h1 id="tt">리얼리티 드론 뷰 · 테슬라 FSD 원리</h1></div>
+  <div class="top"><a id="bk" href="/" aria-label="뒤로 가기">← 뒤로</a><script>/* 032 — 이력이 있으면 뒤로, 없으면(카톡에서 바로 연 링크) 사이트 홈 */ document.getElementById('bk').addEventListener('click', function (e) { if (history.length > 1 && document.referrer) { e.preventDefault(); history.back(); } });</script><h1 id="tt">리얼리티 드론 뷰 · 테슬라 FSD 원리</h1></div>
   <div class="vsw hide" id="vsw" hidden><button type="button" data-v="photo" class="on">📷 입체 사진</button><button type="button" data-v="drone">🚁 드론 뷰</button></div>
   <div id="box"></div>
   <div id="drone" hidden></div>
@@ -47,7 +47,7 @@ details.nt{margin-top:8px}details.nt summary{color:var(--ink2);font-size:12px;cu
   <div id="b3d" hidden></div>
   <details class="nt"><summary>보는 방법</summary><p class="note" id="nt"></p></details>
 </div>
-<script src="/shared/tour.js?v=20261218a"></script>
+<script src="/shared/tour.js?v=20261218b"></script>
 <script src="/shared/drone3d.js?v=20261211d"></script>
 <script defer src="/tour/3d/app.js?v=20261214a"></script>
 <script>
@@ -56,7 +56,8 @@ details.nt{margin-top:8px}details.nt summary{color:var(--ink2);font-size:12px;cu
   var box = document.getElementById('box'), tt = document.getElementById('tt'), nt = document.getElementById('nt');
   if (!id) { box.className = 'kts-tour'; box.innerHTML = '<div class="fallback">매물 번호가 없습니다.</div>'; return; }
   var API = 'https://oneclick-4ex.pages.dev/api/';   /* 465 — autooneclick.com(정적)에서도 항상 이 주소로 */
-  var NOTE = { single: '사진 1장 · 좌우로 밀어 둘러보기(±35° · 가까운 땅·건물·하늘이 서로 다르게 움직이는 2.5D)', multi: '여러 공간 · ‹ › 또는 오렌지 버튼으로 다음 공간', pano: '가로 파노라마 · 좌우로 밀어 사진 끝까지 보기(끝에서 멈춤 · 0%~100%)', '360': '360° 사진 · 손가락으로 한 바퀴' };
+  var NOTE = { single: '사진 1장 · 좌우로 밀어 둘러보기(±{LIM}° · 위아래는 잘라 고정)', multi: '여러 공간 · ‹ › 또는 오렌지 버튼으로 다음 공간', pano: '가로 파노라마 · 좌우로 밀어 사진 끝까지 보기(끝에서 멈춤 · 0%~100%)', '360': '360° 사진 · 손가락으로 한 바퀴' };
+  function noteOf(t) { return (NOTE[t.type] || '').replace('{LIM}', Math.max(20, Math.min(60, +t.limit || 45))); }   /* 032 — 실제 각도 */
   function meta(k, v) { var m = document.querySelector('meta[property="' + k + '"]'); if (m) m.setAttribute('content', v); }
   function show(t, base, name) {
     var esc = function (x) { return String(x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -64,7 +65,7 @@ details.nt{margin-top:8px}details.nt summary{color:var(--ink2);font-size:12px;cu
     document.title = name + ' · 리얼리티 드론 뷰 · 테슬라 FSD 원리 — KTS 원클릭';
     meta('og:title', document.title); meta('og:url', location.href);
     KTSTour.view(box, t, base);
-    nt.textContent = NOTE[t.type] || '';
+    nt.textContent = noteOf(t);
     droneSetup(t);
     if (document.readyState === 'loading') addEventListener('DOMContentLoaded', function () { b3dSetup(t); }); else b3dSetup(t);
   }
@@ -80,7 +81,7 @@ details.nt{margin-top:8px}details.nt summary{color:var(--ink2);font-size:12px;cu
       Array.prototype.forEach.call(sw.children, function (x) { x.classList.toggle('on', x === b); });
       box.hidden = v === 'drone'; dr.hidden = v !== 'drone';
       if (v === 'drone' && !inst) inst = KTSDrone.view(dr, loc);
-      nt.textContent = v === 'drone' ? '드론 뷰 · 60초에 한 바퀴 자동 회전 · 가로로 밀어 돌리기 · 두 손가락으로 거리 (내려보는 각 50° 고정) (지형 공개 DEM · 위성 참고용)' : (NOTE[t.type] || '');
+      nt.textContent = v === 'drone' ? '드론 뷰 · 60초에 한 바퀴 자동 회전 · 가로로 밀어 돌리기 · 두 손가락으로 거리 (내려보는 각 50° 고정) (지형 공개 DEM · 위성 참고용)' : noteOf(t);
     });
     if (qp.get('v') === 'drone') { var db = sw.querySelector('[data-v="drone"]'); if (db) db.click(); }
   }

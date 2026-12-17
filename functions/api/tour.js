@@ -45,7 +45,7 @@ export async function onRequestPost({ request, env }) {
   const use = type === 'multi' ? imgs : imgs.slice(0, 1);
   const sp = Array.isArray(b.spaces) ? b.spaces : [];
   const spaces = use.map((img, i) => {
-    const s = sp[i] || {}, o = { name: clip(s.name, 20) || '공간 ' + (i + 1), img, yaw: Number(s.yaw) || 0 };
+    const s = sp[i] || {}, o = { name: clip(s.name, 20) || (type === 'multi' ? '공간 ' + (i + 1) : ''), img,   /* 032 — 1장·파노라마·360은 빈 이름 그대로 */ yaw: Number(s.yaw) || 0 };
     if (type === 'multi' && Array.isArray(s.hotspots)) {
       o.hotspots = s.hotspots.slice(0, 4).map((h) => ({ to: Math.max(0, Math.min(use.length - 1, h.to | 0)), x: Math.max(0, Math.min(1, +h.x || 0.8)), y: Math.max(0, Math.min(1, +h.y || 0.5)), label: clip(h.label, 20) }));
     }
@@ -54,7 +54,7 @@ export async function onRequestPost({ request, env }) {
   const now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const id = newId();
   const t = { id, tid: clip(b.tid, 24).replace(/[^A-Za-z0-9_-]/g, ''), addr: clip(b.addr, 60), type, title: clip(b.title, 40), spaces, updated: now, created: Date.now() };
-  if (type === 'single') t.limit = Math.max(10, Math.min(90, +b.limit || 45));
+  if (type === 'single') t.limit = Math.max(20, Math.min(60, +b.limit || 45));   /* 032 — 화면(20~60)과 같은 범위 */
   try { await kv.put('tour:' + id, JSON.stringify(t), { expirationTtl: TTL }); }
   catch (e) { return out({ ok: false, code: 'store_error', msg: '저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.' }); }
   return out({ ok: true, id, url: SITE + id, share: SHARE + id, n: spaces.length, type });

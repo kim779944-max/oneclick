@@ -101,89 +101,67 @@
     el.addEventListener('wheel', function (e) { if (!onPinch) return; e.preventDefault(); onPinch(e.deltaY < 0 ? 1.08 : 1 / 1.08); }, { passive: false });
   }
 
-  /* ---------- single: 2.5D (475) ----------
-   * 같은 사진 3장을 층으로: 아래(가까운 땅) 이동 1.00·배율 1.10 / 가운데(건물) 0.62·1.06 / 위(하늘·먼 산) 0.30·1.02.
-   * 각 층은 좌우 거울 복제(25%) + overscan 으로 빈 곳이 절대 안 생기고, 층 경계는 44px 페더(마스크)로 잇는다(8px는 경계가 보여 넓힘).
-   * yaw ±35°(tour.limit 있으면 그 값) · pitch ±6° · 한계 밖은 0.25배 고무줄 저항 후 복귀. */
-  function mirrorExt(im) {
-    var iw = im.naturalWidth || 4, ih = im.naturalHeight || 3, m = Math.round(iw * 0.25), c = document.createElement('canvas');
-    c.width = iw + m * 2; c.height = ih; var g = c.getContext('2d');
-    g.drawImage(im, m, 0);
-    g.save(); g.translate(m, 0); g.scale(-1, 1); g.drawImage(im, 0, 0, m, ih, 0, 0, m, ih); g.restore();              /* 왼쪽 거울 */
-    g.save(); g.translate(m + iw + m, 0); g.scale(-1, 1); g.drawImage(im, iw - m, 0, m, ih, 0, 0, m, ih); g.restore();  /* 오른쪽 거울 */
-    /* 479 — base64 왕복·JPEG 0.9 재압축 대신 Blob(webp 0.95 우선, 안 되면 jpeg 0.95) → objectURL */
-    return new Promise(function (ok) {
-      function jpg() { try { c.toBlob(function (b) { ok(b ? URL.createObjectURL(b) : null); }, 'image/jpeg', 0.95); } catch (e) { ok(null); } }
-      try { c.toBlob(function (b) { if (b && b.type === 'image/webp') ok(URL.createObjectURL(b)); else jpg(); }, 'image/webp', 0.95); } catch (e) { ok(null); }
-    });
-  }
+  /* ---------- single: 1장컷 (032 · 12-09 7c4d472 방식으로 되돌림) ----------
+   * 사진 1장만. 위아래는 cover 로 잘라 고정(세로 이동 0 · 빈 곳 0), 좌우는 ±limit(기본 45°)까지 밀고 끝에서 멈춘다.
+   * 3층 합성·거울 복제·360° 이어붙임 없음. 한계 밖은 0.25배 고무줄 후 복귀, 약한 원근 회전(±limit×0.08°)으로 입체감. */
   function viewSingle(box, tour, base) {
-    var sp = (tour.spaces || [])[0] || {}, LIM = clamp(+tour.limit || 35, 15, 45), PLIM = 6;
-    var L = [{ k: 1.00, s: 1.10, m: null }, { k: 0.62, s: 1.06, m: 'linear-gradient(#000 0, #000 calc(66.6% - 22px), transparent calc(66.6% + 22px))' }, { k: 0.30, s: 1.02, m: 'linear-gradient(#000 0, #000 calc(33.3% - 22px), transparent calc(33.3% + 22px))' }];
+    var sp = (tour.spaces || [])[0] || {}, LIM = clamp(+tour.limit || 45, 20, 60);
     var st = h('div', 'stage'); box.appendChild(st);
-    var raw = new Image(); raw.crossOrigin = 'anonymous';
-    var layers = L.map(function (l, i) { var im = h('img', 'pic l25'); im.alt = i ? '' : (sp.name || '사진'); im.draggable = false; if (l.m) { im.style.webkitMaskImage = l.m; im.style.maskImage = l.m; } st.appendChild(im); return im; });
-    box.appendChild(h('span', 'lbl', esc(sp.name || '실내')));
+    var im = h('img', 'pic one'); im.alt = sp.name || '사진'; im.draggable = false; st.appendChild(im);
     box.appendChild(h('span', 'badge25', '각도 ±' + LIM + '°'));
     var yawEl = h('span', 'yaw', '0°'); box.appendChild(yawEl);
     var hint = h('span', 'hint', '좌우로 밀어 둘러보기 · ±' + LIM + '°'); box.appendChild(hint);
     var ctl = h('div', 'ctl25', '<button type="button" data-k="rst">↺ 각도 리셋</button><button type="button" data-k="fs">⛶ 전체화면</button>'); box.appendChild(ctl);
-    var yaw = 0, pitch = 0, vy = 0, vp = 0, ext = null, ew = 4, eh = 3, holding = false, spring = 0, zoom = 1;
+    var yaw = 0, iw = 4, ih = 3, ready = false, spring = 0, zoom = 1, SLACK = 0.97, r = LIM / 180;
     function eff(v, lim) { if (Math.abs(v) <= lim) return v; var o = Math.abs(v) - lim; return (v < 0 ? -1 : 1) * (lim + o * 0.25); }   /* 고무줄 */
     function paint() {
-      if (!ext) return;
+      if (!ready) return;
       var bw = box.clientWidth, bh = box.clientHeight;
-      /* 가장 덜 확대되는 층(1.02)에서도 최대 이동 + pitch 여유가 남게 크기를 잡는다 */
-      var w = Math.max(bw * 1.32, bh * 1.12 * ew / eh), hh = w * eh / ew;
-      /* 479 — 원본 확장 폭보다 크게 그리지 않는다. 단 빈 가장자리 0(001 판정)을 지키는 최소 크기 아래로는 줄이지 않는다 */
-      var wNeed = Math.max(bw * 1.32, bh * 1.12 * ew / eh); if (w > ew && ew >= wNeed) { w = ew; hh = w * eh / ew; }
-      var room = Math.min((w - bw) / 2, bw * 0.18), vroom = Math.min((hh - bh) / 2, bh * 0.05);   /* 시차는 살짝만 — 층 경계가 눈에 띄지 않게 */
-      var Y = clamp(eff(yaw, LIM), -LIM * 1.18, LIM * 1.18), P = clamp(eff(pitch, PLIM), -PLIM * 1.18, PLIM * 1.18);
-      layers.forEach(function (im, i) {
-        var l = L[i], dx = -(Y / (LIM * 1.18)) * room * l.k, dy = (P / (PLIM * 1.18)) * vroom * l.k * 0.8;
-        im.style.width = w + 'px'; im.style.height = hh + 'px'; im.style.left = (bw - w) / 2 + 'px'; im.style.top = (bh - hh) / 2 + 'px';
-        im.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + (l.s * zoom).toFixed(3) + ')';
-      });
+      var w = Math.max(bw * (1 + 2 * r), bh * iw / ih), hh = w * ih / iw;      /* 가로: 화면 + 좌우 여유 / 세로: cover */
+      if (hh < bh) { hh = bh; w = hh * iw / ih; }                                  /* 위아래 빈 곳 0 */
+      var room = (w - bw) / 2 * SLACK;                                             /* LIM 에서 사진 끝 ≈ 화면 끝(원근 몫 3% 남김) */
+      var Y = eff(yaw, LIM), dx = -clamp(Y / LIM, -1 / SLACK, 1 / SLACK) * room;  /* 고무줄로 넘겨도 빈 곳 0 */
+      im.style.width = w + 'px'; im.style.height = hh + 'px'; im.style.left = (bw - w) / 2 + 'px'; im.style.top = (bh - hh) / 2 + 'px';
+      im.style.transform = 'translate(' + dx.toFixed(1) + 'px,0) perspective(1400px) rotateY(' + (-clamp(Y, -LIM, LIM) * 0.08).toFixed(2) + 'deg) scale(' + zoom.toFixed(3) + ')';
       var shown = clamp(Y, -LIM, LIM);
       yawEl.textContent = (shown > 0 ? '+' : '') + Math.round(shown) + '°';
-      box.dataset.yaw = shown.toFixed(1); box.dataset.pitch = clamp(P, -PLIM, PLIM).toFixed(1); box.dataset.raw = Y.toFixed(1);
+      box.dataset.yaw = shown.toFixed(1); box.dataset.pitch = '0.0'; box.dataset.raw = Y.toFixed(1); box.dataset.lim = LIM;
     }
     function back() {     /* 손을 떼면 한계 안으로 돌아온다 */
       cancelAnimationFrame(spring);
-      (function step() { var ty = clamp(yaw, -LIM, LIM), tp = clamp(pitch, -PLIM, PLIM); yaw += (ty - yaw) * 0.22; pitch += (tp - pitch) * 0.22; paint();
-        if (Math.abs(ty - yaw) > 0.05 || Math.abs(tp - pitch) > 0.05) spring = requestAnimationFrame(step); else { yaw = ty; pitch = tp; paint(); } })();
+      (function step() { var ty = clamp(yaw, -LIM, LIM); yaw += (ty - yaw) * 0.22; paint();
+        if (Math.abs(ty - yaw) > 0.05) spring = requestAnimationFrame(step); else { yaw = ty; paint(); } })();
     }
-    raw.onload = function () {
-      ew = (raw.naturalWidth || 4) * 1.5; eh = raw.naturalHeight || 3;
-      Promise.resolve(mirrorExt(raw)).then(function (d) {
-        ext = d || raw.src;
-        if (!d) ew = raw.naturalWidth || 4;   /* 캔버스가 막히면(교차 출처) 원본 그대로 — 그래도 overscan 으로 빈 곳 없음 */
-        layers.forEach(function (im) { im.src = ext; }); paint(); box.dataset.ready = '1'; box.dataset.srcW = raw.naturalWidth || 0;
-      });
-    };
-    raw.onerror = function () { box.appendChild(h('div', 'fallback', '사진을 불러오지 못했습니다.')); };
-    raw.src = src(base, sp.img);
+    im.onload = function () { iw = im.naturalWidth || 4; ih = im.naturalHeight || 3; ready = true; paint(); box.dataset.ready = '1'; box.dataset.srcW = iw; };
+    im.onerror = function () { box.appendChild(h('div', 'fallback', '사진을 불러오지 못했습니다.')); };
+    im.src = src(base, sp.img);
     window.addEventListener('resize', paint);
-    drag(box, function (dx, dy) { cancelAnimationFrame(spring); var k = 90 / Math.max(240, box.clientWidth);
-      yaw = clamp(yaw - dx * k, -LIM * 2, LIM * 2); pitch = clamp(pitch + dy * k * 0.5, -PLIM * 2, PLIM * 2); paint(); }, back,
-      function (r) { zoom = clamp(zoom * r, 1, 1.9); paint(); });
+    drag(box, function (dx) { cancelAnimationFrame(spring); var k = 90 / Math.max(240, box.clientWidth);
+      yaw = clamp(yaw - dx * k, -LIM * 2, LIM * 2); paint(); }, back,
+      function (q) { zoom = clamp(zoom * q, 1, 1.9); paint(); });
     ctl.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.k === 'rst') { yaw = 0; pitch = 0; zoom = 1; paint(); }
+      if (b.dataset.k === 'rst') { yaw = 0; zoom = 1; paint(); }
       if (b.dataset.k === 'fs') fullToggle(box, b); });
     box.tabIndex = 0;
     box.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft') { yaw = clamp(yaw - 5, -LIM, LIM); paint(); } if (e.key === 'ArrowRight') { yaw = clamp(yaw + 5, -LIM, LIM); paint(); } });
-    box._setYaw = function (v, p) { yaw = clamp(v, -LIM, LIM); if (p != null) pitch = clamp(p, -PLIM, PLIM); paint(); return yaw; };   /* 검수용 */
-    box._pushYaw = function (v) { yaw = v; paint(); return +box.dataset.yaw; };                                                     /* 검수용 — 한계 넘겨 밀기 */
+    box._setYaw = function (v) { yaw = clamp(v, -LIM, LIM); paint(); return yaw; };   /* 검수용 */
+    box._pushYaw = function (v) { yaw = v; paint(); return +box.dataset.yaw; };        /* 검수용 — 한계 넘겨 밀기 */
+    box._back = back;                                                                   /* 검수용 — 손 뗀 것처럼 */
     return { destroy: function () { window.removeEventListener('resize', paint); cancelAnimationFrame(spring); } };
   }
-  /* 475 — 뷰어 전체화면(CSS 먼저, 되면 브라우저 전체화면도). ESC·닫기·해제 셋 다 복구 */
+  /* 475 — 뷰어 전체화면(CSS 먼저, 되면 브라우저 전체화면도). ESC·닫기·해제 셋 다 복구
+   * 032 — 전체화면이면 우상단에 항상 보이는 [✕ 닫기](44px) */
   function fullToggle(box, btn) {
     var on = !box.classList.contains('tfull'); box.classList.toggle('tfull', on);
     if (btn) btn.textContent = on ? '✕ 닫기' : '⛶ 전체화면';
+    var x = box.querySelector(':scope > .tclose');
+    if (!x) { x = h('button', 'tclose', '✕ 닫기'); x.type = 'button'; x.setAttribute('aria-label', '전체화면 닫기'); box.appendChild(x);
+      x.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+      x.addEventListener('click', function (e) { e.stopPropagation(); if (box.classList.contains('tfull')) fullToggle(box, box.querySelector('[data-k="fs"]')); }); }
     try { if (on && box.requestFullscreen) box.requestFullscreen().catch(function () {}); else if (!on && document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
     setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 60);
   }
-  document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; var b = document.querySelector('.kts-tour.tfull'); if (!b) return; b.classList.remove('tfull'); var fb = b.querySelector('[data-k="fs"]'); if (fb) fb.textContent = '⛶ 전체화면'; window.dispatchEvent(new Event('resize')); });
+  document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; var b = document.querySelector('.kts-tour.tfull'); if (!b) return; b.classList.remove('tfull'); var fb = b.querySelector('[data-k="fs"]'); if (fb) fb.textContent = '⛶ 전체화면'; try { if (document.fullscreenElement) document.exitFullscreen(); } catch (er) {} window.dispatchEvent(new Event('resize')); });   /* 032 — ESC 면 브라우저 전체화면도 함께 해제 */
   document.addEventListener('fullscreenchange', function () { if (document.fullscreenElement) return; var b = document.querySelector('.kts-tour.tfull'); if (b) { b.classList.remove('tfull'); var fb = b.querySelector('[data-k="fs"]'); if (fb) fb.textContent = '⛶ 전체화면'; window.dispatchEvent(new Event('resize')); } });
 
   /* ---------- pano: 가로 파노라마 (547) ----------
@@ -194,7 +172,7 @@
     var sp = (tour.spaces || [])[0] || {};
     var st = h('div', 'stage'); box.appendChild(st);
     var im = h('img', 'pic pano'); im.alt = sp.name || '파노라마 사진'; im.draggable = false; st.appendChild(im);
-    box.appendChild(h('span', 'lbl', esc(sp.name || '파노라마')));
+    if (sp.name) box.appendChild(h('span', 'lbl', esc(sp.name)));   /* 032 — 빈 이름이면 배지 없음 */
     box.appendChild(h('span', 'badge25', '파노라마 · 보이는 만큼'));
     var pct = h('span', 'yaw', '50%'); box.appendChild(pct);
     var hint = h('span', 'hint', '좌우로 밀어 사진 끝까지 보기'); box.appendChild(hint);
@@ -275,7 +253,7 @@
     function go(i) {
       cur = (i + S.length) % S.length;
       imgs.forEach(function (im, j) { im.classList.toggle('hide', j !== cur); });
-      lbl.textContent = (cur + 1) + '/' + S.length + ' · ' + (S[cur].name || '공간');
+      lbl.textContent = (cur + 1) + '/' + S.length + (S[cur].name ? ' · ' + S[cur].name : '');
       Array.prototype.forEach.call(dots.children, function (d, j) { d.className = j === cur ? 'on' : ''; });
       hsWrap.innerHTML = '';
       (S[cur].hotspots || []).forEach(function (hs) {
@@ -306,7 +284,7 @@
   function view360(box, tour, base, opts) {
     opts = opts || {};
     var sp = (tour.spaces || [])[0] || {}, alive = true, raf = 0, ren = null;
-    box.appendChild(h('span', 'lbl', esc(sp.name || '360°')));
+    if (sp.name) box.appendChild(h('span', 'lbl', esc(sp.name)));
     var hint = h('span', 'hint', '손가락으로 한 바퀴 둘러보기'); box.appendChild(hint);
     var wait = h('div', 'fallback', '입체 화면을 준비하고 있습니다…'); box.appendChild(wait);
     function fallback() {
@@ -315,7 +293,7 @@
       wait.querySelector('button').addEventListener('click', function () {
         box.innerHTML = ''; var st = h('div', 'stage'); st.style.overflowX = 'auto'; st.style.touchAction = 'pan-x';
         var im = h('img'); im.src = src(base, sp.img); im.alt = sp.name || '360 사진'; im.style.height = '100%'; im.style.maxWidth = 'none';
-        st.appendChild(im); box.appendChild(st); box.appendChild(h('span', 'lbl', esc(sp.name || '사진')));
+        st.appendChild(im); box.appendChild(st); if (sp.name) box.appendChild(h('span', 'lbl', esc(sp.name)));
       });
       box.dataset.fallback = '1';
     }
