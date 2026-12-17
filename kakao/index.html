@@ -216,6 +216,37 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   #kPrint .sheet .s{font-size:6.8pt;line-height:1.35}
   #kPrint .sheet .maplegend{font-size:6.4pt;line-height:1.3;margin-top:0.8mm}
 }
+/* 030 — 한방발급(다필지 담기 · 서류 체크 · 체크한 것만 합산) */
+.mapsel{flex-wrap:wrap}.mapsel .mb{flex-wrap:wrap}
+.hb-sub{margin:-10px 0 14px;color:#6f6f6f;font-size:13px;line-height:1.55}
+.hb-h{margin:0 0 8px;font-size:15px;font-weight:800;color:#191919}
+.hb-add{display:grid;grid-template-columns:minmax(0,1fr) 76px;gap:8px}
+.hb-add .btn{margin-top:0;min-height:52px;font-size:16px}
+.hb-cnt{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:13px;font-weight:800}
+.hb-cnt button,.hb-x{flex:none;min-height:44px;padding:4px 12px;border:1px solid #e3e3e3;border-radius:10px;background:#fff;color:#191919;font:700 12.5px inherit;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hb-list{margin:6px 0 0;padding:0;list-style:none}
+.hb-list li{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #f0f0f0;font-size:13px;line-height:1.45}
+.hb-list li.hb-empty{display:block;color:#6f6f6f;font-size:12.5px}
+.hb-list .hb-x{width:44px;padding:0;font-size:16px}
+.hb-grp>b{display:block;font-size:14px;font-weight:800}
+.hb-grp>small{display:block;margin-bottom:2px;color:#6f6f6f;font-size:12px;line-height:1.5}
+.hb-grp+.hb-grp{margin-top:14px;padding-top:12px;border-top:1px solid #f0f0f0}
+.hb-ck{display:flex;align-items:center;gap:10px;min-height:44px;padding:2px 0;font-size:14px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.hb-ck input{flex:none;width:22px;height:22px;margin:0;accent-color:#FEE500}
+.hb-ck span{flex:1;min-width:0}
+.hb-ck em{flex:none;font-style:normal;font-size:12px;color:#6f6f6f}
+.hb-note{margin:4px 0 0;color:#6f6f6f;font-size:12px;line-height:1.55}
+.hb-sum{padding:13px;border-radius:12px;background:#fafafa;border:1px solid #efefef;font-size:13.5px;line-height:1.55}
+.hb-sum p{margin:2px 0}
+.hb-sum .hb-tot{font-size:18px;font-weight:800}
+.hb-vat{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:6px;background:#FEE500;color:#191919;font-size:11px;font-weight:800;vertical-align:2px}
+.hb-msg{margin:10px 0 0;padding:11px 12px;border-radius:12px;background:#fff6cc;color:#6b5a00;font-size:13px;line-height:1.55}
+.hb-prog{margin:10px 0 0;color:#6f6f6f;font-size:12.5px}
+.hb-prog:empty{display:none}
+#hbPrev{position:fixed;inset:0;z-index:9990;background:rgba(20,20,20,.55);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
+.sheet .hb-doc{margin-top:8px;padding-top:6px;border-top:1px solid #f0f0f0}
+.sheet .hb-doc:first-of-type{border-top:0;padding-top:0}
+.sheet .hb-doc h3{margin:0 0 2px;font-size:12.5px;font-weight:800}
 @media (max-width:360px){.grid{grid-template-columns:1fr}.two{grid-template-columns:1fr}.svb{font-size:12.5px}.svb.p{font-size:13.5px}.svb.bk{flex-basis:84px;font-size:12.5px}}
 </style>
 </head>
@@ -235,6 +266,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     <button type="button" class="btn" id="kGo" disabled>1초 진단</button>
     <p class="hint">공시지가·면적·지목·건축물 · 참고 실거래가 · 경사도·맹지·사도 · 3D 드론뷰를 <b>한 화면에</b>.<br>등기부를 올리면 선순위 채권·대항력·최우선변제·낙찰가 안전선까지 이어서 계산합니다.</p>
     <p class="hint">등기부만 있으세요? <a href="#" id="kDeedOnly">등기부로 보증금 지킴이 →</a></p>
+    <p class="hint">여러 필지 서류 한꺼번에 — <a href="#" id="hbOpen">한방발급 →</a></p>
     <p class="hint">1차 참고용 · 측량·법률 판단 아님 · 지금은 무료</p>
   </section>
 
@@ -338,6 +370,59 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     <a class="btn" id="kCta" href="/slope/" target="_blank" rel="noopener">경사도 · 맹지 정밀분석 →</a>
     <p class="note" id="kNote"></p>
   </section>
+
+  <!-- 030 — 한방발급: 담기 → 체크 → 체크한 것만 합산 · 무료 열람 일괄 합본 -->
+  <section data-step="3" hidden>
+    <a class="back" href="#" id="hbBack">← 뒤로가기</a>
+    <h1>여러 필지 서류 한방에 뽑기</h1>
+    <p class="hb-sub">지도에서 필지를 눌러 담고, 서류를 체크한 것만 한 번에 뽑습니다.</p>
+
+    <div class="card">
+      <p class="hb-h">① 필지 담기</p>
+      <div class="hb-add">
+        <input type="text" id="hbAddr" inputmode="text" enterkeyhint="done" autocomplete="off" placeholder="주소·지번 (예: 서울 동대문구 장안동 310-4)" aria-label="주소 또는 지번">
+        <button type="button" class="btn" id="hbGo">담기</button>
+      </div>
+      <p class="err" id="hbErr" role="alert" hidden></p>
+      <div class="mapwrap"><canvas id="hbMap" width="720" height="520" aria-label="한방발급 위성·지적도 지도"></canvas>
+        <div class="mapmode" id="hbMapMode"><button type="button" data-v="sat" class="on">위성</button><button type="button" data-v="line">지적도</button></div>
+        <div class="mapst" id="hbMapSt">주소를 넣어 담으면 지도가 열립니다</div></div>
+      <p class="s">지도를 누르면 필지가 바구니에 담깁니다 · 다시 누르면 빠집니다</p>
+      <div class="hb-cnt"><span id="hbCount">담은 필지 0곳</span><button type="button" id="hbClear" hidden>전체 비우기</button></div>
+      <ul class="hb-list" id="hbList"></ul>
+    </div>
+
+    <div class="card">
+      <p class="hb-h">② 서류 체크</p>
+      <div class="hb-grp">
+        <b>무료 · 열람/브리핑용</b>
+        <small>공공자료 열람용 · 공식 직인 문서 아님 · 0원 즉시</small>
+        <label class="hb-ck" for="hbF-land"><input type="checkbox" id="hbF-land" checked><span>토지·임야대장</span><em>0원</em></label>
+        <label class="hb-ck" for="hbF-bldg"><input type="checkbox" id="hbF-bldg" checked><span>건축물대장</span><em>0원</em></label>
+        <label class="hb-ck" for="hbF-use"><input type="checkbox" id="hbF-use" checked><span>토지이용계획</span><em>0원</em></label>
+      </div>
+      <div class="hb-grp">
+        <b>유료 · 공식 직인 발급용</b>
+        <small>결제·발급 연동 준비 중 — 지금은 합산 금액만 미리보기</small>
+        <label class="hb-ck" for="hbP-deed"><input type="checkbox" id="hbP-deed"><span>등기부등본</span><em data-hbp="deed"></em></label>
+        <label class="hb-ck" for="hbP-bldg"><input type="checkbox" id="hbP-bldg"><span>건축물대장(세움터)</span><em data-hbp="bldg"></em></label>
+        <label class="hb-ck" for="hbP-land"><input type="checkbox" id="hbP-land"><span>토지·임야대장</span><em data-hbp="land"></em></label>
+        <label class="hb-ck" for="hbP-use"><input type="checkbox" id="hbP-use"><span>토지이용계획확인원(정부24)</span><em data-hbp="use"></em></label>
+        <p class="hb-note">공식 직인 발급(등기고·틸코)은 업데이트 예정(API 연동 대기)입니다.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="hb-h">③ 체크한 것만 합산</p>
+      <div class="hb-sum" id="hbSum" aria-live="polite"></div>
+      <button type="button" class="btn" id="hbRun" disabled>무료 일괄 조회 · 합본 저장 →</button>
+      <button type="button" class="btn" id="hbPay" hidden>한방 결제하기</button>
+      <p class="hb-msg" id="hbMsg" role="status" hidden></p>
+      <button type="button" class="btn2" id="hbRunFree" hidden>무료 열람분만 지금 뽑기</button>
+      <p class="hb-prog" id="hbProg" aria-live="polite"></p>
+    </div>
+    <p class="note">공개 공공자료 기반 열람·브리핑용이며 공식 직인 문서가 아닙니다. 입력한 주소·담은 필지는 이 화면 안에서만 쓰고 저장하지 않습니다.</p>
+  </section>
 </main>
 <script>
 (function (g) {
@@ -349,6 +434,8 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   var $ = function (s) { return document.querySelector(s); }, root = $('#kakao'), D = root.dataset, P = new URLSearchParams(location.search);
   var K = g.KTSK = { state: {} }, seq = 0, file = null;
   var VW = '0C4AD93D-75D2-447B-B533-C5ADDD4A5B2F', DOM = 'autooneclick.com', n = 0;
+  // 예정 단가(원, 부가세 별도) — 확정 전 가안. 등기고·틸코 키 연결 회차에 실제 견적으로 교체
+  var HB_PRICE = { deed: 1190, bldg: 100, land: 100, use: 100 };
   function err() { D.errs = +D.errs + 1; }
   g.addEventListener('error', function (e) { if (e.message) err(); });
   g.addEventListener('unhandledrejection', err);
@@ -681,7 +768,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   function ready() { $('#kGo').disabled = $('#kAddr').value.trim().length < 2; }
   function step(s) {
     if (s !== 2 && K.saveReset) K.saveReset();
-    D.step = s; [1, 2].forEach(function (i) { var e = $('section[data-step="' + i + '"]'); if (e) e.hidden = i !== s; });
+    D.step = s; [1, 2, 3].forEach(function (i) { var e = $('section[data-step="' + i + '"]'); if (e) e.hidden = i !== s; });
     if (s === 1) { seq++; $('#kOut').innerHTML = ''; K.state = {}; $('#kGuard').innerHTML = ''; $('#kDeed').classList.remove('on'); collapseTools(); ready(); }
     g.scrollTo(0, 0);
   }
@@ -727,7 +814,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         + '<div class="mapwrap"><canvas id="kMap" width="720" height="520" aria-label="위성·지적도 지도"></canvas>'
         + '<div class="mapmode" id="kMapMode"><button type="button" data-v="sat" class="on">위성</button><button type="button" data-v="line">지적도</button></div>'
         + '<div class="mapst" id="kMapSt"></div></div>'
-        + '<div class="mapsel" id="kMapSel" hidden><span id="kMapSelT"></span><span class="mb"><button type="button" id="kMapGo">이 필지 분석하기</button><button type="button" id="kMapClear">선택 초기화</button></span></div>'
+        + '<div class="mapsel" id="kMapSel" hidden><span id="kMapSelT"></span><span class="mb"><button type="button" id="kMapGo">이 필지 분석하기</button><button type="button" id="kMapClear">선택 초기화</button><button type="button" id="kMapHb">한방발급에 담기</button></span></div>'
         + '<div class="maplegend" id="kMapLg"></div>'
         + '<p class="s">지도를 누르면 필지가 선택됩니다. 1필지는 그 필지 분석, 2필지 이상은 면적 합산 분석.</p>'
         + '</div>');
@@ -1994,6 +2081,377 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     } catch (e) { }
     K.saveReset = function () { if (pickOn) exitPick(); if ($('#kPrev')) closePrev(); };    K.saveInfo = function () { return { items: pickables().map(function (x) { return x.id; }), pick: pickOn, png: pvCanvas ? { w: pvCanvas.width, h: pvCanvas.height } : null }; };
     K.saveSheet = function (label) { try { var h = sheetHTML(pickables(), label || '한페이지'); return { ok: true, len: h.length, imgs: (h.match(/data:image/g) || []).length }; } catch (e) { return { ok: false, err: String((e && e.stack) || e).slice(0, 300) }; } };
+
+    /* ============================================================
+       030 — 한방발급: 다필지 담기 → 서류 체크 → 체크한 것만 합산 → 무료 열람 일괄 합본
+       · 바구니·체크는 K.state 밖(HB)에 둔다 — step(1) 의 K.state = {} 로 지워지지 않는다.
+       · 유료(공식 직인)는 체크·합산·안내까지만. 결제·발급 요청 0 · 가짜 발급 0.
+       · 조회는 기존 ned()·title() 경로(K.vw 한 줄 큐)만 쓴다. 서버·브라우저 저장 0.
+       ============================================================ */
+    var HB = { list: [], from: 1, map: null, seq: 0, lseq: 0, run: false, cv: null, html: '', st: 'idle' };
+    var HB_FREE = { land: '토지·임야대장', bldg: '건축물대장', use: '토지이용계획' };
+    var HB_PAID = { deed: '등기부등본', bldg: '건축물대장(세움터)', land: '토지·임야대장', use: '토지이용계획확인원(정부24)' };
+    function hbEl(id) { return document.getElementById(id); }
+    function hbChecked(pre, keys) { return keys.filter(function (k) { var e = hbEl(pre + k); return !!(e && e.checked); }); }
+    function hbFree() { return hbChecked('hbF-', ['land', 'bldg', 'use']); }
+    function hbPaid() { return hbChecked('hbP-', ['deed', 'bldg', 'land', 'use']); }
+    function hbTotal() { var n2 = HB.list.length; return hbPaid().reduce(function (t, k) { return t + n2 * HB_PRICE[k]; }, 0); }
+    function hbPre(a) { return String(a || '').replace(/\s*(?:산\s*)?\d+(?:-\d+)?\s*$/, '').trim(); }
+    function hbFull(it) { return ((it.pre ? it.pre + ' ' : '') + it.no).trim(); }
+    function hbShort(it) { var d = String(it.pre || '').split(/\s+/).pop() || ''; return (d ? d + ' ' : '') + it.no; }
+    function hbStateObj() { return { parcels: HB.list.length, free: hbFree().length, paid: hbPaid().length, total: hbTotal(), state: HB.st }; }
+
+    /* ---------- 화면 다시 그리기(바구니·합산·버튼·dataset) ---------- */
+    function hbSync(keep) {
+      var n2 = HB.list.length, F = hbFree(), Pd = hbPaid(), tot = hbTotal(), docs = F.length + Pd.length;
+      if (!keep) HB.st = !n2 || !docs ? 'idle' : Pd.length ? 'paid-wait' : 'ready';
+      D.hbParcels = n2; D.hbFree = F.length; D.hbPaid = Pd.length; D.hbTotal = tot; D.hbState = HB.st;
+      var area = HB.list.reduce(function (t, it) { return t + (it.area || 0); }, 0);
+      hbEl('hbCount').textContent = n2 ? '담은 ' + n2 + '필지 · 합계 ' + num(area, 1) + '㎡ (' + num(area / 3.305785, 1) + '평)' : '담은 필지 0곳';
+      hbEl('hbClear').hidden = !n2;
+      hbEl('hbList').innerHTML = n2 ? HB.list.map(function (it, i) {
+        return '<li><span>' + esc(hbFull(it)) + (it.mok ? ' (' + esc(it.mok) + ')' : '') + ' · ' + num(it.area || 0, 1) + '㎡</span><button type="button" class="hb-x" data-hbx="' + i + '" aria-label="' + esc(it.no) + ' 빼기">×</button></li>';
+      }).join('') : '<li class="hb-empty">아직 담은 필지가 없습니다 — 주소를 넣거나 지도를 눌러 담으세요.</li>';
+      var s;
+      if (!n2) s = '<p class="hb-tot">필지를 먼저 담아 주세요</p>';
+      else if (!docs) s = '<p class="hb-tot">서류를 체크해 주세요</p>';
+      else {
+        s = Pd.map(function (k) { return '<p>' + HB_PAID[k] + ' ' + n2 + '건 × ' + num(HB_PRICE[k]) + '원 = ' + num(n2 * HB_PRICE[k]) + '원</p>'; }).join('');
+        s += Pd.length ? '<p class="hb-tot">합계 ' + num(tot) + '원<span class="hb-vat">부가세 별도</span><span class="hb-vat">예정</span></p>'
+          : '<p class="hb-tot">0원 (열람·브리핑용 무료)</p>';
+        s += '<p class="s">' + n2 + '필지 × ' + docs + '서류 = ' + (n2 * docs) + '건</p>';
+      }
+      hbEl('hbSum').innerHTML = s;
+      var run = hbEl('hbRun'), pay = hbEl('hbPay'), msg = hbEl('hbMsg'), rf = hbEl('hbRunFree');
+      run.hidden = !!Pd.length; pay.hidden = !Pd.length;
+      run.disabled = HB.run || !n2 || !F.length;
+      pay.disabled = !n2; pay.textContent = '한방 결제하기 · 합계 ' + num(tot) + '원';
+      if (!Pd.length) msg.hidden = true;
+      rf.hidden = msg.hidden || !F.length || !n2; rf.disabled = HB.run;
+    }
+
+    /* ---------- 지도(위성·지적도) — 기존 paintMap 재사용, 상태는 HB.map ---------- */
+    function hbZ(mp) { return Math.min(mp.z || 19, mp.src === 'esri' ? 18.4 : 19.4); }
+    function hbSt(t) { var e = hbEl('hbMapSt'); if (e) e.textContent = t; }
+    function hbMapEnsure(cx, cy) {
+      if (!HB.map) HB.map = { cx: cx, cy: cy, z: 19, view: 'sat', src: 'vworld', items: [], sel: {}, role: {}, bb: null, pre: '' };
+      return HB.map;
+    }
+    function hbFit(bb) {
+      var mp = HB.map; mp.cx = (bb.minx + bb.maxx) / 2; mp.cy = (bb.miny + bb.maxy) / 2;
+      var z = 20;
+      for (; z > 14; z--) { var w = lon2x(bb.maxx, z) - lon2x(bb.minx, z), h = lat2y(bb.miny, z) - lat2y(bb.maxy, z); if (w <= MAPW * 0.6 && h <= MAPH * 0.6) break; }
+      mp.z = z;
+    }
+    function hbMerge() {
+      var mp = HB.map; if (!mp) return;
+      var have = {}; mp.items.forEach(function (it) { have[it.pnu] = 1; });
+      mp.sel = {};
+      HB.list.forEach(function (p) {
+        mp.sel[p.pnu] = p;
+        if (!have[p.pnu] && p.rings && p.rings.length) { mp.items.push({ pnu: p.pnu, jibun: p.no, no: p.no, mok: p.mok, jiga: p.jiga, gosi: p.gosi, rings: p.rings, bb: p.bb }); have[p.pnu] = 1; }
+      });
+    }
+    function hbLoad() {
+      var mp = HB.map; if (!mp) return Promise.resolve();
+      var dA = 110 / 111132, dO = 110 / (111320 * Math.cos(mp.cy * RAD)), b = mp.bb;
+      if (b && mp.items.length && Math.abs(mp.cx - (b.minx + b.maxx) / 2) < dO * 0.45 && Math.abs(mp.cy - (b.miny + b.maxy) / 2) < dA * 0.45) return Promise.resolve();
+      var bx = { minx: mp.cx - dO, miny: mp.cy - dA, maxx: mp.cx + dO, maxy: mp.cy + dA }, my = ++HB.lseq;
+      hbSt('지적도 필지를 받는 중…');
+      return K.feat('LP_PA_CBND_BUBUN', 'BOX(' + [bx.minx, bx.miny, bx.maxx, bx.maxy].join(',') + ')', 300).then(function (fs) {
+        if (my !== HB.lseq) return;
+        mp.items = mapItems(fs || []); mp.bb = bx; hbMerge();
+        hbSt(mp.items.length ? '지적도 · 필지를 누르면 담기/빼기' : '지적도를 받지 못했습니다 — 주소로 담아 주세요');
+      }, function () { if (my !== HB.lseq) return; hbMerge(); hbSt('지적도를 받지 못했습니다 — 주소로 담아 주세요'); });
+    }
+    function hbDraw() {
+      var mp = HB.map, cv = hbEl('hbMap'); if (!mp || !cv) return Promise.resolve();
+      hbMerge();
+      var my = ++HB.seq, off = document.createElement('canvas'); off.width = cv.width; off.height = cv.height;
+      return paintMap(off, mp, mp.view, { screen: false, my: -1 }).then(function (miss) {
+        if (my !== HB.seq) return;
+        if (miss > 0 && mp.view === 'sat' && mp.src !== 'esri') { mp.src = 'esri'; return hbDraw(); }   /* Vworld 가 비면 ArcGIS z18 로 */
+        var c2 = cv.getContext('2d'); c2.clearRect(0, 0, cv.width, cv.height); c2.drawImage(off, 0, 0);
+      }).catch(function () { });
+    }
+    function hbBlank() {
+      var cv = hbEl('hbMap'); if (!cv) return;
+      var c2 = cv.getContext('2d'); c2.fillStyle = '#F7F3EA'; c2.fillRect(0, 0, cv.width, cv.height);
+    }
+    function hbRefine(it) {   /* 토지대장 공부면적 우선(기존 mapStatus 와 같은 규칙) — 받은 대장은 열람 때 다시 쓴다 */
+      K.ned('ladfrlList', it.pnu, 'ladfrlVOList').then(function (a) {
+        it.L = a[0] || null;
+        var ar = +((a[0] || {}).lndpclAr) || 0;
+        if (ar > 0) { it.area = ar; it.gongbu = 1; }
+        if (HB.list.indexOf(it) >= 0) hbSync(true);
+      }, function () { });
+    }
+    function hbAddItem(src, pre) {
+      if (HB.list.some(function (x) { return x.pnu === src.pnu; })) return null;
+      var it = { pnu: src.pnu, no: src.no, mok: src.mok, jiga: src.jiga || 0, gosi: src.gosi || '', rings: src.rings, bb: src.bb, pre: pre || '', area: 0 };
+      it.area = src.area > 0 ? src.area : ringArea(it.rings, (it.bb.miny + it.bb.maxy) / 2);
+      HB.list.push(it); hbRefine(it);
+      return it;
+    }
+    function hbToggle(src, pre) {
+      var i = -1; HB.list.forEach(function (x, j) { if (x.pnu === src.pnu) i = j; });
+      if (i >= 0) HB.list.splice(i, 1); else hbAddItem(src, pre);
+      hbSync(); hbDraw();
+    }
+    function hbMapClick(ev) {
+      var mp = HB.map, cv = hbEl('hbMap'); if (!mp || !mp.items.length || !cv) return;
+      var r = cv.getBoundingClientRect(), X = (ev.clientX - r.left) * (cv.width / r.width), Y = (ev.clientY - r.top) * (cv.height / r.height), z = hbZ(mp);
+      var lon = x2lon(lon2x(mp.cx, z) - cv.width / 2 + X, z), lat = y2lat(lat2y(mp.cy, z) - cv.height / 2 + Y, z), hit = null;
+      for (var i = 0; i < mp.items.length; i++) if (inRings(lon, lat, mp.items[i].rings)) { hit = mp.items[i]; break; }
+      if (hit) hbToggle(hit, mp.pre);
+    }
+
+    /* ---------- 주소로 담기 ---------- */
+    function hbAdd(q) {
+      q = String(q == null ? (hbEl('hbAddr') || {}).value : q || '').trim();
+      var er = hbEl('hbErr'), go = hbEl('hbGo');
+      if (q.length < 2) { er.textContent = '주소나 지번을 넣어 주세요'; er.hidden = false; return Promise.resolve(false); }
+      er.hidden = true; go.disabled = true;
+      var c = null;
+      return K.geo(q).then(function (r) { c = r; return K.feat('LP_PA_CBND_BUBUN', 'POINT(' + c.lon + ' ' + c.lat + ')', 1); }).then(function (fs) {
+        var src = mapItems(fs || [])[0]; if (!src) throw new Error('addr');
+        var pre = hbPre(c.addr || q);
+        hbMapEnsure(c.lon, c.lat); hbFit(src.bb); HB.map.pre = pre;
+        var ok = !!hbAddItem(src, pre);
+        if (ok) { hbEl('hbAddr').value = ''; } else toast('이미 담은 필지입니다');
+        hbSync(); hbDraw(); hbLoad().then(hbDraw);
+        return ok;
+      }).catch(function (e) {
+        er.textContent = e && e.message === 'addr' ? '주소를 찾지 못했습니다 — 지번까지 넣어 주세요 (예: 서울 동대문구 장안동 310-4)' : '지금 주소 조회가 막혔습니다 — 잠시 뒤 다시 담아 주세요';
+        er.hidden = false; return false;
+      }).then(function (v) { go.disabled = false; return v; });
+    }
+    function hbClearAll() { HB.list = []; hbEl('hbMsg').hidden = true; hbEl('hbProg').textContent = ''; hbSync(); hbDraw(); }
+
+    /* ---------- 들어가기 · 나가기 ---------- */
+    function hbOpen(from) {
+      HB.from = from === 2 ? 2 : 1;
+      step(3);
+      var a = hbEl('hbAddr'), ka = $('#kAddr');
+      if (!HB.list.length && a && !a.value && ka && ka.value.trim() && HB.from === 1) a.value = ka.value.trim();
+      hbSync(true);
+      if (HB.map) { hbDraw(); hbLoad().then(hbDraw); } else hbBlank();
+    }
+    function hbFromMap() {   /* 결과 화면 지도에서 고른 필지를 바구니로 */
+      var list = mapSelList(), S = K.state, mp0 = S.map;
+      if (!list.length || !mp0) return;
+      var pre = hbPre(S.refined || S.addr || '');
+      var added = 0;
+      list.forEach(function (it) { if (hbAddItem(it, pre)) added++; });
+      if (added) hbSync();
+      var bb = bboxOfRings([].concat.apply([], list.map(function (x) { return x.rings; })));
+      var mp = hbMapEnsure(mp0.cx, mp0.cy); hbFit(bb); mp.pre = pre;
+      if (mp0.items && mp0.items.length) {
+        mp.items = mp0.items.map(function (x) { return { pnu: x.pnu, jibun: x.jibun, no: x.no, mok: x.mok, jiga: x.jiga, gosi: x.gosi, rings: x.rings, bb: x.bb }; });
+        var dA = 110 / 111132, dO = 110 / (111320 * Math.cos(mp0.cy * RAD));
+        mp.bb = { minx: mp0.cx - dO, miny: mp0.cy - dA, maxx: mp0.cx + dO, maxy: mp0.cy + dA };
+        hbSt('지적도 · 필지를 누르면 담기/빼기');
+      }
+      hbOpen(2);
+    }
+
+    /* ---------- 무료 열람 일괄 조회(체크한 서류 × 담은 필지, 한 건씩 순차) ---------- */
+    function hbGrid(cells) {
+      var h = cells.filter(function (c) { return c[1] !== '' && c[1] != null; }).map(function (c) { return '<div><span>' + c[0] + '</span><b>' + c[1] + '</b></div>'; }).join('');
+      return h ? '<div class="grid">' + h + '</div>' : '';
+    }
+    var NA = '<p class="s">자료 없음</p>';
+    function hbLand(it) {
+      return Promise.all([
+        it.L ? Promise.resolve([it.L]) : K.ned('ladfrlList', it.pnu, 'ladfrlVOList'),
+        K.ned('getLandCharacteristics', it.pnu, 'landCharacteristicss', { numOfRows: 30 })
+      ]).then(function (r) {
+        var L = r[0][0] || {}, CH = (r[1].slice().sort(function (a, b) { return String(b.stdrYear || '').localeCompare(String(a.stdrYear || '')); })[0]) || {};
+        if (!r[0].length && !r[1].length) return NA;
+        var ar = +L.lndpclAr || +CH.lndpclAr || 0, jg = +it.jiga || +CH.pblntfPclnd || 0, yr = it.jiga ? it.gosi : CH.stdrYear;
+        if (ar > 0) { it.area = ar; it.gongbu = 1; }
+        var h = hbGrid([
+          ['지목', esc(String(L.lndcgrCodeNm || CH.lndcgrCodeNm || it.mok || '').trim())],
+          ['면적', ar ? num(ar, 1) + '㎡ (' + num(ar / 3.305785, 1) + '평)' : ''],
+          ['공시지가', jg ? num(jg) + '원/㎡' + (yr ? ' <small>(' + esc(yr) + ')</small>' : '') : ''],
+          ['공부상 도로접면', esc(String(CH.roadSideCodeNm || '').trim())]
+        ]);
+        return h || NA;
+      }, function () { return NA; });
+    }
+    function hbBldg(it) {
+      return title(it.pnu).then(function (a) {
+        if (!a.length) return '<p>건축물 없음(나대지·임야)</p>';
+        var t = a.slice().sort(function (x, y) { return (+y.totArea || 0) - (+x.totArea || 0); })[0] || {};
+        var up = +t.grndFlrCnt || 0, dn = +t.ugrndFlrCnt || 0, ht = +t.heit || 0, ud = String(t.useAprDay || '').trim();
+        var h = hbGrid([
+          ['건물명', esc(String(t.bldNm || '').trim())],
+          ['주용도', esc(String(t.mainPurpsCdNm || '').trim())],
+          ['구조', esc(String(t.strctCdNm || '').trim())],
+          ['층수', up ? (dn ? '지하' + dn + '/' : '') + '지상' + up : ''],
+          ['높이', ht ? num(ht, 1) + 'm' : ''],
+          ['연면적', +t.totArea ? num(+t.totArea, 2) + '㎡' : ''],
+          ['준공일', /^\d{8}$/.test(ud) ? ud.replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') : '']
+        ]);
+        return (h || NA) + (a.length > 1 ? '<p class="s">건물 ' + a.length + '동 중 가장 큰 동</p>' : '');
+      }, function () { return NA; });
+    }
+    function hbUse(it) {
+      return Promise.all([
+        K.ned('getLandUseAttr', it.pnu, 'landUses', { numOfRows: 200 }),
+        K.ned('getLandMoveAttr', it.pnu, 'landMoves', { numOfRows: 60 })
+      ]).then(function (r) { return !r[0].length && !r[1].length ? NA : useHTML(r[0], r[1]); }, function () { return NA; });
+    }
+    function hbRunFree() {
+      if (HB.run) return;
+      var F = hbFree(), L = HB.list.slice();
+      if (!F.length || !L.length) { toast(!L.length ? '필지를 먼저 담아 주세요' : '무료 서류를 체크해 주세요'); return; }
+      HB.run = true; hbSync(true);
+      var prog = hbEl('hbProg'), total = F.length * L.length, done = 0, res = L.map(function () { return {}; });
+      var FN = { land: hbLand, bldg: hbBldg, use: hbUse }, jobs = [];
+      L.forEach(function (it, i) { F.forEach(function (k) { jobs.push([i, k]); }); });
+      return jobs.reduce(function (p, j) {
+        return p.then(function () {
+          var it = L[j[0]];
+          prog.textContent = '조회 중 ' + (done + 1) + '/' + total + ' — ' + hbShort(it) + ' ' + HB_FREE[j[1]];
+          return FN[j[1]](it).then(function (h) { res[j[0]][j[1]] = h; }, function () { res[j[0]][j[1]] = NA; }).then(function () { done++; });
+        });
+      }, Promise.resolve()).then(function () {
+        prog.textContent = total + '건 조회 완료';
+        HB.html = hbSheetHTML(L, F, res);
+        HB.run = false; HB.st = 'free-ok'; hbSync(true);
+        hbPrevOpen();
+      }).catch(function () {
+        HB.run = false; hbSync(true);
+        prog.textContent = '조회를 마치지 못했습니다 — 잠시 뒤 다시 눌러 주세요';
+      });
+    }
+
+    /* ---------- 합본 시트(코드번호·'미확인' 제거) ---------- */
+    function hbSheetHTML(L, F, res) {
+      var brand = String(((document.getElementById('ttl') || {}).textContent) || '1초 진단').trim();
+      var h = '<div class="sheet"><div class="sh"><div class="shr"><b>' + esc(brand) + ' · 한방발급 · 열람용</b><span>' + ymdDot() + '</span></div>'
+        + '<div class="sha">' + L.length + '필지 · ' + F.length + '서류</div><div class="shs">autooneclick.com/' + esc(root.id) + '</div></div>';
+      L.forEach(function (it, i) {
+        h += '<div class="card"><h2>' + (i + 1) + '. ' + esc(hbFull(it)) + (it.mok ? ' (' + esc(it.mok) + ')' : '') + ' · ' + num(it.area || 0, 1) + '㎡</h2>';
+        F.forEach(function (k) { h += '<div class="hb-doc"><h3>' + HB_FREE[k] + '</h3>' + (res[i][k] || NA) + '</div>'; });
+        h += '</div>';
+      });
+      h += '<p class="sf">공개 공공자료 기반 열람·브리핑용이며 공식 직인 문서가 아닙니다 · KTS 원클릭 · autooneclick.com</p></div>';
+      var box = document.createElement('div'); box.innerHTML = scrubCodes(h); scrub(box);
+      return box.innerHTML;
+    }
+
+    /* ---------- 합본 미리보기 [뒤로가기 · 저장하기 · PDF·인쇄] ---------- */
+    function hbPrevClose() {
+      var p = hbEl('hbPrev'); if (p && p.parentNode) p.parentNode.removeChild(p);
+      document.body.style.overflow = ''; HB.cv = null;
+    }
+    function hbFname() {
+      var d = new Date(), a = HB.list[0] ? String(HB.list[0].no).replace(/[\\/:*?"<>|\s]+/g, '') : '';
+      return '한방발급' + (a ? '_' + a : '') + '_' + d.getFullYear() + d2(d.getMonth() + 1) + d2(d.getDate()) + '.png';
+    }
+    function hbPrevOpen() {
+      if (!HB.html) return;
+      hbPrevClose();
+      var p = document.createElement('div');
+      p.id = 'hbPrev'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-label', '한방발급 합본 미리보기');
+      p.innerHTML = '<div class="pvbox"><div class="pvhd"><b>합본 미리보기<span>한방발급 · 열람용</span></b>'
+        + '<button type="button" class="pvx" id="hbPvX" aria-label="닫기">✕</button></div>'
+        + '<div class="pvshot" id="hbPvShot"></div>'
+        + '<div class="pvft"><button type="button" class="svb bk" id="hbPvBack">← 뒤로가기</button>'
+        + '<button type="button" class="svb p" id="hbPvSave" disabled>저장하기</button>'
+        + '<button type="button" class="svb sm" id="hbPvPdf">PDF·인쇄</button></div></div>';
+      document.body.appendChild(p);
+      document.body.style.overflow = 'hidden'; p.scrollTop = 0;
+      hbEl('hbPvX').addEventListener('click', hbPrevClose);
+      hbEl('hbPvBack').addEventListener('click', hbPrevClose);
+      hbEl('hbPvSave').addEventListener('click', hbSavePng);
+      hbEl('hbPvPdf').addEventListener('click', hbPrint);
+      var shot = hbEl('hbPvShot'), btn = hbEl('hbPvSave');
+      btn.textContent = '그림 만드는 중…';
+      shot.innerHTML = HB.html;                 /* 시트를 화면에 올린 뒤 그림으로 뜬다(안 올리면 높이 0) */
+      var sheetEl = shot.querySelector('.sheet');
+      fonts().then(function () { return lib(); }).then(function (h2c) {
+        if (!hbEl('hbPrev') || !sheetEl) throw new Error('closed');
+        return h2c(sheetEl, {
+          scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
+          width: sheetEl.offsetWidth, height: sheetEl.scrollHeight,
+          windowWidth: sheetEl.offsetWidth + 40, windowHeight: sheetEl.scrollHeight + 40
+        });
+      }).then(function (cv) {
+        if (!hbEl('hbPrev')) return;
+        HB.cv = cv;
+        sheetEl.outerHTML = '<img alt="한방발급 합본 미리보기" src="' + cv.toDataURL('image/png') + '">';
+        btn.disabled = false; btn.textContent = '저장하기';
+      }).catch(function (e) {
+        if (!hbEl('hbPrev') || (e && e.message === 'closed')) return;
+        HB.cv = null; btn.textContent = '저장하기';
+        var w = document.createElement('p'); w.className = 'pvwarn';
+        w.textContent = '그림 도구를 불러오지 못했습니다 — [PDF·인쇄]로 저장해 주세요';
+        shot.insertBefore(w, shot.firstChild);
+      });
+    }
+    function hbSavePng() {
+      if (!HB.cv) { toast('그림이 아직 준비되지 않았습니다 — 잠시 뒤 다시 누르거나 PDF로 저장하세요'); return; }
+      try {
+        HB.cv.toBlob(function (b) {
+          if (!b) { toast('이미지를 만들지 못했습니다 — PDF로 저장해 주세요'); return; }
+          var u = URL.createObjectURL(b), a = document.createElement('a');
+          a.href = u; a.download = hbFname();
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(u); }, 5000);
+          toast('이미지를 저장했습니다 · 다운로드 폴더를 보세요');
+        }, 'image/png');
+      } catch (e) { toast('저장이 막혔습니다 — PDF로 저장해 주세요'); }
+    }
+    function hbPrint() {
+      if (!HB.html) return;
+      var p = $('#kPrint');
+      if (!p) { p = document.createElement('div'); p.id = 'kPrint'; p.setAttribute('aria-hidden', 'true'); document.body.appendChild(p); }
+      p.innerHTML = HB.html;
+      setTimeout(function () { try { g.print(); } catch (e) { } }, 80);
+    }
+
+    /* ---------- 연결 ---------- */
+    try {
+      Array.prototype.forEach.call(document.querySelectorAll('[data-hbp]'), function (e) { e.textContent = '예정 ' + num(HB_PRICE[e.getAttribute('data-hbp')]) + '원'; });
+      hbEl('hbOpen').addEventListener('click', function (e) { e.preventDefault(); hbOpen(1); });
+      hbEl('hbBack').addEventListener('click', function (e) { e.preventDefault(); hbPrevClose(); step(HB.from === 2 ? 2 : 1); });
+      hbEl('hbGo').addEventListener('click', function () { hbAdd(); });
+      hbEl('hbAddr').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); hbAdd(); } });
+      hbEl('hbClear').addEventListener('click', hbClearAll);
+      hbEl('hbMap').addEventListener('click', hbMapClick);
+      hbEl('hbList').addEventListener('click', function (e) {
+        var b = e.target && e.target.closest ? e.target.closest('[data-hbx]') : null; if (!b) return;
+        var i = +b.getAttribute('data-hbx'); if (HB.list[i]) { HB.list.splice(i, 1); hbSync(); hbDraw(); }
+      });
+      hbEl('hbMapMode').addEventListener('click', function (e) {
+        var b = e.target && e.target.closest ? e.target.closest('button[data-v]') : null; if (!b) return;
+        var mp = HB.map; if (!mp) return;
+        mp.view = b.getAttribute('data-v') === 'line' ? 'line' : 'sat';
+        Array.prototype.forEach.call(document.querySelectorAll('#hbMapMode button'), function (x) { x.classList.toggle('on', x === b); });
+        hbDraw();
+      });
+      document.querySelector('section[data-step="3"]').addEventListener('change', function (e) {
+        if (e.target && /^hb[FP]-/.test(e.target.id || '')) hbSync();
+      });
+      hbEl('hbRun').addEventListener('click', hbRunFree);
+      hbEl('hbRunFree').addEventListener('click', hbRunFree);
+      hbEl('hbPay').addEventListener('click', function () {   /* 결제창 없음 · 네트워크 요청 0 — 안내만 */
+        if (!HB.list.length) return;
+        HB.st = 'paid-wait';
+        var m = hbEl('hbMsg');
+        m.innerHTML = '<b>업데이트 예정(API 연동 대기)</b> — 공식 직인 발급(등기고·틸코) 연동 준비 중입니다. 지금은 무료 열람용만 바로 뽑을 수 있습니다.';
+        m.hidden = false; hbSync(true);
+      });
+      document.addEventListener('click', function (e) {
+        var t = e.target; if (t && t.closest && t.closest('#kMapHb')) hbFromMap();
+      });
+      hbSync();
+    } catch (e) { }
+    K.hb = { state: hbStateObj, add: hbAdd, clear: hbClearAll, open: function () { hbOpen(1); }, run: hbRunFree, list: function () { return HB.list.map(function (x) { return { no: x.no, mok: x.mok, area: x.area }; }); } };
+    K.hbSheet = function () { var h = HB.html || ''; return { ok: !!h, len: h.length, imgs: (h.match(/<img/g) || []).length, blocks: (h.match(/class="card"/g) || []).length }; };
   })();
 
   /* ---------- 도구 접기/펼치기 — 기본 접힘, 누르면 그 자리에서 펼침 ---------- */
