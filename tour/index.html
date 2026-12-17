@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#0b1526">
 <script>/* 031 — 검수용 에러 수집기(/deep/ 14줄과 같은 방식) */window.__ktsErr = []; document.documentElement.dataset.errs = '0'; function __ktsE(m) { __ktsErr.push(m); document.documentElement.dataset.errs = String(__ktsErr.length); }
 addEventListener('error', function (e) { __ktsE(String(e.message || (e.target && e.target.src) || e)); }, true); addEventListener('unhandledrejection', function (e) { __ktsE('promise ' + String(e.reason)); });</script>
-<link rel="stylesheet" href="/shared/tour.css?v=20261212a">
+<link rel="stylesheet" href="/shared/tour.css?v=20261218a">
 <link rel="stylesheet" href="/tour/3d/b3d.css?v=20261214a">
 <style>
 :root{--navy:#0b1526;--navy2:#0f1c30;--line:#22324e;--ink:#e9effb;--ink2:#b9c7db;--org:#ff6b00;--org2:#ffa347;--gold:#e0b25a}
@@ -30,8 +30,8 @@ select,input[type=text]{width:100%;min-height:44px;border-radius:10px;border:1px
 .btn.pri{background:var(--org);border-color:var(--org);color:#fff}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.seg button{min-height:44px;border:0;background:transparent;color:var(--ink2);font:700 13px/1.2 inherit;cursor:pointer;padding:0 4px}
+.seg{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{min-height:44px;border:0;background:transparent;color:var(--ink2);font:700 12px/1.25 inherit;cursor:pointer;padding:0 3px}
 .seg button+button{border-left:1px solid var(--line)}
 .seg button[aria-pressed="true"]{background:var(--org);color:#fff}
 .auto{font-size:12px;color:var(--org2);margin:8px 0 0}
@@ -116,9 +116,11 @@ label:has(>input[type=checkbox]),label:has(>input[type=radio]){cursor:pointer}
       <button type="button" data-k="auto" aria-pressed="true">자동</button>
       <button type="button" data-k="multi" aria-pressed="false">일반 여러 장</button>
       <button type="button" data-k="single" aria-pressed="false">일반 1장</button>
+      <button type="button" data-k="pano" aria-pressed="false">파노라마</button>
       <button type="button" data-k="360" aria-pressed="false">360°</button>
     </div>
     <p class="auto" id="auto">사진을 넣으면 자동 판정 결과가 여기에 나옵니다.</p>
+    <p class="dnote" style="margin-top:6px">가로로 긴 파노라마는 <b>파노라마</b> — 사진 왼쪽 끝에서 오른쪽 끝까지만 움직이고 끝에서 멈춥니다.</p>
   </div>
 
   <div class="card" id="pvCard" hidden>
@@ -156,9 +158,10 @@ label:has(>input[type=checkbox]),label:has(>input[type=radio]){cursor:pointer}
   <button class="btn" id="bPv" disabled>미리보기</button>
   <button class="btn" id="bSave" disabled>내 기기 저장</button>
   <button class="btn" id="bFile" disabled>파일로 저장</button>
+  <div class="bar-note" style="grid-column:1/-1;font-size:11px;line-height:1.5;color:var(--ink2);text-align:center;margin-top:2px">폰·카톡에서는 <b style="color:var(--org2)">[공유 링크 만들기]</b> 주소를 열어야 움직여요 (HTML 파일은 PC용)</div>
 </div></div>
 
-<script src="/shared/tour.js?v=20261217a"></script>
+<script src="/shared/tour.js?v=20261218a"></script>
 <script src="/shared/drone3d.js?v=20261212a"></script>
 <script>
 (function () {
@@ -259,7 +262,7 @@ label:has(>input[type=checkbox]),label:has(>input[type=radio]){cursor:pointer}
   $('#seg').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; MODE = b.dataset.k; Array.prototype.forEach.call(this.children, function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); refresh(); };
   function autoType() { return KTSTour.detect(P.map(function (p) { return { width: p.w, height: p.h, name: p.name, exif: p.exif }; })); }
   function typeNow() { return MODE === 'auto' ? autoType() : MODE; }
-  var LBL = { multi: '일반 여러 장 — 공간 전환', single: '일반 1장 — 좌우 ±45° 회전', '360': '360° — 한 바퀴' };
+  var LBL = { multi: '일반 여러 장 — 공간 전환', single: '일반 1장 — 좌우 ±45° 회전', pano: '파노라마 — 보이는 만큼 좌우로(끝에서 멈춤)', '360': '360° — 한 바퀴' };
 
   function build(forDownload) {
     var t = typeNow(), S = (t === 'multi' ? P : P.slice(0, 1)).map(function (p, i, a) {
@@ -334,7 +337,7 @@ label:has(>input[type=checkbox]),label:has(>input[type=radio]){cursor:pointer}
   var KVOK = fetch(API + 'tour?id=Tprobe00').then(function (r) { return r.json(); }).then(function (j) { return !(j && j.code === 'kv_missing'); }).catch(function () { return false; });
   /* 단일 파일 — 사진·뷰어를 html 한 장에 담는다(서버 없이 카톡 파일로 보내기) */
   var ASSET = null;
-  function assets() { if (!ASSET) ASSET = Promise.all(['/shared/tour.css?v=20261212a', '/shared/tour.js?v=20261217a', '/shared/drone3d.js?v=20261212a'].map(function (u) { return fetch(u).then(function (r) { if (!r.ok) throw 0; return r.text(); }); })); return ASSET; }
+  function assets() { if (!ASSET) ASSET = Promise.all(['/shared/tour.css?v=20261218a', '/shared/tour.js?v=20261218a', '/shared/drone3d.js?v=20261212a'].map(function (u) { return fetch(u).then(function (r) { if (!r.ok) throw 0; return r.text(); }); })); return ASSET; }
   function fileName(ext) { return '3D투어_' + (tid() || '매물') + '_' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.' + ext; }
   function titleNow() { var sel = $('#pick'); return sel.value && sel.selectedIndex > 0 ? sel.options[sel.selectedIndex].textContent : (tid() || '매물'); }
   /* 478 — 단일 파일에도 [입체 사진 | 드론 뷰] 스위치(주소·좌표가 있을 때만 보임) — view.html 의 droneSetup 과 같은 동작 */
@@ -360,7 +363,7 @@ label:has(>input[type=checkbox]),label:has(>input[type=radio]){cursor:pointer}
     return Promise.all([assets(), Promise.all(use.map(function (p) { return dataUrl(p.blob); }))]).then(function (r) {
       o.spaces.forEach(function (s, i) { s.img = r[1][i]; });
       var name = titleNow(), js = JSON.stringify(o).replace(/</g, '\\u003c');
-      var NOTE = { single: '사진 1장 · 좌우로 밀어 둘러보기', multi: '여러 공간 · ‹ › 또는 오렌지 버튼으로 다음 공간', '360': '360° 사진 · 손가락으로 한 바퀴' }[o.type] || '';
+      var NOTE = { single: '사진 1장 · 좌우로 밀어 둘러보기', multi: '여러 공간 · ‹ › 또는 오렌지 버튼으로 다음 공간', pano: '가로 파노라마 · 좌우로 밀어 사진 끝까지 보기 · 끝에서 멈춤', '360': '360° 사진 · 손가락으로 한 바퀴' }[o.type] || '';
       var html = '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>' + esc(name) + ' · 리얼리티 드론 뷰 · 테슬라 FSD 원리</title><meta name="theme-color" content="#0b1526"><style>' + r[0][0] +
         'body{margin:0;background:#0b1526;color:#e9effb;font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}.w{max-width:900px;margin:0 auto;padding:14px 14px 30px}h1{font-size:17px;margin:4px 0 10px}p{color:#b9c7db;font-size:12px;line-height:1.6}a{color:#ffa347}' + SW_CSS + '</style></head><body><div class="w"><h1>' + esc(name) + ' · 리얼리티 드론 뷰</h1><p style=\"color:#ffa347;font-weight:800;font-size:12px;margin:0 0 8px\">테슬라 FSD 원리 · 지형을 읽는 3D 위성 드론 뷰</p>' + SW_HTML + '<div id="box"></div><div id="drone" hidden></div><p id="nt">' + NOTE + '</p><p>KTS 원클릭 · <a href="https://autooneclick.com/">autooneclick.com</a></p></div><script>' +
         r[0][1].replace(/<\/script/gi, '<\\/script') + '<\/script><script>' + r[0][2].replace(/<\/script/gi, '<\\/script') + '<\/script><script>var T=' + js + ';KTSTour.view(document.getElementById("box"),T,"");(' + SW_JS + ')(T);<\/script></body></html>';
@@ -369,7 +372,7 @@ label:has(>input[type=checkbox]),label:has(>input[type=radio]){cursor:pointer}
   }
   function fileFallback(blob) {
     save(fileName('html'), blob);
-    shareMsg('<div class="msg"><b>투어 파일을 내려받았습니다</b> (' + Math.round(blob.size / 1024) + 'KB).<br>카톡 대화방 <b>＋ → 파일</b>에서 <b>' + esc(fileName('html')) + '</b>을 골라 보내면, 받는 분이 눌러 바로 입체로 봅니다.</div>');
+    shareMsg('<div class="msg"><b>투어 파일을 내려받았습니다</b> (' + Math.round(blob.size / 1024) + 'KB).<br>카톡 대화방 <b>＋ → 파일</b>에서 <b>' + esc(fileName('html')) + '</b>을 골라 보내면, 받는 분이 눌러 바로 입체로 봅니다.<br><b style="color:var(--org2)">폰·카톡에서는 [공유 링크 만들기] 주소를 열어야 움직여요 (HTML 파일은 PC용)</b></div>');
   }
   function sendFile() {
     return single().then(function (blob) {

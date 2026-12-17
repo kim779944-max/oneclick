@@ -19,7 +19,7 @@ export async function onRequestGet({ params, env }) {
   const where = t ? [t.addr, t.title && t.title !== t.tid ? t.title : ''].filter(Boolean).join(' · ') : '';
   const title = t ? (tidOrId + (where ? ' · ' + where : '') + ' — 3D 입체 투어') : '매물 3D 입체 투어 — KTS 원클릭';
   const n = t ? (t.spaces || []).length : 0;
-  const desc = t ? ((t.type === '360' ? '360° 사진' : t.type === 'multi' ? '공간 ' + n + '곳' : '사진 1장 2.5D') + ' · 손가락으로 밀어 둘러보는 입체 투어 · 앱 설치 없이 폰에서 바로') : '손가락으로 밀어 둘러보는 매물 입체 사진 · 폰에서 바로 봅니다.';
+  const desc = t ? ((t.type === '360' ? '360° 사진' : t.type === 'pano' ? '가로 파노라마' : t.type === 'multi' ? '공간 ' + n + '곳' : '사진 1장 2.5D') + ' · 손가락으로 밀어 둘러보는 입체 투어 · 앱 설치 없이 폰에서 바로') : '손가락으로 밀어 둘러보는 매물 입체 사진 · 폰에서 바로 봅니다.';
   const img = t ? (ORIGIN + '/api/tour?id=' + encodeURIComponent(id) + '&img=0') : 'https://autooneclick.com/icon.png';
   const to = VIEW + encodeURIComponent(ok ? id : '');
   const html = '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">'

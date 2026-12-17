@@ -2,11 +2,12 @@
  *
  *  KTSTour.view(el, tour, base)        : el 안에 뷰어 1개. tour = tour.json 내용, base = 사진 폴더('/tour/BN-2048/')
  *  KTSTour.tabs(hostEls, id, opts)     : 상세 1칸에 [🔄 3D 입체 보기 | 일반 사진] 두 탭. 투어가 없으면 아무것도 하지 않는다(탭 숨김).
- *  KTSTour.detect(files|imgs)          : 자동 판별 → '360' | 'multi' | 'single'
+ *  KTSTour.detect(files|imgs)          : 자동 판별 → '360' | 'pano' | 'multi' | 'single'
  *
- *  종류별 뷰어(대표님 확정 3종)
+ *  종류별 뷰어(대표님 확정 4종 · 547 파노라마 추가)
  *   single : 일반 사진 1장 → 좌우 제한 회전(기본 ±45°, 넘지 않음). 벽이 휘지 않게 평면 이동 + 아주 약한 기울기만.
  *   multi  : 일반 사진 2~6장 → 공간 전환(‹ › · 자동 3초 · 멈춤 · 핫스팟). 시차는 낮게(살짝만 입체).
+ *   pano   : 2:1보다 넓은 가로 파노라마 → 세로 꽉 채우고 사진이 넓은 만큼만 좌우 이동. 왼쪽 끝(0%)~오른쪽 끝(100%)에서 멈춤.
  *   360    : 2:1 사진 → 구형 360°(Three.js). 위아래 끝은 시야 제한 + 가림 띠로 이음새를 감춘다.
  *  Three.js 는 360 에만, CDN 2곳 + 로컬 사본(/shared/three.module.min.js) (three@0.160). 실패하면 그 자리에 [사진으로 보기] 로 대체 — 빈 화면 금지.
  */
@@ -36,15 +37,22 @@
   function src(base, img) { return /^(https?:|blob:|data:|\/)/.test(img) ? img : (base || '') + img; }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
-  /* ---------- 자동 판별 ---------- */
-  var HINT = /360|equirect|panorama|pano|ricoh|theta|insta360/i;
+  /* ---------- 자동 판별 (547 — 2:1은 360°, 그보다 넓은 가로는 파노라마) ---------- */
+  /* 'pano'·'panorama' 는 힌트에서 뺀다 — 폰 기본 파노라마 파일 이름에도 붙어서 360°로 잘못 잡혔다 */
+  var HINT = /360|equirect|ricoh|theta|insta360|GPano/i;
   function detect(items) {
     items = items || [];
+    var pano = false;
     for (var i = 0; i < items.length; i++) {
       var it = items[i] || {}, w = it.width || it.naturalWidth || 0, hh = it.height || it.naturalHeight || 0, nm = it.name || '';
-      if (w && hh && Math.abs(w / hh - 2) <= 0.1 && w >= 3000) return '360';      /* 2:1 ±5% · 가로 3,000px 이상 */
+      if (w && hh) {
+        var r = w / hh;
+        if (r >= 1.85 && r <= 2.15) { if (!pano && w >= 3000) return '360'; }   /* 2:1 ±7.5% · 가로 3,000px 이상만 구면 360° */
+        else if (r > 2.15) { pano = true; }                                     /* 더 넓은 가로 = 파노라마(끝에서 멈춤) */
+      }
       if (HINT.test(nm) || HINT.test(it.exif || '')) return '360';
     }
+    if (pano) return 'pano';
     return items.length >= 2 ? 'multi' : 'single';
   }
 
@@ -178,6 +186,79 @@
   document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; var b = document.querySelector('.kts-tour.tfull'); if (!b) return; b.classList.remove('tfull'); var fb = b.querySelector('[data-k="fs"]'); if (fb) fb.textContent = '⛶ 전체화면'; window.dispatchEvent(new Event('resize')); });
   document.addEventListener('fullscreenchange', function () { if (document.fullscreenElement) return; var b = document.querySelector('.kts-tour.tfull'); if (b) { b.classList.remove('tfull'); var fb = b.querySelector('[data-k="fs"]'); if (fb) fb.textContent = '⛶ 전체화면'; window.dispatchEvent(new Event('resize')); } });
 
+  /* ---------- pano: 가로 파노라마 (547) ----------
+   * 폰 기본 파노라마처럼 가로가 넓은 사진(2:1보다 넓은 전경)을 세로는 뷰어 높이에 딱 맞추고(위아래 빈 곳 0),
+   * 사진이 뷰어보다 넓은 만큼만 좌우로 민다. 거울 복제·구면 왜곡 없음 — 왼쪽 끝(0%)에서 오른쪽 끝(100%)까지만, 끝에서 멈춘다.
+   * 사진이 뷰어보다 좁으면 가운데 정렬. 끌기·터치·키보드 ←→ · 위치 막대 · [↺ 처음으로] · [⛶ 전체화면]. */
+  function viewPano(box, tour, base) {
+    var sp = (tour.spaces || [])[0] || {};
+    var st = h('div', 'stage'); box.appendChild(st);
+    var im = h('img', 'pic pano'); im.alt = sp.name || '파노라마 사진'; im.draggable = false; st.appendChild(im);
+    box.appendChild(h('span', 'lbl', esc(sp.name || '파노라마')));
+    box.appendChild(h('span', 'badge25', '파노라마 · 보이는 만큼'));
+    var pct = h('span', 'yaw', '50%'); box.appendChild(pct);
+    var hint = h('span', 'hint', '좌우로 밀어 사진 끝까지 보기'); box.appendChild(hint);
+    var track = h('div', 'pbar'), thumb = h('i'); track.appendChild(thumb); box.appendChild(track);
+    var ctl = h('div', 'ctl25', '<button type="button" data-k="rst">↺ 처음으로</button><button type="button" data-k="fs">⛶ 전체화면</button>'); box.appendChild(ctl);
+    var p = 0.5, iw = 0, ih = 0, maxX = 0, v = 0, raf = 0, seen = false, alive = true, ro = null;
+    function paint() {
+      if (!alive || !iw || !ih) return;
+      var bw = box.clientWidth, bh = box.clientHeight; if (!bw || !bh) return;
+      var w = bh * iw / ih;                      /* 폭은 사진 비율 그대로 · 세로만 뷰어 높이에 딱 */
+      maxX = Math.max(0, w - bw);                /* 실제로 움직일 수 있는 거리 */
+      p = clamp(p, 0, 1);
+      im.style.width = w.toFixed(1) + 'px'; im.style.height = bh + 'px'; im.style.top = '0px';
+      im.style.left = (maxX > 0 ? -p * maxX : (bw - w) / 2).toFixed(1) + 'px';
+      box.dataset.p = p.toFixed(4); box.dataset.maxx = maxX.toFixed(1);
+      box.dataset.imgw = iw; box.dataset.imgh = ih; box.dataset.panw = Math.round(w);
+      pct.textContent = Math.round(p * 100) + '%';
+      var frac = maxX > 0 ? clamp(bw / w, 0.1, 1) : 1;   /* 지금 보이는 만큼 */
+      thumb.style.width = (frac * 100).toFixed(1) + '%';
+      thumb.style.left = (p * (1 - frac) * 100).toFixed(1) + '%';
+      track.style.display = maxX > 0 ? '' : 'none';
+      hint.style.opacity = (maxX > 0 && !seen) ? '1' : '0';
+    }
+    function step() {                            /* 손을 뗀 뒤 관성 — 끝에 닿으면 그 자리에서 멈춘다 */
+      raf = 0; if (!v || !alive) return;
+      var nx = clamp(p + v, 0, 1);
+      if (nx === 0 || nx === 1) v = 0; else v *= 0.92;
+      p = nx; paint();
+      if (v && Math.abs(v) > 0.0004) raf = requestAnimationFrame(step);
+    }
+    function stopGlide() { cancelAnimationFrame(raf); raf = 0; v = 0; }
+    drag(box, function (dx) {
+      if (!maxX) return;
+      seen = true; cancelAnimationFrame(raf); raf = 0;
+      var dp = -dx / maxX;                       /* 왼쪽으로 밀면 오른쪽 끝이 보인다 */
+      p = clamp(p + dp, 0, 1);
+      v = clamp(dp * 0.9, -0.06, 0.06);          /* 이어서 미끄러질 속도 */
+      paint();
+    }, function () { if (v && Math.abs(v) > 0.0008) raf = requestAnimationFrame(step); else v = 0; });
+    im.onload = function () {
+      iw = im.naturalWidth || 0; ih = im.naturalHeight || 0;
+      if (!iw || !ih) return;
+      paint(); box.dataset.ready = '1';
+    };
+    im.onerror = function () { box.appendChild(h('div', 'fallback', '사진을 불러오지 못했습니다.')); };
+    im.src = src(base, sp.img);
+    window.addEventListener('resize', paint);
+    try { if (root.ResizeObserver) { ro = new root.ResizeObserver(paint); ro.observe(box); } } catch (e) { }
+    ctl.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.k === 'rst') { seen = true; stopGlide(); p = 0.5; paint(); }   /* 처음 자리(사진 중앙) */
+      if (b.dataset.k === 'fs') fullToggle(box, b);
+    });
+    box.tabIndex = 0;
+    box.addEventListener('keydown', function (e) {
+      if (!maxX) return;
+      var k = clamp(box.clientWidth * 0.6 / maxX, 0.04, 0.3);   /* 한 번에 화면 60%만큼 */
+      if (e.key === 'ArrowLeft') { seen = true; stopGlide(); p = clamp(p - k, 0, 1); paint(); e.preventDefault(); }
+      if (e.key === 'ArrowRight') { seen = true; stopGlide(); p = clamp(p + k, 0, 1); paint(); e.preventDefault(); }
+    });
+    box._setP = function (x) { seen = true; stopGlide(); p = clamp(+x || 0, 0, 1); paint(); return +box.dataset.p; };   /* 검수용 */
+    return { destroy: function () { alive = false; stopGlide(); window.removeEventListener('resize', paint); if (ro) { try { ro.disconnect(); } catch (e) {} } } };
+  }
+
   /* ---------- multi: 공간 전환 ---------- */
   function viewMulti(box, tour, base) {
     var S = (tour.spaces || []).slice(0, 6), cur = 0, timer = null, playing = true, PAR = 10;   /* 시차 10px — 살짝만 */
@@ -305,7 +386,7 @@
     if (!tour || !(tour.spaces || []).length) { el.appendChild(h('div', 'fallback', '입체 투어 사진이 없습니다.')); return { destroy: function () {} }; }
     el.dataset.type = t;
     if (opts && opts.onToOne && t !== '360') document.body.dataset.kts360 = 'off';
-    return t === '360' ? view360(el, tour, base, opts) : t === 'multi' ? viewMulti(el, tour, base) : viewSingle(el, tour, base);
+    return t === '360' ? view360(el, tour, base, opts) : t === 'pano' ? viewPano(el, tour, base) : t === 'multi' ? viewMulti(el, tour, base) : viewSingle(el, tour, base);
   }
 
   var idxP = null;

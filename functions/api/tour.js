@@ -1,6 +1,6 @@
 /**
  * KTS 원클릭 — 3D 입체 투어 공유 링크 (464 · 2026-12-09)
- * POST /api/tour  {tid, type:'multi'|'single'|'360', title, spaces:[{name,yaw,hotspots}], limit, images:['data:image/jpeg;base64,…']}
+ * POST /api/tour  {tid, type:'multi'|'single'|'pano'|'360', title, spaces:[{name,yaw,hotspots}], limit, images:['data:image/jpeg;base64,…']}
  *   → {ok:true, id, url:'https://autooneclick.com/tour/view.html?id=<id>'}
  * GET  /api/tour?id=<id>  → {ok:true, tour:{id,tid,type,title,spaces:[{name,img:'data:…',…}],updated}}
  * 저장소: Cloudflare KV 바인딩 TOURS (키: tour:<id>). 없으면 {ok:false, code:'kv_missing'} — 페이지는 zip 내려받기로 넘어간다.
@@ -13,7 +13,7 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods
 const out = (o, s = 200, cache = 'no-store') => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, 'Content-Type': 'application/json;charset=UTF-8', 'Cache-Control': cache } });
 const SITE = 'https://autooneclick.com/tour/view.html?id=';
 const SHARE = 'https://oneclick-4ex.pages.dev/tour/s/';   /* 466 — 카톡·문자 미리보기(og) 담당. autooneclick.com 은 정적이라 매물별 og 를 못 준다 */
-const TYPES = ['multi', 'single', '360'];
+const TYPES = ['multi', 'single', 'pano', '360'];
 const MAX_IMG = 6, MAX_BYTES = 1280 * 1024;           /* 479 — 1.2MB + 여유 (6장×1.2MB×4/3 ≈ 9.6MB < KV 25MB) */
 const IMG_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/;
 const ID_RE = /^[A-Za-z0-9_-]{4,40}$/;
