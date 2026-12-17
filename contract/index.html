@@ -1,12 +1,13 @@
 <!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
-<script src="/shared/gov.js?v=20261218d"></script><!--034: 공공 API 공통 접속기(키 한 곳)-->
+<script src="/shared/gov.js?v=20261218d"></script>
+<script src="/shared/addr-ho.js?v=20261218e"></script><!--035: 주소 동·호수 읽기--><!--034: 공공 API 공통 접속기(키 한 곳)-->
 <script src="../master.js?v=20261121k"></script>
 <script src="../freekey.js" onerror="window.KTS_FREE=null"></script>
 <script src="../ai.js" onerror="window.KTS_AI={key:''}"></script>
 <script src="../shared/kts-seal.js?v=20261124b"></script>
 <script src="../shared/profile-sync.js?v=20261128b"></script>
-<script src="prop.js?v=20261128d" onerror="window.KTS_GB=null"></script>
-<script src="legal.js?v=20261130j" onerror="window.KTS_LEGAL=null"></script>
+<script src="prop.js?v=20261218e" onerror="window.KTS_GB=null"></script>
+<script src="legal.js?v=20261218e" onerror="window.KTS_LEGAL=null"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>KTS 표준계약서 — 원본 계약서 그대로, 빈칸만 채워 서명까지</title>
 <link rel="apple-touch-icon" href="/assets/icons/contract-180.png">
@@ -226,6 +227,8 @@ body.micOn #toast{bottom:calc(250px + env(safe-area-inset-bottom))}
 .docs input{width:18px;height:18px;flex:0 0 auto;margin-top:1px;accent-color:var(--amber)}
 .docs em{display:block;font-style:normal;font-size:11px;font-weight:800;color:#C9D6E6;margin-top:2px}
 .docs label.on{border-color:var(--amber);background:rgba(255,107,0,.10)}
+.pcf{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:10px;font-weight:900;line-height:1;padding:4px 6px;border-radius:999px;background:#0A1224;color:#FFD9BD;pointer-events:none}
+.pvpg{margin:0 0 6px;font-size:11.5px;font-weight:900;color:#FFD9BD}
 #micLive b{color:var(--amber2)}
 /* 269 — 5초 계약서 입력 화면 글씨를 크게 (읽기 좋게) */
 .wgrid input,.wgrid textarea{font-size:15px;padding:10px 10px}
@@ -335,11 +338,11 @@ body.micOn #micBub{z-index:420}   /* 302 — 미리보기(300) 위에서도 듣�
 #propSheet .lb{margin-top:9px}
 #propSheet input,#propSheet textarea{font-size:14px}
 @media print{
- html,body{background:#fff;display:block;height:auto}
+ html,body{background:#fff;display:block;height:auto;margin:0!important;padding:0!important}  /* 035 — 아래 막대 자리 여백(61px)이 인쇄에 빈 쪽을 붙이던 것 */
  body>*{display:none!important}          /* 확인하기·전체뷰·저장·공유 막대, 워터마크, 안내까지 모두 종이에서 뺀다 */
  #printArea{display:block!important}
  #printArea .kuxwm,#printArea .kuxguide,#printArea .kux-flow{display:none!important}   /* 종이에는 계약서만 */
- #printArea img{width:100%;display:block;page-break-after:always;break-after:page}
+ #printArea img{width:100%;max-height:296.5mm;object-fit:contain;display:block;page-break-after:always;break-after:page} /* 035 — 297.04mm 그림이 넘쳐 빈 쪽이 붙던 것 */
  #printArea img:last-child{page-break-after:auto;break-after:auto}
  @page{size:A4;margin:0}
 }
@@ -464,6 +467,7 @@ body.micOn #micBub{z-index:420}   /* 302 — 미리보기(300) 위에서도 듣�
   <h3><span class="n i-money">출</span>인쇄 · 저장</h3>
   <div class="optrow"><button type="button" data-opt="pv">🔍 미리보기</button><button type="button" data-opt="sig">✍️ 사인·도장 넣기 (선택)</button></div>
   <div id="pvWrap2" hidden>
+   <p class="pvpg" id="pvPages"></p>
    <canvas class="pv" id="pvCv" title="빈한 번 누르면 크게 봅니다"></canvas>
    <p class="kv" id="pvBigTip">종이를 멀리서 보려면 위 미리보기를 누르세요 — 크게 · 저장 전에 확인하는 확대 미리보기가 열립니다.</p>
    <div id="thmBox2"></div>
@@ -482,12 +486,13 @@ body.micOn #micBub{z-index:420}   /* 302 — 미리보기(300) 위에서도 듣�
   <div class="seg" id="cpSeg"><button data-cp="1">1부</button><button data-cp="2">2부</button><button data-cp="3">3부</button></div>
   <div class="tl2" id="docTitle">함께 붙이는 서류 <em style="font-style:normal;font-size:10px;color:#C9D6E6;font-weight:800;margin-left:4px">체크하면 적은 값 그대로 뒤에 붙습니다</em></div>
   <div class="docs" id="docBox">
+   <label id="docConfL"><input type="checkbox" id="docConf"><span>중개대상물 확인·설명서<em id="docConfV">계약서 뒤에 법정서식(공인중개사법 시행규칙 별지)이 붙습니다</em></span></label>
    <label id="docFeeL"><input type="checkbox" id="docFee"><span>중개보수 영수증<em id="docFeeV">거래금액과 중개보수를 자동으로 계산해 적습니다</em></span></label>
   </div>
   <p class="kv" id="missLine"></p>
   <div class="row"><button class="btn sec" id="legalBtn">📜 법정서식 — 중개대상물 확인설명서 바로 열기</button></div>
   <p class="kv" id="legalInfo">공인중개사법 시행규칙 별지 서식(일반·전속중개계약서, 중개대상물 확인·설명서)을 원본 그대로 띄우고, 지금 적은 4대 공부·계약 내용을 빈칸에 자동으로 앉혀 A4로 인쇄합니다.</p>
-  <div class="row"><button class="btn pri" id="printBtn">인쇄 · PDF 저장</button></div>
+  <div class="row"><button class="btn pri" id="printBtn" style="position:relative">인쇄 · PDF 저장<span class="pcf" id="printConf" hidden>확인·설명서 포함</span></button></div>
   <div class="row"><button class="btn sec" id="pngBtn">사진(PNG)으로 저장</button></div>
   <p class="kv" id="outInfo"></p>
  </div>
@@ -639,11 +644,11 @@ function setMoneyPair(f, n){
 /* ---------- 상태 ---------- */
 const FORMS = window.KC_FORMS || [];
 const LS = 'kc_std_v2', LS_Q = 'kc_inquiry_queue';
-const fresh = () => ({form:'sale', step:0, v:{}, sp:[], free:'', cp:1, theme:'', gan:'0', seal:'', parcels:[], docs:{fee:false}});
+const fresh = () => ({form:'sale', step:0, v:{}, sp:[], free:'', cp:1, theme:'', gan:'0', seal:'', parcels:[], docs:{fee:false, confirm:true}});
 let S; try{ S = Object.assign(fresh(), JSON.parse(localStorage.getItem(LS) || 'null') || {}); }catch(e){ S = fresh(); }
 if (!Array.isArray(S.parcels)) S.parcels = [];
 if (!S.docs || typeof S.docs !== 'object') S.docs = {fee:false};
-delete S.docs.confirm; /* 393 — 예전에 켜 둔 1장짜리 확인설명서 체크는 버린다 */
+if (S.docs.confirm == null) S.docs.confirm = true; /* 035 — 계약서 + 중개대상물 확인·설명서(법정서식) 합본이 기본 */
 if (!Array.isArray(S.sp)) S.sp = [];
 if (!S.bf || typeof S.bf !== 'object') S.bf = {};
 let saveT; const flush = () => { clearTimeout(saveT); saveT = null; try{ localStorage.setItem(LS, JSON.stringify(S)); }catch(e){} };
@@ -1553,12 +1558,21 @@ async function composite(maxW, pg){
   return cv;
 }
 let PVT = null;
+let PG_INFO = {contract: 0, confirm: 0, name: ''};
 async function compositeAll(maxW){
   const n = pageCount(), out = [];
   for (let p = 1; p <= n; p++) out.push(await composite(maxW, p));
-  /* 248 — 다필지면 별지, 체크한 서류면 영수증을 뒤에 붙인다 (393 — 확인설명서는 법정서식 버튼으로만) */
-  try{ appendixCanvases(maxW).forEach(c => out.push(c)); }catch(e){ console.warn('appendix', e); }
+  PG_INFO = {contract: out.length, confirm: 0, name: ''};
   const isProp = curForm().fields.some(isPropField) || ['sale', 'exchange', 'exbroker', 'lease', 'house', 'shop'].indexOf(curForm().id) >= 0;
+  /* 035 — 계약서 → 중개대상물 확인·설명서(법정서식 전 쪽) → 별지 → 영수증 순서로 한 묶음 */
+  if (isProp && confOn()){
+    try{
+      const lc = await legalCanvases(out.length ? out[0].width : maxW);
+      lc.forEach(c => out.push(c));
+    }catch(e){ console.warn('confirm', e); }
+  }
+  /* 248 — 다필지면 별지, 체크한 서류면 영수증을 뒤에 붙인다 */
+  try{ appendixCanvases(maxW).forEach(c => out.push(c)); }catch(e){ console.warn('appendix', e); }
   try{
     if (isProp && S.docs && S.docs.fee) out.push(docFeeCanvas(maxW));
   }catch(e){ console.warn('docs', e); }
@@ -1577,6 +1591,7 @@ async function renderPreview(){
   clearTimeout(PVT);
   PVT = setTimeout(async () => {
     const all = await compositeAll(1200);
+    const pvp = $('#pvPages'); if (pvp) pvp.textContent = pgSummary(all.length);
     const c = stackCanvases(all, '#0B1729');
     const pv = $('#pvCv'); pv.width = c.width; pv.height = c.height;
     pv.getContext('2d').drawImage(c, 0, 0);
@@ -1748,7 +1763,7 @@ async function pvShowCurrent(){
   try{
     const list = await compositeAll(1800);
     busyOff();
-    pvOpen(list, {title: (curForm().name || '계약서') + ' · A4 ' + list.length + '쪽'});
+    pvOpen(list, {title: (curForm().name || '계약서') + ' · ' + pgSummary(list.length)});
   }catch(e){ busyOff(); toast('미리보기를 만들지 못했습니다'); }
 }
 async function pvShowForm(id){
@@ -2812,14 +2827,82 @@ async function legalEnrich(addr){
     const r = await KTS_GB.lookup(addr);
     if (!r || r.st !== 'OK') return;
     const gp = gbPack(r, addr), use = gp.use || [];
+    if (gp.unitColl && !gp.unitArea){ gp.bldg = 0; }
     KTS_LEGAL.update({
       'addr': gp.addr || addr, 'jimok': gp.jimok, 'jimokBook': gp.jimok, 'land': legalCut(gp.land),
       'bldgArea': legalCut(gp.bldg), 'struct': gp.struct || '',
-      'zone': use[0] || '', 'zone2': use.filter(u => /지구$/.test(u))[0] || '', 'zone3': use.filter(u => /구역$/.test(u))[0] || '',
-      'land.addr': gp.addr || addr, 'land.area': legalCut(gp.land), 'land.jimok': gp.jimok, 'land.zone': use[0] || '',
+      'zone': zonePick(use), 'zone2': use.filter(u => /지구$/.test(u))[0] || '', 'zone3': use.filter(u => /구역$/.test(u))[0] || '',
+      'land.addr': gp.addr || addr, 'land.area': legalCut(gp.land), 'land.jimok': gp.jimok, 'land.zone': zonePick(use),
       'bld.addr': gp.addr || addr, 'bld.area': legalCut(gp.bldg), 'bld.struct': gp.struct || ''
     });
   }catch(e){}
+}
+/* 035 — 확인·설명서 3갈래: 주거용 [Ⅰ] 별지 제20호 · 비주거용 [Ⅱ] 별지 제20호의2 · 토지 [Ⅲ] 별지 제20호의3
+   · 상가건물 임대차(shop)는 무조건 [Ⅱ]
+   · 오피스텔은 건축물대장 주용도가 주거(공동주택 등)면 [Ⅰ], 업무시설이면 [Ⅱ]
+   · [Ⅱ] 그림(f202)이 아직 없으면 missing — 틀린 서식([Ⅲ] 토지)으로 내보내지 않는다 */
+const CONF_FORMS = ['sale', 'exchange', 'exbroker', 'lease', 'house', 'shop'];
+const LEGAL_META = {
+  f20: {label: '[Ⅰ] 주거용 건축물', law: '별지 제20호서식'},
+  f202: {label: '[Ⅱ] 비주거용 건축물', law: '별지 제20호의2서식'},
+  f203: {label: '[Ⅲ] 토지', law: '별지 제20호의3서식'}
+};
+let LEGAL_FAIL = '';
+function legalFormFor(){
+  const f = curForm(), D = docData(), g = gbMain();
+  const u = g.unit || {};
+  let id;
+  if (f.id === 'house') id = 'f20';
+  else if (f.id === 'shop') id = 'f202';
+  else {
+    const t = [f.name, D.struct, g.struct, u.purps, g.mainPurps].map(x => String(x || '')).join(' ');
+    if (/오피스텔/.test(t)) id = /업무/.test(String(g.mainPurps || '') + ' ' + String(D.struct || '')) ? 'f202' : 'f20';
+    else if (legalUseIsHouse()) id = 'f20';
+    else if ((g.bldg || D.bldg || u.area) || /근린|상가|업무|판매|숙박|공장|창고|의료|교육|운동|위락|숙박|사무/.test(t)) id = 'f202';
+    else id = 'f203';
+  }
+  const m = LEGAL_META[id];
+  return {id: id, label: m.label, law: m.law, missing: !(window.KTS_LEGAL && KTS_LEGAL.has && KTS_LEGAL.has(id))};
+}
+/* 035 — 용도지역 칸에는 용도지역만(○○주거지역·상업·공업·녹지·관리·농림·자연환경보전) — 구역·지구를 넣지 않는다 */
+function zonePick(use){
+  use = use || [];
+  return use.find(x => /(주거|상업|공업|녹지|관리|농림|자연환경보전)지역$/.test(x)) || use.find(x => /지역$/.test(x) && !/구역|지구/.test(x)) || '';
+}
+/* 지금 계약서의 4대 공부(조회해 둔 값) — 교환은 갑, 그 밖은 본 물건 */
+function gbMain(){ const g = window.__gbSide || {}; return (['exchange', 'exbroker'].indexOf(curForm().id) >= 0 ? g.a : (g.x || g.a)) || {}; }
+/* 확인·설명서에 앉힐 값 한 묶음 — 모달(법정서식 버튼)과 합본 인쇄가 같은 값을 쓴다 */
+function legalData(){
+  const s = legalPack(), g = gbMain(), u = g.unit || {}, D = docData();
+  const use = g.use || [];
+  const put = (k, v) => { if (v != null && String(v).trim() !== '' && String(v) !== '0') s[k] = v; };
+  const zn = zonePick(use);
+  put('zone', zn); put('zone2', use.filter(x => /지구$/.test(x))[0]); put('zone3', use.filter(x => /구역$/.test(x))[0]);
+  put('land.zone', zn);
+  if (g.jiga) put('jiga', g.jiga);
+  if (g.builtYear) put('builtYear', g.builtYear);
+  if (g.mainPurps) put('useBook', g.mainPurps);
+  if (u.collective){
+    /* 전유부 — 받은 값만. 못 받으면 전유면적·대지권 칸은 비운다(추정 금지) */
+    delete s['bldgArea']; delete s['bld.area']; delete s['landShare'];
+    if (u.st === 'OK'){ put('bldgArea', legalCut(u.area)); put('bld.area', legalCut(u.area)); if (u.purps) put('useBook', u.purps); }
+    if (u.price) put('unitPrice', u.price);
+    const tt = String(u.purps || g.mainPurps || '');
+    if (/오피스텔/.test(tt)) s['chk.house3'] = 1; else if (/아파트|연립|다세대|공동주택/.test(tt)) s['chk.house2'] = 1;
+  }
+  if (D.mgmt) put('mgmt', D.mgmt);
+  return s;
+}
+async function legalCanvases(w){
+  if (!window.KTS_LEGAL || !KTS_LEGAL.toCanvases) return [];
+  const ff = legalFormFor();
+  if (!ff || ff.missing) return [];
+  const r = await KTS_LEGAL.toCanvases({form: ff.id, data: legalData(), width: w});
+  LEGAL_FAIL = r.failed.length ? '법정서식 그림을 불러오지 못했습니다 — [다시 시도]' : '';
+  if (r.failed.length){ try{ toast('법정서식 그림을 불러오지 못했습니다 — 미리보기를 다시 눌러 주세요'); }catch(e){} }
+  PG_INFO.confirm = r.canvases.length; PG_INFO.name = ff.label;
+  try{ renderDocs(); }catch(e){}
+  return r.canvases;
 }
 /* 344 — 지금 쓰는 물건이 주거용인가(별지 20호[Ⅰ]) 아니면 토지·비주거용인가(20호의3[Ⅲ]) */
 function legalUseIsHouse(){
@@ -2852,9 +2935,12 @@ function legalEnrichSide(duo){
 }
 if ($('#legalBtn')) $('#legalBtn').onclick = () => {
   if (!window.KTS_LEGAL) return toast('법정서식을 불러오지 못했습니다 — 새로 고침한 뒤 다시 눌러 주세요');
-  const pack = legalPack();
-  /* 344 — 선택 단계 없이, 계약 유형·물건 용도에 맞는 서식이 바로 열린다 */
-  const form = legalUseIsHouse() ? 'f20' : 'f203';
+  const pack = legalData();
+  /* 344 — 선택 단계 없이, 계약 유형·물건 용도에 맞는 서식이 바로 열린다
+     035 — 주거용 [Ⅰ] · 비주거용 [Ⅱ] · 토지 [Ⅲ] 3갈래 */
+  const ff = legalFormFor();
+  if (ff.missing) toast(ff.label + ' 서식은 준비 중입니다 — 토지 서식으로 대신 내보내지 않습니다');
+  const form = ff.missing ? 'f14' : ff.id;
   const duo = legalDuoPack();
   KTS_LEGAL.open({ form: form, data: pack, duo: duo });
   legalEnrich(pack['addr']);
@@ -3413,7 +3499,8 @@ function fillProp(scope, d, onlyEmpty){
     else if (d.jimok) parts.push(String(d.jimok));
     const bd = [];
     if (d.struct) bd.push(String(d.struct));
-    if (areaTxt(d.bldg)) bd.push('연면적 ' + areaTxt(d.bldg));
+    if (d.unitArea) bd.push('전유 ' + areaTxt(d.unitArea));          /* 035 — 집합건물은 그 호의 전유면적 */
+    else if (!d.unitColl && areaTxt(d.bldg)) bd.push('연면적 ' + areaTxt(d.bldg));
     if (bd.length) parts.push('건물 ' + bd.join(' '));
     if (d.use && d.use.length) parts.push(d.use.slice(0, 3).join('/'));
     if (d.jiga) parts.push('공시지가 ' + comma(+d.jiga) + '원/㎡' + (d.jigaYr ? ' (' + d.jigaYr + '년)' : ''));
@@ -3428,9 +3515,24 @@ function fillProp(scope, d, onlyEmpty){
     if (t.structArea){
       const parts = [];
       if (d.struct) parts.push(String(d.struct));
-      if (areaTxt(d.bldg)) parts.push('연면적 ' + areaTxt(d.bldg));
+      if (d.unitArea) parts.push('· 전유 ' + areaTxt(d.unitArea));
+      else if (d.unitColl) {}                       /* 035 — 전유부 미확인: 필지·건물 전체 면적을 넣지 않는다 */
+      else if (areaTxt(d.bldg)) parts.push('연면적 ' + areaTxt(d.bldg));
       else if (areaTxt(d.land)) parts.push('대지 ' + areaTxt(d.land));
       if (parts.length) set(t.structArea, parts.join(' '), false, true);
+    }
+  }
+  /* 035 — 호수·전유면적 칸 (주택: 임대할 부분 · 상가: 건물·호수/면적 · 임대차: 임대할 부분/면적) */
+  if (d.unit){
+    const pool = propPool(scope);
+    const part = pool.find(x => /임대할\s*부분$|건물\s*[·ㆍ]?\s*호수/.test(LBL(x)));
+    if (part) set(part, d.unit, false, true);
+    if (t.combo && t.structArea && d.unitArea) set(t.structArea, [d.struct, '· 전유 ' + areaTxt(d.unitArea)].filter(Boolean).join(' '), false, true);
+    if (d.unitArea){
+      const pa = pool.find(x => /임대할\s*부분\s*면적/.test(LBL(x)));
+      if (pa) set(pa, s5fmtNum(s5cut(+d.unitArea, 2)) + '㎡', false, true);
+      const sa = pool.find(x => /^면적$/.test(LBL(x)));
+      if (sa) set(sa, s5fmtNum(s5cut(+d.unitArea, 2)) + '㎡', false, true);
     }
   }
   return done;
@@ -3488,6 +3590,12 @@ function gbRender(r, addr, scope){
   if (jimok || area) rows.push(['토지대장', [jimok, area ? comma(s5cut(area, 2)) + '㎡' + (area ? ' (' + s5fmtNum(s5cut(m2ToPy(area), 2)) + '평)' : '') : ''].filter(Boolean).join(' · ')]);
   if (b) rows.push(['건축물대장', [[b.strctCdNm, b.mainPurpsCdNm].filter(Boolean).join(' '), b.totArea ? '연면적 ' + comma(s5cut(+b.totArea, 2)) + '㎡' : ''].filter(Boolean).join(' · ')]);
   else rows.push(['건축물대장', (r.bld && (r.bld.st === 'EMPTY' || r.bld.st === 'NOPNU')) ? '건축물 없음(나대지)' : '지금은 못 받았습니다 — [물건정보 불러오기]에서 다시']);
+  /* 035 — 집합건물 전유부(그 호) */
+  const U = r.unit;
+  if (U && U.collective){
+    if (U.st === 'OK') rows.push(['전유부', [U.label, '전유 ' + comma(s5cut(+U.area, 2)) + '㎡', U.pubArea ? '공용 ' + comma(s5cut(+U.pubArea, 2)) + '㎡' : '', U.purps || '', U.price ? '공동주택가격 ' + comma(U.price) + '원' + (U.priceYr ? ' (' + U.priceYr + '년)' : '') : ''].filter(Boolean).join(' · ')]);
+    else rows.push(['전유부', '전유부 미확인 — ' + (U.label || '호수') + ' 전유면적·대지권 칸은 비워 둡니다']);
+  } else if (U && U.label) rows.push(['호수', U.label + ' · 일반건물(표제부 기준)']);
   if (use.length) rows.push(['이용계획', use.join(' / ')]);
   if (jiga) rows.push(['공시지가', comma(jiga) + '원/㎡' + (yr ? ' (' + yr + '년)' : '') + (area ? ' · 총 ' + comma(Math.round(jiga * area)) + '원' : '')]);
   if (!rows.length){ box.hidden = true; box.innerHTML = ''; return; }
@@ -3497,9 +3605,10 @@ function gbRender(r, addr, scope){
     + (r.pnu ? '<div class="pnu">확정 PNU ' + escH(r.pnu) + ' · 소재지·지목·면적·구조를 계약서에 넣었습니다</div>' : '')
     + '</div>';
   /* 344 — 법정서식 자동 채움용으로 쪽별 4대 공부를 기억해 둔다 */
-  try{ (window.__gbSide = window.__gbSide || {})[scope] = { addr: r.addr || addr || '', jimok, land: area,
-    bldg: b && b.totArea ? +b.totArea : 0, struct: b ? [b.strctCdNm, b.mainPurpsCdNm].filter(Boolean).join(' ') : '',
-    use, jiga, pnu: r.pnu || '' }; }catch(e){}
+  try{ const gp = gbPack(r, addr); (window.__gbSide = window.__gbSide || {})[scope] = { addr: gp.addr, jimok, land: area,
+    bldg: gp.bldg, struct: gp.struct,
+    use: gp.use || use, jiga, pnu: r.pnu || '', unit: U || null, mainPurps: b ? (b.mainPurpsCdNm || '') : '',
+    builtYear: b && b.useAprDay ? String(b.useAprDay).slice(0, 4) : '' }; LEGAL_FAIL = ''; renderDocs(); }catch(e){}
 }
 async function propEnrich(scope, addr){
   if (!window.KTS_GB || !addr) return;
@@ -3520,12 +3629,15 @@ async function propEnrich(scope, addr){
 function gbPack(r, addr){
   const toji = (r && r.toji) || {}, ch = (r && r.char) || {};
   const b = (r && r.bld && r.bld.st === 'OK' && r.bld.items && r.bld.items[0]) || null;
+  /* 035 — 동·호가 있는 주소: 소재지는 호수까지 그대로, 집합건물이면 면적은 전유부(그 호) 값 */
+  const R = r && r.unit, U = R && R.collective ? R : null, UO = U && U.st === 'OK';
   return {
-    addr: (r && r.addr) || addr || '',
+    unit: R ? R.label : '', unitArea: UO ? +U.area : 0, unitColl: !!U, unitMiss: !!U && !UO,
+    addr: (R && r.addrFull) || (r && r.addr) || addr || '',
     jimok: ch.lndcgrCodeNm || toji.lndcgrCodeNm || '',
     land: toji.lndpclAr ? +toji.lndpclAr : (ch.lndpclAr ? +ch.lndpclAr : 0),
-    bldg: b && b.totArea ? +b.totArea : 0,
-    struct: b ? [b.strctCdNm, b.mainPurpsCdNm].filter(Boolean).join(' ') : '',
+    bldg: U ? (UO ? +U.area : 0) : (b && b.totArea ? +b.totArea : 0),
+    struct: UO ? [U.struct || (b && b.strctCdNm), U.purps].filter(Boolean).join(' ') : (b ? [b.strctCdNm, b.mainPurpsCdNm].filter(Boolean).join(' ') : ''),
     /* 303 — 이용계획(용도지역) · 공시지가도 넓은 칸(대상물건)에 함께 */
     use: ((r && r.use) || []).filter(u => /포함|접함/.test(u.cnflc || '')).map(u => u.nm).filter(Boolean),
     jiga: (r && r.price && r.price.pblntfPclnd) ? +r.price.pblntfPclnd : (ch.pblntfPclnd ? +ch.pblntfPclnd : 0),
@@ -3578,14 +3690,9 @@ async function propEnrichForce(scope, addr){
     if (!r || r.st !== 'OK'){ toast('4대 공부에서 찾지 못했습니다 — 주소를 확인해 주세요'); return; }
     const toji = r.toji || {}, ch = r.char || {};
     const b = (r.bld && r.bld.st === 'OK' && r.bld.items && r.bld.items[0]) || null;
-    const done = fillProp(scope, {
-      addr: r.addr || addr, jimok: ch.lndcgrCodeNm || toji.lndcgrCodeNm || '',
-      land: toji.lndpclAr ? +toji.lndpclAr : 0, bldg: b && b.totArea ? +b.totArea : 0,
-      struct: b ? [b.strctCdNm, b.mainPurpsCdNm].filter(Boolean).join(' ') : '',
-      use: (r.use || []).filter(u => /포함|접함/.test(u.cnflc || '')).map(u => u.nm).filter(Boolean),
-      jiga: (r.price && r.price.pblntfPclnd) ? +r.price.pblntfPclnd : (ch.pblntfPclnd ? +ch.pblntfPclnd : 0),
-      jigaYr: (r.price && r.price.stdrYear) ? String(r.price.stdrYear) : (ch.lastUpdtDt ? String(ch.lastUpdtDt).slice(0, 4) : '')
-    }, true);
+    const gpk = gbPack(r, addr);
+    if (!toji.lndpclAr) gpk.land = 0;
+    const done = fillProp(scope, gpk, true);
     refreshWrite();
     gbRender(r, addr, scope);
     toast(done.length ? ('4대 공부로 ' + done.length + '칸을 채웠습니다') : '이미 다 채워져 있습니다');
@@ -4062,11 +4169,12 @@ async function pclFind(i){
     if (!r || r.st !== 'OK'){ if (st()) st().textContent = '못 찾음'; return; }
     const toji = r.toji || {}, ch = r.char || {};
     const b = (r.bld && r.bld.st === 'OK' && r.bld.items && r.bld.items[0]) || null;
-    p.addr = r.addr || a;
+    p.addr = r.addrFull || r.addr || a;
     p.jimok = ch.lndcgrCodeNm || toji.lndcgrCodeNm || p.jimok || '';
     const ar = toji.lndpclAr ? +toji.lndpclAr : (ch.lndpclAr ? +ch.lndpclAr : 0);
     if (ar) p.area = ar;
-    if (b && b.totArea) p.bldg = +b.totArea;
+    if (r.unit && r.unit.collective) p.bldg = r.unit.st === 'OK' ? +r.unit.area : 0;
+    else if (b && b.totArea) p.bldg = +b.totArea;
     if (b) p.struct = [b.strctCdNm, b.mainPurpsCdNm].filter(Boolean).join(' ');
     save(); pclRender(); pclSync(); gbRender(r, p.addr);
     if (st()) st().textContent = p.jimok ? (p.jimok + ' · 완료') : '완료';
@@ -4327,8 +4435,25 @@ function docFeeCanvas(maxW){
   a4text(o, '출력 참고용 — 중개보수 요율은 중개의뢰인과 협의해 정합니다.', L + IW / 2, o.H - p.M - 30, 16, { align: 'center' });
   return o.cv;
 }
+/* 035 — 확인·설명서 합본 체크(기본 켬) */
+function confOn(){ return !!(S.docs && S.docs.confirm !== false && CONF_FORMS.indexOf(curForm().id) >= 0); }
+function pgSummary(total){
+  const c = PG_INFO.contract || 0, k = PG_INFO.confirm || 0, rest = Math.max(0, total - c - k);
+  if (!k) return 'A4 ' + total + '쪽';
+  return '계약서 ' + c + '쪽 + 확인·설명서 ' + k + '쪽' + (rest ? ' + 붙임 ' + rest + '쪽' : '') + ' · A4 ' + total + '쪽';
+}
 function renderDocs(){
   const on = S.docs || {};
+  const cc = $('#docConf'), lc = $('#docConfL'), vc = $('#docConfV'), pcf = $('#printConf');
+  const okForm = CONF_FORMS.indexOf(curForm().id) >= 0;
+  if (lc) lc.style.display = okForm ? '' : 'none';
+  if (cc) cc.checked = on.confirm !== false;
+  const ff = okForm ? legalFormFor() : null;
+  const attach = okForm && on.confirm !== false && ff && !ff.missing;
+  if (lc) lc.classList.toggle('on', !!attach);
+  if (vc) vc.textContent = !okForm ? '' : (ff && ff.missing ? ff.label + ' — 서식 준비 중이라 이번 인쇄에는 붙지 않습니다'
+    : (ff ? ff.label + ' · ' + ff.law + (LEGAL_FAIL ? ' — ' + LEGAL_FAIL : ' — 계약서 뒤에 전 쪽이 붙습니다') : ''));
+  if (pcf) pcf.hidden = !attach;
   const cf = $('#docFee');
   if (cf) cf.checked = !!on.fee;
   const l2 = $('#docFeeL');
@@ -4340,9 +4465,10 @@ function renderDocs(){
     : '거래금액과 중개보수를 자동으로 계산해 적습니다';
 }
 function bindDocs(){
-  const cf = $('#docFee');
+  const cf = $('#docFee'), cc = $('#docConf');
   const set = (k, v) => { if (!S.docs) S.docs = { fee: false }; S.docs[k] = !!v; save(); renderDocs(); renderMiss(); if (S.step === 2) renderPreview(); };
   if (cf) cf.onchange = () => set('fee', cf.checked);
+  if (cc) cc.onchange = () => { LEGAL_FAIL = ''; set('confirm', cc.checked); };
   renderDocs();
 }
 
@@ -4361,7 +4487,7 @@ let openLegalOnStart = false;
     const dc = (q.get('doc') || q.get('docs') || '').toLowerCase();
     if (dc){
       /* 393 — 다른 도구에서 「확인설명서」로 넘어오면 법정서식(legal.js)을 바로 연다 */
-      if (/confirm|설명/.test(dc)) openLegalOnStart = true;
+      if (/confirm|설명/.test(dc)){ openLegalOnStart = true; S.docs.confirm = true; }
       if (/fee|수수료|영수|보수/.test(dc)) S.docs.fee = true;
     }
   }catch(e){}

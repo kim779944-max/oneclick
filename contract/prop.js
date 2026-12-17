@@ -88,6 +88,9 @@
   function geocode(addr) {
     var q = String(addr || '').trim();
     if (!q) return Promise.resolve(null);
+    /* 035 — 끝이 '302호'·'101동'이면 지번 검사가 실패한다 → 조회는 동·호를 뗀 주소로 */
+    var AP = g.KTS_ADDR ? g.KTS_ADDR.parse(q) : null;
+    if (AP && AP.isUnit) q = g.KTS_ADDR.toQuery(AP) || q;
     /* 304 — '동·리 + 번지'까지 적혀 있으면 번지를 떼지 않는다(다른 필지를 찾아오는 일 방지) */
     var hasJibun = /(?:동|리|읍|면|가|산)\s*\d{1,5}(?:-\d{1,5})?\s*$/.test(q);
     var bare = hasJibun ? '' : q.replace(/\s*\d{1,5}(-\d{1,5})?\s*$/, '').trim();
@@ -284,6 +287,97 @@
     return run();
   }
 
+  /* ---------- 4-2) 035 집합건물 전유부 — 같은 필지의 '그 호' 한 건만 ----------
+     BldRgstHubService/getBrExposPubuseAreaInfo (전유공용면적)
+     · 요청: sigunguCd·bjdongCd·platGbCd·bun·ji + dongNm('131동') + hoNm('302')
+     · 응답: dongNm·hoNm·flrNoNm·exposPubuseGbCd(1 전유/2 공용)·mainPurpsCdNm·strctCdNm·area·mgmBldrgstPk
+     · 호가 정확히 맞는 1건(같은 mgmBldrgstPk)만 쓴다 — 여러 건이면 합치지 않고 실패로 둔다 */
+  function nDong(v) { return String(v == null ? '' : v).replace(/\s+/g, '').replace(/^제/, '').replace(/동$/, '').toUpperCase(); }
+  function nHo(v) { return String(v == null ? '' : v).replace(/\s+/g, '').replace(/호$/, '').replace(/^지하/, 'B').toUpperCase().replace(/^B0+(\d)/, 'B$1'); }
+  function hoVariants(ho) {
+    var h = String(ho || ''), out = [h];
+    var m = h.match(/^B(\d+)$/);
+    if (m) { out.push('B0' + m[1], '지하' + m[1], 'B' + ('00' + m[1]).slice(-2)); }
+    return out.filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+  }
+  function exposOnce(pnu, k, dong, ho) {
+    var sg = pnu.slice(0, 5), bd = pnu.slice(5, 10), pg = (pnu.charAt(10) === '2' ? '1' : '0'),
+      bun = pnu.slice(11, 15), ji = pnu.slice(15, 19);
+    var url = DG + '/getBrExposPubuseAreaInfo?serviceKey=' + ((k.indexOf('%') >= 0) ? k : encodeURIComponent(k))
+      + '&sigunguCd=' + sg + '&bjdongCd=' + bd + '&platGbCd=' + pg + '&bun=' + bun + '&ji=' + ji
+      + (dong ? '&dongNm=' + encodeURIComponent(dong + '동') : '') + '&hoNm=' + encodeURIComponent(ho)
+      + '&_type=json&numOfRows=100&pageNo=1';
+    return fetch((g.KTS_GOV ? g.KTS_GOV.dg(url) : url), { headers: { Accept: 'application/json' } }).then(function (r) { return r.text() }).then(function (t) {
+      var j = null; try { j = JSON.parse(t) } catch (e) { }
+      if (!j || !j.response) return { st: 'ERR' };
+      var it = ((j.response.body || {}).items || {}).item || [];
+      if (!Array.isArray(it)) it = it ? [it] : [];
+      return { st: 'OK', items: it };
+    }).catch(function () { return { st: 'ERR' } });
+  }
+  function expos(pnu, P) {
+    var k = dgk();
+    if (!pnu || !P || !P.ho || !k) return Promise.resolve({ st: 'FAIL' });
+    var vs = hoVariants(P.ho), i = 0, tries = 0;
+    function pick(items) {
+      var want = nHo(P.ho);
+      var hit = items.filter(function (x) { return nHo(x.hoNm) === want && (!P.dong || nDong(x.dongNm) === nDong(P.dong)); });
+      var pks = {}; hit.forEach(function (x) { pks[x.mgmBldrgstPk || '-'] = 1; });
+      if (!hit.length || Object.keys(pks).length !== 1) return null;   /* 0건 · 여러 호 → 합치지 않는다 */
+      var ex = hit.filter(function (x) { return String(x.exposPubuseGbCd) === '1'; }),
+        pb = hit.filter(function (x) { return String(x.exposPubuseGbCd) === '2'; });
+      if (!ex.length) return null;
+      var sum = function (a) { return Math.round(a.reduce(function (s, x) { return s + (+x.area || 0); }, 0) * 100) / 100; };
+      var e0 = ex[0];
+      return { st: 'OK', area: sum(ex), pubArea: sum(pb), purps: e0.mainPurpsCdNm || e0.etcPurps || '',
+        struct: e0.strctCdNm || '', flr: e0.flrNoNm || '', dongNm: String(e0.dongNm || '').trim(), hoNm: String(e0.hoNm || '').trim() };
+    }
+    function step() {
+      if (i >= vs.length) return Promise.resolve({ st: 'FAIL' });
+      var ho = vs[i];
+      return exposOnce(pnu, k, P.dong, ho).then(function (r) {
+        if (r.st !== 'OK' && tries++ < 2) return new Promise(function (res) { setTimeout(res, 500); }).then(step);
+        i++;
+        var u = r.st === 'OK' ? pick(r.items) : null;
+        return u || step();
+      });
+    }
+    return step();
+  }
+  /* 035 공동주택 호별 공시가격 — 브이월드 NED getApartHousingPriceAttr
+     · 요청: pnu + dongNm('131') + hoNm('302')   · 응답: stdrYear·stdrMt·pblntfPc·prvuseAr·aphusNm
+     · 해마다 한 줄 → 가장 최근 기준년도 1건. 못 받으면 비운다(추정 금지) */
+  function aptPrice(pnu, P) {
+    if (!pnu || !P || !P.ho) return Promise.resolve(null);
+    var url = NED + '/getApartHousingPriceAttr?key=' + encodeURIComponent(key()) + '&domain=' + DOMAIN
+      + '&format=json&pnu=' + pnu + (P.dong ? '&dongNm=' + encodeURIComponent(P.dong) : '')
+      + '&hoNm=' + encodeURIComponent(P.ho) + '&numOfRows=100&pageNo=1';
+    return http(url, 9000).then(function (r) {
+      var f = arr(r && r.apartHousingPrices && r.apartHousingPrices.field);
+      f = f.filter(function (x) { return nHo(x.hoNm) === nHo(P.ho) && (!P.dong || nDong(x.dongNm) === nDong(P.dong)); });
+      if (!f.length) return null;
+      f.sort(function (a, b) { return (String(b.stdrYear) + String(b.stdrMt || '')).localeCompare(String(a.stdrYear) + String(a.stdrMt || '')); });
+      var top = f[0];
+      return +top.pblntfPc ? { price: +top.pblntfPc, year: String(top.stdrYear || ''), name: top.aphusNm || '' } : null;
+    }).catch(function () { return null });
+  }
+  /* 표제부가 집합건물인가 — 1차 regstrGbCdNm(집합/일반), 2차 주용도 */
+  function isCollective(b) {
+    var it = (b && b.st === 'OK' && b.items) || [];
+    if (it.some(function (x) { return x.regstrGbCdNm === '집합' || String(x.regstrGbCd) === '2'; })) return true;
+    if (it.some(function (x) { return x.regstrGbCdNm === '일반' || String(x.regstrGbCd) === '1'; })) return false;
+    return it.some(function (x) { return /공동주택|아파트|연립|다세대|오피스텔/.test(String(x.mainPurpsCdNm || '') + String(x.etcPurps || '')); });
+  }
+  /* 집합건물이면 그 동의 주건축물 표제부를 맨 앞으로(경비실·부속건물이 먼저 오지 않게) */
+  function mainFirst(b, P) {
+    var it = (b && b.st === 'OK' && b.items) || [];
+    if (it.length < 2) return;
+    var score = function (x) {
+      return (P && P.dong && nDong(x.dongNm) === nDong(P.dong) ? 4 : 0) + (String(x.mainAtchGbCd) === '0' ? 2 : 0);
+    };
+    it.sort(function (a, c) { return (score(c) - score(a)) || ((+c.totArea || 0) - (+a.totArea || 0)); });
+  }
+
   /* ---------- 5) 좌표만 빠르게 (목록 썸네일용) ---------- */
   function geo(addr) {
     var t0 = Date.now();
@@ -337,6 +431,10 @@
   }
   function lookup(addr, cached) {
     var t0 = Date.now();
+    /* 035 — 동·호가 붙은 주소: 조회는 지번까지(qa), 호는 전유부에서 따로 */
+    var AP = g.KTS_ADDR ? g.KTS_ADDR.parse(addr) : null;
+    var full = addr;
+    if (AP && AP.isUnit) addr = g.KTS_ADDR.toQuery(AP) || addr;
     var first = (cached && cached.lat && cached.lon) ? Promise.resolve(cached) : geocode(addr);
     return first.then(function (pt) {
       if (!pt) return { st: 'NOT_FOUND', near: LAST_NEAR.slice(0, 5), ms: Date.now() - t0 };
@@ -354,7 +452,24 @@
         return Promise.all([nedChar(pnu), nedPrice(pnu), nedUse(pnu), nedToji(pnu), bld(pnu)]).then(function (r) {
           base.char = r[0]; base.price = r[1]; base.use = r[2]; base.toji = r[3]; base.bld = r[4];
           base.ms = Date.now() - t0;
-          return base;
+          if (!AP || !AP.isUnit) return base;
+          /* 035 — 집합건물이면 전유부(그 호)로. 일반건물(다가구 등)은 지금처럼 표제부만 */
+          var coll = isCollective(base.bld), noTitle = !(base.bld && base.bld.st === 'OK');
+          mainFirst(base.bld, AP);
+          var lbl = g.KTS_ADDR.unitLabel(AP);
+          var rest = String(AP.base || '').slice(String(AP.baseJibun || '').length).trim();
+          base.addrFull = [base.addr || AP.baseJibun, rest, lbl].filter(Boolean).join(' ');
+          base.unit = { st: 'GENERAL', dong: AP.dong, ho: AP.ho, label: lbl, full: full, collective: coll };
+          if (!coll && !noTitle) return base;
+          return Promise.all([expos(pnu, AP), aptPrice(pnu, AP)]).then(function (u) {
+            var e = u[0] || { st: 'FAIL' }, pr = u[1];
+            base.unit.st = e.st === 'OK' ? 'OK' : 'FAIL';
+            base.unit.collective = coll || e.st === 'OK';
+            if (e.st === 'OK') { base.unit.area = e.area; base.unit.pubArea = e.pubArea; base.unit.purps = e.purps; base.unit.struct = e.struct; base.unit.flr = e.flr; }
+            if (pr) { base.unit.price = pr.price; base.unit.priceYr = pr.year; }
+            base.ms = Date.now() - t0;
+            return base;
+          });
         });
       });
     }).catch(function (e) {
@@ -363,6 +478,7 @@
   }
 
   g.KTS_GB = { lookup: lookup, geo: geo, mapUrl: mapUrl, geocode: geocode, bld: bld, char: nedChar, use: nedUse,
+    expos: expos, aptPrice: aptPrice, isCollective: isCollective,
     /* 304 — 매물 글·낱개 주소 한 줄로 4대 공부까지 (양식만들기·계약서 공통) */
     addrOf: addrOf, combo: comboText, fill: fillAddr };
 
@@ -390,7 +506,8 @@
     else if (d.jimok) parts.push(String(d.jimok));
     var bd = [];
     if (d.struct) bd.push(String(d.struct));
-    if (d.bldg) bd.push('연면적 ' + fx(d.bldg) + '㎡');
+    if (d.unitArea) bd.push('전유 ' + fx(d.unitArea) + '㎡');
+    else if (d.bldg) bd.push('연면적 ' + fx(d.bldg) + '㎡');
     if (bd.length) parts.push('건물 ' + bd.join(' '));
     if (d.use && d.use.length) parts.push(d.use.slice(0, 3).join('/'));
     if (d.jiga) parts.push('공시지가 ' + cm(d.jiga) + '원/㎡' + (d.jigaYr ? ' (' + d.jigaYr + '년)' : ''));
@@ -404,12 +521,14 @@
       if (!r || r.st !== 'OK') return r || { st: 'ERR' };
       var toji = r.toji || {}, ch = r.char || {};
       var b = (r.bld && r.bld.st === 'OK' && r.bld.items && r.bld.items[0]) || null;
+      var U = r.unit && r.unit.collective ? r.unit : null;
       var d = {
-        addr: r.addr || addr,
+        addr: (r.unit && r.addrFull) || r.addr || addr,
         jimok: ch.lndcgrCodeNm || toji.lndcgrCodeNm || '',
         land: toji.lndpclAr ? +toji.lndpclAr : (ch.lndpclAr ? +ch.lndpclAr : 0),
-        bldg: b && b.totArea ? +b.totArea : 0,
-        struct: b ? [b.strctCdNm, b.mainPurpsCdNm].filter(Boolean).join(' ') : '',
+        bldg: U ? (U.st === 'OK' ? U.area : 0) : (b && b.totArea ? +b.totArea : 0),
+        unitArea: U && U.st === 'OK' ? U.area : 0,
+        struct: (U && U.st === 'OK') ? [U.struct, U.purps].filter(Boolean).join(' ') : (b ? [b.strctCdNm, b.mainPurpsCdNm].filter(Boolean).join(' ') : ''),
         use: (r.use || []).filter(function (u) { return /포함|접함/.test(u.cnflc || '') }).map(function (u) { return u.nm }).filter(Boolean),
         jiga: (r.price && r.price.pblntfPclnd) ? +r.price.pblntfPclnd : (ch.pblntfPclnd ? +ch.pblntfPclnd : 0),
         jigaYr: (r.price && r.price.stdrYear) ? String(r.price.stdrYear) : (ch.lastUpdtDt ? String(ch.lastUpdtDt).slice(0, 4) : '')
