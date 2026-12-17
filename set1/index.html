@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>KTS 1호 세트 · 통합 리포트 — 면적·경사도·4대 공부 한 번에</title>
 <meta name="theme-color" content="#0b1526">
+<script>/* 031 — 검수용 에러 수집기(스크립트 오류만 셈) */window.__ktsErr = []; document.documentElement.dataset.errs = '0'; function __ktsE(m) { __ktsErr.push(m); document.documentElement.dataset.errs = String(__ktsErr.length); }
+addEventListener('error', function (e) { if (e.message) __ktsE(String(e.message)); }); addEventListener('unhandledrejection', function (e) { __ktsE('promise ' + String(e.reason)); });</script>
 <link rel="canonical" href="https://autooneclick.com/set1/">
 <link rel="icon" href="/area/icon-192.png">
 <script src="/shared/kts-set1.js?v=20261210a"></script>
@@ -76,6 +78,22 @@ header .sp{flex:1}
   #printSheet .pg:last-child{page-break-after:auto;break-after:auto}
   #printSheet img{width:210mm;height:297mm;object-fit:contain}
 }
+/* 031·539 — 주소로 바로 조회 */
+#s1sec .q{display:flex;gap:8px}
+#s1q{flex:1;min-width:0;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--navy);color:var(--ink);font:600 15px "Noto Sans KR","Malgun Gothic",sans-serif;padding:0 12px}
+#s1q:focus{outline:2px solid var(--org);outline-offset:-1px}
+#s1go{flex:0 0 auto;min-height:46px;padding:0 16px}
+#s1note{margin:10px 0 0;font-size:12.5px;color:var(--gold);line-height:1.6}#s1note .btn{margin-top:8px;display:flex;min-height:44px;padding:0 16px;align-items:center}
+#s1note[hidden],#s1live[hidden]{display:none}
+#s1live{margin-top:10px}
+#s1map{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line);background:var(--navy)}
+.s1grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.s1grid>div{border:1px solid var(--line);border-radius:10px;padding:7px 9px;background:var(--navy);min-width:0}
+.s1grid span{display:block;font-size:11px;color:var(--ink2)}.s1grid b{font-size:14px;overflow-wrap:anywhere}.s1grid small{color:var(--ink2);font-weight:600}
+.s1grid>div:first-child{grid-column:1/-1}
+.s1bad{color:var(--org2)}
+.s1src{font-size:11px;color:#8a98ae;margin:8px 0 0}
+.s1wait{font-size:13px;color:var(--ink2);margin:6px 0}
 </style>
 </head>
 <body>
@@ -95,6 +113,11 @@ header .sp{flex:1}
 </nav>
 <div class="hero"><h1>1·2·3, 한 장에</h1><p>체크한 것만 한 장 요약 또는 낱장 합본으로 — 저장·인쇄 한 번에</p></div>
 
+<section class="card" id="s1sec"><h2>📍 주소로 바로 조회 <span class="opt">지적·경사</span></h2>
+  <div class="q"><input type="text" id="s1q" placeholder="주소·지번 (예: 서울 동대문구 장안동 310-4)" autocomplete="off" enterkeyhint="search"><button type="button" class="btn main" id="s1go">바로 조회</button></div>
+  <div id="s1live" data-vw="idle" hidden></div>
+  <p id="s1note" role="status" hidden></p>
+</section>
 <section class="card"><h2><b>1</b> 항목 고르기</h2><div id="items"></div></section>
 <section class="card"><h2><b>2</b> 현장 사진 <span class="opt">선택</span></h2>
   <p class="phnote">A4 1장 요약의 빈 아래 자리에 들어갑니다. 휴대폰으로 찍은 현장 사진이나 위성·지적도 화면 캡처를 그대로 고르세요 (최대 3장 · 이 탭 안에서만).</p>
@@ -371,6 +394,156 @@ header .sp{flex:1}
   };
   window.__KTS_SET1=function(){ return { cur:CUR, list:LIST.length, have:{area:!!(D.area&&!D.area.stale),slope:!!(D.slope&&!D.slope.stale),gongbu:!!(D.gongbu&&!D.gongbu.stale)}, on:ON, mode:mode(), photos:PH.length, pages:PAGES.map(function(p){ return [p.cv.width,p.cv.height,p.land?'가로':'세로'] }), d:{area:D.area&&D.area.rows,slope:D.slope&&D.slope.rows,gongbu:D.gongbu&&D.gongbu.rows} } };
   build();
+})();
+</script>
+<script>/* 031·539 — 주소만 넣으면 지적·경사가 그 자리에서. 넘겨받은 판이 있으면 그 판이 먼저, 이 카드는 아래 보조 */
+(function () {
+  'use strict';
+  var g = window, VW_KEY = '0C4AD93D-75D2-447B-B533-C5ADDD4A5B2F', VW_DOM = 'autooneclick.com';   /* /kakao/ 와 같은 도메인 등록 키 — 여기 한 곳에서만 읽는다 */
+  var OFF = /[?&]vw=off\b/.test(location.search);   // QA용 — 네트워크 없이 점검 안내 상태 재현
+  var RAD = Math.PI / 180, n = 0, TO = 6000;
+  function $(s) { return document.querySelector(s); }
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function num(v, d) { return (+v || 0).toLocaleString('ko-KR', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
+  var live = $('#s1live'), note = $('#s1note'), sec = $('#s1sec');
+  function st(v) { live.dataset.vw = v; }
+  /* 자리: 넘겨받은 판이 하나라도 있으면 이 칸은 미리보기 아래로(보조) */
+  try { var S = g.__KTS_SET1 && g.__KTS_SET1(); if (S && S.have && (S.have.area || S.have.slope || S.have.gongbu)) { var pv = $('#pvList'); pv = pv && pv.closest('section'); if (pv) pv.parentNode.insertBefore(sec, pv.nextSibling); sec.querySelector('h2 .opt').textContent = '보조'; } } catch (e) { }
+
+  function jsonp(url) {
+    return new Promise(function (ok, no) {
+      var cb = '__kts1l' + (++n), s = document.createElement('script'), end = false;
+      function done(f, v) { if (end) return; end = true; clearTimeout(t); s.remove(); g[cb] = function () { }; setTimeout(function () { delete g[cb]; }, 60000); f(v); }
+      var t = setTimeout(function () { done(no, new Error('timeout')); }, TO);
+      g[cb] = function (d) { done(ok, d); }; s.onerror = function () { done(no, new Error('net')); };
+      s.src = url + '&callback=' + cb; document.head.appendChild(s);
+    });
+  }
+  function vw(path, q) {
+    if (OFF) return Promise.reject(new Error('off'));
+    return jsonp('https://api.vworld.kr/' + path + '?' + Object.keys(q).map(function (k) { return k + '=' + encodeURIComponent(q[k]); }).join('&') + '&format=json&key=' + VW_KEY + '&domain=' + VW_DOM);
+  }
+  function geo(q) {
+    function one(type) {
+      return vw('req/address', { service: 'address', request: 'getcoord', version: '2.0', crs: 'EPSG:4326', type: type, address: q }).then(function (r) {
+        r = (r && r.response) || {}; if (r.status === 'NOT_FOUND') return null; if (r.status !== 'OK') throw new Error('addr');
+        return { lat: +r.result.point.y, lon: +r.result.point.x, pnu: ((r.refined || {}).structure || {}).level4LC || '' };
+      });
+    }
+    return one('parcel').then(function (a) { return a || one('road'); }).then(function (a) { if (!a) throw new Error('addr'); return a; });
+  }
+  function feat(lon, lat, m) {
+    var dx = m / (111320 * Math.cos(lat * RAD)), dy = m / 110540;
+    return vw('req/data', { service: 'data', request: 'GetFeature', version: '2.0', data: 'LP_PA_CBND_BUBUN', geometry: 'true', attribute: 'true', crs: 'EPSG:4326', size: 100,
+      geomFilter: 'BOX(' + (lon - dx) + ',' + (lat - dy) + ',' + (lon + dx) + ',' + (lat + dy) + ')' }).then(function (r) {
+      r = (r && r.response) || {}; if (r.status === 'NOT_FOUND') return []; if (r.status !== 'OK') throw new Error('data');
+      return r.result.featureCollection.features || [];
+    });
+  }
+  function landChar(pnu) {
+    if (!pnu) return Promise.resolve({});
+    return vw('ned/data/getLandCharacteristics', { pnu: pnu, numOfRows: 30, pageNo: 1 }).then(function (r) {
+      var a = [].concat((((r || {}).landCharacteristicss || {}).field) || []);
+      return a.sort(function (x, y) { return String(y.stdrYear || '').localeCompare(String(x.stdrYear || '')); })[0] || {};
+    }).catch(function () { return {}; });
+  }
+  function rings(f) { var c = (f.geometry || {}).coordinates || [], t = (f.geometry || {}).type; return t === 'MultiPolygon' ? [].concat.apply([], c) : c; }
+  function inRing(p, r) { var o = false; for (var i = 0, j = r.length - 1; i < r.length; j = i++) { var a = r[i], b = r[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) o = !o; } return o; }
+  function inF(p, f) { var R = rings(f); return R.some(function (r) { return inRing(p, r); }); }
+  function areaM2(f) {
+    return Math.abs(rings(f).reduce(function (s, r) {
+      var la = r[0][1] * RAD, kx = 111320 * Math.cos(la), ky = 110540, a = 0;
+      for (var i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] * kx) * (r[i][1] * ky) - (r[i][0] * kx) * (r[j][1] * ky);
+      return s + a / 2;
+    }, 0));
+  }
+  /* terrarium z15 (/slope/·/kakao/ 와 같은 타일) — 중심 표고·필지 안 평균 경사 */
+  function tile(x, y) {
+    return new Promise(function (ok, no) {
+      var im = new Image(), t = setTimeout(function () { no(new Error('tile')); }, TO); im.crossOrigin = 'anonymous';
+      im.onload = function () { clearTimeout(t); ok(im); }; im.onerror = function () { clearTimeout(t); no(new Error('tile')); };
+      im.src = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/15/' + x + '/' + y + '.png';
+    });
+  }
+  function merc(lon, lat) { var s = Math.sin(lat * RAD); return [(lon + 180) / 360 * 32768 * 256, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 32768 * 256]; }
+  function dem(lon, lat, f) {
+    var c = merc(lon, lat), tx = Math.floor(c[0] / 256), ty = Math.floor(c[1] / 256), x0 = tx - 1, y0 = ty - 1, job = [];
+    for (var y = y0; y <= ty + 1; y++) for (var x = x0; x <= tx + 1; x++) job.push(tile(x, y));
+    return Promise.all(job).then(function (im) {
+      var cv = document.createElement('canvas'); cv.width = cv.height = 768; var cx = cv.getContext('2d', { willReadFrequently: true });
+      im.forEach(function (m, i) { cx.drawImage(m, i % 3 * 256, Math.floor(i / 3) * 256); });
+      var d = cx.getImageData(0, 0, 768, 768).data;
+      function e(px, py) { px = Math.max(0, Math.min(767, px)); py = Math.max(0, Math.min(767, py)); var k = (py * 768 + px) * 4; return d[k] * 256 + d[k + 1] + d[k + 2] / 256 - 32768; }
+      function at(lo, la) { var p = merc(lo, la), u = p[0] - x0 * 256, v = p[1] - y0 * 256, ix = Math.floor(u), iy = Math.floor(v), a = u - ix, b = v - iy;
+        return (e(ix, iy) * (1 - a) + e(ix + 1, iy) * a) * (1 - b) + (e(ix, iy + 1) * (1 - a) + e(ix + 1, iy + 1) * a) * b; }
+      var mx = 111320 * Math.cos(lat * RAD), my = 110540, h = 5, sum = 0, cnt = 0, over = 0, R = rings(f)[0] || [];
+      var bx = R.reduce(function (o, v) { return [Math.min(o[0], v[0]), Math.max(o[1], v[0]), Math.min(o[2], v[1]), Math.max(o[3], v[1])]; }, [1e9, -1e9, 1e9, -1e9]);
+      var sx = 5 / mx, sy = 5 / my;
+      for (var la = bx[2]; la <= bx[3]; la += sy) for (var lo = bx[0]; lo <= bx[1]; lo += sx) {
+        if (!inF([lo, la], f)) continue;
+        var gx = (at(lo + h / mx, la) - at(lo - h / mx, la)) / (2 * h), gy = (at(lo, la + h / my) - at(lo, la - h / my)) / (2 * h), s = Math.atan(Math.hypot(gx, gy)) / RAD;
+        sum += s; cnt++; if (s > 15) over++;
+      }
+      if (!cnt) { var gx0 = (at(lon + h / mx, lat) - at(lon - h / mx, lat)) / (2 * h), gy0 = (at(lon, lat + h / my) - at(lon, lat - h / my)) / (2 * h); sum = Math.atan(Math.hypot(gx0, gy0)) / RAD; cnt = 1; over = sum > 15 ? 1 : 0; }
+      return { z: at(lon, lat), deg: sum / cnt, over: over / cnt };
+    });
+  }
+  function paint(cv, fs, me, lon, lat) {
+    var W = cv.width, H = cv.height, cx = cv.getContext('2d'), mx = 111320 * Math.cos(lat * RAD), my = 110540, sc = Math.min(W, H) / 130;
+    var R = rings(me)[0] || [], bx = R.reduce(function (o, v) { return [Math.min(o[0], v[0]), Math.max(o[1], v[0]), Math.min(o[2], v[1]), Math.max(o[3], v[1])]; }, [1e9, -1e9, 1e9, -1e9]);
+    var span = Math.max((bx[1] - bx[0]) * mx, (bx[3] - bx[2]) * my, 20); sc = Math.min(W, H) * 0.62 / span;
+    var c0 = [(bx[0] + bx[1]) / 2, (bx[2] + bx[3]) / 2];
+    function P(v) { return [W / 2 + (v[0] - c0[0]) * mx * sc, H / 2 - (v[1] - c0[1]) * my * sc]; }
+    cx.fillStyle = '#0b1526'; cx.fillRect(0, 0, W, H);
+    function path(f) { cx.beginPath(); rings(f).forEach(function (r) { r.forEach(function (v, i) { var p = P(v); i ? cx.lineTo(p[0], p[1]) : cx.moveTo(p[0], p[1]); }); cx.closePath(); }); }
+    fs.forEach(function (f) { if (f === me) return; path(f); cx.fillStyle = '#0f1c30'; cx.fill(); cx.strokeStyle = '#3a4d70'; cx.lineWidth = 1; cx.stroke(); });
+    cx.font = '600 19px "Noto Sans KR","Malgun Gothic",sans-serif'; cx.textAlign = 'center'; cx.fillStyle = '#8a98ae';
+    fs.forEach(function (f) { if (f === me) return; var r = rings(f)[0] || []; if (!r.length) return; var m = r.reduce(function (o, v) { return [o[0] + v[0] / r.length, o[1] + v[1] / r.length]; }, [0, 0]), p = P(m);
+      if (p[0] > 20 && p[0] < W - 20 && p[1] > 14 && p[1] < H - 8) cx.fillText(String((f.properties || {}).jibun || '').replace(/[^\d\-산].*$/, ''), p[0], p[1]); });
+    path(me); cx.fillStyle = 'rgba(255,107,0,.28)'; cx.fill(); cx.strokeStyle = '#ff6b00'; cx.lineWidth = 3; cx.stroke();
+    cx.fillStyle = '#e9effb'; cx.font = '800 26px "Noto Sans KR","Malgun Gothic",sans-serif'; var lb = String((me.properties || {}).jibun || '').replace(/[^\d\-산].*$/, ''), cp = P(c0); cx.fillText(lb, cp[0], cp[1] + 9);
+    cx.fillStyle = '#b9c7db'; cx.font = '600 19px "Noto Sans KR","Malgun Gothic",sans-serif'; cx.textAlign = 'left'; var bar = 20 * sc; cx.fillRect(16, H - 22, bar, 4); cx.fillText('20m', 24 + bar, H - 14); cx.textAlign = 'right'; cx.fillText('▲ 북', W - 14, 28);
+  }
+  var busy = false;
+  function fail(e) {
+    st(OFF || /off|timeout|net|tile/.test(e && e.message) ? (OFF ? 'off' : 'timeout') : 'fail');
+    if (e && e.message === 'addr') { note.innerHTML = '주소를 찾지 못했습니다 — 「동 + 지번」(예: 장안동 310-4)으로 다시 넣어 보세요.'; }
+    else note.innerHTML = '지금 브이월드 응답이 없습니다. 12/18 18:00~12/19 06:00 점검 시간대에는 지적·경사 조회가 되지 않습니다 — 넘겨받은 판으로 계속 보실 수 있습니다. <button type="button" class="btn sm" id="s1retry">다시 시도</button>';
+    note.hidden = false; var b = $('#s1retry'); if (b) b.onclick = go;
+  }
+  function go() {
+    var q = $('#s1q').value.trim(); if (!q || busy) { if (!q) $('#s1q').focus(); return; }
+    busy = true; $('#s1go').disabled = true; note.hidden = true; st('loading');
+    live.hidden = false; live.innerHTML = '<p class="s1wait">조회 중…</p>';
+    geo(q).then(function (a) {
+      return feat(a.lon, a.lat, 60).then(function (fs) {
+        var me = fs.filter(function (f) { return inF([a.lon, a.lat], f); })[0] || fs.filter(function (f) { return a.pnu && (f.properties || {}).pnu === a.pnu; })[0];
+        if (!me) throw new Error('addr');
+        var pr = me.properties || {};
+        return Promise.all([landChar(pr.pnu), dem(a.lon, a.lat, me).catch(function () { return null; })]).then(function (r) {
+          var L = r[0], D = r[1], ar = +L.lndpclAr || areaM2(me), jg = +pr.jiga || +L.pblntfPclnd || 0, yr = pr.gosi_year || L.stdrYear || '';
+          var mok = String(L.lndcgrCodeNm || '').trim() || (String(pr.jibun || '').match(/[가-힣]+$/) || [''])[0];
+          var addr = String(pr.addr || '').replace(/\s*\d{19}\s*/g, ' ').trim();
+          var rows = [['지번', esc(addr || String(pr.jibun || '').replace(/[가-힣]+$/, ''))], ['지목', esc(mok)], ['면적', ar ? num(ar, 1) + '㎡ (' + num(ar / 3.305785, 1) + '평)' : ''],
+            ['공시지가', jg ? num(jg) + '원/㎡' + (yr ? ' <small>(' + esc(yr) + ')</small>' : '') : ''],
+            ['중심 표고', D ? num(D.z, 1) + 'm' : ''], ['평균 경사', D ? num(D.deg, 1) + '° (' + num(Math.tan(D.deg * RAD) * 100, 1) + '%)' : ''],
+            ['기준 15°', D ? (D.deg > 15 ? '<b class="s1bad">초과</b>' : '이내') + (D.over > 0 && D.over < 1 ? ' <small>· 15° 넘는 칸 ' + num(D.over * 100) + '%</small>' : '') : '']];
+          live.innerHTML = '<canvas id="s1map" width="640" height="400" aria-label="필지 경계"></canvas><div class="s1grid">' +
+            rows.filter(function (x) { return x[1]; }).map(function (x) { return '<div><span>' + x[0] + '</span><b>' + x[1] + '</b></div>'; }).join('') + (D ? '' : '<div><span>표고·경사</span><b>자료 없음</b></div>') +
+            '</div><p class="s1src">브이월드 연속지적도·토지특성 · 표고 terrarium 타일(약 4m 격자) — 참고용, 인허가·설계는 5m 수치지형도와 공부로 확인</p>';
+          paint($('#s1map'), fs, me, a.lon, a.lat);
+          st('ok');
+          live.dataset.deg = D ? D.deg.toFixed(1) : ''; live.dataset.z = D ? D.z.toFixed(1) : ''; live.dataset.area = ar ? ar.toFixed(1) : '';
+        });
+      });
+    }).catch(function (e) { live.innerHTML = ''; live.hidden = true; fail(e); }).then(function () { busy = false; $('#s1go').disabled = false; });
+  }
+  $('#s1go').onclick = go;
+  $('#s1q').addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+  try { var cq = (g.__KTS_SET1 && g.__KTS_SET1().cur || {}).q || ''; if (cq) $('#s1q').value = cq; } catch (e) { }
+  st(OFF ? 'off' : 'idle');
+  if (OFF) fail(new Error('off'));
+  g.KTSSet1Live = { go: go };
 })();
 </script>
 </body>
