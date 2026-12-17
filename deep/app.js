@@ -191,7 +191,7 @@
   }
   function picker() {
     var ks = Object.keys(DB.cases);
-    $('#pick').innerHTML = '<option value="">새 물건 (주소 넣기)</option>' + ks.map(function (k) { var c = DB.cases[k]; return '<option value="' + esc(k) + '"' + (k === id ? ' selected' : '') + '>' + esc([c.title, (c.jibun || '').split(' ').slice(-2).join(' ')].filter(Boolean).join(' · ')) + '</option>'; }).join('') + (DB.cases['JN310-4'] ? '' : '<option value="@JN310-4">사례 불러오기: 가상 예시</option>');
+    $('#pick').innerHTML = '<option value="">새 물건</option>' + ks.map(function (k) { var c = DB.cases[k]; return '<option value="' + esc(k) + '"' + (k === id ? ' selected' : '') + ' title="' + esc([c.title, c.jibun || ''].filter(Boolean).join(' · ')) + '">' + esc(c.title || (c.jibun || '').split(' ').slice(-2).join(' ')) + '</option>'; }).join('') + (DB.cases['JN310-4'] ? '' : '<option value="@JN310-4">사례 불러오기</option>');
   }
   function open(k) { if (job) job.stop = 1; id = k; stage = null; DB.ui.page = 1; DB.ui.last = k; save(); msg(''); picker(); form(); draw(); try { history.replaceState(null, '', k ? '?c=' + encodeURIComponent(k) : location.pathname); } catch (e) { } }
   function sample(k) {

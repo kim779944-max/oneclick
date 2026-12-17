@@ -4,7 +4,7 @@
  * POST /api/quota {k, p}                 → 1 소모. 다 쓰면 {ok:false, code:'exhausted', left:0} (429)
  * 저장: KV 바인딩 QUOTA · 키 q:YYYY-MM-DD:상품:기기 + q:YYYY-MM-DD:상품:ip:IP (한국 날짜 — 자정에 새로 시작)
  *       expirationTtl 172800(2일).  기기 id를 지워도 같은 IP 칸이 남아 무제한이 되지 않는다.
- * 바인딩이 없으면 {ok:false, code:'no_store'} 503 → 페이지는 지금의 로컬 횟수로 폴백(깨지지 않음).
+ * 바인딩이 없으면 {ok:false, code:'no_store'} 200(visit.js 와 같게 — 콘솔 에러 0) → 페이지는 지금의 로컬 횟수로 폴백(깨지지 않음).
  * 바인딩 등록: Cloudflare → Workers & Pages → oneclick-4ex → Settings → Functions → KV namespace bindings → QUOTA
  */
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
@@ -35,7 +35,7 @@ export async function onRequestOptions() { return new Response(null, { status: 2
 
 export async function onRequestGet({ request, env }) {
   const kv = env && env.QUOTA;
-  if (!kv) return out({ ok: false, code: 'no_store' }, 503);
+  if (!kv) return out({ ok: false, code: 'no_store' });
   const u = new URL(request.url);
   const { p, k } = args({ p: u.searchParams.get('p'), k: u.searchParams.get('k') });
   if (!MAX[p] || k.length < 6) return out({ ok: false, code: 'bad_request' }, 400);
@@ -47,7 +47,7 @@ export async function onRequestGet({ request, env }) {
 
 export async function onRequestPost({ request, env }) {
   const kv = env && env.QUOTA;
-  if (!kv) return out({ ok: false, code: 'no_store' }, 503);
+  if (!kv) return out({ ok: false, code: 'no_store' });
   let b = {}; try { b = await request.json(); } catch (e) {}
   const { p, k } = args(b || {});
   if (!MAX[p] || k.length < 6) return out({ ok: false, code: 'bad_request' }, 400);

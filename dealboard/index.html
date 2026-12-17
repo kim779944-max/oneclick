@@ -19,6 +19,7 @@ button.on{background:var(--orange);color:#fff}button.navy{background:var(--navy)
 #banner button{margin-left:auto;padding:5px 11px;font-size:13px;border-radius:999px;background:var(--orange);color:#fff}
 #stage{flex:1 1 auto;position:relative;min-height:0}
 #svgBox{position:absolute;inset:0;touch-action:none;overflow:hidden;background:linear-gradient(#fbfcfe,#edf2f9)}
+#emptyHint{position:absolute;left:16px;right:16px;top:50%;transform:translateY(-50%);text-align:center;word-break:keep-all;color:#64748f;font-size:16px;font-weight:700;line-height:1.6;z-index:5;pointer-events:none}#emptyHint[hidden]{display:none}#emptyHint p{margin:0 0 14px}#emptyHint button{pointer-events:auto;min-height:52px;padding:12px 26px;font-size:17px;border-radius:14px}
 svg{width:100%;height:100%;display:block}
 .node{cursor:pointer}.node text{pointer-events:none}
 .roundBtns{position:absolute;right:12px;bottom:14px;display:flex;flex-direction:column;gap:9px;z-index:10}
@@ -77,6 +78,7 @@ input[type=text],input[type=date],textarea,select{width:100%;padding:11px;border
 
 <div id="stage">
   <div id="svgBox"><svg id="svg" xmlns="http://www.w3.org/2000/svg"><defs id="defs"></defs><g id="viewport"></g></svg></div>
+  <div id="emptyHint" hidden><p>오른쪽 위 ⋮ 를 눌러 매물을 추가하거나 샘플을 불러오세요.</p><button type="button" class="navy" onclick="loadSample()">샘플 불러오기</button></div>
   <div class="roundBtns">
     <button onclick="fitGraph()" title="전체보기">전체</button>
     <button class="big" onclick="zoomBy(1.3)" title="확대">+</button>
@@ -388,8 +390,8 @@ function drawGraph(){
      +(memo?'<text x="'+(b.x+nodeW/2)+'" y="'+(b.y+nodeH+15)+'" text-anchor="middle" font-size="11" font-weight="700" fill="#64748f">'+esc(memo)+'</text>':'')
      +'</g>';
  });
- if(!props.length&&!clients.length)
-   s+='<text x="'+(W/2)+'" y="'+(H/2)+'" text-anchor="middle" font-size="16" font-weight="700" fill="#64748f">오른쪽 위 ⋮ 를 눌러 매물을 추가하거나 샘플을 불러오세요.</text>';
+ /* 034 P1-2 — 빈 화면 안내는 HTML(#emptyHint)로 — 390에서 SVG 글자가 좌우로 잘리던 것 */
+ var eh=document.getElementById('emptyHint'); if(eh) eh.hidden=!!(props.length||clients.length);
  if(focus&&focus.type==='property'&&!clients.length)
    s+='<text x="'+(rightX+nodeW/2)+'" y="'+(H/2)+'" text-anchor="middle" font-size="14" font-weight="700" fill="#64748f">아직 브리핑한 손님 없음</text>';
  document.getElementById('viewport').innerHTML=s;

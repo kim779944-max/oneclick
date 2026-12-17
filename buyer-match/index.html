@@ -100,11 +100,27 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:32px}
 .cm input[type=checkbox]{width:22px;height:22px;padding:0}
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;max-width:min(520px,92vw);max-height:84vh;overflow:auto}dialog a{color:var(--ink);display:block;padding:10px 0;border-bottom:1px solid var(--line)}
 @media(max-width:600px){.band{padding-top:10px}.li{grid-template-columns:minmax(0,1fr)}.tabs{gap:0;padding:0 8px;scrollbar-width:none}.tabs button{padding:12px 9px;font-size:15px}}
+/* 034 P1-3 — 390에서 토글이 밀려 '밝은' 반쪽이 잘리던 것: 제목이 줄고 토글은 제자리·같은 폭·44px */
+.bar{padding-right:10px}.bar h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar .k-theme2{flex:0 0 auto}
+.bar .k-theme2 button{min-width:52px;min-height:44px;padding:0 8px;font-size:11.5px}
+/* 034 P1-3 — 이 기기 잠금(마스터 PIN · master.js 한 곳) */
+#bmLock{position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;padding:20px;background:#0b1526}
+#bmLock[hidden]{display:none}#bmLock form{width:100%;max-width:340px;background:#132036;border:1px solid #3c4d6e;border-radius:16px;padding:22px 18px;color:#e8eef8;text-align:center}
+#bmLock h2{margin:0 0 6px;font-size:18px}#bmLock p{margin:0 0 14px;font-size:14px;color:#cdd8e8;line-height:1.5;word-break:keep-all}
+#bmLock input{width:100%;box-sizing:border-box;min-height:52px;font-size:24px;letter-spacing:10px;text-align:center;border-radius:12px;border:1px solid #3c4d6e;background:#0b1526;color:#fff}
+#bmLock button{margin-top:12px;width:100%;min-height:50px;border:0;border-radius:12px;background:linear-gradient(135deg,#FF6B00,#FFA24D);color:#0A1224;font-size:16px;font-weight:900}
+#bmLockMsg{min-height:20px;margin-top:10px;font-size:13.5px;color:#ffb38a}
 </style>
+<script src="/master.js?v=20261218d"></script>
 <script src="../shared/kts-ui.js" defer></script>
 </head>
 <body>
-<div class="bar"><span class="brandicon" aria-hidden="true"><i></i><i></i><i></i></span><h1 style="font-size:15px;letter-spacing:0;line-height:1.2">매수손님 매칭장</h1><span class="sp"></span><span class="k-theme2" role="group" aria-label="화면 어두운·밝은 고르기"><button type="button" data-kts-theme-set="dark" aria-pressed="true" title="어두운 화면 — 남색 바탕에 주황" aria-label="어두운 화면 — 남색 바탕에 주황">어두운</button><button type="button" data-kts-theme-set="light" aria-pressed="false" title="밝은 화면 — 흰 바탕에 남색" aria-label="밝은 화면 — 흰 바탕에 남색">밝은</button></span></div>
+<div id="bmLock" hidden><form id="bmLockF" autocomplete="off"><h2>이 기기 잠금</h2><p>손님 이름·반응이 쌓이는 화면이라 잠가 두었습니다. 대표님 PIN 4자리를 넣어 주세요.</p><input id="bmPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" aria-label="PIN 4자리"><button type="submit">열기</button><div id="bmLockMsg" role="status"></div></form></div>
+<script>/* 034 P1-3 — 마스터가 아니면 잠금. 검증은 KTS.verifyMaster(서버 정본 · 없으면 이 기기 비교, 5회/10분) */
+(function(){var L=document.getElementById('bmLock');if(!window.KTS||!KTS.verifyMaster||KTS.isMaster())return;L.hidden=false;var I=document.getElementById('bmPin'),M=document.getElementById('bmLockMsg');setTimeout(function(){try{I.focus()}catch(e){}},50);
+document.getElementById('bmLockF').addEventListener('submit',function(e){e.preventDefault();M.textContent='확인 중…';KTS.verifyMaster(I.value).then(function(r){I.value='';if(r&&r.ok){L.hidden=true;return}
+M.textContent=(r&&r.code==='locked')?('여러 번 틀려 잠겼습니다. '+Math.max(1,Math.ceil((r.wait||600)/60))+'분 뒤 다시 해 주세요.'):('PIN이 맞지 않습니다'+(r&&r.left!=null?' · 남은 횟수 '+r.left+'회':''));});});})();</script>
+<div class="bar"><span class="brandicon" aria-hidden="true"><i></i><i></i><i></i></span><h1 style="font-size:15px;letter-spacing:0;line-height:1.2">매수손님 매칭장</h1><span class="sp"></span><span class="k-theme2" role="group" aria-label="화면 어두운·밝은 고르기"><button type="button" data-kts-theme-set="dark" aria-pressed="true" title="어두운 화면 — 남색 바탕에 주황" aria-label="어두운 화면 — 남색 바탕에 주황">어두움</button><button type="button" data-kts-theme-set="light" aria-pressed="false" title="밝은 화면 — 흰 바탕에 남색" aria-label="밝은 화면 — 흰 바탕에 남색">밝음</button></span></div>
 <nav class="tabs" role="tablist">
   <button role="tab" data-v="in" aria-selected="true">① 수집함</button>
   <button role="tab" data-v="list" aria-selected="false">② 매물장</button>
