@@ -222,7 +222,8 @@
   }
 
   /* ---------- 360: 구형 ---------- */
-  function view360(box, tour, base) {
+  function view360(box, tour, base, opts) {
+    opts = opts || {};
     var sp = (tour.spaces || [])[0] || {}, alive = true, raf = 0, ren = null;
     box.appendChild(h('span', 'lbl', esc(sp.name || '360°')));
     var hint = h('span', 'hint', '손가락으로 한 바퀴 둘러보기'); box.appendChild(hint);
@@ -251,8 +252,12 @@
         wait.remove(); box.insertBefore(ren.domElement, box.firstChild);
         box.appendChild(h('div', 'mask t')); box.appendChild(h('div', 'mask b'));
         box.dataset.ready = '1';
+        ratioCheck(tex.image);
       }, undefined, fallback);
-      var lon = +sp.yaw || 0, lat = 0, auto = true;
+      /* 031·545 — 첫 화면은 사진 한가운데. yaw=0 이면 텍스처 이음새(u=0/1)가 화면 정중앙에 와서 고장처럼 보였다 */
+      var startYaw = (sp.startYaw != null && sp.startYaw !== '') ? +sp.startYaw : ((+sp.yaw || 0) + 180);
+      var lon = startYaw, lat = 0, auto = true;
+      box.dataset.startLon = String(Math.round(startYaw));
       drag(box, function (dx, dy) { auto = false; lon -= dx * 0.18; lat = clamp(lat + dy * 0.18, -55, 55); }, null,
         function (r) { cam.fov = clamp(cam.fov / r, 35, 95); cam.updateProjectionMatrix(); });   /* 485 — 두 손가락 줌 */
       function loop() {
@@ -266,16 +271,41 @@
       loop();
       root.addEventListener('resize', function () { var W = box.clientWidth, H = box.clientHeight; if (!W || !H || !ren) return; ren.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); });
     }).catch(fallback);
+    /* 031·545 — 2:1 파노라마가 아니면 한 줄 안내 + [일반 1장으로 보기](opts.onToOne 이 있는 화면에서만) */
+    function ratioCheck(img) {
+      var iw = img && (img.naturalWidth || img.width), ih = img && (img.naturalHeight || img.height);
+      if (!iw || !ih) return;
+      /* 360 카메라·앱 사진은 정확히 2:1(줄여도 ±0.2% 안). 1745×859 페이지 캡처(2.031)도 걸러야 해서 ±1% 로 본다 */
+      var r = iw / ih, warn = Math.abs(r - 2) > 0.02;
+      box.dataset.ratio = r.toFixed(3); box.dataset.ratioWarn = warn ? '1' : '0';
+      if (opts.onToOne) document.body.dataset.kts360 = warn ? 'ratio' : 'ok';
+      if (!warn) return;
+      var bar = h('div', 'ratio');
+      bar.style.cssText = 'position:absolute;left:8px;right:8px;top:44px;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(11,21,38,.9);border:1px solid #22324e;color:#e9effb;font:600 12px/1.45 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+      var msg = h('span', '', '가로:세로 2:1 파노라마 사진이 아닙니다 — 일반 1장으로 보시는 게 맞습니다');
+      msg.setAttribute('role', 'status'); msg.style.flex = '1 1 180px';
+      if (opts.onToOne) msg.id = 'pvRatio';
+      bar.appendChild(msg);
+      if (opts.onToOne) {
+        var b = h('button', '', '일반 1장으로 보기'); b.type = 'button'; b.id = 'pvToOne';
+        b.style.cssText = 'min-height:44px;padding:0 14px;border:0;border-radius:10px;background:#ff6b00;color:#fff;font:800 13px "Noto Sans KR","Malgun Gothic",sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent';
+        b.addEventListener('click', function () { opts.onToOne(); });
+        bar.appendChild(b);
+      }
+      box.appendChild(bar);
+    }
     return { destroy: function () { alive = false; cancelAnimationFrame(raf); if (ren) { try { ren.dispose(); } catch (e) {} } } };
   }
 
   /* ---------- 공개 ---------- */
-  function view(el, tour, base) {
+  function view(el, tour, base, opts) {
     el.innerHTML = ''; el.classList.add('kts-tour'); delete el.dataset.fallback;
+    delete el.dataset.ratio; delete el.dataset.ratioWarn; delete el.dataset.startLon; delete el.dataset.ready;
     var t = String(tour && tour.type || '');
     if (!tour || !(tour.spaces || []).length) { el.appendChild(h('div', 'fallback', '입체 투어 사진이 없습니다.')); return { destroy: function () {} }; }
     el.dataset.type = t;
-    return t === '360' ? view360(el, tour, base) : t === 'multi' ? viewMulti(el, tour, base) : viewSingle(el, tour, base);
+    if (opts && opts.onToOne && t !== '360') document.body.dataset.kts360 = 'off';
+    return t === '360' ? view360(el, tour, base, opts) : t === 'multi' ? viewMulti(el, tour, base) : viewSingle(el, tour, base);
   }
 
   var idxP = null;
