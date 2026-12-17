@@ -61,7 +61,7 @@
   function tel(me) { return String(me.phone || '').replace(/[^0-9+]/g, ''); }
   function mapUrl(it) {
     if (!it.lat || !it.lon) return '';
-    return 'https://api.vworld.kr/req/image?service=image&request=getmap&key=0C4AD93D-75D2-447B-B533-C5ADDD4A5B2F'
+    return 'https://api.vworld.kr/req/image?service=image&request=getmap&key=' + ((window.KTS_GOV||{}).vwKey||'') + ''
       + '&domain=autooneclick.com&format=png&basemap=PHOTO_HYBRID&center=' + (+it.lon).toFixed(6) + ',' + (+it.lat).toFixed(6)
       + '&zoom=16&size=420,300&crs=EPSG:4326';
   }

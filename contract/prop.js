@@ -13,8 +13,8 @@
     API = VW + '/req/address', SRCH = VW + '/req/search', IMG = VW + '/req/image',
     DG = 'https://apis.data.go.kr/1613000/BldRgstHubService';
 
-  var VW_DEF = '0C4AD93D-75D2-447B-B533-C5ADDD4A5B2F';                       /* 대표님 발급 키(autooneclick.com) */
-  var DG_DEF = '0d89734b150bc7aa2fea54bfb25c64a1e5119fc2345dab1f047c39b84b810a3c'; /* 건축HUB 일반 인증키 */
+  var VW_DEF = ((window.KTS_GOV||{}).vwKey||'');                       /* 대표님 발급 키(autooneclick.com) */
+  var DG_DEF = ((window.KTS_GOV||{}).dgKey||''); /* 건축HUB 일반 인증키 */
   var DOMAIN = 'autooneclick.com';
 
   var LS = {
@@ -252,7 +252,7 @@
     var q = '?serviceKey=' + ((k.indexOf('%') >= 0) ? k : encodeURIComponent(k))
       + '&sigunguCd=' + sg + '&bjdongCd=' + bd + '&platGbCd=' + pg + '&bun=' + bun + '&ji=' + ji;
     var url = DG + '/getBrTitleInfo' + q + '&_type=json&numOfRows=10&pageNo=1';
-    return fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) { return r.text() }).then(function (t) {
+    return fetch((window.KTS_GOV?KTS_GOV.dg(url):url), { headers: { Accept: 'application/json' } }).then(function (r) { return r.text() }).then(function (t) {
       var j = null; try { j = JSON.parse(t) } catch (e) { }
       if (!j) return { st: 'BADJSON' };
       if (j.OpenAPI_ServiceResponse) {

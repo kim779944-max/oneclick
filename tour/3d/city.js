@@ -2,7 +2,7 @@
 (function (g) {
   'use strict';
   var K = g.KTS3D, L = K.lib, esc = L.esc, num = L.num;
-  var DG = 'https://apis.data.go.kr/1613000/BldRgstHubService/', DG_DEF = '0d89734b150bc7aa2fea54bfb25c64a1e5119fc2345dab1f047c39b84b810a3c';   /* gongbu 와 같은 내장 키 */
+  var DG = 'https://apis.data.go.kr/1613000/BldRgstHubService/', DG_DEF = ((window.KTS_GOV||{}).dgKey||'');   /* gongbu 와 같은 내장 키 */
   var USE = { live: ['주거', 0x69db7c], shop: ['근생', 0xffa347], biz: ['업무', 0x4dabf7], etc: ['기타', 0x8b9bb4] };
   var USE2 = { '01': '단독주택', '02': '공동주택', '03': '제1종근린생활시설', '04': '제2종근린생활시설', '05': '문화및집회시설', '07': '판매시설', '09': '의료시설', '10': '교육연구시설', '13': '운동시설', '14': '업무시설', '15': '숙박시설', '17': '공장', '18': '창고시설', '20': '자동차관련시설' };
   var FACADE = ['원본', '커튼월', '석재', '메탈'], LV = 3.3, RAD = Math.PI / 180;
@@ -18,7 +18,7 @@
       '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&_type=json&numOfRows=' + rows + '&pageNo=' + page, wait = [700, 1600];
     function go(n) {
       var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, 12000);
-      return fetch(u, { headers: { Accept: 'application/json' }, cache: 'no-store', signal: ac.signal }).then(function (r) { return r.json(); }).then(function (j) {
+      return fetch((window.KTS_GOV?KTS_GOV.dg(u):u), { headers: { Accept: 'application/json' }, cache: 'no-store', signal: ac.signal }).then(function (r) { return r.json(); }).then(function (j) {
         clearTimeout(t); var b = j.response && j.response.body, h = (j.response && j.response.header) || {};
         if (!b || (h.resultCode && !/^0+$/.test(h.resultCode))) throw new Error('dg');
         var it = (b.items && b.items.item) || []; return { items: Array.isArray(it) ? it : [it], total: +b.totalCount || 0 };

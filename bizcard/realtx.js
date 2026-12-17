@@ -18,7 +18,7 @@
 
   var BASE = 'https://apis.data.go.kr/1613000/';
   var KEYNAME = 'kts_bc_txkey';
-  var KEYDEF = '0d89734b150bc7aa2fea54bfb25c64a1e5119fc2345dab1f047c39b84b810a3c'; /* 233번 일반 인증키 */
+  var KEYDEF = ((window.KTS_GOV||{}).dgKey||''); /* 233번 일반 인증키 */
 
   function key() {
     try { return localStorage.getItem(KEYNAME) || KEYDEF; } catch (e) { return KEYDEF; }
@@ -124,7 +124,7 @@
         var ym = ymList[i++];
         var url = BASE + s + '/get' + s + '?serviceKey=' + encodeURIComponent(k)
           + '&LAWD_CD=' + lawd + '&DEAL_YMD=' + ym + '&numOfRows=200&pageNo=1&_type=json';
-        call(url).then(function (items) {
+        call((window.KTS_GOV?KTS_GOV.dg(url):url)).then(function (items) {
           items.forEach(function (r) {
             var n = norm(kind, r);
             if (!n.amount) return;

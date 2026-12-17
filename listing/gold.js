@@ -411,7 +411,7 @@
     var mp = own(it.map), cd2 = own(it.cad), ja = own(it.jijukAir);
     if (it.lat && it.lon) {
       var cen = (+it.lon).toFixed(6) + ',' + (+it.lat).toFixed(6);
-      var VW = 'https://api.vworld.kr/req/image?service=image&request=getmap&key=0C4AD93D-75D2-447B-B533-C5ADDD4A5B2F&domain=autooneclick.com&format=png&crs=EPSG:4326&center=' + cen;
+      var VW = 'https://api.vworld.kr/req/image?service=image&request=getmap&key=' + ((window.KTS_GOV||{}).vwKey||'') + '&domain=autooneclick.com&format=png&crs=EPSG:4326&center=' + cen;
       try {
         if (!mp) mp = window.KTS_GB ? KTS_GB.mapUrl(it.lat, it.lon, 1000, 700, ZOOM.map) : VW + '&basemap=PHOTO_HYBRID&zoom=' + ZOOM.map + '&size=1000,700';
         if (!cd2) cd2 = window.KTS_GB ? KTS_GB.cadUrl(it.lat, it.lon, 1000, 700, ZOOM.cad) : VW + '&basemap=GRAPHIC_WHITE&layers=lp_pa_cbnd_bonbun,lp_pa_cbnd_bubun&zoom=' + ZOOM.cad + '&size=1000,700';

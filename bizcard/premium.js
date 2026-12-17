@@ -25,7 +25,7 @@
      저장 이미지에는 지적도를 연속지적도 데이터(JSONP)로 직접 그린다.
      화면(DOM)에서는 지도 그림을 그대로 쓰고, 캔버스 미리보기·저장에서 그림을 못 받으면
      이 그림(지적도)으로 채운다 — 빈 칸을 남기지 않는다. */
-  var VW_KEY = '0C4AD93D-75D2-447B-B533-C5ADDD4A5B2F', VW_DOMAIN = 'autooneclick.com';
+  var VW_KEY = ((window.KTS_GOV||{}).vwKey||''), VW_DOMAIN = 'autooneclick.com';
   function jsonpVW(url, ms) {
     return new Promise(function (res) {
       if (typeof document === 'undefined') return res(null);

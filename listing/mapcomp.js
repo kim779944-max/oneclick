@@ -9,7 +9,7 @@
 (function (g) {
   'use strict';
   var T = 'https://xdworld.vworld.kr/2d/';
-  var KEY = '0C4AD93D-75D2-447B-B533-C5ADDD4A5B2F', DOMAIN = 'autooneclick.com';
+  var KEY = ((window.KTS_GOV||{}).vwKey||''), DOMAIN = 'autooneclick.com';
   var MEM = {};
 
   function px(lat, lng, z) {                     /* 웹 메르카토르 → 전역 픽셀 */

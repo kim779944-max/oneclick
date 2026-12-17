@@ -2,7 +2,7 @@
 (function (g) {
   'use strict';
   var K = g.KTSK, esc = K.esc, num = K.num, D = K.data, BASE = 'https://apis.data.go.kr/1613000/';
-  var DEF = '0d89734b150bc7aa2fea54bfb25c64a1e5119fc2345dab1f047c39b84b810a3c';   /* bizcard/realtx.js 와 같은 내장 키 — 매매만 승인, 전월세는 미승인 */
+  var DEF = ((window.KTS_GOV||{}).dgKey||'');   /* bizcard/realtx.js 와 같은 내장 키 — 매매만 승인, 전월세는 미승인 */
   var T = { risk: '전세사기 위험 신호', safe: '보증금 안전율', sale: '경매 낙찰 안전선', tip: '핵심 유의사항' };
   function put(k, h) { K.set(k, '<h2>' + T[k] + '</h2>' + h); }
   function lib() { return g.KTS_DEED ? Promise.resolve() : new Promise(function (ok, no) { var s = document.createElement('script'); s.src = '/rights/deed-parse.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }

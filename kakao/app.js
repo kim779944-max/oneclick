@@ -3,7 +3,7 @@
   'use strict';
   var $ = function (s) { return document.querySelector(s); }, root = $('#kakao'), D = root.dataset, P = new URLSearchParams(location.search);
   var K = g.KTSK = { state: {}, svc: {} }, seq = 0, file = null, svc = 'land', demo = P.get('demo') === '1';
-  var VW = '0C4AD93D-75D2-447B-B533-C5ADDD4A5B2F', DOM = 'autooneclick.com', n = 0;   /* 저장소 공용 지도 키(도메인 전용) */
+  var VW = ((window.KTS_GOV||{}).vwKey||''), DOM = 'autooneclick.com', n = 0;   /* 저장소 공용 지도 키(도메인 전용) */
   var TITLE = { land: '1초 토지·건물 종합진단', deed: '등기부 1초 진단' };
   var NOTE = {
     land: '공개 지형·지적 자료 기반 1차 참고용이며 법적 측량·인허가 결과가 아닙니다.<br>건축 가능 여부·도로 폭·소유자는 토지대장·지적도·현장 확인이 필요합니다.',

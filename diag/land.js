@@ -2,7 +2,7 @@
 (function (g) {
   'use strict';
   var K = g.KTSK, esc = K.esc, num = K.num, D = K.data, RAD = Math.PI / 180, NA = '<b class="na">미확인</b>';
-  var HUB = 'https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo', DG = '0d89734b150bc7aa2fea54bfb25c64a1e5119fc2345dab1f047c39b84b810a3c';   /* gongbu 와 같은 내장 키 */
+  var HUB = 'https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo', DG = ((window.KTS_GOV||{}).dgKey||'');   /* gongbu 와 같은 내장 키 */
   function polys(gm) { return !gm ? [] : gm.type === 'Polygon' ? [gm.coordinates] : gm.type === 'MultiPolygon' ? gm.coordinates : []; }
   function split(j) {   /* '산302-30임' → {no:'산 302-30', mok:'임'} */
     var m = String(j || '').trim().match(/^(산)?\s*(\d+(?:-\d+)?)\s*([가-힣]*)$/); return m ? { no: (m[1] ? '산 ' : '') + m[2], mok: m[3] } : { no: String(j || ''), mok: '' };

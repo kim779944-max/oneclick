@@ -4,7 +4,7 @@
  *
  *   GET /api/gov-proxy?u=<encodeURIComponent(원래 URL)>[&callback=fn]
  *     → 원문 JSON 그대로(가공 없음) · callback 이 있으면 fn(<json>) (JSONP — /kakao/ K.vw 호환)
- *   GET /api/gov-proxy?status=1
+ *   GET /api/gov-proxy?status=1   (vwOpen — 서버→브이월드 통로가 열린 걸 확인한 뒤 환경변수 VWORLD_PROXY_OPEN=1 을 넣으면 브라우저가 브이월드도 프록시로 부른다)
  *     → {ok:true, vw:<VWORLD_KEY 있음>, dg:<DATA_GO_KR_KEY 있음>}  (값은 절대 돌려주지 않는다)
  *
  * · 호스트+경로 화이트리스트 밖은 403 (오픈 프록시 금지 — map-proxy.js 와 같은 원칙)
@@ -18,8 +18,10 @@ const ALLOW = [
   { host: 'api.vworld.kr', path: /^\/req\/address$/, key: 'vw', ttl: 86400 },
   { host: 'api.vworld.kr', path: /^\/ned\/data\/(getLandCharacteristics|getLandUseAttr|getLandMoveAttr|ladfrlList|getIndvdLandPriceAttr|getPossessionAttr)$/, key: 'vw', ttl: 86400 },
   { host: 'api.vworld.kr', path: /^\/req\/image$/, key: 'vw', ttl: 604800, image: true },
-  { host: 'apis.data.go.kr', path: /^\/1613000\/BldRgstHubService\/(getBrTitleInfo|getBrRecapTitleInfo|getBrExposPubuseAreaInfo|getBrExposInfo|getBrFlrOulnInfo|getBrBasisOulnInfo|getBrJijiguInfo)$/, key: 'dg', ttl: 3600 },
-  { host: 'apis.data.go.kr', path: /^\/1613000\/RTMSDataSvc[A-Za-z0-9]+\/getRTMSDataSvc[A-Za-z0-9]+$/, key: 'dg', ttl: 3600 }
+  { host: 'apis.data.go.kr', path: /^\/1613000\/BldRgstHubService\/(getBrTitleInfo|getBrRecapTitleInfo|getBrExposPubuseAreaInfo|getBrExposInfo|getBrFlrOulnInfo|getBrBasisOulnInfo|getBrJijiguInfo|getBrAtchJibunInfo)$/, key: 'dg', ttl: 3600 },
+  { host: 'apis.data.go.kr', path: /^\/1613000\/RTMSDataSvc[A-Za-z0-9]+\/getRTMSDataSvc[A-Za-z0-9]+$/, key: 'dg', ttl: 3600 },
+  /* gongbu 상권정보(소상공인시장진흥공단) — 같은 공공데이터포털 키 */
+  { host: 'apis.data.go.kr', path: /^\/B553077\/api\/open\/sdsc2\/[A-Za-z]+$/, key: 'dg', ttl: 86400 }
 ];
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -43,7 +45,7 @@ export async function onRequestGet({ request, env }) {
   const q = new URL(request.url).searchParams;
   const cbRaw = q.get('callback') || '';
   const cb = CB_RE.test(cbRaw) ? cbRaw : '';
-  if (q.get('status')) return put({ ok: true, vw: !!(env && env.VWORLD_KEY), dg: !!(env && env.DATA_GO_KR_KEY) }, 200, cb);
+  if (q.get('status')) return put({ ok: true, vw: !!(env && env.VWORLD_KEY), vwOpen: !!(env && env.VWORLD_PROXY_OPEN), dg: !!(env && env.DATA_GO_KR_KEY) }, 200, cb);
   /* 통로 점검 — 열쇠 없이 고정 주소 한 번만 두드려 '서버 → 원천'이 열려 있는지(HTTP 상태만) 본다 */
   const probe = q.get('probe');
   if (probe === 'vw' || probe === 'dg') {
