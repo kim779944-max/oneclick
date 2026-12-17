@@ -1,0 +1,218 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>2026-12-18 전 앱 군단 실물 검수 보고서 · KTS 원클릭</title>
+<style>
+:root{--navy:#0A1730;--navy2:#12244A;--orange:#FF6B00;--txt:#E7EDF7;--mut:#9FB0C9;--line:#22365C}
+*{box-sizing:border-box}
+body{margin:0;background:var(--navy);color:var(--txt);font:15px/1.75 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:900px;margin:0 auto;padding:18px 16px 80px}
+h1{font-size:22px;line-height:1.4;margin:6px 0 14px;color:#fff}
+h2{font-size:18px;margin:34px 0 12px;padding-top:16px;border-top:1px solid var(--line);color:var(--orange)}
+h3{font-size:16px;margin:22px 0 8px;color:#fff}
+p{margin:9px 0;color:var(--txt)}
+strong{color:#fff}
+code{background:#0F2145;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:13px;color:#FFC38A;word-break:break-all}
+a{color:#FFB067}
+ul,ol{margin:8px 0 8px 18px;padding:0}
+li{margin:5px 0}
+hr{border:0;border-top:1px dashed var(--line);margin:26px 0}
+blockquote{margin:12px 0;padding:10px 12px;background:#10224a;border-left:3px solid var(--orange);border-radius:0 8px 8px 0;color:#D9E4F5;font-size:14px}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:12px 0;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#12244A;color:#FFD9B3;font-weight:800;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+@media (max-width:700px){
+ table{min-width:0;font-size:14px}
+ .tw{border:0;overflow:visible}
+ thead{display:none}
+ table,tbody,tr,td{display:block;width:100%}
+ tr{border:1px solid var(--line);border-radius:10px;margin:10px 0;padding:6px 4px;background:#0E1F42}
+ td{border:0;padding:5px 10px}
+ td[data-l]:before{content:attr(data-l);display:block;color:var(--mut);font-size:11px;font-weight:800;letter-spacing:.02em}
+}
+pre{background:#0F2145;border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font-size:12.5px}
+.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.badge{background:var(--orange);color:#0A1730;font-weight:900;font-size:12px;padding:4px 9px;border-radius:999px}
+.mut{color:var(--mut);font-size:12.5px}
+</style></head><body><div class="wrap">
+<div class="top"><span class="badge">KTS 원클릭 · /ops/</span><span class="mut">자동 생성: 2026-12-18 · 원문 <code>2026-12-18_전앱_군단검수_보고서.md</code></span></div>
+<h1>2026-12-18 전 앱 군단 실물 검수 보고서</h1>
+<p><strong>검수: 지니(실물) · 씨야(PC 클로드 코드 실측) · 티파니(전환) · 제니(기획/구조, 제미나이 1회 실제 호출) · 써니(UX/카피) · 코드(기술/성능)</strong></p>
+<p><strong>작성 2026-12-18 · 대상 <code>autooneclick.com</code> 라이브 12개 화면</strong></p>
+<hr>
+<h2>0. 한 줄 결론</h2>
+<p>열두 개 화면 모두 <strong>열리고(24/24 HTTP 200), JS 예외 0건, 깨진 이미지 0건</strong>이에요. 문제는 "안 열리는 것"이 아니라 <strong>①판정 로직이 틀리는 곳(등기부·맹지·공시지가) ②390px에서 글자가 잘리는 곳(현황판·매칭장·심화편) ③새 앱으로 들어가는 길이 없는 곳(/kakao/·/diag/·/dealboard/ 고아 페이지)</strong> 세 가지예요. 카카오 Be My Agent 입점 전에 반드시 고칠 것은 <strong>P0 7건</strong>, 오늘 회차에 같이 끝낼 수 있는 것은 <strong>P1 9건</strong>으로 정리했어요.</p>
+<hr>
+<h2>1. 검수 범위 · 방법 · 한계</h2>
+<h3>방법</h3>
+<ul>
+<li><strong>실물 렌더</strong>: Chromium(Chrome for Testing 159) 실제 브라우저로 12개 URL을 <strong>390×844(모바일) / 1280×900(데스크톱) 두 번씩, 총 24회</strong> 열었어요. 콘솔에러·실패요청·HTTP 4xx·엑박·문서 가로넘침·요소 겹침·작은 탭영역을 자동 수집하고, 390 화면을 눈으로 확인했어요.</li>
+<li><strong>흐름 직접 클릭</strong>: <code>/kakao/</code> 주소 진단(장안동 310-4), <code>/set1/</code> 주소 조회, <code>/slope/</code> 지번 조회(가평 조종면 신하리), <code>/buyer-match/</code> 문자 붙여넣기 파싱, <code>/petmind/</code> 행동 선택, <code>/interior/</code> 예시→영역 잡기. 결과 화면까지 열어 확인했어요.</li>
+<li><strong>코드 대조</strong>: 지적된 곳은 실제 소스 행을 열어 로직을 확인했어요(수정은 하지 않았어요 — 이번 과업은 검수·보고서·게시까지예요).</li>
+<li><strong>동선·색인</strong>: <code>git grep</code>으로 사이트 안 링크, <code>catalog.json</code>(46종), <code>sitemap.xml</code>(71개)을 대조했어요.</li>
+</ul>
+<h3>한계 (이 3가지는 결론에 영향이 있어요)</h3>
+<ol>
+<li><strong><code>api.vworld.kr</code>가 우리 검수 회선에서 접속 차단(연결 리셋)</strong> 이었어요. 그래서 <code>/kakao/</code>·<code>/diag/</code>의 <strong>실시간 진단 경로는 확인하지 못했고, 실패 시 폴백 화면</strong>을 검수했어요. 서버(Cloudflare) 쪽도 과거 502·520 이력이 있어 "폰에서는 되는데 서버 프록시에서는 안 되는" 위험이 남아 있어요.</li>
+<li>실제 등기부 PDF·실기기(카톡 인앱브라우저)는 이 환경에서 열 수 없어요. 그 부분은 <strong>씨야 실측</strong>과 <strong>대표님 폰 확인</strong>에 기대요.</li>
+<li>아래 4~8장에서 <strong>"실제 호출"과 "관점 정리(체크리스트)"를 항목마다 구분</strong>해 표시했어요. 제미나이는 <code>gemini-3.5-flash</code>로 <strong>1회만</strong> 호출했고(요금 큰 대량 호출 없음), 나머지는 각 관점의 점검 목록이에요.</li>
+</ol>
+<hr>
+<h2>2. 앱별 실물 검수 결과표</h2>
+<div class='tw'><table><thead><tr><th>#</th><th>화면</th><th>HTTP</th><th>콘솔에러</th><th>390 모바일</th><th>1280 데스크톱</th><th>눈에 띈 결함</th></tr></thead><tbody>
+<tr><td data-l="#">1</td><td data-l="화면"><code>/</code> 대문</td><td data-l="HTTP">200</td><td data-l="콘솔에러">0</td><td data-l="390 모바일">넘침 0</td><td data-l="1280 데스크톱">넘침 0</td><td data-l="눈에 띈 결함">980px 3열 고정 · 타일 9개뿐 · <code>/kakao/</code>·<code>/diag/</code>·<code>/dealboard/</code> 링크 없음</td></tr>
+<tr><td data-l="#">2</td><td data-l="화면"><code>/kakao/</code> 1초 진단</td><td data-l="HTTP">200</td><td data-l="콘솔에러">0 (VWorld 요청 실패 6건)</td><td data-l="390 모바일">넘침 0</td><td data-l="1280 데스크톱">넘침 0</td><td data-l="눈에 띈 결함">결과 상단 <strong>뒤로가기 2개</strong> · CTA 비활성 대비 <strong>2.81:1</strong> · 토지이용계획 "받는 중…" 12초+ 정지 · 12-14 샘플 배너 · 490px 폰 폭</td></tr>
+<tr><td data-l="#">3</td><td data-l="화면"><code>/diag/</code> 종합진단</td><td data-l="HTTP">200</td><td data-l="콘솔에러">0 (VWorld 요청 실패)</td><td data-l="390 모바일">넘침 0</td><td data-l="1280 데스크톱">넘침 0</td><td data-l="눈에 띈 결함"><code>/kakao/</code>와 같은 결함 + 비활성 CTA 대비 <strong>2.76:1</strong> (갈색으로 보임)</td></tr>
+<tr><td data-l="#">4</td><td data-l="화면"><code>/deep/</code> 심화편 매물장</td><td data-l="HTTP">200</td><td data-l="콘솔에러">0</td><td data-l="390 모바일">넘침 0</td><td data-l="1280 데스크톱">넘침 0</td><td data-l="눈에 띈 결함">헤더 select 176px로 눌려 문구 잘림 · 이전/다음 화살표 <strong>27×44px</strong> · 모바일 하단 버튼 3개</td></tr>
+<tr><td data-l="#">5</td><td data-l="화면"><code>/set1/</code> 1호 세트</td><td data-l="HTTP">200</td><td data-l="콘솔에러">0</td><td data-l="390 모바일">넘침 0</td><td data-l="1280 데스크톱">넘침 0</td><td data-l="눈에 띈 결함">체크박스 <strong>22px</strong>·뒤로 <strong>24px</strong> · 주소 입력 placeholder 잘림 · <strong>점검시간 하드코딩(12/19 06:00 이후 거짓)</strong></td></tr>
+<tr><td data-l="#">6</td><td data-l="화면"><code>/slope/</code> 경사도 지도</td><td data-l="HTTP">200</td><td data-l="콘솔에러"><strong>12</strong> (전부 api.vworld.kr <code>ERR_HTTP2_SERVER_REFUSED_STREAM</code>)</td><td data-l="390 모바일">넘침 0</td><td data-l="1280 데스크톱">넘침 0</td><td data-l="눈에 띈 결함"><strong>조회 실패에도 무료 쿼터 차감(3→2)</strong> · 첫 화면 토스트 "필지 경계 층을 불러오지 못했습니다" · 데스크톱 <strong>450px 폰 폭</strong>(좌우 검은 여백)</td></tr>
+<tr><td data-l="#">7</td><td data-l="화면"><code>/tour/</code> 실내 3D 투어</td><td data-l="HTTP">200</td><td data-l="콘솔에러">0</td><td data-l="390 모바일">넘침 0</td><td data-l="1280 데스크톱">넘침 0</td><td data-l="눈에 띈 결함">오타 <strong>"비위 두면"→"비워 두면"</strong> · 비활성 버튼 대비 3.03:1 · 하단 고정 버튼 4개가 화면 40% 차지</td></tr>
+<tr><td data-l="#">8</td><td data-l="화면"><code>/interior/</code> 인테리어 견적</td><td data-l="HTTP">200</td><td data-l="콘솔에러">0</td><td data-l="390 모바일">넘침 0</td><td data-l="1280 데스크톱">넘침 0</td><td data-l="눈에 띈 결함">'?' 도우미 버튼이 결과 카드 위에 겹침 · 원룸·매장 썸네일 회색 빈칸</td></tr>
+<tr><td data-l="#">9</td><td data-l="화면"><code>/petmind/</code> 동물 번역기</td><td data-l="HTTP">200</td><td data-l="콘솔에러">0</td><td data-l="390 모바일">넘침 0 (칩 줄은 가로 스크롤 정상)</td><td data-l="1280 데스크톱">넘침 0</td><td data-l="눈에 띈 결함"><strong>204개 카드를 전부 DOM에 렌더</strong>(본문 12,119자·클릭요소 340개) · '?' 버튼이 카테고리 칩 위에 겹침</td></tr>
+<tr><td data-l="#">10</td><td data-l="화면"><code>/dealboard/</code> 현황판</td><td data-l="HTTP">200</td><td data-l="콘솔에러">0</td><td data-l="390 모바일"><strong>넘침 2</strong></td><td data-l="1280 데스크톱">넘침 0</td><td data-l="눈에 띈 결함">390에서 안내문이 <strong>SVG 고정좌표(l=-9~399, 폭 408)</strong> 로 좌우 9px씩 잘림 · 빈 화면에 카드 없음 · 데스크톱도 라벨 2개만 떠 있음</td></tr>
+<tr><td data-l="#">11</td><td data-l="화면"><code>/buyer-match/</code> 매수손님 매칭장</td><td data-l="HTTP">200</td><td data-l="콘솔에러">0</td><td data-l="390 모바일">넘침 0</td><td data-l="1280 데스크톱">넘침 0</td><td data-l="눈에 띈 결함">우상단 테마 토글이 <strong>303~384px</strong>에 붙어 '밝은' 반쪽이 잘려 보임 · <strong>파싱·매칭은 정상 동작</strong></td></tr>
+<tr><td data-l="#">12</td><td data-l="화면"><code>/inbox/</code> 문자·카톡 비서</td><td data-l="HTTP">200</td><td data-l="콘솔에러">0</td><td data-l="390 모바일">넘침 0</td><td data-l="1280 데스크톱">넘침 0</td><td data-l="눈에 띈 결함">카운트가 "0"만(단위 없음) · 우상단 링크가 화면 끝에 밀착 · 빈 화면에 다음 행동 버튼 없음</td></tr>
+</tbody></table></div>
+<p><strong>정상 동작 확인(직접 클릭)</strong>: <code>/buyer-match/</code> 문자 3줄 → 매수 1·매도 1 파싱, "후보 1개를 붙이고 문구까지 준비했어요" 생성 · <code>/petmind/</code> 행동 클릭 → 관찰신호·이유·<strong>오늘 바로 할 교정 1·2·3</strong> 시트 · <code>/slope/</code> 지번 조회 → 표고 190m·경사 7.0°·경사구간별 면적표 · <code>/interior/</code> 예시→영역 잡기→시공 전/후 비교 · <code>/set1/</code> 실패 시 "브이월드 응답 없음 + [다시 시도]" 안내(폴백 자체는 정상).</p>
+<hr>
+<h2>3. 라이브에서 확인한 결함 (증거 → 처방)</h2>
+<h3>A. 판정 로직 — <strong>돈이 걸린 오답</strong> (씨야 실측과 겹침, 4장 참조)</h3>
+<ul>
+<li><strong>맹지</strong>: 코드 <code>kakao/index.html:590-591</code>은 접한 도로 길이가 <strong>0.5m 초과</strong>면 통과로 쳐요. 그런데 화면 문구는 "건축법 제44조 제1항 — <strong>2m 이상</strong>"을 근거로 "맹지 아님·토지사용승낙서 불필요"라고 단정해요. <strong>1m만 닿아도 승낙서 불필요로 나갈 수 있어요.</strong></li>
+<li>처방: 2m 미만은 "접도 부족 의심 — 현장·도로 폭 확인 필요", 사도/소유 미확인은 "확인 필요"로 3분기. 문구와 계산 기준을 같은 값으로 맞춰요.</li>
+<li><strong>공시지가</strong>: 화면은 "705.1만원/㎡ (2025)"를 보여줘요(라이브 확인). 코드 <code>kakao/index.html:2273</code>이 <code>jg = +it.jiga || +CH.pblntfPclnd</code>로 <strong>VWorld 값(2025)을 우선</strong>해서, 토지특성 2026 값이 있어도 2025가 나가요.</li>
+<li>처방: 기준연도 최신 우선(<code>stdrYear</code> 내림차순)으로 소스 선택, 연도 라벨 함께 표시. 2026 값(7,386,000원/㎡)은 우리 회선에서 원천 조회가 안 돼 <strong>씨야 보고로만 확인</strong>했어요.</li>
+<li><strong>등기부</strong>: <code>근저당권설정</code>만 금액을 집계해서 <strong>근저당권변경(증액)</strong> 이 빠지고, 등기 원인어 목록(<code>이전|보존|설정|말소|변경|경정|압류|가처분|가등기|개시결정|신탁|회복</code>)에 <strong>임차권</strong>이 없어 주택임차권등기가 누락될 수 있어요. → 4장.</li>
+<li><strong>조회 실패를 '자료 없음'으로 표시</strong>: VWorld 실패 시 <code>/kakao/</code>은 토지이용계획 칸이 "받는 중…"에서 <strong>멈춘 채로 남아요</strong>(12초 관찰). 실패·미확인·자료없음 3상태를 구분해 "미확인 — 다시 시도"로 끝내야 해요.</li>
+</ul>
+<h3>B. 동선 — <strong>새 앱으로 들어가는 길이 없음</strong></h3>
+<ul>
+<li><code>git grep</code> 결과 <strong><code>/kakao/</code>·<code>/diag/</code>·<code>/dealboard/</code>를 링크한 HTML이 하나도 없어요</strong>(고아 페이지). <code>catalog.json</code>(46종)에도 <code>/kakao/</code>·<code>/diag/</code>·<code>/deep/</code>·<code>/set1/</code>·<code>/dealboard/</code>·<code>/inbox/</code>가 없고, <code>sitemap.xml</code>(71개)에는 <code>/kakao/</code>·<code>/diag/</code>·<code>/deep/</code>·<code>/set1/</code>·<code>/tour/</code>·<code>/dealboard/</code>·<code>/inbox/</code> 7개가 빠져 있어요.</li>
+<li>카카오 마켓에서 <code>/kakao/</code>로 들어온 손님이 <strong>본진 상품 목록에서 그 상품을 못 봐요.</strong> 유입은 받고 전환은 끊기는 구조예요.</li>
+<li>처방: P0 — <code>catalog.json</code>에 4종 등재 + 홈 타일에서 링크 + <code>sitemap.xml</code> 추가. <code>/kakao/</code> 결과 하단에 <code>/diag/</code> 전환 버튼(티파니 안, 5장).</li>
+</ul>
+<h3>C. 390px 레이아웃 — <strong>글자가 잘리는 곳</strong></h3>
+<ul>
+<li><code>/dealboard/</code>: 빈 화면 안내문이 SVG <code>&lt;text&gt;</code> 고정좌표로 그려져 <strong>좌 -9px ~ 우 399px(폭 408px)</strong> → 양쪽 9px 잘림(측정).</li>
+<li><code>/buyer-match/</code>: 테마 토글이 <strong>303~384px</strong>(오른쪽 여백 6px)에 붙어 '밝은' 반쪽이 잘린 것처럼 보여요. 버튼 폭도 44px/35px로 비대칭.</li>
+<li><code>/deep/</code>: 헤더 select가 176px로 눌려 "새 물건 (주소 넣기) / 사례 불러오기"가 잘려요. 이전·다음 화살표 <strong>27×44px</strong>(권장 44×44).</li>
+<li><code>/set1/</code>: 체크박스 <strong>22px</strong>, 뒤로 버튼 <strong>24px</strong>, 주소 입력 placeholder가 "서울 동대문구 장…"에서 끊겨요.</li>
+<li><code>/kakao/</code>·<code>/diag/</code> 결과: <strong>뒤로가기가 2개</strong>(위 작은 링크 + 액션바 큰 버튼)이고, 액션바 3버튼(뒤로/한페이지 저장/낱장·체크)이 <strong>결과보다 먼저 화면 상단을 차지</strong>해요. 첫 판정(경사도·맹지)이 스크롤 아래로 밀려요.</li>
+<li><code>?</code> 도우미 버튼(38×38, <code>right:8px</code>, <code>top:38%</code>)이 <code>/petmind/</code>(253px)·<code>/interior/</code>(549px)에서 <strong>결과 패널·카테고리 칩 위에 겹쳐요</strong>.</li>
+</ul>
+<h3>D. 카피·대비 — <strong>'고장난 버튼'처럼 보이는 첫 화면</strong></h3>
+<ul>
+<li>비활성 CTA가 <strong>opacity .45</strong>로 통째로 흐려져 대비가 <strong>2.76~3.03:1</strong>(WCAG AA 4.5:1 미달)이에요. <code>/kakao/</code>는 연노랑+회색, <code>/diag/</code>는 갈색, <code>/tour/</code>는 흐린 주황 — 첫 화면에서 "누를 수 없는 버튼"으로 읽혀요.</li>
+<li>오타: <code>/tour/</code> <strong>"비위 두면 자동 번호"</strong> → "비워 두면".</li>
+<li><code>/kakao/</code> 결과 상단 배너 "통신이 막혀 <strong>2026-12-14 실제 조회값</strong>으로 보여 드립니다" — 정직한 표시지만, 카카오 손님이 처음 보는 화면이 4일 전 값이면 신뢰를 잃어요. 샘플 모드임을 더 분명히(제목에 "예시 화면") 하거나, 실시간 성공 시에만 결과를 열어 주세요.</li>
+<li><code>/inbox/</code> 카운트 "살아 있는 0 / 식는 0 / 끊긴 0" — 단위가 없어요("0명/0건").</li>
+</ul>
+<h3>E. 성능·보안 (기술 관점)</h3>
+<ul>
+<li>단일 HTML 크기: <code>kakao</code> 177KB · <code>diag</code> 178KB · <code>slope</code> <strong>337KB</strong>(전부 인라인). 모바일 첫 로드가 무거워요.</li>
+<li><code>petmind</code> 204개 카드를 한 번에 렌더(본문 12,119자·클릭요소 340개) — 첫 로드·스크롤 비용. 카테고리별 분할 렌더 권장.</li>
+<li><code>/kakao/</code> '한페이지 저장'은 <strong><code>window.print()</code></strong> 호출 — 카톡 인앱브라우저에서 인쇄가 막히면 아무 일도 안 일어나요(546에서 겪은 문제와 같은 결).</li>
+<li>키 노출: 공공데이터포털 인증키(64자)가 <code>/kakao/</code> <strong>602행 상수</strong>에 그대로, VWorld 키가 요청 URL에 그대로 있어요. → 4장.</li>
+<li>마스터 PIN <strong><code>master.js:12</code>에 하드코딩('2899' = 대표님 번호 끝 4자리)</strong> 이고 <code>localStorage</code>에 평문 저장, <code>KTS.masterPin</code>으로 전역 노출 — 누구나 마스터 모드를 열 수 있어요.</li>
+</ul>
+<hr>
+<h2>4. 씨야(PC 클로드 코드) 실측 보고 — 내 검수와 대조</h2>
+<p><strong>표기</strong>: ✅ 내가 라이브/코드에서 재확인 · ◐ 코드로만 부분 확인 · ○ 내 검수 범위 밖(씨야 보고만)</p>
+<div class='tw'><table><thead><tr><th>#</th><th>씨야 지적</th><th>대조 결과</th><th>처방(파일)</th></tr></thead><tbody>
+<tr><td data-l="#">1</td><td data-l="씨야 지적">등기부 분석 누락 — 근저당 증액(2.4억→3.6억) 미반영, 주택임차권(2억) '없음' 오판 (<code>kakao</code> 624·668, <code>diag</code> 645·689)</td><td data-l="대조 결과">◐ <strong>코드 확인</strong>: 금액 집계가 <code>근저당권설정</code>만 대상(<code>if(/근?저당권설정/.test(x.what)) pullMort(...)</code>) → 변경(증액) 미반영 경로가 실제로 있어요. 원인어 정규식에 <strong>임차권 없음</strong> → 주택임차권등기 누락 가능. 실제 PDF 재현은 씨야 몫</td><td data-l="처방(파일)">두 파일 동시: ① 원인어에 <code>주택임차권/상가건물임차권/임차권</code> 추가 ② <code>근저당권변경</code>은 <strong>최종 채권최고액으로 갱신</strong>(합산 아님) ③ 요약 없는 등기부는 "미확인 — 요약 포함본 확인" 표시</td></tr>
+<tr><td data-l="#">2</td><td data-l="씨야 지적">공공데이터포털·VWorld 키 브라우저 JS 노출</td><td data-l="대조 결과">✅ <strong>확인</strong>: <code>/kakao/</code> 602행에 64자 인증키 상수, VWorld 키는 요청 URL에 노출. 대상 파일도 씨야 목록과 일치</td><td data-l="처방(파일)">Cloudflare Pages Functions 프록시로 이전 → <strong>기존 키 폐기·재발급</strong>(노출본 재사용 금지)</td></tr>
+<tr><td data-l="#">3</td><td data-l="씨야 지적"><code>/deep/case/JN310-4.json</code> 무로그인 열람 · 개인정보 문구 불일치</td><td data-l="대조 결과">✅ <strong>확인</strong>: 200 OK, <code>application/json</code> 6,070B, "대흥빌딩" 사례(지번·면적·연면적·층·임대 등). <code>privacy.html</code>에 VWorld/AWS/ArcGIS/보관기간 언급 <strong>0건</strong></td><td data-l="처방(파일)">① 즉시 내리고 <strong>가상 샘플</strong>로 교체 ② 처리방침에 외부 전송(VWorld·공공데이터포털·AWS·ArcGIS)과 투어 보관기간 명시</td></tr>
+<tr><td data-l="#">4</td><td data-l="씨야 지적">맹지 판정 오류 — 0.5m 초과면 통과 (<code>kakao</code> 591·987·991, <code>diag</code> 1008)</td><td data-l="대조 결과">✅ <strong>확인</strong>: <code>filter(x =&gt; x.len &gt; 0.5)</code> + "2m 이상" 문구 그대로 출력</td><td data-l="처방(파일)">2m 미만 '접도 부족 의심' / 사도·소유 미확인 '확인 필요' 3분기, 문구와 기준 일치</td></tr>
+<tr><td data-l="#">5</td><td data-l="씨야 지적">공시지가 2025년 구버전 출력 (7,051,000 → 2026년 7,386,000)</td><td data-l="대조 결과">◐ <strong>라이브에서 705.1만원/㎡(2025) 표시 확인</strong> + 코드 <code>2273</code>행이 VWorld 값 우선. 2026 값은 원천 조회 불가로 <strong>미확인</strong></td><td data-l="처방(파일)">최신 기준연도 우선 사용, 표시에 연도 병기</td></tr>
+<tr><td data-l="#">6</td><td data-l="씨야 지적">기타: 한방발급/미리보기 뒤로가기 이탈 · 조회 실패를 '자료 없음' 오표시 · <code>/diag/</code> 지도 안내 명암비 1.03:1 · <code>/dealboard/</code> 390 안내문 잘림 · <code>/buyer-match/</code> 인증 부재 · <code>master.js</code>/<code>pay.js</code> PIN·무료횟수 클라이언트 처리</td><td data-l="대조 결과">✅ dealboard 잘림 <strong>독립 측정 일치</strong>(l=-9~399) · ✅ master.js PIN 하드코딩 확인 · ○ 나머지는 씨야 보고(내 미확인)</td><td data-l="처방(파일)">뒤로가기: 결과 화면 진입 시 <code>history.pushState</code> + <code>popstate</code>로 화면 복귀 · 실패/자료없음 3상태 분리 · PIN은 서버 검증으로</td></tr>
+</tbody></table></div>
+<p><strong>중복 정리</strong>: 씨야 6번 중 dealboard 잘림은 이 보고서 3-C와 같은 결함이에요(내 측정값이 더 구체적 — SVG text 폭 408px). 나머지 5건은 이번 검수에서 처음 잡힌 것이고, 그중 4건을 내가 코드/라이브로 재확인했어요.</p>
+<hr>
+<h2>5. 티파니(전환) 제안 — 채택</h2>
+<p><strong>제안</strong>: <code>/kakao/</code> 결과 하단에 <code>/diag/</code>(종합진단·한방발급) 전환 버튼 + 주소·PNU 자동 전달(<code>?q=...</code>).</p>
+<ul>
+<li><strong>사실 확인</strong>: <code>/kakao/</code>·<code>/diag/</code> 모두 URL 파라미터를 읽는 코드가 <strong>아직 없어요</strong>(<code>searchParams</code> 0건). <code>from=diag_land</code> 같은 추적 파라미터 패턴은 이미 <code>/tour/</code>로 넘길 때 쓰고 있어요 → 같은 방식으로 붙이면 돼요.</li>
+<li><strong>채택 이유</strong>: 카카오 손님은 <code>?sample=1</code> 없이 들어와 1건만 보고 나가요. 결과 화면 끝에서 "더 깊은 진단"으로 넘기는 지점이 지금 비어 있어요.</li>
+<li><strong>지킬 선</strong>: 가격은 화면에 <strong>부가세 별도 표기 금지, 결제 단계 합산</strong>(대표님 원칙). 전환 버튼 문구는 "무료로 계속 — 종합진단·한방발급"처럼 <strong>무료 구간만</strong> 보여 주고, 유료 칸은 결과 안에서 표시만.</li>
+<li><strong>추가</strong>: <code>?q=</code>로 넘길 때 PNU까지 넘기면 재조회(쿼터) 없이 이어져요 — <code>/slope/</code> 쿼터 차감 문제(3-A)와 함께 처리하면 손님도 우리도 이득이에요.</li>
+</ul>
+<hr>
+<h2>6. 제니(기획/구조) — 제미나이 1회 실제 호출 결과</h2>
+<blockquote><strong>실제 호출</strong>: <code>gemini-3.5-flash</code>, 2026-12-18, 프롬프트 1,322토큰 / 응답 1,106토큰. 검수 요약을 넣고 "놓친 점검 항목·입점 전 Top5·2주 개선"을 물었어요. 아래는 그 답을 요약한 것이고, <strong>내 검수에서 새로 확인된 사실은 아님</strong>(겸증·우선순위 정리에 썼어요).</blockquote>
+<ul>
+<li><strong>놓친 점검 5</strong>: ①카톡 인앱브라우저 웹뷰 호환(스크립트·세션·모달) ②외부 API 장애 시 폴백·쿼터 정책 ③고아 페이지·색인 누락 ④모바일 터치영역·대비 ⑤초기 DOM 노출량(성능).</li>
+<li><strong>입점 전 Top5</strong>: ①쿼터 차감·점검문구 하드코딩 ②390 레이아웃 깨짐(현황판·매칭장·심화편) ③인앱브라우저 <code>window.print()</code> ④고아 페이지 동선 연결 ⑤비활성 버튼 대비.</li>
+<li><strong>2주 개선</strong>: 반응형 그리드 · <code>?</code> 버튼 위치 · petmind 가상화 · 오타/중복 버튼 · <strong>VWorld 프록시·캐싱</strong>.</li>
+<li><strong>내 판단</strong>: 5개 모두 이 보고서 P0/P1과 겹쳐요. 다만 "VWorld 프록시"는 2주가 아니라 <strong>입점 전 P0</strong>으로 올려야 해요(키 노출과 같은 작업이에요).</li>
+</ul>
+<hr>
+<h2>7. 써니(UX·카피) 지적</h2>
+<ol>
+<li><strong>첫 화면 규칙 위반</strong>: "단추를 누르면 화면이 바뀌고 거기서 필요한 것만 나타나야" 하는데, <code>/kakao/</code> 결과는 액션바 3개가 <strong>먼저</strong> 서 있어요. 액션바는 결과를 다 본 뒤 하단에 한 줄로.</li>
+<li><strong>판정 먼저, 표는 뒤에</strong>: 결과 첫 화면에 "경사 4.7° · 맹지 아님 · 공시지가 705.1만" <strong>한 줄 판정 카드</strong>를 맨 위에 두고, 공부 표는 접어 두세요.</li>
+<li><strong>빈 화면 3곳</strong>(<code>/dealboard/</code>·<code>/inbox/</code>·<code>/deep/</code>)에 <strong>다음 행동 버튼 하나</strong>(샘플 불러오기 / 문자 붙여넣기 / 사례 불러오기)를 크게. 지금은 설명 문단만 있어요.</li>
+<li><strong>오타·단위</strong>: "비위 두면"→"비워 두면", <code>/inbox/</code> "0"에 명/건 단위.</li>
+<li><strong>샘플 표기</strong>: 12-14 값이면 제목에 "예시 화면"을 붙여 실시간과 섞이지 않게.</li>
+</ol>
+<h2>8. 코드(기술·성능) 지적</h2>
+<ol>
+<li><code>/kakao/</code>와 <code>/diag/</code>가 <strong>같은 화면 2벌(177KB·178KB)</strong> — 이번처럼 등기부·맹지 수리를 할 때 <strong>한쪽만 고치면 갈라져요</strong>. 공통 엔진 1벌 + 테마 차이로 합치는 게 안전해요.</li>
+<li>인라인 단일 파일(특히 <code>slope</code> 337KB) — 지도·계산 JS 분리와 캐시 버전.</li>
+<li><code>window.print()</code> 의존 저장 — <strong>이미지(PNG) 저장을 기본</strong>, 인쇄는 보조.</li>
+<li>쿼터: 조회 <strong>성공 시에만</strong> 차감, 실패는 복구.</li>
+<li>점검시간·샘플날짜 하드코딩 — 서버 상태/응답 기반으로.</li>
+<li>키·PIN 클라이언트 노출 — 프록시 이전 + PIN 서버 검증(4장 2·6).</li>
+</ol>
+<hr>
+<h2>9. 지니 총괄 판정</h2>
+<ul>
+<li><strong>실물 기준으로 "되는 것"은 분명해요</strong>: 매칭장 파싱, 동물번역기 판독, 경사도 조회·구간표, 인테리어 전후 비교, 세트 폴백 안내 — 이건 손님에게 실제 값을 줘요.</li>
+<li><strong>"틀리는 것"이 셋</strong>이에요: 맹지(0.5m 기준), 공시지가(2025 고정), 등기부(증액·임차권 누락). 이 셋은 <strong>부동산 손님의 판단을 뒤집는 오답</strong>이라 카카오 입점 전에 반드시 막아야 해요.</li>
+<li><strong>"안 보이는 것"이 하나</strong>: <code>/kakao/</code>로 들어온 손님이 본진에서 그 상품을 못 찾아요(고아 페이지).</li>
+<li>오늘 회차에 P1까지 끝내면 "열리고·안 틀리고·이어지는" 상태가 돼요. P2는 입점 후 2주로 미뤄도 손님 이탈에 직접 영향이 적어요.</li>
+</ul>
+<hr>
+<h2>10. 033 지시서용 우선순위 (그대로 작업 지시로 쓸 수 있게)</h2>
+<h3>P0 — 카카오 입점 전 필수 (7건)</h3>
+<div class='tw'><table><thead><tr><th>ID</th><th>작업</th><th>파일·위치</th><th>완료 기준(검수)</th></tr></thead><tbody>
+<tr><td data-l="ID">P0-1</td><td data-l="작업">맹지 2m 기준 3분기</td><td data-l="파일·위치"><code>kakao/index.html:590-591,987-996</code>, <code>diag/index.html:1008</code></td><td data-l="완료 기준(검수)">1m 접면 테스트 → "접도 부족 의심" · 2m 이상 → "맹지 아님" · 문구·계산 기준 일치</td></tr>
+<tr><td data-l="ID">P0-2</td><td data-l="작업">공시지가 최신 연도 우선</td><td data-l="파일·위치"><code>kakao:2273</code>, <code>diag</code>, <code>set1</code>, <code>tour</code></td><td data-l="완료 기준(검수)">기준연도 내림차순 선택, 화면에 "(2026)" 표시, 2025 폴백 시 라벨 유지</td></tr>
+<tr><td data-l="ID">P0-3</td><td data-l="작업">등기부 증액·임차권</td><td data-l="파일·위치"><code>kakao:624,668</code>, <code>diag:645,689</code></td><td data-l="완료 기준(검수)">실제 PDF 2건(요약본/본문)으로 근저당 최종액·주택임차권 표시 확인, 요약 없으면 "미확인"</td></tr>
+<tr><td data-l="ID">P0-4</td><td data-l="작업">키 프록시 이전</td><td data-l="파일·위치"><code>/kakao/</code>·<code>/diag/</code>·<code>/slope/</code>·<code>/set1/</code>·<code>shared/drone3d.js</code>·<code>tour/3d/app.js</code>·<code>bizcard/gongbu.js</code>·<code>realtx.js</code></td><td data-l="완료 기준(검수)">페이지 소스에 키 0건, 프록시 경유 정상 응답, 기존 키 폐기</td></tr>
+<tr><td data-l="ID">P0-5</td><td data-l="작업">실제 자료 내리기 + 처리방침</td><td data-l="파일·위치"><code>deep/case/JN310-4.json</code>, <code>privacy.html</code></td><td data-l="완료 기준(검수)">사례 JSON 가상값 교체, VWorld·공공포털·AWS·ArcGIS 전송·보관기간 명시</td></tr>
+<tr><td data-l="ID">P0-6</td><td data-l="작업">유입 동선</td><td data-l="파일·위치"><code>catalog.json</code>, <code>index.html</code>, <code>sitemap.xml</code></td><td data-l="완료 기준(검수)"><code>/kakao/</code>·<code>/diag/</code>·<code>/deep/</code>·<code>/set1/</code>·<code>/dealboard/</code> 등재 + 홈에서 2클릭 도달, sitemap 7개 추가</td></tr>
+<tr><td data-l="ID">P0-7</td><td data-l="작업">조회 실패 = 미확인 처리</td><td data-l="파일·위치"><code>kakao</code>·<code>diag</code> 토지이용계획/실거래, <code>/set1/</code> 점검문구</td><td data-l="완료 기준(검수)">실패 시 "받는 중…" 남지 않음, 3상태(성공/미확인/자료없음) 분리, 점검시각 하드코딩 제거</td></tr>
+</tbody></table></div>
+<h3>P1 — 오늘 회차에 같이 (9건)</h3>
+<div class='tw'><table><thead><tr><th>ID</th><th>작업</th><th>파일·위치</th></tr></thead><tbody>
+<tr><td data-l="ID">P1-1</td><td data-l="작업"><code>/slope/</code> 실패 시 쿼터 복구</td><td data-l="파일·위치"><code>slope/index.html</code> (조회 성공 시 차감)</td></tr>
+<tr><td data-l="ID">P1-2</td><td data-l="작업"><code>/dealboard/</code> 390 안내문 SVG→HTML 오버레이(또는 폭 제한 줄바꿈)</td><td data-l="파일·위치"><code>dealboard/index.html</code></td></tr>
+<tr><td data-l="ID">P1-3</td><td data-l="작업"><code>/buyer-match/</code> 테마 토글 여백·버튼 폭</td><td data-l="파일·위치"><code>buyer-match/index.html</code></td></tr>
+<tr><td data-l="ID">P1-4</td><td data-l="작업"><code>/deep/</code> 헤더 select 폭·화살표 44px</td><td data-l="파일·위치"><code>deep/index.html</code>+<code>deep.css</code></td></tr>
+<tr><td data-l="ID">P1-5</td><td data-l="작업"><code>/set1/</code> 체크박스·뒤로 44px, placeholder 줄임</td><td data-l="파일·위치"><code>set1/index.html</code></td></tr>
+<tr><td data-l="ID">P1-6</td><td data-l="작업"><code>/kakao/</code>·<code>/diag/</code> 뒤로가기 중복 제거 + 액션바 하단 이동 + 판정 카드 상단 + <code>?q=</code> 수신 + <code>/diag/</code> 전환 버튼</td><td data-l="파일·위치">두 파일</td></tr>
+<tr><td data-l="ID">P1-7</td><td data-l="작업">비활성 CTA 대비(2.76~3.03:1 → 4.5:1)</td><td data-l="파일·위치">공통 CSS(<code>shared/kts-ui.css</code> 또는 각 페이지)</td></tr>
+<tr><td data-l="ID">P1-8</td><td data-l="작업"><code>/tour/</code> 오타, '?' 도우미 버튼 위치(하단 우측 고정)</td><td data-l="파일·위치"><code>tour</code>, <code>helper.js</code></td></tr>
+<tr><td data-l="ID">P1-9</td><td data-l="작업"><code>/kakao/</code> 저장: PNG 기본 + 인쇄 보조, 샘플 모드 제목 표기</td><td data-l="파일·위치"><code>kakao</code>·<code>diag</code></td></tr>
+</tbody></table></div>
+<h3>P2 — 입점 후 2주</h3>
+<p>반응형 그리드(홈 980px) · petmind 분할 렌더 · <code>/inbox/</code> 빈 화면 CTA·단위 · <code>/interior/</code> 원룸·매장 썸네일 · <code>/kakao/</code>·<code>/diag/</code> 공통 엔진 통합 · <code>master.js</code> PIN 서버 검증 · 단일 HTML 분리·캐시.</p>
+<hr>
+<h2>11. 미확인 · 다음 회차</h2>
+<ul>
+<li><strong>실시간 진단 경로</strong>(VWorld 접속 차단으로 폴백만 검수) — 회선 밖(대표님 폰/카톡 인앱)에서 1회 확인 필요.</li>
+<li><strong>2026 공시지가 7,386,000원/㎡</strong> — 원천 조회 불가로 씨야 보고만.</li>
+<li><strong>등기부 실제 PDF 2건</strong> 재현(요약본/본문) — 씨야 결과 파일로 확인.</li>
+<li><strong>카톡 인앱브라우저</strong>에서 <code>window.print()</code>·파일 저장·클립보드 동작 — 실기기 1회.</li>
+<li><code>/buyer-match/</code> 인증 부재, <code>/diag/</code> 지도 안내 명암비 1.03:1 — 씨야 보고, 이번에 재측정 못 함.</li>
+</ul>
+<hr>
+<h2>부록 A. 재현 자료 (작업 폴더 <code>qa1218/</code>)</h2>
+<ul>
+<li>원자료: <code>raw/{앱}_{m390|d1280}.json</code> (콘솔·실패요청·넘침·탭영역), <code>raw/measure390.json</code>(요소 좌표), <code>raw/kakao_flow.txt</code>(진단 결과 전문), <code>raw/extra390.json</code></li>
+<li>화면: <code>shots/</code> — 12종 × 390/1280 + 흐름 캡처(<code>kakao_flow_result</code>, <code>flow_set1</code>, <code>flow_slope2</code>, <code>flow_petmind</code>, <code>flow_buyer2</code>, <code>flow_interior1</code>)</li>
+<li>제미나이 응답 원문: <code>gemini_review.md</code></li>
+</ul>
+</div></body></html>
