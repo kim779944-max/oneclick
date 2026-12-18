@@ -22,6 +22,7 @@
 | 2026-12-13 | M-06 | 100곳 커뮤니티 가입 인사·도움 댓글·쪽지/문자 안내문 **12종 복붙 팩** 작성(가입 인사 4 · 댓글 4 · 쪽지·문자 4) | (저장소 파일 없음 · 유형별 곳수만 M-06 절에 적음) | `muse_out/community_100_templates.md` (신규) |
 | 2026-12-13 | M-07 | 아기 고양이·불독 **10초 × 4컷 분할 시트콤 대본 3편**(12컷) + 영상 아래 고정 댓글 3줄 | `photo-jibeon/index.html`, `gongbu/index.html`, `slope/index.html` | `muse_out/cat_series_scripts_10s.md` (신규) |
 | 2026-12-13 | M-08 | `사진으로 지번 찾기`·`매수손님 매칭장` **홍보 원고 6편**(스레드 3 + 블로그 3) | `photo-jibeon/index.html`, `buyer-match/index.html` | `muse_out/photo_jibeon_buyer_match_promo.md` (신규) |
+| 2026-12-18 | M-10 | [유튜브 부동산] 1화 '사는 집 14억, 세 주는 집 12억'(13컷·130초) 실사 영상 제작 | muse_out/ep001_20261219_jongbuse_지시서.md | ep001_20261219_jongbuse_v1.mp4 |
 
 ---
 
