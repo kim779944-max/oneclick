@@ -608,6 +608,7 @@ details.adv .keyrow{margin-top:7px}
     <p class="addrline" id="addr">주소 <b>—</b> · 위도 —, 경도 —</p>
     <p class="addrline hide" id="pcInfo" style="color:#FFC98F"></p>
     <p class="addrline hide" id="pv" style="color:#FFC98F"></p>
+    <div id="kmCtaPv" hidden></div><!-- 036 한도 소진 → 크몽 바로 결제 -->
     <p class="addrline" id="dist">15° 넘는 땅 <b>—</b> · 25° 넘는 땅 <b>—</b></p>
     <p class="addrline" style="color:#8FA1B8">위 지도 카드의 <b>[확인하기]</b>를 누르면 이 결과가 전체뷰로 펼쳐지고, 거기서 <b>[저장]·[공유하기]</b>로 넘어갑니다.</p>
   </section>
@@ -660,14 +661,14 @@ details.adv .keyrow{margin-top:7px}
     </div>
     <div class="meter"><span>오늘 남은 무료</span><span class="dots" id="dots"><i></i><i></i><i></i></span><b id="leftN">3곳</b></div>
     <div class="unlock" id="unlock">
-      <span id="ulMsg">이용권 코드를 넣으면 10건이 열립니다. 코드는 문자로 신청하면 보내 드립니다.</span>
+      <span id="ulMsg">이용권 코드를 넣으면 10건이 열립니다. 크몽에서 결제하면 이용권 코드가 바로 옵니다.</span>
       <div class="r" id="ulRow">
         <input id="ulCode" placeholder="이용권 코드 (예: SL2611-1234)" autocomplete="off">
         <button type="button" id="ulGo">확인</button>
       </div>
     </div>
-    <a class="btn" id="buy" href="sms:01020022899">10건권 신청 (문자)</a>
-    <p class="note">· 결제는 이 사이트에서 받지 않습니다. 문자로 신청하시면 입금 안내와 이용권 코드를 보내 드립니다.<br>· 하루 3건 무료를 다 쓰면 새 지번은 <b>미리보기(워터마크)</b>로 열리고, 저장한 그림에 안내선이 들어갑니다. 자정(한국시간 0시)에 다시 3건이 채워집니다.</p>
+    <a class="btn" id="buy" href="https://kmong.com/gig/886727" target="_blank" rel="noopener">10건권 9,000원 · 크몽에서 바로 결제 →</a>
+    <p class="note">· 하루 3건 무료를 다 쓰면 새 지번은 <b>미리보기(워터마크)</b>로 열리고, 저장한 그림에 안내선이 들어갑니다. 자정(한국시간 0시)에 다시 3건이 채워집니다.</p>
   </details>
 
   <!-- 031·540~543 — 사진으로 경사도 · 정면 경사도 · 거리재기 (「똑똑한 카메라」 원리 편입, 칸 단위) -->
@@ -748,6 +749,7 @@ details.adv .keyrow{margin-top:7px}
     <div class="two"><button class="btn" type="button" id="savePng">저장</button><button class="btn ghost" type="button" id="shareBtn">공유하기</button></div>
     <button type="button" class="rcopy" id="copyTxt">문구 복사 (카톡·문자에 붙여넣기)</button>
     <p class="rnote">지형은 <b>공개 수치표고(SRTM 계열 30m)를 5m 격자로 다시 계산</b>한 값입니다. 인허가·설계·매매 판단의 최종 수치는 국토정보플랫폼 <b>5m 수치지형도</b>와 공부(公簿)·관청 확인이 기준입니다.</p>
+    <div id="kmCta"></div><!-- 036 결과 하단 → 크몽 바로 결제 -->
     <p class="rcredit" id="resCredit"><a href="https://autooneclick.com/?g=realty2" target="_blank" rel="noopener">autooneclick.com</a></p>
   </div>
 </div></div>
@@ -1857,6 +1859,7 @@ function paintQuota(){
   var ul=$('#unlock');
   if(S.cred>0&&!master()){ $('#ulMsg').innerHTML='<span class="okmsg">✓ 이용권 '+S.cred+'건 남음</span> — 새 지번도 그대로 분석됩니다.'; }
   else if(master()){ $('#ulMsg').innerHTML='<span class="okmsg">✓ 마스터 모드</span> — 횟수 제한 없이 열립니다.'; }
+  var kp=document.getElementById('kmCtaPv'); if(kp) kp.hidden=!S.preview;   /* 036 */
   var pv=$('#pv');
   if(pv){ if(S.preview){ pv.classList.remove('hide'); pv.innerHTML='<b>오늘 무료 3건을 모두 쓰셨습니다.</b> 이 지번은 미리보기로 열렸고, 저장한 그림에 안내선이 들어갑니다. 내일 자정에 다시 3건이 채워지고, 10건권 9,000원으로 지금 바로 열 수도 있습니다.' } else pv.classList.add('hide'); }
 }
@@ -4272,7 +4275,6 @@ setNavLinks();
   try{ $('#q').value=q0; doSearch() }catch(e){}
 })();
 requestRender(); buildTerrain(); drawProfile(); if(!window.__ktsSearched) parcelFetch(S.lat,S.lon);   /* 504 — 주소로 열었으면 applyPlace 가 이미 (fit 포함) 조회 중 */
-$('#buy').href='sms:01020022899?body='+encodeURIComponent('[KTS 경사도] 10건권 9,000원 신청합니다. 입금 안내와 이용권 코드 부탁드립니다.');
 setTimeout(function(){ $('#hint').classList.add('off') },6000);
 window.addEventListener('resize',function(){ fitCanvas(); requestRender(); drawProfile(); nudgeTerrain(); paintRangeNotice() });
 window.addEventListener('orientationchange',function(){ setTimeout(function(){ fitCanvas(); requestRender(); drawProfile(); nudgeTerrain() },300) });
@@ -4713,8 +4715,10 @@ window.addEventListener('orientationchange',function(){ setTimeout(function(){ f
   g.KTSSlopeCam = { cam: CS, map: M, dist: DS, tilt: TILT, detect: detect };
 })();
 </script>
-<script src="../helper.js?v=20261125c"></script>
+<script src="../helper.js?v=20261218f"></script>
 <script src="/shared/pwa-install.js?v=20261126" data-name="경사도" data-start="/slope/" data-manifest="/shared/pwa/slope.webmanifest" defer></script>
 <script src="/shared/back.js?v=20261129a" defer></script>
 <script src="/shared/visit-kv.js?v=20261208a" data-app="slope" defer></script><!-- 454 앱별 방문수 -->
+<script>window.KTS_CTA_CFG=[{kind:'slope',mount:'#kmCta',sub:'한방팩도 한 번에 보기 →'},{kind:'slope',mount:'#kmCtaPv'}];</script>
+<script src="/shared/kmong-cta.js?v=20261218f"></script>
 </body></html>

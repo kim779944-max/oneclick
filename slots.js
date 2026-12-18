@@ -214,7 +214,7 @@
         '<div class="ksl-sec"><b class="t">③ 카톡 친구 초대</b><span class="ln">1칸 추가 = 친구 3명 · 2칸 추가 = 친구 5명 <b style="color:#FFC98F">(확인 후 해금)</b><br>내 초대 링크 <code data-a="link">' + esc(refLink()) + '</code></span>' +
         '<button type="button" class="ksl-b g" style="margin-top:6px;width:100%" data-a="share">초대 링크 보내기</button>' +
         '<span class="ln" style="display:block;margin-top:5px;color:#7C8DA6">친구가 들어온 숫자는 자동으로 세지 않습니다. 대표님이 확인한 뒤 코드로 열어 드립니다.</span></div>' +
-        '<div class="ksl-sec"><b class="t">결제 방법</b><span class="ln">① 크몽·스마트스토어 ② 계좌이체 ③ 이용권 코드 — 이 사이트에서는 카드 결제를 받지 않습니다.</span>' +
+        '<div class="ksl-sec"><b class="t">결제 방법</b><span class="ln">① 크몽 바로 결제 ② 계좌이체 ③ 이용권 코드 — 카드는 크몽에서 바로 결제됩니다.</span>' +
         payAcct('칸 추가') + '</div>' +
         '<p class="ksl-note">금액·부가세·입금 계좌는 결제 단계에서 안내합니다.</p>' +
         '<button type="button" class="ksl-b g" style="width:100%;margin-top:8px" data-a="close">닫기</button>',

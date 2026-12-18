@@ -224,13 +224,14 @@
       '<div class="kpay-sec"><b class="t"><em>①</em>카드 결제 — 크몽</b>' +
       '<div class="ln"><b>카드</b>로 내시려면 <b>크몽</b>에서 같은 상품을 결제하시면 됩니다. 카드영수증·현금영수증이 그 자리에서 발급됩니다.</div>' +
       '<div class="ln">크몽에서 <b>‘KTS 원클릭’</b>을 검색하시면 나옵니다. 결제 뒤 받으신 <b>이용권 코드</b>를 ③에 넣으면 이 화면에서 바로 열립니다.</div>' +
+      '<a class="kpay-b p" href="https://kmong.com/gig/886727" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100%;min-height:44px;margin-top:8px;text-decoration:none">원클릭 올인원 · 크몽에서 바로 결제 →</a>' +
       '<div class="ln">스마트스토어에서도 같은 상품을 팝니다.</div></div>' +
       accountHtml({ label: label }) +
       '<div class="kpay-sec"><b class="t"><em>③</em>이용권 코드 넣기</b>' +
       '<div class="ln">문자로 받은 코드(KS+연월-4자리)를 넣으면 이번 달 이용권이 열립니다. 지난달 코드는 열리지 않습니다.</div>' +
       '<div class="kpay-row"><input data-a="code" placeholder="예: KS2611-XXXX" autocomplete="off" aria-label="이용권 코드"><button type="button" class="kpay-b p" style="width:auto;padding:10px 14px" data-a="go">확인</button></div>' +
       '<div class="ln" data-a="ok" hidden style="margin-top:6px;color:#9BE7A8"></div></div>' +
-      '<p class="kpay-note">이용권 코드는 그 달에만 열립니다. 손님의 카드번호·계좌번호는 저장하지 않고, 결제도 이 화면에서 하지 않습니다.</p>' +
+      '<p class="kpay-note">이용권 코드는 그 달에만 열립니다. 손님의 카드번호·계좌번호는 저장하지 않습니다. 카드 결제는 크몽에서 바로 됩니다.</p>' +
       (master() ? '<p class="kpay-note" style="color:#FFA24D">마스터 · ' + (full() ? '계좌 입력됨 · ' + SRC_NAME[acct().src] : '계좌 미설정 — admin.html 에서 3칸') + ' · 이번 달 코드 ' + codeOf() + '</p>' : '');
 
     sheet(html, function (el, close) {

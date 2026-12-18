@@ -108,7 +108,7 @@
     if (w.KTSPay) { w.KTSPay.open(opt); return; }
     if (!PAY_BASE) { toastMsg('결제 안내를 열지 못했습니다 — 문자로 문의해 주세요'); return; }
     var s = d.createElement('script');
-    s.src = PAY_BASE + 'pay.js?v=20261124e';
+    s.src = PAY_BASE + 'pay.js?v=20261218f';
     s.onload = function () { if (w.KTSPay) w.KTSPay.open(opt); else toastMsg('결제 안내를 열지 못했습니다 — 문자로 문의해 주세요'); };
     s.onerror = function () { toastMsg('결제 안내를 열지 못했습니다 — 문자로 문의해 주세요'); };
     (d.head || d.documentElement).appendChild(s);
@@ -124,7 +124,7 @@
     var big = i > 0 ? txt.slice(0, i).trim() : txt;
     var tail = i > 0 ? txt.slice(i) : '';
     bar.innerHTML = '<b><em>' + esc(big) + '</em>' + (tail ? ' ' + esc(tail) : '') + '</b>' +
-      '<span>' + esc(CFG.freeSub || '오늘 무료로 쓰고, 더 쓸 때만 [그 이상 쓰기]를 누르세요. 결제는 이 화면에서 하지 않습니다.') + '</span>' +
+      '<span>' + esc(CFG.freeSub || '오늘 무료로 쓰고, 더 쓸 때만 [그 이상 쓰기]를 누르세요.') + '</span>' +
       (CFG.more ? '<button class="m" type="button">그 이상 쓰기 ▾</button>' +
         '<div class="kux-more-in" hidden>' + CFG.more + '</div>' : '');
     var anchor = CFG.after ? d.querySelector(CFG.after) : null;
