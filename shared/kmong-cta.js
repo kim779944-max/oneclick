@@ -21,11 +21,11 @@
     contract: '크몽에서 바로 결제 →'
   };
   var CSS =
-    '.kmcta{box-sizing:border-box;margin:12px 0 4px;padding:14px 14px 12px;border:1px solid #22324e;border-radius:14px;' +
+    '.kmcta{box-sizing:border-box;margin:14px 0 6px;padding:16px;border:1px solid #22324e;border-radius:14px;' +
     'background:#0f1c30;color:#e9effb;font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;text-align:left;' +
     'word-break:keep-all;overflow-wrap:anywhere;max-width:100%}' +
     '.kmcta[hidden]{display:none!important}' +
-    '.kmcta .km-t{margin:0 0 10px;font-size:14px;line-height:1.55;font-weight:700;color:#e9effb}' +
+    '.kmcta .km-t{margin:0 0 12px;font-size:14px;line-height:1.55;font-weight:700;color:#e9effb}' +
     '.kmcta .km-b{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;min-height:46px;' +
     'padding:10px 14px;border-radius:12px;background:linear-gradient(90deg,#ff6b00,#ffa347);color:#0b1526!important;' +
     'font-size:15px;font-weight:800;line-height:1.3;text-align:center;text-decoration:none!important;border:0}' +
