@@ -20,6 +20,7 @@
   var PROXY = BASE + '/api/gov-proxy';
   var VW_KEY = '0C4AD93D-75D2-447B-B533-C5ADDD4A5B2F';                       /* 브이월드 — autooneclick.com 도메인 전용 */
   var DG_FALLBACK = '0d89734b150bc7aa2fea54bfb25c64a1e5119fc2345dab1f047c39b84b810a3c';                  /* 공공데이터포털 — 서버 키 등록 전 임시. 등록 확인 뒤 '' */
+  var KAKAO_KEY = '2f8d294507b9f6b2294bef46032ed3c9';   /* 카카오 주소검색 전용 — listing/gb2.js 와 같은 키(037 백업 조회) */
   var DOMAIN = 'autooneclick.com';
   var SK = 'kts_gov_status_v1';
   var st = null;
@@ -49,5 +50,5 @@
     var cb = /[?&]callback=([^&]*)/.exec(u);
     return PROXY + '?u=' + encodeURIComponent(strip(u.replace(/([?&])callback=[^&]*&?/, '$1'))) + (cb ? '&callback=' + cb[1] : '');
   }
-  w.KTS_GOV = { BASE: BASE, PROXY: PROXY, vwKey: VW_KEY, dgKey: DG_FALLBACK, domain: DOMAIN, dg: dg, vw: vw, ready: ready, state: function () { return st; } };
+  w.KTS_GOV = { BASE: BASE, PROXY: PROXY, vwKey: VW_KEY, dgKey: DG_FALLBACK, kakaoKey: KAKAO_KEY, domain: DOMAIN, dg: dg, vw: vw, ready: ready, state: function () { return st; } };
 })(window);

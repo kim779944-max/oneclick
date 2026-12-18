@@ -427,7 +427,8 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     <p class="note">공개 공공자료 기반 열람·브리핑용이며 공식 직인 문서가 아닙니다. 입력한 주소·담은 필지는 이 화면 안에서만 쓰고 저장하지 않습니다.</p>
   </section>
 </main>
-<script src="/shared/gov.js?v=20261218d"></script><!--034: 공공 API 공통 접속기(키 한 곳)-->
+<script src="/shared/gov.js?v=20261219a"></script><!--034: 공공 API 공통 접속기(키 한 곳)-->
+<script src="/shared/addr-fix.js?v=20261219a"></script><!--037: 읍·면·동 오타 보정 + 백업 주소 조회-->
 <script>
 (function (g) {
   'use strict';
@@ -485,7 +486,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       return r.result.featureCollection.features || [];
     });
   };
-  K.geo = function (q) {
+  function vwGeo(q) {
     function one(type) {
       return K.vw('req/address', { service: 'address', request: 'getcoord', version: '2.0', crs: 'EPSG:4326', type: type, address: q }).then(function (r) {
         r = (r && r.response) || {}; if (r.status === 'NOT_FOUND') return null; if (r.status !== 'OK') throw new Error(/PARAM|RANGE|TYPE/.test((r.error || {}).code) ? 'addr' : 'net');
@@ -493,7 +494,8 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       });
     }
     return one('parcel').then(function (a) { return a || one('road'); }).then(function (a) { if (!a) throw new Error('addr'); return a; });
-  };
+  }
+  K.geo = function (q) { return KTS_ADDR.geo(q, vwGeo); };   /* 037 — 브이월드 먼저, 못 찾으면 오타 보정, 장애면 카카오 주소검색 */
 
   /* ---------- 카드 그리기 ---------- */
   function card(k, t, b) { return '<div class="card" data-k="' + k + '"><h2>' + t + '</h2><div class="bd">' + b + '</div></div>'; }
@@ -945,7 +947,10 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     step(2); history.pushState({ k: 2 }, '');
     K.geo(a).then(function (c) {
       if (my !== seq) return;
-      if (c.addr && c.addr !== a) { var q = $('#kOut .q'); if (q) q.innerHTML = esc(a) + '<small>→ ' + esc(c.addr) + '</small>'; }
+      if (c.fix) {   /* 037 — 조회로 확인된 오타 보정. 입력칸 글자는 그대로 두고 결과 줄에만 */
+        var fq = $('#kOut .q'); if (fq) fq.innerHTML = esc(a) + '<small>' + esc(c.fix.from) + ' → ' + esc(c.fix.to) + ' · ' + esc(c.addr) + '</small>';
+        $('#kCta').href = $('#kCta').href.replace(enc, encodeURIComponent(c.q));
+      } else if (c.addr && c.addr !== a) { var q = $('#kOut .q'); if (q) q.innerHTML = esc(a) + '<small>→ ' + esc(c.addr) + '</small>'; }
       land(c, my);
     }, function (e) {
       if (my !== seq) return;
@@ -953,7 +958,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       var q = $('#kOut');
       q.innerHTML = '<p class="err">' + (e && e.message === 'addr'
         ? '주소를 찾지 못했습니다 — 시·군·동을 함께 넣어 주세요.<br>예: 서울 동대문구 장안동 310-4 · 포천시 화현면 화현리 산 302-3'
-        : '지도 자료가 응답하지 않습니다 — 잠시 뒤 다시 조회해 주세요.') + '</p>'
+        : KTS_ADDR.down + '<br><small>' + KTS_ADDR.links + '</small>') + '</p>'
         + '<button type="button" class="btn2" id="kRetry">다시 조회</button>';
     });
   }
@@ -976,7 +981,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       near(rings, pr, my);
       useCard(S.pnu, my);
       book(c, pr, jb, my);
-    }, function () { if (my === seq) noParcel(); });
+    }, function () { if (my === seq) noParcel(true); });
   }
   /* 033 — 결과 첫 화면 판정 한 줄(경사·맹지·공시지가) + 실패 칸이 있으면 '일부 미확인' 배지 */
   function vdUpdate() {
@@ -997,12 +1002,16 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     if (/^\d{19}$/.test(S.pnu || '') && isFinite(+S.lat) && isFinite(+S.lon)) u += '&pnu=' + S.pnu + '&ll=' + (+S.lon).toFixed(7) + ',' + (+S.lat).toFixed(7);
     b.href = u + '&from=kakao_diag';
   }
-  function noParcel() {
+  function noParcel(down) {
+    if (down) {   /* 037 — 지도 서버 장애: 예시 주소는 저장된 실측값, 나머지는 점검 안내 */
+      if (!$('#kVwDown')) $('#kOut').insertAdjacentHTML('afterbegin', '<div class="pvwarn" id="kVwDown" style="font-size:12.5px">' + KTS_ADDR.partial + '<br>' + KTS_ADDR.links + '<button type="button" class="btn2" id="kRetry">다시 조회</button></div>');
+      if (paintSample(K.state.addr)) { put('use', miss('use')); $('#kVdT').textContent = '저장된 조회값입니다 — 아래 칸에서 확인해 주세요'; return; }
+    }
     setCell('booknote', '이 지점의 지적 자료를 받지 못했습니다 — 잠시 뒤 다시 조회해 주세요.');
     put('slope', '<p class="s">지적 자료가 없어 계산하지 않았습니다.</p>');
     put('meng', miss('meng'));
     put('use', miss('use'));
-    K.state.miss = { parcel: 1 }; K.state.meng = 'unknown'; vdUpdate();
+    K.state.miss = { parcel: 1 }; K.state.meng = 'unknown'; vdUpdate(); if (down) $('#kVdT').textContent = '지금은 판정할 수 없습니다 — 지도 서버 응답 없음';
     setCell('sale', ''); setCell('salewhy', '지적 자료를 받지 못했습니다.');
   }
 
@@ -2352,11 +2361,11 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         var pre = hbPre(c.addr || q);
         hbMapEnsure(c.lon, c.lat); hbFit(src.bb); HB.map.pre = pre;
         var ok = !!hbAddItem(src, pre);
-        if (ok) { hbEl('hbAddr').value = ''; } else toast('이미 담은 필지입니다');
+        if (ok) { hbEl('hbAddr').value = ''; if (c.fix) toast(c.fix.from + ' → ' + c.fix.to + '으로 찾아 담았습니다'); } else toast('이미 담은 필지입니다');
         hbSync(); hbDraw(); hbLoad().then(hbDraw);
         return ok;
       }).catch(function (e) {
-        er.textContent = e && e.message === 'addr' ? '주소를 찾지 못했습니다 — 지번까지 넣어 주세요 (예: 서울 동대문구 장안동 310-4)' : '지금 주소 조회가 막혔습니다 — 잠시 뒤 다시 담아 주세요';
+        er.textContent = e && e.message === 'addr' ? '주소를 찾지 못했습니다 — 지번까지 넣어 주세요 (예: 서울 동대문구 장안동 310-4)' : '브이월드(국토교통부 지도 서버)가 응답하지 않습니다 — 서버 점검 중일 수 있습니다. 잠시 뒤 다시 담아 주세요';
         er.hidden = false; return false;
       }).then(function (v) { go.disabled = false; return v; });
     }
