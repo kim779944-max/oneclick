@@ -53,6 +53,27 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   .tbtn.go{border-color:rgba(255,107,0,.5);color:#FFD6B8}
   .tbtn .sm{display:none}
 
+  /* ───── 038 채널 바로가기 (주소는 status.json channels) ───── */
+  .chbar{position:sticky;top:var(--topH,49px);z-index:25;background:rgba(7,13,29,.93);backdrop-filter:blur(12px);
+    border-bottom:1px solid var(--line)}
+  .chbar .in{max-width:1220px;margin:0 auto;display:flex;flex-wrap:nowrap;align-items:center;gap:8px;padding:8px 14px;
+    overflow-x:auto;scrollbar-width:none}
+  .chbar .in::-webkit-scrollbar{display:none}
+  .chip{flex:none;min-height:44px;padding:0 16px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;
+    gap:5px;font-size:12px;font-weight:800;line-height:1.25;white-space:nowrap;
+    border:1px solid rgba(255,107,0,.5);color:#FFD6B8;background:rgba(255,107,0,.10)}
+  .chip .pt{width:6px;height:6px;border-radius:50%;background:var(--orange);flex:none}
+  .chip.wait{color:var(--ink3);border:1px dashed var(--line2);background:rgba(12,23,48,.6)}
+  .chip small{font-size:10px;font-weight:700}
+  @media(max-width:759px){
+    .chbar .in{gap:6px;padding:8px 12px}
+    .chip{flex:1 0 auto;padding:0 8px;gap:3px}
+    .chip.wait{flex-direction:column;gap:0}
+  }
+  .chrow{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:6px 12px;margin-top:6px;
+    border:1px solid var(--line);border-radius:11px;background:#0b1529;font-size:13px;font-weight:700}
+  .chrow span:last-child{color:var(--orange2);flex:none}
+
   .led{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
   .led.g{background:var(--green);box-shadow:0 0 0 3px rgba(34,197,94,.15)}
   .led.b{background:var(--blue);box-shadow:0 0 0 3px rgba(76,141,255,.15)}
@@ -627,6 +648,9 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
   </div>
 </header>
 
+<!-- 038 — 채널 바로가기. 칩은 status.json 의 channels 로 그린다 -->
+<nav class="chbar" id="chBar" aria-label="채널 바로가기" hidden><div class="in" id="chIn"></div></nav>
+
 <!-- 024 — 보기 두 칸: 현황판 / 군단 회의실 -->
 <nav class="mt-tabs" role="tablist" aria-label="상황판 보기">
   <button type="button" role="tab" id="mtTabBoard" aria-selected="true">📊 현황판</button>
@@ -774,6 +798,18 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
       <button class="x" id="pClose" aria-label="닫기">✕</button>
     </div>
     <div id="pBody"></div>
+  </div>
+</div>
+
+<!-- 038 — 채널 목록 시트(자체 주소가 없고 links 가 있을 때) -->
+<div class="sheet" id="chSheet" aria-hidden="true">
+  <div class="scrim" id="chScrim"></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="chName">
+    <div class="hd">
+      <div><div class="nm" id="chName">—</div></div>
+      <button class="x" id="chClose" aria-label="닫기">✕</button>
+    </div>
+    <div id="chBody"></div>
   </div>
 </div>
 
@@ -1237,13 +1273,56 @@ addEventListener("unhandledrejection",function(e){try{window.__ktsErr.push("prom
     });
   }
 
+  /* ── 038 채널 바로가기 ── 주소의 원본은 status.json channels 한 곳 */
+  function chUrl(u){ return typeof u === 'string' && /^https?:\/\/[^\s]+$/i.test(u.trim()) ? u.trim() : ''; }
+  function chEl(tag, cls, txt){ var e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; }
+  function chLink(cls, url){ var a = chEl('a', cls); a.href = url; a.target = '_blank'; a.rel = 'noopener'; return a; }
+  function chSheet(on){ $('#chSheet').classList.toggle('on', on); $('#chSheet').setAttribute('aria-hidden', String(!on)); }
+  function chOpen(name, links){
+    $('#chName').textContent = name + ' — 가입 ' + links.length + '곳';
+    var b = $('#chBody'); b.textContent = '';
+    links.forEach(function(l){
+      var a = chLink('chrow', chUrl(l.url));
+      a.appendChild(chEl('span', '', String(l.name || ''))); a.appendChild(chEl('span', '', '↗')); b.appendChild(a);
+    });
+    chSheet(true);
+  }
+  function chTop(){ document.documentElement.style.setProperty('--topH', $('.top').offsetHeight + 'px'); }
+  function drawChannels(d){
+    var list = d && Array.isArray(d.channels) ? d.channels.filter(function(c){ return c && c.name; }) : [];
+    var box = $('#chIn'); box.textContent = '';
+    list.forEach(function(c){
+      var name = String(c.name), short = String(c.short || name), url = chUrl(c.url), el;
+      var links = (Array.isArray(c.links) ? c.links : []).filter(function(l){ return l && chUrl(l.url); });
+      if (url || links.length){
+        el = url ? chLink('chip', url) : chEl('button', 'chip');
+        el.appendChild(chEl('span', 'pt')); el.appendChild(chEl('span', '', short)); el.appendChild(chEl('span', '', url ? '↗' : '▾'));
+        el.setAttribute('aria-label', name + (url ? ' 새 창으로 열기' : ' 목록 ' + links.length + '곳 열기'));
+        if (!url) el.onclick = function(){ chOpen(name, links); };
+      } else {
+        el = chEl('button', 'chip wait');
+        el.appendChild(chEl('span', '', short)); el.appendChild(chEl('small', '', '준비 중'));
+        el.setAttribute('aria-disabled', 'true');
+        el.onclick = function(){ toast(name + ' — 준비 중입니다. 주소가 정해지면 바로 연결합니다.'); };
+      }
+      if (el.tagName === 'BUTTON') el.type = 'button';
+      box.appendChild(el);
+    });
+    $('#chBar').hidden = !list.length;
+    chTop();
+  }
+  $('#chClose').onclick = $('#chScrim').onclick = function(){ chSheet(false); };
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') chSheet(false); });
+  if (window.ResizeObserver) new ResizeObserver(chTop).observe($('.top'), {box:'border-box'});
+  else window.addEventListener('resize', chTop);
+
   /* ── 전체 다시 그리기 ── */
   function render(){
     if (!DATA) return;
     REPORTS = buildReports();
     var before = SCENE;
     SCENE = decideScene();
-    drawStage(); drawPlates(); drawSum(); drawSeats(); drawDepts(); drawApprove(); drawNotices();
+    drawStage(); drawPlates(); drawSum(); drawSeats(); drawDepts(); drawApprove(); drawNotices(); drawChannels(DATA);
     if (before !== SCENE && CUR_SHEET) { /* 시트는 그대로 둔다 */ }
     $('#stamp').innerHTML = '마지막 갱신 · <b>' + esc(fmtTime(DATA.updated)) + '</b> (' + esc(ago(DATA.updated)) + ') · ' + esc(DATA.updatedBy || '지니');
   }
