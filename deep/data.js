@@ -30,7 +30,7 @@
   /* ── 실거래 ── 열쇠: 심화편 → 기존 매물장(bizcard) 것 → 없음 */
   function key() { var k = ''; try { k = localStorage.getItem('kts_deep_txkey') || ''; } catch (e) { } return k || (g.KTS_TX && g.KTS_TX.key()) || ''; }
   var SVC = { '상업·업무': 'RTMSDataSvcNrgTrade', '토지': 'RTMSDataSvcLandTrade', '단독·다가구': 'RTMSDataSvcSHTrade' };
-  var WHY = { key: '열쇠가 없거나 맞지 않습니다 — /ops/ 설정에서 넣어 주세요', limit: '오늘 조회 한도를 넘었습니다', http: '실거래 서버가 응답하지 않습니다' };
+  var WHY = { key: '실거래 자료를 지금 불러올 수 없습니다 — 잠시 뒤 다시 시도해 주세요', limit: '지금은 실거래 조회가 많아 잠시 불러올 수 없습니다 — 잠시 뒤 다시 시도해 주세요', http: '실거래 서버가 응답하지 않습니다 — 잠시 뒤 다시 시도해 주세요' };
   function fail(code) { var e = new Error(code); e.code = code; return e; }
   function slim(r, svc) {                    /* 실제 응답 이름: 상업·업무 = buildingAr·plottageAr, 토지 = dealArea, 단독 = totalFloorAr */
     var land = svc === 'RTMSDataSvcLandTrade', area = n(r.buildingAr) || n(r.dealArea) || n(r.totalFloorAr) || n(r.excluUseAr), share = s(r.shareDealingType), lot = land ? area : n(r.plottageAr);
@@ -41,6 +41,7 @@
     var ck = 'kts_deep_tx_' + lawd + '_' + ym + '_' + svc, hit = ls(ck);
     if (hit && !fresh && Date.now() - hit.t < 30 * 864e5) return Promise.resolve(hit.a);
     var k = key(), url = BASE + svc + '/get' + svc + '?serviceKey=' + (k.indexOf('%') >= 0 ? k : encodeURIComponent(k)) + '&LAWD_CD=' + lawd + '&DEAL_YMD=' + ym + '&numOfRows=1000&pageNo=1&_type=json';
+    if (g.KTS_GOV && g.KTS_GOV.dg) url = g.KTS_GOV.dg(url);      /* 044 — 공용 통로 */
     function go(left) {
       return fetch(url, { cache: 'no-store' }).then(function (r) { return r.text().then(function (t) {
         var j = null; try { j = JSON.parse(t); } catch (e) { }

@@ -710,8 +710,8 @@
   }
 
   function panelVerify(s) {
-    return '<div class="kk-hd"><b>본인 간편인증</b><span class="k">🔑 4개 지급</span><button class="x" data-a="close" aria-label="닫기">✕</button></div>' +
-      '<p class="kk-lead">인증하면 <b style="color:#FFC98F">🔑 열쇠 4개</b>와 <b style="color:#FFC98F">4칸 박스</b>를 드립니다. 4칸은 자유롭게 담고 바꿀 수 있습니다.</p>' +
+    return '<div class="kk-hd"><b>무료 3건 외 추가 이용권 받기</b><span class="k">본인확인 · 🔑 4개 추가 지급</span><button class="x" data-a="close" aria-label="닫기">✕</button></div>' +
+      '<p class="kk-lead">모든 도구는 인증 없이 하루 3건까지 무료로 쓸 수 있습니다.<br>그와 별개로, 인증하시면 <b style="color:#FFC98F">🔑 열쇠 4개</b>와 <b style="color:#FFC98F">4칸 박스</b>를 추가로 드립니다. 4칸은 자유롭게 담고 바꿀 수 있습니다.</p>' +
       '<div class="kk-sec" data-a="form"><b class="t">이름 · 전화번호</b>' +
       '<div class="kk-row"><input data-a="nm" placeholder="이름" autocomplete="name"></div>' +
       '<div class="kk-row"><input data-a="tel" placeholder="010-0000-0000" inputmode="tel" autocomplete="tel"></div>' +
@@ -820,8 +820,8 @@
     }
     g += '<button class="c lk" data-a="openslot"><span class="e">🔒</span><b>' + (s.slots + 1) + '칸</b></button>';
     el.innerHTML = '<div class="ks-strip"><div class="h"><em>🔑 ' + (s.verified ? '내 박스' : '내 박스 4칸') + '</em>' +
-      '<span class="keys">' + (s.verified ? ('열쇠 ' + s.keys + '개') : '인증하면 열쇠 4개') + '</span><span class="sp"></span>' +
-      '<button data-a="open">' + (s.verified ? '박스 관리' : '인증하고 받기') + '</button></div>' +
+      '<span class="keys">' + (s.verified ? ('열쇠 ' + s.keys + '개') : '무료 3건 외 열쇠 4개') + '</span><span class="sp"></span>' +
+      '<button data-a="open">' + (s.verified ? '박스 관리' : '추가 이용권 받기') + '</button></div>' +
       '<div class="g" style="grid-template-columns:repeat(' + Math.min(5, s.slots + 1) + ',1fr)">' + g + '</div></div>';
     el.onclick = function (e) {
       var b = e.target.closest ? e.target.closest('[data-a]') : null;
@@ -839,7 +839,7 @@
   function badge() {
     var s = load();
     Array.prototype.forEach.call(d.querySelectorAll('[data-kk-badge]'), function (el) {
-      el.textContent = '🔑 이용권 ' + s.keys + '장';   /* 11장 P2 — 숫자만 두지 않고 뜻을 풀어 씀 */
+      el.textContent = s.verified ? '🔑 이용권 ' + s.keys + '장' : '🔑 무료 3건 외 이용권';   /* 11장 P2 — 숫자만 두지 않고 뜻을 풀어 씀 */
       el.setAttribute('data-v', s.verified ? '1' : '0');
     });
   }

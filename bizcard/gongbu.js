@@ -41,6 +41,7 @@
   }
 
   function jsonp(url, ms) {
+    if (/[?&]key=(&|$)/.test(url)) return Promise.resolve({ __err: 'nokey' });   /* 044 — 키가 없으면 빈 키로 부르지 않는다 */
     return new Promise(function (res) {
       var cb = '__ktsbc' + Math.floor(Math.random() * 1e7),
         s = document.createElement('script'), done = false;
@@ -53,7 +54,8 @@
       var tm = setTimeout(function () { fin({ __err: 'timeout' }) }, ms || 12000);
       window[cb] = function (d) { clearTimeout(tm); fin(d) };
       s.onerror = function () { clearTimeout(tm); fin({ __err: 'network' }) };
-      s.src = url + (url.indexOf('?') < 0 ? '?' : '&') + 'callback=' + cb;
+      var u = url + (url.indexOf('?') < 0 ? '?' : '&') + 'callback=' + cb;
+      s.src = (g.KTS_GOV && KTS_GOV.vw) ? KTS_GOV.vw(u) : u;   /* 044 — 서버 통로가 열려 있으면 그리로 */
       document.head.appendChild(s);
     });
   }
@@ -62,7 +64,7 @@
   function http(url, ms, tries) {
     tries = (tries == null) ? 2 : tries;
     return enqueue(function () { return jsonp(url, ms) }).then(function (r) {
-      if (r && r.__err && tries > 1) return http(url, ms, tries - 1);
+      if (r && r.__err && r.__err !== 'nokey' && tries > 1) return http(url, ms, tries - 1);
       return r;
     });
   }

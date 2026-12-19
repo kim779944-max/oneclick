@@ -11,6 +11,9 @@
   function cur() { return DB.cases[id] || null; }
   function view(c) { c = Object.assign({}, c || {}); delete c.internal; return c; }
   function msg(t) { $('#msg').textContent = t || ''; }
+  /* 044 — 못 받았을 때: 까닭 + 다시 받기 버튼 */
+  var AGAIN = { gb: '4대 공부 다시 받기', tx: '실거래 받기' };
+  function msgRe(t, acts) { $('#msg').innerHTML = '<span></span>' + acts.map(function (a) { return '<button type="button" class="b" data-a="' + a + '">' + AGAIN[a] + '</button>'; }).join(''); $('#msg span').textContent = t; }
   function save() {
     var c = cur(); if (c) c.updated = new Date(Date.now() + 324e5).toISOString().slice(0, 19) + '+09:00';
     try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { msg('이 기기에 저장하지 못했습니다. [저장하기]의 자료 내보내기로 보관해 주세요.'); }
@@ -215,7 +218,13 @@
   function gb(c, fill) {
     msg('4대 공부를 받는 중입니다…');
     return D.gongbu(c.jibun).then(function (r) {
-      if (!r.ok) { msg(r.why + '. 칸은 손으로 채울 수 있습니다.'); return false; }
+      if (!r.ok) {
+        c.gbFail = true; save(); if (cur() !== c) return false; draw();
+        /* 서버가 멈춘 것과 주소가 틀린 것을 이 자리에서는 가를 수 없어 둘 다 말해 준다 */
+        msgRe('공부 자료를 지금 불러오지 못했습니다 — 주소(동·리 + 번지)를 확인하시고, 잠시 뒤 [4대 공부 다시 받기]를 눌러 주세요. 아래 입력 칸에 직접 적어도 됩니다.', ['gb', 'tx']);
+        return false;
+      }
+      delete c.gbFail; c.gbMiss = r.miss;
       Object.keys(r.v).forEach(function (k) { var v = r.v[k]; if (v !== null && v !== '' && (fill || k === 'pnu' || c[k] === undefined || c[k] === null || c[k] === '')) c[k] = v; });
       if (r.addrFull && (fill || !c.addrFull)) c.addrFull = r.addrFull;      /* 「장안동 310-4」만 적어도 조례를 찾을 수 있게 전체 주소를 남긴다 */
       c.gbAt = new Date().toISOString().slice(0, 10); save(); if (cur() === c) { form(); draw(); picker(); }
@@ -225,7 +234,7 @@
   function getTx(c) {
     if (job) { job.stop = 1; return; }
     var j = job = {}, w = num(c.txWindowMonths) || 24;
-    function prog(t) { var m = $('#msg'); if (cur() !== c) return; if (!m.querySelector('button')) m.innerHTML = '<span></span><button type="button" class="b" data-a="tx">멈춤</button>'; m.querySelector('span').textContent = t; }
+    function prog(t) { var m = $('#msg'); if (cur() !== c) return; if (!m.querySelector('[data-stop]')) m.innerHTML = '<span></span><button type="button" class="b" data-a="tx" data-stop>멈춤</button>'; m.querySelector('span').textContent = t; }
     prog('실거래를 받는 중입니다…');
     (c.pnu ? Promise.resolve() : window.KTS_GB2.pnuOf(c.jibun).then(function (p) { c.pnu = p || ''; })).then(function () {
       return D.tx({ pnu: c.pnu, jibun: c.jibun, zone: c.zone, kind: c.txKind, months: w, fresh: !!(c.tx || []).length, stopped: function () { return j.stop; }, on: function (a, b) { prog('실거래 수집 ' + a + '/' + b + '개월'); } });
@@ -233,8 +242,10 @@
       job = null;
       if (r.ok) { c.tx = r.rows; c.txInfo = { scope: r.scope, got: r.got, want: r.want, svc: r.svc, at: new Date().toISOString().slice(0, 10) }; save(); }
       if (cur() !== c) return; if (r.ok) draw();
-      msg(!r.ok ? r.why + '. 실거래 칸은 자료 없음으로 둡니다.' : (r.rows.length ? r.scope + ' 실거래 ' + r.rows.length + '건을 받았습니다(' + r.got + '/' + r.want + '개월).' : '이 지역은 최근 거래가 없습니다.') + (r.failed ? ' ' + r.why + ' — ' + r.failed + '개월은 못 받았습니다.' : ''));
-    }).catch(function () { job = null; msg('실거래 서버가 응답하지 않습니다.'); });
+      var miss = (c.gbMiss || []).length ? ' 공부 자료 중 ' + c.gbMiss.join(', ') + '은(는) 아직 못 받았습니다.' : '', acts = (miss ? ['gb'] : []).concat(!r.ok || r.failed ? ['tx'] : []);
+      var t = !r.ok ? r.why + '. 실거래 칸은 직접 채울 수 있습니다.' : (r.rows.length ? r.scope + ' 실거래 ' + r.rows.length + '건을 받았습니다(' + r.got + '/' + r.want + '개월).' : '이 지역은 최근 거래가 없습니다.') + (r.failed ? ' ' + r.failed + '개월은 못 받았습니다(' + r.why + ').' : '');
+      if (acts.length) msgRe(t + miss, acts); else msg(t);
+    }).catch(function () { job = null; if (cur() === c) msgRe('실거래 서버가 응답하지 않습니다 — 잠시 뒤 다시 시도해 주세요.', ['tx']); });
   }
   function showStage() {
     var e = $('#stage'); if (!e || !stage) return;

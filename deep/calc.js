@@ -129,7 +129,8 @@
     var S = {}, E = '(추정)', win = '최근 ' + (c.txWindowMonths || 24) + '개월';
     var sameLand = c.txKind === '토지';
     S.obj = [c.jibun ? c.jibun.replace(/^.*?(\S+[동리가읍면]\s+산?\s?[\d-]+)$/, '$1') + (c.road ? ' (' + c.road + ')' : '') : null, R.sitePy !== null ? '대지 ' + com(R.sitePy, 1) + '평' : null, c.zone ? c.zone.replace(/지역$/, '') : null, c.built ? String(c.built).slice(0, 4) + '년' : null, c.floors || null, R.totalPy !== null ? '연면적 ' + com(R.totalPy, 1) + '평' : null];
-    S.obj = S.obj.some(Boolean) ? S.obj.map(function (v, i) { return v || ['지번', '대지', '용도지역', '준공', '층수', '연면적'][i] + ' 미확인'; }).join(' · ') : null;
+    /* 044 — 채워진 값만. 공부를 통째로 못 받았으면 그렇게 한 줄로 */
+    S.obj = c.gbFail && !S.obj.slice(1).some(Boolean) ? (S.obj[0] ? S.obj[0] + ' · ' : '') + '공부 자료를 불러오지 못했습니다 — [입력]에서 직접 적어 주세요' : S.obj.filter(Boolean).join(' · ') || null;
     S.debt = !(c.debts || []).length ? null : '채권최고액 ' + (R.max === null ? '환율 미입력' : eok(R.max)) + (R.usd !== null ? '(원화 ' + eok(R.maxKrw).replace('억', '') + ' + 외화 $' + com(R.usd / 10000) + '만 ' + (R.maxFx === null ? '미환산' : eok(R.maxFx).replace('억', '') + ', 환율 ' + com(R.fx) + '원') + ')' : '') + ' · 실제 원금 ' + (R.prin === null ? '미확인' : eok(R.prin)) + (R.prinMiss && R.prin !== null ? ' (원금 미확인 ' + R.prinMiss + '건 빼고)' : '') + (R.unlisted.length ? ' · 요약표 미기재 ' + R.unlisted.length + '건 포함' : '');
     var who = (c.cancel || {}).pledgeeConsent || ((c.liens || [])[0] || {}).holder || '';
     S.pledge = (c.liens || []).length ? '질권자 ' + (who || '(이름 미확인)') + '의 해지 동의(직접 변제·정산) 없이는 근저당만으로 말소되지 않습니다.' : null;
