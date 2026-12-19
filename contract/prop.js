@@ -61,10 +61,14 @@
   }
 
   /* 한 건씩 — 타임아웃이면 한 번 다시 */
+  /* 043 — '서버가 답을 못 했다'와 '주소가 없다'를 가른다 */
+  var NET = { ok: 0, bad: 0, pc: 0 };
+  function isBad(r) { return !r || r.__err || (r.response && r.response.status === 'ERROR'); }
   function http(url, ms, tries) {
     tries = (tries == null) ? 2 : tries;
     return enqueue(function () { return jsonp(url, ms) }).then(function (r) {
       if (r && r.__err && tries > 1) return http(url, ms, tries - 1);
+      if (isBad(r)) NET.bad++; else NET.ok++;
       return r;
     });
   }
@@ -181,6 +185,7 @@
       + '&format=json&size=1&page=1&geometry=true&attribute=true&crs=EPSG:4326'
       + '&geomFilter=' + encodeURIComponent('POINT(' + lon.toFixed(7) + ' ' + lat.toFixed(7) + ')');
     return http(url, 12000).then(function (r) {
+      if (isBad(r)) NET.pc++;
       if (!r || r.__err || !r.response || r.response.status !== 'OK') return null;
       var fc = r.response.result && r.response.result.featureCollection;
       var ft = fc && fc.features && fc.features[0];
@@ -430,14 +435,15 @@
     });
   }
   function lookup(addr, cached) {
-    var t0 = Date.now();
+    var t0 = Date.now(), n0 = { ok: NET.ok, bad: NET.bad, pc: NET.pc };
+    function down() { return { st: 'ERR', msg: 'server', ms: Date.now() - t0 }; }
     /* 035 — 동·호가 붙은 주소: 조회는 지번까지(qa), 호는 전유부에서 따로 */
     var AP = g.KTS_ADDR ? g.KTS_ADDR.parse(addr) : null;
     var full = addr;
     if (AP && AP.isUnit) addr = g.KTS_ADDR.toQuery(AP) || addr;
     var first = (cached && cached.lat && cached.lon) ? Promise.resolve(cached) : geocode(addr);
     return first.then(function (pt) {
-      if (!pt) return { st: 'NOT_FOUND', near: LAST_NEAR.slice(0, 5), ms: Date.now() - t0 };
+      if (!pt) return NET.bad > n0.bad && NET.ok === n0.ok ? down() : { st: 'NOT_FOUND', near: LAST_NEAR.slice(0, 5), ms: Date.now() - t0 };
       return lookupParcel(addr, pt).then(function (lp) {
         if (lp.bad) return { st: 'NOT_FOUND', near: LAST_NEAR.slice(0, 5), ms: Date.now() - t0 };
         var pc = lp.pc, ptn = lp.pt || pt;
@@ -448,7 +454,7 @@
           jiga: pc && pc.jiga || null,
           map: mapUrl(ptn.lat, ptn.lon)
         };
-        if (!pnu) return base;
+        if (!pnu) return NET.pc > n0.pc ? down() : base;
         return Promise.all([nedChar(pnu), nedPrice(pnu), nedUse(pnu), nedToji(pnu), bld(pnu)]).then(function (r) {
           base.char = r[0]; base.price = r[1]; base.use = r[2]; base.toji = r[3]; base.bld = r[4];
           base.ms = Date.now() - t0;

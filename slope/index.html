@@ -4,6 +4,7 @@
 addEventListener('error', function (e) { if (e.message) __ktsE(String(e.message)); }); addEventListener('unhandledrejection', function (e) { __ktsE('promise ' + String(e.reason)); });</script>
 <script src="../master.js"></script>
 <script src="/shared/recent-addr.js?v=20261202"></script>
+<script src="/shared/addr-fix.js?v=20261220a"></script><!-- 043 — 번지 유지: 오타 보정 + 카카오 백업 -->
 <script src="/shared/kts-parcel.js?v=20261210a"></script><!-- 474 지번 승계 -->
 <script src="/shared/kts-set1.js?v=20261210a"></script><!-- 481 통합 리포트 넘김 -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -92,6 +93,9 @@ details.cfold[open]>summary{margin-bottom:9px}
 .hits{margin-top:8px;border:1px solid var(--line);border-radius:11px;overflow:hidden;background:#0B1729}
 .hits button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #1B2A47;background:none;color:#DCE6F2;padding:9px 11px;font-size:11.5px;line-height:1.4;cursor:pointer}
 .hits button:last-child{border-bottom:0}
+.hits .hnote{margin:0;padding:10px 11px;font-size:12px;line-height:1.5;color:#FFD9A6;background:#1d1a12;border-bottom:1px solid #1B2A47}
+.hits button{min-height:44px}
+.cbar{margin:8px 0;padding:10px 12px;border:1px solid rgba(255,162,77,.6);border-radius:10px;background:rgba(255,107,0,.12);color:#FFD9A6;font-size:12.5px;font-weight:800;line-height:1.5}
 .hits button b{display:block;font-size:12px;font-weight:900;color:#fff}
 .hits button small{color:var(--gray);font-size:10.5px}
 /* 지도 */
@@ -512,12 +516,14 @@ details.adv .keyrow{margin-top:7px}
     <div class="chips" id="chips" aria-label="최근 조회 주소"></div>
     <div class="rbar" id="rbar" hidden><span>최근 조회 <b id="rcount">0</b>개</span><button type="button" id="rclear">전체 지우기</button></div>
     <div class="hits hide" id="hits"></div>
+    <p class="note" id="qFix" hidden></p>
     <p class="note" id="qNote">지도를 손가락으로 밀어 필지에 맞추면 그 자리를 바로 분석합니다. 지도를 한 번 누르면 그 지점으로 중심이 옮겨집니다.</p>
   </section>
 
   <section class="card" id="mapCard">
     <h2><i>2</i>필지 경사도 지도<small id="demTag">5m 격자</small></h2>
     <div class="vmode" id="vmode" role="group" aria-label="보기 전환"><button type="button" data-v="2d" class="on" aria-label="2D 지도"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>2D</button><button type="button" data-v="3d" aria-label="3D 지형"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19l6-9 4 5 3-4 7 8z"/></svg>3D</button><button type="button" data-v="arch" aria-label="건축 규제"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11z"/><path d="M9 20v-6h6v6"/></svg>건축 규제</button></div>
+    <div class="cbar" id="cBar" role="status" hidden>번지 미확인 · 동 단위 참고 지점 — 지도를 눌러 정확한 필지를 맞춰 주세요</div>
     <div class="mapwrap bleed">
       <button type="button" class="fsbtn" id="fsBtn" aria-label="전체화면" title="전체화면">⛶</button>
       <div class="fsbar" id="fsBar" role="group" aria-label="전체화면 스위치"><button type="button" data-f="2d">2D</button><button type="button" data-f="3d">3D</button><button type="button" data-f="arrow">화살표</button><button type="button" data-f="px">픽셀</button><button type="button" data-f="leg">범례 접기</button><span class="sp"></span><button type="button" data-f="x" aria-label="전체화면 닫기">✕ 닫기</button></div>
@@ -1250,7 +1256,7 @@ function paintRangeNotice(){
   var el=$('#plost'); if(!el) return;
   var o=pcHelp();
   if(!o||(PC&&PC.rings)){ el.classList.add('hide'); return }
-  $('#plostT').textContent=o.t; $('#plostB').textContent=o.b;
+  $('#plostT').textContent=o.t; $('#plostB').textContent=o.b+(S.pendingCharge?' 이번 조회는 차감되지 않았습니다.':'');
   var b=$('#plostA'); if(b){ b.textContent=o.a; b.setAttribute('data-act',o.act) }
   /* 좌우 폭이 좁아 윗줄 배지가 두 줄로 접혀도 안내 띠가 배지를 가리지 않게 바로 아래에 붙인다 */
   try{ var mw=el.parentNode, bd=mw&&mw.querySelector('.mapbadge'), top=36;
@@ -1287,7 +1293,7 @@ function fitToParcel(){
   var vw=VW()||430, vh=VH()||600, mppNeed=Math.max(wM/(0.70*vw), hM/(0.62*vh));
   if(!(mppNeed>0)) return;
   var z=Math.log2(156543.03392*cs/mppNeed);
-  S.lat=latC; S.lon=lonC; S.zoom=clamp(z,16.6,20.5);
+  S.lat=latC; S.lon=lonC; S.zoom=clamp(z,16.6,20.5); PC.c={lat:latC,lon:lonC};
   commitPlace(); setNavLinks(); requestRender(); buildTerrain();
   setTimeout(function(){ buildTerrain() },1200);
 }
@@ -1332,7 +1338,7 @@ function parcelFetch(lat,lon,opt){
     rings=rings.filter(function(r){return r&&r.length>2});
     if(!rings.length){ PC=null; PCF={st:'nodata'}; paintParcelInfo(); paintRangeNotice(); requestRender(); return }
     var pr=ft.properties||{};
-    PC={rings:rings,jibun:pr.jibun||pr.bonbun||'',addr:pr.addr||'',pnu:pr.pnu||'',area:parcelArea(rings,lat)};
+    PC={rings:rings,jibun:pr.jibun||pr.bonbun||'',addr:pr.addr||'',pnu:pr.pnu||'',area:parcelArea(rings,lat),at:{lat:lat,lon:lon}};
     PCF=null;
     if(typeof slopeSaveParcel==='function') slopeSaveParcel();   /* 474 — 찾은 필지(PNU·좌표)를 1호 세트에 넘길 수 있게 */
     paintParcelInfo(); paintRangeNotice();
@@ -1340,7 +1346,7 @@ function parcelFetch(lat,lon,opt){
     requestRender();
   }).catch(function(){ /* 필지 조회가 막혀도 경사도 지도는 그대로 */
     if(seq!==PCseq) return; PC=null; PCF={st:'error'}; paintParcelInfo(); paintRangeNotice(); requestRender();
-  }).then(function(){ archOnPlace() });
+  }).then(function(){ if(seq===PCseq) chargeOnce(); archOnPlace() });   /* 043 — 경계가 확인된 조회만 차감 */
 }
 function drawParcelHL(g,x0,y0,w,h){
   if(!PC||!PC.rings) return;
@@ -1632,6 +1638,7 @@ function endPtr(e){
     var near=Math.sqrt(Math.pow(downPos.x-VW()/2,2)+Math.pow(downPos.y-VH()/2,2))<14;
     if(!near){
       S.lat=pt.lat; S.lon=pt.lon; S.addr='지도에서 고른 지점';
+      if(S.coarse){ S.coarse=false; $('#q').value=''; paintCoarse() }
       PC=null; PCF=null; paintParcelInfo();
       requestRender(); commitPlace(); buildTerrain(); parcelFetch(S.lat,S.lon);
     }
@@ -1880,12 +1887,25 @@ function commitPlace(){
   rollDay();
   if(S.counted&&distM(S,S.counted)<80){ S.pendingCharge=null; return }
   if(master()){ S.counted={lat:S.lat,lon:S.lon}; S.preview=false; S.pendingCharge=null; paintQuota(); return }
-  if(S.free<3||S.cred>0){ S.preview=false; S.pendingCharge={lat:S.lat,lon:S.lon}; paintQuota(); return }
+  if(S.free<3||S.cred>0){ S.preview=false; S.pendingCharge=S.coarse?null:{lat:S.lat,lon:S.lon}; paintQuota(); return }
   S.pendingCharge=null; S.preview=true; paintQuota(); toast('오늘 무료 3건을 다 쓰셨습니다 · 미리보기로 열립니다 (자정에 다시 3건)');
 }
-/* 지형·경사가 화면에 그려진 직후 한 번만 부른다 */
+/* 043 — 실패는 차감하지 않는다: 지금 지점의 필지 경계와 지형이 모두 있을 때만 차감.
+   경계 실패·대기면 보류해 두었다가 [다시 조회]로 경계가 오면 그때 한 번 차감한다 */
+function chargeReady(pc){
+  if(!PC||!PC.rings||!PC.rings.length||PCF) return false;
+  if(!((PC.at&&distM(PC.at,pc)<80)||(PC.c&&distM(PC.c,pc)<80))) return false;
+  return !!T&&sampleGrid(T.elev,lng2w(pc.lon),lat2w(pc.lat))!=null;
+}
+function noCharge(pc){
+  if(S.ncAt&&distM(S.ncAt,pc)<80) return; S.ncAt={lat:pc.lat,lon:pc.lon};
+  toast('필지 경계를 확인하지 못해 이번 조회는 횟수를 차감하지 않았습니다');
+}
+/* 지형·경사가 그려진 직후, 그리고 필지 경계 조회가 끝난 직후에 부른다 — 차감은 한 번뿐 */
 function chargeOnce(){
-  var pc=S.pendingCharge; if(!pc)return; S.pendingCharge=null;
+  var pc=S.pendingCharge; if(!pc)return;
+  if(!chargeReady(pc)){ if(PCF&&PCF.st!=='pending') noCharge(pc); return }
+  S.pendingCharge=null;
   if(master()||(S.counted&&distM(pc,S.counted)<80))return;
   S.counted={lat:pc.lat,lon:pc.lon};
   if(S.free<3){
@@ -1905,7 +1925,7 @@ function chargeOnce(){
   S.preview=true; paintQuota(); requestRender();
 }
 /* 034 검수용 — 무료 횟수 상태 읽기 + 지점 이동(손님 화면 영향 없음) */
-window.__KTS_Q=function(op,lat,lon){ if(op==='go'){ S.lat=lat; S.lon=lon; commitPlace(); buildTerrain(); } return {free:S.free,cred:S.cred,preview:S.preview,pending:!!S.pendingCharge,srv:S.srv} };
+window.__KTS_Q=function(op,lat,lon){ if(op==='go'){ S.lat=lat; S.lon=lon; S.coarse=false; PC=null; PCF=null; commitPlace(); buildTerrain(); parcelFetch(lat,lon); } return {free:S.free,cred:S.cred,preview:S.preview,pending:!!S.pendingCharge,srv:S.srv} };
 function codeOK(c){
   c=String(c||'').toUpperCase().replace(/\s/g,'');
   if(!/^SL\d{2}\d{2}-\d{4}$/.test(c)) return false;
@@ -1937,7 +1957,7 @@ function nomiSearch(q){
     return fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=kr&accept-language=ko&q='+encodeURIComponent(v),{headers:{'Accept':'application/json'}})
       .then(function(r){ return r.ok?r.json():[] })
       .then(function(j){
-        if(j&&j.length) return j.map(function(x){return {lat:+x.lat,lon:+x.lon,name:shortName(x.display_name),full:x.display_name,coarse:v!==q}});
+        if(j&&j.length) return j.map(function(x){return {lat:+x.lat,lon:+x.lon,name:shortName(x.display_name),full:x.display_name,coarse:v!==q||!bunjiKept(q,x.display_name)}});
         return new Promise(function(res){setTimeout(function(){res(step())},400)});
       }).catch(function(){ return step() });
   }
@@ -1965,50 +1985,75 @@ function vwGeocode(addr,type){
     return null;
   }).catch(function(){return null});
 }
+/* 043 — 브이월드 장애(통신·시간초과)와 '주소 없음'을 구분해 넘긴다. 장애면 KTS_ADDR.geo 가 카카오로 다시 묻는다 */
+function vwAsk(q){
+  if(!S.key) return Promise.reject(new Error('down'));
+  function one(type){
+    return jsonp('https://api.vworld.kr/req/address?service=address&request=getcoord&version=2.0&crs=EPSG:4326&format=json&type='+type
+      +'&address='+encodeURIComponent(q)+'&key='+encodeURIComponent(S.key)).then(function(j){
+      var r=j&&j.response, p=r&&r.status==='OK'&&r.result&&r.result.point;
+      if(p) return {lat:+p.y,lon:+p.x,addr:(r.refined&&r.refined.text)||(r.result.refined&&r.result.refined.text)||q};
+      if(r&&r.status==='NOT_FOUND') return null;
+      throw new Error('down');
+    });
+  }
+  return one('parcel').then(function(a){ return a||one('road') }).then(function(a){ if(!a) throw new Error('addr'); return a });
+}
+/* 번지를 넣었으면 결과에도 같은 번지가 있어야 한다(도로명은 번지가 아니라 제외) */
+function bunjiOf(q){ var m=/[가-힣]+\d*(?:동|리|가|읍|면)\s*(?:산\s*)?(\d{1,5}(?:-\d{1,5})?)(?![\d-]*\s*(?:호|동|층))/.exec(String(q||'')); return m?m[1]:'' }
+function bunjiKept(q,addr){ var b=bunjiOf(q); return !b||String(addr||'').split(/[^\d-]+/).indexOf(b)>=0 }
+function paintCoarse(){ var b=$('#cBar'); if(b) b.hidden=!S.coarse }
 function renderHits(list,q){
   var h=$('#hits'); h.classList.remove('hide');
-  h.innerHTML=list.slice(0,5).map(function(r,i){
-    return '<button type="button" data-i="'+i+'"><b>'+esc(r.name||r.full)+'</b><small>'+(r.coarse?'넓은 단위로 찾음 · 누른 뒤 지도를 눌러 필지를 맞추세요':'이 지점으로 이동')+'</small></button>';
+  var cs=list.some(function(r){return r.coarse});
+  h.innerHTML=(cs?'<p class="hnote">「'+esc(q)+'」의 번지를 찾지 못했습니다 — 아래는 동 중심의 참고 위치입니다. 누르면 번지 미확인 지점으로 표시되고 횟수는 차감되지 않습니다.</p>':'')+list.slice(0,5).map(function(r,i){
+    return '<button type="button" data-i="'+i+'"><b>'+esc(r.name||r.full)+'</b><small>'+(r.coarse?'(번지 미확인 · 동 단위 참고 지점)':'이 지점으로 이동')+'</small></button>';
   }).join('');
   h.querySelectorAll('button').forEach(function(b){
-    b.addEventListener('click',function(){ var r=list[+b.getAttribute('data-i')]; applyPlace(r, r.coarse?(q+' ('+r.name+')'):r.name); toast('지점을 옮겼습니다 · 지도를 밀어 필지를 맞춰 주세요') });
+    b.addEventListener('click',function(){ var r=list[+b.getAttribute('data-i')]; applyPlace(r,r.name); toast(r.coarse?'번지 미확인 지점입니다 · 지도를 눌러 필지를 맞춰 주세요':'지점을 옮겼습니다 · 지도를 밀어 필지를 맞춰 주세요') });
   });
 }
 function applyPlace(p,label){
   S.lat=clamp(p.lat,-85,85); S.lon=((p.lon+540)%360)-180; S.addr=label||p.name||'선택한 지점';
+  S.coarse=!!p.coarse; if(S.coarse) S.addr=String(p.name||'참고 지점').slice(0,30)+' (번지 미확인)';
+  if(!p.coord) $('#q').value=S.addr;   /* 043 — 검색칸과 결과 주소를 같게 */
+  var fx=$('#qFix'); if(fx){ fx.hidden=!p.fix; fx.textContent=p.fix?p.fix.from+' → '+p.fix.to+'(으)로 찾았습니다':'' }
+  paintCoarse();
   S.zoom=Math.max(16.6,S.zoom);
   setNavLinks();
   $('#hits').classList.add('hide');
   $('#hint').classList.add('off');
   commitPlace(); requestRender(); buildTerrain();
-  if(window.KTSRecentAddr&&!p.noRec){ recentAdd(label||p.name||S.addr,S.lat,S.lon) }
+  if(window.KTSRecentAddr&&!p.noRec&&!S.coarse){ recentAdd(label||p.name||S.addr,S.lat,S.lon) }
   PC=null; PCF=null; paintParcelInfo(); parcelFetch(S.lat,S.lon,{fit:true});   /* 504 — 지번·주소로 찾은 필지는 화면에 맞춘다 */
   setTimeout(function(){buildTerrain()},1400);
 }
 function busy(on){ var b=$('#qGo'); b.textContent=on?'찾는 중':'찾기'; b.disabled=!!on }
+var searchSeq=0;
 function doSearch(){
   var q=($('#q').value||'').trim();
   if(!q){ toast('지번이나 주소를 한 줄 넣어 주세요'); return }
   var m=q.match(/^(\d{2,3}\.\d{3,8})\s*[, ]\s*(\d{2,3}\.\d{3,8})$/);
-  if(m){ applyPlace({lat:+m[1],lon:+m[2],name:'좌표 지점'},'좌표 '+m[1]+', '+m[2]); return }
+  if(m){ applyPlace({lat:+m[1],lon:+m[2],name:'좌표 지점',coord:true},'좌표 '+m[1]+', '+m[2]); return }
+  var my=++searchSeq;
   busy(true); toast('주소를 찾는 중…');
-  var chain=S.key
-    ? vwGeocode(q,'parcel').then(function(a){ return a||vwGeocode(q,'road') })
-    : Promise.resolve(null);
+  var chain=(window.KTS_ADDR&&KTS_ADDR.geo?KTS_ADDR.geo(q,vwAsk):vwAsk(q)).catch(function(){ return null });
   chain.then(function(a){
-    if(a){ applyPlace(a,a.name||q); return null }
+    if(my!==searchSeq) return null;   /* 늦게 온 응답은 버린다 */
+    if(a&&bunjiKept(a.q||q,a.addr)){ a.name=a.addr||q; applyPlace(a,a.name); return null }
     return nomiSearch(q);
   }).then(function(list){
+    if(my!==searchSeq) return;
     busy(false);
     if(list==null) return;
     if(!list.length){
       $('#hits').classList.add('hide');
-      toast(S.key?'주소를 찾지 못했습니다 · 지도를 눌러 지점을 맞춰 주세요':'무료 모드에서는 지번 세부가 약합니다 · 지도를 눌러 맞춰 주세요');
+      toast('주소를 찾지 못했습니다 — 번지까지 넣어 다시 검색하거나 지도를 눌러 지점을 맞춰 주세요.');
       return;
     }
-    if(list.length===1){ applyPlace(list[0],q); toast('지점을 찾았습니다 · 지도를 밀어 필지를 맞춰 주세요'); return }
+    if(list.length===1&&!list[0].coarse){ applyPlace(list[0],q); toast('지점을 찾았습니다 · 지도를 밀어 필지를 맞춰 주세요'); return }
     renderHits(list,q);
-  }).catch(function(e){ busy(false); toast('주소 찾기에 실패했습니다 · 지도를 눌러 맞춰 주세요') });
+  }).catch(function(e){ if(my!==searchSeq) return; busy(false); toast('주소 찾기에 실패했습니다 · 지도를 눌러 맞춰 주세요') });
 }
 $('#sf').addEventListener('submit',function(e){ e.preventDefault(); doSearch() });
 
@@ -2259,7 +2304,7 @@ function exportPng(){
     var url=null;
     try{ url=c.toDataURL('image/png') }catch(e){ return false }
     var a=document.createElement('a');
-    a.href=url; a.download='경사도_'+(S.addr||'').replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,24)+'_'+ktsYMD()+'.png';
+    a.href=url; a.download='경사도_'+(S.coarse?'번지미확인_':'')+(S.addr||'').replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,24)+'_'+ktsYMD()+'.png';
     document.body.appendChild(a); a.click(); a.remove();
     return true;
   }
@@ -4187,8 +4232,9 @@ if(S.key){
   if(pb0) pb0.classList.add('on');
 }
 /* 1호 세트 — 지금 보고 있는 주소를 그대로 넘긴다 */
+function plainAddr(){ return String(S.addr||'').replace(/\s*\(번지 미확인\)$/,'').trim() }
 function setNavLinks(){
-  var a=(S.addr||'').trim(), suf=a?('?q='+encodeURIComponent(a)):'';
+  var a=plainAddr(), suf=a?('?q='+encodeURIComponent(a)):'';
   var e1=$('#setArea'), e2=$('#setGongbu');
   if(e1) e1.href='/area/'+suf;
   if(e2) e2.href='/gongbu/'+suf;
@@ -4197,7 +4243,7 @@ function setNavLinks(){
 /* 474 — 주소 1개가 아니라 {q·지번·PNU·좌표·보기}를 넘긴다(shared/kts-parcel.js) */
 function slopeSaveParcel(){
   if(!window.KtsParcel) return;
-  var a=(S.addr||'').trim(); if(!a||/예시/.test(a)) return;
+  var a=plainAddr(); if(!a||/예시/.test(a)) return;
   var o={q:a,lat:+S.lat.toFixed(7),lon:+S.lon.toFixed(7),tab:(S.lay.px?'px':'arrow')};
   if(PC&&/^\d{19}$/.test(PC.pnu||'')){ o.pnu=PC.pnu; o.jibun=PC.jibun||'' }
   KtsParcel.save(o);
@@ -4245,7 +4291,7 @@ var SL_PUSH_T=0;
 function slopePushLater(ms){ clearTimeout(SL_PUSH_T); SL_PUSH_T=setTimeout(slopePushSet1,ms||900) }
 function slopePushSet1(){
   if(!window.KtsSet1||!RES) return;
-  var a=(S.addr||'').trim(); if(!a||/예시/.test(a)) return;
+  var a=plainAddr(); if(!a||/예시/.test(a)) return;
   try{
     var X=SXr(), v=verdictOf(X.mean,X.p95,X.g15p,X.g25p), cv=set1PageCanvas();
     KtsSet1.put('slope',{
@@ -4257,7 +4303,7 @@ function slopePushSet1(){
     });
   }catch(e){}
 }
-if(window.KtsSet1) KtsSet1.bind('#set1','/set1/',function(){ return {q:(S.addr||'').trim(),pnu:(PC&&/^\d{19}$/.test(PC.pnu||'')?PC.pnu:''),jibun:(PC&&PC.jibun)||''} });
+if(window.KtsSet1) KtsSet1.bind('#set1','/set1/',function(){ return {q:plainAddr(),pnu:(PC&&/^\d{19}$/.test(PC.pnu||'')?PC.pnu:''),jibun:(PC&&PC.jibun)||''} });
 (function(){ var _pr=paintResult; paintResult=function(){ var r=_pr.apply(this,arguments); slopePushLater(); return r } })();
 setNavLinks();
 /* ?q= 로 들어오면 바로 분석 — 면적 그리기·4대 공부에서 1터치 이동 (474: 좌표가 넘어오면 지오코딩 없이 그 자리로) */
@@ -4715,7 +4761,7 @@ window.addEventListener('orientationchange',function(){ setTimeout(function(){ f
   g.KTSSlopeCam = { cam: CS, map: M, dist: DS, tilt: TILT, detect: detect };
 })();
 </script>
-<script src="../helper.js?v=20261218f"></script>
+<script src="../helper.js?v=20261220a"></script>
 <script src="/shared/pwa-install.js?v=20261126" data-name="경사도" data-start="/slope/" data-manifest="/shared/pwa/slope.webmanifest" defer></script>
 <script src="/shared/back.js?v=20261129a" defer></script>
 <script src="/shared/visit-kv.js?v=20261208a" data-app="slope" defer></script><!-- 454 앱별 방문수 -->

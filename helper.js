@@ -233,6 +233,8 @@
     /* 2026-11-25: 본문 글자 위에 걸칠 때는 더 흐리게(0.25) — 손대면 바로 1 */
     '#kts-helper-btn.kh-faint{opacity:.25}' +
     '#kts-helper-btn.kh-faint:hover,#kts-helper-btn.kh-faint:focus-visible,#kts-helper-btn.kh-faint:active{opacity:1}' +
+    /* 043 — 주소 후보 목록을 가리면 비켜 선다(자리가 없으면 흐리게 + 누름 통과) */
+    '#kts-helper-btn.kh-peek{opacity:.15;pointer-events:none}' +
     '#kts-helper-btn b{font-size:16px;font-weight:900;line-height:1;pointer-events:none}' +
     '#kts-helper-btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}' +
     '#kts-helper{position:fixed;inset:0;z-index:250;display:none;align-items:flex-end;justify-content:center;background:rgba(4,8,18,.66);' +
@@ -318,6 +320,7 @@
     bindDrag();
     bindDim();
     bindGuide();
+    bindPeek();
     autoTop.until = Date.now() + 4000;                     /* 늦게 그려지는 본문(소개 접힘 3초 등)까지 보고 고정 */
     place();
     setTimeout(place, 3700);
@@ -325,6 +328,35 @@
     w.addEventListener('resize', function () { if (w.innerWidth !== lastW) { lastW = w.innerWidth; autoTop.v = null; } place(); });
     w.addEventListener('scroll', function () { if (!place._r) { place._r = 1; requestAnimationFrame(function () { place._r = 0; place(); }); } }, { passive: true });
     setInterval(place, 2000);                              /* 늦게 붙는 하단 바(ux.js·slots.js) 대응 — 계산만, 요청 없음 */
+  }
+
+  /* 043 — 주소 후보 목록 위에 걸치면 목록 바로 아래(없으면 위)로 잠깐 비킨다. 목록이 닫히면 원래 자리.
+     끌어다 놓은 자리(저장값)는 바꾸지 않고 화면에서만 옮긴다 */
+  var PEEK_SEL = '#hits,[role="listbox"],.ks-hits', peekT = 0, peekLast = 0;
+  function peek() {
+    if (!btn || drag.on) return;
+    btn.style.transform = ''; btn.classList.remove('kh-peek');
+    var b = btn.getBoundingClientRect(), hit = null;
+    [].slice.call(d.querySelectorAll(PEEK_SEL)).forEach(function (l) {
+      var r = l.getBoundingClientRect();
+      if (!r.width || !r.height || !l.querySelector('button,[role="option"],li,a') || w.getComputedStyle(l).visibility === 'hidden') return;
+      if (r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top) hit = hit ? { top: Math.min(hit.top, r.top), bottom: Math.max(hit.bottom, r.bottom) } : r;
+    });
+    if (!hit) return;
+    var down = hit.bottom + 8, up = hit.top - b.height - 8, to = down + b.height <= w.innerHeight - bottomBarHeight() - 8 ? down : up >= 8 ? up : null;
+    if (to === null) btn.classList.add('kh-peek'); else btn.style.transform = 'translateY(' + Math.round(to - b.top) + 'px)';
+  }
+  function peekSoon() {
+    if (peekT) return;
+    peekT = setTimeout(function () { peekT = 0; peekLast = Date.now(); peek(); }, Math.max(0, 200 - (Date.now() - peekLast)));
+  }
+  function bindPeek() {
+    if (!w.MutationObserver) return;
+    new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) if (list[i].target !== btn && !btn.contains(list[i].target)) { if (d.querySelector(PEEK_SEL)) peekSoon(); return; }
+    }).observe(d.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
+    w.addEventListener('scroll', peekSoon, { passive: true });
+    w.addEventListener('resize', peekSoon);
   }
 
   /* 하단 고정 바를 찾아 그 위로 — 하드코딩하지 않는다 */
@@ -392,7 +424,7 @@
       var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
       if (!drag.on) {
         if (Math.sqrt(dx * dx + dy * dy) < SLOP) return;   /* 6px 미만 = 탭 */
-        drag.on = true; btn.classList.add('kh-drag');
+        drag.on = true; btn.style.transform = ''; btn.classList.add('kh-drag');
       }
       e.preventDefault();
       var W = w.innerWidth, H = w.innerHeight, bw = btn.offsetWidth || 38, bh = btn.offsetHeight || 38;

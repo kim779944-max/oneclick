@@ -89,7 +89,7 @@ function parcel(p) {
   const rows = [['지번', p.address], ['지목', f.jimok], ['면적', f.area], ['개별공시지가', f.price], ['공시지가 총액(참고)', f.totalT], ['용도지역', f.zone], ['도로 접면(공부상)', roadCell(p)], ['경사도', f.slope]];
   const body = `<h1>${esc(f.name)}</h1>
 <p class="sum">${esc(sum)}</p>
-<a class="cta" href="/diag/?addr=${q}&amp;q=${q}">1초 진단으로 이 필지 이어서 보기</a>
+<a class="cta" href="/diag/?addr=${q}&amp;from=diag_land">1초 진단으로 이 필지 이어서 보기</a>
 <section><h2>핵심 정보</h2>
 <table><tbody>
 ${rows.map(([a, b]) => `<tr><th scope="row">${a}</th><td>${esc(b)}</td></tr>`).join('\n')}
