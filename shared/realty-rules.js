@@ -847,7 +847,7 @@
   /* 마지막 손질 — 규칙 정리와 AI 정리가 같은 문을 지난다. AI 요약에 칸과 다른 금액이 있으면 칸 값으로 만든 문장으로 바꾼다 */
   function finish042(l, aiText){
     gate042(l); var own = story042(l), bad = aiText ? sumCheck042(aiText, l) : [];
-    l.summaryText = aiText && !bad.length ? String(aiText).trim() : own; l.summaryShort = short042(l);
+    l.summaryText = aiText && !bad.length && l.checks.saleOk !== false ? String(aiText).trim() : own;   /* 숫자가 안 맞는 매물은 AI 문장이 단정하지 못하게 한다 */ l.summaryShort = short042(l);
     if(bad.length){ (l.warn = l.warn || []).push('요약 금액 확인 필요: ' + bad.join(', ') + ' — 칸에 없는 금액이라 칸 값으로 다시 썼습니다'); l.checks.summaryOk = false; } else l.checks.summaryOk = true;
     return l;
   }
