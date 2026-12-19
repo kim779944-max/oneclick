@@ -27,6 +27,7 @@ textarea{min-height:104px;resize:vertical}
 input:focus,textarea:focus,.chip:focus-visible,a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid #191919;outline-offset:1px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+@media (max-width:480px){.chips[data-k="kindchips"]{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-bottom:4px}.chips[data-k="kindchips"]::-webkit-scrollbar{display:none}.chips[data-k="kindchips"]>*{flex:0 0 auto}.chips[data-k="kindchips"] .chip{min-height:44px;font-size:12px;padding:4px 10px}}   /* 041 — 유형 6종 한 줄(칩 줄 안에서만 넘김) */
 .chips i{font-style:normal;color:#8a8a8a;font-size:12px;margin-right:2px}
 .chip{display:inline-flex;align-items:center;min-height:36px;max-width:100%;padding:4px 11px;border:1px solid #e3e3e3;border-radius:999px;background:#fff;color:#191919;font-size:12.5px;line-height:1.35;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .chip:active{background:#fffbe0;border-color:#FEE500}
@@ -411,7 +412,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         <label class="hb-ck" for="hbP-bldg"><input type="checkbox" id="hbP-bldg"><span>건축물대장(세움터)</span><em data-hbp="bldg"></em></label>
         <label class="hb-ck" for="hbP-land"><input type="checkbox" id="hbP-land"><span>토지·임야대장</span><em data-hbp="land"></em></label>
         <label class="hb-ck" for="hbP-use"><input type="checkbox" id="hbP-use"><span>토지이용계획확인원(정부24)</span><em data-hbp="use"></em></label>
-        <p class="hb-note">공식 직인 발급(등기고·틸코)은 업데이트 예정(API 연동 대기)입니다.</p>
+        <p class="hb-note">공식 직인 발급(등기고·틸코)은 업데이트 예정(API 연동 대기)입니다. 백업 발급 경로(apick)도 준비해 두었고, 연결되면 이 자리에서 켜집니다.</p>
       </div>
     </div>
 
@@ -428,6 +429,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   </section>
 </main>
 <script src="/shared/gov.js?v=20261219a"></script><!--034: 공공 API 공통 접속기(키 한 곳)-->
+<script src="/shared/use-classify.js?v=20261220a"></script><!--041: 실거래 대조·토지 선례·용도 판정-->
 <script src="/shared/addr-fix.js?v=20261219a"></script><!--037: 읍·면·동 오타 보정 + 백업 주소 조회-->
 <script>
 (function (g) {
@@ -876,6 +878,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         + '<div hidden><span>지번·지목</span><b data-c="jibun">—</b></div>'
         + '<div hidden><span>건축물</span><b data-c="bldg">—</b></div></div>'
         + '<p class="s" data-c="booknote">토지대장·건축물대장을 받는 중…</p>'
+        + '<p class="s" data-c="usejudge" hidden></p>'
         + '<div class="row2" id="kAreaRow" hidden><label for="kExcl">전용면적(㎡)</label><input type="text" id="kExcl" inputmode="decimal" autocomplete="off" placeholder="예: 84.99"><span class="s">아파트·오피스텔·빌라는 전용면적을 넣어야 시세가 맞습니다. 등기부를 올리면 자동으로 채웁니다.</span></div>')
       + card('use', '토지이용계획', '<p class="s">용도지역·지구·구역과 토지이동 사유를 받는 중…</p>')
       + card('price', '참고 실거래가',
@@ -971,15 +974,13 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       if (!f || !f.length) return noParcel();
       var pr = f[0].properties, rings = [].concat.apply([], polys(f[0].geometry)), jb = split(pr.jibun);
       S.pnu = pr.pnu || c.pnu; S.jibun = jb.no; S.rings = rings; S.jiga = +pr.jiga || 0; S.gosi = pr.gosi_year || '';
-      S.origPnu = S.pnu;
+      S.origPnu = S.pnu; S.jimok = jb.mok;
       S.parcels = [{ pnu: S.pnu, jibun: S.jibun, jiga: S.jiga, area: 0, rings: rings }];   /* 공시지가 합계는 이 목록(필지들)의 합 — 필지가 여러 개로 묶이면 모두 더한다 */
       setCell('jibun', esc(jb.no) + (jb.mok ? '(' + esc(jb.mok) + ')' : ''));
       setCell('jiga', S.jiga ? num(S.jiga, 0) + '원/㎡' + (S.gosi ? ' <small>(' + esc(S.gosi) + ')</small>' : '') : '');
       vdUpdate(); S.land = [c, my]; toDiag();
       set3dLinks(c.addr || a2d);
-      slopeCard(rings, my);
-      near(rings, pr, my);
-      useCard(S.pnu, my);
+      condWait(slopeCard(rings, my), near(rings, pr, my), useCard(S.pnu, my));
       book(c, pr, jb, my);
     }, function () { if (my === seq) noParcel(true); });
   }
@@ -1106,7 +1107,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       var failed = r[0] === null, t = !failed && r[0].length ? touching(rings, r[0], pr.pnu, s) : [];
       var f = r[1].sort(function (a, b) { return String(b.stdrYear + (b.lastUpdtDt || '')).localeCompare(String(a.stdrYear + (a.lastUpdtDt || ''))); })[0] || {}, side = f.roadSideCodeNm || '';
       var o = mengOf(t, failed), m = o.m, road = o.road;
-      S.meng = D.meng = m; S.mengLine = mengLine(o); S.roadJibun = D.roadJibun = road.length ? road[0].no : '';
+      S.meng = D.meng = m; S.roadSide = side; S.mengLine = mengLine(o); S.roadJibun = D.roadJibun = road.length ? road[0].no : '';
       vdUpdate();
       var h = mengHtml(o);
       if (t.length) h += '<p class="s">접한 필지 ' + t.length + '곳: ' + t.slice(0, 8).map(function (x) { return esc(x.no) + (x.mok ? '(' + esc(x.mok) + ')' : ''); }).join(', ') + (t.length > 8 ? ' 외 ' + (t.length - 8) + '곳' : '') + '</p>';
@@ -1146,13 +1147,13 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       vdUpdate();
       var ar = +L.lndpclAr || +CH.lndpclAr || 0, src = ar ? '' : '';
       if (!ar) { var g = ringArea(S.rings || [], c.lat); if (g > 1) { ar = g; src = ' <small>지적도 계산</small>'; } }
-      S.area = ar; S.landArea = ar;
+      S.area = ar; S.landArea = ar; S.jimok = String(L.lndcgrCodeNm || CH.lndcgrCodeNm || S.jimok || '').trim();
       if (S.parcels && S.parcels[0]) S.parcels[0].area = ar;
       var jt0 = jigaSum();
       if (jt0 > 0) setCell('jigatot', fmt(jt0) + (S.gosi ? ' <small>(' + esc(S.gosi) + ' 기준)</small>' : ''));
       setCell('area', ar ? num(ar, 1) + '㎡ (' + num(ar / 3.305785, 1) + '평)' + src : '');
       var q = r[2] && r[2][0] && r[2][0].properties, t = (r[3] === 'err' ? [] : (r[3] || [])).slice().sort(function (a, b) { return (+b.totArea || 0) - (+a.totArea || 0); })[0];
-      S.bldgRaw = t || q || null;
+      S.bldgRaw = t || q || null; S.titles = r[3] === 'err' ? [] : (r[3] || []); setCell('usejudge', useLine(S.titles));
       var h;
       if (t || q) {
         t = t || {}; q = q || {};
@@ -1173,6 +1174,12 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       var kind = guessKind();
       applyKind(kind);
     });
+  }
+  /* 041 — 전세·대출 전에 볼 용도. 대장에 적힌 값만으로 하는 확인용 참고 */
+  function useLine(list) {
+    var a = (list || []).map(function (x) { return { name: String(x.dongNm || '').trim() || String(x.bldNm || '').trim(), purps: String(x.mainPurpsCdNm || '').trim() + ' ' + String(x.etcPurps || '').trim(), annex: String(x.mainAtchGbCd) === '1' }; });
+    if (!a.length) return '';
+    return '<b>전세·대출 전 용도</b> ' + esc(KTS_DEAL.classifyUse('', { dongs: a }).text) + ' <small>(확인용 참고)</small>';
   }
   function guessKind() {
     var S = K.state, n2 = (S.bldgName || '') + ' ' + (S.purps || '');
@@ -1219,10 +1226,54 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     if (!txCache[key]) txCache[key] = deals(svc, lawd).catch(function (e) { return { err: e.message || 'net' }; });
     return txCache[key];
   }
+  /* 041 — 토지 추정은 도로·경사·용도지역을 다 받은 뒤에 한다(못 받은 항목은 '미확인' 0%) */
+  function condClear() { var S = K.state; S.meng = ''; S.roadSide = ''; S.use = null; S.slope = null; }
+  function condWait() { K.state.cond = cap(Promise.all(Array.prototype.slice.call(arguments)), 15000).catch(function () { }); }
+  function townOf() { var m = String(K.state.refined || K.state.addr || '').match(/(?:(\S+[읍면])\s+)?(\S+[동가리로])\s+(?:산\s*)?\d/) || []; return (m[1] ? m[1] + ' ' : '') + (m[2] || ''); }
+  function perTxt(v) { if (v < 100000) return num(Math.round(v)) + '원/㎡'; var k = Math.round(v / 1e3); return num(k / 10, k % 10 ? 1 : 0) + '만원/㎡'; }
+  var atchCache = {};
+  function atch(pnu) {   /* 부속지번 — 본번 하나만 한 번 묻고 기억한다. 실패는 '없음'이 아니라 '못 받음'(null) */
+    var key = pnu.slice(0, 15);
+    if (!atchCache[key]) {
+      var u = BASE + 'BldRgstHubService/getBrAtchJibunInfo?serviceKey=' + DEF + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu.charAt(10) === '2' ? 1 : 0) + '&bun=' + pnu.slice(11, 15) + '&_type=json&numOfRows=100&pageNo=1';
+      atchCache[key] = cap(fetch(window.KTS_GOV ? KTS_GOV.dg(u) : u, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+        var b = j.response && j.response.body; if (!b) throw new Error('hub');
+        return { items: [].concat((b.items && b.items.item) || []), total: +b.totalCount || 0 };
+      }), 10000).catch(function () { return null; });
+    }
+    return atchCache[key];
+  }
+  function landPrice(deals, span) {
+    var S = K.state, area = S.priceArea, jt = jigaSum(), jiga = area ? jt / area : 0;
+    var uses = (S.use || []).filter(function (x) { return String(x.cnflcAtNm || '').trim() === '포함'; }).map(useName);
+    var v = KTS_DEAL.landValue(deals, { town: townOf(), mok: S.jimok, zones: KTS_DEAL.zonesOf(uses), uses: uses, area: area, jiga: jiga, road: S.meng, side: S.roadSide, slope: S.slope && isFinite(+S.slope.avg) ? +S.slope.avg : null });
+    S.landBasis = v;
+    if (v.ok) {
+      var sale = v.perM * area, adj = v.factors.map(function (f) { return f[0] + ' ' + (f[1] > 0 ? '+' : f[1] < 0 ? '−' : '') + Math.abs(f[1]) + '%(' + esc(f[2]) + ')'; }).join(' · ');
+      S.price = { sale: sale, perM: v.perM, n: v.n, where: v.where, kind: '토지', basis: v };
+      setCell('sale', fmt(sale) + ' <small>추정</small>');
+      setCell('salewhy', (v.similar ? esc(v.where) + ' 같은 지목·' + (v.sameZone ? '' : '비슷한 ') + '용도지역 선례 ' + v.n + '건 기준' : '유사 선례 부족 — ' + esc(v.where) + ' 토지 혼합 기준 ' + v.n + '건') + ' (' + span + ' · 면적 ±25%)<br>' + perTxt(v.perM) + ' × ' + num(area, 2) + '㎡ = ' + fmt(sale));
+      setCell('perM', perTxt(v.perM)); setCell('cnt', v.n + '건'); gemeLine();
+      var e = $('#kOut [data-c="gapnote"]'), old = v.similar && e && !e.hidden ? e.innerHTML : '';   /* 혼합 기준일 때는 '저평가 후보'라고 말하지 않는다 */
+      setCell('gapnote', '<b>보정</b> 선례 중위 ' + perTxt(v.base) + ' → ' + adj + ' → ' + perTxt(v.perM) + '<br><small>보정률은 당사가 정한 참고 기준이며 감정평가가 아닙니다.</small>' + (old ? '<br>' + old : ''));
+      return;
+    }
+    S.price = null; setCell('perM', ''); setCell('cnt', '');
+    if (v.hold) {
+      setCell('sale', '시세 추정 보류 <small>공시지가 기준</small>');
+      setCell('salewhy', '공시지가 ' + perTxt(jiga) + ' × ' + num(area, 2) + '㎡ = ' + fmt(jt) + ' (참고용)');
+      gemeLine();
+      setCell('gapnote', v.limits.length ? '개발 제한(' + v.limits.map(esc).join(' · ') + ')으로 주변 일반 토지 실거래를 선례로 쓰지 않았습니다 — 공시지가 기준으로 보세요.' : '주변 거래 단가가 공시지가와 크게 벌어져(3배 초과 또는 0.3배 미만) 선례로 쓰지 않았습니다 — 공시지가 기준으로 보세요.');
+      return;
+    }
+    setCell('sale', ''); setCell('salewhy', '최근 6개월에 비슷한 면적(±25%) 거래가 3건이 안 됩니다 — 시세를 직접 넣어 주세요.');
+    setCell('cnt', v.found ? v.found + '건' : ''); gemeLine();
+  }
   function applyKind(kind) {
-    var S = K.state; S.kind = kind;
+    var S = K.state, my = seq; S.kind = kind;
+    var pl = $('#kOut [data-c="perM"]'); if (pl && pl.previousElementSibling) pl.previousElementSibling.textContent = kind === '토지' ? '㎡당 단가(보정)' : '㎡당 중위';
     var wrap = $('#kOut [data-k="kindchips"]');
-    if (wrap) Array.prototype.forEach.call(wrap.querySelectorAll('.chip'), function (c) { c.setAttribute('aria-pressed', c.getAttribute('data-kind') === kind); });
+    if (wrap) Array.prototype.forEach.call(wrap.querySelectorAll('.chip'), function (c) { var on = c.getAttribute('data-kind') === kind; c.setAttribute('aria-pressed', on); if (on) wrap.scrollLeft = Math.max(0, c.offsetLeft - wrap.offsetLeft - 60); });
     setCell('kind', esc(kind));
     var need = /아파트|오피스텔|빌라/.test(kind), row = $('#kAreaRow');
     if (row) row.hidden = !need;
@@ -1239,13 +1290,31 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     var sc = SVC[kind] || SVC['아파트'];
     if (S.miss) delete S.miss.sale;
     cap(tx(sc[0], S.pnu.slice(0, 5)), 20000).catch(function () { delete txCache[sc[0] + '|' + S.pnu.slice(0, 5)]; return { err: 'net' }; }).then(function (a) {
-      if (S.kind !== kind) return;
+      return Promise.resolve(a.err ? null : kind === '토지' ? S.cond : kind === '상가·업무' ? atch(S.pnu) : null).then(function (x) { return [a, x]; });
+    }).then(function (both) {
+      var a = both[0], at = both[1];
+      if (S.kind !== kind || my !== seq || K.state !== S) return;
       if (a.err) {
         S.price = null;
         setCell('sale', '');
         if (a.err === 'net') { delete txCache[sc[0] + '|' + S.pnu.slice(0, 5)]; S.miss = S.miss || {}; S.miss.sale = 1; vdUpdate(); }
         setCell('salewhy', a.err === 'key' ? '이 유형의 실거래 열쇠가 승인되지 않았습니다 — 시세를 직접 넣으면 계산이 이어집니다.' : a.err === 'limit' ? '실거래 조회 한도를 넘었습니다 — 잠시 뒤 다시.' : a.err === 'net' ? '실거래가 미확인 — 다시 시도 <button type="button" class="btn2 sm kRe" data-re="sale">다시 시도</button>' : '실거래 서버가 응답하지 않습니다.');
         setCell('perM', ''); setCell('cnt', ''); gemeLine(); return;
+      }
+      var d = new Date(), f = function (x) { return x.getFullYear() + '.' + ('0' + (x.getMonth() + 1)).slice(-2); };
+      var span = f(new Date(d.getFullYear(), d.getMonth() - 5, 1)) + '~' + f(d), mt = null, mtLine = '', sure = [];
+      if (kind === '토지') { landPrice(a, span); if (K.state.deed) renderGuard(); return; }
+      if (kind === '상가·업무') {   /* 041 — 가린 지번을 건축물대장 속성과 대조 */
+        var T = S.bldgRaw || {}, set = at ? KTS_DEAL.attachedOf(at.items, at.total, S.jibun) : { list: [], complete: false }, won1 = function (v) { return +String(v || '').replace(/[,\s]/g, '') || 0; };
+        a = a.filter(function (x) { return String(x.cdealType || '').trim() !== 'O' && !String(x.shareDealingType || '').trim() && String(x.buildingType || '').trim() === '일반'; });
+        mt = S.match = KTS_DEAL.matchMaskedDeals(a, { town: townOf(), jibun: S.jibun, year: +String(T.useAprDay || '').trim().slice(0, 4) || 0, tot: +T.totArea || 0, plat: +T.platArea || S.landArea || 0, attached: set.list, attachedComplete: set.complete, multiLot: set.list.length > 0 || +T.bylotCnt > 0, hasBldg: !!S.bldgRaw });
+        mtLine = '정확매칭 ' + mt.sure.length + ' · 추정 ' + mt.guess.length + '(참고) · 제외 ' + mt.out + ' <small>(지번·건축년도·연면적 대조)</small>';
+        if (mt.sure.length) {
+          var top = mt.sure.slice().sort(function (x, y) { return y.conf - x.conf; })[0], td = top.deal;
+          mtLine += '<br><b>이 건물로 보이는 거래</b> ' + td.dealYear + '.' + ('0' + td.dealMonth).slice(-2) + ' · ' + fmt(won1(td.dealAmount) * 1e4) + ' <small>(' + top.label + ' ' + top.conf.toFixed(2) + ' · ' + top.why.join('·') + ')</small>';
+        }
+        var gs = mt.guess.map(function (x) { return x.deal; }); a = a.filter(function (x) { return gs.indexOf(x) < 0; });   /* 0.90 미만은 시세 숫자에 넣지 않는다 */
+        sure = mt.sure.map(function (x) { var ar = won1(x.deal.buildingAr); return { v: won1(x.deal.dealAmount) * 1e4 / ar, ar: ar }; }).filter(function (x) { return x.ar > 0 && x.v > 0; });
       }
       var umd = (String(S.refined || '').match(/(\S+[동가리])\s+(?:산\s*)?\d/) || [])[1] || '';
       var list = a.filter(function (x) {
@@ -1257,34 +1326,37 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         return { v: amt / ar, amt: amt, ar: ar, umd: String(x.umdNm || '').trim() };
       }).filter(function (x) { return x.ar > 0 && x.v > 0 && Math.abs(x.ar - area) <= area * 0.25; });
       var same = list.filter(function (x) { return umd && x.umd === umd; });
-      var use = same.length >= 3 ? { a: same, where: umd } : list.length >= 3 ? { a: list, where: '같은 시·군·구' } : null;
+      var use = sure.length >= 3 ? { a: sure, where: '마스킹 지번 역매칭 정확매칭' } : same.length >= 3 ? { a: same, where: umd } : list.length >= 3 ? { a: list, where: '같은 시·군·구' } : null;
       if (!use) {
         S.price = null;
         setCell('sale', '');
-        setCell('salewhy', '최근 6개월에 비슷한 면적(±25%) 거래가 3건이 안 됩니다 — 시세를 직접 넣어 주세요.');
+        setCell('salewhy', '최근 6개월에 비슷한 면적(±25%) 거래가 3건이 안 됩니다 — 시세를 직접 넣어 주세요.' + (mtLine ? '<br>' + mtLine : ''));
         setCell('perM', ''); setCell('cnt', list.length ? String(list.length) + '건' : ''); gemeLine(); return;
       }
       var perM = median(use.a.map(function (x) { return x.v; })), sale = perM * area;
       S.price = { sale: sale, perM: perM, n: use.a.length, where: use.where, kind: kind };
-      var d = new Date(), f = function (x) { return x.getFullYear() + '.' + ('0' + (x.getMonth() + 1)).slice(-2); };
-      var span = f(new Date(d.getFullYear(), d.getMonth() - 5, 1)) + '~' + f(d);
       setCell('sale', fmt(sale) + ' <small>추정</small>');
-      setCell('salewhy', esc(use.where) + ' ' + esc(kind) + ' 매매 ' + use.a.length + '건의 ㎡당 중위 × ' + num(area, 2) + '㎡ (' + span + ' · 면적 ±25%)');
-      setCell('perM', num(perM / 1e4, 0) + '만원/㎡');
+      setCell('salewhy', esc(use.where) + ' ' + esc(kind) + ' 매매 ' + use.a.length + '건의 ㎡당 중위 × ' + num(area, 2) + '㎡ (' + span + (sure.length >= 3 ? ' · 건축년도·연면적 대조' : ' · 면적 ±25%') + ')' + (mtLine ? '<br>' + (sure.length >= 3 ? '' : '역매칭 정확 ' + mt.sure.length + '건뿐 — ' + esc(use.where) + ' 면적 기준<br>') + mtLine : ''));
+      setCell('perM', perTxt(perM));
       setCell('cnt', use.a.length + '건');
       gemeLine();
       if (K.state.deed) renderGuard();
     });
+  }
+  function gemeName() {   /* 041 — 지목에 맞는 말: 임야·토지에 '대지'라고 쓰지 않는다 */
+    var S = K.state; if (S.kind !== '토지' && S.bldgRaw) return '대지';
+    return KTS_DEAL.mok(S.jimok) === '임' ? '임야' : '토지';
   }
   function gemeLine() {
     var S = K.state, jt = jigaSum();
     S.jigaTotal = jt;
     var unit = /아파트|오피스텔|빌라/.test(S.kind || '');
     if (!jt) { setCell('geme', ''); setCell('gap', ''); setCell('gapnote', ''); return; }
-    setCell('geme', '대지 공시지가 총액 ' + fmt(jt) + (S.gosi ? ' (' + esc(S.gosi) + ' 기준)' : ''));
-    if (unit || S.multi) {
+    var np = (S.parcels || []).length;
+    setCell('geme', gemeName() + ' 공시지가 총액 ' + (np > 1 ? '(' + np + '필지 합산) ' : '') + fmt(jt) + (S.gosi ? ' (' + esc(S.gosi) + ' 기준)' : ''));
+    if (unit || (S.multi && S.kind !== '토지')) {
       setCell('gap', '집합·단지');
-      setCell('gapnote', '대지 공시지가는 ' + (S.multi ? '단지 전체' : '건물 전체') + ' 기준이라 한 세대 시세와 직접 비교하지 않습니다.');
+      setCell('gapnote', gemeName() + ' 공시지가는 ' + (S.multi ? '단지 전체' : '건물 전체') + ' 기준이라 한 세대 시세와 직접 비교하지 않습니다.');
       return;
     }
     if (!S.price) { setCell('gap', ''); setCell('gapnote', ''); return; }
@@ -1867,9 +1939,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       set3dLinks(addr);
       setCell('jibun', esc(it.no) + (it.mok ? '(' + esc(it.mok) + ')' : ''));
       setCell('jiga', S.jiga ? num(S.jiga, 0) + '원/㎡' + (S.gosi ? ' <small>(' + esc(S.gosi) + ')</small>' : '') : '');
-      slopeCard(it.rings, my);
-      near(it.rings, { pnu: it.pnu }, my);
-      useCard(it.pnu, my);
+      S.jimok = it.mok; condClear(); condWait(slopeCard(it.rings, my), near(it.rings, { pnu: it.pnu }, my), useCard(it.pnu, my));
       book({ lat: S.lat, lon: S.lon }, { pnu: it.pnu }, { no: it.no, mok: it.mok }, my);
       return;
     }
@@ -1895,9 +1965,8 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       setCell('area', num(S.landArea, 1) + '㎡ (' + num(S.landArea / 3.305785, 1) + '평) <small>합산 ' + parcels.length + '필지</small>');
       setCell('jigatot', fmt(jigaSum()) + (S.gosi ? ' <small>(' + esc(S.gosi) + ' 기준)</small>' : ''));
       setCell('booknote', '선택 ' + parcels.length + '필지 합산 경계 기준');
-      slopeCard(S.rings, my);
-      near(S.rings, { pnu: parcels[0].pnu }, my);
-      useCard(parcels[0].pnu, my);
+      S.jimok = parcels.every(function (x) { return x.mok && x.mok === parcels[0].mok; }) ? parcels[0].mok : '';   /* 지목이 섞이면 한쪽으로 부르지 않는다 */
+      condClear(); condWait(slopeCard(S.rings, my), near(S.rings, { pnu: parcels[0].pnu }, my), useCard(parcels[0].pnu, my));
       applyKind('토지');
     });
   }
@@ -2436,7 +2505,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
           ['연면적', +t.totArea ? num(+t.totArea, 2) + '㎡' : ''],
           ['준공일', /^\d{8}$/.test(ud) ? ud.replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') : '']
         ]);
-        return (h || NA) + (a.length > 1 ? '<p class="s">건물 ' + a.length + '동 중 가장 큰 동</p>' : '');
+        return (h || NA) + (a.length > 1 ? '<p class="s">건물 ' + a.length + '동 중 가장 큰 동</p>' : '') + '<p class="s">' + useLine(a) + '</p>';
       }, function () { return NA; });
     }
     function hbUse(it) {
