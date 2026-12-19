@@ -104,3 +104,6 @@
  tools/build_land.mjs                               |   2 +-
  18 files changed, 791 insertions(+), 144 deletions(-)
 ```
+
+---
+**2차 비전(회차 통합 1회, 040~045): 합격 · 결함 0** — 상태: 검수 대기(무료 소진 화면·저장 파일명 미확인)

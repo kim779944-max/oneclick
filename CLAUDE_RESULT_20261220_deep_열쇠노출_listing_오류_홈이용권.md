@@ -43,3 +43,6 @@ deep/index.html(공용 접속기를 조회 스크립트보다 먼저) · deep/da
  slots.js                   | 10 +++++-----
  9 files changed, 43 insertions(+), 26 deletions(-)
 ```
+
+---
+**2차 비전(회차 통합 1회, 040~045): 합격 · 결함 0** — 상태: 완료

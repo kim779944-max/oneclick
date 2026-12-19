@@ -901,6 +901,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         + '<button type="button" class="btn toolbtn" id="kMapToggle" aria-expanded="false" aria-controls="kMapBody">🗺 지도 · 지적도 보기</button>'
         + '<a class="btn toolbtn" id="kDrone" href="/tour/?addr=' + e3 + '&q=' + e3 + '&b3d=sat&from=kakao_land" target="_blank" rel="noopener">🚁 3D 드론뷰</a>'
         + '<a class="btn toolbtn" id="kCity" href="/tour/?addr=' + e3 + '&q=' + e3 + '&b3d=city&from=kakao_land" target="_blank" rel="noopener">🏢 도심 3D · 이 건물</a>'
+        + '<button type="button" class="btn toolbtn" id="kSun3d" aria-haspopup="dialog">☀️ 3D 일조·지형 보기</button>'
         + '</div>'
         + '<div id="kMapBody" hidden>'
         + '<div class="mapwrap"><canvas id="kMap" width="720" height="520" aria-label="위성·지적도 지도"></canvas>'
@@ -1693,7 +1694,25 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   function featRings(f) { return [].concat.apply([], polys((f && f.geometry) || {})); }
   function bboxOfRings(rs) { var b = { minx: 1e9, miny: 1e9, maxx: -1e9, maxy: -1e9 }; rs.forEach(function (r) { r.forEach(function (p) { if (!isFinite(p[0]) || !isFinite(p[1])) return; if (p[0] < b.minx) b.minx = p[0]; if (p[0] > b.maxx) b.maxx = p[0]; if (p[1] < b.miny) b.miny = p[1]; if (p[1] > b.maxy) b.maxy = p[1]; }); }); return b; }
   function inRings(x, y, rs) { var c = false; rs.forEach(function (r) { for (var i = 0, j = r.length - 1; i < r.length; j = i++) { if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; } }); return c; }
+  /* 045 — 3D 일조·지형. 누르기 전에는 아무것도 불러오지 않는다 */
+  var k3dP = null;
+  function k3dSay(m) {
+    var t = document.getElementById('kToast'); if (!t) { t = document.createElement('div'); t.id = 'kToast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.textContent = m; t.classList.add('on'); clearTimeout(k3dSay.t); k3dSay.t = setTimeout(function () { t.classList.remove('on'); }, 2800);
+  }
+  function openSun3d() {
+    var S = K.state || {};
+    if (!(+S.lat > 30 && +S.lon > 120)) return k3dSay('주소 위치를 확인하지 못해 3D를 열 수 없습니다 — 잠시 뒤 다시 조회해 주세요');
+    if (!k3dP) k3dP = new Promise(function (ok, no) {
+      var s = document.createElement('script'); s.src = '/shared/diag3d.js?v=20261220a';
+      s.onload = function () { window.KTSDiag3D ? ok(window.KTSDiag3D) : no(); }; s.onerror = no; document.head.appendChild(s);
+    });
+    k3dP.then(function (M) { return M.open({ addr: S.addr || S.refined || '', lat: +S.lat, lon: +S.lon, pnu: S.pnu || '', rings: S.rings || [], bldg: S.bldgRaw || null }); })
+      .catch(function () { k3dP = null; k3dSay('3D 자료를 불러오지 못했습니다 — 잠시 뒤 다시 눌러 주세요'); });
+  }
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#kSun3d')) openSun3d(); });
   function set3dLinks(addr) {
+    var S3 = K.state; if (S3 && P.get('s3d') === '1' && !S3.__s3dAuto) { S3.__s3dAuto = 1; setTimeout(openSun3d, 0); }   /* 공유 링크 복원 */
     var e = encodeURIComponent(String(addr || '').trim()); if (!e) return;
     var a = document.getElementById('kDrone'), b = document.getElementById('kCity');
     if (a) a.href = '/tour/?addr=' + e + '&q=' + e + '&b3d=sat&from=kakao_land';
