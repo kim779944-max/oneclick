@@ -703,6 +703,161 @@
     return { kind: kind, score: score, why: why, ad: noise.length ? true : undefined };
   }
 
+  /* ══ 042 (2026-12-20) — 현업 은어 → 금액 칸 · 산식 게이트 · 사람 말 요약. 뜻의 정본은 listing/data/jargon-ko.json ══ */
+  var AMT42 = '((?:[\\d,]+(?:\\.\\d+)?\\s*(?:억|천만|백만|만|천)\\s*)+)';
+  function won42(s){      /* 「보증금 5천」「마피 3천」의 천은 천만 원이다(3,000원 아님) */
+    s = String(s || ''); var m;
+    if(!/[억만]/.test(s) && (m = s.match(/([\d,.]+)\s*천/))) return Math.round(parseFloat(m[1].replace(/,/g, '')) * 1e7);
+    return wonNum(s);
+  }
+  function amt42(re, t){ var m = t.match(re); return m ? won42(m[1]) : null; }
+  function re42(a, b){ return new RegExp(a + AMT42 + (b || '')); }
+  function simpleLeases(raw){      /* 「201 500/35」「203 6000만원 전세」 — 만 원 단위 */
+    var out = [];
+    String(raw || '').split(/\r?\n/).forEach(function(v){
+      var m = v.match(/^\s*(\d{3,4})\s*호?\s+([\d,]+)\s*\/\s*([\d,]+)\s*(?:만원|만)?\s*$/), n = function(x){ return +String(x).replace(/,/g, ''); };
+      if(m){ out.push({ room: m[1] + '호', use: '', deposit: n(m[2]), rent: n(m[3]), mgmt: null }); return; }
+      m = v.match(/^\s*(\d{3,4})\s*호?\s+(?:전세\s*)?([\d,.]+\s*(?:억(?:\s*[\d,]+\s*(?:천만|천|만))?|천만|천|만))\s*원?\s*(?:전세)?\s*$/);
+      if(m && /전세/.test(v)) out.push({ room: m[1] + '호', use: '전세', deposit: Math.round(won42(m[2]) / 1e4), rent: 0, mgmt: null });
+    });
+    return out;
+  }
+  function slang042(raw, t, l, warn){
+    var v, m, sp = (l.special || []).slice(), add = function(x){ if(sp.indexOf(x) < 0) sp.push(x); };
+    /* 단위가 「천」 하나뿐인 보증금·융자·월세 */
+    if(l.deposit > 0 && l.deposit < 1e6 && /(?:보증금|보증|보\))\s*[:：=]?\s*[\d,.]+\s*천/.test(t)) l.deposit *= 1e4;
+    if(l.loan > 0 && l.loan < 1e6 && /(?:융자|대출|근저당)(?:금)?\s*[:：=]?\s*[\d,.]+\s*천/.test(t)) l.loan *= 1e4;
+    if(l.monthly > 0 && l.monthly < 1e5 && /월(?:세)?\s*[:：=]?\s*[\d,.]+\s*천/.test(t)) l.monthly *= 1e4;
+    if(/^보 /.test(l.price || '') && l.deposit) l.price = '보 ' + wonText(l.deposit) + (l.monthly ? ' / 월 ' + wonText(l.monthly) : '');
+    /* 호실만 적은 임대 줄 */
+    if(!l.leases){
+      var sl = simpleLeases(raw);
+      if(sl.length >= 2){
+        l.leases = sl; l.leaseSum = leaseTotals(sl);
+        l.deposit = sl.reduce(function(a, r){ return a + r.deposit; }, 0) * 1e4; l.monthly = sl.reduce(function(a, r){ return a + r.rent; }, 0) * 1e4;
+        if(!l.sale){ l.price = '보 ' + wonText(l.deposit) + (l.monthly ? ' / 월 ' + wonText(l.monthly) : ''); if(/^(?:전세|월세)$/.test(l.type)) l.type = ''; }
+      }
+    }
+    if(!l.zone && (m = t.match(/(자연녹지|생산녹지|보전녹지|계획관리|생산관리|보전관리)(?!지역)/))) l.zone = m[1] + '지역';
+    /* 실투 · 갭 */
+    var inv = l.invest || {};
+    v = amt42(re42('(?:실\\s*투자금|실투금|실투|인수금)\\s*(?:은|는)?\\s*[:：=]?\\s*(?:약\\s*)?'), t);
+    if(v == null) v = amt42(re42('(?:^|\\s)갭\\s*(?:투자)?\\s*(?:금액?|은|는)?\\s*[:：=]?\\s*'), t);
+    if(v) inv.equity = v;
+    if(Object.keys(inv).length) l.invest = inv;
+    /* 안고 — 앞말이 융자·보증금이면 그 칸으로, 아니면 채우지 않고 확인 필요 */
+    m = t.match(re42('(융자|대출|근저당|전세|보증금)?\\s*금?\\s*', '원?\\s*(?:을|를)?\\s*안고')) || t.match(re42('()안고\\s*'));
+    if(m){
+      var cv = won42(m[2]), ck = /융자|대출|근저당/.test(m[1] || '') ? '융자' : /전세|보증금/.test(m[1] || '') ? '보증금' : '미확인';
+      l.carry = { won: cv, kind: ck };
+      if(ck === '융자' && !l.loan) l.loan = cv;
+      if(ck === '보증금' && !l.deposit) l.deposit = cv;
+      if(ck === '미확인'){
+        if(l.loan === cv) l.carry.kind = '융자'; else if(l.deposit === cv) l.carry.kind = '보증금';
+        else warn.push('안고 ' + wonText(cv) + ' — 융자인지 전세·보증금인지 확인 필요');
+        if(wonNum(l.price) === cv && !(l.sale && l.sale !== cv)){ l.price = ''; l.sale = null; l.salePrice = null; }
+      }
+    }
+    /* 마피 · 무피 · 플피 — 분양가에서 빼거나 더한다 */
+    v = amt42(re42('(?:마이너스\\s*(?:프리미엄|피)|마피)\\s*[:：=]?\\s*'), t); if(v == null) v = amt42(new RegExp(AMT42 + '마피'), t);
+    if(v) l.premium = -v;
+    else if(/무피/.test(t)) l.premium = 0;
+    else if((v = amt42(re42('(?:플러스\\s*피|플피|프리미엄)\\s*[:：=]?\\s*'), t))) l.premium = v;
+    else if(/마피/.test(t)) warn.push('마피 금액 확인 필요');
+    if(l.premium != null && l.bunyangPrice && !l.sale){
+      l.calcSale = l.bunyangPrice + l.premium; l.price = wonText(l.calcSale) + '(분양가' + (l.premium < 0 ? '−마피' : l.premium ? '+프리미엄' : '·무피') + ')';
+      warn.push('매매가는 계산값(분양가 ' + wonText(l.bunyangPrice) + (l.premium ? (l.premium < 0 ? ' − 마피 ' : ' + 프리미엄 ') + wonText(Math.abs(l.premium)) : ' · 무피') + ') — 확인 필요');
+    }
+    /* 통매각 */
+    if(/통\s*(?:매각|매매|건물\s*매)/.test(t)){
+      add('통매각'); v = amt42(re42('통\\s*(?:매각|매매|건물\\s*매매?)\\s*[:：=]?\\s*'), t) || (l.price && !/^보 /.test(l.price) ? wonNum(l.price) : null);
+      if(v && !l.sale){ l.sale = l.salePrice = v; l.price = wonText(v); }
+      if(l.sale && !l.type) l.type = '매매';
+    }
+    /* 권리금 · 무권리 */
+    if(/무\s*권리|권리금?\s*(?:없|무|0(?![\d.]))/.test(t)){ l.keyMoney = 0; add('무권리'); }
+    else if((v = amt42(re42('(?:권리금|권리)\\s*[:：=]?\\s*'), t))) l.keyMoney = v;
+    /* 임차권 · 전대 · 대물 */
+    if((m = t.match(/임차권\s*(승계|양도|매매)?/)) && !/임차권\s*등기/.test(t)){ l.leaseTransfer = true; add('임차권 ' + (m[1] || '승계')); if(!l.sale && !l.type) l.type = '임대'; }
+    if(/전대차|전대\s*(?:가능|조건|매물|합니다)/.test(t)){ add('전대'); warn.push('전대 — 임대인 동의 확인 필요'); }
+    if((m = t.match(/(?:^|[^가-힣])(대물)(?!림)\s*(변제|조건|가능|교환)?/))){ l.exchange = ('대물 ' + (m[2] || '')).trim(); add(l.exchange); }
+    if(sp.length) l.special = sp.slice(0, 8);
+    if(/급매/.test(t)) l.urgent = true;
+    /* 누가 쓴 글인가 — 「매수자·임차인 구함」은 파는(세놓는) 쪽 글이다 */
+    var s = t.replace(/(?:매수자|매수인|매수\s*손님|임차인|세입자)\s*(?:을|를)?\s*(?:구|찾|모)[가-힣]*/g, ' ');
+    if(/매수\s*(?:합니다|희망|원합|의뢰|구함)|삽니다|구합니다|구함|구해요|찾습니다|찾고\s*있/.test(s)){ l.dealSide = '매수'; if(!l.type) l.type = '매매'; warn.push('매수 글 — 적힌 금액은 매물 가격이 아니라 찾는 조건'); }
+    else l.dealSide = (l.sale || l.bunyangPrice || l.carry || /매매|급매|교환|분양|매도/.test(l.type + t)) && !l.leaseTransfer ? '매도' : '';
+  }
+  function dep42(l){ return l.deposit != null ? l.deposit : (l.leaseSum && l.leaseSum.deposit != null ? l.leaseSum.deposit * 1e4 : null); }
+  /* 산식 게이트 — 총매매가 ≈ 실투자금 + 융자 + 보증금 (허용 1% 또는 100만 원 중 큰 값). 칸 값은 고치지 않는다 */
+  function gate042(l){
+    var inv = l.invest || {}, sale = l.sale || l.calcSale || inv.reported || null, eq = inv.equity || null, loan = l.loan != null ? l.loan : null, dep = dep42(l), c = { saleOk: null, sale: sale, sum: null, why: '' }, w = '';
+    if(!eq || !sale) c.why = eq ? '매매가 미확인 — 검산 보류' : '실투자금 표기 없음 — 검산 보류';
+    else {
+      var known = (loan || 0) + (dep || 0), calc = sale - known, tol = Math.max(sale * 0.01, 1e6), gap = calc - eq;
+      c.sum = eq + known; c.calcEquity = calc;
+      if(Math.abs(gap) <= tol){ c.saleOk = true; c.why = '매매가 = 실투자금 + 융자 + 보증금'; }
+      else if(gap > 0 && (loan == null || dep == null)){ c.why = (loan == null && dep == null ? '융자·보증금' : loan == null ? '융자' : '보증금') + ' 미확인'; w = '실투자금 확인 필요: 표기 ' + wonText(eq) + ' · 매매가에서 확인된 금액을 빼면 ' + wonText(calc) + ' — ' + c.why; }
+      else { c.saleOk = false; c.why = '실투자금 불일치: 표기 ' + wonText(eq) + ' ↔ 계산 ' + (calc < 0 ? '−' : '') + (wonText(Math.abs(calc)) || '0') + '(매매가−융자−보증금)'; w = c.why; }
+    }
+    l.checks = c;
+    var ws = (l.warn || []).filter(function(x){ return !/^실투자금 (?:표기|불일치|확인 필요)/.test(x); }); if(w) ws.push(w);
+    if(ws.length) l.warn = ws; else delete l.warn;
+    return c;
+  }
+  function josa(w, a, b){ var ch = String(w).replace(/\([^)]*\)\s*$/, '').slice(-1), c = ch.charCodeAt(0) - 0xAC00; return w + (c >= 0 && c < 11172 ? (c % 28 ? a : b) : /[013678]/.test(ch) ? a : b); }
+  /* 사람 말 요약 2~3문장 — 숫자는 전부 칸 값에서만 만든다 */
+  function story042(l){
+    var inv = l.invest || {}, dep = dep42(l), c = gate042(l), W = wonText, jr = String(l.jibun || '').split(' '), rg = String(l.region || ''), kind = l.kind || (l.road || l.jibun ? '부동산' : '매물'), where = [rg, l.jibun && rg.indexOf(l.jibun) < 0 ? (jr.length > 1 && rg.split(' ').pop() === jr[0] ? jr.slice(1).join(' ') : l.jibun) : '', l.building].filter(Boolean).join(' '), what = (where ? where + ' ' : '위치가 적혀 있지 않은 ') + kind, sale = l.sale || null, s = [], part = [];
+    if(l.dealSide === '매수') return josa(what, '을', '를') + ' 찾는 매수 글입니다. ' + (l.price && !/^보 /.test(l.price) ? '찾는 금액은 ' + l.price.replace(/\s*\(.*$/, '') + '으로 적혀 있습니다.' : '찾는 금액은 미확인입니다.');
+    var rent = /임대|월세|전세/.test(l.type || '');
+    s.push(l.leaseTransfer ? what + '의 임차권을 넘기는 글입니다.' : /교환/.test(l.type || '') ? josa(what, '을', '를') + ' 교환하려는 글입니다.' : rent ? josa(what, '을', '를') + ' 세놓는 글입니다.'
+      : l.dealSide === '매도' || sale ? josa(what, '을', '를') + ' ' + ((l.special || []).indexOf('통매각') >= 0 ? '통째로 ' : '') + (l.urgent ? '급매로 내놓은' : '파는') + ' 글입니다.' : what + ' 매물 글이고, 거래 종류는 미확인입니다.');
+    if(l.calcSale && !sale) s.push('분양가 ' + W(l.bunyangPrice) + (l.premium ? (l.premium < 0 ? '에서 마피 ' + josa(W(-l.premium), '을', '를') + ' 빼면 ' : '에 프리미엄 ' + josa(W(l.premium), '을', '를') + ' 더하면 ') + W(l.calcSale) + '입니다(계산값).' : '에 웃돈 없이 나왔습니다.'));
+    else if(rent || l.leaseTransfer){
+      part = ['보증금 ' + (l.depositFree || dep === 0 ? '없음' : dep ? W(dep) : '미확인'), '월세 ' + (l.monthly ? W(l.monthly) : /전세/.test(l.type) ? '없음' : '미확인')]; if(l.keyMoney) part.push('권리금 ' + W(l.keyMoney));
+      s.push('조건은 ' + part.join(', ') + '입니다.');
+    } else {
+      if(l.loan) part.push('융자 ' + W(l.loan)); if(dep) part.push('보증금 ' + W(dep));
+      var head = sale ? '매매가 ' + W(sale) : l.bunyangPrice ? '분양가 ' + W(l.bunyangPrice) : '';
+      if(sale && part.length && inv.equity && c.saleOk) s.push(head + '에 ' + josa(part.join('과 '), '을', '를') + ' 안으면 실제 들어가는 돈은 ' + W(inv.equity) + '입니다.');
+      else {
+        s.push(head ? head + (part.length ? '에 ' + josa(part.join(', '), '이', '가') + ' 있습니다.' : '에 나왔습니다.') : '매매가는 미확인입니다' + (part.length ? '(' + part.join(', ') + ').' : '.'));
+        if(inv.equity) s.push('실투자금은 ' + W(inv.equity) + '으로 적혀 있으나 ' + (c.saleOk === false ? '계산과 달라 확인이 필요합니다.' : '검산할 금액이 빠져 확인이 필요합니다.'));
+      }
+      if(l.monthly && s.length < 3) s.push('월세는 ' + W(l.monthly) + (l.leases && l.leases.length > 1 ? ' 들어옵니다(' + l.leases.filter(function(r){ return !r.income; }).length + '개 호실 합계).' : ' 들어옵니다.'));
+    }
+    var ex = (l.special || []).filter(function(x){ return /무권리|대물|전대|교환가능|융자 무|명도|즉시|대출승계/.test(x); }).slice(0, 3);
+    if(ex.length && s.length < 3) s.push('원문에 적힌 조건은 ' + ex.join('·') + '입니다.');
+    return s.slice(0, 3).join(' ');
+  }
+  function short042(l){
+    var dep = dep42(l), inv = l.invest || {}, a = [l.region, l.kind, l.dealSide === '매수' ? '매수 희망' : l.leaseTransfer ? '임차권' : l.type].filter(Boolean).join(' '), p = [];
+    if(l.sale) p.push(wonText(l.sale)); else if(l.calcSale) p.push(wonText(l.calcSale) + '(계산)');
+    if(l.loan) p.push('융자 ' + wonText(l.loan)); if(dep) p.push('보 ' + wonText(dep)); if(l.monthly) p.push('월 ' + wonText(l.monthly)); if(inv.equity) p.push('실투 ' + wonText(inv.equity));
+    var o = a; p.forEach(function(x){ if((o + ' · ' + x).length <= 60) o += (o ? ' · ' : '') + x; }); return o.slice(0, 60);
+  }
+  /* 요약 글에 칸에 없는 금액이 있으면 그 금액들을 돌려준다(없으면 빈 배열) */
+  function sumCheck042(text, l){
+    var inv = l.invest || {}, mp = l.marketPyeong || {}, ok = [l.sale, l.salePrice, l.calcSale, l.loan, dep42(l), l.deposit, l.monthly, l.keyMoney, l.premium, l.bunyangPrice, l.pyeongPrice, l.mgmt, l.carry && l.carry.won, inv.equity, inv.appraisal, inv.reported, inv.monthlyInterest, mp.min, mp.max, l.price ? wonNum(l.price) : null].concat(l.leaseNow ? [l.leaseNow.deposit * 1e4, l.leaseNow.rent * 1e4] : []);
+    (l.leases || []).forEach(function(r){ ok.push(r.deposit * 1e4, r.rent * 1e4, (r.mgmt || 0) * 1e4); });
+    ok = ok.filter(function(v){ return v != null && isFinite(v); }).map(function(v){ return Math.round(Math.abs(v) / 1e4); });
+    return (String(text || '').match(/[\d,]+(?:\.\d+)?\s*억(?:\s*[\d,]+(?:\.\d+)?\s*(?:천만|백만|천|만))?|[\d,]+(?:\.\d+)?\s*(?:천만|백만|천|만)/g) || []).filter(function(x){ return ok.indexOf(Math.round(won42(x) / 1e4)) < 0; });
+  }
+  /* 마지막 손질 — 규칙 정리와 AI 정리가 같은 문을 지난다. AI 요약에 칸과 다른 금액이 있으면 칸 값으로 만든 문장으로 바꾼다 */
+  function finish042(l, aiText){
+    gate042(l); var own = story042(l), bad = aiText ? sumCheck042(aiText, l) : [];
+    l.summaryText = aiText && !bad.length ? String(aiText).trim() : own; l.summaryShort = short042(l);
+    if(bad.length){ (l.warn = l.warn || []).push('요약 금액 확인 필요: ' + bad.join(', ') + ' — 칸에 없는 금액이라 칸 값으로 다시 썼습니다'); l.checks.summaryOk = false; } else l.checks.summaryOk = true;
+    return l;
+  }
+  /* 매물장 자료(만 원) → 같은 문장 */
+  function fromListing042(x, calc){
+    var p = x.price || {}, w = function(v){ return v === null || v === undefined || v === '' || !isFinite(v) ? null : Math.round(Number(v) * 1e4); }, dep = calc && calc.dep != null ? calc.dep : p.deposit, rent = calc && calc.month != null ? calc.month : p.rent;
+    return { region: String(x.address || '').replace(/\s*\([^)]*\)/g, '').trim(), building: /빌딩|타워|상가|프라자|플라자|센터|스테이션/.test(x.title || '') && String(x.title).length <= 14 && String(x.address || '').indexOf(x.title) < 0 ? x.title : '', kind: x.type || '', type: x.deal || '', dealSide: x.dealSide || (/매매|교환|분양/.test(x.deal || '') ? '매도' : ''),
+      sale: /임대|월세|전세/.test(x.deal || '') ? null : w(p.sale), loan: w(p.loanAmount), deposit: w(dep), monthly: w(rent), invest: p.realInvest ? { equity: w(p.realInvest) } : {}, leases: x.leases, price: '' };
+  }
+
   var parseOne0 = parseOne;
   parseOne = function(text, src, from, when){
     var l = parseOne0(text, src, from, when), raw = String(text || ''), t = clean(raw), warn = [];
@@ -747,14 +902,16 @@
     if(Object.keys(inv).length){
       l.invest = inv;
       var base = l.sale || inv.reported;
-      if(inv.equity && base && l.loan && Math.abs(base - l.loan - inv.equity) >= 1e6) warn.push('실투자금 표기 ' + wonText(inv.equity) + ' ↔ 계산 ' + wonText(base - l.loan));
       if(inv.monthlyInterest && inv.rate && l.loan){ var mi = Math.round(l.loan * inv.rate / 100 / 12); if(Math.abs(mi - inv.monthlyInterest) >= 1e5) warn.push('월이자 표기 ' + wonText(inv.monthlyInterest) + ' ↔ 계산(' + inv.rate + '%) ' + wonText(mi)); }
       if(!l.price && inv.reported){ l.price = wonText(inv.reported); }
     }
     if((m = t.match(/(대산항|[가-힣]{2,8}역|[가-힣]{2,8}항)\s*인접[^\n]{0,80}/)) && /배후|밀집|인접/.test(m[0])) l.behind = m[0].trim();
     /* 18 — 매매가 라벨 뒤에 금액이 바로 붙지 않으면(12자 넘게 떨어짐) 엮지 않고 확인 필요 */
     if(/(?:매매가|매가)\s*[:：=]?/.test(t) && !l.salePrice && !l.sale && !/(?:매매가|매가)\s*[:：=]?\s*.{0,12}?\d[\d,.]*\s*억/.test(t)) warn.push('매매가 확인 필요(라벨과 금액이 떨어져 있음)');
+    if(l.warn && l.warn.length) warn = l.warn.concat(warn);   /* 042 — 앞 단계(평당가) 경고를 덮어쓰지 않는다 */
+    slang042(raw, t, l, warn);
     if(warn.length) l.warn = warn;
+    finish042(l);
     l.title = titleOf(l);
     /* 19 — 가격·지역·종류 중 2칸 이상 비면 버리지 않고 보류 */
     var empty = [l.price, l.region, l.kind].filter(function(v){ return !v; }).length;
@@ -769,6 +926,7 @@
     summaryOf: summaryOf, keyOf: keyOf, stripChatPrefix: stripChatPrefix,
     priceOf: priceOf, regionOf: regionOf, phoneOf: phoneOf, kindOf: kindOf, areaOf: areaOf,
     normPhone: normPhone, maskPhone: maskPhone, decodeMime: decodeMime, verdict: verdict,
-    titleOf: titleOf, leasesOf: leasesOf, leaseTotals: leaseTotals, version: '20261209a'
+    titleOf: titleOf, leasesOf: leasesOf, leaseTotals: leaseTotals,
+    finish: finish042, story: story042, gate: gate042, sumCheck: sumCheck042, fromListing: fromListing042, won: won42, version: '20261220a'
   };
 })(typeof window !== "undefined" ? window : globalThis);

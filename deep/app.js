@@ -31,7 +31,11 @@
     /* 523 — 값이 비어 있거나 '미확인'인 줄은 요약·인쇄·이미지에서 아예 빼고, 채워진 줄만 남긴다.
        입력 폼은 그대로라 칸은 다 있고, 값이 들어오면 그 줄이 다시 나타난다. */
     var talkOn = S[aud].some(function (t, i) { return txt[aud + i] || t; });
+    /* 042 — 매물장과 같은 사람 말 요약. 숫자는 계산 결과(R)에서만 온다 */
+    var m4 = function (v) { return v === null || v === undefined ? null : Math.round(v * 1e4); }, sale4 = R.buy !== null && R.buy !== undefined ? R.buy : num(c.ask);
+    var st4 = window.KTS_REALTY && KTS_REALTY.story && sale4 ? KTS_REALTY.story({ region: c.jibun || '', building: c.title && String(c.title).length <= 14 ? c.title : '', kind: '건물', type: '매매', dealSide: '매도', sale: m4(sale4), loan: m4(num(c.finance && c.finance.loan)), deposit: m4(num(c.finance && c.finance.depositTakeover)), monthly: m4(R.inn.rent), invest: R.cash > 0 ? { equity: m4(R.cash) } : {} }) : '';
     var L = [
+      ['한눈에', '<p>' + esc(st4) + '</p><p class="note np" data-jargon></p>', '', !!st4],
       ['물건', p(S.obj), '', !!S.obj],
       ['채무', p(S.debt, 1), '', !!S.debt],
       ['말소 조건', '<p>' + ed('cancel', S.cancel) + '</p>', '', !!(txt.cancel || S.cancel)],
@@ -50,6 +54,13 @@
       var no = CIRC.charAt(i) || ('(' + (i + 1) + ')');
       return '<div class="ln ' + (l[2] || '') + '" data-sum="' + (i + 1) + '"><b>' + no + ' ' + l[0] + '</b><div>' + l[1] + '</div></div>';
     }).join('');
+  }
+  /* 042 — 은어 풀이는 매물장과 같은 파일(listing/data/jargon-ko.json)을 읽는다 */
+  var JG4 = null;
+  function jargon4() {
+    if (!$('#deepSheet [data-jargon]')) return;
+    JG4 = JG4 || fetch('/listing/data/jargon-ko.json').then(function (r) { return r.ok ? r.json() : { terms: [] }; }).catch(function () { return { terms: [] }; });
+    JG4.then(function (j) { var x = j.terms.filter(function (t) { return t.keys.indexOf('실투자금') >= 0; })[0]; each('#deepSheet [data-jargon]', function (e) { e.textContent = x ? x.formula : ''; }); });
   }
   var CHECKS = ['등기부 말소 확인', '질권자 해지 동의서', '공동담보 물건 목록', '임대차 계약서 원본 대조', '보증금 반환 채무 승계 범위', '건축물대장 위반건축물 여부', '국세·지방세 완납증명'];
   function page2(c, R, S) {
@@ -142,6 +153,7 @@
     var c = cur(), P = build(c); pages = P.n; document.body.classList.toggle('has', !!c);
     lastP = P; var short = lastShort = fit(P);
     $('#deepSheet').innerHTML = P.html(short).join('');
+    jargon4();
     var sums = [].map.call(document.querySelectorAll('#deepSheet [data-sum]'), function (e) { return e.getAttribute('data-sum'); });   /* 031 검수용 */
     $('#deepSheet').dataset.sumN = String(sums.length); $('#deepSheet').dataset.sumNums = sums.join(',');
     turn(Math.min(DB.ui.page || 1, pages), true);

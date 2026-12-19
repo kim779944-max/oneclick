@@ -10,8 +10,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const addr = readFileSync(join(root, 'shared/addr.js'), 'utf8');
 const rules = readFileSync(join(root, 'shared/realty-rules.js'), 'utf8');
 const head = '// 자동 생성 — tools/sync-rules.mjs 가 shared/addr.js + shared/realty-rules.js 를 복사했다. 손으로 고치지 마세요.\n';
+/* 042 — 은어 사전(listing/data/jargon-ko.json)도 여기서 짧게 옮긴다 — AI 안내문이 같은 정의를 쓴다 */
+const J = JSON.parse(readFileSync(join(root, 'listing/data/jargon-ko.json'), 'utf8'));
+const jargon = J.terms.map((t) => `${t.keys.join('/')} → ${t.field}${t.formula ? ' (' + t.formula + ')' : ''} · ${t.ambiguous}`);
 const body = addr + '\n' + rules + '\n';
-writeFileSync(join(root, 'functions/api/_realty-rules.js'), head + body + 'export const KTS_REALTY = globalThis.KTS_REALTY;\n');
+writeFileSync(join(root, 'functions/api/_realty-rules.js'), head + body + 'export const KTS_REALTY = globalThis.KTS_REALTY;\nexport const KTS_JARGON = ' + JSON.stringify(jargon, null, 1) + ';\n');
 mkdirSync(join(root, 'apk/collector'), { recursive: true });
 writeFileSync(join(root, 'apk/collector/realty_rules_inject.js'), head + body);
 console.log('synced', rules.length, 'bytes');

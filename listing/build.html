@@ -263,7 +263,7 @@ html[data-kts-theme="light"] .rentcard .rw{color:#a16207}
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="../shared/profile-sync.js?v=20261128b"></script>
-<script src="../shared/realty-rules.js?v=20261211c"></script>
+<script src="../shared/realty-rules.js?v=20261220a"></script>
 <script src="../bizcard/gongbu.js?v=20261211b"></script>
 <script src="gb2.js?v=20261211c"></script>
 <script src="../bizcard/realtx.js?v=20261211b"></script>
@@ -646,7 +646,7 @@ html[data-kts-theme="light"] .rentcard .rw{color:#a16207}
     var map = { type: 'type', kind: 'kind', region: 'region', road: 'road', building: 'building', ho: 'ho', addr: 'addr',
       price: 'price', bunyangPyeong: 'bunyangPyeong', jeonyongPyeong: 'jeonyongPyeong', landM2: 'landM2', buildM2: 'buildM2',
       floor: 'floor', phone: 'phone', saleWon: 'sale', bunyangWon: 'bunyangPrice', loanWon: 'loan', depositWon: 'deposit', monthlyWon: 'monthly',
-      depositPct: 'depositPct', summary: 'summary' };
+      depositPct: 'depositPct', summaryShort: 'summary', keyMoneyWon: 'keyMoney', premiumWon: 'premium', exchange: 'exchange' };
     Object.keys(map).forEach(function (k) {
       var v = ai[k]; if (v === null || v === undefined || v === '') return;
       if (k === 'kind' && l.kind) return;
@@ -684,6 +684,11 @@ html[data-kts-theme="light"] .rentcard .rw{color:#a16207}
     /* 매매가가 있으면 거래구분은 매매(교환·급매는 예외 — §1-4와 같은 규칙) */
     if (l.sale && !/교환|급매|잔가|차액/.test(l.type || '')) l.type = '매매';
     if (l.depositFree) l.deposit = 0;
+    /* 042 — 실투자금·매수/매도, 그리고 규칙 정리와 같은 검산 문 */
+    if (num(ai.realInvestWon)) { l.invest = l.invest || {}; if (!l.invest.equity) l.invest.equity = num(ai.realInvestWon); }
+    if (!l.dealSide && ai.dealSide) l.dealSide = ai.dealSide; if (ai.urgent) l.urgent = true;
+    (ai.warn || []).forEach(function (w) { l.warn = l.warn || []; if (l.warn.indexOf(w) < 0) l.warn.push(w); });
+    if (R.finish) R.finish(l, ai.summary || '');
     l.ai = true; return l;
   }
   /* 붙여넣은 글 → 매물 덩어리(빈 줄로 나눔 · 대화 머리 지우기) */
@@ -714,13 +719,14 @@ html[data-kts-theme="light"] .rentcard .rw{color:#a16207}
     var ad = addrLine(l); if (ad) el('address').value = ad;
     if (l.floor || l.floorsText) el('floors').value = l.floorsText || l.floor;
     var inv = l.invest || {}, fc = l.facts || {};
-    var sale = l.sale != null ? l.sale : (l.price ? R.wonNum(l.price) : null);
+    var sale = l.dealSide === '매수' ? null : l.sale != null ? l.sale : l.calcSale ? l.calcSale : (l.price && !/^보 /.test(l.price) ? R.wonNum(l.price) : null);   /* 042 — 「보 5천만 / 월 250만」의 보증금·매수 글의 예산을 매매가로 넣지 않는다 */
     set('p.sale', man(sale)); set('p.appraisal', man(inv.appraisal));
     if (l.loanFree) el('p.loanAmount').value = 0; else set('p.loanAmount', man(l.loan));
     set('p.loanRate', inv.rate);
     set('p.deposit', man(l.deposit)); set('p.rent', man(l.monthly)); set('p.mgmt', man(l.mgmt));
     set('p.monthlyInterest', man(inv.monthlyInterest)); set('p.realInvest', man(inv.equity));
     if (has(l.depositPct)) { el('p.depositPct').value = l.depositPct; var nt = el('p.note'); if (!/입금\s*\d/.test(nt.value)) nt.value = (nt.value ? nt.value + ' · ' : '') + '입금 ' + l.depositPct + '%'; }
+    if (l.calcSale && !l.sale) { var nt2 = el('p.note'); nt2.value = [nt2.value, '분양가 ' + R.wonText(l.bunyangPrice) + (l.premium < 0 ? ' − 마피 ' + R.wonText(-l.premium) : l.premium ? ' + 프리미엄 ' + R.wonText(l.premium) : ' 그대로') + ' (계산값)'].filter(Boolean).join(' · '); }
     set('i.bunyangPyeong', l.bunyangPyeong); set('i.jeonyongPyeong', l.jeonyongPyeong);
     set('i.grossPyeong', l.grossPyeong); set('i.siteSharePyeong', l.siteSharePyeong);
     if (has(l.bunyangPrice)) { el('i.bunyangPrice').value = man(l.bunyangPrice); if (inv.reported) el('i.bunyangReported').checked = true; }
@@ -728,7 +734,7 @@ html[data-kts-theme="light"] .rentcard .rw{color:#a16207}
     if ((l.vacancy || []).length) el('i.vacancy').value = l.vacancy.join('·');
     if (l.leaseNow) { set('i.leaseDep', l.leaseNow.deposit); set('i.leaseRent', l.leaseNow.rent); }
     if (l.fullLease) { set('i.fullSale', l.fullLease.sale); set('i.fullRent', l.fullLease.rent); }
-    var spc = (l.special || []).slice(0, 5); if (l.loanFree && spc.indexOf('융자 무') < 0) spc.unshift('융자 무');
+    var spc = (l.special || []).slice(0, 5); if (l.loanFree && spc.indexOf('융자 무') < 0) spc.unshift('융자 무'); if (l.keyMoney) spc.unshift('권리금 ' + R.wonText(l.keyMoney));
     if (spc.length) el('i.special').value = spc.slice(0, 5).join(' · ');
     if ((l.parcels || []).length) el('d.parcels').value = l.parcels.join(' ');
     ['parcelCount', 'totalPyeong', 'landPyeong', 'buildPyeong', 'farmPyeong'].forEach(function (k) { set('d.' + k, l[k]); });
@@ -752,11 +758,19 @@ html[data-kts-theme="light"] .rentcard .rw{color:#a16207}
     if (window.__kts011 && window.__kts011.autoFill) window.__kts011.autoFill(true);   /* 011 §3-2 — 주소가 있으면 4대 공부 자동 */
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  /* 042 — 읽은 뜻을 사람 말로 보여 주고, 원문 숫자가 서로 안 맞으면 그 자리에서 알린다(값은 고치지 않는다) */
+  function tell(l) {
+    if (!l.summaryText) return;
+    var w = l.warn || [];
+    list.innerHTML = '<p id="rawStory" style="margin:8px 0 0;font-size:14px;line-height:1.6;color:var(--ink);word-break:keep-all">' + esc(l.summaryText) + '</p>' + (w.length ? '<p id="rawWarn" style="margin:6px 0 0;padding:8px 10px;border:1px solid #e0b25a;border-radius:8px;line-height:1.5;word-break:keep-all"><b>확인 필요</b> · ' + w.map(esc).join(' · ') + '</p>' : '');
+    list.hidden = false;
+    var ri = B.el('p.realInvest'); if (ri) ri.style.outline = l.checks && l.checks.saleOk === false ? '2px solid #e0b25a' : '';
+  }
   function show(arr, how) {
     picks = arr; list.hidden = true; list.innerHTML = '';
     if (!arr.length) { say('매물을 찾지 못했습니다 — [AI 정밀 정리]로 한 번 더'); return; }
     var ok = arr.filter(function (l) { return l.status !== 'hold' || l.addrOnly; });
-    if (arr.length === 1 && ok.length === 1) { setFields(arr[0]); say(how + ' · 1건을 칸에 채웠습니다 · 금액·사진만 확인하세요'); return; }
+    if (arr.length === 1 && ok.length === 1) { setFields(arr[0]); tell(arr[0]); say(how + ' · 1건을 칸에 채웠습니다 · 금액·사진만 확인하세요'); return; }
     /* 2건 이상 — 고르게 한다(첫 건을 자동으로 채우지 않는다) */
     list.innerHTML = arr.map(function (l, i) {
       var h = l.status === 'hold' && !l.addrOnly;
@@ -766,7 +780,7 @@ html[data-kts-theme="light"] .rentcard .rw{color:#a16207}
     list.hidden = false;
     say(how + ' · ' + arr.length + '건 — 채울 매물을 고르세요');
   }
-  list.addEventListener('click', function (e) { var b = e.target.closest('[data-pick]'); if (!b) return; var l = picks[+b.getAttribute('data-pick')]; if (l) { setFields(l); say('「' + (l.title || '') + '」로 채웠습니다 · 금액·사진만 확인하세요'); } });
+  list.addEventListener('click', function (e) { var b = e.target.closest('[data-pick]'); if (!b) return; var l = picks[+b.getAttribute('data-pick')]; if (l) { setFields(l); tell(l); say('「' + (l.title || '') + '」로 채웠습니다 · 금액·사진만 확인하세요'); } });
   function ruleOne(t) {
     var l = R.parseOne(t, '매물장');
     if (!R.isRealty(t) && l.status === 'hold' && (l.jibun || l.road || l.addr)) { l.addrOnly = true; l.status = 'ok'; }   /* 주소 한 줄 */

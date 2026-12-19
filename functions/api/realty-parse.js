@@ -15,6 +15,8 @@
  * 환경변수: GEMINI_API_KEY (필수) · GEMINI_MODEL (선택, 기본 gemini-2.5-flash → 실패 시 아래 후보로 재시도)
  * 개인정보: 전화번호는 보내기 전에 가린다(****). 사진·이름은 받지 않는다.
  */
+import { KTS_REALTY as R, KTS_JARGON } from './_realty-rules.js';
+
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
 const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, 'Content-Type': 'application/json;charset=UTF-8', 'Cache-Control': 'no-store' } });
 /* 실제 사용 가능한 모델은 키마다 다르다 → 최신 flash 계열부터 차례로 시도 */
@@ -40,7 +42,11 @@ const SCHEMA_NOTE = `너는 한국 부동산 매물 문자를 읽는 정리기�
 - landM2 / buildM2: 대지·건물 면적(㎡, 숫자)
 - floor: "○층"이라고 적혀 있을 때만(숫자). "203호"의 203은 층이 아니다 · phone: 연락처(원문 그대로)
 - special: 특이 조건 문자열 배열 (예: ["상권최고"], 최대 5개)
-- summary: 한 줄 요약(60자 이내)
+- summary: 기계식 단어 나열·마케팅 상투어 금지. 현업 중개사가 원문을 읽고 동료에게 설명하듯 누가·어디에·무엇을·얼마에·어떤 조건으로를 사람 말 2~3문장으로 쓴다(존댓말). 원문에 없는 장점·전망·단정 금지. 모르는 값은 '미확인'으로 쓴다. summary의 모든 금액은 아래 필드 값과 같은 값만 써라. 새 숫자 금지.
+- summaryShort: 한 줄 요약(60자 이내)
+- realInvestWon: 실투·실투금·실투자금·인수금·갭(원, 정수). 원문에 적힌 값 그대로 — 계산해서 채우지 않는다.
+- keyMoneyWon: 권리금(원). 무권리면 0, 말이 없으면 null · premiumWon: 마피면 음수, 웃돈이면 양수(원) · exchange: 교환·대물 조건 문구
+- dealSide: 글쓴이가 파는 쪽이면 "매도", 사려는 쪽이면 "매수", 세놓거나 임차권을 넘기는 글이면 "" · urgent: 급매면 true
 - pyeongPriceWon: 「입금평당/매가평당/평당 X만」의 평당가(원/평). 「주변평당·시세평당·인근평당」은 절대 매매가가 아니다 → marketPyeongWon 에 넣는다.
 - pyeongSource: "입금" | "매매" | "평당" (어디서 읽었는지)
 - marketPyeongWon: {"min":원/평, "max":원/평}  — 주변 시세 평당(범위면 min·max)
@@ -50,8 +56,24 @@ const SCHEMA_NOTE = `너는 한국 부동산 매물 문자를 읽는 정리기�
 - leaseNow: {"deposit":만원,"rent":만원} — 「월세 66만 받음」 같은 현재 임대 조건
 - zone: 용도지역(「3종일반주거지역」→「제3종일반주거지역」으로 정규화)
 - behind: 배후 상권(역세권·먹자골목·상권 등, 40자 이내) · currentUse: 현황(「유료주차장」 등)
+[현업 은어 — 이 뜻으로만 읽는다]
+${KTS_JARGON.map((x) => '· ' + x).join('\n')}
 - deal: 매매가(직접 또는 평당×평수)가 있으면 「매매」. 월세·보증금 문구가 있어도 매매다.
 답 형식: {"items":[{"text":"원문 그대로","ai":{...}}]}`;
+
+/* 042 — AI 답을 규칙과 같은 문으로 통과시킨다: 산식 검산(checks) · 요약 숫자 대조. 칸 값은 고치지 않는다 */
+const won = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Math.round(Number(v)));
+function verify(text, ai) {
+  const l = R.parseOne(text, 'AI'), warn = [];
+  [['saleWon', 'sale', '매매가'], ['loanWon', 'loan', '융자'], ['depositWon', 'deposit', '보증금'], ['monthlyWon', 'monthly', '월세'], ['keyMoneyWon', 'keyMoney', '권리금'], ['premiumWon', 'premium', '프리미엄']].forEach(([a, b, n]) => {
+    const v = won(ai[a]); if (v === null) return;
+    if (l[b] == null) { if (v !== 0) l[b] = v; } else if (Math.abs(l[b] - v) > Math.max(Math.abs(l[b]) * 0.01, 1e4)) { warn.push(n + ' 확인 필요: AI ' + (R.wonText(Math.abs(v)) || '0') + ' ↔ 원문 규칙 ' + (R.wonText(Math.abs(l[b])) || '0')); ai[a] = l[b]; }
+  });
+  const eq = won(ai.realInvestWon); l.invest = l.invest || {};
+  if (eq && !l.invest.equity) l.invest.equity = eq;
+  R.finish(l, String(ai.summary || ''));
+  return { ...ai, summary: l.summaryText, summaryShort: String(ai.summaryShort || l.summaryShort).slice(0, 60), dealSide: l.dealSide || ai.dealSide || '', urgent: !!(l.urgent || ai.urgent), checks: l.checks, warn: [...new Set([...(l.warn || []), ...warn])] };
+}
 
 export async function onRequestOptions() { return new Response(null, { status: 204, headers: CORS }); }
 
@@ -103,7 +125,7 @@ export async function onRequestPost({ request, env }) {
       if (!items.length) { lastErr = 'empty'; continue; }
       return out({
         ok: true, model: m,
-        items: items.slice(0, 20).map((it) => ({ text: String(it.text || text).slice(0, 2000), ai: it.ai || it })),
+        items: items.slice(0, 20).map((it) => { const tx = String(it.text || text).slice(0, 2000); return { text: tx, ai: verify(tx, it.ai || it) }; }),
       });
     } catch (e) { lastErr = String((e && e.message) || e); }
   }
