@@ -123,6 +123,12 @@ figcaption b{color:#fff}
 #zoomBox img{max-width:100%;max-height:82vh;object-fit:contain;border-radius:12px}
 #zoomBox button{min-height:48px;padding:10px 22px;border:0;border-radius:12px;background:var(--or);color:#fff;font-family:inherit;font-size:15px;font-weight:900;cursor:pointer}
 @media(max-width:380px){.cambtn{font-size:14.5px}}
+/* 040 — 폰에서 오른쪽 [?] 도우미(38px)가 첫 카드 글자·버튼을 덮지 않게 자리를 비운다 */
+@media(max-width:480px){.camcard h2,.camcard .sub,.cambtns{margin-right:34px}.cambtn{font-size:14.5px}}
+.morebtn{display:block;width:100%;min-height:44px;margin-top:8px;border-radius:12px;border:1px solid var(--or);background:transparent;color:var(--or2);font-family:inherit;font-size:14px;font-weight:900;cursor:pointer}
+.hit{font-size:12px;color:var(--ink2);margin:0 0 6px}
+.fold>summary{display:flex;align-items:center;min-height:44px;padding:0 12px;border:1px solid var(--line2);border-radius:12px;background:var(--card2);font-size:14px;font-weight:800;color:var(--or2);cursor:pointer;word-break:keep-all}
+.fold[open]>summary{margin-bottom:12px}
 /* 결과지 미리보기 — 확대 · 뒤로 · 저장 */
 .sheet{position:fixed;inset:0;z-index:2147483100;display:none;flex-direction:column;background:rgba(5,10,20,.94)}
 .sheet.on{display:flex}
@@ -207,11 +213,11 @@ body.sheeting>*{display:none!important}body.sheeting{background:#fff}body.sheeti
     <div class="chips" id="probs"></div>
   </section>
 
-  <section class="card" id="fixBox" aria-live="polite"></section>
+  <section class="card" id="fixBox" aria-live="polite" hidden></section>
 
   <section class="card">
     <h2><span class="n">4</span>사진으로 보는 몸짓 사전</h2>
-    <div class="gal" id="gal"></div>
+    <details class="fold"><summary>사진 펼쳐 보기</summary><div class="gal" id="gal"></div></details>
   </section>
 
   <p class="disc">진단·처방이 아닙니다. 행동은 개체·상황에 따라 다릅니다. 갑자기 행동이 바뀌었거나 아파 보이면 먼저 수의사와 상담하십시오.</p>
@@ -398,10 +404,11 @@ var GAL_CAT=[
 
 var W='dog';
 function paintPairs(){
-  $('#pairs').innerHTML=PAIRS[W].map(function(p){
+  var pr=PAIRS[W].map(function(p){
     function fig(x){return '<figure><span class="tag '+x.tag+'">'+esc(x.h)+'</span><img class="ph" src="img/'+x.img+'" alt="'+esc(p.t+' — '+x.h)+'" loading="lazy"><figcaption>'+esc(x.d)+'</figcaption></figure>';}
     return '<div style="margin:0 0 14px"><div style="font-size:13px;font-weight:900;color:var(--or2);margin:0 0 6px">'+esc(p.t)+'</div><div class="pair">'+fig(p.a)+fig(p.b)+'</div></div>';
-  }).join('');
+  });
+  $('#pairs').innerHTML=pr[0]+'<details class="fold"><summary>사진 비교 '+(pr.length-1)+'쌍 더 보기</summary>'+pr.slice(1).join('')+'</details>';
   [].forEach.call(document.querySelectorAll('#who .chip'),function(b){b.classList.toggle('on',b.dataset.w===W);});
 }
 function tbl(){ return W==='cat' ? FIX_CAT : FIX; }
@@ -414,7 +421,7 @@ function show(k){
   h+='</div><ol class="steps6">';
   f.s.forEach(function(t,i){ h+='<li class="'+(i===4?'stop':i===5?'pro':'')+'" data-step="'+(i+1)+'"><span class="k">'+(i+1)+'</span><b>'+LBL[i][0]+' <span style="color:var(--gray);font-weight:600;font-size:11.5px">· '+LBL[i][1]+'</span></b><p>'+esc(t)+'</p></li>'; });
   h+='</ol>';
-  $('#fixBox').innerHTML=h;
+  $('#fixBox').innerHTML=h; $('#fixBox').hidden=false;
   try{history.replaceState(null,'','#'+W+'/'+k);}catch(e){}
 }
 function paintProbs(){
@@ -429,7 +436,8 @@ function paintGal(){
 function setMode(w,k){
   W = w==='cat' ? 'cat' : 'dog';
   paintPairs(); paintProbs(); paintGal();
-  show(tbl()[k] ? k : ord()[0]);
+  /* 040 — 고르기 전에는 교정 카드를 펴지 않는다(첫 화면을 짧게). 주소에 행동이 있으면 바로 연다 */
+  if(tbl()[k]) show(k); else { $('#fixBox').hidden=true; $('#fixBox').innerHTML=''; try{history.replaceState(null,'','#'+W);}catch(e){} }
 }
 /* 해시: #cat/groom · #dog/sep (예전 주소 #sep 는 강아지 판으로) */
 function fromHash(){
@@ -440,7 +448,7 @@ function fromHash(){
 }
 [].forEach.call(document.querySelectorAll('#who .chip'),function(b){b.addEventListener('click',function(){ if(b.dataset.w!==W) setMode(b.dataset.w,''); });});
 window.addEventListener('hashchange',function(){ var r=fromHash(); setMode(r.w,r.k); });
-var h0=fromHash(); setMode(h0.w, FIX[h0.k]||FIX_CAT[h0.k] ? h0.k : (h0.w==='cat'?'hiss':'sep'));
+var h0=fromHash(); setMode(h0.w, h0.k);
 window.__PET={FIX:FIX,ORDER:ORDER,PAIRS:PAIRS,GAL:GAL,FIX_CAT:FIX_CAT,ORDER_CAT:ORDER_CAT,GAL_CAT:GAL_CAT,mode:function(){return W;}};
 })();
 </script>
@@ -461,14 +469,22 @@ var FALLBACK=[
 ];
 var INLINE=(function(){try{var e=document.getElementById('dict-inline');return e?JSON.parse(e.textContent):null}catch(err){return null}})();
 var patterns=(INLINE&&INLINE.patterns&&INLINE.patterns.length)?INLINE.patterns:FALLBACK.slice(), species='개', category='전체', selected=[], photoURL='', pickCat='전체', resultMode='사진으로 분석';
-function setDictInfo(){ $('#dictInfo').textContent='행동 패턴 '+patterns.length+'종에서 골라 판독을 돕습니다.'; }
+function setDictInfo(){ $('#dictInfo').textContent='행동 패턴 '+patterns.length.toLocaleString()+'종에서 골라 판독을 돕습니다.'; }
+/* 040 — 첫 화면은 내장 204종으로 먼저 그리고, 한가할 때 1,000건 사전을 받아 합친다. 못 받으면 204종 그대로 */
 function loadDict(){
-  fetch('analyzer/index.html',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('load');return r.text();}).then(function(t){
-    var m=t.match(/id="dict-embedded">([\s\S]*?)<\/script>/); if(!m)throw new Error('dict');
-    var d=JSON.parse(m[1]); if(d.patterns&&d.patterns.length&&d.patterns.length>=patterns.length){patterns=d.patterns;}
-    setDictInfo(); paintCats(); paintSignals(); paintPickCats(); paintPickList();
-  }).catch(function(){ setDictInfo(); paintCats(); paintSignals(); paintPickCats(); paintPickList(); });
+  fetch('data/pet-cases-1000.json').then(function(r){return r.ok?r.json():null;}).then(function(d){
+    if(!d||!Array.isArray(d.cases)||!d.cases.length)return;
+    var by={}; patterns.forEach(function(p){by[p.id]=p;});
+    patterns=patterns.concat(d.cases.filter(function(c){return !by[c.legacy_id];}).map(function(c){
+      return {id:c.id,cat:c.cat,sp:c.sp,name:c.name,triggers:c.triggers||[],look:c.situation+' '+(c.visual||[]).concat(c.vocal||[]).join(' · '),
+        why:c.meaning,next:c.next_check,warn:c.warn,source:c.source,grade:c.grade,fix:[c.fix1,c.fix2,c.fix3]};
+    }));
+    setDictInfo(); paintPickCats(); paintPickList(); if(camReady){paintCats(); paintSignals();}
+  }).catch(function(){});
 }
+var STEP=12, pickLimit=STEP, sigLimit=STEP, camReady=false;
+function debounce(f){var t;return function(){clearTimeout(t);t=setTimeout(f,170);};}
+function moreBtn(id,left){return left>0?'<button type="button" class="morebtn" id="'+id+'">더 보기 (남은 '+left.toLocaleString()+'개)</button>':'';}
 function cats(){
   var seen={}, out=['전체'];
   patterns.forEach(function(p){ if((p.sp===species||p.sp==='공통')&&!seen[p.cat]){seen[p.cat]=1;out.push(p.cat);} });
@@ -477,7 +493,7 @@ function cats(){
 function paintCats(){
   if(cats().indexOf(category)<0)category='전체';
   $('#catBtns').innerHTML=cats().map(function(c){return '<button type="button" class="catbtn'+(c===category?' on':'')+'" data-cat="'+esc(c)+'">'+esc(c)+'</button>';}).join('');
-  [].forEach.call(document.querySelectorAll('.catbtn'),function(b){b.addEventListener('click',function(){category=b.dataset.cat;paintCats();paintSignals();});});
+  [].forEach.call(document.querySelectorAll('.catbtn'),function(b){b.addEventListener('click',function(){category=b.dataset.cat;sigLimit=STEP;paintCats();paintSignals();});});
 }
 function filtered(){
   var q=$('#signalSearch').value.trim();
@@ -486,27 +502,29 @@ function filtered(){
     if(category!=='전체'&&p.cat!==category)return false;
     if(!q)return true;
     return (p.name+' '+p.cat+' '+(p.triggers||[]).join(' ')+' '+p.look).indexOf(q)>=0;
-  }).slice(0,80);
+  });
 }
 function paintSignals(){
   var list=filtered();
-  $('#signalList').innerHTML=list.length?list.map(function(p){
+  $('#signalList').innerHTML=list.length?list.slice(0,sigLimit).map(function(p){
     var on=selected.some(function(x){return x.id===p.id;});
     return '<button type="button" class="signal'+(on?' on':'')+'" data-id="'+esc(p.id)+'"><b>'+esc(p.name)+'</b><span>'+esc(p.cat)+' · '+esc(p.look)+'</span></button>';
-  }).join(''):'<p class="note">찾는 신호가 없어요. 다른 말로 검색해 보세요.</p>';
-  [].forEach.call(document.querySelectorAll('.signal'),function(b){b.addEventListener('click',function(){
+  }).join('')+moreBtn('sigMore',list.length-sigLimit):'<p class="note">찾는 신호가 없어요. 다른 말로 검색해 보세요.</p>';
+}
+$('#signalList').addEventListener('click',function(e){
+    if(e.target.closest('#sigMore')){sigLimit+=STEP;paintSignals();return;}
+    var b=e.target.closest('.signal'); if(!b)return;
     var p=patterns.filter(function(x){return x.id===b.dataset.id;})[0]; if(!p)return;
     var i=selected.findIndex(function(x){return x.id===p.id;});
     if(i>=0)selected.splice(i,1); else { if(selected.length>=3){alert('신호는 최대 3개까지 고를 수 있어요.');return;} selected.push(p); }
     $('#resultBtn').disabled=!selected.length;
     $('#resultBtn').textContent=selected.length?('고른 신호 '+selected.length+'개로 결과 보기'):'고른 신호로 결과 보기';
     paintSignals();
-  });});
-}
+});
 function showPhoto(file){
   if(!file)return;
   if(photoURL)URL.revokeObjectURL(photoURL);
-  photoURL=URL.createObjectURL(file); selected=[]; $('#resultBtn').disabled=true; $('#resultBtn').textContent='고른 신호로 결과 보기'; paintSignals();
+  photoURL=URL.createObjectURL(file); selected=[]; $('#resultBtn').disabled=true; $('#resultBtn').textContent='고른 신호로 결과 보기'; camReady=true; paintCats(); paintSignals();
   $('#camPreview').src=photoURL; $('#zoomImg').src=photoURL;
   $('#camWork').classList.add('on'); $('#camResult').classList.remove('on'); $('#camResult').innerHTML='';
   $('#camWork').scrollIntoView({behavior:'smooth',block:'start'});
@@ -551,6 +569,7 @@ P126:['믿는다는 자세입니다. 먼저 배를 만지지 말고 곁에 있�
 };
 function fixSteps(){
   var first=selected.filter(function(p){return p.cat==='건강·통증';})[0]||selected[0];
+  if(first.fix)return first.fix;
   var two=first.cat==='고양이'?ACT_CAT.filter(function(r){return r[0].test(first.name);})[0][1]:(ACT[first.cat]||ACT['환경·보호자']);
   return OKAY[first.id]||[first.next].concat(two);
 }
@@ -589,7 +608,7 @@ function paintPickCats(){
     var n=c==='전체'?patterns.length:patterns.filter(function(p){return p.cat===c;}).length;
     return '<button type="button" class="catbtn'+(c===pickCat?' on':'')+'" data-pcat="'+esc(c)+'">'+esc(c)+' '+n+'</button>';
   }).join('');
-  [].forEach.call(document.querySelectorAll('[data-pcat]'),function(b){b.addEventListener('click',function(){pickCat=b.dataset.pcat;paintPickCats();paintPickList();});});
+  [].forEach.call(document.querySelectorAll('[data-pcat]'),function(b){b.addEventListener('click',function(){pickCat=b.dataset.pcat;pickLimit=STEP;paintPickCats();paintPickList();});});
 }
 function paintPickList(){
   var q=$('#pickSearch').value.trim();
@@ -612,16 +631,18 @@ function paintPickList(){
     }
     list=head.concat(mixed);
   }
-  $('#pickList').innerHTML=list.length?list.map(function(p){
+  $('#pickList').innerHTML=list.length?(q?'<p class="hit">'+list.length.toLocaleString()+'건 찾음</p>':'')+list.slice(0,pickLimit).map(function(p){
     return '<button type="button" class="pickitem" data-pid="'+esc(p.id)+'"><b><span class="sp">'+esc(p.sp)+'</span>'+esc(p.name)+'</b><span>'+esc(p.cat)+' · '+esc(p.look)+'</span></button>';
-  }).join(''):'<p class="note">찾는 행동이 없어요. 다른 말로 검색해 보세요.</p>';
-  [].forEach.call(document.querySelectorAll('.pickitem'),function(b){b.addEventListener('click',function(){
+  }).join('')+moreBtn('pickMore',list.length-pickLimit):'<p class="note">찾는 행동이 없어요. 다른 말로 검색해 보세요.</p>';
+}
+$('#pickList').addEventListener('click',function(e){
+    if(e.target.closest('#pickMore')){pickLimit+=STEP;paintPickList();return;}
+    var b=e.target.closest('.pickitem'); if(!b)return;
     var p=patterns.filter(function(x){return x.id===b.dataset.pid;})[0];if(!p)return;
     selected=[p];resultMode='행동 선택';
     var box=$('#pickResult');box.innerHTML=resultHTML();box.classList.add('on');bindResultButtons(box);
     box.scrollIntoView({behavior:'smooth',block:'start'});
-  });});
-}
+});
 /* 결과지 — 화면의 ①~④ 전부를 흰 종이 한 장에. 글 길이에 맞춰 종이가 늘어나 잘리지 않는다 */
 var SH={url:'',z:1,name:''}, SF='"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
 function toastMsg(m){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastMsg.t);toastMsg.t=setTimeout(function(){t.classList.remove('on');},2600);}
@@ -695,9 +716,9 @@ $('#uploadInput').addEventListener('change',function(e){showPhoto(e.target.files
 [].forEach.call(document.querySelectorAll('.spbtn'),function(b){b.addEventListener('click',function(){
   species=b.dataset.sp; selected=[]; $('#resultBtn').disabled=true; $('#resultBtn').textContent='고른 신호로 결과 보기';
   [].forEach.call(document.querySelectorAll('.spbtn'),function(x){x.classList.toggle('on',x===b);});
-  paintCats(); paintSignals();
+  sigLimit=STEP; paintCats(); paintSignals();
 });});
-$('#signalSearch').addEventListener('input',paintSignals);
+$('#signalSearch').addEventListener('input',debounce(function(){sigLimit=STEP;paintSignals();}));
 $('#resultBtn').addEventListener('click',function(){
   if(!selected.length)return;
   resultMode='사진으로 분석';
@@ -705,9 +726,10 @@ $('#resultBtn').addEventListener('click',function(){
   bindResultButtons($('#camResult'));
   $('#camResult').scrollIntoView({behavior:'smooth',block:'start'});
 });
-$('#pickSearch').addEventListener('input',paintPickList);
+$('#pickSearch').addEventListener('input',debounce(function(){pickLimit=STEP;paintPickList();}));
 $('#zoomClose').addEventListener('click',function(){$('#zoomBox').classList.remove('on');});
-setDictInfo(); paintCats(); paintSignals(); paintPickCats(); paintPickList(); loadDict();
+setDictInfo(); paintPickCats(); paintPickList();
+window.addEventListener('load',function(){ if(window.requestIdleCallback)requestIdleCallback(loadDict,{timeout:3000}); else setTimeout(loadDict,1000); });
 window.__PETMIND_CAM={patterns:function(){return patterns.length;},selected:function(){return selected.length;},pickItems:function(){return document.querySelectorAll('.pickitem').length;}};
 })();
 </script>
