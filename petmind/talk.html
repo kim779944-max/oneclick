@@ -128,6 +128,23 @@ body.pvon .toast{bottom:auto;top:64px}
 .aimore p{flex:1 0 100%;margin:0;font-size:12px;color:var(--ink2);line-height:1.5;word-break:keep-all}
 .aisig.play,.aimore button.play{background:linear-gradient(135deg,var(--org),var(--org2));color:var(--navy)}
 #aiClose{display:none}
+/* 047 — 5초 반응 배지 · 멈춤 요약 · 마무리 */
+.rbadge{margin-top:8px;padding:10px;border-radius:10px;font-weight:800;font-size:14px;line-height:1.55;word-break:keep-all}
+.rbadge.ok{background:#12351f;color:#8ff0b0;border:1px solid #2e7d4f}
+.rbadge.no{background:#3a1414;color:#ffb3a8;border:1px solid #a33}
+.rbadge.na{background:#1a2a44;color:#b9c7db;border:1px solid #2b4365}
+.rbadge a{color:inherit}
+.nextsnd{display:block;width:100%;min-height:44px;margin-top:8px;padding:0 12px;border:0;border-radius:10px;background:var(--org);color:#fff;font-size:14px;font-weight:900}
+.sumcard{border-color:var(--org);scroll-margin-top:56px}
+.sumcard h2{font-size:16px}
+.sumcard dl{margin:0}
+.sumcard dt{margin-top:10px;font-size:12.5px;font-weight:900;color:var(--org2)}
+.sumcard dd{margin:2px 0 0;font-size:14px;line-height:1.6;word-break:keep-all}
+.sumcard dd a{color:var(--org2)}
+.sumact,.finishbox{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.sumact a,.sumact button,.finishbox a{display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px;border-radius:12px;border:1px solid var(--line);background:#12203c;color:var(--org2);font-size:13px;font-weight:900;text-align:center;text-decoration:none;line-height:1.4;word-break:keep-all}
+.sumact button{grid-column:1/-1;color:var(--ink)}
+.finishbox button{grid-column:1/-1;min-height:52px;width:100%;border:0;border-radius:12px;background:var(--org);color:#fff;font-size:16px;font-weight:900}
 /* 564 — 똑똑한 카메라 풀뷰: 카메라가 화면이고 버튼은 그 위에 뜬다 (스크롤 0) */
 #liveBar,#liveSounds,#liveState{display:none}
 body.talking{overflow:hidden;position:fixed;left:0;right:0;width:100%}
@@ -195,6 +212,7 @@ body.talking .toast{bottom:calc(var(--barh,130px) + 12px)}
     <p class="guide">이 버튼 하나만 누르세요. 카메라가 화면 가득 켜지고, 짖거나 움직이면 상태·이유·대응을 보여 주고 <b>실제 동물 소리</b>로 대답해요.</p>
     <div class="msg" id="talkMsg" role="status"></div>
   </section>
+  <section class="card sumcard" id="talkSummary" aria-live="polite" hidden></section>
   <section class="card">
     <h2><i>①</i>누구와 이야기할까요</h2>
     <div class="pets" id="pets">
@@ -245,6 +263,7 @@ body.talking .toast{bottom:calc(var(--barh,130px) + 12px)}
       <p class="aiwarn" id="aiWarn" hidden></p>
       <p class="aiwarn" id="aiPain" hidden></p>
       <button type="button" class="aisig" id="aiSig" hidden>추천 동물 소리</button>
+      <div class="rbadge" id="reactBadge" role="status" hidden></div>
       <ul class="parts" id="aiParts"></ul>
       <div class="aimore" id="aiMore"></div>
       <button type="button" class="retake" id="aiRetake" hidden>다시 찍기</button>
@@ -289,9 +308,14 @@ body.talking .toast{bottom:calc(var(--barh,130px) + 12px)}
     <p class="guide" id="careMsg">밥·산책 시간을 정하면 이 폰에 저장돼요. 시간이 되면 이 화면에서 알려드려요.</p>
   </section>
 
-  <a class="link" href="analyzer/index.html" target="_blank" rel="noopener">📖 펫행동분석기 — 204종 행동 사전 보기</a>
+  <a class="link" href="analyzer/index.html" target="_blank" rel="noopener">📖 펫행동분석기 — 행동 사전 보기</a>
   <details class="card cred"><summary>소리 출처</summary><ul id="credList"></ul><a href="audio/CREDITS.md" target="_blank" rel="noopener">전체 출처·라이선스</a></details>
-  <div class="foot">실제로 녹음된 동물·사물 소리를 들려주고 반응을 보는 기능입니다. 동물의 말을 번역하거나 진단하지 않으며, 같은 소리에도 아이마다 반응이 다릅니다. 짖음·불안이 계속되면 <a href="./">동물 번역기</a>의 행동 비교와 교정 1·2·3을 보고, 필요하면 수의사·훈련사와 상담하세요.</div>
+  <div class="finishbox">
+    <button type="button" id="finishBtn">✅ 오늘 이야기 마무리 — 요약 보기</button>
+    <a href="./">행동별 1차 → 2차 → 원인 재진단 보기 →</a>
+    <a href="analyzer/">영상 분석 — 오늘 집에서 고치는 법 →</a>
+  </div>
+  <div class="foot">실제로 녹음된 동물·사물 소리를 들려주고 반응을 보는 기능입니다. 동물의 말을 번역하거나 진단하지 않으며, 같은 소리에도 아이마다 반응이 다릅니다. 소리가 안 통하면 다음 강도 소리를 추천하고, 그래도 안 되면 <a href="./">동물 번역기</a>에서 1차 해결 → 2차 더 센 방법 → 원인 재진단 순서로 이어서 해결해 보세요.</div>
 </div>
 
 <div id="liveState" role="status">🎤 듣는 중 · 소리·움직임 자동 대기</div>
@@ -368,7 +392,7 @@ function playSound(id, why, label, face){
   $('bigT').textContent = label ? label + ' — ' + x.name : x.name;
   $('bigS').textContent = why === '수동' ? (x.desc || '직접 눌렀습니다') : 'AI 추천 소리 — 다음 5초 반응을 잽니다';
   addLog(why, x.name, null);
-  watchReaction(x.name);
+  watchReaction(x.name, id);
 }
 function soundRow(x){ return '<button type="button" class="s" data-snd="' + esc(x.id) + '"><span><b>' + esc(x.name) + '</b><small>' + esc(x.desc) + '</small></span>▶</button>'; }
 function paintGroups(){
@@ -735,6 +759,7 @@ function barH(){ document.documentElement.style.setProperty('--barh', $('liveBar
 if (window.ResizeObserver) new ResizeObserver(barH).observe($('liveBar'));
 window.addEventListener('resize', barH);
 function enterLive(){
+  $('talkSummary').hidden = true;
   backY = window.scrollY; talkOn = true; lastCamHit = Date.now(); motionStreak = 0;
   uploadSrc = ''; shotSrc = ''; $('aiRes').hidden = true; $('shotBox').hidden = true;
   $('aiRes').insertBefore($('shotBox'), $('aiParts'));
@@ -746,6 +771,7 @@ function leaveLive(){
   $('aiRes').parentNode.insertBefore($('shotBox'), $('aiRes'));
   $('talkBtn').textContent = '🐶 이야기 시작하기'; aiMsg('');
   window.scrollTo(0, backY);
+  if (showTalkSummary()) $('talkSummary').scrollIntoView({block: 'start'});
 }
 function stopTalk(){ stopCam(); stopMic(); }
 $('talkBtn').addEventListener('click', async function(){
@@ -846,6 +872,7 @@ function aiShow(j, audioF){
   var live0 = talkOn;
   var low = j.confidence < 40;
   aiMsg('');
+  $('reactBadge').hidden = true; $('reactBadge').innerHTML = '';
   $('aiRes').hidden = false; $('aiRes').classList.toggle('low', low);
   $('aiLabel').textContent = low ? '판단 어려움 — 다른 각도에서 다시' : j.label;
   $('aiConfT').textContent = '신뢰도 ' + j.confidence + '%' + (low ? ' (40% 미만)' : '');
@@ -872,7 +899,7 @@ function aiShow(j, audioF){
   $('aiPain').hidden = !pk.pain; $('aiPain').textContent = pk.pain ? MAP.painGuide : '';
   $('aiSig').hidden = !pk.id; $('aiSig').dataset.snd = pk.id || ''; $('aiSig').textContent = pk.id ? (pk.pain ? '확인용 소리 — ' : '추천 동물 소리 — ') + SND[pk.id].name : '';
   $('aiMore').innerHTML = pk.more.map(function(x){ return '<button type="button" data-snd="' + esc(x.id) + '" class="' + (x.strong ? 'st' : '') + '">' + esc(x.name) + '</button>'; }).join('') + (pk.more.some(function(x){ return x.strong; }) ? '<p>강한 제지 소리는 자동으로 나오지 않아요. 보호자가 판단해 한 번만 눌러 주세요.</p>' : '');
-  lastAi = {t: Date.now(), pet: pet, label: low ? '판단 어려움' : j.label, conf: j.confidence, signal: null, react: null, audio: audioF, parts: parts.map(function(p){ return p.part; })};
+  lastAi = {t: Date.now(), pet: pet, label: low ? '판단 어려움' : j.label, conf: j.confidence, signal: null, react: null, pain: pk.pain, audio: audioF, parts: parts.map(function(p){ return p.part; })};
   ALOG.unshift(lastAi); ALOG = ALOG.slice(0, 40); aiSave(ALOG); aiRender();
   if (autoAnswer && pk.id && !pk.pain) setTimeout(function(){ if (!live0 || talkOn) playSound(pk.id, 'AI 추천'); }, 400);
   autoAnswer = false;
@@ -895,13 +922,14 @@ function pickSound(j, low){
 }
 $('aiMore').addEventListener('click', function(e){ var b = e.target.closest('[data-snd]'); if (b) playSound(b.dataset.snd, 'AI 추천'); });
 /* 추천 소리를 누르면 반응을 5초 재려고 그때만 다시 켜고, 다 재면 다시 끈다(441) */
-$('aiSig').onclick = async function(){
-  var k = this.dataset.snd, wasCam = !!cam, wasMic = !!mic;
+async function playMeasured(k){
+  var wasCam = !!cam, wasMic = !!mic;
   if (!wasCam) await ensure($('camBtn'), function(){ return !!cam; });
   if (!wasMic) await ensure($('micBtn'), function(){ return !!mic; });
   playSound(k, 'AI 추천');
   setTimeout(function(){ if (talkOn) return; if (!wasCam) stopCam(); if (!wasMic) stopMic(); }, 5300);
-};
+}
+$('aiSig').onclick = function(){ playMeasured(this.dataset.snd); };
 $('aiRetake').onclick = function(){
   if (talkOn){ $('aiRes').hidden = true; aiRun(); return; }
   if ($('aiRes').classList.contains('low')){ $('aiRes').hidden = true; aiRun(); return; }   /* 468 — 40% 미만이면 바로 다시 분석 */
@@ -911,23 +939,79 @@ $('aiRetake').onclick = function(){
   aiMsg('카메라를 다시 켰습니다 — 전신이 보이게 맞춘 뒤 [AI로 상태 보기]를 눌러 주세요.');
 };
 /* 신호 뒤 5초 동안 움직임·소리 최고값을 재서 '반응'으로 남긴다 */
-function watchReaction(sigKey){
-  if (!lastAi || Date.now() - lastAi.t > 120000 || lastAi.signal) return;
-  lastAi.signal = SIGNAME[sigKey] || sigKey;
-  var mv = 0, sd = 0, t0 = Date.now();
+function watchReaction(sigKey, id){
+  if (!lastAi || Date.now() - lastAi.t > 120000) return;
+  if (lastAi.signal){
+    if (!lastAi.react) return;   /* 앞 소리를 재는 중이면 그대로 둔다 */
+    /* 047 — 다음 소리도 다시 잰다. 앞 결과를 덮지 않게 새 줄로 남기고, 상태 횟수에는 세지 않는다(re) */
+    lastAi = Object.assign({}, lastAi, {t: Date.now(), react: null, re: true});
+    ALOG.unshift(lastAi); ALOG = ALOG.slice(0, 40);
+  }
+  var me = lastAi;
+  me.signal = SIGNAME[sigKey] || sigKey; me.snd = id; me.tried = (me.tried || []).concat(id);
+  $('reactBadge').hidden = false; $('reactBadge').className = 'rbadge na'; $('reactBadge').textContent = '⏱ 5초 동안 반응을 재는 중…';
+  var mv = null, sd = null, t0 = Date.now();
   clearInterval(watch);
   watch = setInterval(function(){
-    var c = +$('camVal').textContent || 0; if (c > mv) mv = c;
-    var m = micLevelNow(); if (m && m.peak > sd) sd = m.peak;
+    if (cam) mv = Math.max(mv || 0, +$('camVal').textContent || 0);
+    /* 폰이 낸 소리를 아이 반응으로 세지 않는다 — 들려준 소리가 끝난 뒤의 소리만 잰다 */
+    var m = !curSound && Date.now() - soundEnd > 600 ? micLevelNow() : null; if (m) sd = Math.max(sd || 0, m.peak);
     if (Date.now() - t0 >= 5000){
       clearInterval(watch);
-      var yes = (cam && mv >= +$('camRange').value) || (mic && sd >= +$('micRange').value);
-      lastAi.react = {motion: cam ? mv : null, sound: mic ? sd : null, yes: !!yes};
+      me.react = {motion: mv, sound: sd, yes: (mv != null && mv >= +$('camRange').value) || (sd != null && sd >= +$('micRange').value)};
       aiSave(ALOG); aiRender();
+      if (me === lastAi) showReactBadge(me);
+      if (!$('talkSummary').hidden) showTalkSummary();
     }
   }, 150);
   aiSave(ALOG); aiRender();
 }
+/* 047 — 안 통했을 때 다음 소리. 아파 보이면 추천하지 않고, 불안해하면 겁주는 소리 대신 다른 부드러운 소리 */
+function measured(r){ return !!r && (r.motion != null || r.sound != null); }
+function nextSound(a){
+  if (!MAP || !a.snd || a.pain || (a.snd === 'dog_whimper_soft')) return null;
+  var all = []; MAP.groups.forEach(function(g){ g.sounds.forEach(function(x){ if (all.indexOf(x) < 0) all.push(x); }); });
+  var tried = a.tried || [a.snd], lv = (SND[a.snd] || {}).lv || 1;
+  var pick = function(n, own){ return all.filter(function(x){ return x.lv === n && (x.sp === a.pet || (!own && x.sp === 'any')) && tried.indexOf(x.id) < 0; })[0]; };
+  if (a.label === '불안') return pick(1);
+  if (lv === 1) return pick(2, true) || pick(1) || null;
+  if (lv === 2) return all.filter(function(x){ return x.id === 'strong_deterrent'; })[0] || null;
+  return null;
+}
+function showReactBadge(a){
+  var b = $('reactBadge'), n = nextSound(a), cls = 'no', h;
+  if (a.pain || a.snd === 'dog_whimper_soft'){ cls = 'na'; h = '아파 보일 때는 소리로 놀라게 하지 않고 부위를 확인합니다.'; }
+  else if (a.react.yes){ cls = 'ok'; h = '✅ 통했어요 — ' + esc(a.signal) + '에 반응했어요. 이 소리를 3일 더 같은 상황에 써 보세요.'; }
+  else if (!measured(a.react)){ cls = 'na'; h = '반응을 잴 수 없었어요 — 카메라·마이크를 켜고 다시 재 보세요.'; }
+  else if (n) h = '❌ 안 통함 → 다음 ' + (a.label === '불안' ? '부드러운' : '강도') + ' 소리 추천' + (n.lv === 3 ? '<br>강한 소리는 한 번만 — 떨거나 숨으면 쓰지 마세요.' : '') + '<button type="button" class="nextsnd" id="nextSndBtn" data-snd="' + esc(n.id) + '">▶ ' + esc(n.name) + '</button>';
+  else h = '❌ 안 통함 — ' + ((SND[a.snd] || {}).lv === 3 ? '이미 가장 센 소리예요. 소리를 더 세게 하지 말고 ' : '소리로는 여기까지예요. ') + '<a href="./">원인 다시 보기 →</a>로 넘어가세요.';
+  b.className = 'rbadge ' + cls; b.innerHTML = h; b.hidden = false;
+  if (!$('aiRes').hidden) b.scrollIntoView({block: 'nearest'});
+}
+$('reactBadge').addEventListener('click', function(e){ var b = e.target.closest('#nextSndBtn'); if (b) playMeasured(b.dataset.snd); });
+/* 047 — 멈춤·마무리 요약: 오늘 상태 · 통한 소리 · 다음 단계 */
+function todayLog(){ var d = new Date().toDateString(); return ALOG.filter(function(x){ return new Date(x.t).toDateString() === d; }); }
+function showTalkSummary(){
+  var t = todayLog(), box = $('talkSummary'); if (!t.length){ box.hidden = true; return false; }
+  var cnt = {}; t.forEach(function(x){ if (!x.re) cnt[x.label] = (cnt[x.label] || 0) + 1; });
+  var good = []; t.forEach(function(x){ if (x.react && x.react.yes && good.indexOf(x.signal) < 0) good.push(x.signal); });
+  var bad = t.filter(function(x){ return x.snd && measured(x.react) && !x.react.yes && !x.pain; })[0], n = bad && nextSound(bad), next = [];
+  if (good.length) next.push('통한 소리 <b>' + esc(good[0]) + '</b> — 같은 상황에 3일 더 반복하세요. 그대로면 2차 더 센 방법으로.');
+  if (bad) next.push((n ? '다음 강도 소리: <b>' + esc(n.name) + '</b><button type="button" class="nextsnd" data-sumsnd="' + esc(n.id) + '">▶ 듣기</button>' : '소리는 여기까지 해 봤어요. ') + '그래도 안 되면 원인 다시 보기 — <a href="./">동물 번역기 1차 → 2차 → 원인 재진단 →</a>');
+  box.innerHTML = '<h2>📋 오늘 이야기 요약 — 마무리</h2><dl><dt>오늘 아이 상태</dt><dd>' + (Object.keys(cnt).map(function(k){ return esc(k) + ' ' + cnt[k]; }).join(' · ') || '오늘은 아직 상태 기록이 없어요.') + '</dd>'
+    + '<dt>통한 소리 (반응 있음)</dt><dd>' + (good.map(esc).join(' · ') || '아직 통한 소리가 없어요.') + '</dd>'
+    + '<dt>다음 단계 처방</dt><dd>' + (next.join('<br>') || '이야기 중에 소리를 들려주면 반응을 재서 다음 단계를 알려 드려요.') + '</dd></dl>'
+    + '<div class="sumact"><a href="./">1차 → 2차 → 원인 재진단 보기 →</a><a href="analyzer/">오늘 집에서 고치는 법 →</a><button type="button" data-sumx>요약 닫기</button></div>';
+  box.hidden = false; return true;
+}
+$('talkSummary').addEventListener('click', function(e){
+  var s = e.target.closest('[data-sumsnd]'); if (s) playSound(s.dataset.sumsnd, '수동');
+  if (e.target.closest('[data-sumx]')) this.hidden = true;
+});
+$('finishBtn').addEventListener('click', function(){
+  if (showTalkSummary()) $('talkSummary').scrollIntoView({behavior: 'smooth', block: 'start'});
+  else toast('아직 오늘 이야기 기록이 없어요 — 이야기 시작하기를 눌러 보세요');
+});
 function aiRender(){
   $('aiLogSum').textContent = ALOG.length + '건 (최근 40건 보관)';
   $('aiLogBody').innerHTML = ALOG.map(function(x){
