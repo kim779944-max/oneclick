@@ -141,6 +141,51 @@
 .apkbar b{display:block;font-size:11.5px;font-weight:900}
 .apkbar i{display:block;font-style:normal;font-size:10px;color:#9FB0C8;margin-top:2px}
 .apkbar .go{margin-left:auto;flex:0 0 auto;white-space:nowrap;font-size:11px;font-weight:900;color:#0A1224;background:#FFA24D;border-radius:8px;padding:6px 9px}
+
+/* ---------- v1.2 소리 출력(좌우 분리) 표시 · 대화 자막 ---------- */
+.topstrip{display:flex;align-items:center;gap:6px;margin:0 0 8px}
+.achip{flex:1;min-width:0;height:34px;display:flex;align-items:center;gap:6px;padding:0 11px;border-radius:999px;
+  border:1px solid #2E4370;background:#12203C;color:#DDE5F0;font-size:11.5px;font-weight:800;font-family:inherit;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.achip .ic{flex:0 0 auto}
+.achip .tx{overflow:hidden;text-overflow:ellipsis}
+.achip.split{border-color:var(--orange);background:#231505;color:var(--orange2)}
+.achip.nohs{border-color:#5A6A86;color:#AFBDD0}
+.vbtn{flex:0 0 auto;height:34px;padding:0 11px;border-radius:999px;border:1px solid #2E4370;background:#12203C;
+  color:#AFBDD0;font-size:11.5px;font-weight:800;font-family:inherit;white-space:nowrap}
+.vbtn.on{border-color:var(--orange);color:var(--orange2);background:#231505}
+.caplog{flex:1;min-height:0;display:none;flex-direction:column;background:var(--card);border:1px solid var(--line);
+  border-radius:16px;overflow:hidden}
+body.cap-view .caplog{display:flex}
+body.cap-view #talk .msg{display:none}
+.caphead{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.caphead b{font-size:12px;font-weight:900}
+.caphead .cnt{font-size:10.5px;color:var(--muted)}
+.caphead button{height:30px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--card2);
+  color:var(--text);font-size:11px;font-weight:800;font-family:inherit}
+.capbody{flex:1;min-height:0;overflow-y:auto;padding:8px 10px 12px;display:flex;flex-direction:column;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.capempty{margin:auto;text-align:center;color:#56647D;font-size:12px;line-height:1.6;padding:16px}
+.bub{max-width:86%;margin:5px 0;padding:8px 11px 9px;border-radius:14px;word-break:keep-all;overflow-wrap:anywhere}
+.bub.guest{align-self:flex-start;background:#0E2620;border:1px solid rgba(53,196,138,.45);border-bottom-left-radius:4px}
+.bub.me{align-self:flex-end;background:#2A1706;border:1px solid rgba(255,107,0,.5);border-bottom-right-radius:4px}
+.capbody.flip .bub.guest{align-self:flex-end;border-bottom-left-radius:14px;border-bottom-right-radius:4px}
+.capbody.flip .bub.me{align-self:flex-start;border-bottom-right-radius:14px;border-bottom-left-radius:4px}
+.bub .bw{font-size:10.5px;font-weight:900;letter-spacing:.1px;color:var(--green)}
+.bub.me .bw{color:var(--orange2)}
+.bub .bw i{font-style:normal;font-weight:700;color:var(--muted);margin-left:4px}
+.bub .bt{margin-top:3px;font-size:19px;font-weight:800;line-height:1.36;color:#fff;letter-spacing:-.3px}
+.bub .bo{margin-top:4px;font-size:12px;line-height:1.45;color:var(--muted)}
+.bub.live .bt{opacity:.55}
+.bub.live .bw::after{content:" · 듣는 중";color:var(--orange2)}
+.capnew{position:sticky;bottom:0;align-self:center;margin-top:6px;height:30px;padding:0 12px;border-radius:999px;border:0;
+  background:var(--orange);color:#1A0E00;font-size:11px;font-weight:900;font-family:inherit;display:none}
+.capnew.on{display:block}
+.atest{display:flex;gap:6px;margin-top:7px}
+.atest button{flex:1;height:40px;border-radius:11px;border:1px solid var(--line);background:var(--card2);color:var(--text);
+  font-size:12px;font-weight:800;font-family:inherit}
+.swrow{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11.5px;color:#AFBDD0;font-weight:700}
+.swrow input{accent-color:#FF6B00;width:16px;height:16px;margin:0}
 </style>
 <link rel="manifest" href="/shared/pwa/thetongyeok.webmanifest"></head>
 <body>
@@ -153,7 +198,7 @@
 
 <div class="app">
   <header>
-    <div class="brand"><span class="dot"></span>더통역 <em>v1.1</em></div>
+    <div class="brand"><span class="dot"></span>더통역 <em>v1.2</em></div>
     <div class="spacer"></div>
     <a href="https://autooneclick.com/" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;font-size:11px;font-weight:800;color:#FFA24D;text-decoration:none;border:1px solid rgba(255,107,0,.45);border-radius:999px;padding:5px 9px;white-space:nowrap;flex:0 0 auto;letter-spacing:-.2px;">← 쇼룸</a>
     <button class="icon" id="btnSettings">설정</button>
@@ -167,6 +212,11 @@
   <main>
     <!-- 모드 1 -->
     <section class="pane on" id="talk">
+      <!-- v1.2 : 지금 소리 출력 모드(누르면 바뀜) + 대화 자막/큰 글씨 보기 -->
+      <div class="topstrip">
+        <button class="achip" id="audioChip" aria-label="소리 출력 모드 바꾸기"><span class="ic">🎧</span><span class="tx" id="audioChipTx">원래대로 · 양쪽 같게</span></button>
+        <button class="vbtn on" id="btnView" aria-label="보기 바꾸기">💬 대화 자막</button>
+      </div>
       <!-- v1.1 : 내 언어 ↔ 상대 언어를 첫 화면 상단에서 바로 고른다 -->
       <div class="langbar">
         <label class="lb"><span>내 언어</span><select id="selMe" aria-label="내 언어"></select></label>
@@ -182,6 +232,15 @@
         <div class="who"><span class="k"></span>내가 한 말 → <b id="whoMe">English</b></div>
         <div class="big" id="enBig">Show this to the guest</div>
         <div class="orig" id="koOrig"></div>
+      </div>
+      <!-- v1.2 : 통화 앱처럼 대화 내내 쌓이는 자막 -->
+      <div class="caplog" id="capWrap">
+        <div class="caphead"><b>대화 자막</b><span class="cnt" id="capCount">0줄</span><span class="spacer"></span>
+          <button id="capCopy">복사</button><button id="capSave">저장</button><button id="capClear">지우기</button></div>
+        <div class="capbody" id="capBody">
+          <div class="capempty" id="capEmpty">[듣기 시작]을 누르고 대화하면<br>손님 말과 사장님 말이 여기에 차례로 쌓입니다.</div>
+          <button class="capnew" id="capNew">↓ 새 자막</button>
+        </div>
       </div>
       <!-- v1.1 : 번역된 상대 언어를 AI 음성(TTS)으로 대신 읽어 주는 출력 -->
       <div class="ttsbar">
@@ -255,6 +314,18 @@
     </div>
 
     <div class="field">
+      <label>소리 출력 (이어폰)</label>
+      <div class="seg" id="segAudio">
+        <button data-audio="normal" class="on">원래대로</button>
+        <button data-audio="split">좌우 분리</button>
+        <button data-audio="swap">좌우 바꾸기</button>
+      </div>
+      <div class="atest"><button id="testL">◀ 왼쪽 테스트</button><button id="testR">오른쪽 테스트 ▶</button></div>
+      <label class="swrow"><input type="checkbox" id="hsAuto" checked><span>이어폰이 없으면 자동으로 양쪽 재생</span></label>
+      <small id="audioNote">좌우 분리: 왼쪽 = 손님 말을 내 언어로 통역한 소리, 오른쪽 = 내 말을 손님 언어로 통역한 소리. 좌우 바꾸기는 그 반대입니다. 선택은 이 기기에 저장됩니다.</small>
+    </div>
+
+    <div class="field">
       <label>영상 자막 글자 크기</label>
       <div class="seg" id="segSize">
         <button data-size="small">작게</button>
@@ -266,6 +337,8 @@
     <button class="save" id="sheetSave">저장하고 닫기</button>
     <div class="fine">· 마이크 권한은 이 화면에서만 쓰고, 녹음한 소리는 저장·전송하지 않습니다.<br>
       · 번역할 <b>문장 글자</b>는 무료 번역 서버로 전송됩니다. 민감한 내용은 [사전만]으로 쓰세요(전송 없음).<br>
+      · 좌우 분리 모드에서는 읽어 줄 <b>번역 문장</b>을 무료 음성 변환 서버로 보내 소리 파일로 받습니다. [사전만]일 때는 보내지 않고 양쪽으로 읽습니다.<br>
+      · 대화 자막은 화면에만 있고 따로 저장·전송하지 않습니다. 남기려면 [복사]·[저장]을 누르세요.<br>
       · 영화 모드는 인식이 끊겨도 자동으로 다시 켜지는 무중단 방식입니다. 상대가 짧게 말할수록 정확도가 올라갑니다.</div>
   </div>
 </div>
@@ -298,7 +371,10 @@ const state = {
   showOrig: false,
   wantMovie: false,
   lines: 0,
-  lastIn: '', lastOut: ''     // 카드에 있는 마지막 번역문(AI 음성 출력용)
+  lastIn: '', lastOut: '',    // 카드에 있는 마지막 번역문(AI 음성 출력용)
+  audioMode: 'normal',        // v1.2 normal(양쪽 같게) | split(왼쪽 손님·오른쪽 나) | swap(반대)
+  hsAuto: true,               // v1.2 이어폰이 없으면 자동으로 양쪽 재생
+  capView: true               // v1.2 대화 자막 보기(끄면 기존 큰 글씨 카드)
 };
 
 /* v1.1 지원 언어 7종 — 음성인식·번역·음성출력이 모두 이 코드를 따른다 */
@@ -881,6 +957,7 @@ function onPartial(text) {
     $('#subNow').classList.add('pending');
     return;
   }
+  capLive(state.channel, text);
   if (state.channel === 'guest') {
     $('#enOrig').textContent = text;
     $('#koBig').textContent = text;
@@ -900,28 +977,31 @@ async function onFinal(text) {
     return;
   }
   const seq = ++reqSeq;
+  const bub = capFinal(state.channel, t);          /* v1.2 자막 줄 확정(번역은 아래에서 채움) */
   if (state.channel === 'guest') {
     $('#enOrig').textContent = t;
     $('#koBig').classList.remove('pending');
     $('#koBig').textContent = '번역 중…';
     const r = await translate(t, 'en2ko');
+    capFill(bub, r.text);
     if (seq !== reqSeq) return;
     state.lastIn = r.text || '';
     $('#koBig').textContent = r.text || '(번역을 못 했습니다) — 원문 보기로 확인하세요';
     $('#koBig').classList.toggle('pending', !r.text);
     tagEngine(r.engine);
-    if (state.ttsAuto && r.text) speakText(r.text, state.my);   /* 상대 말 → 내 언어 음성 */
+    if (state.ttsAuto && r.text) speakText(r.text, state.my, 'in');   /* 상대 말 → 내 언어 음성 (분리: 왼쪽) */
   } else {
     $('#koOrig').textContent = t;
     $('#enBig').classList.remove('pending');
     $('#enBig').textContent = '번역 중…';
     const r = await translate(t, 'ko2en');
+    capFill(bub, r.text);
     if (seq !== reqSeq) return;
     state.lastOut = r.text || '';
     $('#enBig').textContent = r.text || '(번역을 못 했습니다)';
     $('#enBig').classList.toggle('pending', !r.text);
     tagEngine(r.engine);
-    if (state.ttsAuto && r.text) speakText(r.text, state.lang);  /* 내 말 → 상대 언어 음성 */
+    if (state.ttsAuto && r.text) speakText(r.text, state.lang, 'out');  /* 내 말 → 상대 언어 음성 (분리: 오른쪽) */
   }
   if (state.auto) {
     setChannel(state.channel === 'guest' ? 'me' : 'guest');
@@ -1028,7 +1108,7 @@ $('#tabMovie').onclick = () => setMode('movie');
 
 $('#btnMic').onclick = () => {
   if (wanted) stopListening();
-  else startListening();
+  else { audioUnlock(); startListening(); setTimeout(detectHeadset, 1500); }
 };
 
 $('#btnAuto').onclick = () => {
@@ -1124,7 +1204,8 @@ function save() {
   try {
     localStorage.setItem('thetongyeok.v1', JSON.stringify({
       lang: state.lang, my: state.my, engine: state.engine, size: state.size, ttsAuto: state.ttsAuto,
-      geminiKey: state.geminiKey, showOrig: state.showOrig
+      geminiKey: state.geminiKey, showOrig: state.showOrig,
+      audioMode: state.audioMode, hsAuto: state.hsAuto, capView: state.capView
     }));
   } catch (e) { /* 저장 못 해도 동작 */ }
 }
@@ -1141,6 +1222,9 @@ function load() {
     if (o.size) state.size = o.size;
     if (o.geminiKey) state.geminiKey = o.geminiKey;
     if (o.showOrig) state.showOrig = true;
+    if (o.audioMode === 'normal' || o.audioMode === 'split' || o.audioMode === 'swap') state.audioMode = o.audioMode;
+    if (typeof o.hsAuto === 'boolean') state.hsAuto = o.hsAuto;
+    if (typeof o.capView === 'boolean') state.capView = o.capView;
     document.querySelectorAll('#segLang button').forEach(b => b.classList.toggle('on', b.getAttribute('data-lang') === state.lang));
     document.querySelectorAll('#segEngine button').forEach(b => b.classList.toggle('on', b.getAttribute('data-engine') === state.engine));
     document.querySelectorAll('#segSize button').forEach(b => b.classList.toggle('on', b.getAttribute('data-size') === state.size));
@@ -1174,8 +1258,20 @@ function applyLangUI() {
   setChannel(state.channel);
 }
 
-/** 기기 TTS(APK) 우선, 없으면 브라우저 음성 — 둘 다 0원 */
-function speakText(text, lang) {
+/** v1.2 — side: 'in'(손님 말→내 언어) | 'out'(내 말→손님 언어).
+    원래대로(또는 이어폰 없음)면 기존 경로 그대로, 분리 모드면 소리 파일을 받아 한쪽 귀로 보낸다 */
+function speakText(text, lang, side) {
+  if (!text) return false;
+  if (side && splitActive()) {
+    speakPanned(text, lang, panFor(side));
+    return true;
+  }
+  if (AUD.src) stopPanned();
+  return speakPlain(text, lang);
+}
+
+/** 기기 TTS(APK) 우선, 없으면 브라우저 음성 — 둘 다 0원 (v1.1 원래 경로) */
+function speakPlain(text, lang) {
   if (!text) return false;
   if (NATIVE && typeof NATIVE.speak === 'function') {
     try { NATIVE.speak(text, lang || state.lang); return true; } catch (e) { /* 웹으로 */ }
@@ -1205,7 +1301,7 @@ function speakLast(which) {
   }
   if (PLACEHOLDER.test(text)) text = '';
   if (!text) { setStatus($('#talkStatus'), '<i>읽어 줄 번역문이 아직 없습니다.</i> 먼저 말해 주세요.'); return; }
-  const ok = speakText(text, lang);
+  const ok = speakText(text, lang, which === 'out' ? 'out' : 'in');
   setStatus($('#talkStatus'), ok
     ? ('<b>AI 음성 출력</b> · ' + ro(langNm(lang)) + ' 읽는 중입니다.')
     : '<i>이 기기에서는 음성 출력을 쓸 수 없습니다.</i> (APK에서 동작)');
@@ -1222,6 +1318,353 @@ $('#ttsAuto').onchange = e => { state.ttsAuto = !!e.target.checked; save(); };
 $('#btnSpeakMe').onclick = () => speakLast('out');
 $('#btnSpeakThem').onclick = () => speakLast('in');
 
+/* ── v1.2 소리 출력: 원래대로 / 좌우 분리 / 좌우 바꾸기 ─────────────
+   브라우저 기본 음성(speechSynthesis)은 귀를 고를 수 없다 → 분리 모드에서만
+   번역 문장을 소리 파일(mp3)로 받아 Web Audio StereoPannerNode 로 한쪽 귀에 보낸다.
+   받는 순서: ① 무료 음성 변환(/api/tts) ② 내 Gemini 키 음성 ③ 실패하면 양쪽으로 읽고 알림 */
+const TTS_API = (/pages\.dev$|^localhost$|^127\./.test(location.hostname) ? '' : 'https://oneclick-4ex.pages.dev') + '/api/tts';
+const AUD = { ctx: null, src: null, tok: 0, headset: 'unknown', lastFail: '' };
+
+function splitActive() {
+  if (state.audioMode === 'normal') return false;
+  if (state.hsAuto && AUD.headset === 'no') return false;   /* 이어폰 없음 → 양쪽 */
+  return true;
+}
+/* 분리: 손님 말(in) 왼쪽 -1, 내 말(out) 오른쪽 +1 / 바꾸기: 반대 */
+function panFor(side) {
+  const p = side === 'in' ? -1 : 1;
+  return state.audioMode === 'swap' ? -p : p;
+}
+function audioCtx() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  if (!AUD.ctx) { try { AUD.ctx = new AC(); } catch (e) { AUD.ctx = null; } }
+  return AUD.ctx;
+}
+/** 버튼을 누른 순간(사용자 동작)에 소리 장치를 깨워 둔다 — 자동 재생 막힘 방지 */
+function audioUnlock() {
+  if (state.audioMode === 'normal') return;
+  const c = audioCtx();
+  if (c && c.state === 'suspended') { try { c.resume(); } catch (e) {} }
+}
+function stopPanned() {
+  AUD.tok++;
+  if (AUD.src) { try { AUD.src.stop(); } catch (e) {} AUD.src = null; }
+}
+function b64ToBytes(b64) {
+  const bin = atob(b64); const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return u;
+}
+/* Gemini 음성: 24kHz 16비트 PCM(모노) → AudioBuffer */
+function pcmToBuffer(ctx, bytes, rate) {
+  const n = Math.floor(bytes.length / 2);
+  const buf = ctx.createBuffer(1, n, rate || 24000);
+  const ch = buf.getChannelData(0);
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, n * 2);
+  for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
+  return buf;
+}
+function decode(ctx, ab) {
+  return new Promise((res, rej) => {
+    try {
+      const p = ctx.decodeAudioData(ab, res, rej);
+      if (p && typeof p.then === 'function') p.then(res, rej);
+    } catch (e) { rej(e); }
+  });
+}
+async function ttsFromServer(ctx, text, lang) {
+  const url = TTS_API + '?lang=' + encodeURIComponent(shortCode(lang)) + '&q=' + encodeURIComponent(text.slice(0, 600));
+  const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const timer = setTimeout(() => { if (ctl) ctl.abort(); }, 8000);
+  try {
+    const r = await fetch(url, ctl ? { signal: ctl.signal } : {});
+    const ct = r.headers.get('content-type') || '';
+    if (!r.ok || !/audio|mpeg|octet/.test(ct)) throw new Error('tts ' + r.status);
+    return await decode(ctx, await r.arrayBuffer());
+  } finally { clearTimeout(timer); }
+}
+async function ttsFromGemini(ctx, text, lang) {
+  const key = (state.geminiKey || '').trim();
+  if (!key) throw new Error('no key');
+  const body = JSON.stringify({
+    contents: [{ parts: [{ text: 'Say naturally in ' + langEn(lang) + ': ' + text }] }],
+    generationConfig: { responseModalities: ['AUDIO'],
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } }
+  });
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=' + encodeURIComponent(key);
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+  const j = await r.json();
+  const part = j && j.candidates && j.candidates[0] && j.candidates[0].content &&
+    (j.candidates[0].content.parts || []).find(p => p.inlineData && p.inlineData.data);
+  if (!part) throw new Error('gemini tts empty');
+  const m = /rate=(\d+)/.exec(part.inlineData.mimeType || '');
+  return pcmToBuffer(ctx, b64ToBytes(part.inlineData.data), m ? +m[1] : 24000);
+}
+function playPanned(ctx, buf, pan) {
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  if (typeof ctx.createStereoPanner === 'function') {
+    const p = ctx.createStereoPanner();
+    p.pan.value = pan;
+    src.connect(p); p.connect(ctx.destination);
+  } else {                                   /* 오래된 브라우저: 채널 병합으로 한쪽만 */
+    const m = ctx.createChannelMerger(2);
+    src.connect(m, 0, pan < 0 ? 0 : 1);
+    m.connect(ctx.destination);
+  }
+  AUD.src = src;
+  src.onended = () => { if (AUD.src === src) AUD.src = null; };
+  src.start(0);
+}
+/** 한쪽 귀로 읽기. 실패하면 양쪽(원래 경로)으로 읽고 상태줄에 알린다 */
+async function speakPanned(text, lang, pan, quiet) {
+  stopPanned();
+  const tok = AUD.tok;
+  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+  if (NATIVE && typeof NATIVE.speakPan === 'function') {      /* 새 APK가 좌우 지정을 지원하면 그쪽으로 */
+    try { NATIVE.speakPan(text, lang, pan); return true; } catch (e) {}
+  }
+  const ctx = audioCtx();
+  let why = '';
+  if (!ctx) why = '이 브라우저는 좌우 분리 소리를 지원하지 않습니다';
+  else if (state.engine === 'offline') why = '[사전만] 방식이라 음성 변환 서버를 쓰지 않습니다';
+  if (!why) {
+    try { if (ctx.state === 'suspended') await ctx.resume(); } catch (e) {}
+    let buf = null;
+    try { buf = await ttsFromServer(ctx, text, lang); } catch (e) {
+      try { buf = await ttsFromGemini(ctx, text, lang); } catch (e2) { buf = null; }
+    }
+    if (tok !== AUD.tok) return true;          /* 그 사이 새 문장이 왔으면 이건 버린다 */
+    if (buf) {
+      try { playPanned(ctx, buf, pan); AUD.lastFail = ''; return true; } catch (e) { why = '소리 재생에 실패했습니다'; }
+    } else why = '좌우 분리 음성을 받지 못했습니다';
+  }
+  AUD.lastFail = why;
+  if (!quiet) setStatus($('#talkStatus'), '<i>' + why + '</i> · 이번 문장은 양쪽으로 읽었습니다.');
+  speakPlain(text, lang);
+  return false;
+}
+/* 설정의 왼쪽/오른쪽 테스트 — 음성을 못 받으면 '삐' 소리로라도 귀를 확인 */
+function beep(pan) {
+  const ctx = audioCtx(); if (!ctx) return false;
+  try {
+    if (ctx.state === 'suspended') ctx.resume();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = pan < 0 ? 520 : 880; g.gain.value = 0.18;
+    o.connect(g);
+    if (typeof ctx.createStereoPanner === 'function') { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(ctx.destination); }
+    else { const m = ctx.createChannelMerger(2); g.connect(m, 0, pan < 0 ? 0 : 1); m.connect(ctx.destination); }
+    o.start(); o.stop(ctx.currentTime + 0.45);
+    return true;
+  } catch (e) { return false; }
+}
+async function testSide(pan) {
+  const note = $('#audioNote');
+  const ctx = audioCtx();
+  if (ctx && ctx.state === 'suspended') { try { await ctx.resume(); } catch (e) {} }
+  note.textContent = (pan < 0 ? '왼쪽' : '오른쪽') + ' 소리를 내는 중…';
+  const word = pan < 0 ? '왼쪽입니다' : '오른쪽입니다';
+  let ok = false;
+  if (ctx && state.engine !== 'offline') {
+    stopPanned();
+    let buf = null;
+    try { buf = await ttsFromServer(ctx, word, 'ko-KR'); } catch (e) {
+      try { buf = await ttsFromGemini(ctx, word, 'ko-KR'); } catch (e2) {}
+    }
+    if (buf) { try { playPanned(ctx, buf, pan); ok = true; } catch (e) {} }
+  }
+  if (ok) note.textContent = (pan < 0 ? '왼쪽' : '오른쪽') + ' 귀에서만 "' + word + '"가 들리면 정상입니다.';
+  else if (beep(pan)) note.textContent = '음성을 받지 못해 삐 소리로 냈습니다. ' + (pan < 0 ? '왼쪽' : '오른쪽') + ' 귀에서만 들리면 정상입니다.';
+  else note.textContent = '이 기기에서는 좌우 소리 테스트를 할 수 없습니다.';
+}
+
+/* 이어폰 감지: APK가 알려 주면 그 값, 아니면 브라우저 장치 이름으로 짐작 */
+const HS_RE = /(head ?phone|head ?set|ear ?phone|ear ?bud|buds|airpods|bluetooth|hands-?free|wired|이어폰|헤드폰|헤드셋|블루투스)/i;
+async function detectHeadset() {
+  let v = 'unknown';
+  try {
+    if (NATIVE && typeof NATIVE.isHeadsetOn === 'function') {
+      v = NATIVE.isHeadsetOn() ? 'yes' : 'no';
+    } else if (navigator.mediaDevices && typeof navigator.mediaDevices.enumerateDevices === 'function') {
+      const ds = await navigator.mediaDevices.enumerateDevices();
+      const labels = ds.filter(d => d.kind !== 'videoinput').map(d => d.label || '').filter(Boolean);
+      if (labels.length) {
+        v = labels.some(l => HS_RE.test(l) && !/earpiece/i.test(l)) ? 'yes' : 'no';
+      }
+    }
+  } catch (e) { v = 'unknown'; }
+  AUD.headset = v;
+  reflectAudio();
+}
+
+function reflectAudio() {
+  const chip = $('#audioChip'), tx = $('#audioChipTx');
+  let t, cls = '';
+  if (state.audioMode === 'normal') t = '원래대로 · 양쪽 같게';
+  else if (state.hsAuto && AUD.headset === 'no') { t = '이어폰 없음 · 양쪽 재생'; cls = 'nohs'; }
+  else if (state.audioMode === 'split') { t = '좌우 분리 · 왼쪽 손님 / 오른쪽 사장님'; cls = 'split'; }
+  else { t = '좌우 바꿈 · 왼쪽 사장님 / 오른쪽 손님'; cls = 'split'; }
+  if (tx) tx.textContent = t;
+  if (chip) {
+    chip.classList.toggle('split', cls === 'split');
+    chip.classList.toggle('nohs', cls === 'nohs');
+    chip.title = '누르면 다음 모드로 바뀝니다';
+  }
+  document.querySelectorAll('#segAudio button').forEach(b => b.classList.toggle('on', b.getAttribute('data-audio') === state.audioMode));
+  const hs = $('#hsAuto'); if (hs) hs.checked = state.hsAuto;
+  const cb = $('#capBody'); if (cb) cb.classList.toggle('flip', state.audioMode === 'swap');
+}
+function setAudioMode(m) {
+  state.audioMode = m;
+  if (m === 'normal') stopPanned();
+  else audioUnlock();
+  reflectAudio(); save();
+}
+const AUDIO_NEXT = { normal: 'split', split: 'swap', swap: 'normal' };
+$('#audioChip').onclick = () => {
+  setAudioMode(AUDIO_NEXT[state.audioMode] || 'normal');
+  const t = $('#audioChipTx').textContent;
+  setStatus($('#talkStatus'), '<b>소리 출력</b> · ' + t);
+};
+document.querySelectorAll('#segAudio button').forEach(b => {
+  b.onclick = () => setAudioMode(b.getAttribute('data-audio'));
+});
+$('#hsAuto').onchange = e => { state.hsAuto = !!e.target.checked; reflectAudio(); save(); };
+$('#testL').onclick = () => testSide(-1);
+$('#testR').onclick = () => testSide(1);
+if (navigator.mediaDevices && 'ondevicechange' in navigator.mediaDevices) {
+  navigator.mediaDevices.addEventListener('devicechange', detectHeadset);
+}
+window.__ktsHeadset = function (on) { AUD.headset = on ? 'yes' : 'no'; reflectAudio(); };  /* APK가 알려 줄 때 */
+
+/* ── v1.2 대화 자막: 통화 앱처럼 대화 내내 쌓인다 ─────────────── */
+const CAP = [];               /* { who:'guest'|'me', from, to, orig, tr, at } — 화면에만, 저장 안 함 */
+let capLiveEl = null;
+function capNearBottom() {
+  const b = $('#capBody');
+  return b.scrollHeight - b.scrollTop - b.clientHeight < 90;
+}
+function capScroll(force) {
+  const b = $('#capBody');
+  if (force || capNearBottom()) { b.scrollTop = b.scrollHeight; $('#capNew').classList.remove('on'); }
+  else $('#capNew').classList.add('on');
+}
+function capWho(ch) {
+  return ch === 'guest'
+    ? { cls: 'guest', nm: '손님', from: state.lang, to: state.my }
+    : { cls: 'me', nm: '사장님', from: state.my, to: state.lang };
+}
+function capMake(ch) {
+  const w = capWho(ch);
+  const el = document.createElement('div');
+  el.className = 'bub ' + w.cls;
+  el.innerHTML = '<div class="bw"></div><div class="bt"></div><div class="bo"></div>';
+  el.querySelector('.bw').innerHTML = w.nm + '<i></i>';
+  el.querySelector('.bw i').textContent = langNm(w.from) + ' → ' + langNm(w.to);
+  el._ch = ch;
+  const body = $('#capBody');
+  const near = capNearBottom();
+  body.insertBefore(el, $('#capNew'));
+  $('#capEmpty').style.display = 'none';
+  capScroll(near);
+  return el;
+}
+/** 말하는 중 — 인식 중인 글자를 실시간으로 보여 준다 */
+function capLive(ch, text) {
+  if (state.mode !== 'talk') return;
+  if (!capLiveEl || capLiveEl._ch !== ch) {
+    if (capLiveEl && capLiveEl.parentNode) capLiveEl.parentNode.removeChild(capLiveEl);
+    capLiveEl = capMake(ch);
+    capLiveEl.classList.add('live');
+  }
+  const near = capNearBottom();
+  capLiveEl.querySelector('.bt').textContent = text;
+  capLiveEl.querySelector('.bo').textContent = '';
+  capScroll(near);
+}
+/** 문장이 끝나면 확정 — 원래 말을 적고 통역은 번역이 끝나면 채운다 */
+function capFinal(ch, text) {
+  if (state.mode !== 'talk') return null;
+  let el = (capLiveEl && capLiveEl._ch === ch) ? capLiveEl : capMake(ch);
+  capLiveEl = null;
+  el.classList.remove('live');
+  const w = capWho(ch);
+  const row = { who: ch, from: w.from, to: w.to, orig: text, tr: '', at: new Date() };
+  CAP.push(row);
+  el._row = row;
+  el.querySelector('.bo').textContent = text;
+  el.querySelector('.bt').textContent = '통역 중…';
+  el.querySelector('.bt').style.opacity = '.55';
+  $('#capCount').textContent = CAP.length + '줄';
+  capScroll(false);
+  return el;
+}
+function capFill(el, tr) {
+  if (!el || !el._row) return;
+  const near = capNearBottom();
+  el._row.tr = tr || '';
+  const bt = el.querySelector('.bt');
+  bt.style.opacity = '';
+  bt.textContent = tr || '(통역을 못 했습니다 · 아래 원래 말)';
+  capScroll(near);
+}
+function capText() {
+  const pad = n => String(n).padStart(2, '0');
+  return CAP.map(r => '[' + pad(r.at.getHours()) + ':' + pad(r.at.getMinutes()) + '] ' +
+    (r.who === 'guest' ? '손님' : '사장님') + ' (' + langNm(r.from) + '): ' + r.orig +
+    '\n  → ' + langNm(r.to) + ': ' + (r.tr || '(통역 없음)')).join('\n');
+}
+function capNote(msg) { setStatus($('#talkStatus'), msg); }
+$('#capCopy').onclick = async () => {
+  if (!CAP.length) { capNote('<i>복사할 대화가 아직 없습니다.</i>'); return; }
+  const txt = capText();
+  let ok = false;
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(txt); ok = true; } } catch (e) {}
+  if (!ok) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); document.body.removeChild(ta);
+    } catch (e) { ok = false; }
+  }
+  capNote(ok ? '<b>복사됨</b> · 대화 ' + CAP.length + '줄을 붙여 넣을 수 있습니다.' : '<i>복사가 막혔습니다.</i> [저장]으로 파일을 받아 주세요.');
+};
+$('#capSave').onclick = () => {
+  if (!CAP.length) { capNote('<i>저장할 대화가 아직 없습니다.</i>'); return; }
+  const d = new Date();
+  const ymd = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+  try {
+    const blob = new Blob(['\ufeff' + capText() + '\n'], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '더통역_대화자막_' + ymd + '.txt';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    capNote('<b>저장</b> · 더통역_대화자막_' + ymd + '.txt (안 받아지면 [복사]를 써 주세요)');
+  } catch (e) {
+    capNote('<i>이 화면에서는 파일 저장이 막혔습니다.</i> [복사]를 눌러 메모장에 붙여 넣어 주세요.');
+  }
+};
+$('#capClear').onclick = () => {
+  CAP.length = 0; capLiveEl = null;
+  document.querySelectorAll('#capBody .bub').forEach(b => b.remove());
+  $('#capEmpty').style.display = '';
+  $('#capCount').textContent = '0줄';
+  $('#capNew').classList.remove('on');
+  capNote('대화 자막을 지웠습니다.');
+};
+$('#capNew').onclick = () => capScroll(true);
+$('#capBody').addEventListener('scroll', () => { if (capNearBottom()) $('#capNew').classList.remove('on'); });
+function reflectView() {
+  document.body.classList.toggle('cap-view', state.capView);
+  const b = $('#btnView');
+  b.classList.toggle('on', state.capView);
+  b.textContent = state.capView ? '💬 대화 자막' : '🔠 큰 글씨';
+  b.title = state.capView ? '누르면 큰 글씨 카드로' : '누르면 대화 자막으로';
+}
+$('#btnView').onclick = () => { state.capView = !state.capView; reflectView(); save(); if (state.capView) capScroll(true); };
+
 /* ── 시작 ───────────────────────────────────────────────────── */
 fillLangSelects();
 load();
@@ -1230,6 +1673,9 @@ state.lang = state.lang || 'en-US';
 state.my = state.my || 'ko-KR';
 applyLangUI();
 applySize();
+reflectAudio();
+reflectView();
+detectHeadset();
 if (NATIVE && typeof NATIVE.isListening === 'function') { /* APK 준비 완료 */ }
 $('#engineTag').textContent = '무료 자막';
 
