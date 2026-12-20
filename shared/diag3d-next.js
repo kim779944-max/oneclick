@@ -15,7 +15,7 @@
 (function (g) {
   'use strict';
   if (g.KTSDiag3D) return;
-  var VER = '20261220c', RAD = Math.PI / 180, HALF = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, DAY_MS = 36000;
+  var VER = '20261220d', RAD = Math.PI / 180, HALF = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, DAY_MS = 36000;
   var NOTE = '※ 참고용 그림자 시뮬레이션 — 법적 일조권 판정이 아닙니다';
   var DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
   var cur = null, dbg = {};
@@ -365,21 +365,22 @@
       /* 야경 불빛 — 검은 바탕에 창문 칸(4×2)마다 켜짐/꺼짐·커튼을 다르게. 유리창 격자와 같은 위치
        *  (c) 한 가지 노란빛이 아니라 용도마다 섞는다 — 주거: 따뜻한 노랑·흰빛·푸른 TV빛, 상가: 흰빛+네온 간판색, 업무: 차가운 흰빛 */
       var TONES = {
-        live: ['#ffd27a', '#ffc266', '#ffe4ad', '#fff4dc', '#ffb35c', '#cfe3ff', '#8fb4ff', '#ffd9a0'],
-        shop: ['#ffffff', '#fff1c9', '#ff4fa3', '#36e3ff', '#7dff6a', '#ff5a4f', '#c77dff', '#ffd23f', '#e9f6ff'],
-        biz: ['#e8f2ff', '#d6e6ff', '#fff6e0', '#bcd8ff', '#f4f8ff', '#ffe9b8'],
-        etc: ['#ffd27a', '#e8f2ff', '#fff4dc', '#9fc2ff', '#ffc266'],
+        /* (d) 서울 야경 기준으로 차분하게 — 아파트는 따뜻한 주황·연노랑, 사무실은 흰·연노랑 형광등빛, 상가는 흰빛 위주에 간판 몇 곳만 */
+        live: ['#ffc46b', '#ffb85a', '#ffd89a', '#ffe7bf', '#ffcf86', '#f3e6cf', '#ffc46b', '#d9e2ea'],
+        shop: ['#fff3d9', '#ffe6b0', '#ffd890', '#f2f4f7', '#ffcf7a', '#ff9c6b', '#ffe6b0', '#f7d8a8', '#c9dcff'],
+        biz: ['#eef3f8', '#f6f1e2', '#e3ebf3', '#fff4d6', '#f0f2f5', '#fde9bd'],
+        etc: ['#ffc46b', '#eef3f8', '#ffe7bf', '#ffd89a', '#e3ebf3'],
         own: ['#ffd27a', '#ffc266', '#ffe4ad', '#fff0c8']
       };
-      function lights(ck, v) {
-        var c = cvs(256), x = c.getContext('2d'), prob = ck === 'own' ? .78 : ck === 'live' ? .52 : ck === 'shop' ? .66 : ck === 'biz' ? .5 : .32, seed = ck === 'live' ? 0 : ck === 'shop' ? 11 : ck === 'biz' ? 23 : ck === 'own' ? 37 : 51, A = TONES[ck] || TONES.etc;
+      function lights(ck, v, pr) {
+        var c = cvs(256), x = c.getContext('2d'), prob = pr != null ? pr : ck === 'own' ? .78 : ck === 'live' ? .52 : ck === 'shop' ? .66 : ck === 'biz' ? .5 : .32, seed = ck === 'live' ? 0 : ck === 'shop' ? 11 : ck === 'biz' ? 23 : ck === 'own' ? 37 : 51, A = TONES[ck] || TONES.etc;
         x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256);
         for (var r = 0; r < 2; r++) for (var i = 0; i < 4; i++) {
           if (rnd(i * 3.7 + r * 8.3 + v * 17.1 + seed) >= prob) continue;
           var X = i * 64 + 9, Y2 = r * 128 + 26, tone = ck === 'own' ? A[(i + r * 2 + v + seed) % A.length] : A[Math.floor(rnd(i * 9.1 + r * 4.7 + v * 13.3 + seed * 1.3) * A.length) % A.length];
           var dim = .62 + rnd(i * 2.3 + r * 7.1 + v * 3.9 + seed) * .38;           /* 집집마다 밝기가 조금씩 다르게 */
           x.globalAlpha = dim; x.fillStyle = tone; x.fillRect(X, Y2, 46, 76); x.globalAlpha = 1;
-          if (/^#(ff4f|36e3|7dff|ff5a|c77d|ffd23)/.test(tone)) { x.fillStyle = 'rgba(255,255,255,.55)'; x.fillRect(X + 4, Y2 + 30, 38, 6); }   /* 네온 간판 줄 */
+          if (false) { }
           else if (rnd(i * 5.1 + r * 2.9 + v * 4.3 + seed) < .35) { x.fillStyle = 'rgba(70,36,0,.35)'; x.fillRect(X, Y2, 46, 16 + Math.floor(rnd(i + r + seed) * 26)); }
           x.fillStyle = '#000'; x.fillRect(X + 22, Y2, 2, 76);
         }
@@ -387,9 +388,11 @@
       }
       ['live', 'shop', 'biz', 'etc'].forEach(function (ck, ci) {
         var K = CAT[ck], mapT = glass(K.wall, K.pane, K.frame), arr = [];
-        for (var v = 0; v < 3; v++) {
-          var m = lam({ map: mapT, emissive: 0xffffff, emissiveMap: lights(ck, v), emissiveIntensity: 0, vertexColors: true });
-          glow.push({ m: m, k: K.glow * [1, 1.12, .95][v], fl: v === 2 ? (ck === 'shop' ? .55 : .3) : 0, ph: ci * 1.7 + v }); arr.push(m);
+        /* 켜진 창 비율이 다른 4벌 — 환한 건물 · 보통 · 드문드문(일부 깜빡) · 거의 꺼진 건물. 건물마다 어느 벌인지 위치로 정해진다 */
+        var PR = { live: [.5, .3, .13, .02], shop: [.62, .38, .18, .03], biz: [.55, .3, .12, .02], etc: [.35, .18, .08, 0] }[ck];
+        for (var v = 0; v < 4; v++) {
+          var m = lam({ map: mapT, emissive: 0xffffff, emissiveMap: lights(ck, v, PR[v]), emissiveIntensity: 0, vertexColors: true });
+          glow.push({ m: m, k: K.glow * [.9, .82, .75, .6][v], fl: v === 2 ? (ck === 'shop' ? .55 : .3) : 0, ph: ci * 1.7 + v }); arr.push(m);
         }
         MATS[ck] = { mats: arr, roof: lam({ color: K.roof }) };
       });
@@ -404,14 +407,14 @@
       var nightNow = 0, idleT = 0, extra = [];      /* extra = 밤에 밝기가 바뀌는 재질 {m, day, night, fl, ph, hue} */
       function basic(o) { var m = new T.MeshBasicMaterial(o); mats.push(m); return m; }
       var mSign = [basic({ vertexColors: true, side: T.DoubleSide }), basic({ vertexColors: true, side: T.DoubleSide })];
-      extra.push({ m: mSign[0], day: .5, night: 1.3 }, { m: mSign[1], day: .5, night: 1.3, fl: .6, ph: 2.1 });
-      var NEON = ['#ff3d8b', '#22d3ee', '#7dff6a', '#ff4b3a', '#b26bff', '#ffd23f', '#ffffff', '#3d8bff'];
+      extra.push({ m: mSign[0], day: .42, night: .9 }, { m: mSign[1], day: .42, night: .9, fl: .35, ph: 2.1 });
+      var NEON = ['#ffe9c2', '#ff8a5c', '#fff4e0', '#ffcf6b', '#e85a4f', '#f2f6ff', '#7fb6ff', '#ffb36b'];
       function c3(h) { var r = hex2rgb(h); return [r[0] / 255, r[1] / 255, r[2] / 255]; }
       /* 상가(근린·판매) 1층 간판 띠 — 벽에서 30cm 띄운 1m 높이 띠, 건물마다 색이 다르다 */
       function signs(list) {
         var P2 = [[], []], C2 = [[], []];
         list.forEach(function (b, bi) {
-          if (b.k !== 'shop' || !(b.t.h >= 4.5)) return;
+          if (b.k !== 'shop' || !(b.t.h >= 4.5) || rnd(bi * 1.37 + 5.1) < .45) return;      /* 상가 절반쯤만 간판 */
           var k = bi % 3 === 0 ? 1 : 0, col = c3(NEON[(bi * 5 + 3) % NEON.length]);
           b.P.forEach(function (P) {
             var r = P[0], y0 = Infinity; r.forEach(function (v) { y0 = Math.min(y0, hAt(v[0], v[1])); });
@@ -434,7 +437,7 @@
 
       /* 다리 — 오픈스트리트맵(Overpass) bridge=yes 도로·철도 + 높이(height) 붙은 탑. 받는 데 실패해도 나머지는 그대로 */
       var brs = null, osmTw = [], mDeck = lam({ color: 0xc4c9d1 }), mRoad = lam({ color: 0x4f5560 }), mRail = lam({ color: 0x6d6158 }), mPier = lam({ color: 0xaeb4bd });
-      var mLamp = basic({ color: 0xffcf7a, side: T.DoubleSide }); extra.push({ m: mLamp, day: .38, night: 1.25, c: [1, .81, .48] });
+      var mLamp = basic({ color: 0xffcf7a, side: T.DoubleSide }); extra.push({ m: mLamp, day: .3, night: 1.1, c: [1, .72, .38] });
       var OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
       function overpass() {
         var bb = [box[1], box[0], box[3], box[2]].map(function (v) { return v.toFixed(6); }).join(','), hw = '^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|living_street|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|footway|cycleway|pedestrian|path|track|busway)$';
@@ -533,8 +536,8 @@
       /* 랜드마크 — 공개된 공식 높이(위키백과 등). 건물 자료(LT_C_BLDGINFO)에 있으면 그 건물 높이를 바로잡고, 없으면 따로 세운다 */
       var LMK = [
         { n: 'N서울타워', lat: 37.551169, lon: 126.988228, h: 236.7, type: 'tower' },
-        { n: '롯데월드타워', lat: 37.512500, lon: 127.102500, h: 555, type: 'bldg', r: [42, 13], seg: 8 },
-        { n: '63빌딩', lat: 37.519722, lon: 126.940278, h: 249, type: 'bldg', r: [30, 22], seg: 4, gold: 1 },
+        { n: '롯데월드타워', lat: 37.512500, lon: 127.102500, h: 555, type: 'bldg', r: [42, 13], seg: 8, shape: 'lotte' },
+        { n: '63빌딩', lat: 37.519722, lon: 126.940278, h: 249, type: 'bldg', r: [30, 22], seg: 4, gold: 1, shape: '63' },
         { n: '부산타워', lat: 35.100800, lon: 129.032500, h: 120, type: 'tower' },
         { n: '대구 83타워', lat: 35.853300, lon: 128.566400, h: 202, type: 'tower' }
       ];
@@ -551,29 +554,73 @@
           if (!hit) return;
           if (!m.found) m.found = { n: hit.t.n, h: +hit.t.h.toFixed(1), k: hit.t.k, use: hit.p.usability || '' };
           m.b = hit;
-          if (m.L.type === 'bldg') hit.t = { h: m.L.h, n: hit.t.n > 20 ? hit.t.n : Math.round(m.L.h / 4.2), k: 'real', lm: m.L.n };
+          if (m.L.shape) { if (hit.t.h > 40 || hit.t.n > 12) hit.t = { h: 12, n: 3, k: hit.t.k, lm: m.L.n }; }    /* 실제 모양을 따로 세우니 자료 속 네모 상자는 받침 높이로 */
+          else if (m.L.type === 'bldg') hit.t = { h: m.L.h, n: hit.t.n > 20 ? hit.t.n : Math.round(m.L.h / 4.2), k: 'real', lm: m.L.n };
           else if (hit.t.h > 40) hit.t = { h: 12, n: 3, k: hit.t.k, lm: m.L.n };    /* 탑 자리의 받침 건물(식당·전망대 입구)만 남기고 탑은 따로 */
         });
         dbg.marks = marks.map(function (m) { return { n: m.L.n, h: m.L.h, type: m.L.type, found: m.found }; });
       }
-      var mTw = lam({ color: 0xece9e2 }), mTwPod = lam({ color: 0x9fb4c8, emissive: 0xffffff, emissiveIntensity: 0 }), mAnt = lam({ color: 0xd6d6d6 }), mRed = basic({ color: 0xff2a1a });
+      var mTw = lam({ color: 0xf1f0ec, emissive: 0xf4f8ff, emissiveIntensity: 0 }), mTwPod = lam({ color: 0x9fb4c8, emissive: 0xffffff, emissiveIntensity: 0 }), mAnt = lam({ color: 0xd6d6d6 }), mRed = basic({ color: 0xff2a1a });
       var mSp = lam({ color: 0x9db3c9, emissive: 0xa9d4ff, emissiveIntensity: 0 }), mGold = lam({ color: 0xd8b25c, emissive: 0xffd88a, emissiveIntensity: 0 });
-      extra.push({ m: mTwPod, hue: 1 }, { m: mSp, ei: .55 }, { m: mGold, ei: .5 }, { m: mRed, blink: 1 });
+      extra.push({ m: mTwPod, hue: 1 }, { m: mSp, ei: .55 }, { m: mGold, ei: .5 }, { m: mRed, blink: 1 }, { m: mTw, ei: .62 });
+      /* N서울타워 전용 — 전망대 둘레 색 조명 띠(파랑·청록·초록·보라가 둘레를 따라 돈다) · 유리층 · 빨강/흰 줄 안테나 */
+      function stripTex(cols, w, h, vert) { var c = document.createElement('canvas'); c.width = w; c.height = h; var x = c.getContext('2d'), n = cols.length; for (var i = 0; i < n; i++) { x.fillStyle = cols[i]; if (vert) x.fillRect(0, i * h / n, w, h / n + 1); else x.fillRect(i * w / n, 0, w / n + 1, h); } return tex(c, true); }
+      var bandT = stripTex(['#1e6bff', '#16c8ff', '#19e08a', '#16c8ff', '#2f5bff', '#8a4dff', '#2f5bff', '#16c8ff'], 256, 8);
+      var mBand = lam({ color: 0x8fa3b8, map: bandT, emissive: 0xffffff, emissiveMap: bandT, emissiveIntensity: 0 });
+      var mGlass = lam({ color: 0x7f95aa, emissive: 0xfff0d2, emissiveIntensity: 0 });
+      var antT = stripTex(['#f4f4f4', '#d9261c', '#f4f4f4', '#d9261c', '#f4f4f4', '#d9261c', '#f4f4f4', '#d9261c'], 4, 64, 1);
+      var mAntRW = lam({ color: 0xffffff, map: antT, emissive: 0xffffff, emissiveMap: antT, emissiveIntensity: 0 });
+      extra.push({ m: mBand, band: bandT }, { m: mGlass, ei: .85 }, { m: mAntRW, ei: .35 });
+      /* [바닥비율, 위비율, 아래반지름, 위반지름, 재질] — 가늘고 하얀 기둥 → 여러 층 둥근 전망대(가운데 원반이 가장 넓다) → 길고 가는 첨탑 */
+      var NAMSAN = [
+        [0, .53, 6.2, 4.3, 'tw'],
+        [.53, .555, 4.3, 7.5, 'tw'],
+        [.555, .575, 9, 10.5, 'glass'], [.575, .585, 10.5, 10.5, 'band'],
+        [.585, .6, 12, 12.5, 'glass'], [.6, .607, 14.5, 14.5, 'tw'], [.607, .617, 14.5, 14.5, 'band'], [.617, .624, 14.5, 13, 'tw'],
+        [.624, .64, 12, 12, 'glass'], [.64, .648, 11, 11, 'band'],
+        [.648, .662, 10, 8.5, 'glass'], [.662, .675, 8.5, 4.5, 'tw'],
+        [.675, .76, 3.4, 2.6, 'tw'], [.76, .97, 2.2, .7, 'ant'], [.97, 1, .7, .3, 'tw']
+      ];
       function cyl(m, x, z, y0, y1, r0, r1, seg) { var gm = new T.CylinderGeometry(r1, r0, Math.max(.1, y1 - y0), seg || 24); gm.translate(x, (y0 + y1) / 2, z); var k = new T.Mesh(gm, m); k.castShadow = k.receiveShadow = true; grp.add(k); return k; }
+      /* 롯데월드타워 — 아래가 넓고 위로 부드럽게 가늘어지는 붓 모양, 은회색 유리, 꼭대기는 트인 왕관(기둥 8개+고리) */
+      var lotT = stripTex(['#05070a', '#05070a', '#05070a', '#e9f2ff', '#05070a', '#05070a', '#05070a', '#cfe1ff'], 256, 8);
+      lotT.repeat.set(3, 1);
+      var mLot = lam({ color: 0xc3ced8, emissive: 0xffffff, emissiveMap: lotT, emissiveIntensity: 0 }), mCrown = lam({ color: 0xdfe5ea, emissive: 0xf2f7ff, emissiveIntensity: 0 });
+      var mGold63 = lam({ color: 0xd9b25a, emissive: 0xffd27a, emissiveMap: lotT, emissiveIntensity: 0 });
+      extra.push({ m: mLot, ei: .8 }, { m: mCrown, ei: .95 }, { m: mGold63, ei: .7 });
+      function octa(m, x, z, y0, y1, r0, r1, sx, sz) { var gm = new T.CylinderGeometry(r1, r0, Math.max(.1, y1 - y0), 8, 1, false); gm.rotateY(Math.PI / 8); if (sx || sz) gm.scale(sx || 1, 1, sz || 1); gm.translate(x, (y0 + y1) / 2, z); var k = new T.Mesh(gm, m); k.castShadow = k.receiveShadow = true; grp.add(k); return k; }
+      function lotte(x, z, gy, H) {
+        var BODY = .87, R0 = 38, R1 = 13, N = 14, rr = function (t) { return R0 - (R0 - R1) * Math.pow(t, 1.55); };
+        for (var i = 0; i < N; i++) { var a = i / N, b = (i + 1) / N; octa(mLot, x, z, gy + H * BODY * a - (i ? 0 : 1.5), gy + H * BODY * b, rr(a), rr(b)); }
+        var c0 = gy + H * BODY, c1 = gy + H * .995;                        /* 트인 왕관 */
+        for (var k = 0; k < 8; k++) {
+          var ang = k / 8 * Math.PI * 2 + Math.PI / 8, ax = Math.cos(ang), az = Math.sin(ang), gm = new T.CylinderGeometry(.5, 1.1, c1 - c0, 6);
+          var lean = new T.Vector3(ax * (5 - R1), c1 - c0, az * (5 - R1)), len = lean.length(); gm.dispose(); gm = new T.CylinderGeometry(.45, 1.1, len, 6);
+          var mid2 = new T.Vector3(x + ax * (R1 + 5) / 2, (c0 + c1) / 2, z + az * (R1 + 5) / 2), mk2 = new T.Mesh(gm, mCrown);
+          mk2.position.copy(mid2); mk2.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), lean.normalize()); mk2.castShadow = true; grp.add(mk2);
+        }
+        [[.9, 11.3], [.935, 9.4], [.965, 7.3]].forEach(function (q) { var tr = new T.Mesh(new T.TorusGeometry(q[1], .45, 6, 24), mCrown); tr.rotation.x = Math.PI / 2; tr.position.set(x, gy + H * q[0], z); grp.add(tr); });
+      }
+      /* 63빌딩 — 금빛 유리, 납작한 판 모양이 위로 살짝 좁아진다 */
+      function b63(x, z, gy, H) { octa(mGold63, x, z, gy - 1.5, gy + H * .93, 26, 19, 1, .5); octa(mGold63, x, z, gy + H * .93, gy + H, 19, 15, 1, .5); }
       function landmarks() {
         var tall = 0;
         marks.forEach(function (m) {
           var L = m.L, H = L.h, gy = hAt(m.x, m.z), x = m.x, z = m.z;
           if (L.type === 'tower') {
-            var f = L.osm ? .5 : 1, pts = L.osm ? [[0, .82, 4 * f + 2, 2.5 * f + 1, mTw], [.82, .9, 6 * f + 2, 6 * f + 2, mTwPod], [.9, 1, 1.2, .4, mAnt]]
+            var f = L.osm ? .5 : 1, MM = { tw: mTw, glass: mGlass, band: mBand, ant: mAntRW }, pts = L.osm ? [[0, .82, 4 * f + 2, 2.5 * f + 1, mTw], [.82, .9, 6 * f + 2, 6 * f + 2, mTwPod], [.9, 1, 1.2, .4, mAnt]]
+              : L.n === 'N서울타워' ? NAMSAN.map(function (q) { return [q[0], q[1], q[2], q[3], MM[q[4]]]; })
               : [[0, .55, 7.5, 4.6, mTw], [.55, .6, 5, 12.5, mTw], [.6, .7, 13, 13, mTwPod], [.7, .735, 13, 7.5, mTw], [.735, .8, 3.2, 2.6, mAnt], [.8, 1, 2.2, .5, mAnt]];
             pts.forEach(function (q) { cyl(q[4], x, z, gy + H * q[0], gy + H * q[1], q[2], q[3], 28); });
-            var red = new T.Mesh(new T.SphereGeometry(1.6, 10, 8), mRed); red.position.set(x, gy + H + 1, z); grp.add(red);
+            beacon(x, gy + H + 1, z, 1);
             tall = Math.max(tall, H);
+          } else if (L.shape) {
+            if (L.shape === 'lotte') lotte(x, z, gy, H); else b63(x, z, gy, H);
+            beacon(x, gy + H + 2, z, 1); tall = Math.max(tall, H);
           } else if (m.b) {
-            var b = m.b, ty2 = b.top || (gy + H); var red2 = new T.Mesh(new T.SphereGeometry(2, 10, 8), mRed); red2.position.set(b.m[0], ty2 + 2, b.m[1]); grp.add(red2); tall = Math.max(tall, H);
+            var b = m.b, ty2 = b.top || (gy + H); beacon(b.m[0], ty2 + 2, b.m[1], 1); tall = Math.max(tall, H);
           } else {
-            cyl(L.gold ? mGold : mSp, x, z, gy - 1.5, gy + H, L.r[0], L.r[1], L.seg); var red3 = new T.Mesh(new T.SphereGeometry(2, 10, 8), mRed); red3.position.set(x, gy + H + 2, z); grp.add(red3);
+            cyl(L.gold ? mGold : mSp, x, z, gy - 1.5, gy + H, L.r[0], L.r[1], L.seg); beacon(x, gy + H + 2, z, 1);
             tall = Math.max(tall, H);
           }
         });
@@ -583,17 +630,24 @@
 
       /* 밤 깜빡임 · 랜드마크 색 조명 · 항공장애등 — 그릴 때마다 시간에 맞춰 */
       var hueC = new T.Color(), RED = new T.Color(1, .16, .1);
+      /* 항공장애등 — 멀리서도 보이게 화면 크기 고정 빛망울(가까이 가도 같은 크기), 2.6초에 한 번 껌뻑. 낮에도 보인다 */
+      var glowC = cvs(64), gq = glowC.getContext('2d'), rg = gq.createRadialGradient(32, 32, 0, 32, 32, 32); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(.18, 'rgba(255,70,50,1)'); rg.addColorStop(.5, 'rgba(255,30,20,.45)'); rg.addColorStop(1, 'rgba(255,0,0,0)'); gq.fillStyle = rg; gq.fillRect(0, 0, 64, 64);
+      var mBeacon = new T.SpriteMaterial({ map: tex(glowC), color: 0xffffff, transparent: true, depthWrite: false, blending: T.AdditiveBlending, sizeAttenuation: false, fog: false }); mats.push(mBeacon);
+      extra.push({ m: mBeacon, beacon: 1 });
+      function beacon(x, y, z, big) { var sp = new T.Sprite(mBeacon); sp.position.set(x, y, z); sp.scale.setScalar(big ? .06 : .045); sp.renderOrder = 9; grp.add(sp); var s2 = new T.Mesh(new T.SphereGeometry(1.8, 10, 8), mRed); s2.position.set(x, y, z); grp.add(s2); dbg.beacons = (dbg.beacons || 0) + 1; }
       function anim(now) {
         var t = now / 1000, nf = nightNow;
         for (var i = 0; i < glow.length; i++) { var o = glow[i]; if (!o.fl) continue; var w = .5 + .5 * Math.sin(t * (1.3 + o.ph * .37) + o.ph) * Math.sin(t * .53 + o.ph * 2.1); o.m.emissiveIntensity = (o.base || 0) + nf * o.k * (1 - o.fl * .55 * w); }
         extra.forEach(function (e) {
-          if (e.hue) { hueC.setHSL((t / 14) % 1, .85, .55); e.m.emissive.copy(hueC); e.m.emissiveIntensity = nf * 1.6; }
+          if (e.band) { e.band.offset.x = (t / 9) % 1; e.m.emissiveIntensity = .12 + nf * 1.7; }
+          else if (e.hue) { hueC.setHSL((t / 14) % 1, .85, .55); e.m.emissive.copy(hueC); e.m.emissiveIntensity = nf * 1.6; }
+          else if (e.beacon) { var bp = (t % 2.6) / 2.6, bo = bp < .32 ? Math.sin(bp / .32 * Math.PI) : 0; e.m.opacity = (.08 + .92 * bo) * Math.max(.6, nf); }
           else if (e.blink) { var ph = (t % 2.6) / 2.6, on = ph < .3 ? Math.sin(ph / .3 * Math.PI) : 0; e.m.color.setScalar(.22).lerp(RED, (.12 + .88 * on) * Math.max(.3, nf)); }   /* 항공장애등 — 2.6초에 한 번 천천히 껌뻑 */
           else if (e.ei) e.m.emissiveIntensity = nf * e.ei;
           else { var k = mixv(e.day, e.night, nf); if (e.fl) k *= 1 - e.fl * .5 * (Math.sin(t * 2.3 + e.ph) > .55 ? 1 : 0) * nf; if (e.c) e.m.color.setRGB(e.c[0] * k, e.c[1] * k, e.c[2] * k); else e.m.color.setScalar(k); }
         });
       }
-      function idle() { idleT = 0; if (dead) return; if (nightNow > .04 && !V.play && !document.hidden) draw(); idleT = setTimeout(idle, 110); }
+      function idle() { idleT = 0; if (dead) return; if ((nightNow > .04 || (dbg.beacons > 0)) && !V.play && !document.hidden) draw(); idleT = setTimeout(idle, 110); }
 
       function xz(v) { return [(v[0] - lon) * mx, -(v[1] - lat) * 111132]; }
       function hAt(x, z) {
@@ -654,7 +708,7 @@
             var sub = others.filter(function (b) { return b.k === ck; }); if (!sub.length) return;
             var M = MATS[ck];
             for (var v = 0; v < M.mats.length; v++) {
-              var part = sub.filter(function (b, i) { return i % M.mats.length === v; });
+              var part = sub.filter(function (b) { var r = rnd(b.m[0] * .137 + b.m[1] * .711 + 3.3), w = r < .18 ? 0 : r < .5 ? 1 : r < .76 ? 2 : 3; return w === v; });   /* 환함 18% · 보통 32% · 드문드문 26% · 꺼짐 24% */
               if (part.length) solid(part, M.mats[v], M.roof, v + 1);
             }
           });
@@ -670,7 +724,7 @@
         });
         if (b.length) { var gm = new T.BufferGeometry(); gm.setAttribute('position', new T.Float32BufferAttribute(b, 3)); grp.add(new T.Mesh(gm, mO)); }
         var pin = new T.Mesh(new T.ConeGeometry(5, 13, 4).rotateX(Math.PI), mO), at = feats && feats.own ? feats.own.m : [0, 0]; pin.position.set(at[0], (feats && feats.own ? top : hAt(0, 0)) + 13, at[1]); grp.add(pin);
-        bridges(); landmarks();
+        dbg.beacons = 0; bridges(); landmarks();
         R.shadowMap.needsUpdate = true; info(); draw();
       }
 
@@ -681,6 +735,7 @@
         marks.forEach(function (m) {
           var L = m.L, f = m.found, H = (+L.h).toFixed(L.h % 1 ? 1 : 0) + 'm';
           if (L.osm) a.push(L.n + ' ' + H + ' — 오픈스트리트맵 높이로 세움');
+          else if (L.shape && f) a.push(L.n + ' — 건물 자료 ' + f.n + '층(' + (f.k === 'real' ? f.h + 'm' : f.k === 'guess' ? '층수로 ' + f.h + 'm 추정' : '층수 없음') + ') → 공식 높이 ' + H + ', 실제 모양으로 세움');
           else if (L.type === 'bldg' && f) a.push(L.n + ' — 건물 자료 ' + f.n + '층(' + (f.k === 'real' ? f.h + 'm' : f.k === 'guess' ? '층수로 ' + f.h + 'm 추정' : '층수 없음') + ') → 공식 높이 ' + H + '로 보정');
           else if (f) a.push(L.n + ' ' + H + ' — 건물 자료엔 ' + f.n + '층 건물로만 있어 탑은 공식 높이로 따로 세움');
           else a.push(L.n + ' ' + H + ' — ' + (feats ? '건물 자료에 없어 ' : '') + '공식 위치·높이로 세움');
@@ -716,8 +771,8 @@
         var a = sun.alt, A = Math.max(a, .5) * RAD, Z = sun.az * RAD, k = clamp(a / 28, 0, 1), dayF = smooth(-4, 10, a), nightF = 1 - smooth(-6, 2.5, a), low = smooth(-1.5, 3, a), warm = smooth(-3, 2, a) * (1 - smooth(7, 18, a));
         light.position.set(800 * Math.cos(A) * Math.sin(Z), 800 * Math.sin(A), -800 * Math.cos(A) * Math.cos(Z));
         light.intensity = low * (.95 + 2.25 * k); light.color.copy(C.sunLow).lerp(C.sunHigh, smooth(2, 22, a));
-        hemi.intensity = mixv(.36, .86 + .46 * k, dayF); hemi.color.copy(C.hemiNight).lerp(C.hemiDay, dayF).lerp(C.hemiWarm, warm * .45); hemi.groundColor.copy(C.gndNight).lerp(C.gndDay, dayF);
-        moon.intensity = nightF * .8;
+        hemi.intensity = mixv(.2, .86 + .46 * k, dayF); hemi.color.copy(C.hemiNight).lerp(C.hemiDay, dayF).lerp(C.hemiWarm, warm * .45); hemi.groundColor.copy(C.gndNight).lerp(C.gndDay, dayF);
+        moon.intensity = nightF * .5;
         for (var i = 0; i < glow.length; i++) { var o = glow[i]; o.m.emissiveIntensity = (o.base || 0) + nightF * o.k; }
         nightNow = nightF;
         skyC = skyAt(a, V.t < 720); stage.style.background = 'linear-gradient(' + skyC.join(',') + ')'; sc.fog.color.set(skyC[2]);
