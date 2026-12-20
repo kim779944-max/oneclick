@@ -342,8 +342,11 @@
 
   /* 틀 먼저(빈 값 —), 자료는 그다음 */
   picker(); form(); draw(); window.__deepReady = performance.now();
-  var want = new URLSearchParams(location.search).get('c');
+  /* 048 — /deep/?addr=지번주소 → 주소칸을 채우고 [만들기]를 그대로 누른다 (?c= 가 있으면 그쪽 먼저) */
+  var SP0 = new URLSearchParams(location.search), want = SP0.get('c'), wantAddr = String(SP0.get('addr') || '').trim().slice(0, 60);
   fetch('data/zones.json').then(function (r) { return r.json(); }).then(function (z) { zones = z; }).catch(function () { }).then(function () {
-    if (want && DB.cases[want]) open(want); else if (want) sample(want); else if (DB.ui.last && DB.cases[DB.ui.last]) open(DB.ui.last);
+    if (want && DB.cases[want]) open(want); else if (want) sample(want);
+    else if (wantAddr) { var mf = $('#make'); mf.addr.value = wantAddr; mf.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); }
+    else if (DB.ui.last && DB.cases[DB.ui.last]) open(DB.ui.last);
   });
 })();
