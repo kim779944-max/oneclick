@@ -1,6 +1,12 @@
 /* shared/diag3d.js — 571(045) 3D 일조·지형 블록 뷰 (독립 모듈 · 버튼을 누를 때만 불러온다)
  * 2026-12-20 — 건축 조감도 색 구분(주거 크림·상업/근린 청록·업무/공공 슬레이트·대상 오렌지) + 24시간 자동 순환(36초/일, 열면 바로 재생)
  *       하늘·햇빛·그림자·달빛·창문 불빛(emissiveMap)이 시각에 따라 연속으로 바뀐다. 열면 자동 재생, 버튼·프리셋·슬라이더를 만지면 멈춘다.
+ * 2026-12-20(c) — 대표님 요청 4+1가지
+ *   ① 설명 글은 평소 숨김 → 화면을 톡 누르거나 ⓘ를 누르면 4초 떴다가 사라진다(세이캡처럼). 처음 다 불러왔을 때 한 번 보여 준다.
+ *   ② ⛶ 넓게 보기 — 위 제목줄·아래 조작판을 숨기고 3D만 화면 가득(되면 브라우저 전체 화면까지). 작게/재생/시각만 떠 있다.
+ *   ③ 밤 불빛 — 주변 건물 창문을 따뜻한 노랑·흰빛·푸른 TV빛·간판 네온으로 섞고 일부는 은은히 깜빡. 상가 1층엔 간판 띠. 내 건물 오렌지 강조는 그대로.
+ *   ④ 다리 — 오픈스트리트맵 교량(bridge=yes) 도로·철도를 받아 지형 위에 뜬 상판·난간·교각으로 세운다. 높이 자료가 없어 양끝 땅높이를 잇고, 아래 땅에서 최소 6m(층마다) 띄운다.
+ *   ⑤ 랜드마크 — N서울타워·롯데월드타워·63빌딩 등은 공개된 공식 높이로 바로잡는다. 건물 자료에 있으면 그 건물 높이를 보정하고, 없으면 따로 세운다. 탑은 탑 모양으로.
  * window.KTSDiag3D.open({ addr, lat, lon, pnu, rings, bldg }) → Promise<{ close }>
  *   내 주소 가운데 500m×500m — 위성(국토정보 → Esri) · 지형(terrarium) · 건물(LT_C_BLDGINFO) · 태양 그림자
  *   높이는 받은 값만. 없으면 층수×3.3m 「추정」, 층수도 없으면 6m로 세우고 화면에 그렇게 적는다. 없는 건물은 만들지 않는다.
@@ -9,7 +15,8 @@
 (function (g) {
   'use strict';
   if (g.KTSDiag3D) return;
-  var VER = '20261220b', RAD = Math.PI / 180, HALF = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, DAY_MS = 36000;
+  var VER = '20261220c', RAD = Math.PI / 180, HALF = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, DAY_MS = 36000;
+  var VER_NOTE = 'c';
   var NOTE = '※ 참고용 그림자 시뮬레이션 — 법적 일조권 판정이 아닙니다';
   var DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
   var cur = null, dbg = {};
@@ -124,7 +131,7 @@
       + '.k3t{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 14px;background:#0a1224}.k3t b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}.k3t button{flex:0 0 auto}'
       + '.k3c{position:relative;flex:1;min-height:0;overflow:hidden;background:linear-gradient(#4a86cf,#8bb8e4,#d6ebfb)}.k3c canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}'
       + '.k3h .k3lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 3px 0 7px;vertical-align:-1px;box-shadow:0 0 0 1px rgba(255,255,255,.4)}.k3h .k3lg i:first-child{margin-left:0}'
-      + '.k3h{position:absolute;left:10px;bottom:8px;max-width:calc(100% - 20px);pointer-events:none;font-size:11.5px;font-weight:700;line-height:1.45}.k3h span{display:table;margin-top:3px;padding:2px 8px;border-radius:7px;background:rgba(10,18,36,.78)}'
+      + '.k3h{position:absolute;left:10px;bottom:8px;max-width:calc(100% - 66px);pointer-events:none;font-size:11.5px;font-weight:700;line-height:1.45;opacity:0;transform:translateY(6px);transition:opacity .45s,transform .45s}.k3h.on{opacity:1;transform:none}.k3h span{display:table;margin-top:3px;padding:2px 8px;border-radius:7px;background:rgba(10,18,36,.78)}'
       + '.k3n{position:absolute;right:10px;top:10px;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:rgba(10,18,36,.78);font-size:12px;font-weight:900;line-height:1.05;text-align:center;pointer-events:none}.k3n i{display:block;font-style:normal;color:#ff8a33}'
       + '.k3l{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:800}.k3l span{padding:7px 11px;border-radius:9px;background:rgba(10,18,36,.82)}.k3l span:empty{display:none}'
       + '.k3s{padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:#0a1224;border-top:1px solid #22324e}.k3p{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.k3p button{padding:0 2px;line-height:1.2}.k3p small{display:block;font-size:11px;font-weight:700}'
@@ -132,6 +139,9 @@
       + '.k3r{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;margin-top:4px;font-size:12px;font-weight:800}.k3r output{display:block;text-align:center;font-size:15px;color:#ffb27a;line-height:1}.k3r input{width:100%;height:32px;margin:0;accent-color:#ff6b00}'
       + '.k3d{margin:4px 0 0;font-size:12.5px;font-weight:700;line-height:1.45;min-height:37px}.k3w{margin:3px 0 7px;font-size:11.5px;line-height:1.35;color:#c9d6e6}.k3b{display:grid;grid-template-columns:1fr 1.25fr auto;gap:6px}'
       + '.k3s.min .k3r,.k3s.min .k3w{display:none}.k3s.min .k3b{grid-template-columns:1fr}.k3s.min .k3b button:not([data-k=fold]){display:none}.k3s.min .k3d{min-height:0;margin:6px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+      + '#k3dWrap .k3q{position:absolute;right:10px;bottom:10px;width:42px;min-height:42px;padding:0;border-radius:50%;background:rgba(10,18,36,.8);font-size:17px;line-height:1}'
+      + '#k3dWrap .k3e{position:absolute;right:58px;top:10px;display:none;align-items:center;gap:6px}#k3dWrap .k3e button{min-height:40px;background:rgba(10,18,36,.82)}#k3dWrap .k3e output{padding:9px 10px;border-radius:9px;background:rgba(10,18,36,.82);font-size:13px;font-weight:900;color:#ffb27a}'
+      + '#k3dWrap.wide .k3t,#k3dWrap.wide .k3s{display:none}#k3dWrap.wide .k3e{display:flex}#k3dWrap.wide .k3h{bottom:10px}'
       + '.k3x{position:absolute;inset:0;display:grid;place-content:center;gap:10px;padding:24px;background:#0f1c30;text-align:center;font-size:15px;font-weight:700;line-height:1.55}'
       + '#k3dPrev{position:fixed;inset:0;z-index:320;overflow-y:auto;padding:14px;background:#040912;color:#fff;text-align:center}#k3dPrev img{display:block;width:100%;max-width:560px;margin:0 auto 10px;border-radius:10px}#k3dPrev div{display:grid;gap:8px;max-width:560px;margin:0 auto}#k3dPrev p{margin:0;font-size:12.5px;line-height:1.45}'
       + '@media(min-width:900px){.k3s{padding:10px calc(50% - 360px) 12px}}';
@@ -157,8 +167,10 @@
     })();
 
     var W = document.createElement('div'); W.id = 'k3dWrap'; W.setAttribute('role', 'dialog'); W.setAttribute('aria-modal', 'true'); W.setAttribute('aria-label', '3D 일조·지형 블록 뷰');
-    W.innerHTML = '<div class="k3t"><b title="' + esc(o.addr) + '">' + esc(o.addr || '내 주소') + '</b><button type="button" data-k="close" aria-label="3D 닫기">✕ 닫기</button></div>'
-      + '<div class="k3c"><div class="k3l"><span role="status"></span><button type="button" data-k="reload" hidden>다시 불러오기</button></div><div class="k3n" aria-hidden="true"><div><i>▲</i>북</div></div><div class="k3h"></div></div>'
+    W.innerHTML = '<div class="k3t"><b title="' + esc(o.addr) + '">' + esc(o.addr || '내 주소') + '</b><button type="button" data-k="wide" aria-label="3D를 화면 가득 넓게 보기">⛶ 넓게</button><button type="button" data-k="close" aria-label="3D 닫기">✕ 닫기</button></div>'
+      + '<div class="k3c"><div class="k3l"><span role="status"></span><button type="button" data-k="reload" hidden>다시 불러오기</button></div><div class="k3n" aria-hidden="true"><div><i>▲</i>북</div></div><div class="k3h" aria-live="off"></div>'
+      + '<button type="button" class="k3q" data-k="info" aria-label="설명 잠깐 보기">ⓘ</button>'
+      + '<div class="k3e"><output aria-label="지금 시각"></output><button type="button" data-k="play" class="mini" aria-pressed="false" aria-label="24시간 자동변화">▶</button><button type="button" data-k="wide" aria-label="원래 크기로">⤡ 작게</button></div></div>'
       + '<div class="k3s"><div class="k3p">' + PRE.map(function (p) { return '<button type="button" data-d="' + p[1] + '" aria-pressed="false">' + p[0] + '<small>' + +p[1].slice(5, 7) + '.' + +p[1].slice(8) + '</small></button>'; }).join('') + '</div>'
       + '<div class="k3t2"><button type="button" data-k="play" aria-pressed="false">▶ 24시간 자동변화</button></div>'
       + '<div class="k3r"><span data-v="rise"></span><label><output></output><input type="range" step="1" aria-label="시각 (0~24시)"></label><span data-v="set"></span></div>'
@@ -174,7 +186,7 @@
       V.t = ((V.t % 1440) + 1440) % 1440;
       var s = solar(V.d, 720, lat, lon); sun = solar(V.d, V.t, lat, lon);
       rng.min = 0; rng.max = 1439; rng.step = 1; rng.value = Math.round(V.t); rng.setAttribute('aria-valuetext', hm(V.t));
-      q('output').textContent = hm(V.t); q('[data-v=rise]').textContent = '일출 ' + hm(s.rise); q('[data-v=set]').textContent = '일몰 ' + hm(s.set);
+      q('.k3r output').textContent = hm(V.t); q('.k3e output').textContent = hm(V.t); q('[data-v=rise]').textContent = '일출 ' + hm(s.rise); q('[data-v=set]').textContent = '일몰 ' + hm(s.set);
       q('.k3d').textContent = say(V.d, V.t, sun);
       var hit = false; W.querySelectorAll('[data-d]').forEach(function (b) { var y = !hit && b.dataset.d === V.d; hit = hit || y; b.setAttribute('aria-pressed', y); });
       dbg.sun = { alt: sun.alt, az: sun.az, rise: s.rise, set: s.set, d: V.d, t: V.t }; if (S) S.sun();
@@ -182,7 +194,7 @@
     /* ---------- 24시간 자동 순환(36초에 24시간) — 열면 바로 재생, 버튼·프리셋·슬라이더를 만지면 멈춘다 ---------- */
     function setPlay(on) {
       V.play = !!on && !dead; clearTimeout(playT); playT = 0;
-      var b = q('[data-k=play]'); if (b) { b.textContent = V.play ? '⏸ 일시정지' : '▶ 24시간 자동변화'; b.setAttribute('aria-pressed', V.play ? 'true' : 'false'); }
+      W.querySelectorAll('[data-k=play]').forEach(function (b) { b.textContent = b.classList.contains('mini') ? (V.play ? '⏸' : '▶') : V.play ? '⏸ 일시정지' : '▶ 24시간 자동변화'; b.setAttribute('aria-pressed', V.play ? 'true' : 'false'); });
       dbg.play = V.play; if (V.play) { playNow = performance.now(); playT = setTimeout(tickPlay, 40); }
     }
     function tickPlay() {
@@ -204,8 +216,27 @@
       history.replaceState(history.state, '', u.pathname + u.search.replace(/%3A/g, ':') + u.hash);
     }
 
+    /* ---------- 설명 글 — 평소 숨김, 누르면 잠깐(세이캡처럼) ---------- */
+    function flash(ms) {
+      if (dead || !hud.innerHTML) return; hud.classList.add('on'); dbg.hudOn = true; clearTimeout(flash.t);
+      flash.t = setTimeout(function () { hud.classList.remove('on'); dbg.hudOn = false; }, ms || 4000);
+    }
+    /* ---------- 넓게 보기 — 제목줄·조작판을 숨기고 3D만 화면 가득(되면 브라우저 전체 화면까지) ---------- */
+    var fsMine = false;
+    function wide(on) {
+      if (dead) return; on = !!on; W.classList.toggle('wide', on); dbg.wide = on;
+      var fe = document.fullscreenElement || document.webkitFullscreenElement;
+      if (on && !fe) { var rq = W.requestFullscreen || W.webkitRequestFullscreen; if (rq) try { var r = rq.call(W); fsMine = true; if (r && r.catch) r.catch(function () { fsMine = false; }); } catch (e) { fsMine = false; } }
+      if (!on && fe === W) { var ex = document.exitFullscreen || document.webkitExitFullscreen; fsMine = false; if (ex) try { var r2 = ex.call(document); if (r2 && r2.catch) r2.catch(function () { }); } catch (e) { } }
+      var f = W.querySelector(on ? '.k3e [data-k=wide]' : '.k3t [data-k=wide]'); if (f && W.contains(document.activeElement)) f.focus({ preventScroll: true });
+      size(); setTimeout(size, 260);
+    }
+    function fsch() { var fe = document.fullscreenElement || document.webkitFullscreenElement; if (!fe && fsMine) { fsMine = false; if (W.classList.contains('wide')) wide(false); } else size(); }
+    document.addEventListener('fullscreenchange', fsch); document.addEventListener('webkitfullscreenchange', fsch);
+
     function close() {
-      if (dead) return; dead = true; V.play = false; clearTimeout(playT); playT = 0; write(true);
+      if (dead) return; clearTimeout(flash.t); if (W.classList.contains('wide')) wide(false); document.removeEventListener('fullscreenchange', fsch); document.removeEventListener('webkitfullscreenchange', fsch);
+      dead = true; V.play = false; clearTimeout(playT); playT = 0; write(true);
       if (S) S.free(); g.removeEventListener('resize', size); if (g.visualViewport) g.visualViewport.removeEventListener('resize', size); document.removeEventListener('keydown', keys, true);
       var pv = document.getElementById('k3dPrev'); if (pv) pv.remove();
       W.remove(); document.body.style.overflow = ov; g.scrollTo(0, sy); cur = null; if (back && back.isConnected) back.focus({ preventScroll: true });
@@ -264,6 +295,8 @@
       if (b.dataset.d) { V.d = b.dataset.d; setPlay(false); setSun(); later(); }
       else if (k === 'play') { setPlay(!V.play); if (!V.play) write(); }
       else if (k === 'close') close();
+      else if (k === 'wide') wide(!W.classList.contains('wide'));
+      else if (k === 'info') { if (hud.classList.contains('on')) { clearTimeout(flash.t); hud.classList.remove('on'); dbg.hudOn = false; } else flash(5000); }
       else if (k === 'map') { close(); var m = document.getElementById('kMapToggle'); if (m) { if (m.getAttribute('aria-expanded') !== 'true') m.click(); m.scrollIntoView({ block: 'center' }); } }
       else if (k === 'again') { var o2 = o; write(); var keep = location.search; close(); history.replaceState(history.state, '', location.pathname + keep + location.hash); open(o2); }
       else if (k === 'link') copy();
@@ -274,7 +307,7 @@
     rng.addEventListener('input', function () { if (V.play) setPlay(false); V.t = +rng.value; setSun(); later(); });
     function keys(e) {
       var pv = document.getElementById('k3dPrev'), box = pv || W;
-      if (e.key === 'Escape') { e.stopPropagation(); if (pv) { pv.remove(); q('[data-k=save]').focus(); } else close(); }
+      if (e.key === 'Escape') { e.stopPropagation(); if (pv) { pv.remove(); q('[data-k=save]').focus(); } else if (W.classList.contains('wide')) wide(false); else close(); }
       if (e.key === 'Tab') {
         var f = [].filter.call(box.querySelectorAll('button,input,canvas[tabindex]'), function (x) { return x.getClientRects().length; }), i = f.indexOf(document.activeElement);
         if (i < 0 || (e.shiftKey ? i === 0 : i === f.length - 1)) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
@@ -298,7 +331,7 @@
     function scene(T) {
       var R = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), el = R.domElement, mob = Math.min(g.innerWidth, g.innerHeight) < 768, raf = 0, texs = [];
       R.setPixelRatio(Math.min(g.devicePixelRatio || 1, 2)); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
-      el.tabIndex = 0; el.setAttribute('aria-label', '3D 화면 — 끌어서 돌리고 두 손가락으로 확대합니다'); stage.insertBefore(el, stage.firstChild);
+      el.tabIndex = 0; el.setAttribute('aria-label', '3D 화면 — 끌어서 돌리고 두 손가락으로 확대합니다. 톡 누르면 설명이 잠깐 보입니다'); stage.insertBefore(el, stage.firstChild);
       var sc = new T.Scene(), cam = new T.PerspectiveCamera(47, 1, 1, 5000); sc.fog = new T.Fog(0xd6ebfb, 700, 2200);
       var hemi = new T.HemisphereLight(0xdcebff, 0x6b7280, 1.25), light = new T.DirectionalLight(0xffffff, 3), moon = new T.DirectionalLight(0x9db8ff, 0);
       moon.position.set(-280, 520, 260); sc.add(hemi, light, light.target, moon, moon.target);
@@ -330,25 +363,36 @@
       var mats = [], glow = [], MATS = {};
       function lam(o) { var m = new T.MeshLambertMaterial(o); mats.push(m); return m; }
       function rnd(n) { var s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); }
-      /* 야경 불빛 — 검은 바탕에 창문 칸(4×2)마다 켜짐/꺼짐·커튼을 다르게. 유리창 격자와 같은 위치 */
+      /* 야경 불빛 — 검은 바탕에 창문 칸(4×2)마다 켜짐/꺼짐·커튼을 다르게. 유리창 격자와 같은 위치
+       *  (c) 한 가지 노란빛이 아니라 용도마다 섞는다 — 주거: 따뜻한 노랑·흰빛·푸른 TV빛, 상가: 흰빛+네온 간판색, 업무: 차가운 흰빛 */
+      var TONES = {
+        live: ['#ffd27a', '#ffc266', '#ffe4ad', '#fff4dc', '#ffb35c', '#cfe3ff', '#8fb4ff', '#ffd9a0'],
+        shop: ['#ffffff', '#fff1c9', '#ff4fa3', '#36e3ff', '#7dff6a', '#ff5a4f', '#c77dff', '#ffd23f', '#e9f6ff'],
+        biz: ['#e8f2ff', '#d6e6ff', '#fff6e0', '#bcd8ff', '#f4f8ff', '#ffe9b8'],
+        etc: ['#ffd27a', '#e8f2ff', '#fff4dc', '#9fc2ff', '#ffc266'],
+        own: ['#ffd27a', '#ffc266', '#ffe4ad', '#fff0c8']
+      };
       function lights(ck, v) {
-        var c = cvs(256), x = c.getContext('2d'), prob = ck === 'own' ? .78 : ck === 'live' ? .5 : ck === 'shop' ? .6 : ck === 'biz' ? .46 : .28, seed = ck === 'live' ? 0 : ck === 'shop' ? 11 : ck === 'biz' ? 23 : ck === 'own' ? 37 : 51;
+        var c = cvs(256), x = c.getContext('2d'), prob = ck === 'own' ? .78 : ck === 'live' ? .52 : ck === 'shop' ? .66 : ck === 'biz' ? .5 : .32, seed = ck === 'live' ? 0 : ck === 'shop' ? 11 : ck === 'biz' ? 23 : ck === 'own' ? 37 : 51, A = TONES[ck] || TONES.etc;
         x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256);
         for (var r = 0; r < 2; r++) for (var i = 0; i < 4; i++) {
           if (rnd(i * 3.7 + r * 8.3 + v * 17.1 + seed) >= prob) continue;
-          var X = i * 64 + 9, Y2 = r * 128 + 26, tone = ['#ffd27a', '#ffc266', '#ffe4ad', '#fff0c8'][(i + r * 2 + v + seed) % 4];
-          x.fillStyle = tone; x.fillRect(X, Y2, 46, 76);
-          if (rnd(i * 5.1 + r * 2.9 + v * 4.3 + seed) < .35) { x.fillStyle = 'rgba(70,36,0,.35)'; x.fillRect(X, Y2, 46, 16 + Math.floor(rnd(i + r + seed) * 26)); }
+          var X = i * 64 + 9, Y2 = r * 128 + 26, tone = ck === 'own' ? A[(i + r * 2 + v + seed) % A.length] : A[Math.floor(rnd(i * 9.1 + r * 4.7 + v * 13.3 + seed * 1.3) * A.length) % A.length];
+          var dim = .62 + rnd(i * 2.3 + r * 7.1 + v * 3.9 + seed) * .38;           /* 집집마다 밝기가 조금씩 다르게 */
+          x.globalAlpha = dim; x.fillStyle = tone; x.fillRect(X, Y2, 46, 76); x.globalAlpha = 1;
+          if (/^#(ff4f|36e3|7dff|ff5a|c77d|ffd23)/.test(tone)) { x.fillStyle = 'rgba(255,255,255,.55)'; x.fillRect(X + 4, Y2 + 30, 38, 6); }   /* 네온 간판 줄 */
+          else if (rnd(i * 5.1 + r * 2.9 + v * 4.3 + seed) < .35) { x.fillStyle = 'rgba(70,36,0,.35)'; x.fillRect(X, Y2, 46, 16 + Math.floor(rnd(i + r + seed) * 26)); }
           x.fillStyle = '#000'; x.fillRect(X + 22, Y2, 2, 76);
         }
         return tex(c, true);
       }
-      ['live', 'shop', 'biz', 'etc'].forEach(function (ck) {
-        var K = CAT[ck], mapT = glass(K.wall, K.pane, K.frame);
-        var m0 = lam({ map: mapT, emissive: 0xffffff, emissiveMap: lights(ck, 0), emissiveIntensity: 0, vertexColors: true });
-        var m1 = lam({ map: mapT, emissive: 0xffffff, emissiveMap: lights(ck, 1), emissiveIntensity: 0, vertexColors: true });
-        glow.push({ m: m0, k: K.glow }, { m: m1, k: K.glow * 1.12 });
-        MATS[ck] = { mats: [m0, m1], roof: lam({ color: K.roof }) };
+      ['live', 'shop', 'biz', 'etc'].forEach(function (ck, ci) {
+        var K = CAT[ck], mapT = glass(K.wall, K.pane, K.frame), arr = [];
+        for (var v = 0; v < 3; v++) {
+          var m = lam({ map: mapT, emissive: 0xffffff, emissiveMap: lights(ck, v), emissiveIntensity: 0, vertexColors: true });
+          glow.push({ m: m, k: K.glow * [1, 1.12, .95][v], fl: v === 2 ? (ck === 'shop' ? .55 : .3) : 0, ph: ci * 1.7 + v }); arr.push(m);
+        }
+        MATS[ck] = { mats: arr, roof: lam({ color: K.roof }) };
       });
       var mM = lam({ map: glass('#ff7d1f', '#ffe7c4', '#b84800'), emissive: 0xffffff, emissiveMap: lights('own', 0), emissiveIntensity: 0, vertexColors: true });
       glow.push({ m: mM, k: 1.8 });
@@ -357,6 +401,200 @@
       var mO = new T.MeshBasicMaterial({ color: 0xff6b00, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), mE = new T.LineBasicMaterial({ color: 0xffc08a });
       mats.push(mO, mE);
       var grp = new T.Group(), feats = null, top = 0; sc.add(grp);
+      /* ---------- (c) 간판 띠 · 다리 · 랜드마크 · 밤 깜빡임 ---------- */
+      var nightNow = 0, idleT = 0, extra = [];      /* extra = 밤에 밝기가 바뀌는 재질 {m, day, night, fl, ph, hue} */
+      function basic(o) { var m = new T.MeshBasicMaterial(o); mats.push(m); return m; }
+      var mSign = [basic({ vertexColors: true, side: T.DoubleSide }), basic({ vertexColors: true, side: T.DoubleSide })];
+      extra.push({ m: mSign[0], day: .5, night: 1.3 }, { m: mSign[1], day: .5, night: 1.3, fl: .6, ph: 2.1 });
+      var NEON = ['#ff3d8b', '#22d3ee', '#7dff6a', '#ff4b3a', '#b26bff', '#ffd23f', '#ffffff', '#3d8bff'];
+      function c3(h) { var r = hex2rgb(h); return [r[0] / 255, r[1] / 255, r[2] / 255]; }
+      /* 상가(근린·판매) 1층 간판 띠 — 벽에서 30cm 띄운 1m 높이 띠, 건물마다 색이 다르다 */
+      function signs(list) {
+        var P2 = [[], []], C2 = [[], []];
+        list.forEach(function (b, bi) {
+          if (b.k !== 'shop' || !(b.t.h >= 4.5)) return;
+          var k = bi % 3 === 0 ? 1 : 0, col = c3(NEON[(bi * 5 + 3) % NEON.length]);
+          b.P.forEach(function (P) {
+            var r = P[0], y0 = Infinity; r.forEach(function (v) { y0 = Math.min(y0, hAt(v[0], v[1])); });
+            var lo = y0 + 2.7, hi = y0 + 3.7, cx = 0, cz = 0; r.forEach(function (v) { cx += v[0] / r.length; cz += v[1] / r.length; });
+            r.forEach(function (A, i) {
+              var B = r[(i + 1) % r.length], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 2) return;
+              var nx = -(B[1] - A[1]) / L, nz = (B[0] - A[0]) / L; if (nx * ((A[0] + B[0]) / 2 - cx) + nz * ((A[1] + B[1]) / 2 - cz) < 0) { nx = -nx; nz = -nz; }
+              var ox = nx * .3, oz = nz * .3, ax = A[0] + ox, az = A[1] + oz, bx = B[0] + ox, bz = B[1] + oz;
+              P2[k].push(ax, lo, az, bx, lo, bz, bx, hi, bz, ax, lo, az, bx, hi, bz, ax, hi, az);
+              for (var j = 0; j < 6; j++) C2[k].push(col[0], col[1], col[2]);
+            });
+          });
+        });
+        var n = 0; [0, 1].forEach(function (k) {
+          if (!P2[k].length) return; var gm = new T.BufferGeometry(); gm.setAttribute('position', new T.Float32BufferAttribute(P2[k], 3)); gm.setAttribute('color', new T.Float32BufferAttribute(C2[k], 3));
+          grp.add(new T.Mesh(gm, mSign[k])); n += P2[k].length / 18;
+        });
+        dbg.signs = n;
+      }
+
+      /* 다리 — 오픈스트리트맵(Overpass) bridge=yes 도로·철도 + 높이(height) 붙은 탑. 받는 데 실패해도 나머지는 그대로 */
+      var brs = null, osmTw = [], mDeck = lam({ color: 0xc4c9d1 }), mRoad = lam({ color: 0x4f5560 }), mRail = lam({ color: 0x6d6158 }), mPier = lam({ color: 0xaeb4bd });
+      var mLamp = basic({ color: 0xffcf7a, side: T.DoubleSide }); extra.push({ m: mLamp, day: .38, night: 1.25, c: [1, .81, .48] });
+      var OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+      function overpass() {
+        var bb = [box[1], box[0], box[3], box[2]].map(function (v) { return v.toFixed(6); }).join(','), hw = '^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|living_street|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|footway|cycleway|pedestrian|path|track|busway)$';
+        var Q = '[out:json][timeout:15];(way["bridge"]["bridge"!="no"]["highway"~"' + hw + '"](' + bb + ');way["bridge"]["bridge"!="no"]["railway"~"^(rail|subway|light_rail|tram|narrow_gauge|monorail)$"](' + bb + ');node["man_made"~"^(tower|mast)$"]["height"](' + bb + ');way["man_made"~"^(tower|mast)$"]["height"](' + bb + '););out tags geom;';
+        function go(i) {
+          var ac = g.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ac) ac.abort(); }, 16000);
+          return fetch(OVP[i] + '?data=' + encodeURIComponent(Q), ac ? { signal: ac.signal } : {}).then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('ovp' + r.status); return r.json(); })
+            .catch(function (e) { clearTimeout(t); if (i + 1 < OVP.length && !dead) return go(i + 1); throw e; });
+        }
+        return go(0).then(function (j) { if (!dead) takeOsm((j && j.elements) || []); });
+      }
+      function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; }
+      function takeOsm(E) {
+        var B = [], TW = [];
+        E.forEach(function (e) {
+          var t = e.tags || {};
+          if (e.type === 'way' && t.bridge && (t.highway || t.railway) && e.geometry && e.geometry.length > 1) {
+            var pts = e.geometry.map(function (p) { return xz([p.lon, p.lat]); }), hwy = t.highway || '', rail = !!t.railway && !t.highway;
+            var w = num(t.width) || (num(t.lanes) ? num(t.lanes) * 3.3 + 1.5 : 0) || (rail ? (t.railway === 'subway' ? 9 : 6) * Math.max(1, num(t.tracks) || 1) * (num(t.tracks) > 1 ? .7 : 1)
+              : /^(motorway|trunk)$/.test(hwy) ? 13 : /^primary$/.test(hwy) ? 12 : /^secondary$/.test(hwy) ? 9.5 : /_link$/.test(hwy) ? 6.5 : /^tertiary$/.test(hwy) ? 8 : /^(footway|cycleway|pedestrian|path|track)$/.test(hwy) ? 3 : /^service$/.test(hwy) ? 4.5 : 6.5);
+            clipLine(pts).forEach(function (seg) { if (seg.length > 1) B.push({ pts: seg, w: clamp(w, 2, 40), rail: rail, foot: /^(footway|cycleway|pedestrian|path)$/.test(hwy), layer: Math.max(1, Math.round(num(t.layer)) || 1), name: t.name || '' }); });
+          } else if (/^(tower|mast)$/.test(t.man_made || '') && num(t.height) >= 30) {
+            var ll = e.type === 'node' ? [e.lon, e.lat] : e.geometry && e.geometry.length ? e.geometry.reduce(function (s, p, i, a) { return [s[0] + p.lon / a.length, s[1] + p.lat / a.length]; }, [0, 0]) : null;
+            if (ll) TW.push({ n: t['name:ko'] || t.name || (t.man_made === 'mast' ? '송신탑' : '탑'), lat: ll[1], lon: ll[0], h: Math.min(num(t.height), 650), type: 'tower', osm: 1 });
+          }
+        });
+        brs = B; osmTw = TW; dbg.bridges = B.length; dbg.bridgeNames = B.map(function (b) { return b.name; }).filter(function (n, i, a) { return n && a.indexOf(n) === i; }).slice(0, 8);
+        var old = marks; marks = makeMarks(); marks.forEach(function (m) { old.forEach(function (o2) { if (o2.L === m.L) { m.found = o2.found; m.b = o2.b; } }); });
+        dbg.marks = marks.map(function (m) { return { n: m.L.n, h: m.L.h, type: m.L.type, found: m.found }; }); build();
+      }
+      function clipLine(pts) {      /* 500m 네모 안쪽만(선분 자르기) */
+        var out = [], cur = [], L = -HALF, Hh = HALF;
+        function inb(p) { return p[0] >= L && p[0] <= Hh && p[1] >= L && p[1] <= Hh; }
+        for (var i = 0; i < pts.length - 1; i++) {
+          var a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t0 = 0, t1 = 1, ok = true;
+          [[-dx, a[0] - L], [dx, Hh - a[0]], [-dz, a[1] - L], [dz, Hh - a[1]]].forEach(function (pq) { if (!ok) return; var p = pq[0], q2 = pq[1]; if (p === 0) { if (q2 < 0) ok = false; return; } var r = q2 / p; if (p < 0) { if (r > t1) ok = false; else if (r > t0) t0 = r; } else { if (r < t0) ok = false; else if (r < t1) t1 = r; } });
+          if (!ok) { if (cur.length > 1) out.push(cur); cur = []; continue; }
+          var A = [a[0] + dx * t0, a[1] + dz * t0], Bp = [a[0] + dx * t1, a[1] + dz * t1];
+          if (!cur.length) cur.push(A); cur.push(Bp);
+          if (t1 < 1 || !inb(b)) { if (cur.length > 1) out.push(cur); cur = []; }
+        }
+        if (cur.length > 1) out.push(cur); return out;
+      }
+      function bridges() {
+        if (!brs || !brs.length) return;
+        var D = [], R2 = [], Q = [], S = [], F = [], Lm = [];
+        function quad(arr, a, b, c, d) { arr.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1], d[2]); }
+        function box3(arr, cx, cz, y0, y1, hx, hz, ux, uz) {      /* 방향(ux,uz)을 따라 놓인 사각 기둥 */
+          var vx = -uz, vz = ux, c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (k) { return [cx + ux * hx * k[0] + vx * hz * k[1], cz + uz * hx * k[0] + vz * hz * k[1]]; });
+          for (var i = 0; i < 4; i++) { var a = c[i], b = c[(i + 1) % 4]; quad(arr, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]); }
+          quad(arr, [c[3][0], y1, c[3][1]], [c[2][0], y1, c[2][1]], [c[1][0], y1, c[1][1]], [c[0][0], y1, c[0][1]]);
+        }
+        brs.forEach(function (br) {
+          /* 4m 간격으로 다시 찍기 */
+          var p = [br.pts[0]]; for (var i = 1; i < br.pts.length; i++) { var a = br.pts[i - 1], b = br.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 4)); for (var k = 1; k <= n; k++) p.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
+          if (p.length < 2) return;
+          var s = [0]; for (i = 1; i < p.length; i++) s.push(s[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+          var Lt = s[s.length - 1]; if (Lt < 6) return;
+          var yA = hAt(p[0][0], p[0][1]) + .5, yB = hAt(p[p.length - 1][0], p[p.length - 1][1]) + .5, C = (br.foot ? 4.5 : br.rail ? 6.5 : 6) * br.layer, ramp = Math.min(35, Lt * .3);
+          var y = p.map(function (v, i) { var e = Math.min(s[i], Lt - s[i]); return Math.max(yA + (yB - yA) * s[i] / Lt, hAt(v[0], v[1]) + C * smooth(0, ramp, e)); });
+          for (var pass = 0; pass < 2; pass++) y = y.map(function (v, i) { return i === 0 || i === y.length - 1 ? v : (y[i - 1] + v * 2 + y[i + 1]) / 4; });
+          var hw = br.w / 2, th = br.foot ? .8 : 1.6, rh = br.foot ? 1.1 : 1.0, top = br.rail ? Q : R2;
+          var N = p.map(function (v, i) { var a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [-dz / l, dx / l, dx / l, dz / l]; });
+          for (i = 0; i < p.length - 1; i++) {
+            var P0 = p[i], P1 = p[i + 1], n0 = N[i], n1 = N[i + 1], y0 = y[i], y1 = y[i + 1];
+            var l0 = [P0[0] + n0[0] * hw, P0[1] + n0[1] * hw], r0 = [P0[0] - n0[0] * hw, P0[1] - n0[1] * hw], l1 = [P1[0] + n1[0] * hw, P1[1] + n1[1] * hw], r1 = [P1[0] - n1[0] * hw, P1[1] - n1[1] * hw];
+            quad(top, [l0[0], y0, l0[1]], [l1[0], y1, l1[1]], [r1[0], y1, r1[1]], [r0[0], y0, r0[1]]);                         /* 노면 */
+            quad(D, [r0[0], y0 - th, r0[1]], [r1[0], y1 - th, r1[1]], [l1[0], y1 - th, l1[1]], [l0[0], y0 - th, l0[1]]);       /* 밑면 */
+            quad(D, [l0[0], y0 - th, l0[1]], [l1[0], y1 - th, l1[1]], [l1[0], y1 + rh, l1[1]], [l0[0], y0 + rh, l0[1]]);       /* 옆면+난간 */
+            quad(D, [r1[0], y1 - th, r1[1]], [r0[0], y0 - th, r0[1]], [r0[0], y0 + rh, r0[1]], [r1[0], y1 + rh, r1[1]]);
+            quad(Lm, [l0[0], y0 + rh, l0[1]], [l1[0], y1 + rh, l1[1]], [l1[0], y1 + rh + .18, l1[1]], [l0[0], y0 + rh + .18, l0[1]]);   /* 난간 위 불빛 줄 */
+            quad(Lm, [r1[0], y1 + rh, r1[1]], [r0[0], y0 + rh, r0[1]], [r0[0], y0 + rh + .18, r0[1]], [r1[0], y1 + rh + .18, r1[1]]);
+          }
+          /* 가로등 — 24m마다 양쪽(보행교는 한쪽), 밤에 켜진다 */
+          for (var dl = 8; dl < Lt - 4; dl += 24) {
+            var jl = 0; while (jl < s.length - 1 && s[jl + 1] < dl) jl++;
+            var fl2 = (dl - s[jl]) / ((s[jl + 1] - s[jl]) || 1), lx = p[jl][0] + (p[jl + 1][0] - p[jl][0]) * fl2, lz = p[jl][1] + (p[jl + 1][1] - p[jl][1]) * fl2, ly = y[jl] + (y[jl + 1] - y[jl]) * fl2, nn = N[jl];
+            (br.foot ? [1] : [1, -1]).forEach(function (sd) {
+              var px2 = lx + nn[0] * (hw - .4) * sd, pz2 = lz + nn[1] * (hw - .4) * sd, ph2 = br.foot ? 4 : 8;
+              box3(F, px2, pz2, ly, ly + ph2, .18, .18, nn[2], nn[3]); box3(Lm, px2 - nn[0] * .5 * sd, pz2 - nn[1] * .5 * sd, ly + ph2 - .35, ly + ph2, .5, .3, nn[2], nn[3]);
+            });
+          }
+          /* 교각 — 30m마다, 아래가 2.5m 넘게 비어 있을 때만 */
+          for (var d = 15; d < Lt - 10; d += 30) {
+            var j = 0; while (j < s.length - 1 && s[j + 1] < d) j++;
+            var f = (d - s[j]) / ((s[j + 1] - s[j]) || 1), cx = p[j][0] + (p[j + 1][0] - p[j][0]) * f, cz = p[j][1] + (p[j + 1][1] - p[j][1]) * f, yd = y[j] + (y[j + 1] - y[j]) * f - th, gy = hAt(cx, cz);
+            if (yd - gy > 2.5) box3(F, cx, cz, gy - 3, yd, Math.min(hw * .7, 7), 1.3, N[j][0], N[j][1]);
+          }
+          S.push(br);
+        });
+        function mk(arr, m, sh) { if (!arr.length) return; var gm = new T.BufferGeometry(); gm.setAttribute('position', new T.Float32BufferAttribute(arr, 3)); gm.computeVertexNormals(); var k = new T.Mesh(gm, m); k.castShadow = sh; k.receiveShadow = true; grp.add(k); }
+        mk(D, mDeck, true); mk(R2, mRoad, false); mk(Q, mRail, false); mk(F, mPier, true); mk(Lm, mLamp, false);
+        dbg.bridgeDrawn = S.length;
+      }
+
+      /* 랜드마크 — 공개된 공식 높이(위키백과 등). 건물 자료(LT_C_BLDGINFO)에 있으면 그 건물 높이를 바로잡고, 없으면 따로 세운다 */
+      var LMK = [
+        { n: 'N서울타워', lat: 37.551169, lon: 126.988228, h: 236.7, type: 'tower' },
+        { n: '롯데월드타워', lat: 37.512500, lon: 127.102500, h: 555, type: 'bldg', r: [42, 13], seg: 8 },
+        { n: '63빌딩', lat: 37.519722, lon: 126.940278, h: 249, type: 'bldg', r: [30, 22], seg: 4, gold: 1 },
+        { n: '부산타워', lat: 35.100800, lon: 129.032500, h: 120, type: 'tower' },
+        { n: '대구 83타워', lat: 35.853300, lon: 128.566400, h: 202, type: 'tower' }
+      ];
+      function makeMarks() {
+        var L = LMK.concat(osmTw.filter(function (t) { return !LMK.some(function (k) { return Math.hypot((k.lon - t.lon) * mx, (k.lat - t.lat) * 111132) < 90; }); }));
+        return L.map(function (k) { var p = xz([k.lon, k.lat]); return { L: k, x: p[0], z: p[1], found: null, b: null }; }).filter(function (m) { return Math.abs(m.x) <= HALF - 5 && Math.abs(m.z) <= HALF - 5; });
+      }
+      var marks = makeMarks();
+      function matchMarks(list) {
+        marks.forEach(function (m) {
+          if (m.L.osm) return;
+          var hit = list.filter(function (b) { return b.P.some(function (P) { return inRing(m.x, m.z, P[0]); }); })[0];
+          if (!hit) { var best = null, bd = 50; list.forEach(function (b) { var d = Math.hypot(b.m[0] - m.x, b.m[1] - m.z); if (d < bd) { bd = d; best = b; } }); hit = best; }
+          if (!hit) return;
+          if (!m.found) m.found = { n: hit.t.n, h: +hit.t.h.toFixed(1), k: hit.t.k, use: hit.p.usability || '' };
+          m.b = hit;
+          if (m.L.type === 'bldg') hit.t = { h: m.L.h, n: hit.t.n > 20 ? hit.t.n : Math.round(m.L.h / 4.2), k: 'real', lm: m.L.n };
+          else if (hit.t.h > 40) hit.t = { h: 12, n: 3, k: hit.t.k, lm: m.L.n };    /* 탑 자리의 받침 건물(식당·전망대 입구)만 남기고 탑은 따로 */
+        });
+        dbg.marks = marks.map(function (m) { return { n: m.L.n, h: m.L.h, type: m.L.type, found: m.found }; });
+      }
+      var mTw = lam({ color: 0xece9e2 }), mTwPod = lam({ color: 0x9fb4c8, emissive: 0xffffff, emissiveIntensity: 0 }), mAnt = lam({ color: 0xd6d6d6 }), mRed = basic({ color: 0xff2a1a });
+      var mSp = lam({ color: 0x9db3c9, emissive: 0xa9d4ff, emissiveIntensity: 0 }), mGold = lam({ color: 0xd8b25c, emissive: 0xffd88a, emissiveIntensity: 0 });
+      extra.push({ m: mTwPod, hue: 1 }, { m: mSp, ei: .55 }, { m: mGold, ei: .5 }, { m: mRed, blink: 1 });
+      function cyl(m, x, z, y0, y1, r0, r1, seg) { var gm = new T.CylinderGeometry(r1, r0, Math.max(.1, y1 - y0), seg || 24); gm.translate(x, (y0 + y1) / 2, z); var k = new T.Mesh(gm, m); k.castShadow = k.receiveShadow = true; grp.add(k); return k; }
+      function landmarks() {
+        var tall = 0;
+        marks.forEach(function (m) {
+          var L = m.L, H = L.h, gy = hAt(m.x, m.z), x = m.x, z = m.z;
+          if (L.type === 'tower') {
+            var f = L.osm ? .5 : 1, pts = L.osm ? [[0, .82, 4 * f + 2, 2.5 * f + 1, mTw], [.82, .9, 6 * f + 2, 6 * f + 2, mTwPod], [.9, 1, 1.2, .4, mAnt]]
+              : [[0, .55, 7.5, 4.6, mTw], [.55, .6, 5, 12.5, mTw], [.6, .7, 13, 13, mTwPod], [.7, .735, 13, 7.5, mTw], [.735, .8, 3.2, 2.6, mAnt], [.8, 1, 2.2, .5, mAnt]];
+            pts.forEach(function (q) { cyl(q[4], x, z, gy + H * q[0], gy + H * q[1], q[2], q[3], 28); });
+            var red = new T.Mesh(new T.SphereGeometry(1.6, 10, 8), mRed); red.position.set(x, gy + H + 1, z); grp.add(red);
+            tall = Math.max(tall, H);
+          } else if (m.b) {
+            var b = m.b, ty2 = b.top || (gy + H); var red2 = new T.Mesh(new T.SphereGeometry(2, 10, 8), mRed); red2.position.set(b.m[0], ty2 + 2, b.m[1]); grp.add(red2); tall = Math.max(tall, H);
+          } else {
+            cyl(L.gold ? mGold : mSp, x, z, gy - 1.5, gy + H, L.r[0], L.r[1], L.seg); var red3 = new T.Mesh(new T.SphereGeometry(2, 10, 8), mRed); red3.position.set(x, gy + H + 2, z); grp.add(red3);
+            tall = Math.max(tall, H);
+          }
+        });
+        MAXD = tall > 180 ? 1400 : 900; dbg.maxDist = MAXD;
+      }
+      var MAXD = 900;
+
+      /* 밤 깜빡임 · 랜드마크 색 조명 · 항공장애등 — 그릴 때마다 시간에 맞춰 */
+      var hueC = new T.Color(), RED = new T.Color(1, .16, .1);
+      function anim(now) {
+        var t = now / 1000, nf = nightNow;
+        for (var i = 0; i < glow.length; i++) { var o = glow[i]; if (!o.fl) continue; var w = .5 + .5 * Math.sin(t * (1.3 + o.ph * .37) + o.ph) * Math.sin(t * .53 + o.ph * 2.1); o.m.emissiveIntensity = (o.base || 0) + nf * o.k * (1 - o.fl * .55 * w); }
+        extra.forEach(function (e) {
+          if (e.hue) { hueC.setHSL((t / 14) % 1, .85, .55); e.m.emissive.copy(hueC); e.m.emissiveIntensity = nf * 1.6; }
+          else if (e.blink) { var ph = (t % 2.6) / 2.6, on = ph < .3 ? Math.sin(ph / .3 * Math.PI) : 0; e.m.color.setScalar(.22).lerp(RED, (.12 + .88 * on) * Math.max(.3, nf)); }   /* 항공장애등 — 2.6초에 한 번 천천히 껌뻑 */
+          else if (e.ei) e.m.emissiveIntensity = nf * e.ei;
+          else { var k = mixv(e.day, e.night, nf); if (e.fl) k *= 1 - e.fl * .5 * (Math.sin(t * 2.3 + e.ph) > .55 ? 1 : 0) * nf; if (e.c) e.m.color.setRGB(e.c[0] * k, e.c[1] * k, e.c[2] * k); else e.m.color.setScalar(k); }
+        });
+      }
+      function idle() { idleT = 0; if (dead) return; if (nightNow > .04 && !V.play && !document.hidden) draw(); idleT = setTimeout(idle, 110); }
 
       function xz(v) { return [(v[0] - lon) * mx, -(v[1] - lat) * 111132]; }
       function hAt(x, z) {
@@ -378,8 +616,11 @@
         function big(F) { return a.filter(F).sort(function (x, y) { return y.a - x.a; })[0]; }
         var own = (o.pnu && big(function (b) { return String(b.p.pnu || '') === String(o.pnu); })) || big(function (b) { return inRing(0, 0, b.P[0][0]) && (!mine.length || inMine(b.m) || inMine([0, 0])); }) || big(function (b) { return inMine(b.m); }) || null;
         a = a.filter(function (b) { return b === own || (Math.abs(b.m[0]) <= HALF && Math.abs(b.m[1]) <= HALF); }).sort(function (x, y) { return x.r - y.r; });
+        a.forEach(function (b) { b.t = tall(b.p, b === own); }); matchMarks(a);
+        var keep = marks.map(function (m) { return m.b; }).filter(Boolean);
         dbg.total = a.length; a = a.slice(0, MAXB); if (own && a.indexOf(own) < 0) a[a.length - 1] = own;
-        dbg.real = dbg.guess = dbg.none = 0; dbg.cats = { live: 0, shop: 0, biz: 0, etc: 0 }; a.forEach(function (b) { b.t = tall(b.p, b === own); dbg[b.t.k]++; if (b !== own) dbg.cats[b.k] = (dbg.cats[b.k] || 0) + 1; }); dbg.nBldg = a.length; dbg.mine = own ? { h: own.t.h, floors: own.t.n, kind: own.t.k } : null;
+        keep.forEach(function (b, i) { if (a.indexOf(b) < 0) a[a.length - 2 - i] = b; });
+        dbg.real = dbg.guess = dbg.none = 0; dbg.cats = { live: 0, shop: 0, biz: 0, etc: 0 }; a.forEach(function (b) { dbg[b.t.k]++; if (b !== own) dbg.cats[b.k] = (dbg.cats[b.k] || 0) + 1; }); dbg.nBldg = a.length; dbg.mine = own ? { h: own.t.h, floors: own.t.n, kind: own.t.k } : null;
         dbg.texRepeat = a.slice(0, 40).map(function (b) { return { floors: b.t.n, v: b.t.n / 2 }; }); return { list: a, own: own };
       }
       function solid(list, wall, roof, seed) {
@@ -418,6 +659,7 @@
               if (part.length) solid(part, M.mats[v], M.roof, v + 1);
             }
           });
+          signs(others);
           if (feats.own) { feats.own.top = null; var w = solid([feats.own], mM, mT, 3); if (w) grp.add(new T.LineSegments(new T.EdgesGeometry(w.geometry, 20), mE)); top = feats.own.top || 0; }
         }
         var b = []; mine.forEach(function (r) {       /* 내 땅 경계 — 땅을 따라 눕힌 오렌지 띠 */
@@ -429,6 +671,7 @@
         });
         if (b.length) { var gm = new T.BufferGeometry(); gm.setAttribute('position', new T.Float32BufferAttribute(b, 3)); grp.add(new T.Mesh(gm, mO)); }
         var pin = new T.Mesh(new T.ConeGeometry(5, 13, 4).rotateX(Math.PI), mO), at = feats && feats.own ? feats.own.m : [0, 0]; pin.position.set(at[0], (feats && feats.own ? top : hAt(0, 0)) + 13, at[1]); grp.add(pin);
+        bridges(); landmarks();
         R.shadowMap.needsUpdate = true; info(); draw();
       }
 
@@ -436,6 +679,15 @@
         var a = [feats && feats.own ? '오렌지 건물 = 내 건물' + (dbg.mine.kind === 'real' ? '(' + dbg.mine.h.toFixed(1) + 'm)' : '(높이 추정)') : mine.length ? '오렌지 선 = 내 땅' : '오렌지 핀 = 내 주소'];
         if (feats) a.push(dbg.nBldg ? (dbg.total > dbg.nBldg ? '건물 ' + dbg.total + '동 중 가까운 ' + dbg.nBldg + '동' : '건물 ' + dbg.nBldg + '동') + (dbg.guess ? ' · 높이 추정 ' + dbg.guess + '동(층수×3.3m)' : '') + (dbg.none ? ' · 층수 자료 없음 ' + dbg.none + '동은 6m로 표시' : '') : '주변 건물 자료가 없습니다');
         else if (why.bldg) a.push('주변 건물 자료를 불러오지 못했습니다');
+        marks.forEach(function (m) {
+          var L = m.L, f = m.found, H = (+L.h).toFixed(L.h % 1 ? 1 : 0) + 'm';
+          if (L.osm) a.push(L.n + ' ' + H + ' — 오픈스트리트맵 높이로 세움');
+          else if (L.type === 'bldg' && f) a.push(L.n + ' — 건물 자료 ' + f.n + '층(' + (f.k === 'real' ? f.h + 'm' : f.k === 'guess' ? '층수로 ' + f.h + 'm 추정' : '층수 없음') + ') → 공식 높이 ' + H + '로 보정');
+          else if (f) a.push(L.n + ' ' + H + ' — 건물 자료엔 ' + f.n + '층 건물로만 있어 탑은 공식 높이로 따로 세움');
+          else a.push(L.n + ' ' + H + ' — ' + (feats ? '건물 자료에 없어 ' : '') + '공식 위치·높이로 세움');
+        });
+        if (brs && brs.length) a.push('다리 ' + (dbg.bridgeDrawn || brs.length) + '곳 — 오픈스트리트맵 교량 자료 · 높이 자료가 없어 양끝 땅높이를 잇고 아래에서 6m 이상 띄운 추정');
+        else if (why.osm) a.push('다리 자료(오픈스트리트맵)를 받지 못했습니다');
         a.push(dbg.demOk ? '고도 과장 ×1.5 · 그림자 배수는 평지 기준' : '지형 높낮이 없음(평평한 바닥)');
         hud.innerHTML = a.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + (feats ? '<span class="k3lg" aria-label="건물 색 안내"><i style="background:#f2e6c9"></i>주거<i style="background:#7fc4d5"></i>상업·근린<i style="background:#7d93b5"></i>업무·공공<i style="background:#ff6b00"></i>내 건물</span>' : ''); return a;
       }
@@ -468,6 +720,7 @@
         hemi.intensity = mixv(.36, .86 + .46 * k, dayF); hemi.color.copy(C.hemiNight).lerp(C.hemiDay, dayF).lerp(C.hemiWarm, warm * .45); hemi.groundColor.copy(C.gndNight).lerp(C.gndDay, dayF);
         moon.intensity = nightF * .8;
         for (var i = 0; i < glow.length; i++) { var o = glow[i]; o.m.emissiveIntensity = (o.base || 0) + nightF * o.k; }
+        nightNow = nightF;
         skyC = skyAt(a, V.t < 720); stage.style.background = 'linear-gradient(' + skyC.join(',') + ')'; sc.fog.color.set(skyC[2]);
         dbg.night = +nightF.toFixed(3); dbg.day = +dayF.toFixed(3); dbg.alt = +a.toFixed(2); dbg.sunI = +light.intensity.toFixed(2); dbg.moonI = +moon.intensity.toFixed(2); dbg.sky = skyC.slice();
         dbg.emissive = { target: +mM.emissiveIntensity.toFixed(3), others: +glow[0].m.emissiveIntensity.toFixed(3) };
@@ -478,25 +731,33 @@
         if (Math.abs(x) < HALF + 20 && Math.abs(z) < HALF + 20) h = Math.max(h, hAt(x, z) + 4); cam.position.set(x, h, z); cam.lookAt(0, y, 0);
         q('.k3n').firstChild.style.transform = 'rotate(' + (180 - V.az) + 'deg)';
       }
-      function paint() { raf = 0; if (dead) return; aim(); R.render(sc, cam); dbg.renders++; if (!dbg.first) dbg.first = performance.now(); }
+      function paint() { raf = 0; if (dead) return; aim(); anim(performance.now()); R.render(sc, cam); dbg.renders++; if (!dbg.first) dbg.first = performance.now(); }
       function draw() { if (!raf && !dead) raf = requestAnimationFrame(paint); }
       function resize() { var w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); draw(); }
 
       /* 한 손가락 = 돌리기 · 두 손가락 = 확대 */
       var P = {}, gap = 0;
       function spread() { var k = Object.keys(P); return k.length > 1 ? Math.hypot(P[k[0]][0] - P[k[1]][0], P[k[0]][1] - P[k[1]][1]) : 0; }
-      el.addEventListener('pointerdown', function (e) { P[e.pointerId] = [e.clientX, e.clientY]; gap = spread(); try { el.setPointerCapture(e.pointerId); } catch (x) { } });
+      var tap = null;
+      el.addEventListener('pointerdown', function (e) { tap = Object.keys(P).length ? null : { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; P[e.pointerId] = [e.clientX, e.clientY]; gap = spread(); try { el.setPointerCapture(e.pointerId); } catch (x) { } });
       el.addEventListener('pointermove', function (e) {
-        var p = P[e.pointerId]; if (!p) return; var dx = e.clientX - p[0], dy = e.clientY - p[1]; P[e.pointerId] = [e.clientX, e.clientY];
-        if (Object.keys(P).length > 1) { var s = spread(); if (gap && s) V.dist = clamp(V.dist * gap / s, 60, 900); gap = s; } else { V.az = (V.az + dx * .4 + 360) % 360; V.el = clamp(V.el + dy * .3, 5, 85); }
+        var p = P[e.pointerId]; if (!p) return; if (Object.keys(P).length > 1) tap = null; var dx = e.clientX - p[0], dy = e.clientY - p[1]; P[e.pointerId] = [e.clientX, e.clientY];
+        if (Object.keys(P).length > 1) { var s = spread(); if (gap && s) V.dist = clamp(V.dist * gap / s, 60, MAXD); gap = s; } else { V.az = (V.az + dx * .4 + 360) % 360; V.el = clamp(V.el + dy * .3, 5, 85); }
         draw();
       });
-      ['pointerup', 'pointercancel'].forEach(function (n) { el.addEventListener(n, function (e) { if (!P[e.pointerId]) return; delete P[e.pointerId]; gap = spread(); write(); }); });
-      el.addEventListener('wheel', function (e) { e.preventDefault(); V.dist = clamp(V.dist * Math.exp(e.deltaY * .001), 60, 900); draw(); later(); }, { passive: false });
+      ['pointerup', 'pointercancel'].forEach(function (n) {
+        el.addEventListener(n, function (e) {
+          if (!P[e.pointerId]) return; delete P[e.pointerId]; gap = spread(); write();
+          if (n === 'pointerup' && tap && tap.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 8 && performance.now() - tap.t < 450) flash(4000);    /* 톡 누르면 설명이 잠깐 */
+          if (Object.keys(P).length) tap = null;
+        });
+      });
+      el.addEventListener('wheel', function (e) { e.preventDefault(); V.dist = clamp(V.dist * Math.exp(e.deltaY * .001), 60, MAXD); draw(); later(); }, { passive: false });
       el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
       el.addEventListener('keydown', function (e) {
+        if (e.key === 'i' || e.key === 'I') { flash(5000); return; }
         var k = { ArrowLeft: ['az', -6], ArrowRight: ['az', 6], ArrowUp: ['el', 4], ArrowDown: ['el', -4], '+': ['dist', -30], '-': ['dist', 30] }[e.key]; if (!k) return; e.preventDefault();
-        V[k[0]] += k[1]; V.az = (V.az + 360) % 360; V.el = clamp(V.el, 5, 85); V.dist = clamp(V.dist, 60, 900); draw(); later();
+        V[k[0]] += k[1]; V.az = (V.az + 360) % 360; V.el = clamp(V.el, 5, 85); V.dist = clamp(V.dist, 60, MAXD); draw(); later();
       });
       function lost(e) { e.preventDefault(); broke(); } el.addEventListener('webglcontextlost', lost);
 
@@ -527,17 +788,18 @@
         if (!dbg.satOk) J.push(sat('vw').catch(function () { dbg.satOk = false; bad.push('위성'); }));
         if (!dbg.demOk) J.push(dem().catch(function () { dbg.demOk = false; bad.push('지형'); }));
         if (!feats) { tick(1, 0); J.push(buildings(box).then(function (f) { if (dead) return; feats = take(f); build(); }).catch(function () { why.bldg = 1; bad.push('건물'); }).then(function () { tick(0, 1); })); }
+        if (!brs) overpass().catch(function () { if (dead) return; why.osm = 1; dbg.bridges = -1; info(); });
         Promise.all(J).then(function () {
-          if (dead) return; build(); dbg.ready = performance.now(); stat.textContent = ''; q('[data-k=reload]').hidden = !bad.length; if (!bad.length) return;
+          if (dead) return; build(); dbg.ready = performance.now(); stat.textContent = ''; if (!flash.once) { flash.once = 1; flash(4500); } q('[data-k=reload]').hidden = !bad.length; if (!bad.length) return;
           toast(bad.length > 1 ? bad.join('·') + ' 자료를 불러오지 못했습니다 — 받은 것만 보여 드립니다. 잠시 뒤 다시 불러오기' : bad[0] === '위성' ? '위성 자료를 불러오지 못해 그림자 지형만 보여 드립니다 — 잠시 뒤 다시 보기' : bad[0] === '지형' ? '지형 고도를 불러오지 못해 평평한 화면으로 보여 드립니다' : '주변 건물 자료를 불러오지 못했습니다 — 잠시 뒤 다시 불러오기');
         }).catch(broke);
       }
-      resize(); build();
+      resize(); build(); idle();
       return {
         size: resize, sun: doSun, fetch: fetchAll, info: info, sky: function () { return skyC; },
         canvas: function () { if (raf) cancelAnimationFrame(raf); paint(); return el; },
         free: function () {
-          cancelAnimationFrame(raf); el.removeEventListener('webglcontextlost', lost); wipe(); G.dispose(); [ground.material].concat(mats).forEach(function (m) { m.dispose(); }); texs.forEach(function (t) { t.dispose(); });
+          cancelAnimationFrame(raf); clearTimeout(idleT); el.removeEventListener('webglcontextlost', lost); wipe(); G.dispose(); [ground.material].concat(mats).forEach(function (m) { m.dispose(); }); texs.forEach(function (t) { t.dispose(); });
           light.shadow.dispose(); R.dispose(); R.forceContextLoss(); el.remove(); dbg.disposed = true;
         }
       };
