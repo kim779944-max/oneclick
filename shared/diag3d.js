@@ -1,4 +1,6 @@
 /* shared/diag3d.js — 571(045) 3D 일조·지형 블록 뷰 (독립 모듈 · 버튼을 누를 때만 불러온다)
+ * 2026-12-20 — 건축 조감도 색 구분(주거 크림·상업/근린 청록·업무/공공 슬레이트·대상 오렌지) + 24시간 자동 순환(36초/일, 열면 바로 재생)
+ *       하늘·햇빛·그림자·달빛·창문 불빛(emissiveMap)이 시각에 따라 연속으로 바뀐다. 열면 자동 재생, 버튼·프리셋·슬라이더를 만지면 멈춘다.
  * window.KTSDiag3D.open({ addr, lat, lon, pnu, rings, bldg }) → Promise<{ close }>
  *   내 주소 가운데 500m×500m — 위성(국토정보 → Esri) · 지형(terrarium) · 건물(LT_C_BLDGINFO) · 태양 그림자
  *   높이는 받은 값만. 없으면 층수×3.3m 「추정」, 층수도 없으면 6m로 세우고 화면에 그렇게 적는다. 없는 건물은 만들지 않는다.
@@ -7,7 +9,7 @@
 (function (g) {
   'use strict';
   if (g.KTSDiag3D) return;
-  var VER = '20261220a', RAD = Math.PI / 180, HALF = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200;
+  var VER = '20261220b', RAD = Math.PI / 180, HALF = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, DAY_MS = 36000;
   var NOTE = '※ 참고용 그림자 시뮬레이션 — 법적 일조권 판정이 아닙니다';
   var DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
   var cur = null, dbg = {};
@@ -36,10 +38,25 @@
   function dir8(a) { return DIR[Math.round(((a % 360) + 360) % 360 / 45) % 8]; }
   function say(date, min, s) {
     var d = date.split('-'), h = +d[1] + '월 ' + +d[2] + '일 ' + hm(min) + ' · ';
-    if (s.alt < 0) return h + (min < 720 ? '해가 막 뜨는 시간입니다' : '해가 진 시간입니다');
+    if (s.alt < -6) return h + (min < 720 ? '해 뜨기 전 새벽(고도 ' + s.alt.toFixed(1) + '°) — 건물 불빛이 켜져 있습니다' : '해가 진 밤(고도 ' + s.alt.toFixed(1) + '°) — 건물 불빛이 켜졌습니다');
+    if (s.alt < 0) return h + (min < 720 ? '해가 막 뜨는 시간(고도 ' + s.alt.toFixed(1) + '°) — 그림자가 매우 깁니다' : '해가 거의 진 시간(고도 ' + s.alt.toFixed(1) + '°) — 그림자가 사라지고 불빛이 켜집니다');
     if (s.alt < 3) return h + (min < 720 ? '해가 막 뜬 시간입니다' : '해가 거의 진 시간입니다') + ' — 그림자가 매우 깁니다';
     var k = 1 / Math.tan(s.alt * RAD);
     return h + '태양 고도 ' + s.alt.toFixed(1) + '° · ' + dir8(s.az) + '쪽 → 그림자 ' + dir8(s.az + 180) + '쪽 · 길이 건물 높이의 ' + k.toFixed(1) + '배 (30m 건물 → ' + Math.round(30 * k) + 'm)';
+  }
+  /* 건물 용도 — LT_C_BLDGINFO.usability(건축법 별표1 두 자리 코드) → 조감도 색 묶음 */
+  function kindOf(p) {
+    var u = String((p && (p.usability || p.useCd || p.mainPurpsCd || p.mainPurpsCdNm)) || '').trim(), c = u.slice(0, 2);
+    if (/^\d\d$/.test(c)) {
+      if (c === '01' || c === '02') return 'live';
+      if (c === '05' || c === '06' || c === '09' || c === '10' || c === '11' || c === '12' || c === '14' || c === '23' || c === '24') return 'biz';
+      if (c === '03' || c === '04' || c === '07' || c === '13' || c === '15' || c === '16' || c === '20' || c === '27') return 'shop';
+      return 'etc';
+    }
+    if (/단독주택|공동주택|아파트|빌라|연립|다세대|주거/.test(u)) return 'live';
+    if (/근린생활|판매|상가|숙박|운동|위락|문화|종교|자동차|의료/.test(u)) return 'shop';
+    if (/업무|교육|연구|공공|관청|학교|노유자|방송|통신|교정|군사/.test(u)) return 'biz';
+    return 'etc';
   }
 
   /* ---------- 자료 받기 ---------- */
@@ -105,11 +122,13 @@
       + '#k3dWrap button[aria-pressed=true],#k3dWrap .hot,#k3dPrev .hot{background:#ff6b00;border-color:#ff6b00;color:#0a1224}'
       + '#k3dWrap :focus-visible,#k3dPrev :focus-visible{outline:3px solid #ffd48a;outline-offset:2px}'
       + '.k3t{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 14px;background:#0a1224}.k3t b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}.k3t button{flex:0 0 auto}'
-      + '.k3c{position:relative;flex:1;min-height:0;overflow:hidden;background:linear-gradient(#5f93c9,#cfe2f2)}.k3c canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}'
+      + '.k3c{position:relative;flex:1;min-height:0;overflow:hidden;background:linear-gradient(#4a86cf,#8bb8e4,#d6ebfb)}.k3c canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}'
+      + '.k3h .k3lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 3px 0 7px;vertical-align:-1px;box-shadow:0 0 0 1px rgba(255,255,255,.4)}.k3h .k3lg i:first-child{margin-left:0}'
       + '.k3h{position:absolute;left:10px;bottom:8px;max-width:calc(100% - 20px);pointer-events:none;font-size:11.5px;font-weight:700;line-height:1.45}.k3h span{display:table;margin-top:3px;padding:2px 8px;border-radius:7px;background:rgba(10,18,36,.78)}'
       + '.k3n{position:absolute;right:10px;top:10px;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:rgba(10,18,36,.78);font-size:12px;font-weight:900;line-height:1.05;text-align:center;pointer-events:none}.k3n i{display:block;font-style:normal;color:#ff8a33}'
       + '.k3l{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:800}.k3l span{padding:7px 11px;border-radius:9px;background:rgba(10,18,36,.82)}.k3l span:empty{display:none}'
       + '.k3s{padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:#0a1224;border-top:1px solid #22324e}.k3p{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.k3p button{padding:0 2px;line-height:1.2}.k3p small{display:block;font-size:11px;font-weight:700}'
+      + '.k3t2{display:flex;margin-top:6px}.k3t2 button{flex:1;padding:0 8px;letter-spacing:.1px}.k3s.min .k3t2{display:none}'
       + '.k3r{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;margin-top:4px;font-size:12px;font-weight:800}.k3r output{display:block;text-align:center;font-size:15px;color:#ffb27a;line-height:1}.k3r input{width:100%;height:32px;margin:0;accent-color:#ff6b00}'
       + '.k3d{margin:4px 0 0;font-size:12.5px;font-weight:700;line-height:1.45;min-height:37px}.k3w{margin:3px 0 7px;font-size:11.5px;line-height:1.35;color:#c9d6e6}.k3b{display:grid;grid-template-columns:1fr 1.25fr auto;gap:6px}'
       + '.k3s.min .k3r,.k3s.min .k3w{display:none}.k3s.min .k3b{grid-template-columns:1fr}.k3s.min .k3b button:not([data-k=fold]){display:none}.k3s.min .k3d{min-height:0;margin:6px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
@@ -125,7 +144,7 @@
     var lat = +o.lat, lon = +o.lon, mx = 111320 * Math.cos(lat * RAD), dA = HALF / 111132, dO = HALF / mx, box = [lon - dO, lat - dA, lon + dO, lat + dA];
     var dead = false, ov = document.body.style.overflow, back = document.activeElement, sy = g.scrollY, kakao = /^\/kakao\//.test(location.pathname), added = '';
     var Y = today().slice(0, 4), PRE = [['동지', Y + '-12-21'], ['춘분', Y + '-03-20'], ['하지', Y + '-06-21'], ['오늘', today()]];
-    var V = { az: 215, el: 45, dist: 420, d: today(), t: 840 }, load = { all: 0, done: 0 }, S = null, why = {};
+    var V = { az: 215, el: 45, dist: 420, d: today(), t: 840, play: true }, load = { all: 0, done: 0 }, S = null, why = {}, playT = 0, playNow = 0;
     function alive() { return !dead; }
 
     /* 링크로 들어왔으면 그 각도·날짜·시각 그대로 */
@@ -141,7 +160,8 @@
     W.innerHTML = '<div class="k3t"><b title="' + esc(o.addr) + '">' + esc(o.addr || '내 주소') + '</b><button type="button" data-k="close" aria-label="3D 닫기">✕ 닫기</button></div>'
       + '<div class="k3c"><div class="k3l"><span role="status"></span><button type="button" data-k="reload" hidden>다시 불러오기</button></div><div class="k3n" aria-hidden="true"><div><i>▲</i>북</div></div><div class="k3h"></div></div>'
       + '<div class="k3s"><div class="k3p">' + PRE.map(function (p) { return '<button type="button" data-d="' + p[1] + '" aria-pressed="false">' + p[0] + '<small>' + +p[1].slice(5, 7) + '.' + +p[1].slice(8) + '</small></button>'; }).join('') + '</div>'
-      + '<div class="k3r"><span data-v="rise"></span><label><output></output><input type="range" step="5" aria-label="시각"></label><span data-v="set"></span></div>'
+      + '<div class="k3t2"><button type="button" data-k="play" aria-pressed="false">▶ 24시간 자동변화</button></div>'
+      + '<div class="k3r"><span data-v="rise"></span><label><output></output><input type="range" step="1" aria-label="시각 (0~24시)"></label><span data-v="set"></span></div>'
       + '<p class="k3d" aria-live="polite"></p><p class="k3w">' + NOTE + '</p>'
       + '<div class="k3b"><button type="button" data-k="link">링크 복사</button><button type="button" class="hot" data-k="save">이미지/PDF 저장</button><button type="button" data-k="fold" aria-expanded="true">조작 접기 ▾</button></div></div>';
     document.body.appendChild(W); document.body.style.overflow = 'hidden';
@@ -151,12 +171,25 @@
     /* ---------- 날짜·시각 ---------- */
     var sun;
     function setSun() {
-      var s = solar(V.d, 720, lat, lon); V.t = clamp(V.t, s.rise, s.set); sun = solar(V.d, V.t, lat, lon);
-      rng.min = s.rise; rng.max = s.set; rng.step = 1; rng.value = V.t; rng.setAttribute('aria-valuetext', hm(V.t));
+      V.t = ((V.t % 1440) + 1440) % 1440;
+      var s = solar(V.d, 720, lat, lon); sun = solar(V.d, V.t, lat, lon);
+      rng.min = 0; rng.max = 1439; rng.step = 1; rng.value = Math.round(V.t); rng.setAttribute('aria-valuetext', hm(V.t));
       q('output').textContent = hm(V.t); q('[data-v=rise]').textContent = '일출 ' + hm(s.rise); q('[data-v=set]').textContent = '일몰 ' + hm(s.set);
       q('.k3d').textContent = say(V.d, V.t, sun);
       var hit = false; W.querySelectorAll('[data-d]').forEach(function (b) { var y = !hit && b.dataset.d === V.d; hit = hit || y; b.setAttribute('aria-pressed', y); });
       dbg.sun = { alt: sun.alt, az: sun.az, rise: s.rise, set: s.set, d: V.d, t: V.t }; if (S) S.sun();
+    }
+    /* ---------- 24시간 자동 순환(36초에 24시간) — 열면 바로 재생, 버튼·프리셋·슬라이더를 만지면 멈춘다 ---------- */
+    function setPlay(on) {
+      V.play = !!on && !dead; clearTimeout(playT); playT = 0;
+      var b = q('[data-k=play]'); if (b) { b.textContent = V.play ? '⏸ 일시정지' : '▶ 24시간 자동변화'; b.setAttribute('aria-pressed', V.play ? 'true' : 'false'); }
+      dbg.play = V.play; if (V.play) { playNow = performance.now(); playT = setTimeout(tickPlay, 40); }
+    }
+    function tickPlay() {
+      playT = 0; if (!V.play || dead) return;
+      var now = performance.now(), dt = Math.min(180, Math.max(0, now - playNow)); playNow = now;
+      V.t = (V.t + dt * 1440 / DAY_MS) % 1440;
+      setSun(); playT = setTimeout(tickPlay, 40);
     }
     /* ---------- 주소창 ---------- */
     var wt; function later() { clearTimeout(wt); wt = setTimeout(write, 250); }
@@ -172,7 +205,7 @@
     }
 
     function close() {
-      if (dead) return; dead = true; write(true);
+      if (dead) return; dead = true; V.play = false; clearTimeout(playT); playT = 0; write(true);
       if (S) S.free(); g.removeEventListener('resize', size); if (g.visualViewport) g.visualViewport.removeEventListener('resize', size); document.removeEventListener('keydown', keys, true);
       var pv = document.getElementById('k3dPrev'); if (pv) pv.remove();
       W.remove(); document.body.style.overflow = ov; g.scrollTo(0, sy); cur = null; if (back && back.isConnected) back.focus({ preventScroll: true });
@@ -228,7 +261,8 @@
 
     W.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return; var k = b.dataset.k;
-      if (b.dataset.d) { V.d = b.dataset.d; setSun(); later(); }
+      if (b.dataset.d) { V.d = b.dataset.d; setPlay(false); setSun(); later(); }
+      else if (k === 'play') { setPlay(!V.play); if (!V.play) write(); }
       else if (k === 'close') close();
       else if (k === 'map') { close(); var m = document.getElementById('kMapToggle'); if (m) { if (m.getAttribute('aria-expanded') !== 'true') m.click(); m.scrollIntoView({ block: 'center' }); } }
       else if (k === 'again') { var o2 = o; write(); var keep = location.search; close(); history.replaceState(history.state, '', location.pathname + keep + location.hash); open(o2); }
@@ -237,7 +271,7 @@
       else if (k === 'fold') { var f = q('.k3s').classList.toggle('min'); b.textContent = f ? '조작 펼치기 ▴' : '조작 접기 ▾'; b.setAttribute('aria-expanded', !f); size(); }
       else if (k === 'reload' && S) { b.hidden = true; S.fetch(); }
     });
-    rng.addEventListener('input', function () { V.t = +rng.value; setSun(); later(); });
+    rng.addEventListener('input', function () { if (V.play) setPlay(false); V.t = +rng.value; setSun(); later(); });
     function keys(e) {
       var pv = document.getElementById('k3dPrev'), box = pv || W;
       if (e.key === 'Escape') { e.stopPropagation(); if (pv) { pv.remove(); q('[data-k=save]').focus(); } else close(); }
@@ -252,21 +286,22 @@
     function tick(a, d) { load.all += a; load.done += d; if (!dead) stat.textContent = load.done < load.all ? '위성·지형·건물 불러오는 중 ' + load.done + '/' + load.all : ''; }
 
     var api = { close: close }; cur = { api: api };
-    dbg = KTS._dbg = { box: box, nBldg: 0, real: 0, guess: 0, none: 0, demOk: null, satOk: null, sat: '', texCount: 0, texRepeat: [], mine: null, renders: 0, disposed: false, view: V };
+    dbg = KTS._dbg = { box: box, nBldg: 0, real: 0, guess: 0, none: 0, demOk: null, satOk: null, sat: '', texCount: 0, texRepeat: [], mine: null, renders: 0, disposed: false, view: V, cats: { live: 0, shop: 0, biz: 0, etc: 0 }, play: false, night: 0, emissive: {} };
     setSun(); q('[data-k=close]').focus(); write();
     var t0 = document.createElement('canvas'), gl = null; try { gl = t0.getContext('webgl2') || t0.getContext('webgl'); } catch (e) { }
     if (!gl) { card('이 기기에서는 3D를 켤 수 없습니다 — 위성 지도·지적도 보기로 확인해 주세요', [['map', '지도·지적도 보기', 1], ['close', '닫기']]); return Promise.resolve(api); }
     var lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
     stat.textContent = '3D를 준비하는 중입니다…';
-    return three().then(function (T) { if (!dead) { S = scene(T); S.sun(); S.fetch(); } return api; }).catch(function () { broke(); return api; });
+    return three().then(function (T) { if (!dead) { S = scene(T); S.sun(); S.fetch(); setPlay(true); } return api; }).catch(function () { broke(); return api; });
 
     /* ---------- 장면 ---------- */
     function scene(T) {
       var R = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), el = R.domElement, mob = Math.min(g.innerWidth, g.innerHeight) < 768, raf = 0, texs = [];
       R.setPixelRatio(Math.min(g.devicePixelRatio || 1, 2)); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
       el.tabIndex = 0; el.setAttribute('aria-label', '3D 화면 — 끌어서 돌리고 두 손가락으로 확대합니다'); stage.insertBefore(el, stage.firstChild);
-      var sc = new T.Scene(), cam = new T.PerspectiveCamera(47, 1, 1, 5000); sc.fog = new T.Fog(0xcfe2f2, 700, 2200);
-      var hemi = new T.HemisphereLight(0xdcebff, 0x6b7280, 1.25), light = new T.DirectionalLight(0xffffff, 3); sc.add(hemi, light, light.target);
+      var sc = new T.Scene(), cam = new T.PerspectiveCamera(47, 1, 1, 5000); sc.fog = new T.Fog(0xd6ebfb, 700, 2200);
+      var hemi = new T.HemisphereLight(0xdcebff, 0x6b7280, 1.25), light = new T.DirectionalLight(0xffffff, 3), moon = new T.DirectionalLight(0x9db8ff, 0);
+      moon.position.set(-280, 520, 260); sc.add(hemi, light, light.target, moon, moon.target);
       light.castShadow = true; light.shadow.mapSize.set(mob ? 1024 : 2048, mob ? 1024 : 2048);
       var lc = light.shadow.camera; lc.left = lc.bottom = -360; lc.right = lc.top = 360; lc.near = 10; lc.far = 1600; light.shadow.bias = -0.0006; light.shadow.normalBias = 0.5;   /* 대각선(354m)까지 덮는다 */
       function tex(c, rep) { var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = Math.min(8, R.capabilities.getMaxAnisotropy()); if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; texs.push(t); dbg.texCount = texs.length; return t; }
@@ -285,9 +320,42 @@
       (function () { var l = gx.createLinearGradient(0, 0, 1024, 1024); l.addColorStop(0, '#3d5a80'); l.addColorStop(1, '#2b4465'); gx.fillStyle = l; gx.fillRect(0, 0, 1024, 1024); })();
       var gT = tex(gC), G = new T.PlaneGeometry(500, 500, SEG, SEG).rotateX(-Math.PI / 2), H = new Float32Array((SEG + 1) * (SEG + 1));
       var ground = new T.Mesh(G, new T.MeshLambertMaterial({ map: gT })); ground.receiveShadow = true; sc.add(ground);
-      var mW = new T.MeshLambertMaterial({ map: glass('#3c4f6b', '#9fd0e8', '#22304a'), vertexColors: true }), mR = new T.MeshLambertMaterial({ color: 0x41516b });
-      var mM = new T.MeshLambertMaterial({ map: glass('#ff7a1a', '#ffe3bd', '#b84a00', true), emissive: 0xffffff, emissiveMap: glass('#3a1800', '#000', '#3a1800', 'only'), emissiveIntensity: .9, vertexColors: true }), mT = new T.MeshLambertMaterial({ color: 0xd95a00, emissive: 0x331400 });
+      /* 건축 조감도 색 — 주거=크림 · 상업·근린=스카이블루/청록 · 업무·공공=슬레이트블루 · 기타=라이트그레이 · 대상=오렌지 */
+      var CAT = {
+        live: { wall: '#f2e6c9', pane: '#a4c5dc', frame: '#b59c78', roof: 0xd9c7a2, glow: .95 },
+        shop: { wall: '#7fc4d5', pane: '#d9f1f6', frame: '#2e6f80', roof: 0x4f96a8, glow: 1.05 },
+        biz: { wall: '#7d93b5', pane: '#bcd3ea', frame: '#324560', roof: 0x55698a, glow: .95 },
+        etc: { wall: '#b8c1cd', pane: '#dde6ef', frame: '#6a7382', roof: 0x8d97a6, glow: .8 }
+      };
+      var mats = [], glow = [], MATS = {};
+      function lam(o) { var m = new T.MeshLambertMaterial(o); mats.push(m); return m; }
+      function rnd(n) { var s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); }
+      /* 야경 불빛 — 검은 바탕에 창문 칸(4×2)마다 켜짐/꺼짐·커튼을 다르게. 유리창 격자와 같은 위치 */
+      function lights(ck, v) {
+        var c = cvs(256), x = c.getContext('2d'), prob = ck === 'own' ? .78 : ck === 'live' ? .5 : ck === 'shop' ? .6 : ck === 'biz' ? .46 : .28, seed = ck === 'live' ? 0 : ck === 'shop' ? 11 : ck === 'biz' ? 23 : ck === 'own' ? 37 : 51;
+        x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256);
+        for (var r = 0; r < 2; r++) for (var i = 0; i < 4; i++) {
+          if (rnd(i * 3.7 + r * 8.3 + v * 17.1 + seed) >= prob) continue;
+          var X = i * 64 + 9, Y2 = r * 128 + 26, tone = ['#ffd27a', '#ffc266', '#ffe4ad', '#fff0c8'][(i + r * 2 + v + seed) % 4];
+          x.fillStyle = tone; x.fillRect(X, Y2, 46, 76);
+          if (rnd(i * 5.1 + r * 2.9 + v * 4.3 + seed) < .35) { x.fillStyle = 'rgba(70,36,0,.35)'; x.fillRect(X, Y2, 46, 16 + Math.floor(rnd(i + r + seed) * 26)); }
+          x.fillStyle = '#000'; x.fillRect(X + 22, Y2, 2, 76);
+        }
+        return tex(c, true);
+      }
+      ['live', 'shop', 'biz', 'etc'].forEach(function (ck) {
+        var K = CAT[ck], mapT = glass(K.wall, K.pane, K.frame);
+        var m0 = lam({ map: mapT, emissive: 0xffffff, emissiveMap: lights(ck, 0), emissiveIntensity: 0, vertexColors: true });
+        var m1 = lam({ map: mapT, emissive: 0xffffff, emissiveMap: lights(ck, 1), emissiveIntensity: 0, vertexColors: true });
+        glow.push({ m: m0, k: K.glow }, { m: m1, k: K.glow * 1.12 });
+        MATS[ck] = { mats: [m0, m1], roof: lam({ color: K.roof }) };
+      });
+      var mM = lam({ map: glass('#ff7d1f', '#ffe7c4', '#b84800'), emissive: 0xffffff, emissiveMap: lights('own', 0), emissiveIntensity: 0, vertexColors: true });
+      glow.push({ m: mM, k: 1.8 });
+      var mT = lam({ color: 0xd95a00, emissive: 0x5a2200, emissiveIntensity: .35 });
+      glow.push({ m: mT, k: .55, base: .35 });
       var mO = new T.MeshBasicMaterial({ color: 0xff6b00, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), mE = new T.LineBasicMaterial({ color: 0xffc08a });
+      mats.push(mO, mE);
       var grp = new T.Group(), feats = null, top = 0; sc.add(grp);
 
       function xz(v) { return [(v[0] - lon) * mx, -(v[1] - lat) * 111132]; }
@@ -306,27 +374,27 @@
         return h > 0 ? { h: h, n: n || Math.max(1, Math.round(h / LV)), k: 'real' } : n > 0 ? { h: n * LV, n: n, k: 'guess' } : { h: 6, n: 2, k: 'none' };
       }
       function take(list) {
-        var a = []; list.forEach(function (f) { var P = rings(f.geometry); if (!P.length) return; P.sort(function (x, y) { return area(y[0]) - area(x[0]); }); var m = mid(P[0][0]); a.push({ p: f.properties || {}, P: P, m: m, r: Math.hypot(m[0], m[1]), a: area(P[0][0]) }); });
+        var a = []; list.forEach(function (f) { var P = rings(f.geometry); if (!P.length) return; P.sort(function (x, y) { return area(y[0]) - area(x[0]); }); var m = mid(P[0][0]); a.push({ p: f.properties || {}, P: P, m: m, r: Math.hypot(m[0], m[1]), a: area(P[0][0]), k: kindOf(f.properties) }); });
         function big(F) { return a.filter(F).sort(function (x, y) { return y.a - x.a; })[0]; }
         var own = (o.pnu && big(function (b) { return String(b.p.pnu || '') === String(o.pnu); })) || big(function (b) { return inRing(0, 0, b.P[0][0]) && (!mine.length || inMine(b.m) || inMine([0, 0])); }) || big(function (b) { return inMine(b.m); }) || null;
         a = a.filter(function (b) { return b === own || (Math.abs(b.m[0]) <= HALF && Math.abs(b.m[1]) <= HALF); }).sort(function (x, y) { return x.r - y.r; });
         dbg.total = a.length; a = a.slice(0, MAXB); if (own && a.indexOf(own) < 0) a[a.length - 1] = own;
-        dbg.real = dbg.guess = dbg.none = 0; a.forEach(function (b) { b.t = tall(b.p, b === own); dbg[b.t.k]++; }); dbg.nBldg = a.length; dbg.mine = own ? { h: own.t.h, floors: own.t.n, kind: own.t.k } : null;
+        dbg.real = dbg.guess = dbg.none = 0; dbg.cats = { live: 0, shop: 0, biz: 0, etc: 0 }; a.forEach(function (b) { b.t = tall(b.p, b === own); dbg[b.t.k]++; if (b !== own) dbg.cats[b.k] = (dbg.cats[b.k] || 0) + 1; }); dbg.nBldg = a.length; dbg.mine = own ? { h: own.t.h, floors: own.t.n, kind: own.t.k } : null;
         dbg.texRepeat = a.slice(0, 40).map(function (b) { return { floors: b.t.n, v: b.t.n / 2 }; }); return { list: a, own: own };
       }
-      function solid(list, wall, roof) {
-        var p = [], uv = [], col = [], tp = [];
+      function solid(list, wall, roof, seed) {
+        var p = [], uv = [], col = [], tp = [], sd = seed || 0;
         list.forEach(function (b, bi) {
-          var tint = .82 + (bi * 7 % 5) * .06;
+          var tint = .84 + ((bi * 7 + sd * 2) % 5) * .05, jr = 1 + (((bi * 3 + sd) % 3) - 1) * .035, jb = 1 + (((bi * 5 + sd) % 3) - 1) * .035, u0 = rnd(bi * 3.7 + sd * 1.9), vo = (bi + sd) % 2;
           b.P.forEach(function (P) {
             var y0 = Infinity; P[0].forEach(function (v) { y0 = Math.min(y0, hAt(v[0], v[1])); }); var base = y0 - 1.5, y1 = y0 + b.t.h; b.top = Math.max(b.top || -1e9, y1);
             P.forEach(function (r, ri) {
               var s = 0; for (var i = 0, n = r.length; i < n; i++) s += r[i][0] * r[(i + 1) % n][1] - r[(i + 1) % n][0] * r[i][1];
               if ((s > 0) !== (ri > 0)) r = r.slice().reverse();      /* 바깥벽이 밖을 보게 */
-              var u = 0; r.forEach(function (A, i) {
-                var B = r[(i + 1) % r.length], L = Math.hypot(B[0] - A[0], B[1] - A[1]) / 16, v0 = -1.5 / b.t.h * b.t.n / 2, v1 = b.t.n / 2;
+              var u = u0; r.forEach(function (A, i) {
+                var B = r[(i + 1) % r.length], L = Math.hypot(B[0] - A[0], B[1] - A[1]) / 16, v0 = -1.5 / b.t.h * b.t.n / 2 + vo, v1 = b.t.n / 2 + vo;
                 p.push(A[0], base, A[1], B[0], base, B[1], B[0], y1, B[1], A[0], base, A[1], B[0], y1, B[1], A[0], y1, A[1]);
-                uv.push(u, v0, u + L, v0, u + L, v1, u, v0, u + L, v1, u, v1); [.62, .62, 1, .62, 1, 1].forEach(function (k) { col.push(k * tint, k * tint, k * tint); }); u += L;
+                uv.push(u, v0, u + L, v0, u + L, v1, u, v0, u + L, v1, u, v1); [.62, .62, 1, .62, 1, 1].forEach(function (k) { col.push(k * tint * jr, k * tint, k * tint * jb); }); u += L;
               });
             });
             var V2 = P.map(function (r) { return r.map(function (v) { return new T.Vector2(v[0], v[1]); }); }), all = [].concat.apply([], P), F;
@@ -341,8 +409,16 @@
       function build() {
         wipe(); top = 0;
         if (feats) {
-          solid(feats.list.filter(function (b) { return b !== feats.own; }), mW, mR);
-          if (feats.own) { feats.own.top = null; var w = solid([feats.own], mM, mT); if (w) grp.add(new T.LineSegments(new T.EdgesGeometry(w.geometry, 20), mE)); top = feats.own.top || 0; }
+          var others = feats.list.filter(function (b) { return b !== feats.own; });
+          ['live', 'shop', 'biz', 'etc'].forEach(function (ck) {
+            var sub = others.filter(function (b) { return b.k === ck; }); if (!sub.length) return;
+            var M = MATS[ck];
+            for (var v = 0; v < M.mats.length; v++) {
+              var part = sub.filter(function (b, i) { return i % M.mats.length === v; });
+              if (part.length) solid(part, M.mats[v], M.roof, v + 1);
+            }
+          });
+          if (feats.own) { feats.own.top = null; var w = solid([feats.own], mM, mT, 3); if (w) grp.add(new T.LineSegments(new T.EdgesGeometry(w.geometry, 20), mE)); top = feats.own.top || 0; }
         }
         var b = []; mine.forEach(function (r) {       /* 내 땅 경계 — 땅을 따라 눕힌 오렌지 띠 */
           r.forEach(function (A, i) {
@@ -361,13 +437,40 @@
         if (feats) a.push(dbg.nBldg ? (dbg.total > dbg.nBldg ? '건물 ' + dbg.total + '동 중 가까운 ' + dbg.nBldg + '동' : '건물 ' + dbg.nBldg + '동') + (dbg.guess ? ' · 높이 추정 ' + dbg.guess + '동(층수×3.3m)' : '') + (dbg.none ? ' · 층수 자료 없음 ' + dbg.none + '동은 6m로 표시' : '') : '주변 건물 자료가 없습니다');
         else if (why.bldg) a.push('주변 건물 자료를 불러오지 못했습니다');
         a.push(dbg.demOk ? '고도 과장 ×1.5 · 그림자 배수는 평지 기준' : '지형 높낮이 없음(평평한 바닥)');
-        hud.innerHTML = a.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join(''); return a;
+        hud.innerHTML = a.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + (feats ? '<span class="k3lg" aria-label="건물 색 안내"><i style="background:#f2e6c9"></i>주거<i style="background:#7fc4d5"></i>상업·근린<i style="background:#7d93b5"></i>업무·공공<i style="background:#ff6b00"></i>내 건물</span>' : ''); return a;
       }
-      var skyC = ['#5f93c9', '#cfe2f2'];
+      var skyC = ['#4a86cf', '#8bb8e4', '#d6ebfb'];
+      var C = {
+        sunLow: new T.Color('#ff8a3f'), sunHigh: new T.Color('#fff7ea'),
+        hemiDay: new T.Color('#dcebff'), hemiNight: new T.Color('#5e76b8'), hemiWarm: new T.Color('#ffd7ad'),
+        gndDay: new T.Color('#6b7280'), gndNight: new T.Color('#141c30')
+      };
+      function hex2rgb(h) { h = h.charAt(0) === '#' ? h.slice(1) : h; var n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+      function rgb2hex(c) { return '#' + c.map(function (v) { var s = Math.round(clamp(v, 0, 255)).toString(16); return s.length < 2 ? '0' + s : s; }).join(''); }
+      function lerpRgb(a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; }
+      function smooth(e0, e1, x) { var t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); }
+      function mixv(a, b, k) { return a + (b - a) * k; }
+      function skyPrep(A) { return A.map(function (s) { return [s[0], hex2rgb(s[1]), hex2rgb(s[2]), hex2rgb(s[3])]; }); }
+      /* 하늘 그라데이션 — 해 고도(°)에 따른 세 정지점: 맑은 낮 · 보라/주황 노을 · 딥네이비 밤 (아침은 살짝 분홍빛) */
+      var SKYE = skyPrep([[-24, '#081128', '#0c1a3a', '#142345'], [-9, '#0b1633', '#152546', '#22335f'], [-3, '#182a5a', '#4b3f7e', '#a85a72'], [1, '#3a4f8e', '#94548c', '#ff8f55'], [6, '#5478b6', '#a08ab0', '#ffb377'], [14, '#4c85cd', '#8fb8e4', '#cfe6f8'], [28, '#4a86cf', '#8bb8e4', '#d6ebfb']]);
+      var SKYM = skyPrep([[-24, '#081128', '#0c1a3a', '#142345'], [-9, '#0b1633', '#152546', '#263866'], [-3, '#1a2c5c', '#50447f', '#b56c7c'], [1, '#3d5492', '#a06490', '#ffa66a'], [6, '#577db9', '#a894b0', '#ffc48f'], [14, '#4c85cd', '#8fb8e4', '#cfe6f8'], [28, '#4a86cf', '#8bb8e4', '#d6ebfb']]);
+      function skyAt(a, am) {
+        var A = am ? SKYM : SKYE, i, k;
+        if (a <= A[0][0]) return [rgb2hex(A[0][1]), rgb2hex(A[0][2]), rgb2hex(A[0][3])];
+        if (a >= A[A.length - 1][0]) { k = A[A.length - 1]; return [rgb2hex(k[1]), rgb2hex(k[2]), rgb2hex(k[3])]; }
+        for (i = 0; i < A.length - 1; i++) if (a <= A[i + 1][0]) { k = smooth(A[i][0], A[i + 1][0], a); return [rgb2hex(lerpRgb(A[i][1], A[i + 1][1], k)), rgb2hex(lerpRgb(A[i][2], A[i + 1][2], k)), rgb2hex(lerpRgb(A[i][3], A[i + 1][3], k))]; }
+        return ['#4a86cf', '#8bb8e4', '#d6ebfb'];
+      }
       function doSun() {
-        var a = sun.alt, A = Math.max(a, .5) * RAD, Z = sun.az * RAD, k = clamp(a / 25, 0, 1), up = a > 0;
-        light.position.set(800 * Math.cos(A) * Math.sin(Z), 800 * Math.sin(A), -800 * Math.cos(A) * Math.cos(Z)); light.intensity = up ? .9 + 2.3 * k : 0; light.color.setHSL(.085, 1 - k * .75, .62 + .3 * k); hemi.intensity = up ? .85 + .45 * k : .45;
-        skyC = !up ? ['#0d1830', '#2a3b5c'] : a < 10 ? ['#6f86b4', '#f3c79c'] : ['#5f93c9', '#cfe2f2']; stage.style.background = 'linear-gradient(' + skyC.join(',') + ')'; sc.fog.color.set(skyC[1]);
+        var a = sun.alt, A = Math.max(a, .5) * RAD, Z = sun.az * RAD, k = clamp(a / 28, 0, 1), dayF = smooth(-4, 10, a), nightF = 1 - smooth(-6, 2.5, a), low = smooth(-1.5, 3, a), warm = smooth(-3, 2, a) * (1 - smooth(7, 18, a));
+        light.position.set(800 * Math.cos(A) * Math.sin(Z), 800 * Math.sin(A), -800 * Math.cos(A) * Math.cos(Z));
+        light.intensity = low * (.95 + 2.25 * k); light.color.copy(C.sunLow).lerp(C.sunHigh, smooth(2, 22, a));
+        hemi.intensity = mixv(.36, .86 + .46 * k, dayF); hemi.color.copy(C.hemiNight).lerp(C.hemiDay, dayF).lerp(C.hemiWarm, warm * .45); hemi.groundColor.copy(C.gndNight).lerp(C.gndDay, dayF);
+        moon.intensity = nightF * .8;
+        for (var i = 0; i < glow.length; i++) { var o = glow[i]; o.m.emissiveIntensity = (o.base || 0) + nightF * o.k; }
+        skyC = skyAt(a, V.t < 720); stage.style.background = 'linear-gradient(' + skyC.join(',') + ')'; sc.fog.color.set(skyC[2]);
+        dbg.night = +nightF.toFixed(3); dbg.day = +dayF.toFixed(3); dbg.alt = +a.toFixed(2); dbg.sunI = +light.intensity.toFixed(2); dbg.moonI = +moon.intensity.toFixed(2); dbg.sky = skyC.slice();
+        dbg.emissive = { target: +mM.emissiveIntensity.toFixed(3), others: +glow[0].m.emissiveIntensity.toFixed(3) };
         R.shadowMap.needsUpdate = true; draw();
       }
       function aim() {
@@ -434,7 +537,7 @@
         size: resize, sun: doSun, fetch: fetchAll, info: info, sky: function () { return skyC; },
         canvas: function () { if (raf) cancelAnimationFrame(raf); paint(); return el; },
         free: function () {
-          cancelAnimationFrame(raf); el.removeEventListener('webglcontextlost', lost); wipe(); G.dispose(); [ground.material, mW, mR, mM, mT, mO, mE].forEach(function (m) { m.dispose(); }); texs.forEach(function (t) { t.dispose(); });
+          cancelAnimationFrame(raf); el.removeEventListener('webglcontextlost', lost); wipe(); G.dispose(); [ground.material].concat(mats).forEach(function (m) { m.dispose(); }); texs.forEach(function (t) { t.dispose(); });
           light.shadow.dispose(); R.dispose(); R.forceContextLoss(); el.remove(); dbg.disposed = true;
         }
       };
