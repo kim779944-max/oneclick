@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>통합 매물장 (복제본)</title>
+<meta name="claude:search" content="부동산 중개용 통합 매물장. 매물을 붙여넣으면 AI가 점수를 매기고, 손님마다 맞는 물건을 화살표로 이어 주고, 사람 사이 관계를 A·B·C로 나눠 보내면 안 되는 사람을 막습니다. 발송 대기열과 발송 기록, PC용 매칭 지도와 휴대폰용 요약 화면이 있습니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text&family=Inter:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--panel:light-dark(#f4f6f6,#152125);--ink:light-dark(#14161a,#e8eef0);--mute:light-dark(#56606a,#9aabb0);--line:light-dark(#d3d9dc,#2a3a3f);--teal:#0b5d63;--tealx:light-dark(#0b5d63,#5fc3c9);--red:#c8321e;--amber:#b7791f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,Pretendard,"Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}
+h1{font:400 clamp(30px,4vw,44px)/1.05 "Libre Caslon Text",Pretendard,serif;margin:0}
+h2{font-size:21px;margin:0 0 8px}
+p{margin:6px 0}
+header{padding:24px max(4vw,16px) 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end;border-bottom:1px solid var(--line)}
+.sub{color:var(--mute);max-width:66ch}
+.kpi{display:flex;gap:18px;flex-wrap:wrap}
+.kpi div{min-width:84px}.kpi b{display:block;font-size:34px;line-height:1;font-variant-numeric:tabular-nums}.kpi span{font-size:13px;color:var(--mute)}
+.kpi .hot b{color:var(--tealx)}
+nav{display:flex;gap:4px;padding:0 max(4vw,16px);border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:0;background:var(--bg);z-index:5}
+nav button{flex:none;background:none;border:0;border-bottom:3px solid transparent;padding:12px 12px;font:inherit;font-weight:600;color:var(--mute);cursor:pointer;min-height:44px}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--teal)}
+main{padding:20px max(4vw,16px) 60px;max-width:1240px}
+.note{margin:12px max(4vw,16px) 0;padding:10px 14px;background:var(--panel);border-left:4px solid var(--red)}
+textarea,input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 11px;width:100%}
+:focus-visible{outline:3px solid var(--tealx);outline-offset:2px}
+.btn{min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.pri{background:var(--teal);color:#fff;border-color:var(--teal)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.row>input,.row>select{flex:1 1 180px;width:auto}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 4px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.box{background:var(--panel);border-radius:10px;padding:16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+.meta{font-size:13px;color:var(--mute)}
+.g{display:inline-block;min-width:28px;text-align:center;font-weight:700;border-radius:4px;padding:1px 6px;font-size:13px;color:#fff}
+.gA{background:var(--teal)}.gB{background:var(--amber)}.gC{background:var(--red)}
+.st{font-size:13px;font-weight:600}
+.score{font-weight:700;font-variant-numeric:tabular-nums}
+.sw{display:flex;align-items:center;gap:10px;min-height:44px}
+.sw input{width:22px;height:22px;flex:none}
+.empty{color:var(--mute);padding:20px 0}
+.spin{color:var(--tealx);font-weight:600}
+pre{white-space:pre-wrap;background:var(--panel);border-radius:8px;padding:12px;font:14px/1.6 Pretendard,system-ui,sans-serif}
+#map{width:100%;display:block;background:var(--panel);border-radius:10px}
+.sum{font-size:20px;line-height:1.5;background:var(--panel);border-radius:10px;padding:18px}
+.sumlist div{padding:10px 0;border-bottom:1px solid var(--line)}
+.only-pc{}.only-m{display:none}
+@media(max-width:760px){header{grid-template-columns:1fr}.only-pc{display:none}.only-m{display:block}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:12px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div>
+    <h1>통합 매물장</h1>
+    <p class="sub">기존 매물장은 그대로 두고 만든 복제본이에요. 링크로 화면은 열려도, 저장된 매물·손님·관계는 사장님 계정으로 들어왔을 때만 보여요. 매물 → AI 점수 → 손님 매칭 → A·B·C 관계 확인 → 발송 → 기록까지 한 곳에서.</p>
+  </div>
+  <div class="kpi" aria-live="polite">
+    <div><b id="kL">0</b><span>매물</span></div>
+    <div><b id="kQ">0</b><span>발송 대기</span></div>
+    <div class="hot"><b id="kS">0</b><span>오늘 보냄</span></div>
+    <div><b id="kR">0</b><span>답장</span></div>
+  </div>
+</header>
+<nav role="tablist">
+  <button data-v="home" aria-selected="true">요약</button>
+  <button data-v="list" aria-selected="false">매물장</button>
+  <button data-v="people" aria-selected="false">손님·업자</button>
+  <button data-v="rel" aria-selected="false">관계 A·B·C</button>
+  <button data-v="map" aria-selected="false">매칭 지도</button>
+  <button data-v="send" aria-selected="false">발송·기록</button>
+  <button data-v="set" aria-selected="false">설정·말투</button>
+</nav>
+<p id="note" class="note" hidden></p>
+<main>
+
+<section id="v-home" class="view">
+  <div class="sum" id="sumText">불러오는 중…</div>
+  <h2 style="margin-top:22px">오늘 매칭된 것</h2>
+  <div class="sumlist" id="sumList"></div>
+</section>
+
+<section id="v-list" class="view" hidden>
+  <div class="grid2">
+    <div>
+      <h2>매물 넣기</h2>
+      <p class="sub">문자·카톡·카페·공매 글을 그대로 붙여넣으세요. 여러 건이 섞여 있어도 AI가 나눠요.</p>
+      <label for="inFrom">누구한테 받은 물건인가요 (관계 확인용)</label>
+      <select id="inFrom"></select>
+      <label for="inText">매물 글</label>
+      <textarea id="inText" rows="9" placeholder="화성 송산면 토지 1,200평 계획관리 평당 85만 급매&#10;도로 접함, 남향 완만"></textarea>
+      <div class="row"><button id="inGo" class="btn pri">AI로 정리·점수·매칭</button><span id="inMsg" class="meta"></span></div>
+    </div>
+    <div class="box">
+      <h2>AI 선별 기준</h2>
+      <p class="meta">같은 물건 합치기: 지번이 같거나, 지역·종류가 같고 면적 5%·가격 15% 안쪽이면 하나로 합치고 가격이 바뀌면 경고해요. 확인한 지 14일 넘은 물건과 완료·숨김 물건은 매칭에서 빠져요. 70점 이상만 손님에게 갑니다. 아래 표에서 좋다·별로를 눌러 주시면 다음 점수에 반영돼요.</p>
+      <div class="row"><label for="cut" style="margin:0">통과 점수</label><input id="cut" type="number" min="0" max="100" value="70" style="flex:0 0 90px"></div>
+      <h2 style="margin-top:16px">손님 찾는 물건 역검색</h2>
+      <p class="meta">손님 조건마다 카페·밴드에서 급매·교환 글을 찾는 지시문이에요(경매·공매는 뺌). PC Claude Code에 붙여넣고, 결과를 왼쪽 매물 넣기에 붙이면 원문 링크까지 같이 들어와요.</p>
+      <div class="row"><button id="rvCmd" class="btn pri">역검색 지시문 복사</button><span id="rvMsg" class="meta"></span></div>
+    </div>
+  </div>
+  <div class="row"><input id="lq" type="search" placeholder="지역·종류 검색"></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>점수</th><th>물건</th><th>받은 곳</th><th>상태</th><th>판단</th><th></th></tr></thead><tbody id="lBody"></tbody></table></div>
+</section>
+
+<section id="v-people" class="view" hidden>
+  <div class="grid2">
+    <div>
+      <h2>사람 넣기</h2>
+      <div class="grid2" style="gap:8px">
+        <div><label for="pName">이름</label><input id="pName" placeholder="남OO"></div>
+        <div><label for="pHon">내가 부르는 호칭</label><input id="pHon" placeholder="남 사장님"></div>
+        <div><label for="pRole">구분</label><select id="pRole"><option>손님</option><option>업자</option><option>손님·업자</option></select></div>
+        <div><label for="pCh">보내는 곳</label><select id="pCh"><option>카톡</option><option>문자</option></select></div>
+      </div>
+      <label for="pWant">찾는 조건</label><input id="pWant" placeholder="화성·평택 토지 500평 이상, 10억 이내">
+      <label for="pPhone">연락처</label><input id="pPhone" inputmode="tel">
+      <div class="sw"><input type="checkbox" id="pOk"><label for="pOk" style="margin:0;font-size:15px;color:var(--ink)">매물 받기 동의함</label></div>
+      <div class="row"><button id="pAdd" class="btn pri">추가</button><span id="pMsg" class="meta"></span></div>
+    </div>
+    <div class="box">
+      <h2>호칭 통일</h2>
+      <p class="meta">사람마다 부르는 호칭이 다르면 메시지에 그대로 들어가요. 비워 두면 "이름 사장님"으로 씁니다. 표에서 바로 고칠 수 있어요.</p>
+    </div>
+  </div>
+  <div class="scroll"><table class="stack"><thead><tr><th>이름</th><th>호칭</th><th>구분</th><th>조건</th><th>채널</th><th>동의</th><th>자동</th><th></th></tr></thead><tbody id="pBody"></tbody></table></div>
+</section>
+
+<section id="v-rel" class="view" hidden>
+  <div class="grid2">
+    <div>
+      <h2>관계 넣기</h2>
+      <p class="sub">"이 둘은 서로 소통한다"만 넣으세요. 그 둘은 C(보내면 안 됨)가 되고, 한 다리 건너면 B(주의), 엮인 게 없으면 A(보내도 됨)로 자동 계산돼요.</p>
+      <div class="row"><select id="rA" aria-label="사람 1"></select><select id="rB" aria-label="사람 2"></select></div>
+      <div class="row"><button id="rAdd" class="btn pri">소통하는 사이로 기록</button><span id="rMsg" class="meta"></span></div>
+    </div>
+    <div class="box">
+      <h2>그룹 잡기</h2>
+      <p class="meta">누를 때만 AI가 같은 물건이 누구누구한테서 겹쳐 들어왔는지와 기록된 관계를 보고 새 관계를 제안해요. 맞다를 눌러야 확정됩니다.</p>
+      <div class="row"><button id="gGo" class="btn pri">그룹 잡기</button><span id="gMsg" class="meta"></span></div>
+      <div id="gList"></div>
+    </div>
+  </div>
+  <h2 style="margin-top:20px">기록된 관계 (C)</h2>
+  <div id="rList"></div>
+</section>
+
+<section id="v-map" class="view" hidden>
+  <div class="only-pc">
+    <p class="sub">왼쪽 물건에서 오른쪽 사람으로 화살표가 이어져요. <span class="g gA">A</span> 보내도 됨 · <span class="g gB">B</span> 주의 · <span class="g gC">C</span> 막힘(빨간 점선). 굵은 선은 이미 보낸 것.</p>
+    <svg id="map" role="img" aria-label="매칭 지도"></svg>
+  </div>
+  <div class="only-m"><p class="sub">휴대폰에서는 지도 대신 글로 보여 드려요.</p><div class="sumlist" id="mapText"></div></div>
+</section>
+
+<section id="v-send" class="view" hidden>
+  <div class="grid2">
+    <div class="box">
+      <h2>발송 스위치</h2>
+      <div class="row"><button id="stopBtn" class="btn" style="border-color:var(--red);color:var(--red)">긴급 멈춤</button><span id="stopMsg" class="meta"></span></div>
+      <div class="sw"><input type="checkbox" id="sAuto"><label for="sAuto" style="margin:0;font-size:15px;color:var(--ink)">자동 발송 (끄면 대기함에 쌓이고 직접 보냄)</label></div>
+      <div class="sw"><input type="checkbox" id="sKakao"><label for="sKakao" style="margin:0;font-size:15px;color:var(--ink)">카톡 자동</label></div>
+      <div class="sw"><input type="checkbox" id="sSms"><label for="sSms" style="margin:0;font-size:15px;color:var(--ink)">문자 자동</label></div>
+      <div class="sw"><input type="checkbox" id="sRev" checked><label for="sRev" style="margin:0;font-size:15px;color:var(--ink)">보내기 전에 내가 먼저 리스트로 확인 (원문 링크 포함)</label></div>
+      <div class="row"><label for="sCap" style="margin:0">하루 전체 최대</label><input id="sCap" type="number" min="1" max="50" value="20" style="flex:0 0 80px"><span>건 (모든 손님 합쳐서 · 한 손님에게는 하루 1건)</span></div>
+      <p class="meta">밤 9시~아침 8시에 들어온 물건은 다음 날 9~10시 반 사이, 낮에 들어온 건 20~40분 뒤에 잡혀요. 받는 사람끼리는 최소 10분씩 띄우고, PC 발송기도 건마다 1~4분 쉬어요. 같은 손님에게 같은 물건은 두 번 안 나가요. 답장 온 손님은 3일 동안 자동 발송이 멈추고 맨 위로 올라와요. B 등급은 자동이어도 확인을 거칩니다.</p>
+    </div>
+    <div>
+      <h2>PC 발송기에 넘기기</h2>
+      <p class="sub">시간이 된 예약 건을 PC의 Claude Code가 업무용 카톡·문자로 보내도록 지시문을 만들어요. 보낸 뒤 결과를 아래에 붙여넣으면 기록이 쌓여요.</p>
+      <div class="row"><button id="xCmd" class="btn pri">지금 보낼 것 지시문 복사</button><span id="xMsg" class="meta"></span></div>
+      <label for="xRes">발송 결과 붙여넣기 (예: 보냄: 12, 15 / 실패: 18)</label>
+      <textarea id="xRes" rows="2"></textarea>
+      <div class="row"><button id="xApply" class="btn">결과 반영</button><span id="xMsg2" class="meta"></span></div>
+    </div>
+  </div>
+  <p class="meta">보내는 순서: 답장 온 손님 → 이미 받고 있는 손님 → 아직 반응 없는 손님. 같은 순서 안에서는 예정 시간 빠른 순.</p>
+  <div class="row"><select id="sf" aria-label="상태"><option value="">전체</option><option>대기</option><option>예약</option><option>전달</option><option>보냄</option><option>답장</option><option>막힘</option><option>취소</option></select></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>번호</th><th>받는 사람</th><th>물건</th><th>등급</th><th>예정</th><th>상태</th><th>메시지</th><th></th></tr></thead><tbody id="sBody"></tbody></table></div>
+</section>
+
+<section id="v-set" class="view" hidden>
+  <div class="grid2">
+    <div>
+      <h2>보내는 사람</h2>
+      <label for="cAg">소속 중개법인 이름</label><input id="cAg">
+      <label for="cPh">법인 대표 번호 (착신 전환)</label><input id="cPh" inputmode="tel">
+      <label for="cOpt">무료 수신거부 번호</label><input id="cOpt" inputmode="tel">
+      <div class="row"><button id="cSave" class="btn pri">저장</button><span id="cMsg" class="meta"></span></div>
+    </div>
+    <div>
+      <h2>내 말투</h2>
+      <p class="sub">평소 카톡·문자로 보낸 글을 10~20개 붙여넣고 "말투 분석"을 누르세요. 그다음부터 모든 메시지를 이 말투로 써요.</p>
+      <textarea id="tSamp" rows="8" placeholder="사장님 화성 송산 토지 하나 나왔는데요 평당 85에 급매입니다 한번 보세요~"></textarea>
+      <div class="row"><button id="tGo" class="btn pri">말투 분석</button><span id="tMsg" class="meta"></span></div>
+      <label>분석된 말투</label><pre id="tProf">아직 없어요</pre>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const str=(v,n=600)=>v==null?'':String(v).slice(0,n);
+const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)).replace(/[^A-Za-z0-9-]/g,'');
+const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const hm=t=>{if(!t)return '';const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+let db=null,sample=null,L=[],P=[],R=[],M=[],conf={},ready=false,sug=[];
+const note=t=>{$('#note').hidden=!t;$('#note').textContent=t||''};
+const copy=async(t,el)=>{try{await navigator.clipboard.writeText(t);el.textContent='복사했어요'}catch{el.textContent='복사가 막혔어요'}};
+const ok=el=>{if(!db){el.textContent='저장소 연결이 없어요. claude.ai에서 열어 주세요.';return false}if(!ready){el.textContent='불러오는 중이에요.';return false}return true};
+const aiOk=el=>{if(!sample){el.textContent='AI는 claude.ai에서 열었을 때만 돼요.';return false}return ok(el)};
+const aiErr=(e,el)=>{el.textContent=e&&e.code==='rate_limited'?'AI 사용량이 잠시 막혔어요. 조금 뒤에 다시.':'AI 처리 중 문제가 생겼어요.'};
+
+/* 탭 */
+const VIEWS=['home','list','people','rel','map','send','set'];
+const show=v=>{document.querySelectorAll('.view').forEach(s=>s.hidden=s.id!=='v-'+v);document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));if(v==='map')drawMap()};
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{show(b.dataset.v);history.replaceState(null,'','#'+b.dataset.v)}));
+const fromHash=()=>{const v=location.hash.slice(1);if(VIEWS.includes(v))show(v)};addEventListener('hashchange',fromHash);fromHash();
+
+/* 관계 등급: 물건 준 사람 s → 받는 사람 r */
+const nb=id=>new Set(R.filter(x=>x.a===id||x.b===id).map(x=>x.a===id?x.b:x.a));
+const grade=(s,r)=>{if(!s)return 'A';if(s===r)return 'C';const n=nb(s);if(n.has(r))return 'C';for(const k of n)if(nb(k).has(r))return 'B';return 'A'};
+const pOf=id=>P.find(p=>p._id===id);const lOf=id=>L.find(l=>l._id===id);
+const hon=p=>p?(p.hon||((p.name||'')+' 사장님')):'';
+const line=l=>[l.region,l.type,l.deal,l.price,l.area].filter(Boolean).join(' · ');
+
+/* 예약 시간: 낮이면 20~40분 뒤, 밤이면 다음날 9:00~10:30 */
+const slot=t=>{const d=new Date(t),h=d.getHours();if(h>=8&&h<21){const x=t+(20+Math.random()*20)*60000;const e=new Date(x);if(e.getHours()<21)return x}
+  const n=new Date(t);if(h>=8)n.setDate(n.getDate()+1);n.setHours(9,0,0,0);return n.getTime()+Math.random()*90*60000};
+const autoFor=p=>conf.autoAll&&(p.ch==='카톡'?conf.autoKakao:conf.autoSms)&&p.auto!==false;
+
+/* 말투로 메시지 쓰기 */
+const compose=async(l,p)=>{
+  const r=await sample.json(`너는 부동산 중개인 본인이 되어 손님에게 매물 소개 메시지를 쓴다. 아래 '내 말투'를 그대로 흉내 내라(어미, 길이, 이모티콘, 줄바꿈 습관까지). 첫머리에 호칭 "${hon(p)}"을 그대로 쓴다. 3~5줄. 과장·지어낸 정보 금지, 매물 정보에 있는 것만. ${p.ch==='문자'?'문자이므로 맨 앞에 "(광고)"를, 맨 끝에 "무료수신거부 '+(conf.optout||'080-000-0000')+'"를 넣어라.':''} 맨 끝 줄에 "${conf.agency||'소속 중개법인'} ${conf.phone||''}"를 넣어라. 중개보조원 개인 이름·번호는 넣지 마라.
+내 말투: ${conf.tone||'짧고 편한 존댓말, "~요" 체, 핵심만'}
+매물: ${JSON.stringify({제목:l.title,정보:line(l),특징:l.features})}
+손님 조건: ${p.want||''}
+JSON만: {"text":""}`,{modelTier:'default'});
+  return str(r&&r.text,800)};
+
+/* 매물 넣기 */
+/* 같은 손님에게 같은 물건이 이미 나갔거나 나갈 예정인지 */
+const LIVE=['대기','예약','전달','보냄','답장'];
+const already=(lid,pid)=>M.some(m=>m.lid===lid&&m.pid===pid&&LIVE.includes(m.status));
+const fresh=l=>(l.status||'유효')==='유효'&&(Date.now()-(l.checkedAt||l.createdAt||0))<(+conf.staleDays||14)*864e5;
+/* 받는 사람 사이 간격: 이미 잡힌 예약과 최소 10분 띄움 */
+const spaced=t=>{let x=t;const taken=M.filter(m=>['예약','대기'].includes(m.status)).map(m=>m.at||0).sort((a,b)=>a-b);
+  for(const y of taken)if(Math.abs(y-x)<10*60000)x=y+(10+Math.random()*8)*60000;return x};
+const makeMatch=async(l,pid,from,now,k)=>{const p=pOf(pid);if(!p||already(l._id,pid))return 0;
+  const g=grade(from,pid);const hotStop=M.some(m=>m.pid===pid&&m.status==='답장'&&now-(m.replyAt||0)<3*864e5);
+  const st=g==='C'?'막힘':(!p.ok||conf.review!==false||hotStop?'대기':(g==='A'&&autoFor(p)?'예약':'대기'));
+  const why=g==='C'?(from===pid?'물건 준 사람 본인':'직접 소통 사이'):!p.ok?'동의 전':hotStop?'답장 온 손님 — 직접 응대':(conf.review!==false?'내 확인 대기':g==='B'?'B 주의':'');
+  const text=g==='C'?'':await compose(l,p);
+  let at=slot(now);if(st!=='막힘')at=spaced(at);
+  await db.doc('matches/'+uid()).set({no:(M.reduce((m,x)=>Math.max(m,+x.no||0),0)+k+1),lid:l._id,pid,grade:g,status:st,at,text,ch:p.ch,sentAt:0,createdAt:now,why,priceAt:l.price||''});return 1};
+
+$('#inGo').addEventListener('click',async()=>{
+  const el=$('#inMsg'),t=$('#inText').value.trim();if(!t){el.textContent='붙여넣은 글이 없어요.';return}if(!aiOk(el))return;
+  const btn=$('#inGo');btn.disabled=true;el.innerHTML='<span class="spin">AI가 나누고 점수 매기는 중…</span>';
+  let step='AI 정리';
+  try{
+    const from=$('#inFrom').value||'';
+    const liked=L.filter(x=>x.verdict).slice(0,20).map(x=>({물건:x.title+' '+line(x),판단:x.verdict}));
+    const buyers=P.filter(p=>/손님/.test(p.role)).map(p=>({id:p._id,조건:p.want}));
+    const known=L.slice(0,200).map(l=>({id:l._id,t:l.title,i:line(l)}));
+    const r=await sample.json(`한국 부동산 중개 보조. 아래 글에서 매물을 나눠 정리하고, 각 매물에 0~100 점수와 이유(30자 이내)를 매겨라. 경매·공매 물건은 빼라. 점수 기준: 시세 대비 싼 정도(임대가 있으면 연 임대 ÷ 목표 수익률로 본 적정가 대비), 도로·경사·용도 같은 실사용성, 급매·교환 여부. 사장님이 전에 내린 판단을 참고해 기준을 맞춰라. 글에 없는 값은 빈칸, 지어내지 마라.
+같은 물건 판단: 아래 '이미 있는 매물' 중 지번이 같거나, 지역·종류가 같고 면적 차이 5% 이내·가격 차이 15% 이내면 같은 물건이다. 그때 same에 그 id를 넣어라.
+글에 "계약완료", "거래완료", "보류", "빠졌" 같은 말이 있으면 status를 "완료"로, "가격 조정", "인하" 등은 새 가격을 price에 넣어라.
+그리고 각 매물이 조건에 맞는 손님 id를 골라라(지역·종류·예산이 맞을 때만).
+사장님 판단 예: ${JSON.stringify(liked)}
+이미 있는 매물: ${JSON.stringify(known)}
+손님: ${JSON.stringify(buyers)}
+글: ${t.slice(0,30000)}
+JSON만: {"items":[{"same":"","status":"유효|완료","title":"지역+종류+핵심 한 줄","region":"","type":"토지|아파트|단독·전원주택|상가|공장·창고|빌라|오피스텔|기타","deal":"매매|전세|월세|교환","price":"","area":"","features":"80자 이내","url":"글에 있는 https 원문 주소","score":0,"reason":"","match":["손님id"]}]}`,{modelTier:'default'});
+    const items=Array.isArray(r&&r.items)?r.items:[];
+    if(!items.length){el.textContent='이 글에서 매물을 찾지 못했어요. 주소·가격이 들어 있는지 확인해 주세요. (등록 안 됨)';return}
+    const now=Date.now();let nl=0,nu=0,nm=0,nx=0,warn=[];
+    const ids=new Set(P.map(p=>p._id)),lids=new Set(L.map(l=>l._id));
+    step='저장';
+    for(const o of items){if(!o||typeof o!=='object')continue;
+      const nw={title:str(o.title,120),region:str(o.region,60),type:str(o.type,30),deal:str(o.deal,20),price:str(o.price,60),area:str(o.area,60),features:str(o.features,200),url:/^https:\/\//.test(o.url||'')?str(o.url,400):'',score:Math.max(0,Math.min(100,Math.round(+o.score||0))),reason:str(o.reason,80)};
+      let l;
+      if(o.same&&lids.has(o.same)){const old=lOf(o.same);const pat={checkedAt:now,raw:t.slice(0,1500),also:[...new Set([...(old.also||[]),from].filter(Boolean))]};
+        if(o.status==='완료')pat.status='완료';
+        if(nw.price&&nw.price!==old.price){pat.price=nw.price;pat.priceHist=[...(old.priceHist||[]),{p:old.price,at:old.checkedAt||old.createdAt}].slice(-10);warn.push(old.title+' 가격 '+old.price+' → '+nw.price)}
+        await db.doc('listings/'+o.same).update(pat);l={...old,...pat};nu++;
+        /* 가격이 바뀌었거나 완료면, 아직 안 나간 메시지를 멈춤 */
+        for(const m of M.filter(m=>m.lid===o.same&&['대기','예약'].includes(m.status))){
+          if(pat.status==='완료'){await db.doc('matches/'+m._id).update({status:'취소',why:'거래 완료'});nx++}
+          else if(pat.price){await db.doc('matches/'+m._id).update({status:'대기',why:'가격 변동 — 문구 확인',text:(m.text||'').split(old.price).join(pat.price)});nx++}}
+      }else{if(o.status==='완료')continue;const id=uid();l={...nw,_id:id,from,also:[],verdict:'',status:'유효',raw:t.slice(0,1500),createdAt:now,checkedAt:now};
+        const {_id,...doc}=l;await db.doc('listings/'+id).set(doc);nl++}
+      if(!fresh(l)||l.score<(+$('#cut').value||70))continue;
+      step='매칭';
+      for(const pid of (Array.isArray(o.match)?o.match:[]))if(ids.has(pid))nm+=await makeMatch(l,pid,l.from||from,now,nm)}
+    $('#inText').value='';
+    el.textContent=`새 매물 ${nl}건, 같은 물건 합침 ${nu}건, 매칭 ${nm}건${nx?`, 멈춘 발송 ${nx}건`:''}.${warn.length?' 가격 변동: '+warn.join(' / '):''}`;
+  }catch(e){el.textContent=`${step} 단계에서 실패했어요: ${e&&e.code==='rate_limited'?'AI 사용량이 잠시 막혔어요':(e&&e.message)||'알 수 없는 오류'}. 등록 안 된 것은 다시 눌러 주세요.`}finally{btn.disabled=false}});
+
+/* 역검색 */
+$('#rvCmd').addEventListener('click',()=>{const el=$('#rvMsg');const bs=P.filter(p=>/손님/.test(p.role)&&p.want);if(!bs.length){el.textContent='조건이 적힌 손님이 없어요.';return}
+  const t=`[손님 찾는 물건 역검색]
+어사이드 MCP의 repl(리플) 도구로 어사이드 브라우저를 직접 조작해서 해 줘. 어사이드 안의 AI(exec)는 쓰지 마. 내가 가입해 둔 부동산 카페·밴드에서 최근 3일 안에 올라온 글만 봐.
+손님 조건마다 "급매", "급처분", "교환", "맞교환"을 붙여 검색해서, 조건에 맞는 팝니다·교환 글을 찾아 줘. 경매·공매 글은 빼. 손님당 최대 5건.
+읽기만 하고 글쓰기·댓글·쪽지는 하지 마.
+글마다 이렇게 적어 줘.
+---
+손님: (아래 손님 이름)
+출처: (카페 이름)
+링크: (https 원문 주소)
+작성일:
+제목:
+본문: (500자까지, 글 그대로)
+---
+손님 조건:
+${bs.map(p=>'- '+p.name+': '+p.want).join('\n')}`;
+  copy(t,el)});
+
+/* 매물 표 */
+const renderL=()=>{const q=$('#lq').value.trim();const v=L.filter(l=>!q||[l.title,l.region,l.type].join(' ').includes(q));
+  $('#lBody').innerHTML=v.length?v.map(l=>`<tr data-id="${esc(l._id)}"><td class="score">${esc(l.score)}</td><td><b>${esc(l.title)}</b>${l.url?` <a href="${esc(l.url)}" target="_blank" rel="noopener">원문</a>`:''}<br><span class="meta">${esc(line(l))}${l.reason?' · '+esc(l.reason):''}</span></td><td>${esc(pOf(l.from)?.name||'모름')}${(l.also||[]).length?'<br><span class="meta">+'+esc(l.also.map(i=>pOf(i)?.name||'').filter(Boolean).join(', '))+'</span>':''}</td><td><select data-f="status" aria-label="상태">${['유효','거래중','완료','숨김'].map(x=>`<option${x===(l.status||'유효')?' selected':''}>${x}</option>`).join('')}</select>${fresh(l)?'':'<br><span class="meta" style="color:var(--red)">오래됨 — 매칭 제외</span>'}<br><span class="meta">확인 ${esc(hm(l.checkedAt||l.createdAt))}${(l.priceHist||[]).length?' · 이전 '+esc(l.priceHist.slice(-1)[0].p):''}</span></td><td><button class="btn" data-a="good">${l.verdict==='좋다'?'✓ ':''}좋다</button> <button class="btn" data-a="bad">${l.verdict==='별로'?'✓ ':''}별로</button></td><td><button class="btn" data-a="deep">심화편</button> <button class="btn" data-a="del">삭제</button>${l.raw?`<details><summary class="meta">원문</summary><pre>${esc(l.raw)}</pre></details>`:''}</td></tr>`).join(''):'<tr><td colspan="6" class="empty">아직 매물이 없어요.</td></tr>'};
+$('#lq').addEventListener('input',renderL);
+$('#lBody').addEventListener('change',async e=>{if(e.target.dataset.f!=='status'||!db)return;const id=e.target.closest('tr').dataset.id,v=e.target.value;
+  await db.doc('listings/'+id).update({status:v,checkedAt:Date.now()});
+  if(v!=='유효')for(const m of M.filter(m=>m.lid===id&&['대기','예약'].includes(m.status)))await db.doc('matches/'+m._id).update({status:'취소',why:'물건 '+v})});
+$('#lBody').addEventListener('click',async e=>{const a=e.target.dataset.a;if(!a||!db)return;const id=e.target.closest('tr').dataset.id;
+  if(a==='deep'){const l=lOf(id);try{await navigator.clipboard.writeText(l.region+' '+l.title)}catch{}e.target.outerHTML='<a class="btn" href="https://autooneclick.com/deep/" target="_blank" rel="noopener">주소 복사됨 · 열기</a>';return}
+  if(a==='del')await db.doc('listings/'+id).delete();else await db.doc('listings/'+id).update({verdict:a==='good'?'좋다':'별로'})});
+
+/* 사람 */
+$('#pAdd').addEventListener('click',async()=>{const el=$('#pMsg');if(!ok(el))return;const name=$('#pName').value.trim();if(!name){el.textContent='이름을 넣어 주세요.';return}
+  await db.doc('people/'+uid()).set({name,hon:$('#pHon').value.trim(),role:$('#pRole').value,ch:$('#pCh').value,want:$('#pWant').value.trim(),phone:$('#pPhone').value.trim(),ok:$('#pOk').checked,okAt:$('#pOk').checked?Date.now():0,auto:true,createdAt:Date.now()});
+  ['#pName','#pHon','#pWant','#pPhone'].forEach(s=>$(s).value='');$('#pOk').checked=false;el.textContent=name+' 추가했어요.'});
+const renderP=()=>{$('#pBody').innerHTML=P.length?P.map(p=>`<tr data-id="${esc(p._id)}"><td><b>${esc(p.name)}</b></td><td><input data-f="hon" value="${esc(p.hon)}" placeholder="${esc((p.name||'')+' 사장님')}"></td><td>${esc(p.role)}</td><td><input data-f="want" value="${esc(p.want)}"></td><td><select data-f="ch">${['카톡','문자'].map(c=>`<option${c===p.ch?' selected':''}>${c}</option>`).join('')}</select></td><td><input type="checkbox" data-f="ok" ${p.ok?'checked':''} aria-label="동의"></td><td><input type="checkbox" data-f="auto" ${p.auto!==false?'checked':''} aria-label="자동"></td><td><button class="btn" data-a="del">삭제</button></td></tr>`).join(''):'<tr><td colspan="8" class="empty">아직 사람이 없어요.</td></tr>';
+  const opts='<option value="">모름 / 직접 수집</option>'+P.map(p=>`<option value="${esc(p._id)}">${esc(p.name)}</option>`).join('');
+  for(const s of ['#inFrom','#rA','#rB']){const cur=$(s).value;$(s).innerHTML=s==='#inFrom'?opts:P.map(p=>`<option value="${esc(p._id)}">${esc(p.name)}</option>`).join('');$(s).value=cur}};
+$('#pBody').addEventListener('change',async e=>{const f=e.target.dataset.f;if(!f||!db)return;const id=e.target.closest('tr').dataset.id;
+  const v=e.target.type==='checkbox'?e.target.checked:e.target.value.trim();const p={[f]:v};if(f==='ok'&&v)p.okAt=Date.now();await db.doc('people/'+id).update(p)});
+$('#pBody').addEventListener('click',async e=>{if(e.target.dataset.a!=='del'||!db)return;await db.doc('people/'+e.target.closest('tr').dataset.id).delete()});
+
+/* 관계 */
+const addRel=async(a,b,src)=>{if(!a||!b||a===b)return false;if(R.some(x=>(x.a===a&&x.b===b)||(x.a===b&&x.b===a)))return false;await db.doc('links/'+uid()).set({a,b,src,createdAt:Date.now()});return true};
+$('#rAdd').addEventListener('click',async()=>{const el=$('#rMsg');if(!ok(el))return;el.textContent=await addRel($('#rA').value,$('#rB').value,'직접')?'기록했어요.':'같은 사람이거나 이미 있어요.'});
+const renderR=()=>{$('#rList').innerHTML=R.length?R.map(x=>`<div class="row" data-id="${esc(x._id)}"><span class="g gC">C</span><b>${esc(pOf(x.a)?.name||'?')}</b> ↔ <b>${esc(pOf(x.b)?.name||'?')}</b><span class="meta">${esc(x.src)}</span><button class="btn" data-a="del">지우기</button></div>`).join(''):'<p class="empty">아직 기록된 관계가 없어요.</p>';
+  $('#gList').innerHTML=sug.map((s,i)=>`<div class="row"><span class="g gC">C?</span><b>${esc(pOf(s.a)?.name)}</b> ↔ <b>${esc(pOf(s.b)?.name)}</b><span class="meta">${esc(s.why)}</span><button class="btn pri" data-i="${i}" data-a="yes">맞다</button><button class="btn" data-i="${i}" data-a="no">아니다</button></div>`).join('')};
+$('#rList').addEventListener('click',async e=>{if(e.target.dataset.a==='del'&&db)await db.doc('links/'+e.target.closest('.row').dataset.id).delete()});
+$('#gList').addEventListener('click',async e=>{const a=e.target.dataset.a;if(!a)return;const s=sug[+e.target.dataset.i];if(a==='yes')await addRel(s.a,s.b,'그룹 잡기');sug.splice(+e.target.dataset.i,1);renderR()});
+$('#gGo').addEventListener('click',async()=>{const el=$('#gMsg');if(!aiOk(el))return;const btn=$('#gGo');btn.disabled=true;el.innerHTML='<span class="spin">AI가 관계를 보는 중…</span>';
+  try{const ids=new Set(P.map(p=>p._id));
+    const r=await sample.json(`부동산 중개인의 매물 출처 관계를 추정한다. 같은 물건(주소·면적·가격이 거의 같은 것)이 서로 다른 사람에게서 들어왔으면 그 두 사람은 서로 소통하는 사이일 가능성이 높다. 이미 기록된 관계는 다시 제안하지 마라. 근거가 약하면 제안하지 마라.
+사람: ${JSON.stringify(P.map(p=>({id:p._id,이름:p.name})))}
+기록된 관계: ${JSON.stringify(R.map(x=>[x.a,x.b]))}
+매물(받은 사람 id): ${JSON.stringify(L.slice(0,300).filter(l=>l.from).map(l=>({from:l.from,t:l.title,i:line(l)})))}
+JSON만: {"pairs":[{"a":"id","b":"id","why":"25자 이내 근거"}]}`,{modelTier:'default'});
+    sug=(r&&Array.isArray(r.pairs)?r.pairs:[]).filter(s=>s&&ids.has(s.a)&&ids.has(s.b)&&s.a!==s.b&&!R.some(x=>(x.a===s.a&&x.b===s.b)||(x.a===s.b&&x.b===s.a))).map(s=>({a:s.a,b:s.b,why:str(s.why,60)}));
+    el.textContent=sug.length?`${sug.length}개를 제안했어요. 맞는지 골라 주세요.`:'새로 제안할 관계가 없어요.';renderR()}catch(e){aiErr(e,el)}btn.disabled=false});
+
+/* 발송 */
+const ST={전달:'var(--tealx)',취소:'var(--mute)',대기:'var(--amber)',예약:'var(--tealx)',보냄:'var(--ink)',답장:'var(--tealx)',막힘:'var(--red)',실패:'var(--red)'};
+const renderS=()=>{const f=$('#sf').value;const v=M.filter(m=>!f||m.status===f).sort((a,b)=>heat(b.pid)-heat(a.pid)||(b.at||0)-(a.at||0));
+  $('#sBody').innerHTML=v.length?v.map(m=>{const p=pOf(m.pid),l=lOf(m.lid);return `<tr data-id="${esc(m._id)}"><td>${esc(m.no)}</td><td><b>${esc(hon(p))}</b><br><span class="meta">${esc(m.ch)}</span></td><td>${esc(l?.title||'(지운 물건)')}${l&&l.url?`<br><a href="${esc(l.url)}" target="_blank" rel="noopener">원문 보기</a>`:''}</td><td><span class="g g${esc(m.grade)}">${esc(m.grade)}</span></td><td>${esc(hm(m.sentAt||m.at))}</td><td class="st" style="color:${ST[m.status]||'inherit'}">${esc(m.status)}${m.why?'<br><span class="meta">'+esc(m.why)+'</span>':''}</td><td><textarea data-f="text" rows="3">${esc(m.text)}</textarea></td><td>${m.status==='대기'?'<button class="btn pri" data-a="go">예약</button> ':''}${['대기','예약','전달'].includes(m.status)?'<button class="btn" data-a="copy">복사</button> <button class="btn" data-a="sent">보냄</button>':''}${['보냄','전달'].includes(m.status)?'<button class="btn" data-a="reply">답장 옴</button>':''}</td></tr>`}).join(''):'<tr><td colspan="8" class="empty">발송할 것이 없어요.</td></tr>'};
+$('#sf').addEventListener('change',renderS);
+$('#sBody').addEventListener('change',async e=>{if(e.target.dataset.f!=='text'||!db)return;await db.doc('matches/'+e.target.closest('tr').dataset.id).update({text:e.target.value})});
+$('#sBody').addEventListener('click',async e=>{const a=e.target.dataset.a;if(!a||!db)return;const id=e.target.closest('tr').dataset.id,m=M.find(x=>x._id===id);if(!m)return;
+  if(a==='copy')return copy(m.text,e.target);
+  if(a==='go'){const p=pOf(m.pid),l=lOf(m.lid);if(p&&!p.ok){e.target.textContent='동의 먼저';return}if(!l||!fresh(l)){e.target.textContent='물건 확인 먼저';return}if(m.grade==='C'){e.target.textContent='C 막힘';return}await db.doc('matches/'+id).update({status:'예약',why:'',at:Math.max(m.at||0,Date.now())})}
+  if(a==='sent')await db.doc('matches/'+id).update({status:'보냄',sentAt:Date.now()});
+  if(a==='reply')await markReply(m)});
+const heat=pid=>{const ms=M.filter(m=>m.pid===pid);if(ms.some(m=>m.status==='답장'))return 3;if(ms.some(m=>m.status==='보냄'))return 2;return 1};
+const markReply=async m=>{await db.doc('matches/'+m._id).update({status:'답장',replyAt:Date.now()});for(const x of M.filter(x=>x.pid===m.pid&&x._id!==m._id&&x.status==='예약'))await db.doc('matches/'+x._id).update({status:'대기',why:'답장 온 손님 — 직접 응대'})};
+$('#xCmd').addEventListener('click',async()=>{const el=$('#xMsg');if(!ok(el))return;if(conf.paused){el.textContent='긴급 멈춤 중이라 만들지 않았어요.';return}
+  const now=Date.now(),k=dayKey(now);const today=M.filter(m=>(m.sentAt&&dayKey(m.sentAt)===k)||(m.status==='전달'&&dayKey(m.handAt||0)===k));
+  const cap=Math.max(0,(+conf.cap||20)-today.length);const gotToday=new Set(today.map(m=>m.pid));
+  const due=[];for(const m of M.filter(m=>m.status==='예약'&&(m.at||0)<=now).sort((a,b)=>heat(b.pid)-heat(a.pid)||a.at-b.at)){
+    if(due.length>=cap)break;if(gotToday.has(m.pid))continue;const l=lOf(m.lid);if(!l||!fresh(l))continue;gotToday.add(m.pid);due.push(m)}
+  if(!due.length){el.textContent=cap?'지금 보낼 예약 건이 없어요.':'오늘 전체 한도를 다 썼어요.';return}
+  const t=`[통합 매물장 발송]
+업무용 카톡(PC 카카오톡)과 문자 발송 서비스로 아래 메시지를 보내 줘. 규칙:
+- 받는 사람 대화방을 찾아서 메시지를 문구 그대로 붙여넣고 보낸다. 고치지 마.
+- 건마다 1~4분 사이로 들쭉날쭉 쉬어. 한 번에 몰아서 보내지 마.
+- 대화방을 못 찾거나 이름이 둘 이상이면 보내지 말고 실패로 적어.
+- 보내기 직전에 그 사람이 최근에 답장을 보냈으면 보내지 말고 "답장"으로 적어.
+- 밤 9시~아침 8시면 보내지 말고 멈춰. 내가 "멈춰"라고 하면 바로 멈춰.
+- 끝나면 "보냄: 번호, 번호 / 실패: 번호 / 답장: 번호" 형식으로 알려 줘.
+${due.map(m=>{const p=pOf(m.pid);return `
+#${m.no} [${m.ch}] ${p?.name||''}${p?.phone?' ('+p.phone+')':''}
+${m.text}`}).join('\n')}`;
+  await copy(t,el);for(const m of due)await db.doc('matches/'+m._id).update({status:'전달',handAt:now});
+  el.textContent=`${due.length}건 지시문을 복사했고 "전달"로 표시했어요. 다시 눌러도 이 건들은 또 안 나가요. 결과를 꼭 붙여넣어 주세요.`});
+$('#xApply').addEventListener('click',async()=>{const el=$('#xMsg2');if(!ok(el))return;const t=$('#xRes').value;
+  const grab=k=>{const m=t.match(new RegExp(k+'\\s*[:：]\\s*([#\\d,\\s]+)'));return m?m[1].split(/[,\s]+/).map(x=>+x.replace('#','')).filter(Boolean):[]};
+  const s=grab('보냄'),f=grab('실패'),rp=grab('답장');let n=0;
+  for(const m of M){if(s.includes(+m.no)&&m.status!=='보냄'){await db.doc('matches/'+m._id).update({status:'보냄',sentAt:Date.now()});n++}else if(f.includes(+m.no)){await db.doc('matches/'+m._id).update({status:'대기',why:'발송 실패'});n++}else if(rp.includes(+m.no)){await markReply(m);n++}}
+  el.textContent=`${n}건 반영했어요.`;$('#xRes').value=''});
+
+/* 지도 (PC) */
+const drawMap=()=>{const svg=$('#map');if(!svg||svg.closest('[hidden]'))return;const W=svg.clientWidth||900;
+  const ms=M.filter(m=>lOf(m.lid)&&pOf(m.pid));const ls=[...new Set(ms.map(m=>m.lid))].slice(0,14).map(lOf);const ps=[...new Set(ms.map(m=>m.pid))].slice(0,14).map(pOf);
+  const H=Math.max(260,Math.max(ls.length,ps.length)*54+40);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.height=H+'px';
+  if(!ms.length){svg.innerHTML=`<text x="${W/2}" y="130" text-anchor="middle" fill="currentColor" font-size="15">매칭이 생기면 여기에 화살표로 그려져요.</text>`;return}
+  const bw=Math.min(300,W*0.36),ly=i=>30+i*54,lx=12,rx=W-bw-12;
+  const col={A:'#0b5d63',B:'#b7791f',C:'#c8321e'};
+  let s=`<defs>${['A','B','C'].map(g=>`<marker id="ar${g}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${col[g]}"/></marker>`).join('')}</defs>`;
+  for(const m of ms){const i=ls.findIndex(l=>l._id===m.lid),j=ps.findIndex(p=>p._id===m.pid);if(i<0||j<0)continue;
+    const x1=lx+bw,y1=ly(i)+18,x2=rx,y2=ly(j)+18,cx=(x1+x2)/2;
+    s+=`<path d="M${x1} ${y1}C${cx} ${y1},${cx} ${y2},${x2-2} ${y2}" fill="none" stroke="${col[m.grade]}" stroke-width="${['보냄','답장'].includes(m.status)?3.5:1.6}" ${m.grade==='C'?'stroke-dasharray="6 5"':''} marker-end="url(#ar${m.grade})" opacity=".9"/>`}
+  const box=(x,y,t,sub)=>`<rect x="${x}" y="${y}" width="${bw}" height="38" rx="6" fill="var(--bg)" stroke="var(--line)"/><text x="${x+10}" y="${y+16}" font-size="13" font-weight="700" fill="currentColor">${esc(t.slice(0,24))}</text><text x="${x+10}" y="${y+31}" font-size="11" fill="currentColor" opacity=".65">${esc(sub.slice(0,34))}</text>`;
+  ls.forEach((l,i)=>s+=box(lx,ly(i),l.score+'점 '+l.title,'받은 곳 '+(pOf(l.from)?.name||'모름')));
+  ps.forEach((p,j)=>s+=box(rx,ly(j),hon(p),p.want||''));
+  svg.innerHTML=s};
+new ResizeObserver(()=>drawMap()).observe(document.body);
+
+/* 요약 (휴대폰 겸용) */
+const renderHome=()=>{const now=Date.now(),k=dayKey(now);
+  const sent=M.filter(m=>m.sentAt&&dayKey(m.sentAt)===k),rep=M.filter(m=>m.status==='답장'),q=M.filter(m=>['대기','예약','전달'].includes(m.status)),blk=M.filter(m=>m.status==='막힘'&&dayKey(m.createdAt)===k);
+  const newL=L.filter(l=>dayKey(l.createdAt)===k);
+  $('#kL').textContent=L.length;$('#kQ').textContent=q.length;$('#kS').textContent=sent.length;$('#kR').textContent=rep.length;
+  $('#sumText').textContent=`오늘 매물 ${newL.length}건 들어왔고, ${sent.length}분께 보냈어요. 답장 ${rep.length}건, 보낼 대기 ${q.length}건${blk.length?`, 관계 때문에 막은 것 ${blk.length}건`:''}이에요.${rep.length?' 답장 온 분께 전화해 보세요.':''}`;
+  const rows=M.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,30).map(m=>{const p=pOf(m.pid),l=lOf(m.lid);
+    return `<div><span class="g g${esc(m.grade)}">${esc(m.grade)}</span> <b>${esc(l?.title||'물건')}</b> → ${esc(hon(p))} <span class="meta">· ${esc(m.status)} ${esc(hm(m.sentAt||m.at))}</span></div>`}).join('')||'<p class="empty">아직 매칭이 없어요.</p>';
+  $('#sumList').innerHTML=rows;$('#mapText').innerHTML=rows};
+
+/* 설정 */
+const stopUI=()=>{$('#stopBtn').textContent=conf.paused?'멈춤 풀기':'긴급 멈춤';$('#stopMsg').textContent=conf.paused?'멈춰 있어요. 지시문이 만들어지지 않아요.':''};
+$('#stopBtn').addEventListener('click',async()=>{if(!ready)return;await saveConf({paused:!conf.paused});stopUI();if(conf.paused)copy('[발송 중지] 지금 하던 통합 매물장 발송을 즉시 멈춰. 아직 안 보낸 번호를 "남은 것: 번호, 번호"로 알려 줘.',$('#stopMsg')).then(()=>{$('#stopMsg').textContent='멈췄어요. PC에 붙일 중지 지시문도 복사했어요 — Claude Code에 붙여넣으세요.'})});
+const fill=()=>{stopUI();$('#cAg').value=conf.agency||'';$('#cPh').value=conf.phone||'';$('#cOpt').value=conf.optout||'';$('#sAuto').checked=!!conf.autoAll;$('#sKakao').checked=!!conf.autoKakao;$('#sSms').checked=!!conf.autoSms;$('#sRev').checked=conf.review!==false;$('#sCap').value=conf.cap||20;$('#tProf').textContent=conf.tone||'아직 없어요';if(!$('#tSamp').value)$('#tSamp').value=conf.samples||''};
+const saveConf=async p=>{if(!db)return;conf={...conf,...p};await db.doc('conf/main').set(conf)};
+$('#cSave').addEventListener('click',async()=>{const el=$('#cMsg');if(!ok(el))return;await saveConf({agency:$('#cAg').value.trim(),phone:$('#cPh').value.trim(),optout:$('#cOpt').value.trim()});el.textContent='저장했어요.'});
+for(const [s,k] of [['#sAuto','autoAll'],['#sKakao','autoKakao'],['#sSms','autoSms']])$(s).addEventListener('change',e=>{if(ready)saveConf({[k]:e.target.checked})});
+$('#sRev').addEventListener('change',e=>{if(ready)saveConf({review:e.target.checked})});
+$('#sCap').addEventListener('change',e=>{if(ready)saveConf({cap:+e.target.value||20})});
+$('#tGo').addEventListener('click',async()=>{const el=$('#tMsg'),t=$('#tSamp').value.trim();if(!t){el.textContent='샘플 글을 붙여넣어 주세요.';return}if(!aiOk(el))return;el.innerHTML='<span class="spin">분석 중…</span>';
+  try{const r=await sample.json(`아래는 한 부동산 중개인이 실제로 보낸 카톡·문자다. 이 사람의 말투를 다른 AI가 흉내 낼 수 있게 정리해라: 호칭 쓰는 법, 어미, 문장 길이, 맞춤법·띄어쓰기 습관, 이모티콘·물결표, 자주 쓰는 표현, 매물 소개 순서. 8줄 이내, 예시 문장 2개 포함.
+${t.slice(0,8000)}
+JSON만: {"tone":""}`,{modelTier:'default'});
+    await saveConf({tone:str(r&&r.tone,1500),samples:t.slice(0,8000)});el.textContent='말투를 저장했어요.'}catch(e){aiErr(e,el)}});
+
+const renderAll=()=>{renderL();renderP();renderR();renderS();renderHome();drawMap()};
+let tm=0;const later=()=>{clearTimeout(tm);tm=setTimeout(()=>{const a=document.activeElement;if(a&&a.closest('tbody')&&a.matches('input,textarea,select'))return later();renderAll()},60)};
+
+/* 시작 */
+const C=window.claude||{use:async()=>null};
+C.use('sample').then(s=>{sample=s});
+C.use('db').then(d=>{db=d;if(!d){note('저장소에 연결되지 않았어요. claude.ai에 로그인한 상태로 열어 주세요.');renderAll();return}
+  const timer=setTimeout(()=>note('데이터를 아직 못 불러왔어요. 인터넷 연결을 확인해 주세요.'),10000);
+  const got={};const done=k=>s=>{if(!s.metadata.fromCache)got[k]=1;if(Object.keys(got).length>=5){ready=true;clearTimeout(timer);note('')}};
+  const fail=()=>{clearTimeout(timer);note('저장소 연결이 끊겼어요. 페이지를 다시 열어 주세요.')};
+  d.collection('listings').orderBy('createdAt','desc').limit(800).onSnapshot(s=>{L=s.docs.map(x=>({...x.data(),_id:x.id}));done('l')(s);later()},fail);
+  d.collection('people').orderBy('createdAt','asc').limit(800).onSnapshot(s=>{P=s.docs.map(x=>({...x.data(),_id:x.id}));done('p')(s);later()},fail);
+  d.collection('links').limit(2000).onSnapshot(s=>{R=s.docs.map(x=>({...x.data(),_id:x.id}));done('r')(s);later()},fail);
+  d.collection('matches').orderBy('createdAt','desc').limit(1500).onSnapshot(s=>{M=s.docs.map(x=>({...x.data(),_id:x.id}));done('m')(s);later()},fail);
+  d.doc('conf/main').onSnapshot(s=>{if(s.exists)conf={...conf,...s.data()};done('c')(s);if(!document.activeElement.closest('#v-set,#v-send'))fill()},fail);
+});
+renderAll();
+}
+</script>
+</body>
+</html>
