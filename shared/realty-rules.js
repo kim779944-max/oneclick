@@ -197,7 +197,7 @@
       if(parcels.length > 1) x.parcels = parcels;
       /* 건물명 — 지번 바로 뒤에 붙은 이름(「414-9거산유팰리스스2차」) 또는 「…차·빌딩·타워」로 끝나는 말 */
       var bm = after.match(/^(\s*)([가-힣A-Za-z][가-힣A-Za-z0-9]{1,24})/);
-      if(bm && !/평|억|만원|층|필지|㎡/.test(bm[2]) && !/^(?:대지?|건평?|전|답|임야|주택|총|지상|지하|매가?|매매|분양|교환|급매|임대)/.test(bm[2])
+      if(bm && !/평|억|만원|층|필지|㎡/.test(bm[2]) && !/^번지/.test(bm[2]) && !/^(?:대지?|건평?|전|답|임야|주택|총|지상|지하|매가?|매매|분양|교환|급매|임대)/.test(bm[2])
         && (!bm[1] || BLD_SUFFIX.test(bm[2])) && KINDS.indexOf(bm[2]) < 0) x.buildingName = bm[2];
     }
     m = s.match(RE_X_COUNT); if(m) x.parcelCount = +m[1];
@@ -241,8 +241,12 @@
     var t = String(raw || "").replace(/\r/g," ").replace(/\n/g," ");
     t = t.replace(/\[Web발신\]/g," ").replace(/\(광고\)/g," ");
     t = t.replace(/무료\s*수신거부[^.]*$/," ");
+    /* 049 — 면적 표기 정규화: 쉼표 소수(57,5평→57.5평) · 만 단위(6만7,000평→67,000평) · 오타 폄→평 */
+    t = t.replace(/(\d)\s*폄/g, "$1평");
+    t = t.replace(/(\d+)\s*만\s*(\d[\d,]*)\s*(평|㎡|m2|m²|제곱미터|평형)/g, function(_, a, b, u){ return (parseInt(a, 10) * 10000 + parseInt(b.replace(/,/g, ''), 10)).toLocaleString('ko-KR') + u; });
+    t = t.replace(/(^|[^\d.])(\d{1,3}),(\d{1,2})(?=\s*(?:평|㎡|m2|m²|제곱미터|평형))(?![,\d])/g, "$1$2.$3");
     /* 455 — 「매가 7억5000」처럼 억 뒤에 단위 없이 붙인 1~4자리 숫자는 만 원(7억 5천만). 평·㎡·층 같은 단위가 붙으면 건드리지 않는다 */
-    t = t.replace(/(\d)\s*억\s*(\d{1,4})(?![\d,.]|\s*(?:만|천|백|억|평|㎡|m|%|층|호|년|개|세대|원|대(?=\s*\d)|필지|칸))/g, "$1억$2만");
+    t = t.replace(/(\d)\s*억\s*(\d{1,4})(?![\d,.]|[가-힣]|\s*(?:만|천|백|억|평|㎡|m|%|층|호|년|개|세대|원|대(?=\s*\d)|필지|칸))/g, "$1억$2만");
     /* 462 — 「1.424평」은 소수가 아니라 천 단위(1,424평). 점 뒤가 정확히 3자리일 때만(46.33·60.2는 그대로) */
     t = t.replace(/(^|[^\d.,])(\d{1,3})\.(\d{3})(?=\s*(?:평|㎡|m2|m²|제곱미터)(?![\d]))/g, "$1$2,$3");
     /* 487 — 금액의 천 단위 마침표: 「12억1.600만원」→「12억1,600만원」. 만·억·천·원이 뒤에 올 때만(41.50평 같은 소수는 그대로) */
@@ -403,7 +407,13 @@
   var NOT_NAME487 = /^(?:분양|전용|매매|매가|교환|급매|임대|융자|대출|근저당|입금|상권|최고|호|평|층|지상|지하|대지|건물|토지|임야|상가|주택|아파트|빌라|오피스텔|원룸)$/;
   function ord487(t){
     var s = ' ' + String(t || '') + ' ', o = {};
-    var rm = /([가-힣]{1,6}\d*(?:로|길)\s*\d+(?:-\d+)?(?:\s*길\s*\d+)?)/.exec(s);
+    var rm = null, rre = /([가-힣]{1,6}\d*(?:로|길)\s*\d+(?:-\d+)?(?:\s*길\s*\d+)?)/g, rmm;
+    while((rmm = rre.exec(s))){    /* 049 — 도로·용도로·대로·종로5가 같은 말은 거른다 */
+      var rname = rmm[1];
+      if(/^(?:도로|용도로|대로|도로변|대로변)/.test(rname)) continue;
+      if(s.charAt(rmm.index + rmm[0].length) === '가') continue;
+      rm = rmm; break;
+    }
     if(rm){ o.road = rm[1].replace(/\s+/g, ''); s = s.replace(rm[0], ' '); }
     var hm = /(?:^|\s)(\d{1,4})\s*호/.exec(s);
     if(hm) o.ho = hm[1] + '호';
@@ -546,7 +556,7 @@
     if(l.type === '매매' && !l.salePrice && !l.sale && !l.bunyangPrice && l.deposit && l.monthly) l.type = '임대';
     if((!l.kind || (l.kind === '대지' && l.siteSharePyeong)) && (l.buildingName || l.bunyangPyeong || l.floorsText)) l.kind = '상가건물';
     /* 439 — 여러 필지·전체면적이 있는 땅 문자는 「토지」(주택·근린은 그 위 부속) */
-    if((l.parcelCount > 1 || l.totalPyeong) && (l.landPyeong || l.farmPyeong) && (!l.kind || /^(?:주택|근린|대지|전원주택)$/.test(l.kind))) l.kind = '토지';
+    if((l.parcelCount > 1 || l.totalPyeong) && (l.landPyeong || l.farmPyeong) && (!l.kind || /^(?:주택|근린|전원주택)$/.test(l.kind))) l.kind = '토지';   /* 049 — 대지는 그대로 둔다 */
     if(l.landPyeong && !l.landM2) l.landM2 = areaVal(l.landPyeong, '평');
     if(l.buildPyeong) l.buildM2 = areaVal(l.buildPyeong, '평');
     if(l.totalPyeong) l.area = pyText(l.totalPyeong);
@@ -919,14 +929,675 @@
     return l;
   };
 
+  /* ══ 049 (2026-12-21) — listing2 149건 재처리: 주소·지역·가격·면적·지목·링크·제목 ══════════════
+     · addr/jibun : '동/리 + 번지'(산 포함). 공백·구두점·붙여쓰기·ㅡ/_ 를 살펴 읽는다.
+     · region     : 시도 + 시군구 + 읍면 + 동리. 문장 조각·다른 물건의 지역을 섞지 않는다.
+     · price      : 매매가/매가/급매가/호가/교환가 등 '파는 값'을 우선. 융자·보증금·월세·공시지가·감정가·시세는 뺀다.
+     · area       : 원문 첫 면적 표기 그대로(만·쉼표소수 정규화). 없으면 빈칸.
+     · kind       : 원문의 지목·종류(지목 과수원, 임39347평→임야 등) 우선, 추측 금지.
+     · url        : 원문 첫 http(s) 주소.
+     원칙: 원문에 없는 값은 빈칸 — 지어내지 않는다. */
+  var SIDO049 = { '서울특별시':'서울','부산광역시':'부산','대구광역시':'대구','인천광역시':'인천','광주광역시':'광주','대전광역시':'대전','울산광역시':'울산','세종특별자치시':'세종',
+    '경기도':'경기','강원특별자치도':'강원','강원도':'강원','충청북도':'충북','충청남도':'충남','전북특별자치도':'전북','전라북도':'전북','전라남도':'전남','경상북도':'경북','경상남도':'경남','제주특별자치도':'제주','제주도':'제주',
+    '서울시':'서울','부산시':'부산','대구시':'대구','인천시':'인천','대전시':'대전','울산시':'울산','세종시':'세종' };
+  var SIDO_KEYS049 = Object.keys(SIDO049).sort(function(a, b){ return b.length - a.length; });
+  var SIDO_ALT049 = '서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주';
+  var LEX_CITY049 = ['수원','성남','용인','안산','고양','화성','평택','파주','김포','하남','양주','포천','오산','시흥','이천','안성','의정부','남양주','구리','군포','과천','여주','동두천',
+    '춘천','원주','강릉','속초','동해','삼척','태백','청주','충주','제천','천안','공주','아산','서산','당진','논산','계룡',
+    '전주','군산','익산','정읍','남원','김제','목포','여수','순천','나주','광양','포항','경주','김천','안동','구미','영주','상주','문경','제주','서귀포',
+    '홍천','횡성','평창','정선','철원','화천','양구','인제','양양','가평','양평','연천','영월',
+    '태안','예산','홍성','보령','서천','부여','청양','금산','옥천','영동','보은','증평','진천','음성','괴산','단양',
+    '완주','진안','무주','장수','임실','순창','고창','부안','장성','담양','곡성','구례','고흥','보성','화순','장흥','강진','해남','영암','무안','함평','영광','완도','진도','신안',
+    '의성','청송','영양','영덕','청도','고령','성주','칠곡','예천','봉화','울진','울릉',
+    '함안','창녕','남해','하동','산청','함양','거창','합천','의령','창원','진주','사천','통영','거제','밀양','양산','김해'];
+  var LEX_CITY049_SET = {}; LEX_CITY049.forEach(function(n){ LEX_CITY049_SET[n] = 1; });
+
+  var BAD_DONG049 = /^(?:자동|행동|운동|노동|공동|부동|활동|작동|진동|감동|제동|대동|소동|파동|유동|변동|반동|출동|충동|시동|고동|신동|초급매부동|어떠부동|매부동)$/;
+  var BAD_RI049 = /^(?:관리|계획관리|생산관리|보전관리|일반관리|자연관리|처리|정리|수리|유리|거리|자리|마트할자리|사리|대리|요리|물리|심리|논리|권리|승리|조리|머리|허리|고리|꼬리|미리|우리|저리|그리|도리|나리|노리|무리|연리|분리|법리|원리|금리|서리|마무리|지리|드리|내리|들어|자리)$/;
+  var BAD_GU049 = /^(?:건물구|임대구|토지구|번출구|출구|입구|연구|전구|도구|창구|기구|지구|학구|본구|말구|화구|사구|상구|하구)$/;
+  var BAD_EUP_SUFFIX049 = /(?:시면|하면|되면|으면|이면|다면|라면|면서|나면|려면|때면|거면|오면|어면|주시면|봐주시면|주신다면|한다면|보시면|드시면|사시면|가시면|오시면|있으시면|없으시면|화면|측면|전면|후면|단면|표면|계면|절면|주면|도면)$/;
+  var BAD_SIGUN_SUFFIX049 = /(?:있으시|없으시|하시|되시|보시|오시|가시|나시|내시|드리시|받으시|으시|영업시|오폐시|용현시|주택시|빠른시|롯데시|도시|시시|리시)$/;
+  var BAD_SIGUN_EXACT049 = /^(?:도시|회사|주시|보내주시|확인해보시|안내드리|헤리|노인시|즉시|제시|항시|임시|수시|상시|일시|잠시|당시|평시|비상시|수도시)$/;
+
+  function scanNorm049(t){
+    var s = String(t || '').replace(/\r/g, ' ').replace(/\n/g, ' ');
+    SIDO_KEYS049.forEach(function(k){ s = s.split(k).join(SIDO049[k]); });
+    s = s.replace(/(동|리|읍|면|가)\s*[ㅡ—–_]\s*(?=\d)/g, '$1 ');
+    s = s.replace(/(\d)\s*[ㅡ—–_~]\s*(?=\d)/g, '$1-');
+    s = s.replace(/([가-힣])\s*-\s*(?=\d)/g, '$1 ');
+    s = s.replace(/(동|리)\s*(산\s*\d)/g, '$1 $2');
+    s = s.replace(/(동|리|가|읍|면)[.,:;·•※●○()\[\]{}]+(?=\s*(?:산\s*)?\d)/g, '$1 ');
+    s = s.replace(/(시|군|구|읍|면)\s*[.,·]\s*(?=[가-힣]{1,5}(?:동|리|읍|면|시|군|구))/g, '$1 ');
+    return s.replace(/\s+/g, ' ').trim();
+  }
+  function okSigun049(tok){
+    if(!tok || tok.length < 2) return false;
+    if(!/(?:시|군)$/.test(tok)) return false;
+    if(BAD_SIGUN_EXACT049.test(tok) || BAD_SIGUN_SUFFIX049.test(tok)) return false;
+    if(/^[가-힣]{1,4}$/.test(tok.replace(/(?:시|군)$/, '')) === false) return false;
+    return true;
+  }
+  function okGu049(tok){
+    if(!tok || tok.length < 2) return false;
+    if(!/구$/.test(tok)) return false;
+    if(BAD_GU049.test(tok)) return false;
+    if(/(?:가구|세대)$/.test(tok)) return false;   /* 여가구·세대구 */
+    return true;
+  }
+  function splitEup049(tok){
+    if(!tok) return null;
+    if(tok.length > 4 && /(?:읍|면)$/.test(tok)){
+      var m = tok.match(/^([가-힣]{2,3}?)([가-힣]{1,3}(?:읍|면))$/);
+      if(m && LEX_CITY049_SET[m[1]]) return { prefix: m[1], eup: m[2] };
+    }
+    return { prefix: '', eup: tok };
+  }
+  function okEup049(tok){
+    if(!tok || tok.length < 2) return false;
+    if(!/(?:읍|면)$/.test(tok)) return false;
+    if(BAD_EUP_SUFFIX049.test(tok)) return false;
+    return true;
+  }
+  function splitDong049(tok){
+    if(!tok) return { dong:'', prefix:'' };
+    if(/\d가$/.test(tok)) return { dong: tok, prefix: '' };
+    if(tok.length > 4){
+      var m = tok.match(/^([가-힣]{2,3}?)(?:외|및|과|와|,)([가-힣]{1,3}(?:동|리))$/);
+      if(m) return { dong: m[2], prefix: m[1] };
+    }
+    return { dong: tok, prefix: '' };
+  }
+  function okDong049(tok){
+    if(!tok || tok.length < 2) return false;
+    if(BAD_DONG049.test(tok)) return false;
+    if(BAD_RI049.test(tok)) return false;
+    if(/리$/.test(tok) && /(?:거리|자리)$/.test(tok) && tok.length > 2) return false;
+    if(!/(?:동|리)$|\d가$/.test(tok)) return false;
+    return true;
+  }
+  var AFTER_TOK_OK049 = /^(?:$|[^가-힣]|도|는|은|이|가|에|의|을|를|만|과|와|쪽|앞|뒤|옆|역|시|읍|면|동|리|토지|아파트|오피스텔|빌라|상가|주택|건물|빌딩|땅|대|외|및|에는|에도|에서|부터|까지|입니다|이요|요|ㅋ|에다|한다|한다는|이라는|라고)/;
+  function tokTailOk049(s, endIdx, isEup){
+    var rest = s.slice(endIdx);
+    if(!rest) return true;
+    if(/^\d/.test(rest)){
+      if(/^\d{1,2}(?:\.\d{1,2})?\s*(?:층|호|실|세대|평)/.test(rest)) return false;   /* 사무동1.2층 */
+      return true;
+    }
+    if(/^로|^길/.test(rest)) return false;   /* 무수동로 같은 도로명 */
+    if(/^[가-힣]/.test(rest)){
+      if(isEup && /^(?:토지|아파트|오피스텔|빌라|상가|주택|건물|빌딩|땅)/.test(rest)) return true;
+      return AFTER_TOK_OK049.test(rest);
+    }
+    return true;
+  }
+  function escRe049(v){ return String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  var SEP049 = '[\\s.,:;·•※●○■▶▷\\[\\]{}<>]*';
+  var RE_ADDR049 = new RegExp(
+    '(?:^|[^가-힣])' +
+    '(?:(' + SIDO_ALT049 + ')\\s*)?' +
+    '(?:([가-힣]{1,4}(?:시|군))\\s*)?' +
+    '(?:([가-힣]{1,4}구)\\s*)?' +
+    '(?:([가-힣]{1,4}(?:읍|면))\\s*)?' +
+    '([가-힣]{1,5}\\d{1,2}가|[가-힣]{1,5}?(?:동|리))' +
+    SEP049 + '\\s*' +
+    '(?:(?:임야|대지|잡종지|과수원|창고용지|공장용지|임|전|답|대|잡|과|창|공|묘|유|천|구거|철|학교|주차장|공원|하천|제방|농지)\\s+)?' +
+    '(산\\s*)?' +
+    '(\\d{1,5}(?:\\s*-\\s*\\d{1,5})?)' +
+    '(?:\\s*(번지|번))?'
+  , 'g');
+  var FORBID_AFTER049 = /^\s*(?:필지|필(?![가-힣])|세대|가구|개(?![가-힣])|대(?![가-힣])|명(?![가-힣])|분(?![가-힣])|층|호|평|㎡|m2|m²|제곱미터|%|년(?![가-힣])|월(?![가-힣])|일(?![가-힣])|원(?![가-힣])|억|천(?![가-힣])|배(?![가-힣])|차(?![가-힣])|회(?![가-힣])|칸|실(?![가-힣])|룸|번째|프로|퍼센트|~|∼)/;
+  var DONE_BEFORE049 = /(?:매매|거래|계약)\s*완료[.:]?\s*$/;
+
+  function collectAddr049(s){
+    var out = [], m, re = new RegExp(RE_ADDR049.source, 'g');
+    while((m = re.exec(s))){
+      var lead = m.index === 0 ? 0 : 1;
+      var core = m[0].slice(lead), coreIdx = m.index + lead;
+      var sido = m[1] || '', sigun = m[2] || '', gu = m[3] || '', eup = m[4] || '', dongRaw = m[5] || '', san = !!m[6], bun = (m[7] || '').replace(/\s+/g, '').replace(/~/g, '-'), suf = m[8] || '';
+      if(sigun && !okSigun049(sigun)) continue;
+      if(gu && !okGu049(gu)) continue;
+      var epre = '';
+      if(eup){ if(!okEup049(eup)) continue; var se = splitEup049(eup); epre = se.prefix; eup = se.eup; }
+      var sd = splitDong049(dongRaw); dongRaw = sd.dong; var dpre = sd.prefix;
+      if(!okDong049(dongRaw)) continue;
+      var after = s.slice(coreIdx + core.length);
+      if(FORBID_AFTER049.test(after)) continue;
+      if(/^\.\d{1,2}(?:층|호|실|세대|평)/.test(after)) continue;
+      if(suf && /^번지(?:공인|중개|부동산|네트워크|카페)/.test(after)) continue;   /* 「1번지공인중개사」 같은 상호 */
+      var prev = s.slice(Math.max(0, coreIdx - 14), coreIdx);
+      if(DONE_BEFORE049.test(prev)) continue;
+      var commaFollow = /^\s*[,·]\s*\d|^\.\d/.test(after);
+      var score = 0;
+      if(suf) score += 5;
+      if(/-/.test(bun)) score += 3;
+      if(san) score += 1;
+      if(commaFollow) score += 3;
+      if(sido || sigun || gu || eup) score += 2;
+      if(dpre) score += 1;
+      if(coreIdx < 140) score += 2; else if(coreIdx < 280) score += 1;
+      out.push({ idx: coreIdx, end: coreIdx + core.length, core: core, sido: sido, sigun: sigun, gu: gu, eup: eup, epre: epre,
+        dong: dongRaw, dprefix: dpre, san: san, bun: bun, suf: suf, score: score, after: after });
+    }
+    return out;
+  }
+  function parcels049(s, c){
+    var tail = s.slice(c.end, c.end + 90), out = [c.bun];
+    var base = c.bun.indexOf('-') > 0 ? c.bun.split('-')[0] + '-' : null;
+    var rest = tail.replace(/^\s*(?:번지|번)?\s*/, ''), pos = 0, guard = 0;
+    while(guard++ < 40){
+      var chunk = rest.slice(pos);
+      var m2 = chunk.match(/^([,·.]\s*|\s+[,·.]\s*)?(\d{1,5}(?:-\d{1,5})?)/);
+      if(!m2) break;
+      if(!/[,·.]/.test(m2[1] || '')) break;
+      var v = m2[2];
+      pos += m2[0].length;
+      var nxt = rest.slice(pos, pos + 3);
+      if(/^\s*호/.test(nxt)) break;
+      if(/^\d{3,4}$/.test(v) && /^호/.test(nxt)) continue;
+      if(/^\d{1,5}$/.test(v) && base) v = base + v;
+      if(out.indexOf(v) < 0) out.push(v);
+      if(out.length >= 30) break;
+    }
+    return out;
+  }
+  function lookbackRegion049(c, s){
+    /* 같은 동 이름이 본문 앞쪽에서 시군구와 붙어 있으면 그 행정구역을 쓴다(예: *공주시 검상동 … 검상동82-1) */
+    if(c.sigun || c.gu || c.eup) return null;
+    var pre = s.slice(0, c.idx);
+    var rx = new RegExp('(?:^|[^가-힣])' + '(?:(' + SIDO_ALT049 + ')\\s*)?' + '(?:([가-힣]{1,4}(?:시|군))\\s*)?' + '(?:([가-힣]{1,4}구)\\s*)?' + escRe049(c.dong) + '(?![가-힣])', 'g');
+    var mm, last = null;
+    while((mm = rx.exec(pre))){ if(mm[1] || mm[2] || mm[3]) last = mm; }
+    if(last) return { sido: last[1] || '', sigun: last[2] || '', gu: last[3] || '' };
+    return null;
+  }
+  function regionFromCand049(c, s){
+    var before = s.slice(Math.max(0, c.idx - 26), c.idx);
+    var toks = before.split(/[\s,;:·•\/()\[\]{}<>]+/).filter(Boolean);
+    var sido = c.sido || '', sigun = c.sigun || '', gu = c.gu || '', eup = c.eup || '', dong = c.dong || '', dpre = c.dprefix || '', epre = c.epre || '';
+    var ctx = toks;
+    if(!sido){
+      for(var i = toks.length - 1; i >= 0; i--){
+        if(new RegExp('^(' + SIDO_ALT049 + ')$').test(toks[i])){ sido = toks[i]; ctx = toks.slice(i + 1); break; }
+        if(/^\d/.test(toks[i])) break;
+      }
+    }
+    if(epre){ if(!sigun) sigun = epre; }
+    var ctxPrev = ctx.length ? ctx[ctx.length - 1].replace(/[^가-힣]/g, '') : '';
+    var cityPrev = (ctxPrev.length >= 2 && ctxPrev.length <= 4 && ctxPrev !== sido && LEX_CITY049_SET[ctxPrev]) ? ctxPrev : '';
+    if(cityPrev && !sigun && eup) sigun = cityPrev;
+    if(!sigun && !gu && !eup){
+      var lb = lookbackRegion049(c, s);
+      if(lb){ if(!sido && lb.sido) sido = lb.sido; if(lb.sigun) sigun = lb.sigun; if(lb.gu) gu = lb.gu; }
+    }
+    if(cityPrev && !sigun && !eup) sigun = cityPrev;
+    if(!sigun && !gu && !eup && !dpre && !cityPrev && ctxPrev && ctxPrev !== sido && ctxPrev.length <= 4 && !hasRealtyWord(ctxPrev) && !BAD_EUP_SUFFIX049.test(ctxPrev)) sigun = '';
+    var GU_SHORT049 = /^(?:강서|강남|강동|강북|서초|송파|노원|마포|용산|성동|광진|동대문|중랑|성북|도봉|은평|서대문|관악|구로|금천|영등포|동작|양천|종로|중구|미추홀|남동|부평|계양|연수|수영|사상|사하|해운대|기장|금정|동래|북구|달서|유성|대덕|수성|달성|일산|분당|덕양|권선|영통|팔달|장안|처인|기흥|수지|상록|단원)$/;
+    var out = [sido, sigun, gu, eup].filter(Boolean);
+    if(dpre && out.indexOf(dpre) < 0 && dpre !== sido && dpre !== sigun) out.push(GU_SHORT049.test(dpre) ? dpre + '구' : dpre);
+    out.push(dong);
+    return out.join(' ').replace(/\s+/g, ' ').trim();
+  }
+  var RE_REGION049 = new RegExp(
+    '(?:^|[^가-힣])' +
+    '(?:(' + SIDO_ALT049 + ')\\s*)?' +
+    '(?:([가-힣]{1,4}(?:시|군))\\s*)?' +
+    '(?:([가-힣]{1,4}구)\\s*)?' +
+    '(?:' +
+      '(?:([가-힣]{1,4}(?:읍|면))(?:\\s*([가-힣]{1,5}\\d{1,2}가|[가-힣]{1,5}?(?:동|리)))?)' +
+      '|' +
+      '([가-힣]{1,5}\\d{1,2}가|[가-힣]{1,5}?(?:동|리))' +
+    ')'
+  , 'g');
+  function lexCity049(s){
+    var best = null;
+    for(var i = 0; i < LEX_CITY049.length; i++){
+      var n = LEX_CITY049[i];
+      var rx = new RegExp('(?:^|[^가-힣])' + n + '(?=[^가-힣]|$|토지|아파트|오피스텔|빌라|상가|주택|건물|빌딩|역|읍|면|동|리|시|군|구|\\d)');
+      var mm = rx.exec(s);
+      if(mm && mm.index < 160){
+        var afterLex = s.slice(mm.index + mm[0].length, mm.index + mm[0].length + 6);
+        if(/^\s*[:：]/.test(afterLex)) continue;   /* 「매수 예산: 100억」 */
+        if(!best || mm.index < best.index) best = { name: n, index: mm.index };
+      }
+    }
+    return best;
+  }
+  function regionOnlyInfo049(s){
+    var re = new RegExp(RE_REGION049.source, 'g'), m;
+    while((m = re.exec(s))){
+      var lead = m.index === 0 ? 0 : 1, coreIdx = m.index + lead;
+      var sido = m[1] || '', sigun = m[2] || '', gu = m[3] || '', eup = m[4] || '', dongRaw = m[5] || m[6] || '';
+      if(sigun && !okSigun049(sigun)) continue;
+      if(gu && !okGu049(gu)) continue;
+      var epre = '';
+      if(eup){
+        if(!okEup049(eup)) continue;
+        var se = splitEup049(eup); epre = se.prefix; eup = se.eup;
+      }
+      var sd = splitDong049(dongRaw); dongRaw = sd.dong;
+      if(dongRaw && !okDong049(dongRaw)) continue;
+      var coreLen = m[0].length - lead, restAfter = s.slice(coreIdx + coreLen);
+      if(dongRaw){
+        if(!sido && !sigun && !gu && !eup && /리$/.test(dongRaw) && dongRaw.length > 3) continue;
+        if(!tokTailOk049(s, coreIdx + coreLen, false)) continue;
+      }
+      if(eup){
+        var posE = coreLen - restAfter.length; /* not used */
+        var afterEup = '';
+        var idxE = m[0].slice(lead).indexOf(eup);
+        if(idxE >= 0) afterEup = m[0].slice(lead).slice(idxE + eup.length) + restAfter;
+        if(afterEup && /^[가-힣]/.test(afterEup) && !/^(?:토지|아파트|오피스텔|빌라|상가|주택|건물|빌딩|땅)/.test(afterEup)) continue;
+      }
+      if(!dongRaw && !eup && !gu) continue;
+      var c = { idx: coreIdx, sido: sido, sigun: sigun, gu: gu, eup: eup, dong: dongRaw, dprefix: sd.prefix, epre: epre };
+      var rn = regionFromCand049(c, s);
+      var lx = lexCity049(s);
+      if(lx && lx.index < coreIdx - 2 && rn.indexOf(lx.name) < 0 && !sido && !sigun && !gu && !eup) return { name: lx.name, idx: lx.index };
+      return { name: rn, idx: coreIdx };
+    }
+    /* 동리 없이 시군구만 남는 경우(도로명 주소: 경기 용인시 수지구 죽전로 176) */
+    var re2 = new RegExp('(?:^|[^가-힣])' + '(?:(' + SIDO_ALT049 + ')\\s*)?' + '(?:([가-힣]{1,4}(?:시|군))\\s*)?' + '([가-힣]{1,4}구)(?![가-힣])', 'g'), m2;
+    while((m2 = re2.exec(s))){
+      var s2 = m2[1] || '', g2 = m2[3] || '', sgs = m2[2] || '';
+      if(sgs && !okSigun049(sgs)) continue;
+      if(g2 && !okGu049(g2)) continue;
+      if(!s2 && !sgs) continue;
+      var parts = [s2, sgs, g2].filter(Boolean);
+      return { name: parts.join(' ').trim(), idx: m2.index };
+    }
+    var re3 = new RegExp('(?:^|[^가-힣])' + '(?:(' + SIDO_ALT049 + ')\\s*)?' + '([가-힣]{1,4}(?:시|군))(?![가-힣])', 'g'), m3;
+    while((m3 = re3.exec(s))){
+      var s3 = m3[1] || '', sg3 = m3[2] || '';
+      if(!okSigun049(sg3)) continue;
+      return { name: [s3, sg3].filter(Boolean).join(' '), idx: m3.index };
+    }
+    return { name: '', idx: 1e9 };
+  }
+  function regionOnly049(s){ return regionOnlyInfo049(s).name; }
+  function regionLoose049(s){
+    /* 구 이름만 있는 경우(강남구, 중구 …) */
+    var regu = new RegExp('(?:^|[^가-힣])([가-힣]{1,4}구)(?![가-힣])', 'g'), mg;
+    while((mg = regu.exec(s))){ if(okGu049(mg[1])) return mg[1]; }
+    var re = new RegExp('(?:^|[^가-힣])(' + SIDO_ALT049 + ')(?=[^가-힣]|$|지역|권|시내|전역|근처|쪽|내)', 'g');
+    var m = re.exec(s);
+    var sido = m ? m[1] : '', sidoIdx = m ? m.index : 1e9;
+    var best = lexCity049(s);
+    var out = [];
+    if(sido && (!best || sidoIdx <= best.index + 60) && sidoIdx < 260) out.push(sido);
+    if(best && best.name !== sido) out.push(best.name);
+    return out.filter(Boolean).join(' ').trim();
+  }
+  function overlapRegion049(a, b){
+    if(!a || !b) return true;
+    var ta = a.split(/\s+/), tb = b.split(/\s+/), n = 0;
+    ta.forEach(function(x){ if(tb.indexOf(x) >= 0 || tb.some(function(y){ return y.indexOf(x) >= 0 || x.indexOf(y) >= 0; })) n++; });
+    return n > 0;
+  }
+  function pickAddr049(raw, t){
+    var s = scanNorm049(raw);
+    var r0 = regionOnly049(s);
+    var loose = r0 ? '' : regionLoose049(s);
+    var cands = collectAddr049(s);
+    if(cands.length){
+      cands.forEach(function(c){
+        var rg = regionFromCand049(c, s);
+        c.region = rg;
+        if(r0 && overlapRegion049(r0, rg)) c.score += 3; else if(r0 && !overlapRegion049(r0, rg)) c.score -= 2;
+      });
+      cands.sort(function(a, b){ return b.score - a.score || a.idx - b.idx; });
+      var c = cands[0];
+      if(c.score >= 2 && overlapRegion049(r0, c.region)){
+        var jibun = c.dong + ' ' + (c.san ? '산' : '') + c.bun;
+        var pl = parcels049(s, c);
+        return { jibun: jibun, addr: jibun, region: c.region || r0 || loose, parcels: pl.length > 1 ? pl : null, cand: c, s: s, r0: r0 };
+      }
+    }
+    return { jibun: '', addr: '', region: r0 || loose, parcels: null, cand: null, s: s, r0: r0 };
+  }
+
+  /* ── 금액 ─────────────────────────────────────────────── */
+  var KR_DIG049 = { '일':1,'이':2,'삼':3,'사':4,'오':5,'육':6,'칠':7,'팔':8,'구':9 };
+  var KR_SMALL049 = { '십':10,'백':100,'천':1000 };
+  function krNum049(str){
+    var s = String(str || ''), total = 0, section = 0, num = 0, has = false;
+    for(var i = 0; i < s.length; i++){
+      var ch = s.charAt(i);
+      if(KR_DIG049[ch] != null){ num = KR_DIG049[ch]; has = true; }
+      else if(KR_SMALL049[ch] != null){ section += (num || 1) * KR_SMALL049[ch]; num = 0; has = true; }
+      else if(ch === '만'){ section += num; total += (section || 1) * 1e4; section = 0; num = 0; has = true; }
+      else if(ch === '억'){ section += num; total += (section || 1) * 1e8; section = 0; num = 0; has = true; }
+      else return null;
+    }
+    if(!has) return null;
+    return total + section + num;
+  }
+  function evalMoney049(cluster){
+    var s = String(cluster || ''), re = /([0-9][0-9,]*(?:\.[0-9]+)?|[일이삼사오육칠팔구십백]+)\s*(억|천만|백만|만원|만|천|백)/g, m, total = 0, hit = false;
+    while((m = re.exec(s))){
+      var v = /^[0-9]/.test(m[1]) ? parseFloat(m[1].replace(/,/g, '')) : krNum049(m[1]);
+      if(!isFinite(v)) continue;
+      var u = m[2], mul = u === '억' ? 1e8 : u === '천만' ? 1e7 : u === '백만' ? 1e6 : u === '만원' || u === '만' ? 1e4 : u === '천' ? 1e7 : u === '백' ? 1e6 : 0;
+      total += v * mul; hit = true;
+    }
+    return hit ? Math.round(total) : null;
+  }
+  var RE_MONEY049 = /((?:[0-9][0-9,]*(?:\.[0-9]+)?|[일이삼사오육칠팔구십백]+)\s*(?:억|천만|백만|만원|만|천|백)(?:\s*(?:[0-9][0-9,]*(?:\.[0-9]+)?|[일이삼사오육칠팔구십백]+)\s*(?:천만|백만|만|천|백)){0,2})/g;
+  function wonText049(v){
+    v = Math.ceil(Math.round(v || 0) / 1e4) * 1e4;   /* 만 원 아래는 버린다 */
+    if(!v) return '';
+    var eok = Math.floor(v / 1e8), man = Math.round((v % 1e8) / 1e4);
+    if(!eok){
+      if(man >= 10000) return Math.floor(man / 10000) + '억' + ((man % 10000) ? ' ' + wonText049((man % 10000) * 1e4) : '');
+      return (man >= 1000 && man % 1000 === 0) ? (man / 1000) + '천만' : man.toLocaleString('ko-KR') + '만';
+    }
+    var s = eok.toLocaleString('ko-KR') + '억';
+    if(man) s += ' ' + ((man % 1000 === 0 && man < 10000) ? (man / 1000) + '천만' : man.toLocaleString('ko-KR') + '만');
+    return s;
+  }
+  var KW_SALE049 = ['매매(신고)금액','매매(신고)금','매매(신고)가','매매신고금액','매매신고금','매매신고가','매매가','매매금액','매매금','매도가','매매가격','매각가','매각','급매가','초급매가','초매가','초급매','급매','호가','가격','매가','교환가','교환','매매','매도'];
+  var KW_BUNYANG049 = ['분양가격','분양금액','분양가','분양'];
+  var KW_REF049 = ['공시지가 가격','공시지가가격','공시지가','감정가격','감정가','감정','탁상','담보감정','매매시세','매매가시세','시세','신고가','신고금','신고','매입가격','매입가','매입','실거래가','실거래','기준시가'];
+  var KW_DEBT049 = ['시설권리금','권리금','융자금','대출금','근저당','융자','대출','은행','농협','수협','새마을','신협','보증금','보증','월세','권리','관리비','이자','월이자','실투자금','실투자','인수금','잔금','잔가','차액','웃돈','프리미엄','마피','수수료','명도비','비용','수입','연체','지급','매출','예치','대환','설비','시설','인테리어','주방기기','계약금','계약서','상품권','지원금','할인','면책금','증정','입주금','보','월'];
+  var KW_ALL049 = KW_SALE049.concat(KW_BUNYANG049, KW_REF049, KW_DEBT049).sort(function(a, b){ return b.length - a.length; });
+  var KW_RE049 = new RegExp('(' + KW_ALL049.map(escRe049).join('|') + ')', 'g');
+  function kwCat049(kw){
+    if(KW_REF049.indexOf(kw) >= 0) return 'REF';
+    if(KW_DEBT049.indexOf(kw) >= 0) return 'DEBT';
+    if(KW_BUNYANG049.indexOf(kw) >= 0) return 'BUNYANG';
+    if(KW_SALE049.indexOf(kw) >= 0) return 'SALE';
+    return '';
+  }
+  function classifyMoney049(before, after, whole){
+    var b = String(before || ''), a = String(after || '').slice(0, 16);
+    /* ① 금액 뒤에 붙는 확실한 표기: 「18억원 (급매) 매매 금액」 「12억 교환」 */
+    if(/^\s*(?:원)?\s*[(\[]?\s*급매\s*[)\]]?\s*(?:매매|매가)/.test(a)) return 'SALE';
+    if(/^\s*(?:원|에)?\s*(?:교환|매매|매도|호가)\s*(?:확인|가능|원함|문의|합니다|입니다|희망|하려|예정|함|임|중|$|[^가-힣\d])/.test(a)) return 'SALE';
+    if(/^\s*(?:원)?\s*(?:매가|급매|교환가|분양가)\s*(?![\s:：=~\/;,]*(?:\d|[가-힣]))/.test(a)) return 'SALE';
+    /* ② 「… 매 1억6000」처럼 한 글자 '매' 라벨 */
+    if(/(?:^|\s)매\s*[:：=~\/]?\s*$/.test(b)) return 'SALE';
+    /* ③ 금액 앞: 가장 가까운(마지막) 라벨 낱말 */
+    var seg = b.slice(-18), mm, last = null, re = new RegExp(KW_RE049.source, 'g');
+    while((mm = re.exec(seg))){
+      if(!last || mm.index > last.index || (mm.index === last.index && mm[1].length > last.kw.length)) last = { index: mm.index, kw: mm[1] };
+    }
+    if(last && kwCat049(last.kw)) return kwCat049(last.kw);
+    /* ④ 금액 뒤 표기: 「7억5000 매입」 */
+    if(/^\s*(?:원)?\s*(?:매입|신고|시세|감정)(?![\s:：=~\/;,\-]*\d)/.test(a)) return 'REF';
+    if(/^\s*(?:원)?\s*(?:분양가|분양)\s*(?![\s:：=~\/;,]*\d)(?![가-힣])/.test(a)) return 'BUNYANG';
+    return '';
+  }
+  function lease049(t){
+    var s = String(t || ''), out = { deposit: null, monthly: null };
+    var m, re, guard;
+    var NUM = '(?:[0-9][0-9,]*(?:\\.[0-9]+)?|[일이삼사오육칠팔구십백천]+)';
+    var UNIT = '(?:억|천만|백만|만원|만|천|백)';
+    var AMT = '(' + NUM + '\\s*' + UNIT + '?(?:\\s*' + NUM + '\\s*(?:천만|백만|만|천|백)){0,2})';
+    function toWon(str, bareIsMan){
+      if(/[억만천백]/.test(str)){ var v = evalMoney049(str); if(v) return Math.round(v); }
+      var n = parseFloat(String(str).replace(/,/g, ''));
+      if(!isFinite(n) || n <= 0) return null;
+      if(n >= 100000) return Math.round(n);
+      return bareIsMan ? Math.round(n * 1e4) : null;
+    }
+    /* 보증금: 보증금 43,000만원 · 보증금,6,500 · 보3백50만 · 보6,000-5만 · 보증금1억/800 */
+    re = new RegExp('(?:보증금|보증|보)\\s*[:：=,]?\\s*' + AMT, 'g');
+    guard = 0;
+    while((m = re.exec(s)) && guard++ < 30){
+      var pre = s.charAt(m.index - 1);
+      if(/[가-힣0-9]/.test(pre) && !/보증금?$/.test(s.slice(Math.max(0, m.index - 3), m.index + 2))){ /* 도보1분 같은 말 */ if(pre !== '') { var head = s.slice(m.index, m.index + 3); if(!/^보(?:증금?)?\s*[0-9일이삼사오육칠팔구십백천]/.test(head)) continue; } }
+      if(/^\s*[%％]/.test(s.slice(m.index + m[0].length, m.index + m[0].length + 2))) continue;
+      var dval = toWon(m[1], true);
+      if(dval && dval >= 1e5){
+        if(out.deposit == null) out.deposit = dval;
+        var tail = s.slice(m.index + m[0].length, m.index + m[0].length + 14);
+        var mm = tail.match(/^\s*[-–\/]\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(만원|만)?/);
+        if(mm && out.monthly == null && !/^[,.]/.test(tail)){
+          var rn = parseFloat(mm[1].replace(/,/g, ''));
+          if(isFinite(rn) && rn > 0) out.monthly = Math.round(mm[2] ? rn * 1e4 : (rn >= 100000 ? rn : rn * 1e4));
+        }
+        break;
+      }
+    }
+    if(out.monthly == null){
+      re = new RegExp('(?:월세|월)\\s*[:：=,]?\\s*' + AMT, 'g');
+      guard = 0;
+      while((m = re.exec(s)) && guard++ < 40){
+        var headM = s.slice(m.index, m.index + 2);
+        if(headM.charAt(0) === '월' && m.index > 0 && /[가-힣0-9]/.test(s.charAt(m.index - 1))) continue;   /* 3월·매월·10월 */
+        var after = s.charAt(m.index + m[0].length);
+        if(/^[일월년호층세대]/.test(after)) continue;
+        if(/^\s*[%％]/.test(s.slice(m.index + m[0].length, m.index + m[0].length + 2))) continue;
+        var mval = toWon(m[1], false);
+        if(mval && mval >= 1e4){ out.monthly = mval; break; }
+      }
+    }
+    if(out.deposit == null){
+      re = new RegExp('(?:임대|보증금|보증|보)\\s*[:：=,]?\\s*' + AMT + '\\s*\\/\\s*([0-9][0-9,]*)\\s*(만원|만)?', 'g');
+      guard = 0;
+      while((m = re.exec(s)) && guard++ < 10){
+        if(m.index > 0 && /[가-힣0-9]/.test(s.charAt(m.index - 1)) && !/^[임보]/.test(s.slice(m.index, m.index + 1))) continue;
+        var sd = toWon(m[1], true), sr = parseFloat(m[2].replace(/,/g, ''));
+        if(sd && sd >= 100000 && isFinite(sr) && sr > 0 && sr < 100000){
+          out.deposit = sd;
+          out.monthly = Math.round(m[3] ? sr * 1e4 : (sr >= 1000 ? sr * 1e4 : sr * 1e4));
+          break;
+        }
+      }
+    }
+    if(out.deposit == null && out.monthly == null){
+      /* 「3,500/300」 처럼 보/월만 적은 임대 조건(만원 단위) */
+      re = /(?:^|\s|[,:])([0-9][0-9,]{2,})\s*\/\s*([0-9][0-9,]{1,5})\s*(?:만원|만)?(?=\s|$)/g;
+      guard = 0;
+      while((m = re.exec(s)) && guard++ < 10){
+        if(!/(?:임대|월세|보증금|보)/.test(s)) continue;
+        var dv = parseFloat(m[1].replace(/,/g, '')), rv = parseFloat(m[2].replace(/,/g, ''));
+        if(isFinite(dv) && dv >= 100 && isFinite(rv) && rv >= 10){
+          out.deposit = Math.round(dv >= 100000 ? dv : dv * 1e4);
+          out.monthly = Math.round(rv >= 100000 ? rv : rv * 1e4);
+          break;
+        }
+      }
+    }
+    return out;
+  }
+  function moneyList049(t){
+    var seg = String(t || '');
+    var cutm = seg.match(/(?:매매|거래|계약)\s*완료/);
+    var cutIdx = (cutm && cutm.index > 15) ? cutm.index : -1;   /* 「매매완료」 뒤는 이미 팔린 다른 물건 */
+    var list = [], m, re = new RegExp(RE_MONEY049.source, 'g'), prevEnd = 0;
+    while((m = re.exec(seg))){
+      if(cutIdx >= 0 && m.index >= cutIdx) break;
+      var cluster = m[1];
+      if(/^[일이삼사오육칠팔구십백만억\s]+$/.test(cluster)){
+        var w = seg.slice(Math.max(0, m.index - 8), m.index + cluster.length + 8);
+        if(!/(?:매가|매매|교환|융자|대출|보증금|월세|권리금|잔금|잔가|억|만원|원|프리미엄|마피|호가|분양가|가격|매입|예산)/.test(w)) continue;
+      }
+      var val = evalMoney049(cluster);
+      if(!val || val < 1e5) continue;
+      var before = seg.slice(Math.max(prevEnd, m.index - 22), m.index);
+      var after = seg.slice(m.index + cluster.length, m.index + cluster.length + 16);
+      prevEnd = m.index + cluster.length;
+      if(/^\s*(?:\([^)]*\)\s*)?(?:매매|거래|계약)?\s*완료/.test(after) || /완료[.:]?\s*$/.test(seg.slice(Math.max(0, m.index - 6), m.index))) continue;   /* 이미 팔린 물건의 값 */
+      var cat = classifyMoney049(before, after, cluster);
+      list.push({ idx: m.index, raw: cluster, val: val, cat: cat, before: before.slice(-14), after: after.slice(0, 12) });
+    }
+    return list;
+  }
+  function price049(raw, t, l){
+    var res = { price:'', sale:null, salePrice:null, bunyang:null, cat:'', value:null };
+    var seg = String(t || '');
+    var cutm = seg.match(/(?:매매|거래|계약)\s*완료/);
+    if(cutm && cutm.index > 15) seg = seg.slice(0, cutm.index);
+    var list = moneyList049(t);
+    var pick = null, i;
+    for(i = 0; i < list.length; i++){ if(list[i].cat === 'SALE'){ pick = list[i]; break; } }
+    if(!pick){ for(i = 0; i < list.length; i++){ if(list[i].cat === 'BUNYANG'){ pick = list[i]; break; } } }
+    if(!pick){
+      for(i = 0; i < list.length; i++){
+        if(list[i].cat !== 'REF') continue;
+        var preRef = seg.slice(Math.max(0, list[i].idx - 10), list[i].idx);
+        if(/(?:매매\s*시세|신고가|신고금|신고)\s*[:：;,]?\s*$/.test(preRef)){ pick = list[i]; break; }
+      }
+    }
+    if(!pick && l && l.dealSide === '매수'){
+      for(i = 0; i < list.length; i++){ if(list[i].cat !== 'DEBT' && list[i].cat !== 'REF'){ pick = list[i]; break; } }
+      if(!pick && list.length) pick = list[0];
+    }
+    if(pick){
+      res.cat = pick.cat; res.value = pick.val; res.price = wonText049(pick.val);
+      if(pick.cat === 'SALE'){ res.sale = pick.val; res.salePrice = pick.val; }
+      else if(pick.cat === 'BUNYANG'){ res.bunyang = pick.val; }
+      return res;
+    }
+    if(l && (l.deposit || l.monthly)){
+      res.cat = 'LEASE';
+      res.price = (l.deposit != null ? '보 ' + wonText049(l.deposit) : '') + (l.monthly != null ? (l.deposit != null ? ' / ' : '') + '월 ' + wonText049(l.monthly) : '');
+    }
+    return res;
+  }
+
+  /* ── 면적 ─────────────────────────────────────────────── */
+  function area049(raw, t){
+    var m = RE_AREA.exec(String(t || ''));
+    if(!m) return '';
+    var num = m[1], u = m[2];
+    if(u === 'm2' || u === 'm²' || u === '제곱미터') u = '㎡';
+    return num + u;
+  }
+
+  /* ── 지목·종류 ────────────────────────────────────────── */
+  function kind049(t, l){
+    var m = String(t || '').match(/지목\s*[:：;.,]?\s*(과수원|대지|임야|잡종지|전|답|공장용지|창고용지|농지|주차장|도로|하천|구거|묘지|학교용지|유원지|체육용지|대)(?![가-힣])/);
+    if(m){ var k = m[1]; if(k === '대') k = '대지'; return k; }
+    if(/임\s*\d[\d,]*\s*평/.test(t) && !/임야/.test(t)) return '임야';
+    if(/타운\s*하우스/.test(t)) return '타운하우스';
+    var kkBase = kindOf(t);
+    var mm = String(t || '').match(/단독\s*주택/);
+    if(mm && mm.index < 30 && (!kkBase || kkBase === '빌라' || kkBase === '주택' || kkBase === '대지')) return '단독주택';
+    if(!kkBase && /\d{2,4}\s*호/.test(t) && /(?:공실|근린|상가|사무실)/.test(t)) return '상가건물';
+    return kkBase;
+  }
+
+  /* ── 링크 ─────────────────────────────────────────────── */
+  function url049(raw){
+    var m = String(raw || '').match(/https?:\/\/[^\s<>"')\]}]+/);
+    if(!m) return '';
+    return m[0].replace(/[.,;:]+$/, '').slice(0, 400);
+  }
+
+  /* ── listing2 매핑 ─────────────────────────────────────── */
+  var TYPE_MAP049 = { '아파트':'아파트','오피스텔':'오피스텔','빌라':'빌라','다세대':'빌라','연립':'빌라','원룸':'빌라','다가구':'빌라',
+    '주택':'단독·전원주택','단독주택':'단독·전원주택','전원주택':'단독·전원주택','타운하우스':'단독·전원주택',
+    '토지':'토지','대지':'토지','임야':'토지','농지':'토지','전':'토지','답':'토지','과수원':'토지','잡종지':'토지','공장용지':'공장·창고','창고용지':'공장·창고',
+    '상가':'상가','상가건물':'상가','상가주택':'상가','사무실':'상가','건물':'상가','근린':'상가','상권':'상가','빌딩':'상가','꼬마빌딩':'상가','수익형':'상가',
+    '공장':'공장·창고','창고':'공장·창고','모텔':'기타','펜션':'기타','풀빌라':'기타','리조트':'기타','숙박':'기타','콘도':'기타','고시원':'기타' };
+  function type049(kind){
+    if(!kind) return '';
+    return TYPE_MAP049[kind] || '기타';
+  }
+  function deal049(l, cat, t){
+    var d = l && l.type ? String(l.type) : '';
+    if(d === '급매' || d === '잔가' || d === '차액') d = '매매';
+    if(cat === 'BUNYANG' && !/교환/.test(t)) d = '분양';
+    if(!d){
+      if(cat === 'BUNYANG') d = '분양';
+      else if(cat === 'SALE') d = '매매';
+      else if(l && (l.deposit != null || l.monthly != null)) d = l.monthly != null ? '월세' : '임대';
+    }
+    if(d === '교환') return '교환';
+    if(cat === 'SALE' && (!d || d === '분양')) d = /교환/.test(t) ? '교환' : '매매';
+    return d;
+  }
+  function dealTitle049(deal, cat){
+    if(deal === '교환') return '교환';
+    if(deal === '매매') return '매매';
+    if(deal === '분양' || cat === 'BUNYANG') return '분양';
+    if(/^(?:임대|월세|전세)$/.test(deal || '')) return '임대';
+    if(deal) return deal;
+    if(cat === 'SALE') return '매매';
+    return '';
+  }
+  function listingTitle049(l, f){
+    return [f.region || '', f.kind || f.type || '', f.area || '', f.dealTitle || ''].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+  }
+  function listingFields049(l, raw){
+    var t = clean(raw);
+    var kind = l.kind || '';
+    var cat = l.priceCat049 || (l.leasePrice049 ? 'LEASE' : '');
+    var deal = l.deal049v || deal049(l, cat, t);
+    var f = { region: l.region || '', addr: l.addr || '', kind: kind, type: type049(kind), deal: deal,
+      price: l.price || '', area: area049(raw, t), url: url049(raw), dealTitle: dealTitle049(deal, cat) };
+    f.title = listingTitle049(l, f);
+    return f;
+  }
+
+  var parseOne049base = parseOne;
+  /* 049 — listing2 재처리 전용. 기존 parseOne(/realty·/listing·/api/intake)은 그대로 둔다(455 회귀 보존). */
+  function parseOne049(text, src, from, when){
+    var l = parseOne049base(text, src, from, when);
+    var raw = String(text || ''), t = clean(raw);
+    /* 주소·지역 */
+    var ad = pickAddr049(raw, t);
+    if(ad.cand){
+      l.addr = ad.addr; l.jibun = ad.jibun;
+      if(ad.region) l.region = ad.region;
+      if(ad.parcels){ l.parcels = ad.parcels; l.parcelCount = ad.parcels.length; }
+    } else {
+      l.addr = ''; l.jibun = '';
+      l.region = ad.region || ad.r0 || '';
+      if(l.road){
+        var rm = String(l.road).match(/^([가-힣]{1,6}(?:로|길))\s*(\d+(?:-\d+)?(?:\s*길\s*\d+)?)$/);
+        if(rm) l.addr = rm[1] + ' ' + rm[2];
+      }
+    }
+    /* 부동산 이름이 '번지'로 잡힌 것 정리 */
+    if(l.buildingName && /^번지/.test(l.buildingName)){ delete l.buildingName; if(l.building && /^번지/.test(l.building)) delete l.building; }
+    /* 면적 */
+    var ar = area049(raw, t);
+    if(ar) l.area = ar;
+    /* 지목 */
+    var kd = kind049(t, l);
+    if(kd) l.kind = kd;
+    /* 임대 조건 — 049 규칙이 찾은 값만 쓴다(「10월 1일」 같은 날짜를 월세로 읽지 않게) */
+    var ls = lease049(t);
+    l.deposit = ls.deposit;
+    l.monthly = ls.monthly;
+    /* 거래 가격 */
+    var pr = price049(raw, t, l);
+    l.priceCat049 = pr.cat;
+    if(pr.cat === 'SALE'){
+      l.sale = pr.sale; l.salePrice = pr.salePrice; l.price = pr.price;
+      if(l.bunyangPrice && l.sale === l.bunyangPrice) l.bunyangPrice = null;
+    } else if(pr.cat === 'BUNYANG'){
+      l.sale = null; l.salePrice = null; l.bunyangPrice = pr.bunyang; l.price = pr.price;
+    } else if(pr.cat === 'LEASE'){
+      l.sale = null; l.salePrice = null; l.price = pr.price; l.leasePrice049 = true;
+    } else if(pr.price){
+      l.price = pr.price;
+    } else {
+      l.price = '';
+    }
+    /* 거래 구분 */
+    var dl = deal049(l, pr.cat, t);
+    l.deal049v = dl;
+    if(dl) l.type = dl;
+    /* 링크 */
+    l.url = url049(raw);
+    /* 요약·제목 다시 계산 */
+    if(typeof finish042 === 'function') finish042(l);
+    l.title = titleOf(l);
+    return l;
+  }
+
   root.KTS_REALTY = {
     DEAL: DEAL, DEAL_GATE: DEAL_GATE, KINDS: KINDS, HARD_NO: HARD_NO, WORDS: WORDS,
-    clean: clean, isRealty: isRealty, parseOne: parseOne, parseText: parseOne,
+    clean: clean, isRealty: isRealty, parseOne: parseOne, parseText: parseOne, parseOne049: parseOne049,
     wonNum: wonNum, wonText: wonText, pyText: pyText, addrOf: addrOf, hardTextOf: hardTextOf,
     summaryOf: summaryOf, keyOf: keyOf, stripChatPrefix: stripChatPrefix,
     priceOf: priceOf, regionOf: regionOf, phoneOf: phoneOf, kindOf: kindOf, areaOf: areaOf,
     normPhone: normPhone, maskPhone: maskPhone, decodeMime: decodeMime, verdict: verdict,
     titleOf: titleOf, leasesOf: leasesOf, leaseTotals: leaseTotals,
-    finish: finish042, story: story042, gate: gate042, sumCheck: sumCheck042, fromListing: fromListing042, won: won42, version: '20261220a'
+    finish: finish042, story: story042, gate: gate042, sumCheck: sumCheck042, fromListing: fromListing042, won: won42,
+    listingFields: listingFields049, area049: area049, url049: url049, kind049: kind049, deal049: deal049, scanNorm: scanNorm049, addrDebug: function(raw){ return { s: scanNorm049(raw), cands: collectAddr049(scanNorm049(raw)), regionOnly: regionOnly049(scanNorm049(raw)), loose: regionLoose049(scanNorm049(raw)) }; }, leaseDebug: lease049, moneyDebug: moneyList049, version: '20261221a'
   };
 })(typeof window !== "undefined" ? window : globalThis);

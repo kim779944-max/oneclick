@@ -295,7 +295,7 @@ const nb=id=>new Set(R.filter(x=>x.a===id||x.b===id).map(x=>x.a===id?x.b:x.a));
 const grade=(s,r)=>{if(!s)return 'A';if(s===r)return 'C';const n=nb(s);if(n.has(r))return 'C';for(const k of n)if(nb(k).has(r))return 'B';return 'A'};
 const pOf=id=>P.find(p=>p._id===id);const lOf=id=>L.find(l=>l._id===id);
 const hon=p=>p?(p.hon||((p.name||'')+' 사장님')):'';
-const line=l=>[l.region,l.type,l.deal,l.price,l.area].filter(Boolean).join(' · ');
+const line=l=>[l.region,l.kind||l.type,l.deal,l.price,l.area].filter(Boolean).join(' · ');
 
 /* 예약 시간: 낮이면 20~40분 뒤, 밤이면 다음날 9:00~10:30 */
 const slot=t=>{const d=new Date(t),h=d.getHours();if(h>=8&&h<21){const x=t+(20+Math.random()*20)*60000;const e=new Date(x);if(e.getHours()<21)return x}
@@ -378,7 +378,7 @@ ${bs.map(p=>'- '+p.name+': '+p.want).join('\n')}`;
   copy(t,el)});
 
 /* 매물 표 */
-const renderL=()=>{const q=$('#lq').value.trim();const v=L.filter(l=>!q||[l.title,l.region,l.type].join(' ').includes(q));
+const renderL=()=>{const q=$('#lq').value.trim();const v=L.filter(l=>!q||[l.title,l.region,l.type,l.kind,l.addr].join(' ').includes(q));
   $('#lBody').innerHTML=v.length?v.map(l=>`<tr data-id="${esc(l._id)}"><td class="score">${esc(l.score)}</td><td><b>${esc(l.title)}</b>${l.url?` <a href="${esc(l.url)}" target="_blank" rel="noopener">원문</a>`:''}<br><span class="meta">${esc(line(l))}${l.reason?' · '+esc(l.reason):''}</span><br><input data-f="addr" value="${esc(l.addr)}" placeholder="지번 주소 (예: 장안동 310-4)" aria-label="지번 주소" maxlength="60"></td><td>${esc(pOf(l.from)?.name||'모름')}${(l.also||[]).length?'<br><span class="meta">+'+esc(l.also.map(i=>pOf(i)?.name||'').filter(Boolean).join(', '))+'</span>':''}</td><td><select data-f="status" aria-label="상태">${['유효','거래중','완료','숨김'].map(x=>`<option${x===(l.status||'유효')?' selected':''}>${x}</option>`).join('')}</select>${fresh(l)?'':'<br><span class="meta" style="color:var(--red)">오래됨 — 매칭 제외</span>'}<br><span class="meta">확인 ${esc(hm(l.checkedAt||l.createdAt))}${(l.priceHist||[]).length?' · 이전 '+esc(l.priceHist.slice(-1)[0].p):''}</span></td><td><button class="btn" data-a="good">${l.verdict==='좋다'?'✓ ':''}좋다</button> <button class="btn" data-a="bad">${l.verdict==='별로'?'✓ ':''}별로</button></td><td>${l.addr?`<a class="btn" href="https://autooneclick.com/deep/?addr=${encodeURIComponent(l.addr)}" target="_blank" rel="noopener">심화편</a>`:'<button class="btn" data-a="deep">심화편</button>'} <button class="btn" data-a="del">삭제</button>${l.raw?`<details><summary class="meta">원문</summary><pre>${esc(l.raw)}</pre></details>`:''}</td></tr>`).join(''):'<tr><td colspan="6" class="empty">아직 매물이 없어요.</td></tr>'};
 $('#lq').addEventListener('input',renderL);
 $('#lBody').addEventListener('change',async e=>{const f=e.target.dataset.f;if(!f)return;const id=e.target.closest('tr').dataset.id,v=e.target.value;
