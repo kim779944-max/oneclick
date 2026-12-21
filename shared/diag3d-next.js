@@ -1,6 +1,7 @@
 /* shared/diag3d-next.js — 시험판(diag/?d3=next 일 때만 불러온다 · 기존 shared/diag3d.js 는 그대로) — 571(045) 3D 일조·지형 블록 뷰 (독립 모듈 · 버튼을 누를 때만 불러온다)
  * 2026-12-21 (576) — 높이 100m 초과(공개 랜드마크·대상 건물)면 반경·카메라 거리를 자동 넓게 보기(꼭대기와 동지 오후 그림자 끝이 한 화면에) · 일반 필지 기본 화면 그대로(250m/420m)
  *       내 땅 위 랜드마크(롯데월드타워 등)를 내 건물 오렌지로 강조 · 넓게보기에서 MAXB 고층 우선순위 · 그림자·절두체·안개 범위 동시 확장 · 열자마자 자동 순환 유지
+ * 2026-12-21(h) — 대표님 요청: 창 불빛 평균 절반쯤 · 켜진 창이 꺼지고 꺼진 창이 다른 색으로 켜지며 일부는 천천히 깜빡(1.1초마다 조금씩) · 남산타워 첨탑 끝까지 불빛
  * 2026-12-20 — 건축 조감도 색 구분(주거 크림·상업/근린 청록·업무/공공 슬레이트·대상 오렌지) + 24시간 자동 순환(36초/일, 열면 바로 재생)
  *       하늘·햇빛·그림자·달빛·창문 불빛(emissiveMap)이 시각에 따라 연속으로 바뀐다. 열면 자동 재생, 버튼·프리셋·슬라이더를 만지면 멈춘다.
  * 2026-12-20(c) — 대표님 요청 4+1가지
@@ -17,7 +18,7 @@
 (function (g) {
   'use strict';
   if (g.KTSDiag3D) return;
-  var VER = '20261221a', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, DAY_MS = 36000, WIDE_H = 100;
+  var VER = '20261221c', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, DAY_MS = 36000, WIDE_H = 100;
   var NOTE = '※ 참고용 그림자 시뮬레이션 — 법적 일조권 판정이 아닙니다';
   var DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
   var cur = null, dbg = {};
@@ -422,31 +423,58 @@
         etc: ['#d0b090', '#f0f0f0', '#d0d0f0', '#f0d0b0', '#d09070'],
         own: ['#ffd27a', '#ffc266', '#ffe4ad', '#fff0c8']
       };
-      function lights(ck, v, pr) {
-        var c = cvs(256), x = c.getContext('2d'), prob = pr != null ? pr : ck === 'own' ? .78 : ck === 'live' ? .52 : ck === 'shop' ? .66 : ck === 'biz' ? .5 : .32, seed = ck === 'live' ? 0 : ck === 'shop' ? 11 : ck === 'biz' ? 23 : ck === 'own' ? 37 : 51, A = TONES[ck] || TONES.etc;
-        x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256);
-        for (var r = 0; r < 2; r++) for (var i = 0; i < 4; i++) {
-          if (rnd(i * 3.7 + r * 8.3 + v * 17.1 + seed) >= prob) continue;
-          var X = i * 64 + 9, Y2 = r * 128 + 26, tone = ck === 'own' ? A[(i + r * 2 + v + seed) % A.length] : A[Math.floor(rnd(i * 9.1 + r * 4.7 + v * 13.3 + seed * 1.3) * A.length) % A.length];
-          var dim = .62 + rnd(i * 2.3 + r * 7.1 + v * 3.9 + seed) * .38;           /* 집집마다 밝기가 조금씩 다르게 */
-          x.globalAlpha = dim; x.fillStyle = tone; x.fillRect(X, Y2, 46, 76); x.globalAlpha = 1;
-          if (false) { }
-          else if (rnd(i * 5.1 + r * 2.9 + v * 4.3 + seed) < .35) { x.fillStyle = 'rgba(70,36,0,.35)'; x.fillRect(X, Y2, 46, 16 + Math.floor(rnd(i + r + seed) * 26)); }
-          x.fillStyle = '#000'; x.fillRect(X + 22, Y2, 2, 76);
+      /* (h) 살아 있는 창 불빛 — 창 32칸(가로 8×세로 4)을 그린 512 그림을 2×2 타일로 덮는다(반복이 덜 보이게).
+       *  밤이면 1.1초마다 그림 4장씩 돌아가며: 켜진 창 하나가 꺼지고, 꺼진 창 하나가 다른 색으로 켜지고, 정해진 창 1~2개는 천천히 깜빡인다.
+       *  전체 켜진 비율은 건물 묶음마다 목표치(평균 절반쯤)를 지킨다. 내 건물(오렌지)은 그대로 둔다. */
+      var WINS = [], winPtr = 0, winLast = 0;
+      function winRect(k) { var i = k % 8, r = Math.floor(k / 8); return [(i % 4) * 64 + 9 + 256 * Math.floor(i / 4), (r % 2) * 128 + 26 + 256 * Math.floor(r / 2)]; }
+      function winDraw(W, k) {
+        var x = W.x, s = W.st[k], R = winRect(k), X = R[0], Y2 = R[1];
+        x.globalAlpha = 1; x.fillStyle = '#000'; x.fillRect(X - 1, Y2 - 1, 48, 78);
+        if (!s.on) return;
+        x.globalAlpha = s.dim; x.fillStyle = s.tone; x.fillRect(X, Y2, 46, 76); x.globalAlpha = 1;
+        if (s.cur) { x.fillStyle = 'rgba(70,36,0,.35)'; x.fillRect(X, Y2, 46, s.cur); }
+        x.fillStyle = '#000'; x.fillRect(X + 22, Y2, 2, 76);
+      }
+      function pickTone(W, not) { for (var t = 0; t < 4; t++) { var c = W.A[Math.floor(Math.random() * W.A.length)]; if (c !== not) return c; } return W.A[0]; }
+      function lights(ck, v, pr, still) {
+        var c = cvs(512), x = c.getContext('2d'), prob = pr != null ? pr : ck === 'own' ? .78 : ck === 'live' ? .52 : ck === 'shop' ? .66 : ck === 'biz' ? .5 : .32, seed = ck === 'live' ? 0 : ck === 'shop' ? 11 : ck === 'biz' ? 23 : ck === 'own' ? 37 : 51, A = TONES[ck] || TONES.etc;
+        x.fillStyle = '#000'; x.fillRect(0, 0, 512, 512);
+        var W = { x: x, A: A, p: prob, st: [] };
+        for (var k = 0; k < 32; k++) {
+          var on = rnd(k * 3.7 + v * 17.1 + seed) < prob;
+          W.st.push({ on: on, tone: ck === 'own' ? A[(k + v + seed) % A.length] : A[Math.floor(rnd(k * 9.1 + v * 13.3 + seed * 1.3) * A.length) % A.length], dim: .62 + rnd(k * 2.3 + v * 3.9 + seed) * .38,
+            cur: rnd(k * 5.1 + v * 4.3 + seed) < .3 ? 16 + Math.floor(rnd(k + seed) * 26) : 0, blink: !still && prob > .05 && rnd(k * 7.3 + v * 1.9 + seed + 4) < .05 });
+          winDraw(W, k);
         }
-        return tex(c, true);
+        var t = tex(c, true); t.repeat.set(.5, .5); W.t = t;
+        if (!still && prob > 0) WINS.push(W);
+        return t;
+      }
+      function winTick() {
+        if (!WINS.length) return false;
+        for (var n = 0; n < 4; n++) {
+          var W = WINS[winPtr++ % WINS.length], S = W.st, on = [], off = [];
+          S.forEach(function (s, k) { if (!s.blink) (s.on ? on : off).push(k); });
+          var ratio = on.length / Math.max(1, on.length + off.length);
+          if (on.length && Math.random() < (ratio > W.p ? .8 : .45)) { var a = on[Math.floor(Math.random() * on.length)]; S[a].on = false; winDraw(W, a); }
+          if (off.length && Math.random() < (ratio < W.p ? .8 : .45)) { var b = off[Math.floor(Math.random() * off.length)], sb = S[b]; sb.on = true; sb.tone = pickTone(W, sb.tone); sb.dim = .62 + Math.random() * .38; sb.cur = Math.random() < .3 ? 16 + Math.floor(Math.random() * 26) : 0; winDraw(W, b); }
+          S.forEach(function (s, k) { if (s.blink) { s.on = !s.on; winDraw(W, k); } });
+          W.t.needsUpdate = true;
+        }
+        dbg.winTicks = (dbg.winTicks || 0) + 1; return true;
       }
       ['live', 'shop', 'biz', 'etc'].forEach(function (ck, ci) {
         var K = CAT[ck], mapT = glass(K.wall, K.pane, K.frame), arr = [];
         /* 켜진 창 비율이 다른 4벌 — 환한 건물 · 보통 · 드문드문(일부 깜빡) · 거의 꺼진 건물. 건물마다 어느 벌인지 위치로 정해진다 */
-        var PR = { live: [.66, .44, .2, .03], shop: [.75, .5, .25, .04], biz: [.72, .46, .2, .03], etc: [.45, .26, .12, 0] }[ck];
+        var PR = { live: [.7, .55, .4, .15], shop: [.75, .6, .42, .15], biz: [.72, .55, .38, .12], etc: [.55, .4, .25, .08] }[ck];   /* (h) 평균 절반쯤 켜짐 */
         for (var v = 0; v < 4; v++) {
           var m = lam({ map: mapT, emissive: 0xffffff, emissiveMap: lights(ck, v, PR[v]), emissiveIntensity: 0, vertexColors: true });
-          glow.push({ m: m, k: K.glow * [1.05, .95, .85, .6][v], fl: v === 2 ? (ck === 'shop' ? .55 : .3) : 0, ph: ci * 1.7 + v }); arr.push(m);
+          glow.push({ m: m, k: K.glow * [1.05, .95, .85, .7][v], fl: 0, ph: ci * 1.7 + v }); arr.push(m);
         }
         MATS[ck] = { mats: arr, roof: lam({ color: K.roof }) };
       });
-      var mM = lam({ map: glass('#ff7d1f', '#ffe7c4', '#b84800'), emissive: 0xffffff, emissiveMap: lights('own', 0), emissiveIntensity: 0, vertexColors: true });
+      var mM = lam({ map: glass('#ff7d1f', '#ffe7c4', '#b84800'), emissive: 0xffffff, emissiveMap: lights('own', 0, null, true), emissiveIntensity: 0, vertexColors: true });
       glow.push({ m: mM, k: 1.8 });
       var mT = lam({ color: 0xd95a00, emissive: 0x5a2200, emissiveIntensity: .35 });
       glow.push({ m: mT, k: .55, base: .35 });
@@ -620,7 +648,7 @@
       var mGlass = lam({ color: 0x7f95aa, map: gridT, emissive: 0xc9d2ff, emissiveMap: gridT, emissiveIntensity: 0 });
       var antT = stripTex(['#f4f4f4', '#d9261c', '#f4f4f4', '#d9261c', '#f4f4f4', '#d9261c', '#f4f4f4', '#d9261c'], 4, 64, 1);
       var mAntRW = lam({ color: 0xffffff, map: antT, emissive: 0xffffff, emissiveMap: antT, emissiveIntensity: 0 });
-      extra.push({ m: mBand, band: bandT }, { m: mGlass, cyc: 16, ei: 1.5 }, { m: mAntRW, ei: .35 }, { m: mShaft, ei: 1.1 });
+      extra.push({ m: mBand, band: bandT }, { m: mGlass, cyc: 16, ei: 1.5 }, { m: mAntRW, ei: 1.15 }, { m: mShaft, ei: 1.1 });
       /* [바닥비율, 위비율, 아래반지름, 위반지름, 재질] — 가늘고 하얀 기둥 → 여러 층 둥근 전망대(가운데 원반이 가장 넓다) → 길고 가는 첨탑 */
       var NAMSAN = [
         [0, .53, 6.2, 4.3, 'shaft'],
@@ -644,7 +672,7 @@
       var mLot = lam({ color: 0x8fa6be, emissive: 0xffffff, emissiveMap: lotT, emissiveIntensity: 0 }), mCrown = lam({ color: 0xdfe5ea, emissive: 0xdbe8ff, emissiveIntensity: 0 });
       var mGold63 = lam({ color: 0xd9b25a, emissive: 0xffd27a, emissiveMap: lotT, emissiveIntensity: 0 });
       /* 576 — 내 땅 위의 랜드마크(롯데월드타워·N서울타워 등)는 내 건물처럼 오렌지로 강조한다 */
-      var mLotO = lam({ map: glass('#ff7d1f', '#ffe7c4', '#b84800'), emissive: 0xffffff, emissiveMap: lights('own', 0), emissiveIntensity: 0 });
+      var mLotO = lam({ map: glass('#ff7d1f', '#ffe7c4', '#b84800'), emissive: 0xffffff, emissiveMap: lights('own', 0, null, true), emissiveIntensity: 0 });
       var mCrownO = lam({ color: 0xff8530, emissive: 0xff7a20, emissiveIntensity: 0 }), mGoldO = lam({ color: 0xff8530, emissive: 0xff7a20, emissiveMap: lotT, emissiveIntensity: 0 });
       var mTwO = lam({ color: 0xff8530, emissive: 0xff7a20, emissiveIntensity: 0 });
       glow.push({ m: mLotO, k: 1.7 }, { m: mCrownO, k: .9, base: .22 }, { m: mGoldO, k: 1.1 }, { m: mTwO, k: 1.0, base: .14 });
@@ -715,7 +743,12 @@
           else { var k = mixv(e.day, e.night, nf); if (e.fl) k *= 1 - e.fl * .5 * (Math.sin(t * 2.3 + e.ph) > .55 ? 1 : 0) * nf; if (e.c) e.m.color.setRGB(e.c[0] * k, e.c[1] * k, e.c[2] * k); else e.m.color.setScalar(k); }
         });
       }
-      function idle() { idleT = 0; if (dead) return; if ((nightNow > .04 || (dbg.beacons > 0)) && !V.play && !document.hidden) draw(); idleT = setTimeout(idle, 110); }
+      function idle() {
+        idleT = 0; if (dead) return; var now = performance.now();
+        if (nightNow > .05 && !document.hidden && now - winLast > 1100) { winLast = now; if (winTick() && V.play) draw(); }
+        if ((nightNow > .04 || (dbg.beacons > 0)) && !V.play && !document.hidden) draw();
+        idleT = setTimeout(idle, 110);
+      }
 
       function xz(v) { return [(v[0] - lon) * mx, -(v[1] - lat) * 111132]; }
       function hAt(x, z) {
