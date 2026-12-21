@@ -1582,9 +1582,81 @@
     return f;
   }
 
+  /* ══ 049c (2026-12-21) — 비매물 문맥 판별 ═══════════════════════════════════════════════════
+     listing2 매물장에 들어온 문자가 '실제 부동산 매물'인지 문맥부터 본다. 비매물이면 이유 문자열,
+     매물이면 ''을 돌려준다. parseOne049 맨 앞에서 이 값이 있으면 null을 돌려 목록에서 뺀다.
+      ① 금융 입출금 알림([신한은행] 지급 …원)            ② 월세 독촉·채권 추심·소송 안내
+      ③ (광고)·수신거부가 붙은 대량 광고                   ④ 계약 취소·불가 안내
+      ⑤ 물건을 사거나 빌리려는 구함 글(매수합니다·구합니다·찾습니다·인맥 모집)
+      ⑥ 문의·질문·답장 조각                              ⑦ 인사·안부만 있는 글
+      ⑧ 물건 단서(주소·면적·지목·지역·호수·링크)가 없는 글
+     반대로 매도·임대·교환 의사(팝니다·매각·급매·매가/매매가/교환가·분양·교환가능 …)와 물건 단서가
+     함께 있으면 인사·구함 문구가 섞여 있어도 매물로 남긴다(예: 날씨 인사 + 공장 팝니다 → 매물). */
+  function nonListing049(raw){
+    var s = String(raw == null ? '' : raw).replace(/\r/g, ' ').replace(/\n/g, ' ').replace(/\s+/g, ' ').trim();
+    if(!s) return '빈문자';
+    var t = clean(raw);
+    /* ① 금융 입출금 알림 */
+    if(/(?:\[[^\]]{0,14}(?:은행|뱅크)[^\]]{0,6}\]|(?:신한|국민|우리|하나|기업|농협|IBK|카카오뱅크|토스뱅크)\s*은행)/.test(s)
+       && /(?:지급|입금|출금|이체|송금)\s*[\d,]{4,}\s*원/.test(s)) return '은행알림';
+    /* ② 월세 독촉·채권 추심·소송 안내 */
+    if(/월세가?\s*(?:안\s*들|밀|연체|미납)|월세\s*(?:독촉|미납|연체)|연체(?:된|금액|중|상황|금)|밀린\s*임대료|밀린임대료|채권\s*확보|독촉장|소송비|월세\s*보내/.test(s)) return '월세독촉';
+    /* ③ (광고)·수신거부가 붙은 대량 광고 */
+    if(/\(광고\)|\[\s*광고\s*\]|무료\s*수신\s*거부|수신\s*거부\s*[:：]/.test(s)) return '광고';
+    /* ④ 계약 취소·불가 안내 */
+    if(/(?:계약|교환|매매|분양|거래)\s*(?:이행|진행|체결)이?\s*(?:어렵|불가|무산|취소)|이행이\s*어려|진행이\s*어려|부득이\s*하게|양해\s*(?:부탁|구)|답이\s*나오지\s*않/.test(s)) return '안내';
+
+    /* 물건 단서 */
+    var pa = pickAddr049(raw, t);
+    var hasAddr = !!(pa && pa.cand);
+    var hasRoad = false, rrm = /([가-힣]{1,6}(?:로|길))\s*(\d+(?:-\d+)?)/g, rmat;
+    while((rmat = rrm.exec(t))){
+      if(/^(?:도로|대로|용도로|도로변|대로변)/.test(rmat[1])) continue;
+      hasRoad = true; break;
+    }
+    var hasArea = !!area049(raw, t);
+    var hasUrl = !!url049(raw);
+    var kk = kind049(t, null) || '';
+    var ls = lease049(t);
+    var ml = moneyList049(t) || [];
+    var hasPrice = ml.length > 0 || ls.deposit != null || ls.monthly != null;
+    var hasUnit = /\d{2,4}\s*호|\d+\s*동(?:\s|,|$)|(?:\d{2,4}\s*,\s*){2,}\d{2,4}/.test(t);
+    var hasRegion = !!(pa && (pa.region || pa.r0));
+    var concrete = hasAddr || hasRoad || hasArea || hasPrice || hasUrl || hasUnit;
+    var propCue = hasAddr || hasArea || !!kk || hasRegion || hasUnit || hasUrl;
+
+    /* 매도·임대·교환 의사 */
+    var hardSell = /팝니다|팔아요|매각(?!\s*희망가)|급매매|초급매|급매(?!물)|매매\s*(?:합니다|하려고|해요|하실|문의|가능)|(?:^|[^매])매가\s*[:;~,\/]*\s*[\d억천백만]|분양\s*(?:합니다|중)|교환\s*가능|교환가\s*[\d억천백만]|교환\s*[\d억천백만]|교환\s*희망|매매\s*[:;]\s*[\d]|매\s*[\d,]+\s*억|임대\s*(?:합니다|중|내놓)/;
+    var exchConfirm = /교환\s*확인/;
+    var softSell = /매매가\s*[:;~,\/]*\s*[\d억천백만]|매매\s*금액|매매\s*금(?!액)|매매시세|매매가능|매매\s*[\d억천백만]/;
+    /* 구함·문의·인사 */
+    var req = /구합니다|구함|급구|매수\s*합니다|매입\s*합니다|매수합니다|매입합니다|찾습니다|찾고\s*있|인맥|같이\s*일해|수익을\s*나누|작업된\s*거\s*주세요|싸게\s*작업|주세요\s*\^/;
+    var inq = /가능(?:합니까|한가요|할까요)|할\s*수\s*있(?:읍니까|나요|을까요)|있읍니까\s*\?|있나요\s*\?|없나요\s*\?|되나요\s*\?|어떠부동산|찾읍니까|찾아봐|찾아\s*주|알아봐|확인\s*바랍니다|확인해서|연락\s*바랍니다|내용\s*보내|보내주신다면서요|보내신거예요|제대로\s*보내|어떻게\s*해야|얼마에\s*하|얼망에|몇\s*채\s*가능|진행할\s*순\s*없나요|하니까요\s*\?|주시겠어요|시겠어요|하시겠어요/;
+    var greet = /^(?:좋은\s*아침|안녕하세요|안녕하세유|날씨|죙일|오늘은|불금|주말)|감기\s*조심|우산\s*챙기|비\s*온답니다/;
+    var neg = /매매(?:가|도)?\s*안\s*되|매매\s*안\s*되|안\s*팔린|매매가\s*안\s*됨/;
+    var fileDoc = /^파일\s*:/.test(s) && /매매|분양|임대|매물|급매|교환|투자|분석|브리핑/.test(s);
+
+    var hSell = hardSell.test(t), sSell = softSell.test(t), exCh = exchConfirm.test(t);
+    var rq = req.test(t), iq = inq.test(t), gr = greet.test(s), ng = neg.test(t);
+
+    if(!propCue && !hSell && !rq && !iq && !gr) return '물건단서없음';
+    if(rq && !hSell) return '구함';
+    if(hSell && concrete) return '';
+    if(exCh && concrete) return '';
+    if(iq) return '문의';
+    if(hSell) return '';
+    if(gr) return '인사';
+    if(ng) return '부정답장';
+    if(sSell && concrete) return '';
+    if(fileDoc) return '';
+    if(!concrete && s.length < 30) return '짧은조각';
+    return '';
+  }
+
   var parseOne049base = parseOne;
   /* 049 — listing2 재처리 전용. 기존 parseOne(/realty·/listing·/api/intake)은 그대로 둔다(455 회귀 보존). */
   function parseOne049(text, src, from, when){
+    if(nonListing049(text)) return null;   /* 049c — 비매물(입금 알림·독촉·광고·구함·문의·인사…)은 매물장에 넣지 않는다 */
     var l = parseOne049base(text, src, from, when);
     var raw = String(text || ''), t = clean(raw);
     /* 주소·지역 */
@@ -1649,7 +1721,7 @@
     normPhone: normPhone, maskPhone: maskPhone, decodeMime: decodeMime, verdict: verdict,
     titleOf: titleOf, leasesOf: leasesOf, leaseTotals: leaseTotals,
     finish: finish042, story: story042, gate: gate042, sumCheck: sumCheck042, fromListing: fromListing042, won: won42,
-    listingFields: listingFields049, area049: area049, url049: url049, kind049: kind049, deal049: deal049, scanNorm: scanNorm049, addrDebug: function(raw){ return { s: scanNorm049(raw), cands: collectAddr049(scanNorm049(raw)), regionOnly: regionOnly049(scanNorm049(raw)), loose: regionLoose049(scanNorm049(raw)) }; }, leaseDebug: lease049, moneyDebug: moneyList049, version: '20261221a'
+    listingFields: listingFields049, area049: area049, url049: url049, kind049: kind049, deal049: deal049, scanNorm: scanNorm049, addrDebug: function(raw){ return { s: scanNorm049(raw), cands: collectAddr049(scanNorm049(raw)), regionOnly: regionOnly049(scanNorm049(raw)), loose: regionLoose049(scanNorm049(raw)) }; }, leaseDebug: lease049, moneyDebug: moneyList049, nonListing049: nonListing049, version: '20261221b'
   };
 })(typeof window !== "undefined" ? window : globalThis);
 
