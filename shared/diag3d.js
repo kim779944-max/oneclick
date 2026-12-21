@@ -513,9 +513,8 @@
       }
       function autoFit() {
         if (!WIDE || !TALL.length) return;
-        var alt = sun ? sun.alt : 25, azs = ((sun ? sun.az : 200) + 180) * RAD;
-        var k = alt > .5 ? 1 / Math.tan(alt * RAD) : 1e6, kk = Math.max(k, 2.2);   /* 동지 오후 2시쯤 높이의 2.2배 */
-        var dx = Math.sin(azs), dz = -Math.cos(azs), pts = [];
+        var SH_AZ = 22.7 * RAD, kk = 2.2;   /* 동지 오후 2시 기준 그림자 방향(북동 22.7°) · 길이(높이×2.2) — 자동 순환 중에도 화면이 흔들리지 않게 고정 */
+        var dx = Math.sin(SH_AZ), dz = -Math.cos(SH_AZ), pts = [];
         TALL.forEach(function (t) {
           var gy = hAt(t.x, t.z);
           pts.push([t.x, gy + t.h, t.z], [t.x, gy, t.z]);
