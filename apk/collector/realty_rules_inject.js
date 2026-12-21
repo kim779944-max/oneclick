@@ -1470,9 +1470,22 @@
       prevEnd = m.index + cluster.length;
       if(/^\s*(?:\([^)]*\)\s*)?(?:매매|거래|계약)?\s*완료/.test(after) || /완료[.:]?\s*$/.test(seg.slice(Math.max(0, m.index - 6), m.index))) continue;   /* 이미 팔린 물건의 값 */
       var cat = classifyMoney049(before, after, cluster);
-      list.push({ idx: m.index, raw: cluster, val: val, cat: cat, before: before.slice(-14), after: after.slice(0, 12) });
+      list.push({ idx: m.index, raw: cluster, val: val, cat: cat, before: before.slice(-14), after: after.slice(0, 12), end: m.index + cluster.length });
     }
     return list;
+  }
+  /* 049d (581③②) — 「매가 75억에서 급매 70억」처럼 뒤에서 가격을 낮춘 문구면 뒤의 최종가를 쓴다 */
+  function finalPrice049(list, seg, pick){
+    if(!pick) return pick;
+    for(var i = 0; i < list.length; i++){
+      if(list[i].idx !== pick.idx) continue;
+      var nx = list[i + 1]; if(!nx) break;
+      var gap = String(seg.slice(list[i].end, nx.idx));
+      if(gap.length <= 14 && /^\s*(?:에서|→|->|~|⇒)?\s*(?:초?급매|급매|매매|조정가?|조정|인하|최종가?|최종|네고|할인)?\s*(?:가|금액|가격)?\s*[:：]?\s*$/.test(gap) && /(?:에서|→|->|~|⇒|급매|조정|인하|최종|네고|할인)/.test(gap + '')) {
+        pick = nx; i = -1;   /* 최종가로 바꾸고 그다음 인하 문구가 또 있나 다시 본다 */
+      }
+    }
+    return pick;
   }
   function price049(raw, t, l){
     var res = { price:'', sale:null, salePrice:null, bunyang:null, cat:'', value:null };
@@ -1494,6 +1507,7 @@
       for(i = 0; i < list.length; i++){ if(list[i].cat !== 'DEBT' && list[i].cat !== 'REF'){ pick = list[i]; break; } }
       if(!pick && list.length) pick = list[0];
     }
+    if(pick) pick = finalPrice049(list, seg, pick);
     if(pick){
       res.cat = pick.cat; res.value = pick.val; res.price = wonText049(pick.val);
       if(pick.cat === 'SALE'){ res.sale = pick.val; res.salePrice = pick.val; }
@@ -1517,15 +1531,32 @@
   }
 
   /* ── 지목·종류 ────────────────────────────────────────── */
+  /* 049d (2026-12-21 · 581③①) — 같은 글에 호·층·빌딩·상가주택이 있으면 「대지·토지」보다 건물·상가를 먼저 본다.
+     예: 「대지 60.2평 … 1층상가 … 1.5룸 6개」→ 상가건물, 「OPUS407 빌딩 … 지상 15층」→ 빌딩, 「대지286평 건물741평 … 201호」→ 상가건물.
+     「1호선」처럼 지하철 노선 번호는 호로 보지 않는다. */
+  function bldgKind049(t){
+    if(!t) return '';
+    var hasB = /빌딩|상가\s*주택/.test(t) || /(?:지하\s*\d{1,2}\s*층|지상\s*\d{1,3}\s*층|\d{1,3}\s*층)/.test(t) || /\d{2,4}\s*호(?!\s*선)/.test(t);
+    if(!hasB) return '';
+    if(/상가\s*주택/.test(t)) return '상가주택';
+    if(/빌딩/.test(t)) return '빌딩';
+    if(/(?:무인텔|모텔)/.test(t)) return '모텔';
+    if(/호텔/.test(t)) return '숙박';
+    if(/공장/.test(t)) return '공장';
+    if(/(?:상가|근생|근린|사무실|상업|프라자)/.test(t) || /\d{2,4}\s*호(?!\s*선)/.test(t)) return '상가건물';
+    return '건물';
+  }
   function kind049(t, l){
     var m = String(t || '').match(/지목\s*[:：;.,]?\s*(과수원|대지|임야|잡종지|전|답|공장용지|창고용지|농지|주차장|도로|하천|구거|묘지|학교용지|유원지|체육용지|대)(?![가-힣])/);
-    if(m){ var k = m[1]; if(k === '대') k = '대지'; return k; }
-    if(/임\s*\d[\d,]*\s*평/.test(t) && !/임야/.test(t)) return '임야';
+    if(m){ var k = m[1]; if(k === '대') k = '대지'; var bk0 = /^(?:대지|전|답)?$/.test(k) ? bldgKind049(t) : ''; return (/^(?:대지)$/.test(k) && bk0) ? bk0 : k; }
+    if(/임\s*\d[\d,]*\s*평/.test(t) && !/임야/.test(t) && !bldgKind049(t)) return '임야';
     if(/타운\s*하우스/.test(t)) return '타운하우스';
     var kkBase = kindOf(t);
     var mm = String(t || '').match(/단독\s*주택/);
     if(mm && mm.index < 30 && (!kkBase || kkBase === '빌라' || kkBase === '주택' || kkBase === '대지')) return '단독주택';
     if(!kkBase && /\d{2,4}\s*호/.test(t) && /(?:공실|근린|상가|사무실)/.test(t)) return '상가건물';
+    /* ① 대지·토지로 잡혔는데 건물 단서(호·층·빌딩·상가주택)가 있으면 건물·상가 우선 */
+    if(/^(?:대지|토지|임야)$/.test(kkBase || '')){ var bk = bldgKind049(t); if(bk) return bk; }
     return kkBase;
   }
 
@@ -1550,6 +1581,8 @@
     var d = l && l.type ? String(l.type) : '';
     if(d === '급매' || d === '잔가' || d === '차액') d = '매매';
     if(cat === 'BUNYANG' && !/교환/.test(t)) d = '분양';
+    /* 049d (581③③) — 매매 가격(매도가·매가·팝니다)을 잡았는데 임대현황 숫자 때문에 임대로 읽히면 매매로 바로잡는다 */
+    if(cat === 'SALE' && /^(?:임대|월세|전세)$/.test(d) && !/교환/.test(t)) d = '매매';
     if(!d){
       if(cat === 'BUNYANG') d = '분양';
       else if(cat === 'SALE') d = '매매';
