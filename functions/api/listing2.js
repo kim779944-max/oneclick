@@ -1,12 +1,15 @@
 /**
  * KTS 원클릭 — 통합 매물장 서버 (048 · 2026-12-20)
  * GET  /api/listing2 → {ok, ready:{kv,pin,ai}}   ← 값은 절대 내보내지 않고 준비 여부만
- * POST /api/listing2 {mode:'load'|'save'|'sent'|'ai', …}  · 머리글 x-kts-master: /api/master 가 준 토큰
+ * POST /api/listing2 {mode:'load'|'save'|'sent'|'ai'|'intake', …}  · 머리글 x-kts-master: /api/master 가 준 토큰
+ *   intake(050 · 2026-12-21): MacroDroid 1회 전송 — {mode:'intake', pin, source:'sms'|'kakao', sender, phone, text}
+ *     이 모드만 x-kts-pin 헤더·본문 pin(MASTER_PIN)으로도 들어온다. 다른 모드 인증·저장 규칙은 그대로.
  * 저장: KV 한 칸(l2:snapshot = {rev, savedAt, data}) — 사람 이름·연락처는 여기에만 있고 저장소에는 없다.
  * 환경변수: MASTER_PIN · GEMINI_API_KEY · GEMINI_MODEL(선택) / KV: LISTING2 → BUYER_KV → QUOTA 순
  * KV 는 다른 지역에 퍼지는 데 최대 60초가 걸린다 — rev 로 늦은 저장을 막지만 완전한 동시 편집용은 아니다.
  */
-const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, x-kts-master' };
+import { KTS_REALTY as R } from './_realty-rules.js';
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, x-kts-master, x-kts-pin' };
 const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, 'Content-Type': 'application/json;charset=UTF-8', 'Cache-Control': 'no-store' } });
 const KEY = 'l2:snapshot', MAX = 20 * 1024 * 1024, COLS = ['listings', 'people', 'links', 'matches'];
 const store = (env) => env.LISTING2 || env.BUYER_KV || env.QUOTA || null;
@@ -50,6 +53,112 @@ async function write(kv, rev, data) {
   const savedAt = Date.now();
   await kv.put(KEY, JSON.stringify({ rev, savedAt, data }));
   return { ok: true, rev, savedAt };
+}
+
+/* ── intake(050 · 2026-12-21) — MacroDroid 가 보낸 문자·카톡 1건을 매물장에 바로 넣는다 ──
+   POST {mode:'intake', pin, source:'sms'|'kakao', sender, phone, text}
+   · 인증: 기존 토큰(x-kts-master / 본문 token) 그대로, 이 모드만 x-kts-pin 헤더·본문 pin 도 허용
+   · key = md5(한글·숫자만 남긴 원문) 앞 16자 / fp = 'F' + md5(거래|종류|지역|가격|면적) 앞 16자
+     (면적·가격이 없거나 단서가 2개 미만이면 fp = key) — 기존 107건을 만든 식과 같은 값
+   · crypto.subtle 에 MD5 가 없어(Workers) 순수 JS MD5 를 쓴다
+   · 비매물(parseOne049 null)·중복(fp 또는 key 같음)이면 KV 를 건드리지 않고 skipped 로 돌려준다 */
+const clip = (v, n) => String(v == null ? '' : v).slice(0, n);
+function md5hex(str) {
+  const bytes = new TextEncoder().encode(String(str));
+  const S = [7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  const K = new Uint32Array(64);
+  for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0;
+  const len = bytes.length, padLen = (((len + 8) >> 6) + 1) << 6;
+  const buf = new Uint8Array(padLen); buf.set(bytes); buf[len] = 0x80;
+  const dv = new DataView(buf.buffer), bits = len * 8;
+  dv.setUint32(padLen - 8, bits >>> 0, true); dv.setUint32(padLen - 4, Math.floor(bits / 4294967296), true);
+  let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+  const M = new Uint32Array(16);
+  for (let off = 0; off < padLen; off += 64) {
+    for (let i = 0; i < 16; i++) M[i] = dv.getUint32(off + i * 4, true);
+    let A = a0, B = b0, C = c0, D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F, g;
+      if (i < 16) { F = (B & C) | (~B & D); g = i; }
+      else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; }
+      else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16; }
+      else { F = C ^ (B | ~D); g = (7 * i) % 16; }
+      F = (F + A + K[i] + M[g]) >>> 0;
+      A = D; D = C; C = B;
+      B = (B + ((F << S[i]) | (F >>> (32 - S[i])))) >>> 0;
+    }
+    a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+  }
+  const hx = (n) => [0, 8, 16, 24].map((sh) => ((n >>> sh) & 0xff).toString(16).padStart(2, '0')).join('');
+  return hx(a0) + hx(b0) + hx(c0) + hx(d0);
+}
+const fpKey = (text) => md5hex(String(text || '').replace(/[^가-힣0-9]/g, '')).slice(0, 16);
+function fpOfFields(f, key) {
+  const kind = f.kind || '';
+  const region = String(f.region || '').replace(/\s/g, '');
+  const price = String(f.price || '').replace(/\s/g, '');
+  const area = String(f.area || '').replace(/\s/g, '');
+  let n = 0; if (kind) n++; if (region) n++; if (price) n++; if (area) n++;
+  if (n < 2 || (!price && !area)) return key;
+  return 'F' + md5hex((f.deal || '') + '|' + kind + '|' + region + '|' + price + '|' + area).slice(0, 16);
+}
+async function sha1hex(s) {
+  const d = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(String(s)));
+  return [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+const kstTime = (t) => new Date(t + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
+function fmtPhone(v, digits) {
+  const d = digits == null ? String(v || '').replace(/\D/g, '') : digits;
+  if (d.length === 11) return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
+  if (d.length === 10) return d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
+  if (d.length === 8) return d.slice(0, 4) + '-' + d.slice(4);
+  return String(v || '').trim();
+}
+/* 보낸 사람을 people 에 잇는다: 번호(있으면) → 이름 순으로 찾고, 없으면 만든다. 사람 스키마는 listing2 와 같다 */
+async function linkPerson(people, sender, phone, ch, now) {
+  const nm = clip(sender == null ? '' : String(sender).trim(), 60);
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (!digits && !nm) return '';
+  let p = null;
+  if (digits) p = people.find((x) => x && String(x.phone || '').replace(/\D/g, '') === digits) || null;
+  if (!p && nm) p = people.find((x) => x && String(x.name || '').trim() === nm) || null;
+  if (p) {
+    if (nm && (!p.name || /^[\d\s\-()]+$/.test(String(p.name)))) p.name = nm;
+    if (digits && !String(p.phone || '').replace(/\D/g, '')) p.phone = fmtPhone(phone, digits);
+    if (!p.ch) p.ch = ch;
+    return p._id || '';
+  }
+  const id = 'imp-p-' + (await sha1hex(digits ? digits : 'n:' + nm)).slice(0, 10);
+  const person = { _id: id, name: nm || fmtPhone(phone, digits), hon: '', role: '업자', ch, want: '', phone: digits ? fmtPhone(phone, digits) : '', ok: false, okAt: 0, auto: false, createdAt: now };
+  people.push(person);
+  return id;
+}
+async function intake(kv, b) {
+  const text = String(b.text == null ? '' : b.text).trim().slice(0, 8000);
+  if (!text) return out({ ok: false, code: 'bad_text' }, 400);
+  let l = null; try { l = R.parseOne049(text); } catch (_) { l = null; }
+  if (!l) return out({ ok: true, skipped: true, reason: 'non_listing' });
+  const f = R.listingFields(l, text);
+  const key = fpKey(text), fp = fpOfFields(f, key);
+  const cur = await read(kv), data = cur.data || empty();
+  const listings = Array.isArray(data.listings) ? data.listings : [];
+  if (listings.some((x) => x && (x.fp === fp || x.key === key))) return out({ ok: true, skipped: true, reason: 'duplicate' });
+  const now = Date.now(), srcLabel = b.source === 'kakao' ? '카톡' : '문자';
+  const people = Array.isArray(data.people) ? data.people.slice() : [];
+  const from = await linkPerson(people, b.sender, b.phone, srcLabel, now);
+  const features = clip(l.summaryText || l.summary || '', 200);
+  const listing = {
+    _id: 'imp-' + fp,
+    title: clip(f.title, 120), region: clip(f.region, 60), addr: clip(f.addr, 80),
+    type: clip(f.type, 30), deal: clip(f.deal, 20), price: clip(f.price, 60), area: clip(f.area, 60),
+    features, url: /^https:\/\//.test(f.url || '') ? clip(f.url, 400) : '', score: 0, reason: '',
+    from, also: [], verdict: '', status: '유효', raw: text.slice(0, 1500), createdAt: now, checkedAt: now,
+    fp, key, src: srcLabel, kind: clip(f.kind, 30), zone: clip(l.zone, 30), info: features, time: kstTime(now),
+  };
+  const next = { listings: [listing, ...listings], people, links: Array.isArray(data.links) ? data.links : [], matches: Array.isArray(data.matches) ? data.matches : [], conf: data.conf && typeof data.conf === 'object' ? data.conf : {} };
+  if (new TextEncoder().encode(JSON.stringify(next)).length > MAX) return out({ ok: false, code: 'too_long' }, 413);
+  const w = await write(kv, (+cur.rev || 0) + 1, next);
+  return out({ ok: true, added: true, rev: w.rev, title: listing.title });
 }
 
 /* ── Gemini: buyer-match.js 와 같은 모델 폴백 ── */
@@ -128,7 +237,14 @@ export async function onRequestPost({ request, env }) {
   let b; try { b = await request.json(); } catch (_) { b = null; }
   if (!b || typeof b !== 'object') return out({ ok: false, code: 'bad_data' }, 400);
   if (!env.MASTER_PIN) return out({ ok: false, code: 'no_pin' });
-  if (!(await checkToken(String(env.MASTER_PIN), request.headers.get('x-kts-master') || b.token))) return out({ ok: false, code: 'bad_token' }, 401);
+  const tokOk = await checkToken(String(env.MASTER_PIN), request.headers.get('x-kts-master') || b.token);
+  let pinOk = false;
+  if (b.mode === 'intake') {
+    const hp = request.headers.get('x-kts-pin'), bp = b.pin;
+    pinOk = (hp != null && String(hp).trim() !== '' && same(String(hp).trim(), String(env.MASTER_PIN))) ||
+            (bp != null && String(bp).trim() !== '' && same(String(bp).trim(), String(env.MASTER_PIN)));
+  }
+  if (!tokOk && !pinOk) return out({ ok: false, code: 'bad_token' }, 401);
 
   if (b.mode === 'ai') {
     const t = Object.prototype.hasOwnProperty.call(TASK, b.task) ? TASK[b.task] : null;
@@ -142,10 +258,11 @@ export async function onRequestPost({ request, env }) {
     return out({ ok: true, json, model: r.model });
   }
 
-  if (!['load', 'save', 'sent'].includes(b.mode)) return out({ ok: false, code: 'bad_mode' }, 400);
+  if (!['load', 'save', 'sent', 'intake'].includes(b.mode)) return out({ ok: false, code: 'bad_mode' }, 400);
   const kv = store(env);
   if (!kv) return out({ ok: false, code: 'kv_missing', msg: '서버 저장이 연결되지 않았어요.' });
   try {
+    if (b.mode === 'intake') return await intake(kv, b);
     if (b.mode === 'load') return out({ ok: true, ...(await read(kv)) });
 
     if (b.mode === 'save') {
