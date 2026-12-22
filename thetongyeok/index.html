@@ -189,12 +189,12 @@ body.cap-view #talk .msg{display:none}
 </style>
 <link rel="manifest" href="/shared/pwa/thetongyeok.webmanifest"></head>
 <body>
-<a class="apkbar" href="KTS_더통역_v1.1_debug.apk" download>
-  <span style="font-size:16px">⬇</span>
-  <span><b>앱(APK)으로 쓰면 기기 음성인식·AI 음성 출력이 가장 정확합니다</b>
-    <i>v1.1 · 홈 화면에 두고 두 손으로 대면·통화에서 바로</i></span>
-  <span class="go">받기</span>
-</a>
+<div class="apkbar">
+  <span style="font-size:16px">📱</span>
+  <span><b>더통역 앱, 구글 플레이 출시 준비 중입니다</b>
+    <i>이어폰 좌우 분리 동시통역 · 기기 음성인식으로 더 정확하게</i></span>
+  <span class="go">곧 출시</span>
+</div>
 
 <div class="app">
   <header>
@@ -356,6 +356,7 @@ body.cap-view #talk .msg{display:none}
 const $ = (s) => document.querySelector(s);
 const NATIVE = window.KTSNative || null;      // APK 안에서만 존재
 const HTTP = window.KTShttp || null;
+const SPLIT_OK = !!(NATIVE && typeof NATIVE.speakPan === 'function');   /* 좌우 분리는 앱(기기 음성 좌우 지정)에서만 */
 
 const state = {
   mode: 'talk',
@@ -1222,7 +1223,7 @@ function load() {
     if (o.size) state.size = o.size;
     if (o.geminiKey) state.geminiKey = o.geminiKey;
     if (o.showOrig) state.showOrig = true;
-    if (o.audioMode === 'normal' || o.audioMode === 'split' || o.audioMode === 'swap') state.audioMode = o.audioMode;
+    if (o.audioMode === 'normal' || ((o.audioMode === 'split' || o.audioMode === 'swap') && SPLIT_OK)) state.audioMode = o.audioMode;
     if (typeof o.hsAuto === 'boolean') state.hsAuto = o.hsAuto;
     if (typeof o.capView === 'boolean') state.capView = o.capView;
     document.querySelectorAll('#segLang button').forEach(b => b.classList.toggle('on', b.getAttribute('data-lang') === state.lang));
@@ -1326,6 +1327,7 @@ const TTS_API = (/pages\.dev$|^localhost$|^127\./.test(location.hostname) ? '' :
 const AUD = { ctx: null, src: null, tok: 0, headset: 'unknown', lastFail: '' };
 
 function splitActive() {
+  if (!SPLIT_OK) return false;                                /* 웹: 좌우 분리는 앱 전용 */
   if (state.audioMode === 'normal') return false;
   if (state.hsAuto && AUD.headset === 'no') return false;   /* 이어폰 없음 → 양쪽 */
   return true;
@@ -1515,7 +1517,13 @@ function reflectAudio() {
   const hs = $('#hsAuto'); if (hs) hs.checked = state.hsAuto;
   const cb = $('#capBody'); if (cb) cb.classList.toggle('flip', state.audioMode === 'swap');
 }
+const SPLIT_LOCK_MSG = '<b>좌우 분리</b>는 구글 플레이 <b>더통역 앱</b>(유료)에서 쓸 수 있어요 · 출시 준비 중';
+function splitLocked() {
+  setStatus($('#talkStatus'), SPLIT_LOCK_MSG);
+  const n = $('#audioNote'); if (n) n.innerHTML = SPLIT_LOCK_MSG + '. 웹에서는 양쪽 같게 들립니다.';
+}
 function setAudioMode(m) {
+  if (m !== 'normal' && !SPLIT_OK) { splitLocked(); m = 'normal'; }   /* 웹: 좌우 분리·바꾸기 막음(앱 전용) */
   state.audioMode = m;
   if (m === 'normal') stopPanned();
   else audioUnlock();
@@ -1523,6 +1531,7 @@ function setAudioMode(m) {
 }
 const AUDIO_NEXT = { normal: 'split', split: 'swap', swap: 'normal' };
 $('#audioChip').onclick = () => {
+  if (!SPLIT_OK) { setAudioMode('split'); return; }
   setAudioMode(AUDIO_NEXT[state.audioMode] || 'normal');
   const t = $('#audioChipTx').textContent;
   setStatus($('#talkStatus'), '<b>소리 출력</b> · ' + t);
@@ -1531,8 +1540,13 @@ document.querySelectorAll('#segAudio button').forEach(b => {
   b.onclick = () => setAudioMode(b.getAttribute('data-audio'));
 });
 $('#hsAuto').onchange = e => { state.hsAuto = !!e.target.checked; reflectAudio(); save(); };
-$('#testL').onclick = () => testSide(-1);
-$('#testR').onclick = () => testSide(1);
+$('#testL').onclick = () => (SPLIT_OK ? testSide(-1) : splitLocked());
+$('#testR').onclick = () => (SPLIT_OK ? testSide(1) : splitLocked());
+if (!SPLIT_OK) {                                   /* 웹: 좌우 분리 버튼에 자물쇠 표시 */
+  document.querySelectorAll('#segAudio button[data-audio="split"], #segAudio button[data-audio="swap"], #testL, #testR')
+    .forEach(b => { b.textContent = '🔒 ' + b.textContent.trim(); b.style.opacity = '.6'; });
+  const n = $('#audioNote'); if (n) n.innerHTML = SPLIT_LOCK_MSG + '. 웹에서는 양쪽 같게 들립니다.';
+}
 if (navigator.mediaDevices && 'ondevicechange' in navigator.mediaDevices) {
   navigator.mediaDevices.addEventListener('devicechange', detectHeadset);
 }
