@@ -60,11 +60,13 @@ class Bridge {
     String[] pendingSpeak = null;  // TTS 준비 전 들어온 문장 {text, lang, pan}
 
     AudioDeviceCallback devCb;
+    Unlock unlock;                 // 좌우 분리 체험·결제
 
     Bridge(Activity a, WebView w) {
         act = a;
         web = w;
         am = (AudioManager) a.getSystemService(Activity.AUDIO_SERVICE);
+        unlock = new Unlock(a, this);
         tts = new TextToSpeech(a.getApplicationContext(), new TextToSpeech.OnInitListener() {
             @Override
             public void onInit(int status) {
@@ -126,7 +128,7 @@ class Bridge {
 
     /* ── 웹이 부르는 함수 ──────────────────────────────────────── */
     class NativeApi {
-        @JavascriptInterface public String version() { return "1.0"; }
+        @JavascriptInterface public String version() { return "1.1"; }
         @JavascriptInterface public boolean isListening() { return wanted; }
         @JavascriptInterface public boolean isHeadsetOn() { return headsetOn(); }
 
@@ -145,6 +147,13 @@ class Bridge {
         /** pan: -1 = 왼쪽 귀, 1 = 오른쪽 귀 */
         @JavascriptInterface public void speakPan(final String text, final String lang, final double pan) {
             main.post(new Runnable() { public void run() { doSpeak(text, lang, (float) Math.max(-1, Math.min(1, pan))); } });
+        }
+
+        /** 좌우 분리 이용 상태(JSON 문자열) — 웹이 체험·결제 여부를 판단 */
+        @JavascriptInterface public String splitAccess() { return unlock.state(); }
+        @JavascriptInterface public void startTrial() { unlock.startTrial(); }
+        @JavascriptInterface public void buyUnlock() {
+            main.post(new Runnable() { public void run() { unlock.buy(); } });
         }
 
         @JavascriptInterface public void stopSpeaking() {
@@ -357,6 +366,7 @@ class Bridge {
 
     void destroy() {
         stopRec();
+        if (unlock != null) unlock.destroy();
         if (tts != null) { try { tts.shutdown(); } catch (Exception e) { /* 무시 */ } tts = null; }
         if (devCb != null && am != null && Build.VERSION.SDK_INT >= 23) am.unregisterAudioDeviceCallback(devCb);
         pool.shutdownNow();
