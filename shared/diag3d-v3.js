@@ -29,7 +29,7 @@
 (function (g) {
   'use strict';
   if (g.KTSDiag3D) return;
-  var VER = '20261222v3j', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
+  var VER = '20261222v3k', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
   var NOTE = '※ 참고용 그림자 시뮬레이션 — 법적 일조권 판정이 아닙니다';
   var DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
   var cur = null, dbg = {};
@@ -664,13 +664,13 @@
       var mStreet = new T.PointsMaterial({ color: 0x000000, size: 3.2 * R.getPixelRatio(), sizeAttenuation: false, transparent: true, depthWrite: false, blending: T.AdditiveBlending }); mats.push(mStreet); extra.push({ m: mStreet, day: 0, night: 1, c: [1, .62, .26] });
       function roadLights() {
         if (!rds || !rds.length) return;
-        var P = [], cnt = 0;
-        rds.forEach(function (pts) { var acc = 9; for (var i = 1; i < pts.length && cnt < 9000; i++) { var a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); while (acc < L) { var f = acc / L, px = a[0] + (b[0] - a[0]) * f, pz = a[1] + (b[1] - a[1]) * f; P.push(px, hAt(px, pz) + 9, pz); cnt++; acc += 18; } acc -= L; } });
-        if (!P.length) return; var gp = new T.BufferGeometry(); gp.setAttribute('position', new T.Float32BufferAttribute(P, 3)); var pt = new T.Points(gp, mStreet); pt.frustumCulled = false; pt.renderOrder = 4; grp.add(pt); dbg.streetLights = cnt;
+        var P = [], PS = [], PH = [], cnt = 0;      /* v3(k) — 사장님: 올림픽대로 등 큰길도 다리처럼 약한 전구색 불빛이 왔다 갔다 흐르게 */
+        rds.forEach(function (pts, ri) { var acc = 6, run = 0, hh = rnd(ri * 3.1 + 1.7); for (var i = 1; i < pts.length && cnt < 9000; i++) { var a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); while (acc < L) { var f = acc / L, px = a[0] + (b[0] - a[0]) * f, pz = a[1] + (b[1] - a[1]) * f; P.push(px, hAt(px, pz) + 9, pz); PS.push(run + acc); PH.push(hh); cnt++; acc += 12; } acc -= L; run += L; } });
+        if (!P.length) return; var gp = new T.BufferGeometry(); gp.setAttribute('position', new T.Float32BufferAttribute(P, 3)); gp.setAttribute('aS', new T.Float32BufferAttribute(PS, 1)); gp.setAttribute('aH', new T.Float32BufferAttribute(PH, 1)); var pt = new T.Points(gp, mDot); pt.frustumCulled = false; pt.renderOrder = 4; grp.add(pt); dbg.streetLights = cnt;
       }
       function bridges() {
         if (!brs || !brs.length) return;
-        var D = [], R2 = [], Q = [], S = [], F = [], Lm = [], WR = [], WV = [], WS = [], WH = [], DP = [], DS = [], DH = [], SL = [];
+        var D = [], R2 = [], Q = [], S = [], F = [], Lm = [], WR = [], WV = [], WS = [], WH = [], DP = [], DS = [], DH = [], SL = [], SLS = [];
         function quad(arr, a, b, c, d) { arr.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1], d[2]); }
         function box3(arr, cx, cz, y0, y1, hx, hz, ux, uz) {      /* 방향(ux,uz)을 따라 놓인 사각 기둥 */
           var vx = -uz, vz = ux, c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (k) { return [cx + ux * hx * k[0] + vx * hz * k[1], cz + uz * hx * k[0] + vz * hz * k[1]]; });
@@ -707,7 +707,7 @@
             });
           }
           /* v3 — 난간 따라 6m마다 불빛 점(양쪽) */
-          if (!br.flow && !br.foot) for (var ds = 9; ds < Lt - 1; ds += 18) { var js = 0; while (js < s.length - 1 && s[js + 1] < ds) js++; var fs = (ds - s[js]) / ((s[js + 1] - s[js]) || 1); SL.push(p[js][0] + (p[js + 1][0] - p[js][0]) * fs, y[js] + (y[js + 1] - y[js]) * fs + 9, p[js][1] + (p[js + 1][1] - p[js][1]) * fs); }   /* v3(h) — 고가도로는 고정 가로등 점 */
+          if (!br.flow && !br.foot) for (var ds = 6; ds < Lt - 1; ds += 12) { var js = 0; while (js < s.length - 1 && s[js + 1] < ds) js++; var fs = (ds - s[js]) / ((s[js + 1] - s[js]) || 1); SL.push(p[js][0] + (p[js + 1][0] - p[js][0]) * fs, y[js] + (y[js + 1] - y[js]) * fs + 9, p[js][1] + (p[js + 1][1] - p[js][1]) * fs); SLS.push(ds); }   /* v3(k) — 고가도로도 흐르는 전구 점 */
           for (var dd = 2; br.flow && dd < Lt - 1; dd += 6) {
             var jd = 0; while (jd < s.length - 1 && s[jd + 1] < dd) jd++;
             var fd = (dd - s[jd]) / ((s[jd + 1] - s[jd]) || 1), dx2 = p[jd][0] + (p[jd + 1][0] - p[jd][0]) * fd, dz2 = p[jd][1] + (p[jd + 1][1] - p[jd][1]) * fd, dy2 = y[jd] + (y[jd + 1] - y[jd]) * fd + rh + .4, nd = N[jd];
@@ -733,7 +733,7 @@
         });
         function mk(arr, m, sh) { if (!arr.length) return; var gm = new T.BufferGeometry(); gm.setAttribute('position', new T.Float32BufferAttribute(arr, 3)); gm.computeVertexNormals(); var k = new T.Mesh(gm, m); k.castShadow = sh; k.receiveShadow = true; grp.add(k); }
         mk(D, mDeck, true); mk(R2, mRoad, false); mk(Q, mRail, false); mk(F, mPier, true); mk(Lm, mLamp, false); mk(WR, mRefl, false);
-        if (SL.length) { var gl2 = new T.BufferGeometry(); gl2.setAttribute('position', new T.Float32BufferAttribute(SL, 3)); var pl2 = new T.Points(gl2, mStreet); pl2.frustumCulled = false; grp.add(pl2); }
+        if (SL.length) { var gl2 = new T.BufferGeometry(); gl2.setAttribute('position', new T.Float32BufferAttribute(SL, 3)); gl2.setAttribute('aS', new T.Float32BufferAttribute(SLS, 1)); gl2.setAttribute('aH', new T.Float32BufferAttribute(SLS.map(function () { return .5; }), 1)); var pl2 = new T.Points(gl2, mDot); pl2.frustumCulled = false; grp.add(pl2); }
         dbg.bridgeFlow = brs.filter(function (b) { return b.flow; }).length;
         if (DP.length) { var gd = new T.BufferGeometry(); gd.setAttribute('position', new T.Float32BufferAttribute(DP, 3)); gd.setAttribute('aS', new T.Float32BufferAttribute(DS, 1)); gd.setAttribute('aH', new T.Float32BufferAttribute(DH, 1)); var kd = new T.Points(gd, mDot); kd.renderOrder = 4; kd.frustumCulled = false; grp.add(kd); dbg.bridgeDots = DP.length / 3; }
         if (WV.length) { var gw = new T.BufferGeometry(); gw.setAttribute('position', new T.Float32BufferAttribute(WV, 3)); gw.setAttribute('aS', new T.Float32BufferAttribute(WS, 1)); gw.setAttribute('aH', new T.Float32BufferAttribute(WH, 1)); var kw = new T.Mesh(gw, mWave); kw.renderOrder = 3; grp.add(kw); dbg.bridgeWave = WV.length / 18; }
@@ -761,7 +761,7 @@
       }
       var mTw = lam({ color: 0xf1f0ec, emissive: 0xf4f8ff, emissiveIntensity: 0 }), mTwPod = lam({ color: 0x9fb4c8, emissive: 0xffffff, emissiveIntensity: 0 }), mAnt = lam({ color: 0xd6d6d6 }), mRed = basic({ color: 0xff2a1a });
       var mSp = lam({ color: 0x9db3c9, emissive: 0xa9d4ff, emissiveIntensity: 0 }), mGold = lam({ color: 0xd8b25c, emissive: 0xffd88a, emissiveIntensity: 0 });
-      extra.push({ m: mTwPod, hue: 1 }, { m: mSp, ei: .55 }, { m: mGold, ei: .5 }, { m: mRed, blink: 1 }, { m: mTw, ei: .62 });
+      extra.push({ m: mTwPod, hue: 1 }, { m: mSp, ei: .55 }, { m: mGold, ei: .5 }, { m: mRed, blink: 1 }, { m: mTw, nsc: 1 });
       /* N서울타워 전용 — 전망대 둘레 색 조명 띠(파랑·청록·초록·보라가 둘레를 따라 돈다) · 유리층 · 빨강/흰 줄 안테나 */
       function stripTex(cols, w, h, vert) { var c = document.createElement('canvas'); c.width = w; c.height = h; var x = c.getContext('2d'), n = cols.length; for (var i = 0; i < n; i++) { x.fillStyle = cols[i]; if (vert) x.fillRect(0, i * h / n, w, h / n + 1); else x.fillRect(i * w / n, 0, w / n + 1, h); } return tex(c, true); }
       var bandT = stripTex(['#ffffff', '#9a9a9a', '#d8d8d8', '#6a6a6a', '#ffffff', '#9a9a9a', '#d8d8d8', '#6a6a6a'], 256, 8);   /* (g) 밝기 무늬만 — 색은 아래 색 순환이 입힌다 */   /* (e) 사진처럼 파랑·보라 */
@@ -839,6 +839,7 @@
       })();
       latT.repeat.set(8, 17);
       var mLat = lam({ color: 0xffffff, map: lotD, emissive: 0xff4fb0, emissiveMap: latT, emissiveIntensity: 0, side: T.DoubleSide }); extra.push({ m: mLat, lat: 1 });
+      var NSC = [new T.Color('#ffffff'), new T.Color('#7fc8ff'), new T.Color('#b98cff'), new T.Color('#5fe0c8'), new T.Color('#ffd0f0')], nscC = new T.Color();
       var LATC = [new T.Color('#ff3fa8'), new T.Color('#ff2a3a'), new T.Color('#ffffff'), new T.Color('#e040ff')], latC = new T.Color();
       var mLotTip = lam({ color: 0xd9cfe8, emissive: 0xff5fc8, emissiveIntensity: 0, side: T.DoubleSide }); extra.push({ m: mLotTip, ei: 1.9 });
       function lotte(x, z, gy, H, own) {
@@ -918,6 +919,7 @@
           if (e.wave) { e.m.uniforms.uT.value = t; e.m.uniforms.uN.value = nf; }
           else if (e.beam) { e.m.opacity = nf * .16; for (var bj = 0; bj < beams.length; bj++) { var bm = beams[bj], an = t * .22 + bm.userData.ph; bm.rotation.set(Math.cos(an) * .55, 0, Math.sin(an) * .55); } }
           else if (e.band) { e.band.offset.x = (t / 9) % 1; e.m.emissive.copy(cycle(t + 4, 16)); e.m.emissiveIntensity = .12 + nf * 1.9; }
+          else if (e.nsc) { var nu = (t / 9) % 1 * NSC.length, ni = Math.floor(nu), nf2 = nu - ni; nf2 = nf2 * nf2 * (3 - 2 * nf2); e.m.emissive.copy(nscC.copy(NSC[ni % NSC.length]).lerp(NSC[(ni + 1) % NSC.length], nf2)); e.m.emissiveIntensity = .15 + nf * 1.35; }   /* v3(k) — 남산타워: 흰빛·하늘·보라·청록으로 천천히 바뀌는 몸통 조명 */
           else if (e.lat) { var lu = (t / 7) % 1 * LATC.length, li = Math.floor(lu), lf = lu - li; lf = lf * lf * (3 - 2 * lf); e.m.emissive.copy(latC.copy(LATC[li % LATC.length]).lerp(LATC[(li + 1) % LATC.length], lf)); e.m.emissiveIntensity = nf * 2.2; }
           else if (e.cyc) { e.m.emissive.copy(cycle(t, e.cyc)); e.m.emissiveIntensity = nf * e.ei; }
           else if (e.hue) { hueC.setHSL((t / 14) % 1, .85, .55); e.m.emissive.copy(hueC); e.m.emissiveIntensity = nf * 1.6; }
