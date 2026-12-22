@@ -283,7 +283,7 @@ body.micOn #micBub{z-index:420}   /* 302 — 미리보기(300) 위에서도 듣�
 .valrow .lb{margin:0 0 3px}
 .valrow input{font-size:14.5px;padding:8px 9px}
 .valrow .kor{font-size:10px;min-height:0;margin-top:2px}
-.valrow input.vlbl{width:100%;box-sizing:border-box;background:transparent;border:1px dashed var(--line2);border-radius:7px;color:var(--amber2);font-size:12px;font-weight:900;padding:4px 7px;margin:0 0 3px}
+.valrow input.vlbl{width:100%;box-sizing:border-box;background:#12203C;border:1px solid rgba(255,162,77,.55);border-radius:7px;color:#FFD7B8;font-size:13.5px;font-weight:900;padding:6px 8px;margin:0 0 3px}
 .valrow input.vlbl::placeholder{color:#7E93AD;font-weight:700}
 .valblk .vh button{margin-left:auto;background:transparent;border:1px solid var(--line2);border-radius:7px;color:#C9D6E6;font-size:10.5px;font-weight:800;padding:3px 8px;cursor:pointer}
 .valblk .vh em{margin-left:0}
@@ -692,13 +692,14 @@ function setMoneyPair(f, n){
 /* ---------- 상태 ---------- */
 const FORMS = window.KC_FORMS || [];
 const LS = 'kc_std_v2', LS_Q = 'kc_inquiry_queue';
-const fresh = () => ({form:'sale', step:0, v:{}, sp:[], free:'', cp:1, theme:'', gan:'0', seal:'', parcels:[], exP:{a:[],b:[]}, exMulti:{}, exLbl:{}, exMan:{}, docs:{fee:false, confirm:true}});
+const fresh = () => ({form:'sale', step:0, v:{}, sp:[], free:'', cp:1, theme:'', gan:'0', seal:'', parcels:[], exP:{a:[],b:[]}, exMulti:{}, exLbl:{}, exLblDel:{}, exMan:{}, docs:{fee:false, confirm:true}});
 let S; try{ S = Object.assign(fresh(), JSON.parse(localStorage.getItem(LS) || 'null') || {}); }catch(e){ S = fresh(); }
 if (!Array.isArray(S.parcels)) S.parcels = [];
 if (!S.exP || typeof S.exP !== 'object') S.exP = {a:[],b:[]};
 ['a','b'].forEach(g=>{ if(!Array.isArray(S.exP[g])) S.exP[g]=[]; });
 if (!S.exMulti || typeof S.exMulti !== 'object') S.exMulti = {};
 if (!S.exLbl || typeof S.exLbl !== 'object') S.exLbl = {};
+if (!S.exLblDel || typeof S.exLblDel !== 'object') S.exLblDel = {};
 if (!S.exMan || typeof S.exMan !== 'object') S.exMan = {};
 if (!S.docs || typeof S.docs !== 'object') S.docs = {fee:false};
 if (S.docs.confirm == null) S.docs.confirm = true; /* 035 — 계약서 + 중개대상물 확인·설명서(법정서식) 합본이 기본 */
@@ -822,9 +823,13 @@ function fieldsHtml(list){
 const VAL_LBLS = ['평가액', '승계채무액', '순가액'];
 const valKey = (grp, orig) => ((S.form === 'exchange' || S.form === 'exbroker') ? 'exchange' : S.form) + '.' + grp + '.' + orig;
 function valLbl(grp, orig){
+  /* 기본은 원래 글씨(평가액 등)가 금액과 함께 보인다.
+     사람이 일부러 지운 경우(exLblDel 표시)에만 안 보인다.
+     예전에 빈 값으로 저장된 글씨는 지운 것으로 보지 않고 기본 글씨로 되살린다. */
+  if (S.exLblDel && S.exLblDel[valKey(grp, orig)]) return '';
   if (!S.exLbl || typeof S.exLbl !== 'object') return orig;
   const v = S.exLbl[valKey(grp, orig)];
-  return v == null ? orig : String(v);
+  return (v == null || !String(v).trim()) ? orig : String(v);
 }
 function valMan(grp, orig){ return !!(S.exMan && S.exMan[valKey(grp, orig)]); }
 function setValMan(grp, orig, on){
@@ -1372,6 +1377,13 @@ function drawSplitCell(g, cv, t, geo, fs0, font){
     ls = wrapWords(g, det, avail);
     if (ls.length * f2 * 1.26 <= bb.h - pad * 0.8 || f2 <= 6.2) break;
     f2 = Math.max(6.2, f2 - .4);
+  }
+  /* 가액(평가액·승계채무액·순가액) 줄이 마지막이라 칸 밖으로 밀리지 않게,
+     넘치면 중간 상세줄을 줄여 가액 줄은 반드시 칸 안에 남긴다 */
+  while (ls.length > 1 && ls.length * f2 * 1.26 > bb.h - pad * 0.8){
+    const vi = ls.findIndex(l => /(평가액|승계채무액|순가액)/.test(l) && /원/.test(l));
+    if (vi <= 0) break;
+    ls.splice(vi - 1, 1);
   }
   const lh = f2 * 1.26, tot = ls.length * lh;
   let y = bb.y + Math.max(1, (bb.h - tot) / 2) + f2 * 0.92;
@@ -4063,6 +4075,21 @@ function exTotHtml(g){
 }
 function exRender(){
   ['a','b'].forEach(g=>{ try{ exNormalize(g); }catch(e){} });
+  /* 본문 평가액만 있고 필지 평가액이 비어 있으면 가. 칸에 합계를 한 번 채워
+     평가액 칸에 '숫자만' 안내만 보이지 않게 한다 */
+  try{
+    if (['exchange','exbroker'].indexOf(curForm().id) >= 0){
+      if (!S.exSeeded || typeof S.exSeeded !== 'object') S.exSeeded = {};
+      ['a','b'].forEach(g=>{
+        if (S.exSeeded[g]) return;
+        const list = exList(g);
+        if (list.some(p => (moneyValue(p.eval)||0) > 0)){ S.exSeeded[g] = 1; return; }
+        const ev = curForm().fields.find(x=>x.grp===g && /^평가액$/.test(LBL(x).trim()));
+        const amt = ev ? (moneyValue(getV(ev.id))||0) : 0;
+        if (amt && list.length){ if (!list[0]) list[0] = {addr:'',jimok:'',area:0,eval:0,detail:''}; list[0].eval = amt; S.exSeeded[g] = 1; save(); }
+      });
+    }
+  }catch(e){}
   ['a','b'].forEach(g=>{
     const box = g==='b' ? $('#exListB') : $('#exListA'); if (!box) return;
     const list = exList(g);
@@ -4133,7 +4160,10 @@ async function exFind(g,k){
     const el = e.target; if (!el.dataset) return;
     if (el.dataset.vlbl != null){ const [g, orig] = el.dataset.vlbl.split('|');
       if (!S.exLbl || typeof S.exLbl !== 'object') S.exLbl = {};
-      S.exLbl[valKey(g, orig)] = el.value; save();
+      if (!S.exLblDel || typeof S.exLblDel !== 'object') S.exLblDel = {};
+      if (String(el.value).trim()){ S.exLbl[valKey(g, orig)] = el.value; delete S.exLblDel[valKey(g, orig)]; }
+      else { delete S.exLbl[valKey(g, orig)]; S.exLblDel[valKey(g, orig)] = 1; }
+      save();
       if (S.step === 2) renderPreview();
       return; }
     if (el.id === 'exAddrA' || el.id === 'exAddrB'){ const g = el.id === 'exAddrB' ? 'b' : 'a';
