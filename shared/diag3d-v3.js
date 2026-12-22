@@ -29,7 +29,7 @@
 (function (g) {
   'use strict';
   if (g.KTSDiag3D) return;
-  var VER = '20261222v3x', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
+  var VER = '20261222v3y' /* v3y — 오늘 밤 고침 되돌림: 올림픽대로 두 줄만 남기고 나머지는 고치기 전으로 */, RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
   var NOTE = '※ 참고용 그림자 시뮬레이션 — 법적 일조권 판정이 아닙니다';
   var DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
   var cur = null, dbg = {};
@@ -137,7 +137,7 @@
     }
     return go(1).then(function (fs) {
       /* 576 — 한 번에 1,000동 상한을 채우면 네 갈래로 나눠 빈틈없이 받는다(넓게보기 반경에서 핵심 건물이 빠지지 않게) */
-      if (fs.length >= 1000 && (depth || 0) < (Math.min(g.innerWidth, g.innerHeight) < 768 ? 1 : 2)) { /* v3x — 폰에서는 건물 자료를 네 갈래까지만 나눠 받는다(요청 폭주 방지) */
+      if (fs.length >= 1000 && (depth || 0) < 2) {
         var m0 = (box[0] + box[2]) / 2, m1 = (box[1] + box[3]) / 2, Q = [[box[0], box[1], m0, m1], [m0, box[1], box[2], m1], [box[0], m1, m0, box[3]], [m0, m1, box[2], box[3]]];
         return Promise.all(Q.map(function (s) { return buildings(s, (depth || 0) + 1); })).then(function (A) { return [].concat.apply([], A); });
       }
@@ -389,13 +389,13 @@
     /* ---------- 장면 ---------- */
     function scene(T) {
       var R = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), el = R.domElement, mob = Math.min(g.innerWidth, g.innerHeight) < 768, raf = 0, texs = [];
-      R.setPixelRatio(Math.min(g.devicePixelRatio || 1, mob ? 1.5 : 2)); /* v3x — 폰 해상도 상한을 낮춰 그리는 픽셀을 약 44% 줄인다 */ R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
+      R.setPixelRatio(Math.min(g.devicePixelRatio || 1, 2)); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
       el.tabIndex = 0; el.setAttribute('aria-label', '3D 화면 — 끌어서 돌리고 두 손가락으로 확대합니다. 톡 누르면 설명이 잠깐 보입니다'); stage.insertBefore(el, stage.firstChild);
       var sc = new T.Scene(), cam = new T.PerspectiveCamera(47, 1, 1, 5000), FOG = new T.Fog(0xd6ebfb, 700, 2200); sc.fog = FOG;
       var CTR = new T.Vector3(0, 0, 0);
       var hemi = new T.HemisphereLight(0xdcebff, 0x6b7280, 1.25), light = new T.DirectionalLight(0xffffff, 3), moon = new T.DirectionalLight(0x9db8ff, 0);
       moon.position.set(-280, 520, 260); sc.add(hemi, light, light.target, moon, moon.target);
-      light.castShadow = true; light.shadow.mapSize.set(WIDE ? (mob ? 1024 : 4096) : (mob ? 1024 : 2048), WIDE ? (mob ? 1024 : 4096) : (mob ? 1024 : 2048)); /* v3x — 폰 넓게보기 그림자 지도 2048→1024 */
+      light.castShadow = true; light.shadow.mapSize.set(WIDE ? (mob ? 2048 : 4096) : (mob ? 1024 : 2048), WIDE ? (mob ? 2048 : 4096) : (mob ? 1024 : 2048));
       var lc = light.shadow.camera; lc.left = lc.bottom = -360; lc.right = lc.top = 360; lc.near = 10; lc.far = 1600; light.shadow.bias = -0.0006; light.shadow.normalBias = 0.5;   /* 대각선(354m)까지 덮는다 */
       var LSC = 800, MAXD = 900;   /* 576 — LSC: 해 빛 거리, MAXD: 최대 줌 거리(넓게보기에서 늘어남) */
       function shadowSet() {
@@ -417,7 +417,7 @@
         }
         return tex(c, true);
       }
-      var gC = cvs(mob ? 512 : 1024), gx = gC.getContext('2d'); /* v3x — 폰 위성 그림판 절반 크기 */
+      var gC = cvs(1024), gx = gC.getContext('2d');
       (function () { var l = gx.createLinearGradient(0, 0, 1024, 1024); l.addColorStop(0, '#3d5a80'); l.addColorStop(1, '#2b4465'); gx.fillStyle = l; gx.fillRect(0, 0, 1024, 1024); })();
       var gT = tex(gC), G = new T.PlaneGeometry(HALF * 2, HALF * 2, SEG, SEG).rotateX(-Math.PI / 2), H = new Float32Array((SEG + 1) * (SEG + 1));
       var ground = new T.Mesh(G, new T.MeshLambertMaterial({ map: gT })); ground.receiveShadow = true; sc.add(ground);
@@ -590,22 +590,21 @@
           return fetch(OVP[i] + '?data=' + encodeURIComponent(Q), ac ? { signal: ac.signal } : {}).then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('ovp' + r.status); return r.json(); })
             .catch(function (e) { clearTimeout(t); if (i + 1 < OVP.length && !dead) return go(i + 1); throw e; });
         }
-        var CK = 'kts3d_ovp3_' + bb + (PRIDE ? '_w' : ''), cached = null; try { cached = JSON.parse(g.localStorage.getItem(CK) || 'null'); } catch (e) { cached = null; }
+        var CK = 'kts3d_ovp2_' + bb + (PRIDE ? '_w' : ''), cached = null; try { cached = JSON.parse(g.localStorage.getItem(CK) || 'null'); } catch (e) { cached = null; }
         if (cached && cached.t > Date.now() - 7 * 864e5 && cached.j) { var pc = Promise.resolve(cached.j); return pc.then(function (j) { if (!dead) { takeOsm((j && j.elements) || []); dbg.ovpCache = 1; if (AUTO.on && WIDE) autoFit(); } }); }   /* v3(g) — 7일 동안 다시 받지 않음 */
         return go(0).then(function (j) { try { if (j && j.elements && j.elements.length) g.localStorage.setItem(CK, JSON.stringify({ t: Date.now(), j: { elements: j.elements } })); } catch (e) { } return j; }).then(function (j) { if (!dead) { takeOsm((j && j.elements) || []); if (AUTO.on && WIDE) autoFit(); } });
       }
       /* v3(d) — 큰길 가로등 자료는 다리와 따로(실패해도 다리는 그대로) */
-      function nearBuiltin(sg) { var m = sg[Math.floor(sg.length / 2)]; return BUILTIN_RD.some(function (k) { var b = k.pts.map(function (p) { return xz(p); }); for (var i = 1; i < b.length; i++) { var a = b[i - 1], c = b[i], dx = c[0] - a[0], dz = c[1] - a[1], L2 = dx * dx + dz * dz || 1, f = Math.max(0, Math.min(1, ((m[0] - a[0]) * dx + (m[1] - a[1]) * dz) / L2)); if (Math.hypot(m[0] - (a[0] + dx * f), m[1] - (a[1] + dz * f)) < 80) return true; } return false; }); }   /* v3(r) */
-      function roadsOsm(bb) {      /* v3(w) — 넓게보기(PRIDE)에서는 지도 자료 큰길을 아예 받지 않는다. 다른 큰길·램프 불빛이 섞여 지저분해져서, 내장 올림픽대로 두 줄만 남긴다 */
+      function roadsOsm(bb) {      /* 넓게보기에서는 지도 큰길을 받지 않고 내장 올림픽대로 두 줄만 그린다 */
         if (roadsOsm.busy) return; roadsOsm.busy = 1;
-        if (PRIDE) { rds = builtinRoads(); dbg.roads = rds.length; dbg.roadsBuiltin = rds.length; dbg.roadsOsm = 1; build(); return; }
-        var CK2 = 'kts3d_rd2_' + bb, c2 = null; try { c2 = JSON.parse(g.localStorage.getItem(CK2) || 'null'); } catch (e) { c2 = null; }
-        function use(j) { if (dead) return; var RD = [], BL = builtinRoads(); ((j && j.elements) || []).forEach(function (e) { var t = e.tags || {}; if (PRIDE && /(올림픽대로|강변북로)/.test(t.name || '')) return; var one = t.oneway === 'yes' || t.oneway === '1' || /^motorway/.test(t.highway || '') ? 1 : t.oneway === '-1' ? -1 : 0; if (e.geometry && e.geometry.length > 1) clipLine(e.geometry.map(function (p) { return xz([p.lon, p.lat]); })).forEach(function (sg) { if (sg.length > 1 && !(PRIDE && nearBuiltin(sg))) { sg.one = one; RD.push(sg); } }); }); rds = PRIDE ? BL.concat(RD) : (RD.length ? RD : BL); dbg.roads = rds.length; dbg.roadsBuiltin = PRIDE ? BL.length : (RD.length ? 0 : BL.length); dbg.roadsOsm = RD.length ? 1 : 0; build(); }   /* v3(r) — 지도 자료가 와도(폰 7일 보관 포함) 내장 올림픽대로·강변북로를 덮지 않는다. 이름이 같은 길과 내장 길 80m 안쪽 조각은 빼고 나머지만 합친다 */
+        if (PRIDE) { rds = builtinRoads(); dbg.roads = rds.length; dbg.roadsBuiltin = rds.length; build(); return; }
+        var CK2 = 'kts3d_rd1_' + bb, c2 = null; try { c2 = JSON.parse(g.localStorage.getItem(CK2) || 'null'); } catch (e) { c2 = null; }
+        function use(j) { if (dead) return; var RD = []; ((j && j.elements) || []).forEach(function (e) { var t = e.tags || {}, one = t.oneway === 'yes' || t.oneway === '1' || /^motorway/.test(t.highway || '') ? 1 : t.oneway === '-1' ? -1 : 0; if (e.geometry && e.geometry.length > 1) clipLine(e.geometry.map(function (p) { return xz([p.lon, p.lat]); })).forEach(function (sg) { if (sg.length > 1) { sg.one = one; RD.push(sg); } }); }); rds = RD; dbg.roads = RD.length; build(); }
         if (c2 && c2.t > Date.now() - 7 * 864e5 && c2.j) { use(c2.j); return; }
         var Q2 = '[out:json][timeout:25];(way["highway"~"^(motorway|trunk|motorway_link)$"](' + bb + ');way["highway"]["name"~"(올림픽대로|강변북로|동부간선|분당수서)"](' + bb + '););out geom;';
         function go2(i) { var ac = g.AbortController ? new AbortController() : null, tm = setTimeout(function () { if (ac) ac.abort(); }, 12000);
           return fetch(OVP[i] + '?data=' + encodeURIComponent(Q2), ac ? { signal: ac.signal } : {}).then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error('ovp'); return r.json(); }).catch(function (e) { clearTimeout(tm); if (i + 1 < OVP.length && !dead) return go2(i + 1); throw e; }); }
-        go2(0).then(function (j) { try { if (j && j.elements && j.elements.length) g.localStorage.setItem(CK2, JSON.stringify({ t: Date.now(), j: { elements: j.elements } })); } catch (e) { } use(j); }).catch(function () { if (!rds.length) { rds = builtinRoads(); dbg.roadsBuiltin = rds.length; } dbg.roads = rds.length; if (!rds.length) why.rd = 1; build(); info(); });   /* v3(o) — 폰에서 Overpass 실패해도 내장 올림픽대로는 켠다 */
+        go2(0).then(function (j) { try { if (j && j.elements && j.elements.length) g.localStorage.setItem(CK2, JSON.stringify({ t: Date.now(), j: { elements: j.elements } })); } catch (e) { } use(j); }).catch(function () { dbg.roads = -1; why.rd = 1; info(); });
       }
       function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; }
       /* v3(g) — 강 건너는 다리인지: 이름이 ○○대교·철교이거나, 길이 250m 넘는 다리 중 이름이 '…대로·…로·…길·고가·IC·JC'가 아닌 것(철도 다리 포함). 올림픽대로·강변북로 고가는 고정 가로등 */
@@ -633,14 +632,7 @@
         });
         return out;
       }
-      /* v3(u) — 대표님 새 사진 대조: 서쪽 끝은 강 쪽으로 올리고 동쪽은 내륙 쪽으로 당겨 양쪽 끝까지 빨간 줄 자리로 맞췄다. v3(s) — 대표님 사진 대조: 주황 줄이 빨간 줄보다 내륙(아파트) 쪽이라 강 쪽으로 당기고, 동쪽 끝을 북동쪽으로 연장해 화면 끝까지 이어지게 했다. 서쪽 끝도 연장. v3(q) — 올림픽대로·강변북로 잠실 구간 내장 좌표(다리 BUILTIN_BR와 같은 방식).
-       *  폰에서 Overpass 큰길 자료가 실패해도 보이게 하고, 자료가 오면 use()가 통째로 교체해 겹치지 않는다.
-       *  상행·하행 두 줄로 나눠 각 줄 불빛이 차 가는 방향으로 서로 반대로 흐른다(one: 1 / -1, 줄 간격 약 14m).
-       *  대표님이 화면에 빨간 줄로 직접 그어 준 자리로 다시 잡음(2026-12-22): 서남쪽에서 한강 남쪽 강변에
-       *  붙어 북동쪽으로 올라가 잠실대교 남단(BUILTIN_BR a)을 지나고, 잠실철교 남단 아래 강변 길을 따라
-       *  아파트 단지와 강 사이로 나가 화면 오른쪽 위로 빠진다. v3(p)는 서쪽이 아파트 쪽(남쪽)으로,
-       *  동쪽이 길 동쪽으로 벗어나 있었다.
-       *  강변북로(북쪽 강변)는 그대로 둔다. */
+      /* 올림픽대로 내장 두 줄 — 대표님 빨간 줄 자리, 상행·하행 반대 방향 흐름 */
       var BUILTIN_RD = [
         { name: '올림픽대로', pts: [[127.0320, 37.5220], [127.0400, 37.5215], [127.0520, 37.5210], [127.06330, 37.5205], [127.0725, 37.5201], [127.0820, 37.5198], [127.0880, 37.5197], [127.09480, 37.5197], [127.0985, 37.5209], [127.10180, 37.5228], [127.10400, 37.5255], [127.10740, 37.5267], [127.11020, 37.5285], [127.11300, 37.5310], [127.11570, 37.5342], [127.11870, 37.5382], [127.12220, 37.5426], [127.12620, 37.5476], [127.13000, 37.5525]] }
       ];
@@ -662,8 +654,7 @@
         var B = [], TW = [], RD = [];
         E.forEach(function (e) {
           var t = e.tags || {};
-          if (PRIDE && e.type === 'way' && /(올림픽대로|강변북로)/.test(t.name || '')) { /* v3(r) — 내장 두 줄로만 그린다 */ }
-          else if (e.type === 'way' && t.bridge && (t.highway || t.railway) && e.geometry && e.geometry.length > 1) {
+          if (e.type === 'way' && t.bridge && (t.highway || t.railway) && e.geometry && e.geometry.length > 1) {
             var pts = e.geometry.map(function (p) { return xz([p.lon, p.lat]); }), hwy = t.highway || '', rail = !!t.railway && !t.highway;
             var w = num(t.width) || (num(t.lanes) ? num(t.lanes) * 3.3 + 1.5 : 0) || (rail ? (t.railway === 'subway' ? 9 : 6) * Math.max(1, num(t.tracks) || 1) * (num(t.tracks) > 1 ? .7 : 1)
               : /^(motorway|trunk)$/.test(hwy) ? 13 : /^primary$/.test(hwy) ? 12 : /^secondary$/.test(hwy) ? 9.5 : /_link$/.test(hwy) ? 6.5 : /^tertiary$/.test(hwy) ? 8 : /^(footway|cycleway|pedestrian|path|track)$/.test(hwy) ? 3 : /^service$/.test(hwy) ? 4.5 : 6.5);
@@ -675,7 +666,7 @@
             if (ll) TW.push({ n: t['name:ko'] || t.name || (t.man_made === 'mast' ? '송신탑' : '탑'), lat: ll[1], lon: ll[0], h: Math.min(num(t.height), 650), type: 'tower', osm: 1 });
           }
         });
-        if (PRIDE) B = B.filter(function (b) { return b.flow; }).concat(builtinBridges(B));   /* v3(w) — 넓게보기에서는 강 건너는 다리(대교·철교)만 남긴다. 고가·램프 다리 불빛은 빼서 지저분하지 않게 */
+        if (PRIDE) B = B.concat(builtinBridges(B));   /* v3(j) — 자료에 없으면 내장 다리로 */
         brs = B; osmTw = TW; dbg.bridges = B.length; dbg.bridgeNames = B.map(function (b) { return b.name; }).filter(function (n, i, a) { return n && a.indexOf(n) === i; }).slice(0, 8);
         var old = marks; marks = makeMarks(); marks.forEach(function (m) { old.forEach(function (o2) { if (o2.L === m.L) { m.found = o2.found; m.b = o2.b; if (o2.snap) { m.x = o2.x; m.z = o2.z; m.snap = 1; } } }); });
         dbg.marks = marks.map(function (m) { return { n: m.L.n, h: m.L.h, type: m.L.type, found: m.found }; }); build();
@@ -1006,12 +997,12 @@
           var first = [], add1 = function (b) { if (b && first.indexOf(b) < 0) first.push(b); };
           add1(own); keep.forEach(add1);
           var rest = a.filter(function (b) { return first.indexOf(b) < 0; });
-          var tallB = rest.filter(function (b) { return b.t.h >= 50; }).sort(function (x, y) { return y.t.h - x.t.h; }).slice(0, mob ? 100 : 150); /* v3x — 폰 건물 수 줄임 */
+          var tallB = rest.filter(function (b) { return b.t.h >= 50; }).sort(function (x, y) { return y.t.h - x.t.h; }).slice(0, 150);
           var rest2 = rest.filter(function (b) { return tallB.indexOf(b) < 0; });
           /* v3 — 가까운 곳(450m)은 가까운 순으로 자세히, 그 밖은 높은 건물부터 채워 먼 곳 스카이라인까지 입체로 */
-          var nearB = rest2.filter(function (b) { return b.r <= NEAR_W; }).slice(0, mob ? 300 : 520);
+          var nearB = rest2.filter(function (b) { return b.r <= NEAR_W; }).slice(0, 520);
           var farB = rest2.filter(function (b) { return nearB.indexOf(b) < 0; }).sort(function (x, y) { return y.t.h - x.t.h || x.r - y.r; });
-          a = first.concat(tallB, nearB, farB).slice(0, mob ? 600 : MAXB_W); /* v3x — 폰 넓게보기 건물 최대 1,100→600동 */
+          a = first.concat(tallB, nearB, farB).slice(0, MAXB_W);
         } else {
           a = a.slice(0, MAXB); if (own && a.indexOf(own) < 0) a[a.length - 1] = own;
           keep.forEach(function (b, i) { if (a.indexOf(b) < 0) a[a.length - 2 - i] = b; });
@@ -1245,13 +1236,13 @@
       function lost(e) { e.preventDefault(); broke(); } el.addEventListener('webglcontextlost', lost);
 
       /* ---------- 위성 · 지형 · 건물 ---------- */
-      function bldBox() { var bh = Math.min(HALF, PRIDE ? (mob ? 1000 : 1400) : 650), /* v3x — 폰 건물 자료 반경 축소 */ dA = bh / 111132, dO = bh / mx; return [lon - dO, lat - dA, lon + dO, lat + dA]; }   /* 576 — 넓게보기에서도 건물 자료는 줄기 핵심 반경(최대 650m)까지만 */
+      function bldBox() { var bh = Math.min(HALF, PRIDE ? 1400 : 650), dA = bh / 111132, dO = bh / mx; return [lon - dO, lat - dA, lon + dO, lat + dA]; }   /* 576 — 넓게보기에서도 건물 자료는 줄기 핵심 반경(최대 650m)까지만 */
       function sat(src) {
         var key = (g.KTS_GOV && g.KTS_GOV.vwKey) || '', z = HALF > 1200 ? 15 : HALF > 400 ? 16 : 17;   /* v3 — 1.8km면 z15 · 576 — 넓게보기(반경 400m 초과)에서는 위성 타일을 한 단계 넓게(z16) */
         return tiles(box, z, function (z, x, y) { return src === 'vw' ? 'https://api.vworld.kr/req/wmts/1.0.0/' + key + '/Satellite/' + z + '/' + y + '/' + x + '.jpeg' : 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + y + '/' + x; }, alive, tick).then(function (L) {
           if (dead) return true; if (L.some(function (t) { return !t[2]; })) { if (src === 'vw') return sat('esri'); throw new Error('sat'); }
-          var X0 = tx(box[0], z), X1 = tx(box[2], z), Y0 = ty(box[3], z), Y1 = ty(box[1], z), sx = gC.width / (X1 - X0), sy2 = gC.width / (Y1 - Y0);
-          var lg = gx.createLinearGradient(0, 0, gC.width, gC.width); lg.addColorStop(0, '#3d5a80'); lg.addColorStop(1, '#2b4465'); gx.fillStyle = lg; gx.fillRect(0, 0, gC.width, gC.width);
+          var X0 = tx(box[0], z), X1 = tx(box[2], z), Y0 = ty(box[3], z), Y1 = ty(box[1], z), sx = 1024 / (X1 - X0), sy2 = 1024 / (Y1 - Y0);
+          var lg = gx.createLinearGradient(0, 0, 1024, 1024); lg.addColorStop(0, '#3d5a80'); lg.addColorStop(1, '#2b4465'); gx.fillStyle = lg; gx.fillRect(0, 0, 1024, 1024);
           L.forEach(function (t) { gx.drawImage(t[2], (t[0] - X0) * sx, (t[1] - Y0) * sy2, sx + .5, sy2 + .5); });
           gT.needsUpdate = true; dbg.satOk = true; dbg.sat = src; draw(); return true;
         });
@@ -1271,12 +1262,11 @@
         var bad = []; load.all = load.done = 0; why = {};
         var J = [];
         if (!dbg.satOk) J.push(sat('vw').catch(function () { dbg.satOk = false; bad.push('위성'); }));
-        if (!dbg.demOk) J.push((mob ? new Promise(function (ok) { setTimeout(ok, 700); }) : Promise.resolve()).then(dem).catch(function () { dbg.demOk = false; bad.push('지형'); })); /* v3x — 지형은 첫 화면 뒤로 미룬다 */
+        if (!dbg.demOk) J.push(dem().catch(function () { dbg.demOk = false; bad.push('지형'); }));
         if (!feats) { tick(1, 0); J.push(buildings(bldBox()).then(function (f) { if (dead) return; feats = take(f); build(); }).catch(function () { why.bldg = 1; bad.push('건물'); }).then(function () { tick(0, 1); })); }
-        if (PRIDE && !rds.length) { rds = builtinRoads(); dbg.roads = rds.length; dbg.roadsBuiltin = rds.length; }   /* v3(o) — 내장 올림픽대로·강변북로를 먼저 세운다 */
-        if (PRIDE && !dbg.roadsOsm) roadsOsm([box[1], box[0], box[3], box[2]].map(function (v) { return v.toFixed(6); }).join(','));   /* v3(l) — 자료가 오면 내장과 교체 */
+        if (PRIDE && !rds.length) { rds = builtinRoads(); dbg.roads = rds.length; dbg.roadsBuiltin = rds.length; } if (PRIDE && !dbg.roadsOsm) roadsOsm([box[1], box[0], box[3], box[2]].map(function (v) { return v.toFixed(6); }).join(','));   /* v3(l) */
         if (PRIDE && !brs) { brs = builtinBridges([]); brs.tmp = 1; dbg.bridgesBuiltin = brs.length; }   /* v3(n) — 남산·롯데: 지도 자료를 기다리지 않고 내장 다리를 먼저 세운다(지난판은 서버 3곳×30초를 기다린 뒤에야 세워 다리가 안 보였음) */
-        if (!brs || brs.tmp) (PRIDE ? new Promise(function (ok) { setTimeout(ok, 2500); }) : Promise.resolve()).then(overpass).catch(function () { if (dead) return; why.osm = 1; dbg.bridges = -1; info(); }); /* v3x — 내장 다리가 먼저 보이니 지도 다리 자료는 2.5초 뒤에 받는다 */   /* v3(j) — 자료가 안 와도 잠실대교·잠실철교는 켠다 */
+        if (!brs || brs.tmp) overpass().catch(function () { if (dead) return; why.osm = 1; dbg.bridges = -1; info(); });   /* v3(j) — 자료가 안 와도 잠실대교·잠실철교는 켠다 */
         Promise.all(J).then(function () {
           if (dead) return; build(); dbg.ready = performance.now(); stat.textContent = ''; if (!flash.once) { flash.once = 1; flash(4500); } q('[data-k=reload]').hidden = !bad.length; if (!bad.length) return;
           toast(bad.length > 1 ? bad.join('·') + ' 자료를 불러오지 못했습니다 — 받은 것만 보여 드립니다. 잠시 뒤 다시 불러오기' : bad[0] === '위성' ? '위성 자료를 불러오지 못해 그림자 지형만 보여 드립니다 — 잠시 뒤 다시 보기' : bad[0] === '지형' ? '지형 고도를 불러오지 못해 평평한 화면으로 보여 드립니다' : '주변 건물 자료를 불러오지 못했습니다 — 잠시 뒤 다시 불러오기');
