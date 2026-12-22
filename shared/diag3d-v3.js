@@ -29,7 +29,7 @@
 (function (g) {
   'use strict';
   if (g.KTSDiag3D) return;
-  var VER = '20261222v3u', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
+  var VER = '20261222v3w', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
   var NOTE = '※ 참고용 그림자 시뮬레이션 — 법적 일조권 판정이 아닙니다';
   var DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
   var cur = null, dbg = {};
@@ -596,8 +596,9 @@
       }
       /* v3(d) — 큰길 가로등 자료는 다리와 따로(실패해도 다리는 그대로) */
       function nearBuiltin(sg) { var m = sg[Math.floor(sg.length / 2)]; return BUILTIN_RD.some(function (k) { var b = k.pts.map(function (p) { return xz(p); }); for (var i = 1; i < b.length; i++) { var a = b[i - 1], c = b[i], dx = c[0] - a[0], dz = c[1] - a[1], L2 = dx * dx + dz * dz || 1, f = Math.max(0, Math.min(1, ((m[0] - a[0]) * dx + (m[1] - a[1]) * dz) / L2)); if (Math.hypot(m[0] - (a[0] + dx * f), m[1] - (a[1] + dz * f)) < 80) return true; } return false; }); }   /* v3(r) */
-      function roadsOsm(bb) {      /* v3(l) — 큰길(올림픽대로·강변북로 등 고속·도시고속) 자료는 다리와 따로 받고 7일 보관. 다리 실패와 상관없이 받는다 */
+      function roadsOsm(bb) {      /* v3(w) — 넓게보기(PRIDE)에서는 지도 자료 큰길을 아예 받지 않는다. 다른 큰길·램프 불빛이 섞여 지저분해져서, 내장 올림픽대로 두 줄만 남긴다 */
         if (roadsOsm.busy) return; roadsOsm.busy = 1;
+        if (PRIDE) { rds = builtinRoads(); dbg.roads = rds.length; dbg.roadsBuiltin = rds.length; dbg.roadsOsm = 1; build(); return; }
         var CK2 = 'kts3d_rd2_' + bb, c2 = null; try { c2 = JSON.parse(g.localStorage.getItem(CK2) || 'null'); } catch (e) { c2 = null; }
         function use(j) { if (dead) return; var RD = [], BL = builtinRoads(); ((j && j.elements) || []).forEach(function (e) { var t = e.tags || {}; if (PRIDE && /(올림픽대로|강변북로)/.test(t.name || '')) return; var one = t.oneway === 'yes' || t.oneway === '1' || /^motorway/.test(t.highway || '') ? 1 : t.oneway === '-1' ? -1 : 0; if (e.geometry && e.geometry.length > 1) clipLine(e.geometry.map(function (p) { return xz([p.lon, p.lat]); })).forEach(function (sg) { if (sg.length > 1 && !(PRIDE && nearBuiltin(sg))) { sg.one = one; RD.push(sg); } }); }); rds = PRIDE ? BL.concat(RD) : (RD.length ? RD : BL); dbg.roads = rds.length; dbg.roadsBuiltin = PRIDE ? BL.length : (RD.length ? 0 : BL.length); dbg.roadsOsm = RD.length ? 1 : 0; build(); }   /* v3(r) — 지도 자료가 와도(폰 7일 보관 포함) 내장 올림픽대로·강변북로를 덮지 않는다. 이름이 같은 길과 내장 길 80m 안쪽 조각은 빼고 나머지만 합친다 */
         if (c2 && c2.t > Date.now() - 7 * 864e5 && c2.j) { use(c2.j); return; }
@@ -641,8 +642,7 @@
        *  동쪽이 길 동쪽으로 벗어나 있었다.
        *  강변북로(북쪽 강변)는 그대로 둔다. */
       var BUILTIN_RD = [
-        { name: '올림픽대로', pts: [[127.0320, 37.5220], [127.0400, 37.5215], [127.0520, 37.5210], [127.06330, 37.5205], [127.0725, 37.5201], [127.0820, 37.5198], [127.0880, 37.5197], [127.09480, 37.5197], [127.0985, 37.5209], [127.10180, 37.5228], [127.10400, 37.5255], [127.10740, 37.5267], [127.11020, 37.5285], [127.11300, 37.5310], [127.11570, 37.5342], [127.11870, 37.5382], [127.12220, 37.5426], [127.12620, 37.5476], [127.13000, 37.5525]] },
-        { name: '강변북로', pts: [[127.0580, 37.52900], [127.0680, 37.53080], [127.0780, 37.53080], [127.08840, 37.52977], [127.09546, 37.53300], [127.10400, 37.53700], [127.11000, 37.54200], [127.11300, 37.54700]] }
+        { name: '올림픽대로', pts: [[127.0320, 37.5220], [127.0400, 37.5215], [127.0520, 37.5210], [127.06330, 37.5205], [127.0725, 37.5201], [127.0820, 37.5198], [127.0880, 37.5197], [127.09480, 37.5197], [127.0985, 37.5209], [127.10180, 37.5228], [127.10400, 37.5255], [127.10740, 37.5267], [127.11020, 37.5285], [127.11300, 37.5310], [127.11570, 37.5342], [127.11870, 37.5382], [127.12220, 37.5426], [127.12620, 37.5476], [127.13000, 37.5525]] }
       ];
       function builtinRoads() {
         var out = [];
@@ -675,7 +675,7 @@
             if (ll) TW.push({ n: t['name:ko'] || t.name || (t.man_made === 'mast' ? '송신탑' : '탑'), lat: ll[1], lon: ll[0], h: Math.min(num(t.height), 650), type: 'tower', osm: 1 });
           }
         });
-        if (PRIDE) B = B.concat(builtinBridges(B));   /* v3(j) — 자료에 없으면 내장 다리로 */
+        if (PRIDE) B = B.filter(function (b) { return b.flow; }).concat(builtinBridges(B));   /* v3(w) — 넓게보기에서는 강 건너는 다리(대교·철교)만 남긴다. 고가·램프 다리 불빛은 빼서 지저분하지 않게 */
         brs = B; osmTw = TW; dbg.bridges = B.length; dbg.bridgeNames = B.map(function (b) { return b.name; }).filter(function (n, i, a) { return n && a.indexOf(n) === i; }).slice(0, 8);
         var old = marks; marks = makeMarks(); marks.forEach(function (m) { old.forEach(function (o2) { if (o2.L === m.L) { m.found = o2.found; m.b = o2.b; if (o2.snap) { m.x = o2.x; m.z = o2.z; m.snap = 1; } } }); });
         dbg.marks = marks.map(function (m) { return { n: m.L.n, h: m.L.h, type: m.L.type, found: m.found }; }); build();
