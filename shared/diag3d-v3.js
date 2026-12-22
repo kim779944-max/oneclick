@@ -29,7 +29,7 @@
 (function (g) {
   'use strict';
   if (g.KTSDiag3D) return;
-  var VER = '20261222v3e', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
+  var VER = '20261222v3f', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
   var NOTE = '※ 참고용 그림자 시뮬레이션 — 법적 일조권 판정이 아닙니다';
   var DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
   var cur = null, dbg = {};
@@ -607,7 +607,7 @@
             var pts = e.geometry.map(function (p) { return xz([p.lon, p.lat]); }), hwy = t.highway || '', rail = !!t.railway && !t.highway;
             var w = num(t.width) || (num(t.lanes) ? num(t.lanes) * 3.3 + 1.5 : 0) || (rail ? (t.railway === 'subway' ? 9 : 6) * Math.max(1, num(t.tracks) || 1) * (num(t.tracks) > 1 ? .7 : 1)
               : /^(motorway|trunk)$/.test(hwy) ? 13 : /^primary$/.test(hwy) ? 12 : /^secondary$/.test(hwy) ? 9.5 : /_link$/.test(hwy) ? 6.5 : /^tertiary$/.test(hwy) ? 8 : /^(footway|cycleway|pedestrian|path|track)$/.test(hwy) ? 3 : /^service$/.test(hwy) ? 4.5 : 6.5);
-            clipLine(pts).forEach(function (seg) { if (seg.length > 1) B.push({ pts: seg, w: clamp(w, 2, 40), rail: rail, foot: /^(footway|cycleway|pedestrian|path)$/.test(hwy), layer: Math.max(1, Math.round(num(t.layer)) || 1), name: t.name || '' }); });
+            clipLine(pts).forEach(function (seg) { if (seg.length > 1) B.push({ pts: seg, w: clamp(w, 2, 40), rail: rail, foot: /^(footway|cycleway|pedestrian|path)$/.test(hwy), layer: Math.max(1, Math.round(num(t.layer)) || 1), name: t['bridge:name'] || t.name || '', flow: /(대교|철교)$|Bridge$/i.test(String(t['bridge:name'] || t.name || '').trim()) }); });   /* v3(f) — 흐르는 불빛은 강 건너는 다리(○○대교·철교)만, 올림픽대로 같은 고가도로는 고정 가로등 */
           } else if (e.type === 'way' && !t.bridge && /^(motorway|trunk|primary)$/.test(t.highway || '') && e.geometry && e.geometry.length > 1) {
             clipLine(e.geometry.map(function (p) { return xz([p.lon, p.lat]); })).forEach(function (seg) { if (seg.length > 1) RD.push(seg); });   /* v3(c) — 큰길 가로등 줄 */
           } else if (/^(tower|mast)$/.test(t.man_made || '') && num(t.height) >= 30) {
@@ -672,14 +672,14 @@
             quad(Lm, [r1[0], y1 + rh, r1[1]], [r0[0], y0 + rh, r0[1]], [r0[0], y0 + rh + .32, r0[1]], [r1[0], y1 + rh + .32, r1[1]]);
             quad(Lm, [r0[0], y0 - th - .05, r0[1]], [r1[0], y1 - th - .05, r1[1]], [r1[0], y1 - th + .35, r1[1]], [r0[0], y0 - th + .35, r0[1]]);   /* v3 — 상판 옆선 불빛 줄 */
             quad(Lm, [l1[0], y1 - th - .05, l1[1]], [l0[0], y0 - th - .05, l0[1]], [l0[0], y0 - th + .35, l0[1]], [l1[0], y1 - th + .35, l1[1]]);
-            if (!br.foot) [1, -1].forEach(function (sd) {      /* v3 — 옆면 물결 조명 띠(상판 옆, 바깥 8cm) */
+            if (!br.foot && br.flow) [1, -1].forEach(function (sd) {      /* v3 — 옆면 물결 조명 띠(상판 옆, 바깥 8cm) · 강 다리만 */
               var o0 = hw + .08, a0 = [P0[0] + n0[0] * o0 * sd, P0[1] + n0[1] * o0 * sd], a1 = [P1[0] + n1[0] * o0 * sd, P1[1] + n1[1] * o0 * sd], lo = -th + .4, hi = rh - .05;
               WV.push(a0[0], y0 + lo, a0[1], a1[0], y1 + lo, a1[1], a1[0], y1 + hi, a1[1], a0[0], y0 + lo, a0[1], a1[0], y1 + hi, a1[1], a0[0], y0 + hi, a0[1]);
               WS.push(s[i], s[i + 1], s[i + 1], s[i], s[i + 1], s[i]); WH.push(hue, hue, hue, hue, hue, hue);
             });
           }
           /* v3 — 난간 따라 6m마다 불빛 점(양쪽) */
-          for (var dd = 2; dd < Lt - 1; dd += 6) {
+          for (var dd = 2; br.flow && dd < Lt - 1; dd += 6) {
             var jd = 0; while (jd < s.length - 1 && s[jd + 1] < dd) jd++;
             var fd = (dd - s[jd]) / ((s[jd + 1] - s[jd]) || 1), dx2 = p[jd][0] + (p[jd + 1][0] - p[jd][0]) * fd, dz2 = p[jd][1] + (p[jd + 1][1] - p[jd][1]) * fd, dy2 = y[jd] + (y[jd + 1] - y[jd]) * fd + rh + .4, nd = N[jd];
             (br.foot ? [1] : [1, -1]).forEach(function (sd) { DP.push(dx2 + nd[0] * (hw + .1) * sd, dy2, dz2 + nd[1] * (hw + .1) * sd); DS.push(dd); DH.push(hue); });
