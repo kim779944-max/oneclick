@@ -24,7 +24,7 @@
      중개사가 원하는 이름·상호를 그대로 주소로 쓴다: autooneclick.com/김중개
      · 저장소 열쇠는 영문·숫자만 받으므로 이름을 해시해 열쇠를 만들고,
        담긴 payload 에 원래 이름(slug)을 같이 넣어 읽을 때 대조한다(충돌 방지). */
-  var RESERVED = ['bizcard', 'listing', 'realty', 'land', 'slope', 'area', 'contract', 'theform',
+  var RESERVED = ['bizcard', 'namecard', 'listing', 'realty', 'land', 'slope', 'area', 'contract', 'theform',
     'admin', 'index', 'api', 'shared', 'products', 'detail', 'longtail', 'loan', 'gongbu',
     'interior', 'golf', 'bungee', 'exchange', 'navi2', 'ops', 'petmind', 'organizer', 'hogang',
     'gagebu', 'missed', 'ecommerce', 'converter', 'catalog', 'ux', 'img', 'data', 'vendor',

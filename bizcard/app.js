@@ -166,7 +166,7 @@
 
   /* 지도·지번만 (목록 썸네일용 — 요청을 아끼려고 좌표만 받는다) */
   function ensureGeo(it) {
-    if (!it || !it.addr || (it.lat && it.lon) || geoQ[it.id] || !g.KTS_GB) return;
+    if (!it || it.hid || !it.addr || (it.lat && it.lon) || geoQ[it.id] || !g.KTS_GB) return;   /* hid: 번지를 가린 물건 — 동 이름으로 엉뚱한 땅을 찾지 않게 */
     geoQ[it.id] = 1;
     g.KTS_GB.geo(it.addr).then(function (r) {
       delete geoQ[it.id];
@@ -1130,7 +1130,7 @@
     if (!items.length) h += '<div class="empty">이 분류에 매물이 없습니다.</div>';
 
     items.forEach(function (it) {
-      var gbTxt = it.gb ? '4대 공부 ✓' : (it.addr ? (it.gbSt === 'err' || it.gbSt === 'notfound' ? '주소 확인 필요' : '4대 공부 받는 중') : '소재지 미정');
+      var gbTxt = it.hid ? '번지 가림' : it.gb ? '4대 공부 ✓' : (it.addr ? (it.gbSt === 'err' || it.gbSt === 'notfound' ? '주소 확인 필요' : '4대 공부 받는 중') : '소재지 미정');
       var sender = it.sender || '';
       h += '<div class="row" data-id="' + it.id + '">'
         + '<a class="rth" href="#/item/' + it.id + '">' + thumb(it) + (it.demo ? '<i class="dm">예시</i>' : '') + '</a>'

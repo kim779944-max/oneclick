@@ -1,5 +1,5 @@
 /* KTS 전자명함 · 매물장 — 오프라인에서도 명함이 열리게 (네트워크 우선, 없으면 캐시) */
-var CACHE = 'kts-bizcard-20261203a';
+var CACHE = 'kts-bizcard-20261223a';
 var SHELL = ['./', './index.html', './app.css', './app.js', './parse.js', './gongbu.js',
   './premium.js', './terrain.js', './realtx.js', './seal.js', './vendor/qrcode.js',
   './assistant.js', './guest.js', './shorturl.js', '../shared/profile-sync.js', '../shared/parcel-info.js',
@@ -12,7 +12,7 @@ self.addEventListener('install', function (e) {
 
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.filter(function (k) { return k !== CACHE }).map(function (k) { return caches.delete(k) }));
+    return Promise.all(ks.filter(function (k) { return !/^kts-namecard-/.test(k) && k !== CACHE }).map(function (k) { return caches.delete(k) }));
   }).then(function () { return self.clients.claim() }));
 });
 

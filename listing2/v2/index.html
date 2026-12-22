@@ -374,7 +374,7 @@ const renderHome=()=>{if(!ready){$('#sumText').textContent='불러오는 중…'
   $('#sumText').textContent=`매물 ${L.filter(l=>(l.status||'유효')==='유효').length}건 · 오늘 ${sent}분께 보냄 · 답장 ${rep}건${wait?` · 보내기 기다리는 것 ${wait}건`:''}`;
   const q=$('#hq').value.trim();const v=L.filter(l=>l.status!=='숨김'&&(!q||[l.title,l.region,l.type,l.kind,l.addr].join(' ').includes(q)));
   $('#hList').innerHTML=v.length?v.map(l=>{const n=sentOf(l._id),w=M.filter(m=>m.lid===l._id&&m.status==='대기').length;
-    return `<button class="card" data-go="item-${esc(l._id)}"><b>${esc(l.title)}</b>${stChip(l)}${l.onHome?'<span class="chip">홈페이지</span>':''}<br><span class="meta">${esc([line(l),addrOf(l)].filter(Boolean).join(' · '))}${n?` · ${n}명에게 보냄`:''}${w?` · 추천 ${w}명`:''}</span></button>`}).join(''):`<p class="empty">${q?'찾는 조건에 맞는 매물이 없어요.':'아직 매물이 없어요. 위의 "+ 매물"로 넣어 주세요.'}</p>`};
+    return `<button class="card" data-go="item-${esc(l._id)}"><b>${esc(l.title)}</b>${stChip(l)}${l.contact?'<span class="chip" style="color:var(--accx)">컨택'+(l.star?' ★':'')+'</span>':''}${l.onHome?'<span class="chip">홈페이지</span>':''}<br><span class="meta">${esc([line(l),addrOf(l)].filter(Boolean).join(' · '))}${n?` · ${n}명에게 보냄`:''}${w?` · 추천 ${w}명`:''}</span></button>`}).join(''):`<p class="empty">${q?'찾는 조건에 맞는 매물이 없어요.':'아직 매물이 없어요. 위의 "+ 매물"로 넣어 주세요.'}</p>`};
 $('#hq').addEventListener('input',renderHome);
 
 /* 물건 보고서 */
@@ -384,7 +384,7 @@ const renderItem=id=>{const l=lOf(id);if(!l){$('#itemBox').innerHTML='<p class="
   const ms=M.filter(m=>m.lid===id&&m.status!=='막힘').sort((a,b)=>(b.sentAt||b.at||0)-(a.sentAt||a.at||0));
   const addr=addrOf(l);
   $('#itemBox').innerHTML=`<h1>${esc(l.title)}</h1>
-  <div class="row"><button class="btn pri" data-go="send-${esc(id)}">보내기</button>
+  <div class="row"><button class="btn${l.contact?'':' pri'}" data-a="contact">${l.contact?'✓ 컨택함 (빼기)':'컨택'}</button>${l.contact?'<a class="btn" href="/bizcard/#/list" target="_blank" rel="noopener">내 매물장 열기</a>':''}<button class="btn pri" data-go="send-${esc(id)}">보내기</button>
    <button class="btn" data-a="home">${l.onHome?'홈페이지에서 내리기':'홈페이지 올리기'}</button>
    ${addr?`<a class="btn pri" href="${esc(DIAG_BASE+encodeURIComponent(addr))}" target="_blank" rel="noopener">1초 진단</a>`:'<button class="btn pri" data-a="diag">1초 진단</button>'}
    ${addr?`<a class="btn" href="${esc(DEEP_BASE+encodeURIComponent(addr))}" target="_blank" rel="noopener">심화편 보고서</a>`:'<button class="btn" data-a="deep">심화편 보고서</button>'}</div>
@@ -415,6 +415,8 @@ $('#itemBox').addEventListener('click',async e=>{const a=e.target.dataset.a;if(!
   if(a==='deep'||a==='diag'){const i=$('#iAddr');if(i)i.focus();$('#iMsg').textContent=(a==='diag'?'1초 진단':'심화편')+'은 지번 주소가 있어야 열려요. 위 지번 칸에 주소를 넣어 주세요.';return}
   if(!ok($('#iMsg')))return;
   if(a==='home'){await db.doc('listings/'+id).update({onHome:!l.onHome});$('#iMsg').textContent=l.onHome?'홈페이지 목록에서 내렸어요.':'홈페이지 올림으로 표시했어요. 원클릭 홈페이지와 연결되면 실제로 올라가요.'}
+  if(a==='contact'){const on=!l.contact;if(on&&(l.status||'유효')!=='유효'){$('#iMsg').textContent='상태가 "유효"인 물건만 컨택할 수 있어요.';return}
+    await db.doc('listings/'+id).update(on?{contact:true,contactAt:Date.now()}:{contact:false,star:false});$('#iMsg').textContent=on?'내 매물장에 넣었어요. 거기서 ★를 누르면 전자명함에 나와요.':'내 매물장과 전자명함에서 뺐어요.'}
   if(a==='good'||a==='bad')await db.doc('listings/'+id).update({verdict:a==='good'?'좋다':'별로'});
   if(a==='del'){await db.doc('listings/'+id).delete();go('home')}});
 
@@ -514,6 +516,7 @@ const TIPS=[["#hq","물건 찾기","물건이 많아서 못 찾을 때 써요.",
 ["#inText","매물 글","받은 문자, 카톡, 카페 글을 넣는 칸이에요.","여러 물건이 섞여 있어도 AI가 하나씩 나눠요.","가격, 면적, 지역이 들어 있어야 잘 나눠요. 사진 속 글자는 못 읽어요."],
 ["#inGo","넣기","글을 붙여넣은 다음 눌러요.","AI가 물건을 나누고 0점에서 100점까지 점수를 매겨 매물장에 넣어요. 같은 물건은 하나로 합쳐요.","손님에게는 아무것도 안 나가요. 끝났다는 글이 나올 때까지 창을 닫지 마세요."],
 ["#rvCmd","역검색 지시문 복사","손님이 찾는 물건이 매물장에 없을 때 써요.","손님 조건에 맞는 급매, 교환 글을 카페와 밴드에서 찾아 달라는 부탁 글이 복사돼요. PC의 클로드 코드에 붙여넣으면 찾아 줘요.","사람에 \"찾는 조건\"이 적혀 있어야 돼요. 폰만으로는 안 되고 PC가 켜져 있어야 해요."],
+["#itemBox [data-a=contact]","컨택","이 물건을 내가 직접 다루기로 했을 때 눌러요.","전자명함의 내 매물장으로 넘어가요. 거기서 ★를 누르면 명함 아래에 썸네일로 나와요. 다시 누르면 빠져요.","번지, 물건 준 사람, 전화번호는 안 넘어가요. 이미 보낸 명함 주소를 새 물건으로 바꾸려면 전자명함에서 \"내보내기\"를 다시 눌러야 해요."],
 ["#itemBox [data-go^=send-]","보내기","이 물건을 손님에게 알리고 싶을 때 눌러요.","받을 사람을 고르는 화면으로 가요. 여기서는 아직 안 나가요.","가격이 그대로인지 먼저 확인하세요."],
 ["#itemBox [data-a=home]","홈페이지 올리기","홈페이지에 올릴 물건을 골라 둘 때 눌러요.","이 물건에 \"홈페이지\" 표시가 붙어요. 다시 누르면 없어져요.","아직 표시만 돼요. 실제 홈페이지에는 안 올라가요."],
 ["#itemBox a[href*=\"/diag/\"],#itemBox [data-a=diag]","1초 진단","이 땅이나 건물이 괜찮은지 볼 때 눌러요. 손님에게 보내기 전에 한 번 보세요.","새 창에서 토지대장, 건축물대장, 경사도, 맹지, 지도, 3D를 한 번에 보여 줘요.","아래 \"지번\" 칸에 주소가 있어야 열려요. 참고용이니 계약 전에는 정식 서류로 확인하세요."],
@@ -574,7 +577,7 @@ new MutationObserver(putTips).observe(document.querySelector('main'),{childList:
 const HELP={
 home:['이 화면 쓰는 법 — 매물장',['받은 물건이 모두 여기에 쌓여요. <b>물건을 누르면</b> 자세히 볼 수 있어요.','버튼 옆 <b>?</b>를 누르면 언제 쓰는지, 어떻게 되는지, 주의할 점이 나와요.','폰으로 오는 매물 문자와 카톡은 폰의 <b>매크로드로이드</b> 앱이 켜져 있으면 저절로 들어와요. 맨 위 물건의 "들어온 때"가 며칠 전에 멈춰 있으면 그 앱이 꺼진 거예요.','새 물건은 맨 위 <b>+ 매물</b>을 눌러 넣어요.','손님 이름과 연락처는 맨 위 <b>사람</b>에서 넣어요.','내 말투, 회사 이름, 긴급 멈춤은 맨 위 <b>설정</b>에 있어요.','물건이 많아지면 찾기 칸에 지역이나 종류를 써요. 예: 화성, 토지'],''],
 add:['이 화면 쓰는 법 — 매물 넣기',['<b>누구한테 받은 물건인가요</b>에서 준 사람을 골라요. 그래야 그 사람에게 되돌려 보내는 실수를 막아요. 모르면 그대로 두세요.','문자나 카톡으로 받은 글을 <b>길게 눌러 복사</b>해요.','아래 큰 칸을 길게 눌러 <b>붙여넣기</b> 해요. 여러 물건이 섞여 있어도 돼요.','<b>넣기</b>를 누르고 잠깐 기다려요. AI가 물건별로 나누고 점수를 매겨요.','끝나면 맨 위 <b>← 뒤로</b>를 눌러 매물장에서 확인해요.'],'여기서 넣기를 눌러도 손님에게는 아무것도 안 나가요. 안심하고 넣으세요.'],
-item:['이 화면 쓰는 법 — 물건 보고서',['먼저 <b>지번</b> 칸에 주소를 넣어요. 예: 가평군 조종면 신하리 371. 다른 곳을 한 번 누르면 저장돼요.','<b>1초 진단</b>을 누르면 토지대장, 경사도, 맹지, 3D까지 새 창에서 볼 수 있어요.','손님 만나기 전에는 <b>심화편 보고서</b>를 눌러요.','물건이 마음에 들면 <b>좋다</b>, 아니면 <b>별로</b>를 눌러요. 다음부터 AI가 사장님 눈에 맞춰 점수를 매겨요.','손님에게 보내려면 <b>보내기</b>를 눌러요.','거래가 끝난 물건은 <b>상태</b>를 완료로 바꿔요. 그러면 더 안 나가요.'],'홈페이지 올리기는 아직 표시만 돼요. 실제 홈페이지에는 안 올라가요.'],
+item:['이 화면 쓰는 법 — 물건 보고서',['먼저 <b>지번</b> 칸에 주소를 넣어요. 예: 가평군 조종면 신하리 371. 다른 곳을 한 번 누르면 저장돼요.','<b>1초 진단</b>을 누르면 토지대장, 경사도, 맹지, 3D까지 새 창에서 볼 수 있어요.','손님 만나기 전에는 <b>심화편 보고서</b>를 눌러요.','물건이 마음에 들면 <b>좋다</b>, 아니면 <b>별로</b>를 눌러요. 다음부터 AI가 사장님 눈에 맞춰 점수를 매겨요.','내가 다룰 물건이면 <b>컨택</b>을 눌러요. 전자명함의 내 매물장으로 넘어가요.','손님에게 보내려면 <b>보내기</b>를 눌러요.','거래가 끝난 물건은 <b>상태</b>를 완료로 바꿔요. 그러면 더 안 나가요.'],'홈페이지 올리기는 아직 표시만 돼요. 실제 홈페이지에는 안 올라가요.'],
 send:['이 화면 쓰는 법 — 보내기',['받을 사람 앞 <b>네모 칸</b>을 눌러 골라요. <b>A</b>는 보내도 되는 사람, <b>B</b>는 한 다리 건너 아는 사이라 조심할 사람이에요. 보내면 안 되는 <b>C</b>는 아래에 따로 빠져 있어요.','<b>고른 사람 메시지 만들기</b>를 눌러요. AI가 사람마다 글을 써 줘요.','아래에 나온 글을 읽고, 고칠 데는 바로 눌러서 고쳐요.','<b>지금 바로 보내려면</b> 복사를 눌러 카톡에 직접 붙여넣는 게 제일 쉬워요. 보낸 뒤에는 그 글의 보내기를 누르고, 사람 화면에서 보냄 표시를 눌러 기록을 남겨요.','<b>PC에 맡기려면</b> 보내기만 눌러 두고, 맨 위 <b>설정</b>으로 가서 "지금 보낼 것 지시문 복사"를 눌러요.'],'보내기를 눌러도 카톡이 바로 나가지는 않아요. 보낼 순서만 잡혀요.'],
 people:['이 화면 쓰는 법 — 사람',['아래 <b>사람 추가</b>를 눌러 칸을 열어요.','이름과 <b>부르는 호칭</b>을 넣어요. 예: 남 사장님. 메시지 첫머리에 그대로 들어가요.','<b>찾는 조건</b>을 적어요. 예: 화성 토지 500평 이상, 10억 이내. AI가 이걸 보고 맞는 물건을 찾아요.','연락처를 넣고, 매물을 받겠다고 한 사람이면 <b>매물 받기 동의함</b>을 체크해요.','<b>추가</b>를 눌러요. 사람 이름을 누르면 보낸 기록을 볼 수 있어요.'],'동의함을 체크하지 않은 사람에게는 보내기가 안 돼요.'],
 person:['이 화면 쓰는 법 — 사람 한 명',['이 사람에게 보낸 물건과 글이 날짜순으로 나와요.','직접 보냈으면 <b>보냄 표시</b>, 답장을 받았으면 <b>답장 옴</b>을 눌러요. 답장 온 사람은 3일 동안 자동으로 안 보내요.','이 사람이 다른 사장님과 서로 연락하는 사이면 <b>소통하는 사이로 추가</b>를 눌러요. 같은 물건이 겹쳐 가는 걸 막아 줘요.','호칭, 찾는 조건, 연락처는 아래에서 바로 고쳐요. 고치면 저절로 저장돼요.'],''],
