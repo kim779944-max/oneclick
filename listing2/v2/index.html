@@ -55,7 +55,8 @@ pre{white-space:pre-wrap;background:var(--off);border-radius:8px;padding:12px;fo
 #graph g{cursor:pointer}
 details summary{cursor:pointer;min-height:36px;color:var(--mute)}
 #gate{max-width:420px;margin:28px auto;padding:20px;border:1.5px solid var(--acc);border-radius:16px;background:var(--panel)}
-@media(max-width:600px){.kv{grid-template-columns:5.5em minmax(0,1fr)}.top{gap:6px;padding:8px 12px}.top .btn{padding:8px 10px;font-size:15px}.top .t{font-size:16px;flex:1 1 40px}#gate{margin:20px 12px}}
+@media(max-width:380px){#backBtn[hidden]~.led{display:none}}
+@media(max-width:600px){.kv{grid-template-columns:5.5em minmax(0,1fr)}.top{gap:6px;padding:8px 12px}.top .btn{padding:8px 10px;font-size:15px}.top .t{font-size:16px;flex:1 1 40px}#backBtn:not([hidden])~#cardLink{display:none}#backBtn[hidden]~.btn{padding:8px 7px;font-size:14px}#gate{margin:20px 12px}}
 .q{flex:none;width:44px;height:44px;margin:0 0 0 -6px;padding:0;border:0;background:none;cursor:pointer;display:inline-grid;place-items:center;vertical-align:middle}
 .qw{display:inline-flex;align-items:center;white-space:nowrap;max-width:100%}.qw .btn{white-space:normal}
 .q i{width:26px;height:26px;border-radius:50%;border:2px solid var(--accx);color:var(--accx);font:700 16px/22px system-ui,sans-serif;text-align:center}
@@ -79,6 +80,7 @@ details summary{cursor:pointer;min-height:36px;color:var(--mute)}
   <span class="t" id="topT">자동매물장</span>
   <button class="btn" data-go="add">+ 매물</button>
   <button class="btn" data-go="people">사람</button>
+  <a class="btn" id="cardLink" href="/bizcard/" target="_blank" rel="noopener">전자명함</a>
   <button class="btn" data-go="set">설정</button>
 </div>
 <p id="note" class="note" hidden></p>
@@ -371,7 +373,7 @@ const sentOf=lid=>M.filter(m=>m.lid===lid&&['보냄','답장','전달'].includes
 const renderHome=()=>{if(!ready){$('#sumText').textContent='불러오는 중…';$('#hList').innerHTML='';return}
   const now=Date.now(),k=dayKey(now);
   const sent=M.filter(m=>m.sentAt&&dayKey(m.sentAt)===k).length,rep=M.filter(m=>m.status==='답장').length,wait=M.filter(m=>m.status==='대기').length;
-  $('#sumText').textContent=`매물 ${L.filter(l=>(l.status||'유효')==='유효').length}건 · 오늘 ${sent}분께 보냄 · 답장 ${rep}건${wait?` · 보내기 기다리는 것 ${wait}건`:''}`;
+  $('#sumText').textContent=`매물 ${L.filter(l=>(l.status||'유효')==='유효').length}건 · ${sent?`오늘 ${sent}분께 보냄`:'오늘 보낸 것 없음'} · 답장 ${rep}건${wait?` · 보내기 기다리는 것 ${wait}건`:''}`;
   const q=$('#hq').value.trim();const v=L.filter(l=>l.status!=='숨김'&&(!q||[l.title,l.region,l.type,l.kind,l.addr].join(' ').includes(q)));
   $('#hList').innerHTML=v.length?v.map(l=>{const n=sentOf(l._id),w=M.filter(m=>m.lid===l._id&&m.status==='대기').length;
     return `<button class="card" data-go="item-${esc(l._id)}"><b>${esc(l.title)}</b>${stChip(l)}${l.contact?'<span class="chip" style="color:var(--accx)">컨택'+(l.star?' ★':'')+'</span>':''}${l.onHome?'<span class="chip">홈페이지</span>':''}<br><span class="meta">${esc([line(l),addrOf(l)].filter(Boolean).join(' · '))}${n?` · ${n}명에게 보냄`:''}${w?` · 추천 ${w}명`:''}</span></button>`}).join(''):`<p class="empty">${q?'찾는 조건에 맞는 매물이 없어요.':'아직 매물이 없어요. 위의 "+ 매물"로 넣어 주세요.'}</p>`};
@@ -484,7 +486,7 @@ const renderPerson=id=>{const p=pOf(id);if(!p){$('#personBox').innerHTML='<p cla
 $('#personBox').addEventListener('change',async e=>{const f=e.target.dataset.f;if(!f||!ready)return;const id=scr().id;
   const v=e.target.type==='checkbox'?e.target.checked:e.target.value.trim();const p={[f]:v};if(f==='ok'&&v)p.okAt=Date.now();await db.doc('people/'+id).update(p);$('#eMsg').textContent='저장했어요.'});
 $('#personBox').addEventListener('click',async e=>{const a=e.target.dataset.a;if(!a||!ready)return;const id=scr().id;
-  if(a==='rel'){const o=$('#relPick').value;if(!o){$('#relMsg').textContent='먼저 왼쪽 칸에서 사람을 골라 주세요.';return}return addRel(id,o,'직접')}
+  if(a==='rel'){const o=$('#relPick').value;if(!o){$('#relMsg').textContent='먼저 위 칸에서 사람을 골라 주세요.';return}return addRel(id,o,'직접')}
   if(a==='unrel'){const x=R.find(x=>(x.a===id&&x.b===e.target.dataset.o)||(x.b===id&&x.a===e.target.dataset.o));if(x)await db.doc('links/'+x._id).delete();return}
   if(a==='del'){await db.doc('people/'+id).delete();go('people');return}
   const m=M.find(x=>x._id===e.target.closest('[data-mid]')?.dataset.mid);if(!m)return;
@@ -587,7 +589,7 @@ const HK='kts_l2_help';let helpShut={};try{helpShut=JSON.parse(lsGet(HK)||'{}')|
 const helpSave=()=>{try{localStorage.setItem(HK,JSON.stringify(helpShut))}catch{}};
 const guideSteps=()=>{const cur=L.filter(l=>(l.status||'유효')==='유효'),l0=cur[0],noAd=cur.find(l=>!addrOf(l)),ad=cur.find(l=>addrOf(l)),live=M.filter(m=>LIVE.includes(m.status));
   return [
-  [P.length>0,'손님 한 명 넣기','이름, 부르는 호칭, 찾는 조건을 넣어요. 처음에는 사장님 본인을 넣고 연습해 보세요.','people','사람 넣으러 가기'],
+  [P.some(p=>/손님/.test(p.role)),'손님 한 명 넣기','이름, 부르는 호칭, 찾는 조건을 넣어요. 처음에는 사장님 본인을 넣고 연습해 보세요.','people','사람 넣으러 가기'],
   [P.some(p=>p.ok),'매물 받기 동의 체크하기','사람 이름을 누르고 "매물 받기 동의함"을 체크해요. 체크해야 보낼 수 있어요.',P[0]?'person-'+P[0]._id:'people','동의 체크하러 가기'],
   [L.length>0,'물건 하나 넣기','받은 문자나 카톡을 복사해서 그대로 붙여넣으면 돼요.','add','물건 넣으러 가기'],
   [!!ad,'물건에 지번 넣고 1초 진단 보기','물건을 열어 지번을 넣으면 1초 진단과 3D를 볼 수 있어요.',(noAd||l0)?'item-'+(noAd||l0)._id:'add','지번 넣으러 가기'],
