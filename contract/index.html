@@ -319,6 +319,13 @@ body.micOn #micBub{z-index:420}   /* 302 — 미리보기(300) 위에서도 듣�
 #pveBar .pvmic{flex:0 0 auto;width:46px;height:42px;min-height:42px;align-self:center;font-size:19px;line-height:1;display:grid;place-items:center;margin-left:-6px;
  border:1px solid var(--amber);border-radius:0 10px 10px 0;background:linear-gradient(145deg,var(--amber2),var(--amber));color:#0A1224}
 #pveBar .pvmic.rec{background:#FF4D4D;border-color:#FF4D4D;color:#fff;box-shadow:0 0 0 2px rgba(255,77,77,.3)}
+/* 가액 칸(평가액·승계채무액·순가액)은 편집 바에서 항목 이름 글씨도 같이 고치거나 지운다 */
+#pveBar .pvlrow{flex:1 0 100%;display:flex;align-items:center;gap:8px;min-width:0}
+#pveBar .pvlrow .pvl{flex:0 0 auto}
+#pveBar .pvname{flex:1 1 auto;display:flex;align-items:center;gap:6px;min-width:0}
+#pveBar .pvname[hidden]{display:none}
+#pveBar .pvname label{flex:0 0 auto;font-size:11px;font-weight:900;color:var(--amber2);white-space:nowrap}
+#pveBar .pvname input{flex:1 1 auto;min-width:0;width:auto;font-size:15px;font-weight:700;padding:8px 9px;border:1px solid var(--amber);border-radius:10px;background:#0B1729;color:#fff}
 /* 264·279·U-3 — 저장 전 확대 미리보기 (손가락으로 확대·스크롤) */
 #pvModal{position:fixed;inset:0;z-index:300;display:none;background:rgba(3,7,18,.9)}   /* 도우미 버튼(240)·시트(250)보다 위 */
 #pvModal.on{display:block}
@@ -564,7 +571,7 @@ body.micOn #micBub{z-index:420}   /* 302 — 미리보기(300) 위에서도 듣�
 <div id="pvModal" aria-hidden="true"><div class="pvm">
  <div class="hd2"><b id="pvmTitle">A4 미리보기</b><button type="button" id="pvmX">닫기</button></div>
  <div class="tools"><button type="button" data-pvz="-" aria-label="작게">−</button><b id="pvmZ">100%</b><button type="button" data-pvz="+" aria-label="크게">＋</button><button type="button" data-pvz="fit" class="on" style="font-size:12px">화면 폭</button></div>
- <div id="pveBar" hidden><span class="pvl" id="pveLab">칸</span><span class="pvf"><input id="pveIn" autocomplete="off" autocapitalize="off" oninput="pvEditInput(this)" onchange="pvEditInput(this)"><textarea id="pveTa" rows="3" hidden placeholder="여러 줄로 적으세요" oninput="pvEditInput(this)" onchange="pvEditInput(this)"></textarea><button type="button" class="pvmic" id="pveMic" aria-label="말로 이 칸 채우기" title="말로 이 칸 채우기" hidden>🎤</button></span><button type="button" class="pvn" id="pveNext">다음 칸</button><button type="button" class="pvx" id="pveDone">완료</button></div>
+ <div id="pveBar" hidden><span class="pvlrow"><span class="pvl" id="pveLab">칸</span><span class="pvname" id="pveNameWrap" hidden><label for="pveName">항목 이름</label><input id="pveName" autocomplete="off" autocapitalize="off" placeholder="지우면 인쇄물에 안 나와요" title="항목 이름 — 고치거나 지울 수 있어요" oninput="pvNameInput(this)" onchange="pvNameInput(this)"></span></span><span class="pvf"><input id="pveIn" autocomplete="off" autocapitalize="off" oninput="pvEditInput(this)" onchange="pvEditInput(this)"><textarea id="pveTa" rows="3" hidden placeholder="여러 줄로 적으세요" oninput="pvEditInput(this)" onchange="pvEditInput(this)"></textarea><button type="button" class="pvmic" id="pveMic" aria-label="말로 이 칸 채우기" title="말로 이 칸 채우기" hidden>🎤</button></span><button type="button" class="pvn" id="pveNext">다음 칸</button><button type="button" class="pvx" id="pveDone">완료</button></div>
  <div class="body" id="pvmBody"></div>
  <div class="ft"><button class="btn pri" id="pvmPdf">PDF 저장 · 인쇄</button><button class="btn sec" id="pvmPng">이미지(PNG) 저장</button><button class="btn pri" id="pvmStart" hidden>이 양식으로 시작</button></div>
 </div></div>
@@ -1822,6 +1829,7 @@ function pvEditStart(fid){
   if (inp) inp.dataset.fid = fid;
   if (ta) ta.dataset.fid = fid;
   lab.textContent = isDate ? (grp.k + ' (달력)') : LBL(f);
+  pvNameSync(f);
   bar.classList.toggle('long', long);
   if (ta){ ta.hidden = !long; }
   inp.hidden = long;
@@ -1879,6 +1887,7 @@ function pvExEditStart(spec, pg){
   const act = fld === 'addr' ? ta : inp;
   [inp, ta].forEach(el=>{ if (el){ el.dataset.exspec = spec; el.dataset.expg = pg; delete el.dataset.fid; } });
   lab.textContent = '별지 ' + (g==='b'?'을':'갑') + ' ' + gan + '. ' + (EX_FIELD_NM[fld]||fld);
+  pvNameSync(null);
   act.value = fld === 'eval' ? (p.eval ? comma(moneyValue(p.eval)) : '')
     : fld === 'area' ? (p.area ? s5fmtNum(p.area) : '') : String(p[fld] || '');
   PVEDIT = -1; PV_LAST = String(act.value);
@@ -1922,6 +1931,31 @@ function pvExEditInput(el){
   else p[fld] = String(el.value||'').trim();
   save(); exSync(g); try{ exRender(); }catch(e){}
   if (pg) pvRefreshAnnex(pg);
+}
+/* 미리보기 편집 바 — 가액 칸이면 항목 이름 글씨도 이름칸에서 고치거나 지운다 */
+function pvNameSync(f){
+  const wrap = $('#pveNameWrap'), nm = $('#pveName'), lab = $('#pveLab');
+  if (!wrap || !nm) return;
+  const orig = f ? LBL(f).trim() : '';
+  const isVal = !!f && VAL_LBLS.indexOf(orig) >= 0 && (f.grp === 'a' || f.grp === 'b');
+  wrap.hidden = !isVal;
+  if (!isVal){ delete nm.dataset.grp; delete nm.dataset.orig; return; }
+  nm.dataset.grp = f.grp; nm.dataset.orig = orig;
+  nm.value = valLbl(f.grp, orig);
+  if (lab) lab.textContent = (f.grp === 'b' ? '을 ' : '갑 ') + orig;
+}
+function pvNameInput(el){
+  const g = el && el.dataset && el.dataset.grp, orig = el && el.dataset && el.dataset.orig;
+  if (!g || !orig) return;
+  if (!S.exLbl || typeof S.exLbl !== 'object') S.exLbl = {};
+  if (!S.exLblDel || typeof S.exLblDel !== 'object') S.exLblDel = {};
+  if (String(el.value).trim()){ S.exLbl[valKey(g, orig)] = el.value; delete S.exLblDel[valKey(g, orig)]; }
+  else { delete S.exLbl[valKey(g, orig)]; S.exLblDel[valKey(g, orig)] = 1; }
+  save();
+  const main = document.querySelector('input[data-vlbl="' + g + '|' + orig + '"]');
+  if (main && main !== el) main.value = el.value;
+  if (PVEDIT != null && PVEDIT !== -1) pvRefreshPage(pvPageOf(PVEDIT));
+  if (S.step === 2) try{ renderPreview(); }catch(e){}
 }
 function pvEditInput(el){
   if (el && el.dataset && el.dataset.exspec) return pvExEditInput(el);
@@ -2979,10 +3013,12 @@ $('#spFree').addEventListener('input', e => { S.free = e.target.value; save(); s
 document.addEventListener('input', e => {
   const t = e.target;
   if (t && (t.id === 'pveIn' || t.id === 'pveTa')) pvEditInput(t);
+  if (t && t.id === 'pveName') pvNameInput(t);
 }, true);
 document.addEventListener('change', e => {
   const t = e.target;
   if (t && (t.id === 'pveIn' || t.id === 'pveTa')) pvEditInput(t);
+  if (t && t.id === 'pveName') pvNameInput(t);
 }, true);
 $('#cpSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.cp = +b.dataset.cp; save(); renderCp(); };
 $('#printBtn').onclick = () => requestPrint();          /* 264 — 바로 인쇄하지 않고 확대 미리보기부터 */
