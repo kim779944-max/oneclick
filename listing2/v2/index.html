@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0b1226">
-<title>통합 매물장 v2 — 대표님 전용</title>
+<title>자동매물장 — 대표님 전용</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1226;--panel:#131c35;--off:#0f1730;--ink:#f4f6fb;--mute:#9aa8c4;--line:#2a3b62;--acc:#ff6b00;--accx:#ffb066;--ok:#22c55e;--amber:#ffc21a;--red:#ff5a4f}
 *{box-sizing:border-box;min-width:0}
@@ -76,7 +76,7 @@ details summary{cursor:pointer;min-height:36px;color:var(--mute)}
 <div class="top" id="top" hidden>
   <button class="btn" id="backBtn" hidden>← 뒤로</button>
   <i class="led" aria-hidden="true"></i>
-  <span class="t" id="topT">통합 매물장</span>
+  <span class="t" id="topT">자동매물장</span>
   <button class="btn" data-go="add">+ 매물</button>
   <button class="btn" data-go="people">사람</button>
   <button class="btn" data-go="set">설정</button>
@@ -336,7 +336,7 @@ $('#xCmd').addEventListener('click',async()=>{const el=$('#xMsg');if(!ok(el))ret
   const due=[];for(const m of M.filter(m=>m.status==='예약'&&(m.at||0)<=now).sort((a,b)=>heat(b.pid)-heat(a.pid)||a.at-b.at)){
     if(due.length>=cap)break;if(gotToday.has(m.pid))continue;const l=lOf(m.lid);if(!l||!fresh(l))continue;gotToday.add(m.pid);due.push(m)}
   if(!due.length){el.textContent=cap?'지금 보낼 예약 건이 없어요.':'오늘 전체 한도를 다 썼어요.';return}
-  const t=`[통합 매물장 발송 — 지인 1:1]\n업무폰 파라오의 문자 앱과 PC 카카오톡(발송기)으로 아래 메시지를 보내 줘. 광고 표기나 수신거부 번호는 넣지 마 — 다 아는 지인·기존 손님에게 1:1로 보내는 것이다.\n- 받는 사람 대화방을 찾아 메시지를 문구 그대로 보낸다. 고치지 마.\n- 건마다 1~4분 사이로 들쭉날쭉 쉬어. 한 번에 몰아서 보내지 마.\n- 대화방을 못 찾거나 이름이 둘 이상이면 보내지 말고 실패로 적어.\n- 보내기 직전에 그 사람이 최근에 답장을 보냈으면 보내지 말고 "답장"으로 적어.\n- 밤 9시~아침 8시면 보내지 말고 멈춰. 내가 "멈춰"라고 하면 바로 멈춰.\n- 끝나면 "보냄: 번호, 번호 / 실패: 번호 / 답장: 번호" 형식으로 알려 줘.\n${due.map(m=>{const p=pOf(m.pid);return `\n#${m.no} [${m.ch}] ${p?.name||''}${p?.phone?' ('+p.phone+')':''}\n${m.text}`}).join('\n')}`;
+  const t=`[자동매물장 발송 — 지인 1:1]\n업무폰 파라오의 문자 앱과 PC 카카오톡(발송기)으로 아래 메시지를 보내 줘. 광고 표기나 수신거부 번호는 넣지 마 — 다 아는 지인·기존 손님에게 1:1로 보내는 것이다.\n- 받는 사람 대화방을 찾아 메시지를 문구 그대로 보낸다. 고치지 마.\n- 건마다 1~4분 사이로 들쭉날쭉 쉬어. 한 번에 몰아서 보내지 마.\n- 대화방을 못 찾거나 이름이 둘 이상이면 보내지 말고 실패로 적어.\n- 보내기 직전에 그 사람이 최근에 답장을 보냈으면 보내지 말고 "답장"으로 적어.\n- 밤 9시~아침 8시면 보내지 말고 멈춰. 내가 "멈춰"라고 하면 바로 멈춰.\n- 끝나면 "보냄: 번호, 번호 / 실패: 번호 / 답장: 번호" 형식으로 알려 줘.\n${due.map(m=>{const p=pOf(m.pid);return `\n#${m.no} [${m.ch}] ${p?.name||''}${p?.phone?' ('+p.phone+')':''}\n${m.text}`}).join('\n')}`;
   await copy(t,el);for(const m of due)await db.doc('matches/'+m._id).update({status:'전달',handAt:now});
   el.textContent=`${due.length}건 지시문을 복사했고 "전달"로 표시했어요. 다시 눌러도 이 건들은 또 안 나가요. 결과를 꼭 붙여넣어 주세요.`});
 $('#xApply').addEventListener('click',async()=>{const el=$('#xMsg2');if(!ok(el))return;const t=$('#xRes').value;
@@ -346,7 +346,7 @@ $('#xApply').addEventListener('click',async()=>{const el=$('#xMsg2');if(!ok(el))
   el.textContent=`${n}건 반영했어요.`;$('#xRes').value=''});
 /* 설정 */
 const stopUI=()=>{$('#stopBtn').textContent=conf.paused?'멈춤 풀기':'긴급 멈춤';$('#stopMsg').textContent=conf.paused?'멈춰 있어요. 지시문이 만들어지지 않아요.':''};
-$('#stopBtn').addEventListener('click',async()=>{if(!ready)return;await saveConf({paused:!conf.paused});stopUI();if(conf.paused)copy('[발송 중지] 지금 하던 통합 매물장 발송을 즉시 멈춰. 아직 안 보낸 번호를 "남은 것: 번호, 번호"로 알려 줘.',$('#stopMsg')).then(()=>{$('#stopMsg').textContent='멈췄어요. PC에 붙일 중지 지시문도 복사했어요 — Claude Code에 붙여넣으세요.'})});
+$('#stopBtn').addEventListener('click',async()=>{if(!ready)return;await saveConf({paused:!conf.paused});stopUI();if(conf.paused)copy('[발송 중지] 지금 하던 자동매물장 발송을 즉시 멈춰. 아직 안 보낸 번호를 "남은 것: 번호, 번호"로 알려 줘.',$('#stopMsg')).then(()=>{$('#stopMsg').textContent='멈췄어요. PC에 붙일 중지 지시문도 복사했어요 — Claude Code에 붙여넣으세요.'})});
 const fill=()=>{stopUI();$('#cAg').value=conf.agency||'';$('#cPh').value=conf.phone||'';$('#sAuto').checked=!!conf.autoAll;$('#sKakao').checked=!!conf.autoKakao;$('#sSms').checked=!!conf.autoSms;$('#sRev').checked=conf.review!==false;$('#sCap').value=conf.cap||20;$('#tProf').textContent=conf.tone||'아직 없어요';if(!$('#tSamp').value)$('#tSamp').value=conf.samples||''};
 const saveConf=async p=>{conf={...conf,...p};await db.doc('conf/main').set(conf);$('#tProf').textContent=conf.tone||'아직 없어요'};
 $('#cSave').addEventListener('click',async()=>{const el=$('#cMsg');if(!ok(el))return;await saveConf({agency:$('#cAg').value.trim(),phone:$('#cPh').value.trim()});el.textContent='저장했어요.'});
@@ -363,7 +363,7 @@ const go=h=>{location.hash=h};
 let depth=0;addEventListener('hashchange',()=>{depth++;render();scrollTo(0,0)});
 $('#backBtn').addEventListener('click',()=>{if(depth>0){depth-=2;history.back()}else go('home')});
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go)}});
-const TITLE={home:'통합 매물장',item:'물건 보고서',send:'보내기',people:'사람',person:'사람',graph:'관계도',add:'매물 넣기',set:'설정'};
+const TITLE={home:'자동매물장',item:'물건 보고서',send:'보내기',people:'사람',person:'사람',graph:'관계도',add:'매물 넣기',set:'설정'};
 const stChip=l=>{const s=l.status||'유효';return s==='유효'&&!fresh(l)?'<span class="chip" style="color:var(--red)">오래됨</span>':s==='유효'?'':`<span class="chip">${esc(s)}</span>`};
 const sentOf=lid=>M.filter(m=>m.lid===lid&&['보냄','답장','전달'].includes(m.status)).length;
 

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0b1526">
-<title>통합 매물장 — 대표님 전용</title>
+<title>자동매물장 — 대표님 전용</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--panel:light-dark(#f4f6f6,#152125);--ink:light-dark(#14161a,#e8eef0);--mute:light-dark(#56606a,#9aabb0);--line:light-dark(#d3d9dc,#2a3a3f);--teal:#0b5d63;--tealx:light-dark(#0b5d63,#5fc3c9);--red:#c8321e;--amber:#b7791f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -65,7 +65,7 @@ a.btn{display:inline-flex;align-items:center;color:var(--ink);text-decoration:no
 <body>
 <header>
   <div>
-    <h1>통합 매물장</h1>
+    <h1>자동매물장</h1>
     <p class="sub">대표님 번호로 들어왔을 때만 매물·손님·관계가 보이고, 사무실 PC와 휴대폰이 같은 자료를 써요. 매물 → AI 점수 → 손님 매칭 → A·B·C 관계 확인 → 발송 → 기록까지 한 곳에서.</p>
     <p class="meta" id="sync" role="status"></p>
   </div>
@@ -438,7 +438,7 @@ $('#xCmd').addEventListener('click',async()=>{const el=$('#xMsg');if(!ok(el))ret
   const due=[];for(const m of M.filter(m=>m.status==='예약'&&(m.at||0)<=now).sort((a,b)=>heat(b.pid)-heat(a.pid)||a.at-b.at)){
     if(due.length>=cap)break;if(gotToday.has(m.pid))continue;const l=lOf(m.lid);if(!l||!fresh(l))continue;gotToday.add(m.pid);due.push(m)}
   if(!due.length){el.textContent=cap?'지금 보낼 예약 건이 없어요.':'오늘 전체 한도를 다 썼어요.';return}
-  const t=`[통합 매물장 발송 — 지인 1:1]
+  const t=`[자동매물장 발송 — 지인 1:1]
 업무폰 파라오의 문자 앱과 PC 카카오톡(발송기)으로 아래 메시지를 보내 줘. 광고 표기나 수신거부 번호는 넣지 마 — 다 아는 지인·기존 손님에게 1:1로 보내는 것이다.
 - 받는 사람 대화방을 찾아 메시지를 문구 그대로 보낸다. 고치지 마.
 - 건마다 1~4분 사이로 들쭉날쭉 쉬어. 한 번에 몰아서 보내지 마.
@@ -486,7 +486,7 @@ const renderHome=()=>{const now=Date.now(),k=dayKey(now);
 
 /* 설정 */
 const stopUI=()=>{$('#stopBtn').textContent=conf.paused?'멈춤 풀기':'긴급 멈춤';$('#stopMsg').textContent=conf.paused?'멈춰 있어요. 지시문이 만들어지지 않아요.':''};
-$('#stopBtn').addEventListener('click',async()=>{if(!ready)return;await saveConf({paused:!conf.paused});stopUI();renderS();if(conf.paused)copy('[발송 중지] 지금 하던 통합 매물장 발송을 즉시 멈춰. 아직 안 보낸 번호를 "남은 것: 번호, 번호"로 알려 줘.',$('#stopMsg')).then(()=>{$('#stopMsg').textContent='멈췄어요. PC에 붙일 중지 지시문도 복사했어요 — Claude Code에 붙여넣으세요.'})});
+$('#stopBtn').addEventListener('click',async()=>{if(!ready)return;await saveConf({paused:!conf.paused});stopUI();renderS();if(conf.paused)copy('[발송 중지] 지금 하던 자동매물장 발송을 즉시 멈춰. 아직 안 보낸 번호를 "남은 것: 번호, 번호"로 알려 줘.',$('#stopMsg')).then(()=>{$('#stopMsg').textContent='멈췄어요. PC에 붙일 중지 지시문도 복사했어요 — Claude Code에 붙여넣으세요.'})});
 const fill=()=>{stopUI();$('#cAg').value=conf.agency||'';$('#cPh').value=conf.phone||'';$('#sAuto').checked=!!conf.autoAll;$('#sKakao').checked=!!conf.autoKakao;$('#sSms').checked=!!conf.autoSms;$('#sRev').checked=conf.review!==false;$('#sCap').value=conf.cap||20;$('#tProf').textContent=conf.tone||'아직 없어요';if(!$('#tSamp').value)$('#tSamp').value=conf.samples||''};
 const saveConf=async p=>{conf={...conf,...p};await db.doc('conf/main').set(conf);$('#tProf').textContent=conf.tone||'아직 없어요'};
 $('#cSave').addEventListener('click',async()=>{const el=$('#cMsg');if(!ok(el))return;await saveConf({agency:$('#cAg').value.trim(),phone:$('#cPh').value.trim()});el.textContent='저장했어요.'});
@@ -501,11 +501,11 @@ const renderAll=()=>{renderL();renderP();renderR();renderS();renderHome();drawMa
 let tm=0;const later=()=>{clearTimeout(tm);tm=setTimeout(()=>{const a=document.activeElement;if(a&&a.closest('tbody')&&a.matches('input,textarea,select'))return later();renderAll()},60)};
 
 /* 자료 보관 · 시험 자료(모두 가짜) */
-$('#dOut').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(snap())],{type:'application/json'}));a.download='통합매물장_'+dayKey(Date.now())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);$('#dMsg').textContent='파일로 내보냈어요.'});
+$('#dOut').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(snap())],{type:'application/json'}));a.download='자동매물장_'+dayKey(Date.now())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);$('#dMsg').textContent='파일로 내보냈어요.'});
 $('#dIn').addEventListener('click',()=>$('#dFile').click());
 $('#dFile').addEventListener('change',async e=>{const f=e.target.files[0],el=$('#dMsg');e.target.value='';if(!f||!ok(el))return;
   let d=null;try{d=JSON.parse(await f.text())}catch{}
-  if(!d||!['listings','people','links','matches'].every(k=>Array.isArray(d[k])&&d[k].every(x=>x&&x._id))){el.textContent='통합 매물장 파일이 아니에요.';return}
+  if(!d||!['listings','people','links','matches'].every(k=>Array.isArray(d[k])&&d[k].every(x=>x&&x._id))){el.textContent='자동매물장 파일이 아니에요.';return}
   if((L.length||P.length)&&!confirm(`지금 매물 ${L.length}건·사람 ${P.length}명을 파일의 매물 ${d.listings.length}건·사람 ${d.people.length}명으로 바꿀까요?`))return;
   applySnapshot(d);fill();scheduleSave();el.textContent='불러왔어요.'});
 const isTest=x=>String(x._id).startsWith('test-');

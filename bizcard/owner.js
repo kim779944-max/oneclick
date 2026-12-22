@@ -1,8 +1,8 @@
-/* 사장님 전용 연결 (2026-12-23) — 통합 매물장에서 [컨택]한 물건을 내 전자명함 매물장에 함께 보여 준다.
-   · 통합 매물장에 번호로 로그인한 기기(kts_master_tok)에서만 움직인다. 다른 분 기기에서는 아무 일도 하지 않는다.
+/* 사장님 전용 연결 (2026-12-23) — 자동매물장에서 [컨택]한 물건을 내 전자명함 매물장에 함께 보여 준다.
+   · 자동매물장에 번호로 로그인한 기기(kts_master_tok)에서만 움직인다. 다른 분 기기에서는 아무 일도 하지 않는다.
    · 손님용으로 드리는 전자명함(/namecard/)에는 이 파일을 싣지 않는다.
    · 넘어오는 것: 제목·동까지의 주소·종류·면적·가격·용도. 번지, 준 사람, 전화번호, 받은 원문, AI 점수, 관계도는 넘기지 않는다.
-   · 별표(명함 썸네일)는 통합 매물장에 저장해 폰과 PC가 같다. */
+   · 별표(명함 썸네일)는 자동매물장에 저장해 폰과 PC가 같다. */
 (function (g) {
   'use strict';
   if (/^#\/g\//.test(location.hash || '')) return;
@@ -49,16 +49,16 @@
     seen = {}; next.forEach(function (x) { seen[x.id] = x.starred; });
     var changed = JSON.stringify(all) !== JSON.stringify(cur);
     S.items = all; if (changed) { disk(all); repaint(); }
-    say('통합 매물장과 이어져 있어요 · 컨택한 물건 ' + next.length + '건');
+    say('자동매물장과 이어져 있어요 · 컨택한 물건 ' + next.length + '건');
   }
   function sync(force) {
     if (busy || (!force && Date.now() - last < 15000)) return; busy = true; last = Date.now();
     post({ mode: 'load' }).then(function (j) {
       if (j && j.ok) { if (!diff()) apply(j.data || {}); return; }   /* 방금 누른 것을 아직 못 적었으면 덮지 않는다 */
-      say(j && j.code === 'bad_token' ? '통합 매물장 로그인이 끝났어요. 통합 매물장에서 번호를 다시 넣으면 이어져요' : '통합 매물장 자료를 못 받았어요');
-    }).catch(function () { say('통합 매물장 자료를 못 받았어요. 인터넷을 확인해 주세요'); }).then(function () { busy = false; });
+      say(j && j.code === 'bad_token' ? '자동매물장 로그인이 끝났어요. 자동매물장에서 번호를 다시 넣으면 이어져요' : '자동매물장 자료를 못 받았어요');
+    }).catch(function () { say('자동매물장 자료를 못 받았어요. 인터넷을 확인해 주세요'); }).then(function () { busy = false; });
   }
-  /* 매물장에서 누른 별표·버리기를 통합 매물장에 적는다. 그사이 다른 기기가 고쳤으면 새로 받아 다시 적는다 */
+  /* 매물장에서 누른 별표·버리기를 자동매물장에 적는다. 그사이 다른 기기가 고쳤으면 새로 받아 다시 적는다 */
   function push(ch, n) {
     return post({ mode: 'load' }).then(function (j) {
       if (!j || !j.ok || !j.data) throw j;
@@ -72,7 +72,7 @@
     Object.keys(seen).forEach(function (id) { var x = by[id]; if (!x) { ch[id] = { contact: false, star: false }; any = 1; } else if (!!x.starred !== seen[id]) { ch[id] = { star: !!x.starred }; any = 1; } });
     if (!any) return; busy = true;
     var before = seen; seen = {}; Object.keys(before).forEach(function (id) { if (by[id]) seen[id] = !!by[id].starred; });
-    push(ch, 3).catch(function () { seen = before; say('방금 누른 것을 통합 매물장에 못 적었어요. 잠시 뒤 다시 눌러 주세요'); }).then(function () { busy = false; });
+    push(ch, 3).catch(function () { seen = before; say('방금 누른 것을 자동매물장에 못 적었어요. 잠시 뒤 다시 눌러 주세요'); }).then(function () { busy = false; });
   }
   document.addEventListener('click', function () { setTimeout(check, 400); }, true);   /* 별표 단추가 누름을 막아도 받게 먼저 듣는다 */
   new MutationObserver(line).observe(document.getElementById('v-list'), { childList: true });
