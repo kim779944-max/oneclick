@@ -29,7 +29,7 @@
 (function (g) {
   'use strict';
   if (g.KTSDiag3D) return;
-  var VER = '20261222v3f', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
+  var VER = '20261222v3g', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
   var NOTE = '※ 참고용 그림자 시뮬레이션 — 법적 일조권 판정이 아닙니다';
   var DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
   var cur = null, dbg = {};
@@ -590,7 +590,9 @@
           return fetch(OVP[i] + '?data=' + encodeURIComponent(Q), ac ? { signal: ac.signal } : {}).then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('ovp' + r.status); return r.json(); })
             .catch(function (e) { clearTimeout(t); if (i + 1 < OVP.length && !dead) return go(i + 1); throw e; });
         }
-        return go(0).then(function (j) { if (!dead) { takeOsm((j && j.elements) || []); if (PRIDE) roadsOsm(bb); if (AUTO.on && WIDE) autoFit(); } });
+        var CK = 'kts3d_ovp_' + bb + (PRIDE ? '_w' : ''), cached = null; try { cached = JSON.parse(g.localStorage.getItem(CK) || 'null'); } catch (e) { cached = null; }
+        if (cached && cached.t > Date.now() - 7 * 864e5 && cached.j) { var pc = Promise.resolve(cached.j); return pc.then(function (j) { if (!dead) { takeOsm((j && j.elements) || []); dbg.ovpCache = 1; if (PRIDE) roadsOsm(bb); if (AUTO.on && WIDE) autoFit(); } }); }   /* v3(g) — 7일 동안 다시 받지 않음 */
+        return go(0).then(function (j) { try { if (j && j.elements && j.elements.length) g.localStorage.setItem(CK, JSON.stringify({ t: Date.now(), j: { elements: j.elements } })); } catch (e) { } return j; }).then(function (j) { if (!dead) { takeOsm((j && j.elements) || []); if (PRIDE) roadsOsm(bb); if (AUTO.on && WIDE) autoFit(); } });
       }
       /* v3(d) — 큰길 가로등 자료는 다리와 따로(실패해도 다리는 그대로) */
       function roadsOsm(bb) {
@@ -599,6 +601,15 @@
         go2(0).then(function (j) { if (dead) return; var RD = []; ((j && j.elements) || []).forEach(function (e) { if (e.geometry && e.geometry.length > 1) clipLine(e.geometry.map(function (p) { return xz([p.lon, p.lat]); })).forEach(function (sg) { if (sg.length > 1) RD.push(sg); }); }); rds = RD; dbg.roads = RD.length; build(); }).catch(function () { dbg.roads = -1; });
       }
       function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; }
+      /* v3(g) — 강 건너는 다리인지: 이름이 ○○대교·철교이거나, 길이 250m 넘는 다리 중 이름이 '…대로·…로·…길·고가·IC·JC'가 아닌 것(철도 다리 포함). 올림픽대로·강변북로 고가는 고정 가로등 */
+      function flowOf(t, pts) {
+        var bn = String(t['bridge:name'] || '').trim(), nm = String(t.name || '').trim();
+        if (/(대교|철교|Bridge)$/i.test(bn) || /(대교|철교|Bridge)$/i.test(nm)) return true;
+        var L = 0; for (var i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+        if (L < 250) return false;
+        if (/(대로|로|길|고가|고가도로|IC|JC|나들목|분기점)$/.test(bn || nm) && !t.railway) return false;
+        return true;
+      }
       function takeOsm(E) {
         var B = [], TW = [], RD = [];
         E.forEach(function (e) {
@@ -607,7 +618,7 @@
             var pts = e.geometry.map(function (p) { return xz([p.lon, p.lat]); }), hwy = t.highway || '', rail = !!t.railway && !t.highway;
             var w = num(t.width) || (num(t.lanes) ? num(t.lanes) * 3.3 + 1.5 : 0) || (rail ? (t.railway === 'subway' ? 9 : 6) * Math.max(1, num(t.tracks) || 1) * (num(t.tracks) > 1 ? .7 : 1)
               : /^(motorway|trunk)$/.test(hwy) ? 13 : /^primary$/.test(hwy) ? 12 : /^secondary$/.test(hwy) ? 9.5 : /_link$/.test(hwy) ? 6.5 : /^tertiary$/.test(hwy) ? 8 : /^(footway|cycleway|pedestrian|path|track)$/.test(hwy) ? 3 : /^service$/.test(hwy) ? 4.5 : 6.5);
-            clipLine(pts).forEach(function (seg) { if (seg.length > 1) B.push({ pts: seg, w: clamp(w, 2, 40), rail: rail, foot: /^(footway|cycleway|pedestrian|path)$/.test(hwy), layer: Math.max(1, Math.round(num(t.layer)) || 1), name: t['bridge:name'] || t.name || '', flow: /(대교|철교)$|Bridge$/i.test(String(t['bridge:name'] || t.name || '').trim()) }); });   /* v3(f) — 흐르는 불빛은 강 건너는 다리(○○대교·철교)만, 올림픽대로 같은 고가도로는 고정 가로등 */
+            clipLine(pts).forEach(function (seg) { if (seg.length > 1) B.push({ pts: seg, w: clamp(w, 2, 40), rail: rail, foot: /^(footway|cycleway|pedestrian|path)$/.test(hwy), layer: Math.max(1, Math.round(num(t.layer)) || 1), name: t['bridge:name'] || t.name || '', flow: flowOf(t, pts) }); });   /* v3(f) — 흐르는 불빛은 강 건너는 다리(○○대교·철교)만, 올림픽대로 같은 고가도로는 고정 가로등 */
           } else if (e.type === 'way' && !t.bridge && /^(motorway|trunk|primary)$/.test(t.highway || '') && e.geometry && e.geometry.length > 1) {
             clipLine(e.geometry.map(function (p) { return xz([p.lon, p.lat]); })).forEach(function (seg) { if (seg.length > 1) RD.push(seg); });   /* v3(c) — 큰길 가로등 줄 */
           } else if (/^(tower|mast)$/.test(t.man_made || '') && num(t.height) >= 30) {
@@ -1106,7 +1117,9 @@
         cam.aspect = w / h; cam.near = 1; cam.far = 60000; cam.updateProjectionMatrix();
         var e2 = V.el * RAD, a2 = V.az * RAD, vv = new T.Vector3(), cy = midY;
         function placeAt(d, ty) { cam.position.set(cx + d * Math.cos(e2) * Math.sin(a2), ty + d * Math.sin(e2), cz - d * Math.cos(e2) * Math.cos(a2)); cam.lookAt(cx, ty, cz); cam.updateMatrixWorld(); }
-        function fitsAt(d, ty) { placeAt(d, ty); for (var i = 0; i < pts.length; i++) { vv.set(pts[i][0], pts[i][1], pts[i][2]).project(cam); if (Math.abs(vv.x) > .92 || Math.abs(vv.y) > .92 || vv.z > 1) return false; } return true; }
+        var AZS = PRIDE ? [0, 60, 120, 180, 240, 300].map(function (k) { return (V.az + k) * RAD; }) : [a2];   /* v3(g) — 남산·롯데: 돌려 봐도 타워·다리가 화면 안에 */
+        function fitsAt(d, ty) { if (AZS.length > 1) { var keep = a2, ok = true; for (var zi = 0; zi < AZS.length && ok; zi++) { a2 = AZS[zi]; ok = fitsAt1(d, ty); } a2 = keep; placeAt(d, ty); return ok; } return fitsAt1(d, ty); }
+        function fitsAt1(d, ty) { placeAt(d, ty); for (var i = 0; i < pts.length; i++) { vv.set(pts[i][0], pts[i][1], pts[i][2]).project(cam); if (Math.abs(vv.x) > .92 || Math.abs(vv.y) > .92 || vv.z > 1) return false; } return true; }
         function fitFor(ty) { var lo = 40, hi = Math.max(400, r * 6); while (hi < 40000 && !fitsAt(hi, ty)) hi *= 1.5; for (var it = 0; it < 20; it++) { var md = (lo + hi) / 2; if (fitsAt(md, ty)) hi = md; else lo = md; } return hi; }
         var dist = 1e9;
         for (var tq = 0; tq <= 6; tq++) { var ty2 = mny + (mxy - mny) * tq / 6, dd = fitFor(ty2); if (dd < dist - 1) { dist = dd; cy = ty2; } }
