@@ -29,7 +29,7 @@
 (function (g) {
   'use strict';
   if (g.KTSDiag3D) return;
-  var VER = '20261222v3d', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
+  var VER = '20261222v3e', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
   var NOTE = '※ 참고용 그림자 시뮬레이션 — 법적 일조권 판정이 아닙니다';
   var DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
   var cur = null, dbg = {};
@@ -558,7 +558,7 @@
 
       /* 다리 — 오픈스트리트맵(Overpass) bridge=yes 도로·철도 + 높이(height) 붙은 탑. 받는 데 실패해도 나머지는 그대로 */
       var brs = null, osmTw = [], rds = [], mDeck = lam({ color: 0xc4c9d1 }), mRoad = lam({ color: 0x4f5560 }), mRail = lam({ color: 0x6d6158 }), mPier = lam({ color: 0xaeb4bd });
-      var mLamp = basic({ color: 0xffcf7a, side: T.DoubleSide }); extra.push({ m: mLamp, day: .3, night: 1.3, c: [1, .66, .34] });
+      var mLamp = basic({ color: 0xffcf7a, side: T.DoubleSide }); extra.push({ m: mLamp, day: .3, night: .75, c: [1, .55, .26] });
       /* v3 — 다리 옆선 물결 조명: 빛이 다리를 따라 왔다 갔다 흐르고, 다리마다 색이 다르며 천천히 바뀐다(밤에만, 셰이더 한 장) */
       var mWave = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
         uniforms: { uT: { value: 0 }, uN: { value: 0 } },
@@ -567,19 +567,19 @@
           + 'vec3 hsv(float h, float s, float v){ vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return v * mix(vec3(1.0), k, s); }'
           + 'void main(){ float sw = sin(uT * 0.45 + vH * 6.2831); float ph = vS * 0.045 - uT * 1.6 * sign(sw + 0.0001);'
           + ' float w = pow(0.5 + 0.5 * sin(ph), 5.0) + 0.6 * pow(0.5 + 0.5 * sin(ph * 0.53 + 1.7), 7.0);'
-          + ' vec3 c = hsv(fract(vH + 0.03 * sin(uT * 0.11 + vH * 9.0)), 0.7, 1.0); gl_FragColor = vec4(c * uN * (0.35 + 1.3 * w), 1.0); }' });
+          + ' vec3 c = vec3(1.0, 0.52, 0.24); gl_FragColor = vec4(c * uN * (0.12 + 0.35 * w), 1.0); }' });   /* v3(e) — 옆선도 약한 전구색 */
       mats.push(mWave); extra.push({ m: mWave, wave: 1 });
       /* v3 — 다리 불빛 점: 화면에서 일정한 크기(멀리서도 보임), 물결처럼 흐르고 다리마다 색이 다름 */
       var mDot = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-        uniforms: { uT: { value: 0 }, uN: { value: 0 }, uPx: { value: 7 * R.getPixelRatio() } },
+        uniforms: { uT: { value: 0 }, uN: { value: 0 }, uPx: { value: 3.6 * R.getPixelRatio() } },   /* v3(e) — 작은 전구 */
         vertexShader: 'attribute float aS; attribute float aH; uniform float uPx; varying float vS; varying float vH; void main(){ vS = aS; vH = aH; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = uPx; }',
         fragmentShader: 'uniform float uT; uniform float uN; varying float vS; varying float vH;'
           + 'vec3 hsv(float h, float s, float v){ vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return v * mix(vec3(1.0), k, s); }'
           + 'void main(){ vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.05, length(d)); float sw = sin(uT * 0.45 + vH * 6.2831); float ph = vS * 0.045 - uT * 1.6 * sign(sw + 0.0001);'
           + ' float w = pow(0.5 + 0.5 * sin(ph), 4.0) + 0.6 * pow(0.5 + 0.5 * sin(ph * 0.53 + 1.7), 6.0);'
-          + ' vec3 c = hsv(fract(vH + 0.03 * sin(uT * 0.11 + vH * 9.0)), 0.65, 1.0); gl_FragColor = vec4(c * a * uN * (0.45 + 1.1 * w), 1.0); }' });
+          + ' vec3 c = vec3(1.0, 0.52, 0.24); gl_FragColor = vec4(c * a * uN * (0.32 + 0.38 * w), 1.0); }' });   /* v3(e) — 붉은 기 도는 아주 약한 전구색(약 2200K), 흐름은 은은하게 */
       mats.push(mDot); extra.push({ m: mDot, wave: 1 });
-      var mRefl = basic({ color: 0x000000, side: T.DoubleSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending }); extra.push({ m: mRefl, day: 0, night: .55, c: [1, .62, .3] });   /* v3 — 다리 아래 물빛(밤에만) */   /* 사진 속 주황 가로등·다리 불빛 #d09050 */
+      var mRefl = basic({ color: 0x000000, side: T.DoubleSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending }); extra.push({ m: mRefl, day: 0, night: .3, c: [1, .52, .24] });   /* v3 — 다리 아래 물빛(밤에만) */   /* 사진 속 주황 가로등·다리 불빛 #d09050 */
       var OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
       function overpass() {
         var bb = [box[1], box[0], box[3], box[2]].map(function (v) { return v.toFixed(6); }).join(','), hw = '^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|living_street|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|footway|cycleway|pedestrian|path|track|busway)$';
@@ -616,7 +616,7 @@
           }
         });
         brs = B; osmTw = TW; dbg.bridges = B.length; dbg.bridgeNames = B.map(function (b) { return b.name; }).filter(function (n, i, a) { return n && a.indexOf(n) === i; }).slice(0, 8);
-        var old = marks; marks = makeMarks(); marks.forEach(function (m) { old.forEach(function (o2) { if (o2.L === m.L) { m.found = o2.found; m.b = o2.b; } }); });
+        var old = marks; marks = makeMarks(); marks.forEach(function (m) { old.forEach(function (o2) { if (o2.L === m.L) { m.found = o2.found; m.b = o2.b; if (o2.snap) { m.x = o2.x; m.z = o2.z; m.snap = 1; } } }); });
         dbg.marks = marks.map(function (m) { return { n: m.L.n, h: m.L.h, type: m.L.type, found: m.found }; }); build();
       }
       function clipLine(pts) {      /* 500m 네모 안쪽만(선분 자르기) */
@@ -923,10 +923,13 @@
         function big(F) { return a.filter(F).sort(function (x, y) { return y.a - x.a; })[0]; }
         var own = (o.pnu && big(function (b) { return String(b.p.pnu || '') === String(o.pnu); })) || big(function (b) { return inRing(0, 0, b.P[0][0]) && (!mine.length || inMine(b.m) || inMine([0, 0])); }) || big(function (b) { return inMine(b.m); }) || null;
         a = a.filter(function (b) { return b === own || (Math.abs(b.m[0]) <= HALF && Math.abs(b.m[1]) <= HALF); }).sort(function (x, y) { return x.r - y.r; });
-        a.forEach(function (b) { b.t = tall(b.p, b === own); }); matchMarks(a);
+        a.forEach(function (b) { b.t = tall(b.p, b === own); });
+        /* v3(e) — 공개 좌표와 건물 자료 위치가 수십 m 어긋나므로, 반경 150m 안 가장 높은(150m 이상) 자료 건물 자리로 랜드마크를 옮겨 세운다 */
+        marks.forEach(function (m) { if (!m.L.shape || m.snap) return; var best = null; a.forEach(function (b) { var d = Math.hypot(b.m[0] - m.x, b.m[1] - m.z); if (d < 150 && b.t.h >= 150 && (!best || b.t.h > best.t.h)) best = b; }); if (best) { m.x = best.m[0]; m.z = best.m[1]; m.snap = 1; } });
+        matchMarks(a);
         /* v3(d) — 롯데·63처럼 실제 모양을 따로 세우는 곳은 그 자리(롯데 반경 62m)에 걸친 건물 자료 상자를 모두 숨긴다(내 건물 포함) → 한 동만 보이게 */
         var LMX = marks.filter(function (m) { return m.L.shape; });
-        if (LMX.length) a.forEach(function (b) { if (LMX.some(function (m) { return Math.hypot(b.m[0] - m.x, b.m[1] - m.z) < (m.L.shape === 'lotte' ? 62 : 40) || b.P.some(function (P) { return inRing(m.x, m.z, P[0]); }); })) b.hideLm = true; });
+        if (LMX.length) a.forEach(function (b) { if (LMX.some(function (m) { var d = Math.hypot(b.m[0] - m.x, b.m[1] - m.z); return d < (m.L.shape === 'lotte' ? 62 : 40) || (d < 110 && (b.t.h >= 100 || (b.t.lm && b.t.lm === m.L.n))) || b.P.some(function (P) { return inRing(m.x, m.z, P[0]); }); })) b.hideLm = true; });   /* v3(e) — 110m 안 100m 넘는 자료 상자도 숨김 */
         var keep = marks.map(function (m) { return m.b; }).filter(Boolean);
         dbg.total = a.length;
         if (WIDE && !PRIDE) {      /* v3 — 일반 넓게보기(100m 넘는 아파트 등)는 기존 그대로 가볍게 */
@@ -1031,7 +1034,7 @@
           });
         });
         if (b.length) { var gm = new T.BufferGeometry(); gm.setAttribute('position', new T.Float32BufferAttribute(b, 3)); grp.add(new T.Mesh(gm, mO)); }
-        if (!(feats && feats.own && feats.own.hideLm)) { var pin = new T.Mesh(new T.ConeGeometry(5, 13, 4).rotateX(Math.PI), mO), at = feats && feats.own ? feats.own.m : [0, 0]; pin.position.set(at[0], (feats && feats.own ? top : hAt(0, 0)) + 13, at[1]); pin.scale.setScalar(Math.max(1, HALF / 300)); grp.add(pin); }   /* v3(d) — 랜드마크 자리에선 주황 역원뿔 표시 생략 */
+        if (!(feats && feats.own && feats.own.hideLm) && !(ownMark && ownMark.L.shape)) { var pin = new T.Mesh(new T.ConeGeometry(5, 13, 4).rotateX(Math.PI), mO), at = feats && feats.own ? feats.own.m : [0, 0]; pin.position.set(at[0], (feats && feats.own ? top : hAt(0, 0)) + 13, at[1]); pin.scale.setScalar(Math.max(1, HALF / 300)); grp.add(pin); }   /* v3(d) — 랜드마크 자리에선 주황 역원뿔 표시 생략 */
         dbg.beacons = 0; dbg.roofReds = 0; bridges(); roadLights(); landmarks();
         if (feats) feats.list.filter(function (b) { return b.t.h >= 60 && !b.t.lm; }).slice(0, 30).forEach(function (b) { var sp = new T.Sprite(mBeacon); sp.position.set(b.m[0], (b.top || b.t.h) + 1.5, b.m[1]); sp.scale.setScalar(.022); grp.add(sp); dbg.roofReds = (dbg.roofReds || 0) + 1; });
         applyWide();
