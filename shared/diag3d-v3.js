@@ -1091,7 +1091,7 @@
           });
         });
         if (b.length) { var gm = new T.BufferGeometry(); gm.setAttribute('position', new T.Float32BufferAttribute(b, 3)); grp.add(new T.Mesh(gm, mO)); }
-        if (!(feats && feats.own && feats.own.hideLm) && !(ownMark && ownMark.L.shape)) { var pin = new T.Mesh(new T.ConeGeometry(5, 13, 4).rotateX(Math.PI), mO), at = feats && feats.own ? feats.own.m : [0, 0]; pin.position.set(at[0], (feats && feats.own ? top : hAt(0, 0)) + 13, at[1]); pin.scale.setScalar(Math.max(1, HALF / 300)); grp.add(pin); }   /* v3(d) — 랜드마크 자리에선 주황 역원뿔 표시 생략 */
+        if (!(feats && feats.own && feats.own.hideLm) && !(ownMark && (ownMark.L.shape || +ownMark.L.h >= 200))) { var pin = new T.Mesh(new T.ConeGeometry(5, 13, 4).rotateX(Math.PI), mO), at = feats && feats.own ? feats.own.m : [0, 0]; pin.position.set(at[0], (feats && feats.own ? top : hAt(0, 0)) + 13, at[1]); pin.scale.setScalar(Math.max(1, HALF / 300)); grp.add(pin); }   /* v3(d) — 랜드마크 자리에선 주황 역원뿔 표시 생략 */
         dbg.beacons = 0; dbg.roofReds = 0; bridges(); roadLights(); landmarks();
         if (feats) feats.list.filter(function (b) { return b.t.h >= 60 && !b.t.lm; }).slice(0, 30).forEach(function (b) { var sp = new T.Sprite(mBeacon); sp.position.set(b.m[0], (b.top || b.t.h) + 1.5, b.m[1]); sp.scale.setScalar(.022); grp.add(sp); dbg.roofReds = (dbg.roofReds || 0) + 1; });
         applyWide();
