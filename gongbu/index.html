@@ -845,13 +845,14 @@ function bldDetail(pnu){
   S.flr=[]; S.expo={items:[],total:0,complete:false}; S.units=[]; S.hoSel='';
   S.bldTotArea=0;
   if(S.bld&&S.bld.items) for(var i0=0;i0<S.bld.items.length;i0++) S.bldTotArea+=(+S.bld.items[i0].totArea||0);
-  S.recap=null; S.jijigu=null;
-  var it0=(S.bld&&S.bld.items&&S.bld.items[0])||{}, jip=/집합/.test(String(it0.regstrGbCdNm||''));
+  S.recap=null; S.jijigu=null; S.atch=null;
   return Promise.all([
     dgPaged('/getBrFlrOulnInfo',pnu,'',60,3),
     dgPaged('/getBrExposPubuseAreaInfo',pnu,'',100,6),
-    jip?dgGet('/getBrRecapTitleInfo',pnu,'',10,1).then(function(v){ S.recap=(v&&v.st==='OK'&&v.items&&v.items[0])||{st:v&&v.st} },function(){ S.recap={st:'NET'} }):Promise.resolve(),   /* 469 — 총괄표제부(집합건물만) */
-    dgGet('/getBrJijiguInfo',pnu,'',30,1).then(function(v){ S.jijigu=(v&&v.st==='OK')?(v.items||[]):(v&&v.st==='EMPTY'?[]:null) },function(){ S.jijigu=null })   /* 469 — 지역지구구역 */
+    /* 592 — 일반 건축물(2동 이상)도 총괄표제부를 항상 조회(집합건물 전용 조건 제거) */
+    dgGet('/getBrRecapTitleInfo',pnu,'',10,1).then(function(v){ S.recap=(v&&v.st==='OK'&&v.items&&v.items[0])||{st:v&&v.st} },function(){ S.recap={st:'NET'} }),
+    dgGet('/getBrJijiguInfo',pnu,'',30,1).then(function(v){ S.jijigu=(v&&v.st==='OK')?(v.items||[]):(v&&v.st==='EMPTY'?[]:null) },function(){ S.jijigu=null }),   /* 469 — 지역지구구역 */
+    dgGet('/getBrAtchJibunInfo',pnu,'',100,1).then(function(v){ S.atch=(v&&v.st==='OK')?(v.items||[]):(v&&v.st==='EMPTY'?[]:null) },function(){ S.atch=null })   /* 592 — 부속지번(관련 지번) */
   ]).then(function(r){
     S.flr=(r[0]&&r[0].items)||[];
     S.expo=r[1]||{items:[],total:0,complete:false};
@@ -863,6 +864,44 @@ function bldDetail(pnu){
     S.bldTotComplete=!!(S.expo&&S.expo.complete);
   }).catch(function(){ S.flr=[]; S.units=[]; S.unitsAll=[] });
 }
+/* 592 — 동별 표제부 표시 도우미 */
+function btrim(v){ return String(v==null?'':v).trim() }
+function bldDongName(x,i){ return btrim(x&&x.dongNm) || btrim(x&&x.bldNm) || btrim(x&&x.platPlc) || ('건물'+(i+1)) }
+function bldPurps(x){
+  var m=btrim(x&&x.mainPurpsCdNm), e=btrim(x&&x.etcPurps);
+  if(e && e!==m) return (m && e.indexOf(m)<0)?(m+' · '+e):e;
+  return m||'—';
+}
+function bldItemsSorted(){
+  var arr=((S.bld&&S.bld.items)||[]), seen={}, out=[];
+  for(var i=0;i<arr.length;i++){
+    var x=arr[i]; if(!x) continue;
+    var k=String(x.mgmBldrgstPk||'')||(bldDongName(x,i)+'|'+(x.totArea||'')+'|'+(x.useAprDay||''));
+    if(seen[k]) continue; seen[k]=1; out.push(x);
+  }
+  out.sort(function(a,b){ return bldDongName(a,0).localeCompare(bldDongName(b,0),'ko') });
+  return out;
+}
+function bldAtchList(){
+  var arr=S.atch; if(!arr||!arr.length) return [];
+  function jb(gb,bun,ji,etc){
+    var e=btrim(etc); if(e) return e;
+    var b=+bun||0, j=+ji||0;
+    return (String(gb)==='1'?'산 ':'')+b+(j?'-'+j:'');
+  }
+  var my=((S.jm==='산'?'산 ':'')+(S.jibun||'')).trim();
+  if(!my&&S.pnu) my=jb((S.pnu.charAt(10)==='2'?'1':'0'),S.pnu.slice(11,15),S.pnu.slice(15,19),'');
+  var set={}, out=[];
+  for(var i=0;i<arr.length;i++){
+    var x=arr[i]; if(!x) continue;
+    var main=jb(x.platGbCd,x.bun,x.ji,x.etcJibunNm), sub=jb(x.atchPlatGbCd,x.atchBun,x.atchJi,x.atchEtcJibunNm);
+    if(sub && sub!==main && sub!==my && !set[sub]){ set[sub]=1; out.push(sub) }
+  }
+  out.sort(function(a,b){ return a.localeCompare(b,'ko',{numeric:true}) });
+  return out;
+}
+function cuText(v,u){ return (v==null||v==='')?'—':cnt(v)+u }
+function pcText(v){ return (+v>0)?pc(v):'—' }
 /* 전유부 행 → 호 단위로 묶기(전유/공용 분리) */
 function unitsOf(ex){
   var items=(ex&&ex.items)||[], map={}, order=[];
@@ -1035,14 +1074,28 @@ function paintBld(){
       +'<p class="note">건물이 있는데도 안 나오면 지번(산 여부·부번)을 확인하거나 담당 관청 원본을 보세요.</p>';
     return;
   }
-  var it=(b.items&&b.items[0])||{};
+  var its=bldItemsSorted();
+  var it=its[0]||(b.items&&b.items[0])||{};
   var h=[];
-  h.push('<div class="pbig" style="margin:0 0 2px"><b style="font-size:15px">'+esc(it.bldNm||it.platPlc||'건물')+'</b>'
+  var bnm=its.length>1?('건축물대장 '+its.length+'동'):(btrim(it.bldNm)||btrim(it.platPlc)||'건물');
+  h.push('<div class="pbig" style="margin:0 0 2px"><b style="font-size:15px">'+esc(bnm)+'</b>'
     +'<span>'+esc(p2(it.regstrGbCdNm,it.regstrKindCdNm))+'</span></div>');
   h.push('<p class="note" style="margin:0 0 5px">'+esc(p2(it.platPlc,it.newPlatPlc))
-    +(b.items.length>1?(' · 표제부 '+b.items.length+'동'):'')+'</p>');
+    +(b.items.length>1?(' · 표제부 '+b.items.length+'동 ('+its.map(function(x,i){return bldDongName(x,i)}).join(' · ')+')'):'')+'</p>');
+  var relJ=bldAtchList();
+  if(relJ.length) h.push('<p class="note" style="margin:0 0 5px"><b style="color:#FFB877">관련 지번</b> '+esc(relJ.join(', '))+' <span style="color:#8DA0BD">— 건축물대장 부속지번</span></p>');
   h.push(bldRecapTable());
-  h.push(bldDetailTable(it));
+  if(its.length>1){
+    h.push('<p class="grp">동별 표제부 ('+its.length+'동)</p>');
+    its.forEach(function(x,i){
+      var nm=bldDongName(x,i);
+      h.push('<div style="border:1px solid var(--line,#22324e);border-radius:9px;padding:8px 8px 2px;margin:0 0 8px">'
+        +'<div class="pbig" style="margin:0 0 4px"><b style="font-size:13.5px">'+esc(nm)+'</b><span>'+esc(bldPurps(x))+'</span></div>'
+        +bldDetailTable(x)+'</div>');
+    });
+  }else{
+    h.push(bldDetailTable(it));
+  }
   h.push(bldJijiguTable());
   h.push(bldFloorFold());
   h.push(bldUnitFold());
@@ -1059,33 +1112,42 @@ function bldDetailTable(it){
       +(k2!=null?('<th>'+esc(k2)+'</th><td class="l">'+esc(v2==null||v2===''?'—':v2)+'</td>'):'<td class="l" colspan="2"></td>')+'</tr>';
   }
   var viol=it.violBldGbCdNm||'';
+  var pa=+it.platArea||0;
+  if(!pa && S.recap && !S.recap.st && +S.recap.platArea) pa=+S.recap.platArea;   /* 592 — 동별 표제부 대지면적 0은 총괄표제부 값으로 */
   var h=['<table class="dt"><tbody>'];
-  h.push(r('대지면적',m2(it.platArea),'건축면적',m2(it.archArea)));
-  h.push(r('연면적',m2(it.totArea),'용적률',pc(it.vlRat)));
-  h.push(r('건폐율',pc(it.bcRat),'층수','지상 '+cnt(it.grndFlrCnt)+' / 지하 '+cnt(it.ugrndFlrCnt)));
-  h.push(r('주용도',it.mainPurpsCdNm||p2(it.mainPurpsCdNm,it.etcPurps),'구조',p2(it.strctCdNm,it.roofCdNm)));
-  h.push(r('세대수',cnt(it.hhldCnt)+'세대','가구수',cnt(it.fmlyCnt)+'가구'));
-  h.push(r('주차대수',cnt(it.totPkngCnt)+'대','승강기(승용)',cnt(it.riderUtcnt)+'대'));
-  h.push(r('자주식 실내',cnt(it.indrAutoUtcnt)+'대','자주식 실외',cnt(it.oudrAutoUtcnt)+'대'));
-  h.push(r('기계식 실내',cnt(it.indrMechUtcnt)+'대','기계식 실외',cnt(it.oudrMechUtcnt)+'대'));
-  h.push(r('승강기(비상)',cnt(it.emerUtcnt)+'대','승강기(화물)',(it.frgtUtcnt!=null&&it.frgtUtcnt!=='')?cnt(it.frgtUtcnt)+'대':'자료 없음'));
+  h.push(r('대지면적',pa?m2(pa):'—','건축면적',(+it.archArea>0)?m2(it.archArea):'—'));
+  h.push(r('연면적',(+it.totArea>0)?m2(it.totArea):'—','용적률',pcText(it.vlRat)));
+  h.push(r('건폐율',pcText(it.bcRat),'층수','지상 '+cnt(it.grndFlrCnt)+' / 지하 '+cnt(it.ugrndFlrCnt)));
+  h.push(r('주용도',bldPurps(it),'구조',p2(it.strctCdNm,it.roofCdNm)));
+  h.push(r('세대수',cuText(it.hhldCnt,'세대'),'가구수',cuText(it.fmlyCnt,'가구')));
+  h.push(r('주차대수',cuText(it.totPkngCnt,'대'),'승강기(승용)',cuText((it.riderUtcnt!=null?it.riderUtcnt:it.rideUseElvtCnt),'대')));
+  h.push(r('자주식 실내',cuText(it.indrAutoUtcnt,'대'),'자주식 실외',cuText(it.oudrAutoUtcnt,'대')));
+  h.push(r('기계식 실내',cuText(it.indrMechUtcnt,'대'),'기계식 실외',cuText(it.oudrMechUtcnt,'대')));
+  h.push(r('승강기(비상)',cuText((it.emerUtcnt!=null?it.emerUtcnt:it.emgenUseElvtCnt),'대'),'승강기(화물)',cuText(it.frgtUtcnt,'대')));
   h.push(r('허가일',it.pmsDay||it.archPermitDay||'—','착공일',it.stcnsDay||'—'));
   h.push(r('사용승인일',it.useAprDay||'—','위반건축물',viol||'—',/해당\s*없/.test(viol)?'':'hi'));
   h.push('</tbody></table>');
   return h.join('');
 }
-/* 469 — 총괄표제부(집합건물만) */
+/* 592 — 총괄표제부(집합건물 + 일반 건축물 2동 이상) */
 function bldRecapTable(){
-  var it0=(S.bld&&S.bld.items&&S.bld.items[0])||{};
-  if(!/집합/.test(String(it0.regstrGbCdNm||''))) return '';
-  var rc=S.recap;
-  if(!rc||rc.st){ return '<p class="grp">총괄표제부</p><p class="note" style="margin:0 0 6px">'+(rc&&rc.st==='EMPTY'?'총괄표제부가 없는 집합건물입니다(단일 동).':'총괄표제부를 받지 못했습니다 — 잠시 뒤 [다시 조회]')+'</p>' }
+  var rc=S.recap, its=bldItemsSorted(), it0=its[0]||{};
+  var jip=/집합/.test(String(it0.regstrGbCdNm||''));
+  if(!rc||rc.st){
+    if(!jip) return '';   /* 일반건물은 총괄표제부 자체가 없을 수 있다 */
+    return '<p class="grp">총괄표제부</p><p class="note" style="margin:0 0 6px">'+(rc&&rc.st==='EMPTY'?'총괄표제부가 없는 집합건물입니다(단일 동).':'총괄표제부를 받지 못했습니다 — 잠시 뒤 [다시 조회]')+'</p>';
+  }
   function r(k,v,k2,v2){ return '<tr><th>'+esc(k)+'</th><td class="l">'+esc(v)+'</td><th>'+esc(k2)+'</th><td class="l">'+esc(v2)+'</td></tr>' }
-  return '<p class="grp">총괄표제부 (대지 전체)</p><table class="dt"><tbody>'
-    +r('대지면적',m2(rc.platArea),'건축면적',m2(rc.archArea))
-    +r('연면적',m2(rc.totArea),'주건축물수',cnt(rc.mainBldCnt)+'동')
-    +r('건폐율',pc(rc.bcRat),'용적률',pc(rc.vlRat))
-    +r('총주차',cnt(rc.totPkngCnt)+'대','세대수',cnt(rc.hhldCnt)+'세대')
+  var dsum=0; its.forEach(function(x){ dsum+=(+x.totArea||0) });
+  var tot=+rc.totArea||dsum;
+  var mb=(+rc.mainBldCnt>0)?rc.mainBldCnt:(its.length||null);
+  var title=jip?'총괄표제부 (대지 전체)':'총괄표제부 (건물 전체)';
+  return '<p class="grp">'+title+'</p><table class="dt"><tbody>'
+    +r('대지면적',(+rc.platArea>0)?m2(rc.platArea):'—','건축면적',(+rc.archArea>0)?m2(rc.archArea):'—')
+    +r('연면적 합계',tot?m2(tot):'—','주건축물수',mb?cnt(mb)+'동':'—')
+    +r('건폐율',pcText(rc.bcRat),'용적률',pcText(rc.vlRat))
+    +'<tr><th>주용도</th><td class="l" colspan="3">'+esc(bldPurps(rc))+'</td></tr>'
+    +r('총주차',cuText(rc.totPkngCnt,'대'),'세대수',cuText(rc.hhldCnt,'세대'))
     +'</tbody></table>';
 }
 /* 469 — 지역지구구역(건축물대장) */
@@ -1583,19 +1645,25 @@ function buildLawSheet(){
     [{t:'항목',bold:1},{t:'내용',bold:1},{t:'항목',bold:1},{t:'내용',bold:1}]);
   y+=mm(2.6);
 
-  /* ② 건축물대장(표제부) */
-  var brows;
+  /* ② 건축물대장(표제부) — 592: 총괄표제부·동별 표제부·관련 지번까지 */
+  var brows, bits=bldItemsSorted(), brc=S.recap, brel=bldAtchList();
   if(S.bld&&S.bld.st==='OK'&&S.bld.items&&S.bld.items.length){
+    var bi0=bits[0]||{};
     brows=[
-      [{t:'건물명',bold:1},{t:it.bldNm||'—'},{t:'대장',bold:1},{t:p2(it.regstrGbCdNm,it.regstrKindCdNm)}],
-      [{t:'주용도',bold:1},{t:p2(it.mainPurpsCdNm,it.etcPurps)},{t:'구조',bold:1},{t:p2(it.strctCdNm,it.roofCdNm)}],
-      [{t:'대지면적',bold:1},{t:m2(it.platArea)},{t:'건축면적',bold:1},{t:m2(it.archArea)}],
-      [{t:'연면적',bold:1},{t:m2(it.totArea),bold:1},{t:'건폐율·용적률',bold:1},{t:pc(it.bcRat)+' · '+pc(it.vlRat)}],
-      [{t:'층수',bold:1},{t:'지상 '+cnt(it.grndFlrCnt)+' / 지하 '+cnt(it.ugrndFlrCnt)},{t:'세대·가구',bold:1},{t:cnt(it.hhldCnt)+'세대 · '+cnt(it.fmlyCnt)+'가구'}],
-      [{t:'주차',bold:1},{t:cnt(it.totPkngCnt)+'대 (자주 실내'+cnt(it.indrAutoUtcnt)+'/기계 실내'+cnt(it.indrMechUtcnt)+')'},{t:'승강기',bold:1},{t:'승용 '+cnt(it.riderUtcnt)+' · 비상 '+cnt(it.emerUtcnt)+'대'}],
-      [{t:'허가일',bold:1},{t:it.pmsDay||it.archPermitDay||'—'},{t:'착공일',bold:1},{t:it.stcnsDay||'—'}],
-      [{t:'사용승인일',bold:1},{t:it.useAprDay||'—'},{t:'위반건축물',bold:1},{t:it.violBldGbCdNm||'—'}]
+      [{t:'건물',bold:1},{t:bits.length>1?('표제부 '+bits.length+'동 ('+bits.map(function(x,i){return bldDongName(x,i)}).join(' · ')+')'):(btrim(bi0.bldNm)||btrim(bi0.platPlc)||'—'),bold:bits.length>1},{t:'대장',bold:1},{t:p2(bi0.regstrGbCdNm,bi0.regstrKindCdNm)}]
     ];
+    if(brc&&!brc.st){
+      var btot=+brc.totArea||S.bldTotArea||0;
+      brows.push([{t:'총괄표제부',bold:1},{t:'연면적 '+m2(btot)+' · 대지 '+m2(brc.platArea),bold:1},{t:'주건축물수',bold:1},{t:cuText(brc.mainBldCnt,'동')}]);
+      brows.push([{t:'총괄 주용도',bold:1},{t:bldPurps(brc),span:3}]);
+    }
+    bits.forEach(function(x,i){
+      var nm=bldDongName(x,i);
+      brows.push([{t:nm+' 표제부',bold:1},{t:bldPurps(x)},{t:'연면적',bold:1},{t:m2(x.totArea),bold:1}]);
+      brows.push([{t:'건축면적·층수',bold:1},{t:m2(x.archArea)+' · 지상 '+cnt(x.grndFlrCnt)+' / 지하 '+cnt(x.ugrndFlrCnt)},{t:'사용승인일',bold:1},{t:x.useAprDay||'—'}]);
+      brows.push([{t:'구조',bold:1},{t:p2(x.strctCdNm,x.roofCdNm)},{t:'건폐율·용적률',bold:1},{t:pcText(x.bcRat)+' · '+pcText(x.vlRat)}]);
+    });
+    if(brel.length) brows.push([{t:'관련 지번',bold:1},{t:brel.join(', ')+' (부속지번)',span:3}]);
   }else{
     brows=[[{t:'건축물대장',bold:1},{t:(S.bld&&S.bld.st==='EMPTY')?'이 필지에 건축물대장이 없습니다(나대지·임야 등)':'건축물대장을 받지 못했습니다 — 담당 관청 원본 확인',span:3}]];
   }

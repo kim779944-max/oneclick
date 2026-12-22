@@ -380,15 +380,39 @@ function cap(p, ms) {
     Promise.resolve(p).then(v => { clearTimeout(t); ok(v); }, e => { clearTimeout(t); no(e); });
   });
 }
-function title(pnu) {
-  const HUB = 'https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo';
-  const u = HUB + '?serviceKey=' + DEF + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu.charAt(10) === '2' ? 1 : 0) + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&_type=json&numOfRows=30&pageNo=1';
+function hubGet(path, pnu, rows) {
+  const HUB = 'https://apis.data.go.kr/1613000/BldRgstHubService/' + path;
+  const u = HUB + '?serviceKey=' + DEF + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu.charAt(10) === '2' ? 1 : 0) + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&_type=json&numOfRows=' + (rows || 30) + '&pageNo=1';
   function go(left) {
     return fetch((window.KTS_GOV ? KTS_GOV.dg(u) : u), { cache: 'no-store', signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(10000) : undefined }).then(r => r.json()).then(j => {
-      const b = j.response && j.response.body; if (!b) throw new Error('hub'); return [].concat((b.items && b.items.item) || []);
+      const b = j.response && j.response.body; if (!b) throw new Error('hub');
+      const it = (b.items && b.items.item) || [];
+      return [].concat(it).filter(x => x && typeof x === 'object');
     }).catch(e => { if (!left) throw e; return wait(900).then(() => go(left - 1)); });
   }
   return go(2);
+}
+function title(pnu) { return hubGet('getBrTitleInfo', pnu, 30); }
+/* 592 — 일반 건축물(2동 이상)도 총괄표제부·부속지번을 항상 함께 조회 */
+function recapTitle(pnu) { return hubGet('getBrRecapTitleInfo', pnu, 10); }
+function atchJibunInfo(pnu) { return hubGet('getBrAtchJibunInfo', pnu, 100); }
+/* 건축HUB 부속지번 목록에서 이 필지에 붙은 관련 지번(부속지번)을 뽑는다 */
+function relatedJibuns(items, pnu, jibun) {
+  const s = v => String(v == null ? '' : v).trim();
+  function jb(gb, bun, ji, etc) {
+    const e = s(etc); if (e) return e;
+    const b = +bun || 0, j = +ji || 0;
+    return (String(gb) === '1' ? '산 ' : '') + b + (j ? '-' + j : '');
+  }
+  const p = String(pnu || '');
+  let me = s(jibun); if (!me && p.length >= 19) me = jb(p.charAt(10) === '2' ? '1' : '0', p.slice(11, 15), p.slice(15, 19), '');
+  const set = {}, out = [];
+  (items || []).forEach(x => {
+    if (!x) return;
+    const main = jb(x.platGbCd, x.bun, x.ji, x.etcJibunNm), sub = jb(x.atchPlatGbCd, x.atchBun, x.atchJi, x.atchEtcJibunNm);
+    if (sub && sub !== main && sub !== me && !set[sub]) { set[sub] = 1; out.push(sub); }
+  });
+  return out.sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
 }
 
 /* ── 실거래(RTMS) ── */
@@ -581,16 +605,44 @@ function buildCells(S) {
     put(0, { s: 'info', v: '참고 확인 필요', d: [['상태', '토지대장 공개자료 없음']], m: '토지대장 공개자료를 받지 못했습니다 — 잠시 뒤 다시 조회하거나 정부24에서 확인하세요.' });
   }
 
-  /* 2. 건축물대장 */
+  /* 2. 건축물대장 — 592: 일반 건축물도 총괄표제부·동별 표제부·부속지번까지 */
   const tRaw = S_.bldgT || null, q0 = S_.bldgPt0 || null;
+  const tList = (S_.bldgList || (S_.titles || []).filter(x => x && typeof x === 'object'));
+  const rcT = S_.recapT || null, relJ = S_.atchList || [];
   if (tRaw || q0) {
     const t0 = tRaw || {}, q = q0 || {};
     const up = +t0.grndFlrCnt || +q.grnd_flr || 0, dn = +t0.ugrndFlrCnt || +q.ugrnd_flr || 0, ht = +t0.heit || +q.height || 0;
-    put(1, { s: 'info', v: (t0.mainPurpsCdNm ? String(t0.mainPurpsCdNm).trim() : (t0.bldNm ? String(t0.bldNm).trim() : '건물 있음')) + (up ? ' · 지상' + up + '층' : ''),
-      d: [['건물명', esc(t0.bldNm ? String(t0.bldNm).trim() : '미확인')], ['주용도', esc(t0.mainPurpsCdNm || '미확인')], ['구조', esc(t0.strctCdNm || '미확인')],
+    const btrim = v => String(v == null ? '' : v).trim();
+    const fmtDate = v => /^\d{8}$/.test(btrim(v)) ? btrim(v).replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') : '미확인';
+    const dongName = (x, i) => btrim(x && x.dongNm) || btrim(x && x.bldNm) || ('건물' + (i + 1));
+    const purp = x => { const m = btrim(x && x.mainPurpsCdNm), e = btrim(x && x.etcPurps); return (e && e !== m) ? (m ? m + ' · ' + e : e) : (m || '미확인'); };
+    const dongs = tList.slice().sort((a, b) => dongName(a, 0).localeCompare(dongName(b, 0), 'ko'));
+    const sumArea = dongs.reduce((s, x) => s + (+x.totArea || 0), 0);
+    const dRecords = dongs.map((x, i) => dongName(x, i) + ' ' + esc(purp(x)) + ' · ' + num(+x.totArea || 0, 2) + '㎡' + (+x.grndFlrCnt ? ' · 지상 ' + x.grndFlrCnt + '층' : ''));
+    if (rcT) {
+      const rTot = +rcT.totArea || sumArea, rPlat = +rcT.platArea || 0, rCnt = +rcT.mainBldCnt || dongs.length || 1;
+      const d = [];
+      d.push(['총괄표제부', '연면적 ' + num(rTot, 2) + '㎡ · 대지면적 ' + (rPlat ? num(rPlat, 0) + '㎡' : '미확인') + ' · 주건축물 ' + rCnt + '동']);
+      d.push(['총괄 주용도', esc(btrim(rcT.etcPurps) || btrim(rcT.mainPurpsCdNm) || '미확인')]);
+      if (dongs.length) d.push(['동별 표제부', dRecords.join(' / ')]);
+      d.push(['연면적 합계', num(rTot, 2) + '㎡' + (dongs.length > 1 ? ' (' + dongs.map((x, i) => dongName(x, i) + ' ' + num(+x.totArea || 0, 2) + '㎡').join(' + ') + ')' : '')]);
+      if (relJ.length) d.push(['부속지번(관련 지번)', esc(relJ.join(', '))]);
+      d.push(['층수·높이', (dn ? '지하' + dn + '층 / ' : '') + (up ? '지상' + up + '층' : '미확인') + (ht ? ' · ' + num(ht, 1) + 'm' : '')]);
+      if (dongs.length) d.push(['사용승인일', dongs.map((x, i) => esc(dongName(x, i)) + ' ' + esc(fmtDate(x.useAprDay))).join(' · ')]);
+      d.push(['출처', '건축HUB 건축물대장 · 브이월드 건물 레이어']);
+      put(1, { s: 'info', v: '총괄표제부 · ' + rCnt + '동 · ' + num(rTot, 2) + '㎡', d: d,
+        m: '건축HUB 건축물대장 공개자료 기준입니다. 일반 건축물도 총괄표제부·부속지번까지 함께 확인했습니다. 위반건축물 표시 여부는 정부24 건축물대장에서 확인하세요.' });
+    } else {
+      const d = [['건물명', esc(btrim(t0.bldNm) || '미확인')], ['주용도', esc(t0.mainPurpsCdNm || '미확인')], ['구조', esc(t0.strctCdNm || '미확인')],
         ['층수', (dn ? '지하' + dn + '층 / ' : '') + (up ? '지상' + up + '층' : '미확인')], ['높이', ht ? num(ht, 1) + 'm' : (up ? num(up * 3.3, 1) + 'm (추정)' : '미확인')],
-        ['연면적', +t0.totArea ? num(+t0.totArea, 2) + '㎡' : '미확인'], ['준공일', /^\d{8}$/.test(String(t0.useAprDay || '').trim()) ? String(t0.useAprDay).trim().replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') : '미확인'], ['출처', '건축HUB 건축물대장 · 브이월드 건물 레이어']],
-      m: '건축HUB 건축물대장 공개자료 기준입니다. 위반건축물 표시 여부는 정부24 건축물대장에서 확인하세요.' });
+        ['연면적', +t0.totArea ? num(+t0.totArea, 2) + '㎡' : '미확인'], ['준공일', fmtDate(t0.useAprDay)]];
+      if (dongs.length > 1) { d.push(['동별 표제부', dRecords.join(' / ')]); d.push(['연면적 합계', num(sumArea, 2) + '㎡']); }
+      if (relJ.length) d.push(['부속지번(관련 지번)', esc(relJ.join(', '))]);
+      d.push(['출처', '건축HUB 건축물대장 · 브이월드 건물 레이어']);
+      const vBase = btrim(t0.mainPurpsCdNm) ? btrim(t0.mainPurpsCdNm) : (btrim(t0.bldNm) ? btrim(t0.bldNm) : '건물 있음');
+      put(1, { s: 'info', v: vBase + (dongs.length > 1 ? ' · 표제부 ' + dongs.length + '동 · ' + num(sumArea, 2) + '㎡' : '') + (up ? ' · 지상' + up + '층' : ''), d: d,
+        m: '건축HUB 건축물대장 공개자료 기준입니다. 위반건축물 표시 여부는 정부24 건축물대장에서 확인하세요.' });
+    }
   } else if (S_.bldgErr) {
     put(1, { s: 'info', v: '참고 확인 필요', d: [['상태', '건축물대장 조회 실패']], m: '건축물대장 조회에 실패했습니다 — 정부24에서 확인하세요.' });
   } else {
@@ -919,6 +971,8 @@ async function diagnose(S, my) {
   jobs.push((async () => { try { S.use = await cap(ned('getLandUseAttr', S.pnu, 'landUses', { numOfRows: 200 }), 15000); } catch (e) { S.useErr = true; S.use = null; } })());
   jobs.push((async () => { try { S.moves = await cap(ned('getLandMoveAttr', S.pnu, 'landMoves', { numOfRows: 60 }), 15000); } catch (e) { S.moves = []; } })());
   jobs.push((async () => { try { S.titles = await cap(title(S.pnu), 15000); } catch (e) { S.bldgErr = true; S.titles = null; } })());
+  jobs.push((async () => { try { S.recap = await cap(recapTitle(S.pnu), 15000); } catch (e) { S.recap = null; } })());
+  jobs.push((async () => { try { S.atch = await cap(atchJibunInfo(S.pnu), 15000); } catch (e) { S.atch = null; } })());
   jobs.push((async () => { try { S.bldgPt = await cap(feat('LT_C_BLDGINFO', 'POINT(' + S.lon + ' ' + S.lat + ')', 5), 15000); } catch (e) { S.bldgPt = null; } })());
   jobs.push((async () => {
     try {
@@ -965,12 +1019,15 @@ async function diagnose(S, my) {
 
   /* 건축물 */
   S.bldgT = (S.titles || []).slice().sort((a, b) => (+b.totArea || 0) - (+a.totArea || 0))[0] || null;
+  S.bldgList = (S.titles || []).filter(x => x && typeof x === 'object').slice().sort((a, b) => String(a.dongNm || a.bldNm || '').localeCompare(String(b.dongNm || b.bldNm || ''), 'ko'));
+  S.recapT = (S.recap || []).filter(x => x && typeof x === 'object')[0] || null;
+  S.atchList = relatedJibuns(S.atch, S.pnu, S.jibun);
   S.bldgPt0 = (S.bldgPt || [])[0] || null;
   S.bldgErr = (S.titles === null) && (S.bldgPt === null);
   S.hasBldg = !!(S.bldgT || S.bldgPt0);
   const bn = ((S.bldgT && (String(S.bldgT.bldNm || '') + ' ' + String(S.bldgT.mainPurpsCdNm || ''))) || '');
   S.kind = !S.hasBldg ? '토지' : /오피스텔/.test(bn) ? '오피스텔' : /아파트/.test(bn) ? '아파트' : /공동주택/.test(bn) ? '빌라·연립' : /단독|다가구/.test(bn) ? '단독·다가구' : '상가·업무';
-  S.bldgArea = S.bldgT ? +S.bldgT.totArea || 0 : 0;
+  S.bldgArea = (S.recapT && +S.recapT.totArea > 0) ? +S.recapT.totArea : (S.bldgT ? +S.bldgT.totArea || 0 : 0);
 
   /* 실거래 */
   setNote('실거래가를 조회하는 중…');
