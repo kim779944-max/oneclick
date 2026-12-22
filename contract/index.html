@@ -283,6 +283,10 @@ body.micOn #micBub{z-index:420}   /* 302 — 미리보기(300) 위에서도 듣�
 .valrow .lb{margin:0 0 3px}
 .valrow input{font-size:14.5px;padding:8px 9px}
 .valrow .kor{font-size:10px;min-height:0;margin-top:2px}
+.valrow input.vlbl{width:100%;box-sizing:border-box;background:transparent;border:1px dashed var(--line2);border-radius:7px;color:var(--amber2);font-size:12px;font-weight:900;padding:4px 7px;margin:0 0 3px}
+.valrow input.vlbl::placeholder{color:#7E93AD;font-weight:700}
+.valblk .vh button{margin-left:auto;background:transparent;border:1px solid var(--line2);border-radius:7px;color:#C9D6E6;font-size:10.5px;font-weight:800;padding:3px 8px;cursor:pointer}
+.valblk .vh em{margin-left:0}
 /* 288-⑩ 특약 — 체크 목록 안에서 추가·수정·삭제 */
 .spi{display:flex;align-items:flex-start;gap:7px;border:1px solid var(--line);border-radius:10px;padding:8px 9px;background:#0B1729;margin-top:6px}
 .spi.on{border-color:rgba(255,107,0,.6);background:rgba(255,107,0,.08)}
@@ -688,12 +692,14 @@ function setMoneyPair(f, n){
 /* ---------- 상태 ---------- */
 const FORMS = window.KC_FORMS || [];
 const LS = 'kc_std_v2', LS_Q = 'kc_inquiry_queue';
-const fresh = () => ({form:'sale', step:0, v:{}, sp:[], free:'', cp:1, theme:'', gan:'0', seal:'', parcels:[], exP:{a:[],b:[]}, exMulti:{}, docs:{fee:false, confirm:true}});
+const fresh = () => ({form:'sale', step:0, v:{}, sp:[], free:'', cp:1, theme:'', gan:'0', seal:'', parcels:[], exP:{a:[],b:[]}, exMulti:{}, exLbl:{}, exMan:{}, docs:{fee:false, confirm:true}});
 let S; try{ S = Object.assign(fresh(), JSON.parse(localStorage.getItem(LS) || 'null') || {}); }catch(e){ S = fresh(); }
 if (!Array.isArray(S.parcels)) S.parcels = [];
 if (!S.exP || typeof S.exP !== 'object') S.exP = {a:[],b:[]};
 ['a','b'].forEach(g=>{ if(!Array.isArray(S.exP[g])) S.exP[g]=[]; });
 if (!S.exMulti || typeof S.exMulti !== 'object') S.exMulti = {};
+if (!S.exLbl || typeof S.exLbl !== 'object') S.exLbl = {};
+if (!S.exMan || typeof S.exMan !== 'object') S.exMan = {};
 if (!S.docs || typeof S.docs !== 'object') S.docs = {fee:false};
 if (S.docs.confirm == null) S.docs.confirm = true; /* 035 — 계약서 + 중개대상물 확인·설명서(법정서식) 합본이 기본 */
 if (!Array.isArray(S.sp)) S.sp = [];
@@ -812,17 +818,43 @@ function fieldsHtml(list){
 }
 
 /* 288-⑪ 가액 한 칸 — 평가액·승계채무액을 한 줄에, 순가액은 저절로 계산해 아래에 */
+/* 가액 항목 이름·금액은 사람이 고치거나 지울 수 있다. 고친 금액은 자동계산이 덮지 않는다. */
+const VAL_LBLS = ['평가액', '승계채무액', '순가액'];
+const valKey = (grp, orig) => ((S.form === 'exchange' || S.form === 'exbroker') ? 'exchange' : S.form) + '.' + grp + '.' + orig;
+function valLbl(grp, orig){
+  if (!S.exLbl || typeof S.exLbl !== 'object') return orig;
+  const v = S.exLbl[valKey(grp, orig)];
+  return v == null ? orig : String(v);
+}
+function valMan(grp, orig){ return !!(S.exMan && S.exMan[valKey(grp, orig)]); }
+function setValMan(grp, orig, on){
+  if (!S.exMan || typeof S.exMan !== 'object') S.exMan = {};
+  if (on) S.exMan[valKey(grp, orig)] = 1; else delete S.exMan[valKey(grp, orig)];
+  save();
+}
 function valuBlock(list){
   const pick = re => list.find(x => re.test(LBL(x).trim()));
   const ev = pick(/^평가액$/), debt = pick(/^승계채무액$/), dep = pick(/^보증금$/), net = pick(/^순가액$/);
+  const grp = (ev || debt || net || {}).grp || 'a';
   const cell = f => {
     if (!f) return '';
-    const v = getV(f.id), n = moneyValue(v);
-    return `<div><label class="lb">${escH(LBL(f).trim())}</label>`
-      + `<input data-f="${escH(f.id)}" inputmode="numeric" value="${escH(v ? comma(n || v) : '')}" placeholder="숫자만">`
+    const v = getV(f.id), n = moneyValue(v), orig = LBL(f).trim();
+    const editable = VAL_LBLS.indexOf(orig) >= 0;
+    const head = editable
+      ? `<input class="vlbl" data-vlbl="${escH(f.grp)}|${escH(orig)}" value="${escH(valLbl(f.grp, orig))}" placeholder="${escH(orig)} — 지우면 안 보임" title="항목 이름 — 고치거나 지울 수 있어요" autocomplete="off">`
+      : `<label class="lb">${escH(orig)}</label>`;
+    return `<div>${head}`
+      + `<input data-f="${escH(f.id)}" inputmode="numeric" value="${escH(v ? comma(n || v) : '')}" placeholder="숫자만 — 지울 수 있어요">`
       + `<div class="kor">${escH(n ? korWon(n) : '')}</div></div>`;
   };
-  return `<div class="valblk"><div class="vh">가액 — 평가액 · 승계채무액${dep ? ' · 보증금' : ''} · 순가액<em>순가액 자동</em></div>`
+  const names = [ev, debt, dep, net].filter(Boolean).map(f => {
+    const o = LBL(f).trim();
+    return VAL_LBLS.indexOf(o) >= 0 ? valLbl(f.grp, o).trim() : o;
+  }).filter(Boolean);
+  const anyMan = VAL_LBLS.some(o => valMan(grp, o));
+  return `<div class="valblk"><div class="vh">가액${names.length ? ' — ' + escH(names.join(' · ')) : ''}<em>이름·금액 고치거나 지울 수 있어요</em>`
+    + (anyMan ? `<button type="button" data-valauto="${escH(grp)}">자동계산으로 되돌리기</button>` : '')
+    + `</div>`
     + `<div class="valrow${dep ? ' three' : ''}">${cell(ev)}${cell(debt)}${dep ? cell(dep) : ''}</div>`
     + `<div class="valrow one">${cell(net)}</div></div>`;
 }
@@ -835,6 +867,7 @@ function autoNetWorth(f){
   const dep = pool.find(x => /^보증금$/.test(LBL(x).trim()));
   const net = pool.find(x => /^순가액$/.test(LBL(x).trim()));
   if (!net) return;
+  if (valMan(f.grp, '순가액')) return; /* 사람이 고치거나 지운 순가액은 자동계산이 덮지 않는다 */
   const e = ev ? (moneyValue(getV(ev.id)) || 0) : 0;
   const d = debt ? (moneyValue(getV(debt.id)) || 0) : 0;
   const pd = dep ? (moneyValue(getV(dep.id)) || 0) : 0;
@@ -851,6 +884,11 @@ function autoNetWorth(f){
 /* 315 — 교환은 매가가 아니라 두 물건의 (융자+보증금)을 뺀 순가액의 차이만 교환대금으로 */
 function exSideNet(grp){
   const g = curForm().fields.filter(x => x.grp === grp && x.type !== 'sign');
+  if (valMan(grp, '순가액')){
+    const nf = g.find(q => /^순가액$/.test(LBL(q).trim()));
+    const nv = nf ? moneyValue(getV(nf.id)) : 0;
+    return nv ? nv : null; /* 순가액을 지웠으면 교환차액을 저절로 만들지 않는다 */
+  }
   const v = re => { const x = g.find(q => re.test(LBL(q).trim())); return x ? (moneyValue(getV(x.id)) || 0) : 0; };
   const ev = v(/^평가액$/), debt = v(/^승계채무액$/), dep = v(/^보증금$/);
   if (!ev && !debt && !dep) return null;
@@ -1262,12 +1300,21 @@ function paperPrep(g, cv, form){
 /* 305 — '내 용' 한 칸에 4대 공부와 함께 가액(평가액·승계채무액·순가액)을 적는다 */
 function comboWithValue(f, t){
   const pool = curForm().fields.filter(x => x.grp === f.grp && x.type !== 'sign');
-  const amt = re => { const x = pool.find(q => re.test(LBL(q).trim())); return x ? (moneyValue(getV(x.id)) || 0) : 0; };
-  const ev = amt(/^평가액$/), dt = amt(/^승계채무액$/), dp = amt(/^보증금$/);
-  if (!ev && !dt && !dp) return t;
-  const line = '평가액 ' + (ev ? comma(ev) + '원' : '—') + ' · 승계채무액 ' + (dt ? comma(dt) + '원' : '—')
-    + (dp ? ' · 보증금 ' + comma(dp) + '원' : '')
-    + ' · 순가액 ' + comma(Math.max(0, ev - dt - dp)) + '원';
+  const fld = re => pool.find(q => re.test(LBL(q).trim()));
+  const amtOf = x => x ? (moneyValue(getV(x.id)) || 0) : 0;
+  const evF = fld(/^평가액$/), dtF = fld(/^승계채무액$/), dpF = fld(/^보증금$/), netF = fld(/^순가액$/);
+  const ev = amtOf(evF), dt = amtOf(dtF), dp = amtOf(dpF);
+  let net = amtOf(netF);
+  if (!valMan(f.grp, '순가액') && (ev || dt || dp)) net = Math.max(0, ev - dt - dp);
+  /* 항목 이름을 지웠거나 금액을 지운 항목은 인쇄물에도 나오지 않는다 */
+  const part = (orig, amt) => {
+    const lb = valLbl(f.grp, orig).trim();
+    return (lb && amt) ? lb + ' ' + comma(amt) + '원' : '';
+  };
+  const parts = [part('평가액', ev), part('승계채무액', dt),
+    dp ? '보증금 ' + comma(dp) + '원' : '', part('순가액', net)].filter(Boolean);
+  if (!parts.length) return t;
+  const line = parts.join(' · ');
   return t ? (t + '\n' + line) : line;
 }
 /* 305 — 낱말 단위로 줄을 바꾼다(괄호·연도가 중간에서 끊기지 않게). 낱말 하나가 칸보다 길 때만 글자로 끊는다 */
@@ -2441,6 +2488,7 @@ function s5fill(A, formId, opts) {
     if (f.grp === 'a' || f.grp === 'b' || f.grp === 'c') {
       if (/대상물건/.test(L)) { put(f, (f.grp === 'b' ? (A.propB || A.addr) : (A.propA || A.addr))); return; }
       if (/평가액/.test(L)) {
+        if (valMan(f.grp, '평가액')) return;
         let v2 = null;
         if (A.evalA2 || A.evalB2) v2 = (f.grp === 'b' ? A.evalB2 : A.evalA2) || null;
         else { const el = A.evalList || []; const o = f.grp === 'b' ? (el[1] || el[0]) : el[0]; v2 = o || null; }
@@ -2448,7 +2496,7 @@ function s5fill(A, formId, opts) {
         if (!v2 && f.grp === 'a' && A.price && ['exchange', 'exbroker'].indexOf(F.id) >= 0) v2 = { v: A.price.v };
         putMoney(f, v2 && v2.v); return;
       }
-      if (/승계채무/.test(L)) { const o = f.grp === 'b' ? A.loanB : A.loanA; putMoney(f, (o && o.v) || (f.grp === 'a' ? (A.loan && A.loan.v) : 0)); return; }
+      if (/승계채무/.test(L)) { if (valMan(f.grp, '승계채무액')) return; const o = f.grp === 'b' ? A.loanB : A.loanA; putMoney(f, (o && o.v) || (f.grp === 'a' ? (A.loan && A.loan.v) : 0)); return; }
       if (/보증금/.test(L)) { const o = f.grp === 'b' ? A.depositB : (A.depositA || A.deposit); putMoney(f, o && o.v); return; }
       if (/순가액/.test(L)) return;
       if (/공동명의|대리인|사무소|등록번호|소속/.test(L)) return;
@@ -2741,6 +2789,7 @@ document.addEventListener('input', e => {
     }
   }
   setV(fid, v);
+  if (VAL_LBLS.indexOf(LBL(f).trim()) >= 0) setValMan(f.grp, LBL(f).trim(), true); /* 손으로 고치거나 지운 금액은 자동계산이 덮지 않는다 */
   if ((f.money || isKorMoneyField(f)) && /평가액|승계채무액|보증금/.test(LBL(f))) autoNetWorth(f);
   if ((f.money || isKorMoneyField(f)) && ['exchange', 'exbroker'].indexOf(curForm().id) >= 0) { try{ exDiffAuto(); }catch(e){} }
   if (f.money || isKorMoneyField(f)) { try{ autoBalance(); }catch(e){} }
@@ -2754,8 +2803,9 @@ document.addEventListener('change', e => {
     const f0 = byId(el.dataset.f);
     if (f0 && (f0.money || isKorMoneyField(f0))){
       const n0 = moneyValue(el.value);
+      if (VAL_LBLS.indexOf(LBL(f0).trim()) >= 0) setValMan(f0.grp, LBL(f0).trim(), true);
       if (n0){ setMoneyPair(f0, n0); if (/평가액|승계채무액/.test(LBL(f0))) autoNetWorth(f0); }
-      else if (!String(el.value).trim()){ setMoneyPair(f0, 0); }
+      else if (!String(el.value).trim()){ setMoneyPair(f0, 0); if (/평가액|승계채무액/.test(LBL(f0))) autoNetWorth(f0); }
     }
   }
   if (el.dataset && el.dataset.dt && el.value){ dateSingleSet(el.dataset.dt, el.value); return; }
@@ -3996,7 +4046,7 @@ function exSync(g){
   /* 필지별 평가액 합계 → 본문 평가액 칸, 순가액·교환차액 자동 */
   if (exList(g).some(p => (moneyValue(p.eval)||0) > 0)){
     const ev = curForm().fields.find(x=>x.grp===g && /^평가액$/.test(LBL(x).trim()));
-    if (ev){ setMoneyPair(ev, exEvalSum(g)); autoNetWorth(ev); }
+    if (ev && !valMan(g, '평가액')){ setMoneyPair(ev, exEvalSum(g)); autoNetWorth(ev); }
     try{ exDiffAuto(); }catch(e){}
   }
   const tot = document.querySelector('[data-extot="'+g+'"]');
@@ -4008,7 +4058,7 @@ function exSync(g){
 }
 function exTotHtml(g){
   const n = exFilled(g).length, sum = exEvalSum(g), nm = g==='b'?'을':'갑';
-  return nm + ' <b>' + Math.max(1,n) + '필지</b>' + (sum ? ' · 평가액 합계 <b>' + comma(sum) + '원</b>' : '')
+  return nm + ' <b>' + Math.max(1,n) + '필지</b>' + (sum && valLbl(g,'평가액').trim() ? ' · ' + escH(valLbl(g,'평가액').trim()) + ' 합계 <b>' + comma(sum) + '원</b>' : '')
     + (n > 1 ? ' — 본문은 대표 필지만, 전체는 별지' : '');
 }
 function exRender(){
@@ -4021,7 +4071,7 @@ function exRender(){
     let h = '<div class="pclsub"><span class="unit">' + nm + ' 가.</span>'
       + '<input class="pj" data-exjimok="' + g + ':0" value="' + escH(list[0].jimok||'') + '" placeholder="지목">'
       + '<input class="pa" data-exarea="' + g + ':0" inputmode="decimal" value="' + (list[0].area ? s5fmtNum(list[0].area) : '') + '" placeholder="면적"><span class="unit">㎡</span></div>'
-      + '<div class="exeval"><label>' + nm + ' 가. 평가액</label>'
+      + '<div class="exeval"><label>' + nm + ' 가.' + (valLbl(g,'평가액').trim() ? ' ' + escH(valLbl(g,'평가액').trim()) : '') + '</label>'
       + '<input data-exeval="' + g + ':0" inputmode="numeric" placeholder="숫자만" value="' + escH(list[0].eval ? comma(moneyValue(list[0].eval)) : '') + '"></div>';
     list.slice(1).forEach((p,i)=>{
       const k = i+1, gan = EX_GAN[k] || (k+1);
@@ -4032,7 +4082,7 @@ function exRender(){
         + '<div class="pclsub"><input class="pj" data-exjimok="' + g + ':' + k + '" value="' + escH(p.jimok||'') + '" placeholder="지목">'
         + '<input class="pa" data-exarea="' + g + ':' + k + '" inputmode="decimal" value="' + (p.area ? s5fmtNum(p.area) : '') + '" placeholder="면적"><span class="unit">㎡</span>'
         + '<span class="pst" data-exst="' + g + ':' + k + '">' + escH(p.area ? s5fmtNum(s5cut(m2ToPy(+p.area),2)) + '평' : '') + '</span></div>'
-        + '<div class="exeval"><label>' + nm + ' ' + gan + '. 평가액</label>'
+        + '<div class="exeval"><label>' + nm + ' ' + gan + '.' + (valLbl(g,'평가액').trim() ? ' ' + escH(valLbl(g,'평가액').trim()) : '') + '</label>'
         + '<input data-exeval="' + g + ':' + k + '" inputmode="numeric" placeholder="숫자만" value="' + escH(p.eval ? comma(moneyValue(p.eval)) : '') + '"></div></div>';
     });
     h += '<button type="button" class="exadd" data-exadd="' + g + '">+ ' + nm + ' 필지 추가 (' + (EX_GAN[list.length]||'') + '.)</button>'
@@ -4061,6 +4111,15 @@ async function exFind(g,k){
 }
 (function(){
   document.addEventListener('click', e=>{
+    const va = e.target.closest && e.target.closest('[data-valauto]');
+    if (va){ const g = va.dataset.valauto;
+      VAL_LBLS.forEach(o => setValMan(g, o, false));
+      try{ exSync(g); }catch(x){}
+      const evF = curForm().fields.find(x=>x.grp===g && /^평가액$/.test(LBL(x).trim()));
+      if (evF) autoNetWorth(evF);
+      try{ exDiffAuto(true); }catch(x){}
+      renderParty(); if (S.step === 2) renderPreview();
+      toast('자동계산으로 되돌렸습니다'); return; }
     const ad = e.target.closest && e.target.closest('[data-exadd]');
     if (ad){ const g = ad.dataset.exadd; exList(g).push({addr:'',jimok:'',area:0,eval:0,detail:''}); save(); exRender(); exSync(g);
       const inp = document.querySelector('[data-exaddr="'+g+':'+(exList(g).length-1)+'"]'); if (inp) inp.focus(); return; }
@@ -4072,6 +4131,11 @@ async function exFind(g,k){
   });
   document.addEventListener('input', e=>{
     const el = e.target; if (!el.dataset) return;
+    if (el.dataset.vlbl != null){ const [g, orig] = el.dataset.vlbl.split('|');
+      if (!S.exLbl || typeof S.exLbl !== 'object') S.exLbl = {};
+      S.exLbl[valKey(g, orig)] = el.value; save();
+      if (S.step === 2) renderPreview();
+      return; }
     if (el.id === 'exAddrA' || el.id === 'exAddrB'){ const g = el.id === 'exAddrB' ? 'b' : 'a';
       const l = exList(g); if (!l.length) l.push({addr:'',jimok:'',area:0,eval:0,detail:''});
       l[0].addr = String(el.value||'').trim(); save(); exSync(g); return; }
@@ -4851,7 +4915,7 @@ function drawExAppendix(rows, pgNo, pgAll, maxW, last){
   let y = 320; const hh = 56;
   a4fill(o, L, y, IW, hh, '#EDEDED');
   let x = L;
-  ['구분','소재지','지목','면적(㎡)','평가액(원)'].forEach((h,i)=>{ a4text(o,h,x+cw[i]/2,y+hh/2+9,22,{align:'center'}); x+=cw[i]; });
+  ['구분','소재지','지목','면적(㎡)', (valLbl('a','평가액').trim() || valLbl('b','평가액').trim()) ? ((valLbl('a','평가액').trim() || valLbl('b','평가액').trim()) + '(원)') : ''].forEach((h,i)=>{ a4text(o,h,x+cw[i]/2,y+hh/2+9,22,{align:'center'}); x+=cw[i]; });
   a4box(o, L, y, IW, hh, 1.4); y += hh;
   const hits = [];
   rows.forEach(r=>{
@@ -4892,7 +4956,7 @@ function drawExAppendix(rows, pgNo, pgAll, maxW, last){
   let ty = y + 70;
   if (last){
     const diff = Math.abs(exEvalSum('a') - exEvalSum('b'));
-    a4text(o, '갑 평가액 합계 ' + comma(exEvalSum('a')) + '원 · 을 평가액 합계 ' + comma(exEvalSum('b')) + '원', L + 14, ty, 22); ty += 40;
+    a4text(o, ['a','b'].map(g2 => valLbl(g2,'평가액').trim() ? ((g2==='b'?'을 ':'갑 ') + valLbl(g2,'평가액').trim() + ' 합계 ' + comma(exEvalSum(g2)) + '원') : '').filter(Boolean).join(' · '), L + 14, ty, 22); ty += 40;
     a4text(o, '차액 ' + comma(diff) + '원', L + 14, ty, 22); ty += 44;
   }
   a4text(o, '위 목록은 이 계약서 본문의 갑·을 대상물건 표시와 같습니다.', L + 14, ty, 20); ty += 36;
