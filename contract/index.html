@@ -227,6 +227,15 @@ body.micOn #toast{bottom:calc(250px + env(safe-area-inset-bottom))}
 .exeval input{flex:1;min-width:0;font-size:13.5px;padding:8px 9px}
 .exadd{width:100%;margin-top:6px;padding:9px;border-radius:10px;border:1px dashed rgba(255,162,77,.65);color:#FFC08A;background:rgba(255,107,0,.08);font-size:12.5px;font-weight:900}
 .extot{margin-top:6px;font-size:12px;font-weight:900;color:#fff}.extot b{color:var(--amber2)}
+.exnote{margin-top:5px;font-size:11px;font-weight:800;color:#FFD7B8;line-height:1.45}
+/* 이름칸 — 한 줄을 다 쓰고 글자·높이를 크게 (갑·을 성명) */
+.wgrid .fld.namefld{grid-column:1/-1}
+.wgrid .fld.namefld .lb{font-size:12.5px;color:#FFD7B8}
+.wgrid .fld.namefld input{font-size:20px;font-weight:900;padding:14px 12px;min-height:56px;border-radius:11px;letter-spacing:.5px}
+/* 싸인 자리 — 평소에는 단추만, 싸인 넣을 때만 그리는 자리가 생긴다 */
+.sigitem{margin-top:8px}
+.sigopen{width:100%;padding:13px 12px;border-radius:11px;border:1px dashed rgba(255,162,77,.7);color:#FFC08A;background:rgba(255,107,0,.08);font-size:13.5px;font-weight:900;font-family:inherit}
+.sigitem .sig{margin-top:4px}
 /* 함께 붙이는 서류 */
 .docs{display:grid;gap:6px;margin-top:6px}
 .docs label{display:flex;align-items:flex-start;gap:8px;border:1px solid var(--line2);border-radius:11px;padding:9px 10px;background:#0B1729;font-size:12.5px;font-weight:800;color:#E6EDF7;line-height:1.4}
@@ -988,12 +997,20 @@ function renderSpecial(){
 }
 /* ---------- 4 서명 ---------- */
 function roleOf(g){ const f = curForm(); return g === 'a' ? f.roleA : (g === 'b' ? f.roleB : (f.roleC || '중개업자')); }
+const SIGOPEN = {};
 function renderSigns(){
   const f = curForm(), signs = f.fields.filter(x => x.type === 'sign');
   if (!signs.length){ $('#signBox').innerHTML = '<p class="sub">이 양식에는 서명 자리가 없습니다.</p>'; return; }
-  $('#signBox').innerHTML = signs.map(s => `<label class="lb">${escH(roleOf(s.grp))} ${escH(s.label || '서명')}<em>선택 · 안 하면 빈칸</em></label>`
-    + `<canvas class="sig" data-sig="${escH(s.id)}" width="680" height="200"></canvas>`
-    + `<div class="ba"><button type="button" class="btn sec sm" data-sigclr="${escH(s.id)}">서명 지우기</button><button type="button" class="btn sec sm" data-sigseal="${escH(s.id)}">도장으로 찍기</button></div>`).join('');
+  /* 싸인 자리는 싸인을 넣을 때만 생긴다 — 평소에는 [싸인 넣기] 단추만 보이고,
+     싸인이 없으면 인쇄물에도 빈 싸인 자리가 남지 않는다. 지우면 자리도 사라진다. */
+  $('#signBox').innerHTML = signs.map(s => {
+    const has = !!String(getV(s.id) || '').trim();
+    if (!has && !SIGOPEN[s.id])
+      return `<div class="sigitem"><button type="button" class="sigopen" data-sigopen="${escH(s.id)}">✍️ ${escH(roleOf(s.grp))} 싸인 넣기</button></div>`;
+    return `<div class="sigitem"><label class="lb">${escH(roleOf(s.grp))} ${escH(s.label || '서명')}<em>${has ? '싸인 있음' : '여기에 그리세요'}</em></label>`
+      + `<canvas class="sig" data-sig="${escH(s.id)}" width="680" height="200"></canvas>`
+      + `<div class="ba"><button type="button" class="btn sec sm" data-sigclr="${escH(s.id)}">서명 지우기</button><button type="button" class="btn sec sm" data-sigseal="${escH(s.id)}">도장으로 찍기</button></div></div>`;
+  }).join('');
   signs.forEach(s => { const cv = $(`canvas[data-sig="${s.id}"]`); if (cv) bindSig(cv, s); });
 }
 function bindSig(cv, f){
@@ -1496,6 +1513,16 @@ async function composite(maxW, pg){
   if (IM) g.drawImage(IM, 0, 0, cv.width, cv.height);
   const FONT_P = (curForm().fam === 'serif') ? FONT_SERIF : FONT_SANS;
   paperPrep(g, cv);            /* 305 — 세 칸을 한 칸으로, '내  용' 넓은 칸 */
+  /* 싸인 자리는 싸인 넣을 때만 — 싸인이 없으면 종이의 빈 싸인 칸(인 자리)을 지워
+     인쇄물에 빈 싸인 자리가 남지 않게 하고, 그 자리를 이름칸이 크게 쓴다 */
+  if (['exchange','exbroker'].indexOf(curForm().id) >= 0){
+    curForm().fields.filter(f => f.type === 'sign' && (!f.page || f.page === pg) && !String(getV(f.id) || '').trim()).forEach(f => {
+      const x = f.x / 100 * cv.width, y = f.y / 100 * cv.height, w = f.w / 100 * cv.width, h = f.h / 100 * cv.height;
+      g.save(); g.fillStyle = cellFillColor(g, x, y, w, h); g.fillRect(x, y, w, h);
+      g.strokeStyle = '#141414'; g.lineWidth = Math.max(1, cv.width * 1.15 / 1489);
+      g.strokeRect(x, y, w, h); g.restore();
+    });
+  }
   const lines = pageInkLines(IM, curForm().id + '|' + bgSrcFor(pg));
   const BODY_H = (lines.body || lines.med || 0.02);   /* 종이 본문 글씨 높이(비율) */
   for (const f of curForm().fields){
@@ -1570,7 +1597,19 @@ async function composite(maxW, pg){
       continue;
     }
     /* ---- 한 줄 칸: 종이 글씨의 밑선에 앉히고, 넘칠 때만 최소 축소·가로 압축 ---- */
-    const avail = w - pad * 2;
+    let avail = w - pad * 2;
+    /* 이름칸 크게 — 교환계약서 갑·을 성명은 옆 싸인 자리까지 넓혀 쓰고 글자도 키운다.
+       싸인이 있으면 싸인 칸 앞까지만 넓힌다. */
+    const isNameCell = ['exchange','exbroker'].indexOf(curForm().id) >= 0 && /성명|이름/.test(LBL(f));
+    if (isNameCell){
+      const sg = curForm().fields.find(q => q.type === 'sign' && q.grp === f.grp);
+      if (sg){
+        const endPct = String(getV(sg.id) || '').trim() ? (sg.x - 0.3) : (sg.x + sg.w);
+        avail = Math.max(avail, (endPct - f.x) / 100 * cv.width - pad * 2);
+      }
+      fs = Math.min(fs * 1.45, h * 0.78);
+      g.font = FWB + ' ' + fs + 'px ' + FONT_P;
+    }
     while (fs > MINFS && g.measureText(t).width > avail / 0.86){ fs = Math.max(MINFS, fs - .5); g.font = FWB + ' ' + fs + 'px ' + FONT_P; }
     const tw = g.measureText(t).width, scx = tw > avail ? Math.max(0.28, avail / tw) : 1;
     let baseY = ink ? (ink.bot - fs * 0.03) : (y + h * 0.5 + fs * 0.35);
@@ -1581,7 +1620,7 @@ async function composite(maxW, pg){
     g.textAlign = (f.al === 'c') ? 'center' : (f.al === 'r' ? 'right' : 'left');
     const bx = (f.al === 'c') ? x + w / 2 : (f.al === 'r' ? x + w - pad : x + pad);
     g.save();
-    g.beginPath(); g.rect(x + .5, y + .5, Math.max(2, w - 1), Math.max(2, h - 1)); g.clip();
+    g.beginPath(); g.rect(x + .5, y + .5, Math.max(2, (isNameCell ? avail + pad * 2 : w) - 1), Math.max(2, h - 1)); g.clip();
     if (scx < 1){ g.translate(bx, baseY); g.scale(scx, 1); g.fillText(t, 0, 0); }
     else g.fillText(t, bx, baseY);
     g.restore();
@@ -1610,7 +1649,8 @@ async function compositeAll(maxW){
     }catch(e){ console.warn('confirm', e); }
   }
   /* 248 — 다필지면 별지, 체크한 서류면 영수증을 뒤에 붙인다 */
-  try{ appendixCanvases(maxW).forEach(c => out.push(c)); }catch(e){ console.warn('appendix', e); }
+  PG_INFO.annexStart = out.length; PG_INFO.annexCount = 0;
+  try{ const ap = appendixCanvases(maxW); PG_INFO.annexCount = ap.length; ap.forEach(c => out.push(c)); }catch(e){ console.warn('appendix', e); }
   try{
     if (isProp && S.docs && S.docs.fee) out.push(docFeeCanvas(maxW));
   }catch(e){ console.warn('docs', e); }
@@ -1693,6 +1733,12 @@ function pvBuildPages(blank){
           + ` style="left:${x.x}%;top:${x.y}%;width:${x.w}%;height:${x.h}%"></button>`;
       }).join('');
     }
+    /* 별지(갑·을 구역) 칸도 눌러서 그 자리에서 고친다 */
+    if (!blank && PG_INFO.annexCount && pg > PG_INFO.annexStart && pg <= PG_INFO.annexStart + PG_INFO.annexCount){
+      const ah = EX_ANNEX_HITS[pg - PG_INFO.annexStart] || [];
+      hits += ah.map(hh => `<button type="button" class="hot exhot" data-exhot="${hh.g}:${hh.k}:${hh.field}" data-expg="${pg}" title="${escH(hh.side + ' ' + hh.gan + '. ' + hh.field)}"`
+        + ` style="left:${hh.x}%;top:${hh.y}%;width:${hh.w}%;height:${hh.h}%"></button>`).join('');
+    }
     return `<div class="pgi" data-pg="${pg}"><img src="${url}" alt="A4 ${pg}쪽">${hits}</div>`;
   }).join('');
 }
@@ -1708,6 +1754,7 @@ function pvEditStart(fid){
   const f = byId(fid); if (!f) return;
   PVEDIT = fid;
   const bar = $('#pveBar'), lab = $('#pveLab'), inp = $('#pveIn'), ta = $('#pveTa');
+  [inp, ta].forEach(el=>{ if (el){ delete el.dataset.exspec; delete el.dataset.expg; } });
   if (!bar || !inp) return;
   const grp = isDateGrouped(f) ? dateGroupsAll().find(g => g.k === dateKey(f)) : null;
   const isDate = !!grp;
@@ -1741,7 +1788,7 @@ function pvPollStart(){
   PV_POLL = setInterval(() => {
     const el = $('#pveIn'), ta = $('#pveTa');
     const act = (ta && !ta.hidden) ? ta : el;
-    if (!act || !act.dataset || !act.dataset.fid) return;
+    if (!act || !act.dataset || (!act.dataset.fid && !act.dataset.exspec)) return;
     const v = String(act.value == null ? '' : act.value);
     if (v !== PV_LAST){ pvEditInput(act); }
   }, 350);
@@ -1760,7 +1807,65 @@ async function pvRefreshPage(pg, now){
   };
   if (now) await run(); else PVREFRESH = setTimeout(run, 260);
 }
+const EX_FIELD_NM = {addr:'소재지', jimok:'지목', area:'면적(㎡)', eval:'평가액(원)'};
+function pvExEditStart(spec, pg){
+  const [g,k,fld] = String(spec||'').split(':');
+  const p = exList(g)[+k]; if (!p) return;
+  const bar = $('#pveBar'), lab = $('#pveLab'), inp = $('#pveIn'), ta = $('#pveTa');
+  if (!bar || !inp) return;
+  const gan = EX_GAN[exList(g).filter(q=>String(q.addr||'').trim()).indexOf(p)] || EX_GAN[+k] || '';
+  bar.hidden = false; bar.classList.toggle('long', fld === 'addr');
+  if (ta) ta.hidden = fld !== 'addr';
+  inp.hidden = fld === 'addr';
+  const act = fld === 'addr' ? ta : inp;
+  [inp, ta].forEach(el=>{ if (el){ el.dataset.exspec = spec; el.dataset.expg = pg; delete el.dataset.fid; } });
+  lab.textContent = '별지 ' + (g==='b'?'을':'갑') + ' ' + gan + '. ' + (EX_FIELD_NM[fld]||fld);
+  act.value = fld === 'eval' ? (p.eval ? comma(moneyValue(p.eval)) : '')
+    : fld === 'area' ? (p.area ? s5fmtNum(p.area) : '') : String(p[fld] || '');
+  PVEDIT = -1; PV_LAST = String(act.value);
+  pvPollStart(); pvMicSync();
+  try{ act.focus(); if (act.select) act.select(); }catch(e){}
+  $$('#pvmBody .hot').forEach(b => b.classList.toggle('on', b.dataset.exhot === spec));
+}
+async function pvRefreshAnnex(pg){
+  const idx = pg - (PG_INFO.annexStart || 0) - 1;
+  if (idx < 0) return;
+  clearTimeout(PVREFRESH);
+  PVREFRESH = setTimeout(async () => {
+    try{
+      const ap = appendixCanvases(1800);
+      if (!ap[idx]) return;
+      PVPAGES[pg-1] = ap[idx];
+      const box = document.querySelector(`#pvmBody .pgi[data-pg="${pg}"]`);
+      if (!box) return;
+      const img = box.querySelector('img'); if (img) img.src = ap[idx].toDataURL('image/jpeg', 0.95);
+      box.querySelectorAll('.exhot').forEach(b=>b.remove());
+      (EX_ANNEX_HITS[idx+1] || []).forEach(hh=>{
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'hot exhot';
+        b.dataset.exhot = hh.g + ':' + hh.k + ':' + hh.field; b.dataset.expg = pg;
+        b.style.cssText = `left:${hh.x}%;top:${hh.y}%;width:${hh.w}%;height:${hh.h}%`;
+        box.appendChild(b);
+      });
+      pvRefreshPage(1);
+    }catch(e){}
+  }, 260);
+}
+function pvExEditInput(el){
+  const spec = el.dataset.exspec, pg = +el.dataset.expg || 0;
+  const [g,k,fld] = String(spec||'').split(':');
+  const p = exList(g)[+k]; if (!p) return;
+  PV_LAST = String(el.value == null ? '' : el.value);
+  if (fld === 'eval') p.eval = moneyValue(el.value) || 0;
+  else if (fld === 'area') p.area = s5num(el.value);
+  else if (fld === 'addr'){ p.addr = String(el.value||'').trim(); p.detail = p.addr;
+    if (+k === 0){ const top = g==='b' ? $('#exAddrB') : $('#exAddrA'); if (top) top.value = p.addr; } }
+  else p[fld] = String(el.value||'').trim();
+  save(); exSync(g); try{ exRender(); }catch(e){}
+  if (pg) pvRefreshAnnex(pg);
+}
 function pvEditInput(el){
+  if (el && el.dataset && el.dataset.exspec) return pvExEditInput(el);
   const fid = (el && el.dataset && el.dataset.fid) || PVEDIT;
   const f = byId(fid); if (!f) return;
   PVEDIT = fid;
@@ -1787,6 +1892,16 @@ function pvEditInput(el){
 }
 function pvEditNext(){
   const inp = $('#pveIn'), ta = $('#pveTa');
+  const act0 = (ta && !ta.hidden) ? ta : inp;
+  if (act0 && act0.dataset && act0.dataset.exspec){
+    const pg = +act0.dataset.expg || 0;
+    const ah = EX_ANNEX_HITS[pg - (PG_INFO.annexStart || 0)] || [];
+    const cur = ah.findIndex(hh => (hh.g+':'+hh.k+':'+hh.field) === act0.dataset.exspec);
+    const nx = ah[cur+1];
+    if (nx) pvExEditStart(nx.g+':'+nx.k+':'+nx.field, pg);
+    else { const bar = $('#pveBar'); if (bar) bar.hidden = true; toast('별지의 마지막 칸입니다'); }
+    return;
+  }
   const fid = (inp && inp.dataset && inp.dataset.fid) || (ta && ta.dataset && ta.dataset.fid) || PVEDIT;
   const f = byId(fid); if (!f) return;
   const pg = f.page || 1;
@@ -2693,16 +2808,20 @@ document.addEventListener('click', e => {
     toast('오늘 날짜를 넣었습니다'); if (S.step === 4) renderPreview();
     return;
   }
+  const so = e.target.closest('[data-sigopen]');
+  if (so){ SIGOPEN[so.dataset.sigopen] = 1; renderSigns();
+    const cv = document.querySelector(`canvas[data-sig="${so.dataset.sigopen}"]`);
+    if (cv) try{ cv.scrollIntoView({block:'center'}); }catch(err){}
+    return; }
   const c = e.target.closest('[data-sigclr]');
-  if (c){ const id = c.dataset.sigclr; setV(id, ''); const f = byId(id); const cv = document.querySelector(`canvas[data-sig="${id}"]`);
-    if (cv && f) bindSig(cv, f); if (S.step === 2) renderPreview(); return; }
+  if (c){ const id = c.dataset.sigclr; setV(id, ''); delete SIGOPEN[id]; renderSigns();
+    if (S.step === 2) renderPreview(); return; }
   const ss = e.target.closest('[data-sigseal]');
   if (ss){                       /* 188: 서명 자리에 도장을 찍는다 */
     const it = (window.KTSSeal ? (KTSSeal.box().find(x => x.id === S.seal) || KTSSeal.box()[0]) : null);
     if (!it) return toast('먼저 아래에서 도장을 만들거나 골라 주세요');
-    const id = ss.dataset.sigseal; setV(id, it.src);
-    const f = byId(id), cv = document.querySelector(`canvas[data-sig="${id}"]`);
-    if (cv && f) bindSig(cv, f);
+    const id = ss.dataset.sigseal; setV(id, it.src); SIGOPEN[id] = 1;
+    renderSigns();
     renderPreview(); toast('도장을 찍었습니다');
     return;
   }
@@ -2715,6 +2834,8 @@ document.addEventListener('click', e => {
   const ch = e.target.closest('[data-chip]');
   if (ch){ const t = chipLines()[+ch.dataset.chip]; if (t) toggleChip(t); return; }
   /* 288-④ 미리보기 — 종이 위 칸을 터치해 그 자리에서 고친다 */
+  const exhot = e.target.closest('[data-exhot]');
+  if (exhot){ e.preventDefault(); pvExEditStart(exhot.dataset.exhot, +exhot.dataset.expg || 0); return; }
   const hot = e.target.closest('.hot');
   if (hot && hot.dataset.hot != null){ e.preventDefault(); pvEditStart(hot.dataset.hot); return; }
   if (e.target.closest('#pveNext')){ e.preventDefault(); pvEditNext(); return; }
@@ -3231,8 +3352,9 @@ function fldHtml(f){
       + `<input data-f="${escH(f.id)}" value="${escH(korF ? v : (n ? comma(n) : (String(v).trim() === '0' ? '0' : '')))}" inputmode="${korF ? 'text' : 'numeric'}"${korF ? ' placeholder="예: 28억 · 이십팔억"' : ''}>`
       + `<div class="kor">${escH(n ? (korF ? (/^[\d,]+$/.test(String(v).trim()) ? comma(n) + '원' : '') : korWon(n)) : '')}</div></div>`;
   }
-  return `<div class="fld${full ? ' full' : ''}"><label class="lb">${escH(lb)}</label>`
-    + `<input data-f="${escH(f.id)}" value="${escH(v)}"></div>`;
+  const nameFld = /성명|이름/.test(lb) || /^(대표|대표자)$/.test(lb.trim());
+  return `<div class="fld${full ? ' full' : ''}${nameFld ? ' namefld' : ''}"><label class="lb">${escH(lb)}</label>`
+    + `<input data-f="${escH(f.id)}" value="${escH(v)}"${nameFld ? ' placeholder="이름을 크게 적으세요"' : ''}></div>`;
 }
 
 /* ---------- 작성 화면 ---------- */
@@ -3821,6 +3943,34 @@ function exList(g){
   if (!Array.isArray(S.exP[g])) S.exP[g] = [];
   return S.exP[g];
 }
+/* 한 칸에 가·나로 몰려 적힌 물건은 갑이든 을이든 가·나·다 필지로 나눈다.
+   (갑은 나눠 있는데 을은 한 칸에 몰려 있던 것을 양쪽 똑같이 맞춘다) */
+function exSplitSegs(t){
+  const s = String(t || '').trim();
+  if (!/(^|\n|\s)가\.\s/.test(s) || !/(^|\n|\s)나\.\s/.test(s)) return null;
+  const parts = s.split(/(?=\n?\s*[가나다라마바사아자차카타파하]\.\s)/)
+    .map(x => x.replace(/^\s*[가나다라마바사아자차카타파하]\.\s*/, '').trim()).filter(x => x.length > 2);
+  return parts.length >= 2 ? parts : null;
+}
+function exNormalize(g){
+  const list = exList(g); let changed = false;
+  for (let i = list.length - 1; i >= 0; i--){
+    const p = list[i];
+    const segs = exSplitSegs(p.addr) || exSplitSegs(p.detail);
+    if (!segs) continue;
+    const detSegs = exSplitSegs(p.detail);
+    const made = segs.map((seg, k) => ({
+      addr: seg,
+      jimok: k === 0 ? (p.jimok || '') : '',
+      area: k === 0 ? (+p.area || 0) : 0,
+      eval: k === 0 ? (moneyValue(p.eval) || 0) : 0,
+      detail: detSegs && detSegs[k] ? detSegs[k] : seg
+    }));
+    list.splice(i, 1, ...made); changed = true;
+  }
+  if (changed) save();
+  return changed;
+}
 function exFilled(g){ return exList(g).filter(p => String(p.addr||'').trim()); }
 function exEvalSum(g){ return exList(g).reduce((a,p)=>a+(moneyValue(p.eval)||0),0); }
 function exSync(g){
@@ -3862,12 +4012,16 @@ function exTotHtml(g){
     + (n > 1 ? ' — 본문은 대표 필지만, 전체는 별지' : '');
 }
 function exRender(){
+  ['a','b'].forEach(g=>{ try{ exNormalize(g); }catch(e){} });
   ['a','b'].forEach(g=>{
     const box = g==='b' ? $('#exListB') : $('#exListA'); if (!box) return;
     const list = exList(g);
     if (!list.length) list.push({addr:'',jimok:'',area:0,eval:0,detail:''});
     const nm = g==='b'?'을':'갑';
-    let h = '<div class="exeval"><label>' + nm + ' 가. 평가액</label>'
+    let h = '<div class="pclsub"><span class="unit">' + nm + ' 가.</span>'
+      + '<input class="pj" data-exjimok="' + g + ':0" value="' + escH(list[0].jimok||'') + '" placeholder="지목">'
+      + '<input class="pa" data-exarea="' + g + ':0" inputmode="decimal" value="' + (list[0].area ? s5fmtNum(list[0].area) : '') + '" placeholder="면적"><span class="unit">㎡</span></div>'
+      + '<div class="exeval"><label>' + nm + ' 가. 평가액</label>'
       + '<input data-exeval="' + g + ':0" inputmode="numeric" placeholder="숫자만" value="' + escH(list[0].eval ? comma(moneyValue(list[0].eval)) : '') + '"></div>';
     list.slice(1).forEach((p,i)=>{
       const k = i+1, gan = EX_GAN[k] || (k+1);
@@ -3882,7 +4036,8 @@ function exRender(){
         + '<input data-exeval="' + g + ':' + k + '" inputmode="numeric" placeholder="숫자만" value="' + escH(p.eval ? comma(moneyValue(p.eval)) : '') + '"></div></div>';
     });
     h += '<button type="button" class="exadd" data-exadd="' + g + '">+ ' + nm + ' 필지 추가 (' + (EX_GAN[list.length]||'') + '.)</button>'
-      + '<div class="extot" data-extot="' + g + '">' + exTotHtml(g) + '</div>';
+      + '<div class="extot" data-extot="' + g + '">' + exTotHtml(g) + '</div>'
+      + (exFilled(g).length > 1 ? '<div class="exnote">별지에 ' + nm + ' 물건이 가·나로 나뉘어 나옵니다. 미리보기 별지 칸을 눌러 그 자리에서 고칠 수도 있어요.</div>' : '');
     box.innerHTML = h;
   });
 }
@@ -4653,16 +4808,26 @@ function appendixCanvases(maxW){
   if (!(f.fields.some(isPropField) || ['sale', 'exchange', 'exbroker', 'lease', 'house', 'shop'].indexOf(f.id) >= 0)) return [];
   /* 교환 — 갑·을 어느 쪽이든 2필지부터 별지. 양쪽 다 1필지면 별지 없이 본문 그대로 */
   if (['exchange','exbroker'].indexOf(f.id) >= 0){
+    ['a','b'].forEach(g=>{ try{ exNormalize(g); }catch(e){} });
     const A = exFilled('a'), B = exFilled('b');
     if (A.length < 2 && B.length < 2) return [];
+    /* 별지는 갑 구역과 을 구역을 분명히 나눈다 — 갑처럼 을도 가·나·다로 */
     const lines = [];
-    [['a','갑',A],['b','을',B]].forEach(([g,nm,list])=>{
-      list.forEach((p,i)=>lines.push({side:nm, gan:EX_GAN[i]||String(i+1), addr:p.addr, jimok:p.jimok, area:p.area, eval:moneyValue(p.eval)||0}));
-      if (list.length) lines.push({sub:nm + ' 합계', area:list.reduce((a,p)=>a+(+p.area||0),0), eval:exEvalSum(g)});
+    [['a','갑'],['b','을']].forEach(([g,nm])=>{
+      const list = exList(g).map((p,k)=>({p:p,k:k})).filter(o=>String(o.p.addr||'').trim());
+      if (!list.length) return;
+      lines.push({head:nm + ' 물건'});
+      list.forEach((o,i)=>lines.push({g:g, k:o.k, side:nm, gan:EX_GAN[i]||String(i+1), addr:o.p.addr, jimok:o.p.jimok, area:o.p.area, eval:moneyValue(o.p.eval)||0}));
+      lines.push({sub:nm + ' 합계', area:list.reduce((a,o)=>a+(+o.p.area||0),0), eval:exEvalSum(g)});
     });
-    const per = 11, pages = Math.ceil(lines.length/per), out = [];
-    for (let pg=0; pg<pages; pg++) out.push(drawExAppendix(lines.slice(pg*per,(pg+1)*per), pg+1, pages, maxW, pg===pages-1));
-    return out;
+    const per = 12, chunks = [];
+    for (let i=0;i<lines.length;){
+      let chunk = lines.slice(i, i+per);
+      if (chunk.length && chunk[chunk.length-1].head && i+per < lines.length) chunk = chunk.slice(0,-1);
+      chunks.push(chunk); i += chunk.length;
+    }
+    EX_ANNEX_HITS = {};
+    return chunks.map((chunk,pg)=>drawExAppendix(chunk, pg+1, chunks.length, maxW, pg===chunks.length-1));
   }
   const list = pclList().filter(p => String(p.addr || '').trim() || +p.area);
   if (list.length < 2) return [];
@@ -4675,6 +4840,7 @@ function appendixCanvases(maxW){
   return out;
 }
 
+let EX_ANNEX_HITS = {};
 function drawExAppendix(rows, pgNo, pgAll, maxW, last){
   const o = a4sheet(maxW), M = 80, L = M, R = o.W - M, IW = R - L;
   a4box(o, L, M, IW, o.H - M * 2, 2);
@@ -4687,7 +4853,13 @@ function drawExAppendix(rows, pgNo, pgAll, maxW, last){
   let x = L;
   ['구분','소재지','지목','면적(㎡)','평가액(원)'].forEach((h,i)=>{ a4text(o,h,x+cw[i]/2,y+hh/2+9,22,{align:'center'}); x+=cw[i]; });
   a4box(o, L, y, IW, hh, 1.4); y += hh;
+  const hits = [];
   rows.forEach(r=>{
+    if (r.head){
+      const rh = 54; a4fill(o,L,y,IW,rh,'#1B2C52');
+      a4text(o, r.head + '  (가 · 나 · 다)', L+16, y+rh/2+9, 24, {color:'#FFFFFF'});
+      a4box(o,L,y,IW,rh,1.2); y+=rh; return;
+    }
     if (r.sub){
       const rh = 56; a4fill(o,L,y,IW,rh,'#EDEDED');
       a4text(o, r.sub, L+(cw[0]+cw[1]+cw[2])/2, y+rh/2+9, 24, {align:'center'});
@@ -4698,14 +4870,24 @@ function drawExAppendix(rows, pgNo, pgAll, maxW, last){
     const lines = a4wrap(o, String(r.addr||' '), 22, cw[1]-24);
     const rh = Math.max(52, 26+lines.length*30);
     let cx = L;
-    a4text(o, r.side+' '+r.gan+'.', cx+cw[0]/2, y+rh/2+8, 22, {align:'center'}); cx+=cw[0];
+    a4text(o, r.gan+'.', cx+cw[0]/2, y+rh/2+8, 22, {align:'center'}); cx+=cw[0];
     let cy = y+(rh-lines.length*30)/2+24;
     lines.forEach(l=>{ a4text(o,l,cx+12,cy,22); cy+=30; }); cx+=cw[1];
     a4text(o, String(r.jimok||''), cx+cw[2]/2, y+rh/2+8, 22, {align:'center'}); cx+=cw[2];
     a4text(o, r.area?comma(s5cut(+r.area,2)):'', cx+cw[3]-14, y+rh/2+8, 22, {align:'right'}); cx+=cw[3];
     a4text(o, r.eval?comma(r.eval):'', cx+cw[4]-14, y+rh/2+8, 22, {align:'right'});
-    a4box(o,L,y,IW,rh,1); y+=rh;
+    a4box(o,L,y,IW,rh,1);
+    /* 미리보기 별지에서 칸을 눌러 그 자리에서 고칠 수 있게 좌표를 남긴다 */
+    if (r.g != null){
+      const cellX = [L+cw[0], L+cw[0]+cw[1], L+cw[0]+cw[1]+cw[2], L+cw[0]+cw[1]+cw[2]+cw[3]];
+      ['addr','jimok','area','eval'].forEach((fld,i)=>{
+        hits.push({g:r.g, k:r.k, gan:r.gan, side:r.side, field:fld,
+          x:cellX[i]/o.W*100, y:y/o.H*100, w:cw[i+1]/o.W*100, h:rh/o.H*100});
+      });
+    }
+    y+=rh;
   });
+  EX_ANNEX_HITS[pgNo] = hits;
   let vx = L; cols.forEach((c,i)=>{ if(i) a4line(o,vx,320+hh,vx,y,1); vx+=cw[i]; });
   let ty = y + 70;
   if (last){
