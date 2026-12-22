@@ -1,0 +1,57 @@
+name: 더통역 앱 빌드 (APK·AAB)
+# apk/thetongyeok 또는 웹 원본 thetongyeok/index.html 이 바뀌면 앱을 새로 만든다.
+# 결과는 실행 화면 아래 Artifacts 의 thetongyeok-app (시험용 APK + 플레이용 서명 전 AAB).
+# 서명 키·비밀은 쓰지 않는다. 플레이 업로드용 서명은 사장님 PC 에서 sign_aab.sh 로.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/tongyeok-app]
+    paths:
+      - 'apk/thetongyeok/**'
+      - 'thetongyeok/index.html'
+      - '.github/workflows/tongyeok-app.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tongyeok-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK (android-36, build-tools 36.0.0)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+
+      - name: bundletool
+        run: |
+          URL=$(curl -sSL https://api.github.com/repos/google/bundletool/releases/latest | jq -r '.assets[].browser_download_url' | grep -m1 'bundletool-all.*\.jar$')
+          echo "bundletool: $URL"
+          curl -sSL -o "$RUNNER_TEMP/bundletool.jar" "$URL"
+
+      - name: 빌드
+        env:
+          BUILD_TOOLS: 36.0.0
+          ANDROID_API: '36'
+        run: BUNDLETOOL="$RUNNER_TEMP/bundletool.jar" bash apk/thetongyeok/build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thetongyeok-app
+          path: apk/thetongyeok/out/*
+          retention-days: 30
