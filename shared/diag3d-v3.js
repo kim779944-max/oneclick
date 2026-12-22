@@ -29,7 +29,7 @@
 (function (g) {
   'use strict';
   if (g.KTSDiag3D) return;
-  var VER = '20261222v3m', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
+  var VER = '20261222v3n', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
   var NOTE = '※ 참고용 그림자 시뮬레이션 — 법적 일조권 판정이 아닙니다';
   var DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
   var cur = null, dbg = {};
@@ -586,7 +586,7 @@
         if (PRIDE) hw = '^(motorway|trunk|primary|secondary|tertiary|motorway_link|trunk_link|primary_link|footway|cycleway)$';   /* v3(d) — 넓은 곳은 큰 다리만(가볍게) */
         var Q = '[out:json][timeout:25];(way["bridge"]["bridge"!="no"]["highway"~"' + hw + '"](' + bb + ');way["bridge"]["bridge"!="no"]["railway"~"^(rail|subway|light_rail|tram|narrow_gauge|monorail)$"](' + bb + ');' + (PRIDE ? '' : 'node["man_made"~"^(tower|mast)$"]["height"](' + bb + ');way["man_made"~"^(tower|mast)$"]["height"](' + bb + ');') + ');out tags geom;';   /* v3(l) — 넓은 곳은 다리만(가볍게) */
         function go(i) {
-          var ac = g.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ac) ac.abort(); }, 30000);
+          var ac = g.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ac) ac.abort(); }, 12000);
           return fetch(OVP[i] + '?data=' + encodeURIComponent(Q), ac ? { signal: ac.signal } : {}).then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('ovp' + r.status); return r.json(); })
             .catch(function (e) { clearTimeout(t); if (i + 1 < OVP.length && !dead) return go(i + 1); throw e; });
         }
@@ -601,7 +601,7 @@
         function use(j) { if (dead) return; var RD = []; ((j && j.elements) || []).forEach(function (e) { var t = e.tags || {}, one = t.oneway === 'yes' || t.oneway === '1' || /^motorway/.test(t.highway || '') ? 1 : t.oneway === '-1' ? -1 : 0; if (e.geometry && e.geometry.length > 1) clipLine(e.geometry.map(function (p) { return xz([p.lon, p.lat]); })).forEach(function (sg) { if (sg.length > 1) { sg.one = one; RD.push(sg); } }); }); rds = RD; dbg.roads = RD.length; build(); }
         if (c2 && c2.t > Date.now() - 7 * 864e5 && c2.j) { use(c2.j); return; }
         var Q2 = '[out:json][timeout:25];(way["highway"~"^(motorway|trunk|motorway_link)$"](' + bb + ');way["highway"]["name"~"(올림픽대로|강변북로|동부간선|분당수서)"](' + bb + '););out geom;';
-        function go2(i) { var ac = g.AbortController ? new AbortController() : null, tm = setTimeout(function () { if (ac) ac.abort(); }, 30000);
+        function go2(i) { var ac = g.AbortController ? new AbortController() : null, tm = setTimeout(function () { if (ac) ac.abort(); }, 12000);
           return fetch(OVP[i] + '?data=' + encodeURIComponent(Q2), ac ? { signal: ac.signal } : {}).then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error('ovp'); return r.json(); }).catch(function (e) { clearTimeout(tm); if (i + 1 < OVP.length && !dead) return go2(i + 1); throw e; }); }
         go2(0).then(function (j) { try { if (j && j.elements && j.elements.length) g.localStorage.setItem(CK2, JSON.stringify({ t: Date.now(), j: { elements: j.elements } })); } catch (e) { } use(j); }).catch(function () { dbg.roads = -1; why.rd = 1; info(); });
       }
@@ -1246,7 +1246,8 @@
         if (!dbg.demOk) J.push(dem().catch(function () { dbg.demOk = false; bad.push('지형'); }));
         if (!feats) { tick(1, 0); J.push(buildings(bldBox()).then(function (f) { if (dead) return; feats = take(f); build(); }).catch(function () { why.bldg = 1; bad.push('건물'); }).then(function () { tick(0, 1); })); }
         if (PRIDE && !rds.length) roadsOsm([box[1], box[0], box[3], box[2]].map(function (v) { return v.toFixed(6); }).join(','));   /* v3(l) */
-        if (!brs) overpass().catch(function () { if (dead) return; why.osm = 1; dbg.bridges = -1; if (PRIDE) { brs = builtinBridges([]); dbg.bridgesBuiltin = brs.length; build(); } info(); });   /* v3(j) — 자료가 안 와도 잠실대교·잠실철교는 켠다 */
+        if (PRIDE && !brs) { brs = builtinBridges([]); brs.tmp = 1; dbg.bridgesBuiltin = brs.length; }   /* v3(n) — 남산·롯데: 지도 자료를 기다리지 않고 내장 다리를 먼저 세운다(지난판은 서버 3곳×30초를 기다린 뒤에야 세워 다리가 안 보였음) */
+        if (!brs || brs.tmp) overpass().catch(function () { if (dead) return; why.osm = 1; dbg.bridges = -1; info(); });   /* v3(j) — 자료가 안 와도 잠실대교·잠실철교는 켠다 */
         Promise.all(J).then(function () {
           if (dead) return; build(); dbg.ready = performance.now(); stat.textContent = ''; if (!flash.once) { flash.once = 1; flash(4500); } q('[data-k=reload]').hidden = !bad.length; if (!bad.length) return;
           toast(bad.length > 1 ? bad.join('·') + ' 자료를 불러오지 못했습니다 — 받은 것만 보여 드립니다. 잠시 뒤 다시 불러오기' : bad[0] === '위성' ? '위성 자료를 불러오지 못해 그림자 지형만 보여 드립니다 — 잠시 뒤 다시 보기' : bad[0] === '지형' ? '지형 고도를 불러오지 못해 평평한 화면으로 보여 드립니다' : '주변 건물 자료를 불러오지 못했습니다 — 잠시 뒤 다시 불러오기');
