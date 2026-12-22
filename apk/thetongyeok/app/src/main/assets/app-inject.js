@@ -22,8 +22,12 @@
     };
   } catch (e) {}
 
-  // 3) 앱에서 안 되는 웹 전용 버튼·안내는 숨긴다(폰 소리 캡처, 앱 설치 배너 등)
+  // 3) 앱에서 안 되거나 필요 없는 웹 전용 버튼·안내는 숨긴다
+  //    (폰 소리 캡처, 'APK 받기' 띠, 웹 쇼룸으로 가는 버튼)
   var css = document.createElement('style');
-  css.textContent = '#btnPhone{display:none!important}';
+  css.textContent = '#btnPhone,.apkbar,header a[href^="https://autooneclick.com"]{display:none!important}';
   document.head.appendChild(css);
+
+  // 4) 아래 안내 줄: 웹의 '무료·유료 API 없이' 문구 대신 앱 설명
+  try { var f = document.querySelector('footer'); if (f) f.textContent = '기기 음성인식 · 이어폰 좌우 분리 동시통역'; } catch (e) {}
 })();
