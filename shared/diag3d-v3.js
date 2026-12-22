@@ -29,7 +29,7 @@
 (function (g) {
   'use strict';
   if (g.KTSDiag3D) return;
-  var VER = '20261222v3n', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
+  var VER = '20261222v3o', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
   var NOTE = '※ 참고용 그림자 시뮬레이션 — 법적 일조권 판정이 아닙니다';
   var DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
   var cur = null, dbg = {};
@@ -598,12 +598,12 @@
       function roadsOsm(bb) {      /* v3(l) — 큰길(올림픽대로·강변북로 등 고속·도시고속) 자료는 다리와 따로 받고 7일 보관. 다리 실패와 상관없이 받는다 */
         if (roadsOsm.busy) return; roadsOsm.busy = 1;
         var CK2 = 'kts3d_rd1_' + bb, c2 = null; try { c2 = JSON.parse(g.localStorage.getItem(CK2) || 'null'); } catch (e) { c2 = null; }
-        function use(j) { if (dead) return; var RD = []; ((j && j.elements) || []).forEach(function (e) { var t = e.tags || {}, one = t.oneway === 'yes' || t.oneway === '1' || /^motorway/.test(t.highway || '') ? 1 : t.oneway === '-1' ? -1 : 0; if (e.geometry && e.geometry.length > 1) clipLine(e.geometry.map(function (p) { return xz([p.lon, p.lat]); })).forEach(function (sg) { if (sg.length > 1) { sg.one = one; RD.push(sg); } }); }); rds = RD; dbg.roads = RD.length; build(); }
+        function use(j) { if (dead) return; var RD = []; ((j && j.elements) || []).forEach(function (e) { var t = e.tags || {}, one = t.oneway === 'yes' || t.oneway === '1' || /^motorway/.test(t.highway || '') ? 1 : t.oneway === '-1' ? -1 : 0; if (e.geometry && e.geometry.length > 1) clipLine(e.geometry.map(function (p) { return xz([p.lon, p.lat]); })).forEach(function (sg) { if (sg.length > 1) { sg.one = one; RD.push(sg); } }); }); if (RD.length) { rds = RD; dbg.roads = RD.length; dbg.roadsBuiltin = 0; dbg.roadsOsm = 1; } else if (!rds.length) { rds = builtinRoads(); dbg.roads = rds.length; dbg.roadsBuiltin = rds.length; } build(); }   /* v3(o) — 자료가 오면 내장 올림픽대로와 겹치지 않게 통째로 교체, 안 오면 내장 유지 */
         if (c2 && c2.t > Date.now() - 7 * 864e5 && c2.j) { use(c2.j); return; }
         var Q2 = '[out:json][timeout:25];(way["highway"~"^(motorway|trunk|motorway_link)$"](' + bb + ');way["highway"]["name"~"(올림픽대로|강변북로|동부간선|분당수서)"](' + bb + '););out geom;';
         function go2(i) { var ac = g.AbortController ? new AbortController() : null, tm = setTimeout(function () { if (ac) ac.abort(); }, 12000);
           return fetch(OVP[i] + '?data=' + encodeURIComponent(Q2), ac ? { signal: ac.signal } : {}).then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error('ovp'); return r.json(); }).catch(function (e) { clearTimeout(tm); if (i + 1 < OVP.length && !dead) return go2(i + 1); throw e; }); }
-        go2(0).then(function (j) { try { if (j && j.elements && j.elements.length) g.localStorage.setItem(CK2, JSON.stringify({ t: Date.now(), j: { elements: j.elements } })); } catch (e) { } use(j); }).catch(function () { dbg.roads = -1; why.rd = 1; info(); });
+        go2(0).then(function (j) { try { if (j && j.elements && j.elements.length) g.localStorage.setItem(CK2, JSON.stringify({ t: Date.now(), j: { elements: j.elements } })); } catch (e) { } use(j); }).catch(function () { if (!rds.length) { rds = builtinRoads(); dbg.roadsBuiltin = rds.length; } dbg.roads = rds.length; if (!rds.length) why.rd = 1; build(); info(); });   /* v3(o) — 폰에서 Overpass 실패해도 내장 올림픽대로는 켠다 */
       }
       function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; }
       /* v3(g) — 강 건너는 다리인지: 이름이 ○○대교·철교이거나, 길이 250m 넘는 다리 중 이름이 '…대로·…로·…길·고가·IC·JC'가 아닌 것(철도 다리 포함). 올림픽대로·강변북로 고가는 고정 가로등 */
@@ -628,6 +628,28 @@
           if ((have || []).some(function (b) { return String(b.name || '').indexOf(k.name) >= 0; })) return;
           var A = xz(k.a), Bp = xz(k.b), n = 40, pts = []; for (var i = 0; i <= n; i++) pts.push([A[0] + (Bp[0] - A[0]) * i / n, A[1] + (Bp[1] - A[1]) * i / n]);
           clipLine(pts).forEach(function (seg) { if (seg.length > 1) out.push({ pts: seg, w: k.w, rail: k.rail, foot: false, layer: 2, name: k.name, flow: true, builtin: 1 }); });
+        });
+        return out;
+      }
+      /* v3(o) — 올림픽대로·강변북로 잠실 구간 내장 좌표(다리 BUILTIN_BR와 같은 방식).
+       *  폰에서 Overpass 큰길 자료가 실패해도 보이게 하고, 자료가 오면 use()가 통째로 교체해 겹치지 않는다.
+       *  상행·하행 두 줄로 나눠 각 줄 불빛이 차 가는 방향으로 서로 반대로 흐른다(one: 1 / -1, 줄 간격 약 14m).
+       *  좌표는 잠실대교·잠실철교 남단/북단(BUILTIN_BR 양끝)을 지나 한강변을 따라가는 추정 — 실제와 수십 m 다를 수 있음 */
+      var BUILTIN_RD = [
+        { name: '올림픽대로', pts: [[127.0580, 37.5115], [127.0680, 37.5145], [127.0780, 37.5170], [127.0860, 37.5185], [127.0948, 37.51943], [127.1018, 37.5215], [127.1100, 37.5230], [127.1200, 37.5235], [127.1300, 37.5225], [127.1400, 37.5205]] },
+        { name: '강변북로', pts: [[127.0640, 37.5240], [127.0760, 37.5270], [127.0884, 37.52977], [127.0955, 37.53407], [127.1060, 37.5360], [127.1180, 37.5350], [127.1300, 37.5320], [127.1400, 37.5280]] }
+      ];
+      function builtinRoads() {
+        var out = [];
+        BUILTIN_RD.forEach(function (k) {
+          var base = k.pts.map(function (p) { return xz(p); });
+          [1, -1].forEach(function (dir) {   /* 상행·하행 두 줄, 방향 반대 */
+            var off = dir * 7, line = base.map(function (p, i) {
+              var a = base[Math.max(0, i - 1)], b = base[Math.min(base.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1;
+              return [p[0] - dz / L * off, p[1] + dx / L * off];
+            });
+            clipLine(line).forEach(function (seg) { if (seg.length > 1) { seg.one = dir; seg.builtin = 1; seg.name = k.name; out.push(seg); } });
+          });
         });
         return out;
       }
@@ -1245,7 +1267,8 @@
         if (!dbg.satOk) J.push(sat('vw').catch(function () { dbg.satOk = false; bad.push('위성'); }));
         if (!dbg.demOk) J.push(dem().catch(function () { dbg.demOk = false; bad.push('지형'); }));
         if (!feats) { tick(1, 0); J.push(buildings(bldBox()).then(function (f) { if (dead) return; feats = take(f); build(); }).catch(function () { why.bldg = 1; bad.push('건물'); }).then(function () { tick(0, 1); })); }
-        if (PRIDE && !rds.length) roadsOsm([box[1], box[0], box[3], box[2]].map(function (v) { return v.toFixed(6); }).join(','));   /* v3(l) */
+        if (PRIDE && !rds.length) { rds = builtinRoads(); dbg.roads = rds.length; dbg.roadsBuiltin = rds.length; }   /* v3(o) — 내장 올림픽대로·강변북로를 먼저 세운다 */
+        if (PRIDE && !dbg.roadsOsm) roadsOsm([box[1], box[0], box[3], box[2]].map(function (v) { return v.toFixed(6); }).join(','));   /* v3(l) — 자료가 오면 내장과 교체 */
         if (PRIDE && !brs) { brs = builtinBridges([]); brs.tmp = 1; dbg.bridgesBuiltin = brs.length; }   /* v3(n) — 남산·롯데: 지도 자료를 기다리지 않고 내장 다리를 먼저 세운다(지난판은 서버 3곳×30초를 기다린 뒤에야 세워 다리가 안 보였음) */
         if (!brs || brs.tmp) overpass().catch(function () { if (dead) return; why.osm = 1; dbg.bridges = -1; info(); });   /* v3(j) — 자료가 안 와도 잠실대교·잠실철교는 켠다 */
         Promise.all(J).then(function () {
