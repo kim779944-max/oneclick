@@ -29,7 +29,7 @@
 (function (g) {
   'use strict';
   if (g.KTSDiag3D) return;
-  var VER = '20261223v3ad', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
+  var VER = '20261223v3ae', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
   var NOTE = '※ 참고용 그림자 시뮬레이션 — 법적 일조권 판정이 아닙니다';
   var DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
   var cur = null, dbg = {};
@@ -617,17 +617,16 @@
         return true;
       }
       /* v3(j) — 지도 자료(Overpass)가 안 오거나 다리 이름이 빠져도 롯데 주변 강 다리는 항상 켜지게 내장.
-       *  가운데 좌표는 위키백과(잠실대교 37.5246,127.0916 · 잠실철교 37.52894,127.09864, 길이 1,270m),
-       *  방향은 잠실나루역(남)→강변역(북) 노선 방향으로 잡은 추정 — 실제와 수십 m 다를 수 있음 */
+       *  v3ae — 실제 다리 자리의 가운데 선(남→북)과 폭. © OpenStreetMap contributors (ODbL), 2026-12-23 받음. 손으로 고치지 말 것 */
       var BUILTIN_BR = [
-        { name: '잠실대교', a: [127.0948, 37.51943], b: [127.0884, 37.52977], w: 22, rail: false },
-        { name: '잠실철교', a: [127.10182, 37.52381], b: [127.09546, 37.53407], w: 16, rail: true }
+        { name: '잠실대교', pts: [[127.095802,37.518794],[127.095201,37.519638],[127.094604,37.520484],[127.093985,37.52132],[127.093351,37.522149],[127.092717,37.522978],[127.092083,37.523807],[127.091447,37.524635],[127.09081,37.525463],[127.090167,37.526288],[127.08953,37.527115],[127.088867,37.527929],[127.088238,37.528761]], w: 36, rail: false },
+        { name: '잠실철교', pts: [[127.102725,37.522529],[127.102134,37.523517],[127.10152,37.524496],[127.100904,37.525475],[127.100285,37.526453],[127.099661,37.527428],[127.099037,37.528404],[127.098413,37.529379],[127.09779,37.530355],[127.097167,37.531331],[127.096543,37.532306],[127.095917,37.533281],[127.095263,37.534244]], w: 22, rail: true }
       ];
       function builtinBridges(have) {
         var out = [];
         BUILTIN_BR.forEach(function (k) {
           if ((have || []).some(function (b) { return String(b.name || '').indexOf(k.name) >= 0; })) return;
-          var A = xz(k.a), Bp = xz(k.b), n = 40, pts = []; for (var i = 0; i <= n; i++) pts.push([A[0] + (Bp[0] - A[0]) * i / n, A[1] + (Bp[1] - A[1]) * i / n]);
+          var pts = k.pts.map(xz);
           clipLine(pts).forEach(function (seg) { if (seg.length > 1) out.push({ pts: seg, w: k.w, rail: k.rail, foot: false, layer: 2, name: k.name, flow: true, builtin: 1 }); });
         });
         return out;
@@ -1258,7 +1257,7 @@
         if (!dbg.demOk) J.push(dem().catch(function () { dbg.demOk = false; bad.push('지형'); }));
         if (!feats) { tick(1, 0); J.push(buildings(bldBox()).then(function (f) { if (dead) return; feats = take(f); build(); }).catch(function () { why.bldg = 1; bad.push('건물'); }).then(function () { tick(0, 1); })); }
         if (PRIDE && !rds.length) roadsOsm([box[1], box[0], box[3], box[2]].map(function (v) { return v.toFixed(6); }).join(','));   /* v3(l) */
-        if (PRIDE && !brs) { brs = builtinBridges([]); brs.tmp = 1; dbg.bridgesBuiltin = brs.length; }   /* v3(n) — 남산·롯데: 지도 자료를 기다리지 않고 내장 다리를 먼저 세운다(지난판은 서버 3곳×30초를 기다린 뒤에야 세워 다리가 안 보였음) */
+        if (PRIDE && !brs) { brs = builtinBridges([]); brs.tmp = brs.length ? 0 : 1; dbg.bridgesBuiltin = brs.length; if (brs.length) { dbg.bridges = brs.length; build(); } }   /* v3ae — 롯데 둘레는 내장 두 다리만 켠다(외부 자료의 고가·램프·석촌호수 둘레 불빛이 섞이고 겹쳐 하얗게 타던 것) */   /* v3(n) — 남산·롯데: 지도 자료를 기다리지 않고 내장 다리를 먼저 세운다(지난판은 서버 3곳×30초를 기다린 뒤에야 세워 다리가 안 보였음) */
         if (!brs || brs.tmp) overpass().catch(function () { if (dead) return; why.osm = 1; dbg.bridges = -1; info(); });   /* v3(j) — 자료가 안 와도 잠실대교·잠실철교는 켠다 */
         Promise.all(J).then(function () {
           if (dead) return; build(); dbg.ready = performance.now(); stat.textContent = ''; if (!flash.once) { flash.once = 1; flash(4500); } q('[data-k=reload]').hidden = !bad.length; if (!bad.length) return;
