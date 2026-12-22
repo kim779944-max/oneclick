@@ -986,7 +986,7 @@ function finish(cells) {
   if (!$('#sum').hidden) drawSum();
 }
 
-async function diagnose(S, my) {
+async function diagnose(S, my, progress) {
   /* 1. 주소 → 좌표·PNU */
   try { S.geo = await geo(S.addr); }
   catch (e) { S.geoErr = (e && e.message) || 'net'; return; }
@@ -1026,6 +1026,7 @@ async function diagnose(S, my) {
     } catch (err) { S.nearErr = true; S.touch = []; }
   })());
 
+  if (progress) jobs.forEach(j => j.then(() => { if (my === seq) progress(); }));
   await Promise.race([Promise.all(jobs), wait(34000)]);
   if (my !== seq) return;
 
@@ -1053,11 +1054,11 @@ async function diagnose(S, my) {
 
   /* 접한 필지 소유구분(토지대장) — 상위 4곳 */
   if (S.touch && S.touch.length) {
-    await Promise.all(S.touch.slice(0, 6).map(async x => {
+    /* 소유구분은 뒤에서 채운다 — 화면을 기다리게 하지 않는다 */
+    Promise.all(S.touch.slice(0, 6).map(async x => {
       try { const a = await cap(ned('ladfrlList', x.pnu, 'ladfrlVOList'), 12000); x.own = (a[0] && a[0].posesnSeCodeNm) || ''; } catch (e) { x.own = ''; }
-    }));
+    })).then(() => { if (my === seq && progress) progress(); });
   }
-  if (my !== seq) return;
 
   /* 건축물 */
   S.bldgT = (S.titles || []).slice().sort((a, b) => (+b.totArea || 0) - (+a.totArea || 0))[0] || null;
@@ -1072,8 +1073,8 @@ async function diagnose(S, my) {
   S.bldgArea = (S.recapT && +S.recapT.totArea > 0) ? +S.recapT.totArea : (S.bldgT ? +S.bldgT.totArea || 0 : 0);
 
   /* 실거래 */
-  setNote('실거래가를 조회하는 중…');
-  await (async () => {
+  /* 실거래도 뒤에서 채운다 — 화면 먼저 */
+  (async () => {
     const lawd = String(S.pnu || '').slice(0, 5);
     if (!/^\d{5}$/.test(lawd)) { S.priceErr = 'addr'; return; }
     const SVC = { '아파트': ['RTMSDataSvcAptTrade', 'excluUseAr'], '오피스텔': ['RTMSDataSvcOffiTrade', 'excluUseAr'], '빌라·연립': ['RTMSDataSvcRHTrade2', 'excluUseAr'], '단독·다가구': ['RTMSDataSvcSHTrade', 'totalFloorAr'], '상가·업무': ['RTMSDataSvcNrgTrade', 'buildingAr'], '토지': ['RTMSDataSvcLandTrade', 'dealArea'] };
@@ -1102,8 +1103,7 @@ async function diagnose(S, my) {
       const perM = median(use.a.map(x => x.v));
       S.price = { sale: perM * area, perM: perM, n: use.a.length, where: use.where, kind: S.kind, span: span6() };
     }
-  })();
-  if (my !== seq) return;
+  })().then(() => { if (my === seq && progress) progress(); });
 
   /* 등기부가 다른 주소 것이면 비운다 */
   if (DEED && DEED.addr && DEED.addr !== S.addr) { DEED = null; setDeedMsg('주소가 바뀌어 이전 등기부 분석은 비웠습니다 — 새 주소의 등기부를 올려 주세요.'); }
@@ -1139,10 +1139,10 @@ async function run(addr) {
     paintLit(CELLS);
     finish(CELLS);
     hideBar();
-    if (ST.rings) visShow(ST);
+    if (ST.rings && !show.vis) { show.vis = true; visShow(ST); }
   };
   let settled = false;
-  const work = diagnose(ST, my).catch(e => { if (my === seq) { ST.geoErr = ST.geoErr || 'net'; window.__v2errs.push('diagnose: ' + ((e && e.message) || e)); } })
+  const work = diagnose(ST, my, () => show(false)).catch(e => { if (my === seq) { ST.geoErr = ST.geoErr || 'net'; window.__v2errs.push('diagnose: ' + ((e && e.message) || e)); } })
     .then(() => { settled = true; show(true); });
   /* 최대 3초만 기다리고, 그 뒤에는 받은 자료만으로 먼저 보여준다.
      늦은 자료는 diagnose가 끝나는 대로 위 show(true)가 칸에 채워 넣는다. */
@@ -1494,7 +1494,7 @@ function open3d() {
   const S = ST || {};
   if (!(+S.lat > 30 && +S.lon > 120)) { toast('주소를 먼저 진단해 주세요'); return; }
   if (!k3P) k3P = new Promise((ok, no) => {
-    const sc = document.createElement('script'); sc.src = '/shared/diag3d-v3.js?v=20261222v3z2';
+    const sc = document.createElement('script'); sc.src = '/shared/diag3d-v3.js?v=20261222v3z3';
     sc.onload = () => window.KTSDiag3D ? ok(window.KTSDiag3D) : no(); sc.onerror = no; document.head.appendChild(sc);
   });
   k3P.then(M => M.open({ addr: S.refined || S.addr || '', lat: +S.lat, lon: +S.lon, pnu: S.pnu || '', rings: S.rings || [], bldg: S.bldgT || null }))
