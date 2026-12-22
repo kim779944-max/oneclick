@@ -736,7 +736,7 @@ function buildCells(S) {
   const geoD = [['주소', esc(S_.refined || S_.addr || '')], ['좌표', (+S_.lat).toFixed(5) + ', ' + (+S_.lon).toFixed(5)]];
   if (S_.coordinates !== false) {
     put(5, { s: 'info', v: '위성사진 위 필지 경계 · 이 화면 아래', d: geoD.concat([['보기', '이 화면 아래 「지도 · 입체」'], ['색', '이 필지 주황 · 국공유 초록 · 개인·법인 노랑'], ['출처', '브이월드 위성사진 · 연속지적도']]), m: '이 화면 아래에 위성사진과 필지 경계, 맞닿은 필지의 소유구분 색을 함께 그립니다(참고 약도, 측량성과 아님).', link: { act: 'map', label: '지도로 가기' } });
-    put(6, { s: 'info', v: '야경 불빛 입체 3D', d: geoD.concat([['보기', '입체 3D — 낮·밤 순환, 밤에는 창 불빛 약 35%가 옮겨 가며 켜짐'], ['넓게보기', '높이 100m 넘는 건물(남산타워·롯데타워 등)이 있으면 자동으로 넓게, 건물 입체 반경 최대 1.4km'], ['출처', '브이월드 건물 · 위성 · 공개 지형']]), m: '건물 높이는 건물 자료(없으면 층수로 추정)를 쓴 참고 입체입니다.', link: { act: '3d', label: '입체 3D 열기' } });
+    put(6, { s: 'info', v: '야경 불빛 입체 3D', d: geoD.concat([['보기', '입체 3D — 낮·밤 순환, 밤에는 창 불빛 약 35%가 옮겨 가며 켜짐'], ['넓게보기', '남산타워·롯데타워 근처는 반경 1.8km(건물 입체 1.4km·한강 다리 포함), 그 밖의 100m 넘는 건물은 기존 넓게보기'], ['출처', '브이월드 건물 · 위성 · 공개 지형']]), m: '건물 높이는 건물 자료(없으면 층수로 추정)를 쓴 참고 입체입니다.', link: { act: '3d', label: '입체 3D 열기' } });
     put(7, { s: 'info', v: '드론뷰(50°) 열기', d: geoD.concat([['연결', '/tour/ 항공 3D, 50° 기울임']]), m: '외부 연결 — 기존 3D 모듈(/tour/)에서 위성 위 50° 시점으로 봅니다.', link: { href: tourBase + '&b3d=sat', label: '드론뷰 열기' } });
   } else {
     [5, 6, 7].forEach(i => put(i, { s: 'info', v: '주소 확인 필요', d: [['상태', '좌표 미확인']], m: '주소 위치를 확인하지 못해 연결하지 않았습니다.' }));
@@ -1473,7 +1473,7 @@ function open3d() {
   const S = ST || {};
   if (!(+S.lat > 30 && +S.lon > 120)) { toast('주소를 먼저 진단해 주세요'); return; }
   if (!k3P) k3P = new Promise((ok, no) => {
-    const sc = document.createElement('script'); sc.src = '/shared/diag3d-v3.js?v=20261222v3';
+    const sc = document.createElement('script'); sc.src = '/shared/diag3d-v3.js?v=20261222v3b';
     sc.onload = () => window.KTSDiag3D ? ok(window.KTSDiag3D) : no(); sc.onerror = no; document.head.appendChild(sc);
   });
   k3P.then(M => M.open({ addr: S.refined || S.addr || '', lat: +S.lat, lon: +S.lon, pnu: S.pnu || '', rings: S.rings || [], bldg: S.bldgT || null }))
