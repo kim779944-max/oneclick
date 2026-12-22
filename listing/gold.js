@@ -284,10 +284,14 @@
      · 이자는 매물 문자에 적힌 값(「이자287만」)을 먼저 쓰고, 없으면 융자 × 연 4.5% 로 추정한다.
      · 매매가나 융자가 비어 있으면 없는 값을 만들지 않고 「확인 필요」로 남긴다. */
   var RATE = 0.045;
+  /* 2026-12-23 대표님: 대출을 모르면 0원으로 치지 않는다 → 「미확인」. 글에 「융자 없음」이라고 적혔거나 직접 넣었을 때만 없는 것으로 본다 */
+  var NOLOAN = /(?:융자|대출|근저당|채무|담보)\s*(?:금|액)?\s*[:：]?\s*(?:없|無|0\s*원?(?![\d.,억천만])|x(?![a-z]))|무\s*융자|무\s*대출|무\s*담보/i;
+  function noLoanOf(it) { return !!(it.noLoan || it.loan === 0 || NOLOAN.test(String(it.raw || ''))); }
   function rightsOf(it, sale, loan, L) {
+    var none = !loan && noLoanOf(it), unk = !loan && !none;
     var dep = L && L.sumDep ? Math.round(L.sumDep * 1e4) : (+it.deposit || 0);
     var rent = L && L.sumRent ? Math.round(L.sumRent * 1e4) : (+it.monthly || 0);
-    var intr = it.interest ? +it.interest : (loan ? Math.round(loan * RATE / 12) : null);
+    var intr = it.interest ? +it.interest : (loan ? Math.round(loan * RATE / 12) : (none ? 0 : null));
     var debt = (loan || 0) + dep;
     var ratio = sale ? Math.round(debt / sale * 1000) / 10 : null;
     var invest = sale ? Math.max(0, sale - (loan || 0) - dep) : null;
@@ -302,30 +306,35 @@
       else { verdict = 'safe'; vtext = '안전'; }
     }
 
+    if (unk && sale && verdict !== 'warn') { verdict = 'need'; vtext = '미확인'; }
+
     var lines = [];
-    if (ratio != null) {
-      lines.push('총부채 ' + won(debt) + ' — 매매가의 ' + ratio + '%' +
+    if (unk && sale) {
+      lines.push('대출 미확인 — 받은 글에 융자 금액이 없어 부채비율과 실투자금을 계산하지 않았습니다.');
+      if (dep) lines.push('보증금 ' + won(dep) + ' — 매매가의 ' + depShare + '%입니다.');
+    } else if (ratio != null) {
+      lines.push('총부채 ' + (debt ? won(debt) : '0원') + ' — 매매가의 ' + ratio + '%' +
         (ratio >= 100 ? '로 매매가를 넘습니다' : (ratio >= 70 ? '입니다' : '로 안정 범위입니다')) + '.');
     } else {
       lines.push('매매가가 비어 부채비율을 계산하지 못했습니다 — 매매가를 넣어 주세요.');
     }
-    if (invest != null) {
+    if (invest != null && !unk) {
       lines.push('실투자금 ' + won(invest) + ' — 매매가 ' + won(sale) + ' − 융자 ' + (loan ? won(loan) : '0원') + ' − 보증금 ' + (dep ? won(dep) : '0원') + '.');
     }
-    if (net != null) {
-      lines.push('월 순수익 ' + won(net) + ' — 월세 ' + won(rent) + ' − 이자 ' + won(intr) +
-        (it.interest ? '(매물 표기)' : '(연 4.5% 추정)') + '.');
+    if (net != null && (rent || intr)) {
+      lines.push('월 순수익 ' + (net < 0 ? '−' : '') + won(Math.abs(net)) + ' — 월세 ' + (rent ? won(rent) : '0원') + ' − 이자 ' + (intr ? won(intr) : '0원') +
+        (it.interest ? '(매물 표기)' : intr ? '(연 4.5% 추정)' : '') + '.');
     } else if (!rent) {
       lines.push('월세가 없어 월 순수익을 계산하지 못했습니다 — 임대차를 넣어 주세요.');
     }
-    if (yieldPct != null) lines.push('연 수익률 약 ' + yieldPct + '% — 실투자금 대비 단순 수익률입니다.');
-    if (depShare != null && depShare >= 20) lines.push('보증금이 매매가의 ' + depShare + '% — 임차인 확정일자·배당 순위를 확인했습니다.');
+    if (yieldPct != null && rent) lines.push('연 수익률 약 ' + yieldPct + '% — 실투자금 대비 단순 수익률입니다.');
+    if (depShare != null && depShare >= 20) lines.push('보증금이 매매가의 ' + depShare + '% — 임차인 확정일자·배당 순위를 확인하세요.');
     if (verdict === 'warn') lines.push('주의 — 부채가 매매가의 90%를 넘거나 월 순수익이 적자입니다. 근저당 말소와 보증금 승계 조건을 먼저 확인하세요.');
-    else if (verdict === 'need') lines.push('확인 필요 — 등기부 을구의 근저당 채권최고액과 임차인 확정일자를 확인하세요.');
-    else lines.push('안전 — 부채비율 70% 미만이고 월세가 이자를 덮습니다.');
+    else if (verdict === 'need') lines.push(vtext + ' — 등기부 을구의 근저당 채권최고액과 임차인 확정일자를 확인하세요.');
+    else lines.push('안전 — 부채비율 70% 미만입니다(매물 표기 기준). 계약 전 등기부를 확인하세요.');
 
     return {
-      dep: dep, rent: rent, interest: intr, debt: debt, ratio: ratio, invest: invest,
+      unk: unk, dep: dep, rent: rent, interest: intr, debt: debt, ratio: ratio, invest: invest,
       net: net, yieldPct: yieldPct, depShare: depShare,
       verdict: verdict, vtext: vtext, lines: lines.slice(0, 5)
     };
@@ -370,7 +379,7 @@
     var dep = L.sumDep ? L.sumDep * 1e4 : null;
     var rent = L.sumRent ? L.sumRent * 1e4 : null;
     var realInvest = it.realInvest != null ? it.realInvest : (sale ? Math.max(0, sale - (loan || 0) - (dep || 0)) : null);
-    var RIGHTS = rightsOf(it, sale, loan, L);
+    var RIGHTS = rightsOf(it, sale, loan, L), LU = !!(RIGHTS.unk && sale);
     /* 지목(전·답·임야…)은 건축물 이름이 아니다 — 대장에 건물이 없으면 건축물 칸은 비워 둔다 */
     var JIMOK = /^(전|답|대|대지|임야|잡종지|구거|유지|도로|하천|제방|공원|체육용지|유원지|종교용지|사적지|묘지|광천지|염전|학교용지|주차장|주유소용지|창고용지|양어장|목장용지|공장용지)$/;
     var kindAsUse = (it.kind && !JIMOK.test(String(it.kind).trim())) ? it.kind : '';
@@ -389,10 +398,10 @@
     ];
 
     var metrics = [
-      { ic: 'bank', lab: '대출', val: loan ? won(loan) : '—', note: loan && sale ? '매매가 대비 ' + Math.round(loan / sale * 100) + '%' : '융자 승계' },
+      { ic: 'bank', lab: '대출', val: loan ? won(loan) : (RIGHTS.unk ? '미확인' : '없음'), note: loan && sale ? '매매가 대비 ' + Math.round(loan / sale * 100) + '%' : (RIGHTS.unk ? '등기부 확인 필요' : '융자 없음 표기') },
       { ic: 'wallet', lab: '보증금 합계', val: dep ? won(dep) : '—', note: L.rows.length ? L.rows.length + '실 합계' : '임대차 합계' },
       { ic: 'cal', lab: '월세 합계', val: rent ? '월 ' + won(rent) : '—', note: rent ? '연 ' + won(rent * 12) : '월세 없음' },
-      { ic: 'bal', lab: '실투자금', val: realInvest ? won(realInvest) : '—', note: (realInvest && rent) ? '단순 수익률 연 약 ' + (Math.round(rent * 12 / realInvest * 1000) / 10) + '%' : '보증금·대출 제외' }
+      { ic: 'bal', lab: '실투자금', val: (LU && it.realInvest == null) ? '미확인' : (realInvest ? won(realInvest) : '—'), note: (LU && it.realInvest == null) ? '대출 확인 뒤 계산' : (realInvest && rent) ? '단순 수익률 연 약 ' + (Math.round(rent * 12 / realInvest * 1000) / 10) + '%' : '보증금·대출 제외' }
     ];
     var py = areaM2 && sale ? Math.round(sale / (areaM2 / 3.305785)) : null;
     var pyB = gross && sale ? Math.round(sale / (gross / 3.305785)) : null;
@@ -683,8 +692,8 @@
       txt('● ' + R.vtext, cd.x + cd.w - 150, cd.y + 9, 128, 36, 19, 12, 900, vc.fg, { al: 'center' });
       var cw = (cd.w - 32) / 3;
       [
-        { lab: '부채비율', val: R.ratio != null ? R.ratio + '%' : '—', sub: R.ratio != null ? '융자+보증금 ÷ 매매가' : '매매가를 넣어 주세요' },
-        { lab: '실투자금', val: R.invest != null ? won(R.invest) : '—', sub: '매매가 − 융자 − 보증금' },
+        { lab: '부채비율', val: (R.unk && R.ratio != null) ? '미확인' : R.ratio != null ? R.ratio + '%' : '—', sub: (R.unk && R.ratio != null) ? '대출을 확인해 주세요' : R.ratio != null ? '융자+보증금 ÷ 매매가' : '매매가를 넣어 주세요' },
+        { lab: '실투자금', val: (R.unk && R.invest != null) ? '미확인' : R.invest != null ? won(R.invest) : '—', sub: '매매가 − 융자 − 보증금' },
         { lab: '월 순수익', val: R.net != null ? (R.net < 0 ? '−' : '') + won(Math.abs(R.net)) : '—', sub: R.interest != null ? '월세 − 이자' : '월세 − 추정이자' }
       ].forEach(function (c, i) {
         var x = cd.x + 16 + i * cw + (i ? 14 : 4), w = cw - (i ? 18 : 10);

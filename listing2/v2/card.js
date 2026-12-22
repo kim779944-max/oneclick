@@ -3,7 +3,7 @@
    번지 가림이 기본: 주소는 동·리까지만, 지도·좌표는 싣지 않고, 글 속 번지·전화번호·물건 준 사람 이름을 지운다. */
 (function (g) {
   'use strict';
-  var FILES = ['/shared/gov.js?v=20261218d', '/bizcard/premium.js?v=20261202b', '/listing/gold.js?v=20261205b', '/bizcard/gongbu.js?v=20261202a', '/listing/gb2.js?v=20261203c', '/bizcard/parse.js?v=20261203f'];
+  var FILES = ['/shared/gov.js?v=20261218d', '/bizcard/premium.js?v=20261202b', '/listing/gold.js?v=20261223a', '/bizcard/gongbu.js?v=20261202a', '/listing/gb2.js?v=20261203c', '/bizcard/parse.js?v=20261203f'];
   var ready = null;
   function script(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.async = false; s.onload = ok; s.onerror = function () { no(new Error(src)); }; document.head.appendChild(s); }); }
   function boot() { return ready || (ready = Promise.all(FILES.map(script)).catch(function (e) { ready = null; throw e; })); }
@@ -16,6 +16,7 @@
       .replace(/(^|[\s,(])(?:산\s*)?\d{1,4}-\d{1,4}(?:\s*번지)?(?![\d\-]|\s*(?:층|평|㎡|호|동|억|만|m|미터|차|년|개))/g, '$1')
       .replace(/\d{1,4}\s*번지/g, '');
   }
+  function noLoan(l) { return /(?:융자|대출|근저당|채무|담보)\s*(?:금|액)?\s*[:：]?\s*(?:없|無|0\s*원?(?![\d.,억천만])|x(?![a-z]))|무\s*융자|무\s*대출|무\s*담보/i.test([l.raw, l.features, l.info].filter(Boolean).join(' ')); }
   function scrub(t, show, names) {
     t = noPhone(t); if (!show) t = noJibun(t);
     (names || []).forEach(function (n) { if (n && n.length > 1) t = t.split(n).join(''); });
@@ -52,7 +53,7 @@
     var it = {
       id: l._id, title: clean(ed.title || l.title || ''), addr: addr, kind: l.type || l.kind || p.kind || '',
       areaM2: p.areaM2 || null, landM2: p.landM2 || null, buildM2: p.buildM2 || null,
-      price: p.price || G.parseMoney(l.price) || null, deposit: p.deposit || null, monthly: p.monthly || null, loan: p.loan || null, interest: p.interest || null,
+      price: p.price || G.parseMoney(l.price) || null, deposit: p.deposit || null, monthly: p.monthly || null, loan: p.loan || null, noLoan: noLoan(l), interest: p.interest || null,
       zone: l.zone || p.zone || '', tags: p.tags || [], hosil: p.hosil || [], leases: p.lease && p.lease.length ? p.lease : undefined, point: clean(ed.point || l.features || l.info || '').slice(0, 60),
       photos: (o.photos || []).slice(0, 6), gb: gb ? { char: gb.char, bld: gb.bld, use: gb.use, jiga: gb.jiga, toji: gb.toji, st: gb.st } : null, gbSt: gb ? gb.st : 'none'
     };
@@ -96,5 +97,5 @@
       im.onerror = function () { URL.revokeObjectURL(u); ok(''); }; im.src = u;
     });
   }
-  g.KTS_CARD = { make: make, pdf: pdf, shrink: shrink, maskAddr: maskAddr, scrub: scrub };
+  g.KTS_CARD = { make: make, pdf: pdf, shrink: shrink, maskAddr: maskAddr, scrub: scrub, noLoan: noLoan };
 })(window);

@@ -124,7 +124,7 @@
     }
     else if (key === 'point') IT.point = v.trim();
     else if (key === 'price') { if (money) IT.price = money; else if (!v.trim()) IT.price = null; IT.realInvest = null; }
-    else if (key === 'loan') { IT.loan = money || null; IT.realInvest = null; IT.interest = null; }
+    else if (key === 'loan') { IT.loan = money || null; IT.noLoan = !money && /없|무융자|^\s*0/.test(v) ? 1 : 0; IT.realInvest = null; IT.interest = null; }   /* 「없음」이라고 넣으면 대출 없는 물건으로 본다 */
     else if (key === 'deposit') { IT.deposit = money || null; IT.realInvest = null; }
     else if (key === 'monthly') { IT.monthly = money || null; }
     else if (key === 'invest') { IT.realInvest = money || null; }

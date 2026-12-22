@@ -35,7 +35,7 @@
     return Object.assign({}, old || {}, {
       id: PRE + l._id, hid: 1, createdAt: l.contactAt || l.createdAt || Date.now(), starred: !!l.star, demo: 0, title: clean(l.title || ''), addr: addr, kind: kind,
       areaM2: p.areaM2 || null, areaP: p.areaP || null, landM2: p.landM2 || null, buildM2: p.buildM2 || null, price: p.price || null, dealType: p.dealType || '매매',
-      deposit: p.deposit || null, monthly: p.monthly || null, loan: p.loan || null, zone: l.zone || p.zone || '', tags: (p.tags || []).map(clean).filter(Boolean), priceMode: /교환/.test(l.deal || '') ? 'exchange' : 'sale', exchange: /교환/.test(l.deal || '') ? p.price || null : null,
+      deposit: p.deposit || null, monthly: p.monthly || null, loan: p.loan || null, noLoan: C.noLoan(l), zone: l.zone || p.zone || '', tags: (p.tags || []).map(clean).filter(Boolean), priceMode: /교환/.test(l.deal || '') ? 'exchange' : 'sale', exchange: /교환/.test(l.deal || '') ? p.price || null : null,
       raw: '', sender: '', phone: '', note: '', lat: null, lon: null, pnu: '', gb: { st: 'OK', char: {}, use: [], bld: { items: [] } }, gbSt: 'ok', plate: pl, plateKey: last + kind, photos: own.length ? own : [pl]
     });
   }
@@ -77,5 +77,5 @@
   document.addEventListener('click', function () { setTimeout(check, 400); }, true);   /* 별표 단추가 누름을 막아도 받게 먼저 듣는다 */
   new MutationObserver(line).observe(document.getElementById('v-list'), { childList: true });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
-  var s = document.createElement('script'); s.src = '/listing2/v2/card.js?v=20261223a'; s.onload = function () { sync(true); }; document.head.appendChild(s);
+  var s = document.createElement('script'); s.src = '/listing2/v2/card.js?v=20261223b'; s.onload = function () { sync(true); }; document.head.appendChild(s);
 })(window);
