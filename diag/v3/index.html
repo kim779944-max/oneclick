@@ -935,7 +935,8 @@ function resetUI() {
   clearInterval(ANIM); ANIM = null; DONE = false;
   $('#alert').classList.remove('on');
   $('#h1').hidden = true;
-  $('#pb').style.width = '0';
+  const bar = document.querySelector('.bar'); if (bar) { bar.style.display = ''; bar.style.opacity = '1'; }
+  const pb = $('#pb'); pb.style.transition = 'none'; pb.style.width = '0';
 }
 function renderGroups(cells) {
   $('#groups').innerHTML = G.map((g, gi) => {
@@ -969,6 +970,8 @@ function animate(cells) {
 }
 function finish(cells) {
   DONE = true;
+  const pb = $('#pb'); pb.style.transition = 'width .15s'; pb.style.width = '100%';
+  setTimeout(() => { const bar = document.querySelector('.bar'); if (bar && DONE) { bar.style.transition = 'opacity .4s'; bar.style.opacity = '0'; setTimeout(() => { if (DONE) bar.style.display = 'none'; }, 450); } }, 700);
   const bad = cells.filter(x => x.s === 'bad'), warn = cells.filter(x => x.s === 'warn');
   if (bad.length) { $('#alertTxt').textContent = '문제 ' + bad.length + '건 · ' + bad.map(x => x.t).join(', '); $('#alert').classList.add('on'); }
   G.forEach((g, gi) => {
@@ -1119,13 +1122,19 @@ async function run(addr) {
   ST = { addr: addr };
   renderGroups(skeletonCells('조회 중…'));
   window.__v2diag = { done: false, addr: addr, errs: (window.__v2errs || []).length };
-  try { await diagnose(ST, my); } catch (e) { if (my === seq) { ST.geoErr = ST.geoErr || 'net'; window.__v2errs.push('diagnose: ' + ((e && e.message) || e)); } }
-  if (my !== seq) return;
+  const pb = $('#pb'); pb.style.transition = 'width 18s linear'; requestAnimationFrame(() => { pb.style.width = '90%'; });
+  let timedOut = false;
+  await Promise.race([
+    diagnose(ST, my).catch(e => { if (my === seq) { ST.geoErr = ST.geoErr || 'net'; window.__v2errs.push('diagnose: ' + ((e && e.message) || e)); } }),
+    wait(20000).then(() => { timedOut = true; })
+  ]);
+  if (timedOut) { seq++; }
+  else if (my !== seq) return;
   if (ST.noParcel && !ST.rings) {
     setNote((ST.parcelErr ? '지적 자료 조회 실패 — ' : '이 지점의 지적 자료가 없습니다 — ') + '주소·지번을 확인하거나 잠시 뒤 다시 조회해 주세요.', true);
   } else if (ST.geoErr) {
     setNote(ST.geoErr === 'addr' ? '주소를 찾지 못했습니다 — 「동·리 + 번지」로 다시 입력해 주세요(예: 가평군 조종면 신하리 162).' : '지도 서버(브이월드)가 응답하지 않았습니다 — 잠시 뒤 다시 조회해 주세요.', true);
-  } else setNote('');
+  } else setNote(timedOut ? '일부 자료가 늦어 받은 자료만으로 먼저 보여드립니다. 늦은 자료는 다시 진단하면 반영됩니다.' : '');
   CELLS = buildCells(ST);
   renderGroups(CELLS);
   animate(CELLS);
@@ -1473,7 +1482,7 @@ function open3d() {
   const S = ST || {};
   if (!(+S.lat > 30 && +S.lon > 120)) { toast('주소를 먼저 진단해 주세요'); return; }
   if (!k3P) k3P = new Promise((ok, no) => {
-    const sc = document.createElement('script'); sc.src = '/shared/diag3d-v3.js?v=20261222v3z';
+    const sc = document.createElement('script'); sc.src = '/shared/diag3d-v3.js?v=20261222v3z1';
     sc.onload = () => window.KTSDiag3D ? ok(window.KTSDiag3D) : no(); sc.onerror = no; document.head.appendChild(sc);
   });
   k3P.then(M => M.open({ addr: S.refined || S.addr || '', lat: +S.lat, lon: +S.lon, pnu: S.pnu || '', rings: S.rings || [], bldg: S.bldgT || null }))
