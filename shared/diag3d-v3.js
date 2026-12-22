@@ -3,6 +3,8 @@
  *  · 넓게보기(높이 100m 넘는 건물)일 때 건물 입체를 반경 1.4km까지, 최대 1,100동(가까운 곳 자세히 + 먼 곳은 높은 건물 위주)
  *  · (b) 사장님 확인 뒤: 롯데타워를 사진처럼(둥근 사각 붓 모양·네 모서리 이음선·두 갈래 분홍 꼭대기), 창 불빛 1.9배·크게,
  *        다리 난간 6m마다 화면 고정 크기 불빛 점(멀리서도 보임), 남산·롯데(200m 넘는 랜드마크)는 반경 1.8km까지 — 일반 주소는 그대로
+ *  · (c) 사장님 야경 사진 6장: 롯데 꼭대기 16% 마름모 격자 조명(분홍·빨강·흰빛 순환), 몸통 층별 가로 불빛 띠·빨강 점, 모서리·면 가운데 흰 세로선,
+ *        다리 색 대부분 주황·일부 파랑/보라, 남산·롯데 넓게보기에서 큰길(고속·간선) 18m마다 주황 가로등 점
  *  · 기존 /diag/ · /kakao/ 의 diag3d.js · diag3d-next.js 는 그대로 둔다
  */
 /* shared/diag3d-next.js — 시험판(diag/?d3=next 일 때만 불러온다 · 기존 shared/diag3d.js 는 그대로) — 571(045) 3D 일조·지형 블록 뷰 (독립 모듈 · 버튼을 누를 때만 불러온다)
@@ -25,7 +27,7 @@
 (function (g) {
   'use strict';
   if (g.KTSDiag3D) return;
-  var VER = '20261222v3b', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
+  var VER = '20261222v3c', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
   var NOTE = '※ 참고용 그림자 시뮬레이션 — 법적 일조권 판정이 아닙니다';
   var DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
   var cur = null, dbg = {};
@@ -552,7 +554,7 @@
       }
 
       /* 다리 — 오픈스트리트맵(Overpass) bridge=yes 도로·철도 + 높이(height) 붙은 탑. 받는 데 실패해도 나머지는 그대로 */
-      var brs = null, osmTw = [], mDeck = lam({ color: 0xc4c9d1 }), mRoad = lam({ color: 0x4f5560 }), mRail = lam({ color: 0x6d6158 }), mPier = lam({ color: 0xaeb4bd });
+      var brs = null, osmTw = [], rds = [], mDeck = lam({ color: 0xc4c9d1 }), mRoad = lam({ color: 0x4f5560 }), mRail = lam({ color: 0x6d6158 }), mPier = lam({ color: 0xaeb4bd });
       var mLamp = basic({ color: 0xffcf7a, side: T.DoubleSide }); extra.push({ m: mLamp, day: .3, night: 1.3, c: [1, .66, .34] });
       /* v3 — 다리 옆선 물결 조명: 빛이 다리를 따라 왔다 갔다 흐르고, 다리마다 색이 다르며 천천히 바뀐다(밤에만, 셰이더 한 장) */
       var mWave = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
@@ -562,7 +564,7 @@
           + 'vec3 hsv(float h, float s, float v){ vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return v * mix(vec3(1.0), k, s); }'
           + 'void main(){ float sw = sin(uT * 0.45 + vH * 6.2831); float ph = vS * 0.045 - uT * 1.6 * sign(sw + 0.0001);'
           + ' float w = pow(0.5 + 0.5 * sin(ph), 5.0) + 0.6 * pow(0.5 + 0.5 * sin(ph * 0.53 + 1.7), 7.0);'
-          + ' vec3 c = hsv(fract(vH + uT * 0.012), 0.62, 1.0); gl_FragColor = vec4(c * uN * (0.35 + 1.3 * w), 1.0); }' });
+          + ' vec3 c = hsv(fract(vH + 0.03 * sin(uT * 0.11 + vH * 9.0)), 0.7, 1.0); gl_FragColor = vec4(c * uN * (0.35 + 1.3 * w), 1.0); }' });
       mats.push(mWave); extra.push({ m: mWave, wave: 1 });
       /* v3 — 다리 불빛 점: 화면에서 일정한 크기(멀리서도 보임), 물결처럼 흐르고 다리마다 색이 다름 */
       var mDot = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending,
@@ -572,13 +574,13 @@
           + 'vec3 hsv(float h, float s, float v){ vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return v * mix(vec3(1.0), k, s); }'
           + 'void main(){ vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.05, length(d)); float sw = sin(uT * 0.45 + vH * 6.2831); float ph = vS * 0.045 - uT * 1.6 * sign(sw + 0.0001);'
           + ' float w = pow(0.5 + 0.5 * sin(ph), 4.0) + 0.6 * pow(0.5 + 0.5 * sin(ph * 0.53 + 1.7), 6.0);'
-          + ' vec3 c = mix(vec3(1.0, 0.78, 0.5), hsv(fract(vH + uT * 0.012), 0.6, 1.0), 0.7); gl_FragColor = vec4(c * a * uN * (0.45 + 1.1 * w), 1.0); }' });
+          + ' vec3 c = hsv(fract(vH + 0.03 * sin(uT * 0.11 + vH * 9.0)), 0.65, 1.0); gl_FragColor = vec4(c * a * uN * (0.45 + 1.1 * w), 1.0); }' });
       mats.push(mDot); extra.push({ m: mDot, wave: 1 });
       var mRefl = basic({ color: 0x000000, side: T.DoubleSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending }); extra.push({ m: mRefl, day: 0, night: .55, c: [1, .62, .3] });   /* v3 — 다리 아래 물빛(밤에만) */   /* 사진 속 주황 가로등·다리 불빛 #d09050 */
       var OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
       function overpass() {
         var bb = [box[1], box[0], box[3], box[2]].map(function (v) { return v.toFixed(6); }).join(','), hw = '^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|living_street|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|footway|cycleway|pedestrian|path|track|busway)$';
-        var Q = '[out:json][timeout:15];(way["bridge"]["bridge"!="no"]["highway"~"' + hw + '"](' + bb + ');way["bridge"]["bridge"!="no"]["railway"~"^(rail|subway|light_rail|tram|narrow_gauge|monorail)$"](' + bb + ');node["man_made"~"^(tower|mast)$"]["height"](' + bb + ');way["man_made"~"^(tower|mast)$"]["height"](' + bb + '););out tags geom;';
+        var Q = '[out:json][timeout:15];(way["bridge"]["bridge"!="no"]["highway"~"' + hw + '"](' + bb + ');way["bridge"]["bridge"!="no"]["railway"~"^(rail|subway|light_rail|tram|narrow_gauge|monorail)$"](' + bb + ');node["man_made"~"^(tower|mast)$"]["height"](' + bb + ');' + (PRIDE ? 'way["highway"~"^(motorway|trunk|primary)$"]["bridge"!~"."]["tunnel"!~"."](' + bb + ');' : '') + 'way["man_made"~"^(tower|mast)$"]["height"](' + bb + '););out tags geom;';
         function go(i) {
           var ac = g.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ac) ac.abort(); }, 16000);
           return fetch(OVP[i] + '?data=' + encodeURIComponent(Q), ac ? { signal: ac.signal } : {}).then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('ovp' + r.status); return r.json(); })
@@ -588,7 +590,7 @@
       }
       function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; }
       function takeOsm(E) {
-        var B = [], TW = [];
+        var B = [], TW = [], RD = [];
         E.forEach(function (e) {
           var t = e.tags || {};
           if (e.type === 'way' && t.bridge && (t.highway || t.railway) && e.geometry && e.geometry.length > 1) {
@@ -596,12 +598,14 @@
             var w = num(t.width) || (num(t.lanes) ? num(t.lanes) * 3.3 + 1.5 : 0) || (rail ? (t.railway === 'subway' ? 9 : 6) * Math.max(1, num(t.tracks) || 1) * (num(t.tracks) > 1 ? .7 : 1)
               : /^(motorway|trunk)$/.test(hwy) ? 13 : /^primary$/.test(hwy) ? 12 : /^secondary$/.test(hwy) ? 9.5 : /_link$/.test(hwy) ? 6.5 : /^tertiary$/.test(hwy) ? 8 : /^(footway|cycleway|pedestrian|path|track)$/.test(hwy) ? 3 : /^service$/.test(hwy) ? 4.5 : 6.5);
             clipLine(pts).forEach(function (seg) { if (seg.length > 1) B.push({ pts: seg, w: clamp(w, 2, 40), rail: rail, foot: /^(footway|cycleway|pedestrian|path)$/.test(hwy), layer: Math.max(1, Math.round(num(t.layer)) || 1), name: t.name || '' }); });
+          } else if (e.type === 'way' && !t.bridge && /^(motorway|trunk|primary)$/.test(t.highway || '') && e.geometry && e.geometry.length > 1) {
+            clipLine(e.geometry.map(function (p) { return xz([p.lon, p.lat]); })).forEach(function (seg) { if (seg.length > 1) RD.push(seg); });   /* v3(c) — 큰길 가로등 줄 */
           } else if (/^(tower|mast)$/.test(t.man_made || '') && num(t.height) >= 30) {
             var ll = e.type === 'node' ? [e.lon, e.lat] : e.geometry && e.geometry.length ? e.geometry.reduce(function (s, p, i, a) { return [s[0] + p.lon / a.length, s[1] + p.lat / a.length]; }, [0, 0]) : null;
             if (ll) TW.push({ n: t['name:ko'] || t.name || (t.man_made === 'mast' ? '송신탑' : '탑'), lat: ll[1], lon: ll[0], h: Math.min(num(t.height), 650), type: 'tower', osm: 1 });
           }
         });
-        brs = B; osmTw = TW; dbg.bridges = B.length; dbg.bridgeNames = B.map(function (b) { return b.name; }).filter(function (n, i, a) { return n && a.indexOf(n) === i; }).slice(0, 8);
+        brs = B; osmTw = TW; rds = RD; dbg.roads = RD.length; dbg.bridges = B.length; dbg.bridgeNames = B.map(function (b) { return b.name; }).filter(function (n, i, a) { return n && a.indexOf(n) === i; }).slice(0, 8);
         var old = marks; marks = makeMarks(); marks.forEach(function (m) { old.forEach(function (o2) { if (o2.L === m.L) { m.found = o2.found; m.b = o2.b; } }); });
         dbg.marks = marks.map(function (m) { return { n: m.L.n, h: m.L.h, type: m.L.type, found: m.found }; }); build();
       }
@@ -618,6 +622,14 @@
         }
         if (cur.length > 1) out.push(cur); return out;
       }
+      /* v3(c) — 남산·롯데 넓게보기: 큰길(고속·간선) 따라 18m마다 주황 가로등 점(화면 고정 크기, 밤에만) */
+      var mStreet = new T.PointsMaterial({ color: 0x000000, size: 3.2 * R.getPixelRatio(), sizeAttenuation: false, transparent: true, depthWrite: false, blending: T.AdditiveBlending }); mats.push(mStreet); extra.push({ m: mStreet, day: 0, night: 1, c: [1, .62, .26] });
+      function roadLights() {
+        if (!rds || !rds.length) return;
+        var P = [], cnt = 0;
+        rds.forEach(function (pts) { var acc = 9; for (var i = 1; i < pts.length && cnt < 9000; i++) { var a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); while (acc < L) { var f = acc / L, px = a[0] + (b[0] - a[0]) * f, pz = a[1] + (b[1] - a[1]) * f; P.push(px, hAt(px, pz) + 9, pz); cnt++; acc += 18; } acc -= L; } });
+        if (!P.length) return; var gp = new T.BufferGeometry(); gp.setAttribute('position', new T.Float32BufferAttribute(P, 3)); var pt = new T.Points(gp, mStreet); pt.frustumCulled = false; pt.renderOrder = 4; grp.add(pt); dbg.streetLights = cnt;
+      }
       function bridges() {
         if (!brs || !brs.length) return;
         var D = [], R2 = [], Q = [], S = [], F = [], Lm = [], WR = [], WV = [], WS = [], WH = [], DP = [], DS = [], DH = [];
@@ -628,7 +640,7 @@
           quad(arr, [c[3][0], y1, c[3][1]], [c[2][0], y1, c[2][1]], [c[1][0], y1, c[1][1]], [c[0][0], y1, c[0][1]]);
         }
         brs.forEach(function (br, bi) {
-          var hue = rnd(bi * 4.13 + 2.7);   /* v3 — 다리마다 다른 색 */
+          var hr = rnd(bi * 4.13 + 2.7), hue = hr < .68 ? .06 + hr * .04 : .6 + (hr - .68) * .55;   /* v3(c) — 사진처럼 대부분 주황, 일부 파랑·보라 */
           /* 4m 간격으로 다시 찍기 */
           var p = [br.pts[0]]; for (var i = 1; i < br.pts.length; i++) { var a = br.pts[i - 1], b = br.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 4)); for (var k = 1; k <= n; k++) p.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
           if (p.length < 2) return;
@@ -759,23 +771,48 @@
       function octa(m, x, z, y0, y1, r0, r1, sx, sz) { var gm = new T.CylinderGeometry(r1, r0, Math.max(.1, y1 - y0), 8, 1, false); gm.rotateY(Math.PI / 8); if (sx || sz) gm.scale(sx || 1, 1, sz || 1); gm.translate(x, (y0 + y1) / 2, z); var k = new T.Mesh(gm, m); k.castShadow = k.receiveShadow = true; grp.add(k); return k; }
       /* v3 — 롯데월드타워(사장님 사진 기준): 바닥은 넓은 둥근 사각, 위로 갈수록 곡선으로 매끈하게 좁아지는 붓 모양,
        *  네 모서리 세로 이음선(밝은 줄, 꼭대기까지), 꼭대기는 가운데가 갈라진 두 갈래(분홍·보라 조명), 은청색 유리 커튼월 */
-      var mLotSeam = basic({ color: 0xdfe9ff }); extra.push({ m: mLotSeam, day: .55, night: 1.25, c: [.9, .95, 1] });
+      var mLotSeam = basic({ color: 0xdfe9ff }); extra.push({ m: mLotSeam, day: .55, night: 1.6, c: [.95, .97, 1] });
+      /* v3(c) — 사장님 야경 사진: 몸통은 층마다 가로로 듬성듬성 켜진 띠(따뜻한 흰빛·노랑, 군데군데 빨강 점) */
+      var lotB = (function () {
+        var c = cvs(256), x = c.getContext('2d'), A = ['#fff4dc', '#ffe6b0', '#f8f0e0', '#ffd890', '#ffffff'];
+        x.fillStyle = '#05080f'; x.fillRect(0, 0, 256, 256);
+        for (var r = 0; r < 24; r++) {
+          var yy = r * 10.67 + 3, n = rnd(r * 7.1 + 3) < .3 ? 0 : 1 + Math.floor(rnd(r * 3.3 + 1) * 3);
+          for (var k = 0; k < n; k++) { var x0 = Math.floor(rnd(r * 5.7 + k * 9.1) * 200), w = 20 + Math.floor(rnd(r * 2.9 + k * 4.4) * 90); x.globalAlpha = .7 + rnd(r + k * 1.3) * .3; x.fillStyle = A[Math.floor(rnd(r * 1.9 + k * 6.1) * A.length) % A.length]; x.fillRect(x0, yy, Math.min(w, 256 - x0), 5); }
+          if (rnd(r * 11.3 + 5) < .22) { x.globalAlpha = 1; x.fillStyle = '#ff3030'; x.fillRect(Math.floor(rnd(r * 13.7) * 240), yy, 6, 5); }
+        }
+        x.globalAlpha = .35; x.fillStyle = '#9fb4d8'; for (var v = 0; v < 256; v += 16) x.fillRect(v, 0, 1, 256);
+        x.globalAlpha = 1; return tex(c, true);
+      })();
+      lotB.repeat.set(10, 9);
+      var mLotB = lam({ color: 0x9fb8d6, emissive: 0xffffff, emissiveMap: lotB, emissiveIntensity: 0 }); extra.push({ m: mLotB, ei: 1.7 });
+      /* 꼭대기 마름모 격자 조명 — 분홍·빨강·흰빛으로 천천히 바뀜 */
+      var latT = (function () {
+        var c = cvs(256), x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256);
+        x.strokeStyle = '#fff'; x.lineWidth = 14; x.lineCap = 'square';
+        [[0, 0, 256, 256], [256, 0, 0, 256], [-128, 0, 128, 256], [128, 0, 384, 256], [384, 0, 128, 256], [128, 0, -128, 256]].forEach(function (l) { x.beginPath(); x.moveTo(l[0], l[1]); x.lineTo(l[2], l[3]); x.stroke(); });
+        return tex(c, true);
+      })();
+      latT.repeat.set(8, 17);
+      var mLat = lam({ color: 0x8fa6c0, emissive: 0xff4fb0, emissiveMap: latT, emissiveIntensity: 0, side: T.DoubleSide }); extra.push({ m: mLat, lat: 1 });
+      var LATC = [new T.Color('#ff3fa8'), new T.Color('#ff2a3a'), new T.Color('#ffffff'), new T.Color('#e040ff')], latC = new T.Color();
       var mLotTip = lam({ color: 0xd9cfe8, emissive: 0xff5fc8, emissiveIntensity: 0, side: T.DoubleSide }); extra.push({ m: mLotTip, ei: 1.9 });
       function lotte(x, z, gy, H, own) {
-        var bm = own ? mLotO : mLot, BODY = .905, R0 = 41, R1 = 10.5, NL = 44, NP = 48;
+        var bm = own ? mLotO : mLotB, BODY = .905, R0 = 41, R1 = 10.5, NL = 44, NP = 48;
         function hw(t) { return R1 + (R0 - R1) * Math.pow(Math.max(0, 1 - Math.pow(t, 2.3)), .82); }      /* 아래는 거의 곧게, 위에서 곡선으로 좁아짐 */
         function sq(a, w) { var c = Math.cos(a), sn = Math.sin(a), e = 2 / 4.2; return [Math.sign(c) * Math.pow(Math.abs(c), e) * w, Math.sign(sn) * Math.pow(Math.abs(sn), e) * w]; }   /* 둥근 사각(초타원) */
         var P = [], U = [], I = [];
         for (var j = 0; j <= NL; j++) { var t = j / NL, w = hw(t), y = gy - 1.5 + (H * BODY + 1.5) * t; for (var i = 0; i <= NP; i++) { var q = sq(i / NP * Math.PI * 2 + Math.PI / 4, w); P.push(x + q[0], y, z + q[1]); U.push(i / NP, t); } }
         for (j = 0; j < NL; j++) for (i = 0; i < NP; i++) { var A = j * (NP + 1) + i, B = A + NP + 1; I.push(A, B, A + 1, A + 1, B, B + 1); }
         var gm = new T.BufferGeometry(); gm.setAttribute('position', new T.Float32BufferAttribute(P, 3)); gm.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); gm.setIndex(I); gm.computeVertexNormals();
-        var body = new T.Mesh(gm, bm); body.castShadow = body.receiveShadow = true; grp.add(body); if (own) grp.add(new T.LineSegments(new T.EdgesGeometry(gm, 30), mE));
+        var LAT0 = Math.round(NL * .84), cut = LAT0 * NP * 6; gm.addGroup(0, cut, 0); gm.addGroup(cut, I.length - cut, 1);   /* 위쪽 16%는 마름모 격자 조명 */
+        var body = new T.Mesh(gm, [bm, own ? mCrownO : mLat]); body.castShadow = body.receiveShadow = true; grp.add(body); if (own) grp.add(new T.LineSegments(new T.EdgesGeometry(gm, 30), mE));
         /* 네 모서리 이음선 — 바닥부터 꼭대기까지 밝은 세로 줄 */
         var SP = [];
-        [0, 1, 2, 3].forEach(function (k) {
-          var a0 = k * Math.PI / 2 + Math.PI / 4;
+        [0, 1, 2, 3, 4, 5, 6, 7].forEach(function (k) {      /* 0~3 모서리 · 4~7 면 가운데 세로선 */
+          var a0 = k < 4 ? k * Math.PI / 2 + Math.PI / 4 : (k - 4) * Math.PI / 2;
           for (var jj = 0; jj < NL; jj++) {
-            var t0 = jj / NL, t1 = (jj + 1) / NL, w0 = hw(t0) + .35, w1 = hw(t1) + .35, y0 = gy + H * BODY * t0, y1 = gy + H * BODY * t1, d = .9;
+            var t0 = jj / NL, t1 = (jj + 1) / NL, w0 = hw(t0) + .35, w1 = hw(t1) + .35, y0 = gy + H * BODY * t0, y1 = gy + H * BODY * t1, d = k > 3 ? .6 : 1.25;
             var a = sq(a0 - d / Math.max(w0, 1), w0), b = sq(a0 + d / Math.max(w0, 1), w0), c = sq(a0 + d / Math.max(w1, 1), w1), e = sq(a0 - d / Math.max(w1, 1), w1);
             SP.push(x + a[0], y0, z + a[1], x + b[0], y0, z + b[1], x + c[0], y1, z + c[1], x + a[0], y0, z + a[1], x + c[0], y1, z + c[1], x + e[0], y1, z + e[1]);
           }
@@ -787,12 +824,12 @@
           var NB = 10, M = 18, PP = [], II = [], UU = [];
           for (var jb = 0; jb <= NB; jb++) {
             var tb = jb / NB, wb = w0 * (1 - .78 * Math.pow(tb, 1.3)), yb = y0 + (y1 - y0) * tb;
-            for (var ib = 0; ib < M; ib++) { var ang = ib < 17 ? -Math.PI / 2 + ib / 16 * Math.PI : -Math.PI / 2, qq = sq(ang, wb); PP.push(x + sd * (qq[0] + gap), yb, z + qq[1]); UU.push(ib / (M - 1), tb); }
+            for (var ib = 0; ib < M; ib++) { var ang = ib < 17 ? -Math.PI / 2 + ib / 16 * Math.PI : -Math.PI / 2, qq = sq(ang, wb); PP.push(x + sd * (qq[0] + gap), yb, z + qq[1]); UU.push(ib / (M - 1) * .5, tb * .12); }
           }
           for (jb = 0; jb < NB; jb++) for (var ib2 = 0; ib2 < M - 1; ib2++) { var A2 = jb * M + ib2, B2 = A2 + M; II.push(A2, B2, A2 + 1, A2 + 1, B2, B2 + 1); }
           var top0 = NB * M; for (ib2 = 1; ib2 < 16; ib2++) II.push(top0, top0 + ib2, top0 + ib2 + 1);
           var gb = new T.BufferGeometry(); gb.setAttribute('position', new T.Float32BufferAttribute(PP, 3)); gb.setAttribute('uv', new T.Float32BufferAttribute(UU, 2)); gb.setIndex(II); gb.computeVertexNormals();
-          var mb = new T.Mesh(gb, own ? mCrownO : mLotTip); mb.castShadow = true; grp.add(mb);
+          var mb = new T.Mesh(gb, own ? mCrownO : mLat); mb.castShadow = true; grp.add(mb);
         });
         beams = []; for (var bi = 0; bi < 4; bi++) { var cg = new T.ConeGeometry(26, 420, 12, 1, true); cg.translate(0, -210, 0); cg.rotateX(Math.PI); var bm2 = new T.Mesh(cg, mBeam); bm2.position.set(x, y1, z); bm2.userData.ph = bi * Math.PI / 2; grp.add(bm2); beams.push(bm2); }
       }
@@ -837,6 +874,7 @@
           if (e.wave) { e.m.uniforms.uT.value = t; e.m.uniforms.uN.value = nf; }
           else if (e.beam) { e.m.opacity = nf * .16; for (var bj = 0; bj < beams.length; bj++) { var bm = beams[bj], an = t * .22 + bm.userData.ph; bm.rotation.set(Math.cos(an) * .55, 0, Math.sin(an) * .55); } }
           else if (e.band) { e.band.offset.x = (t / 9) % 1; e.m.emissive.copy(cycle(t + 4, 16)); e.m.emissiveIntensity = .12 + nf * 1.9; }
+          else if (e.lat) { var lu = (t / 7) % 1 * LATC.length, li = Math.floor(lu), lf = lu - li; lf = lf * lf * (3 - 2 * lf); e.m.emissive.copy(latC.copy(LATC[li % LATC.length]).lerp(LATC[(li + 1) % LATC.length], lf)); e.m.emissiveIntensity = nf * 2.2; }
           else if (e.cyc) { e.m.emissive.copy(cycle(t, e.cyc)); e.m.emissiveIntensity = nf * e.ei; }
           else if (e.hue) { hueC.setHSL((t / 14) % 1, .85, .55); e.m.emissive.copy(hueC); e.m.emissiveIntensity = nf * 1.6; }
           else if (e.beacon) { var bp = (t % 2.6) / 2.6, bo = bp < .32 ? Math.sin(bp / .32 * Math.PI) : 0; e.m.opacity = (.08 + .92 * bo) * Math.max(.6, nf); }
@@ -977,7 +1015,7 @@
         });
         if (b.length) { var gm = new T.BufferGeometry(); gm.setAttribute('position', new T.Float32BufferAttribute(b, 3)); grp.add(new T.Mesh(gm, mO)); }
         var pin = new T.Mesh(new T.ConeGeometry(5, 13, 4).rotateX(Math.PI), mO), at = feats && feats.own ? feats.own.m : [0, 0]; pin.position.set(at[0], (feats && feats.own ? top : hAt(0, 0)) + 13, at[1]); pin.scale.setScalar(Math.max(1, HALF / 300)); grp.add(pin);
-        dbg.beacons = 0; dbg.roofReds = 0; bridges(); landmarks();
+        dbg.beacons = 0; dbg.roofReds = 0; bridges(); roadLights(); landmarks();
         if (feats) feats.list.filter(function (b) { return b.t.h >= 60 && !b.t.lm; }).slice(0, 30).forEach(function (b) { var sp = new T.Sprite(mBeacon); sp.position.set(b.m[0], (b.top || b.t.h) + 1.5, b.m[1]); sp.scale.setScalar(.022); grp.add(sp); dbg.roofReds = (dbg.roofReds || 0) + 1; });
         applyWide();
         R.shadowMap.needsUpdate = true; info(); draw();
