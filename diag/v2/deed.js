@@ -97,6 +97,16 @@
     R.none = /기록사항\s*없음/.test(t);
     R.trust = R.other.filter(function (x) { return x === '신탁'; }).length;
     R.tax = (ul.match(/국세|지방세|세무서|한국자산관리공사/g) || []).length;
+    /* 목적이 두 글자인 항목(「3번 압류」)은 entries 앞글자 규칙에 빠질 수 있어 한 번 더 확인한다 */
+    (function () {
+      var rx = /(?:^|\s)\d{1,3}(?:-\d{1,3})?번?\s*(가압류|압류|가처분|가등기|예고등기|신탁|경매개시결정)(?=[\s,.]|$)/g, mm;
+      while ((mm = rx.exec(t))) {
+        var k = mm[1];
+        if (k === '압류' || k === '가압류' || k === '가처분') { if (R.seize.indexOf(k) < 0) R.seize.push(k); }
+        else if (k === '경매개시결정') { if (!R.auction) R.auction = (/강제/.test(t) ? '강제' : '임의') + '경매개시결정'; }
+        else if (R.other.indexOf(k) < 0) R.other.push(k);
+      }
+    })();
     return R;
   }
   function lines(R) {
