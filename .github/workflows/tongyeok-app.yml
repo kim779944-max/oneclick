@@ -39,10 +39,11 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
 
       - name: bundletool
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          URL=$(curl -sSL https://api.github.com/repos/google/bundletool/releases/latest | jq -r '.assets[].browser_download_url' | grep -m1 'bundletool-all.*\.jar$')
-          echo "bundletool: $URL"
-          curl -sSL -o "$RUNNER_TEMP/bundletool.jar" "$URL"
+          gh release download -R google/bundletool --pattern 'bundletool-all-*.jar' -O "$RUNNER_TEMP/bundletool.jar"
+          ls -l "$RUNNER_TEMP/bundletool.jar"
 
       - name: 빌드
         env:
