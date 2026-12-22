@@ -2,6 +2,7 @@ name: 더통역 앱 빌드 (APK·AAB)
 # apk/thetongyeok 또는 웹 원본 thetongyeok/index.html 이 바뀌면 앱을 새로 만든다.
 # 결과는 실행 화면 아래 Artifacts 의 thetongyeok-app (시험용 APK + 플레이용 서명 전 AAB).
 # 서명 키·비밀은 쓰지 않는다. 플레이 업로드용 서명은 사장님 PC 에서 sign_aab.sh 로.
+# Gradle(AGP 8.13) + Play Billing 9.2.1. 화면은 빌드 때 thetongyeok/index.html 을 복사.
 
 on:
   workflow_dispatch:
@@ -31,25 +32,20 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
-      - name: Android SDK (android-36, build-tools 36.0.0)
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: 빌드 (시험용 APK + 플레이용 AAB)
+        working-directory: apk/thetongyeok
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
-
-      - name: bundletool
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download -R google/bundletool --pattern 'bundletool-all-*.jar' -O "$RUNNER_TEMP/bundletool.jar"
-          ls -l "$RUNNER_TEMP/bundletool.jar"
-
-      - name: 빌드
-        env:
-          BUILD_TOOLS: 36.0.0
-          ANDROID_API: '36'
-        run: BUNDLETOOL="$RUNNER_TEMP/bundletool.jar" bash apk/thetongyeok/build.sh
+          gradle --no-daemon assembleDebug bundleRelease
+          mkdir -p out
+          cp app/build/outputs/apk/debug/app-debug.apk out/thetongyeok-debug.apk
+          cp app/build/outputs/bundle/release/app-release.aab out/thetongyeok-unsigned.aab
+          ls -l out
 
       - uses: actions/upload-artifact@v4
         with:

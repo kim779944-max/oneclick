@@ -356,7 +356,32 @@ body.cap-view #talk .msg{display:none}
 const $ = (s) => document.querySelector(s);
 const NATIVE = window.KTSNative || null;      // APK 안에서만 존재
 const HTTP = window.KTShttp || null;
-const SPLIT_OK = !!(NATIVE && typeof NATIVE.speakPan === 'function');   /* 좌우 분리는 앱(기기 음성 좌우 지정)에서만 */
+/* 좌우 분리 이용권: 처음 켠 날 하루 무료 체험 → 그 뒤 웹은 앱 안내, 앱은 9,900원 한 번 결제로 계속 */
+const TRIAL_KEY = 'thetongyeok.splitTrial';
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function inApp() { return !!(NATIVE && typeof NATIVE.splitAccess === 'function'); }
+/** { ok, why: 'paid' | 'new' | 'trial' | 'expired', price } */
+function splitAccess() {
+  if (inApp()) {
+    try {
+      const a = JSON.parse(NATIVE.splitAccess());
+      if (a.unlocked) return { ok: true, why: 'paid', price: a.price };
+      if (!a.trialDay) return { ok: true, why: 'new', price: a.price };
+      return { ok: a.trialDay === a.today, why: a.trialDay === a.today ? 'trial' : 'expired', price: a.price };
+    } catch (e) { /* 아래 웹 방식 */ }
+  }
+  let d = '';
+  try { d = localStorage.getItem(TRIAL_KEY) || ''; } catch (e) {}
+  if (!d) return { ok: true, why: 'new' };
+  return d === todayStr() ? { ok: true, why: 'trial' } : { ok: false, why: 'expired' };
+}
+function markTrial() {
+  if (inApp() && typeof NATIVE.startTrial === 'function') { try { NATIVE.startTrial(); } catch (e) {} return; }
+  try { if (!localStorage.getItem(TRIAL_KEY)) localStorage.setItem(TRIAL_KEY, todayStr()); } catch (e) {}
+}
 
 const state = {
   mode: 'talk',
@@ -1223,7 +1248,7 @@ function load() {
     if (o.size) state.size = o.size;
     if (o.geminiKey) state.geminiKey = o.geminiKey;
     if (o.showOrig) state.showOrig = true;
-    if (o.audioMode === 'normal' || ((o.audioMode === 'split' || o.audioMode === 'swap') && SPLIT_OK)) state.audioMode = o.audioMode;
+    if (o.audioMode === 'normal' || ((o.audioMode === 'split' || o.audioMode === 'swap') && splitAccess().ok)) state.audioMode = o.audioMode;
     if (typeof o.hsAuto === 'boolean') state.hsAuto = o.hsAuto;
     if (typeof o.capView === 'boolean') state.capView = o.capView;
     document.querySelectorAll('#segLang button').forEach(b => b.classList.toggle('on', b.getAttribute('data-lang') === state.lang));
@@ -1327,7 +1352,10 @@ const TTS_API = (/pages\.dev$|^localhost$|^127\./.test(location.hostname) ? '' :
 const AUD = { ctx: null, src: null, tok: 0, headset: 'unknown', lastFail: '' };
 
 function splitActive() {
-  if (!SPLIT_OK) return false;                                /* 웹: 좌우 분리는 앱 전용 */
+  if (state.audioMode !== 'normal' && !splitAccess().ok) {   /* 체험 하루가 지나면(자정 넘김 포함) 양쪽으로 */
+    state.audioMode = 'normal'; reflectAudio(); save(); splitLocked();
+    return false;
+  }
   if (state.audioMode === 'normal') return false;
   if (state.hsAuto && AUD.headset === 'no') return false;   /* 이어폰 없음 → 양쪽 */
   return true;
@@ -1516,14 +1544,45 @@ function reflectAudio() {
   document.querySelectorAll('#segAudio button').forEach(b => b.classList.toggle('on', b.getAttribute('data-audio') === state.audioMode));
   const hs = $('#hsAuto'); if (hs) hs.checked = state.hsAuto;
   const cb = $('#capBody'); if (cb) cb.classList.toggle('flip', state.audioMode === 'swap');
+  if (typeof paintLocks === 'function') paintLocks();
 }
-const SPLIT_LOCK_MSG = '<b>좌우 분리</b>는 구글 플레이 <b>더통역 앱</b>(유료)에서 쓸 수 있어요 · 출시 준비 중';
+function splitLockMsg() {
+  const a = splitAccess();
+  if (inApp()) return '<b>좌우 분리</b> 무료 체험(첫날 하루)이 끝났어요 · <b>' + (a.price || '9,900원') + '</b> 한 번 결제로 계속 쓸 수 있어요 '
+    + '<button class="gh" style="height:32px;padding:0 10px;margin-left:4px" onclick="try{window.KTSNative.buyUnlock()}catch(e){}">결제하고 열기</button>';
+  return '<b>좌우 분리</b> 무료 체험(첫날 하루)이 끝났어요 · 구글 플레이 <b>더통역 앱</b>에서 계속 쓸 수 있어요(출시 준비 중)';
+}
 function splitLocked() {
-  setStatus($('#talkStatus'), SPLIT_LOCK_MSG);
-  const n = $('#audioNote'); if (n) n.innerHTML = SPLIT_LOCK_MSG + '. 웹에서는 양쪽 같게 들립니다.';
+  const m = splitLockMsg();
+  setStatus($('#talkStatus'), m);
+  const n = $('#audioNote'); if (n) n.innerHTML = m;
 }
+/* 좌우 분리 버튼들: 잠겼으면 자물쇠, 체험 중이면 안내 */
+function paintLocks() {
+  const a = splitAccess();
+  document.querySelectorAll('#segAudio button[data-audio="split"], #segAudio button[data-audio="swap"], #testL, #testR').forEach(b => {
+    if (!b.dataset.label) b.dataset.label = b.textContent.trim();
+    b.textContent = (a.ok ? '' : '🔒 ') + b.dataset.label;
+    b.style.opacity = a.ok ? '' : '.6';
+  });
+  const n = $('#audioNote');
+  if (!n) return;
+  if (!n.dataset.base) n.dataset.base = n.innerHTML;
+  if (!a.ok) n.innerHTML = splitLockMsg();
+  else if (a.why === 'trial') n.innerHTML = '<b>오늘 하루 좌우 분리 무료 체험 중</b>' + (inApp() ? ' · 내일부터는 ' + (a.price || '9,900원') + ' 한 번 결제' : ' · 내일부터는 구글 플레이 더통역 앱에서') + '. ' + n.dataset.base;
+  else if (a.why === 'new') n.innerHTML = '<b>좌우 분리는 처음 켠 날 하루 무료</b>로 써 볼 수 있어요. ' + n.dataset.base;
+  else n.innerHTML = n.dataset.base;
+}
+window.__ktsUnlock = function () { paintLocks(); reflectAudio(); };   /* 앱: 결제·환불 상태가 바뀌면 */
 function setAudioMode(m) {
-  if (m !== 'normal' && !SPLIT_OK) { splitLocked(); m = 'normal'; }   /* 웹: 좌우 분리·바꾸기 막음(앱 전용) */
+  if (m !== 'normal') {
+    const a = splitAccess();
+    if (!a.ok) { splitLocked(); m = 'normal'; }
+    else if (a.why === 'new') {                                   /* 처음 켠 날 = 체험 시작 */
+      markTrial();
+      setStatus($('#talkStatus'), '<b>좌우 분리 무료 체험 시작</b> · 오늘 하루 쓸 수 있어요');
+    }
+  }
   state.audioMode = m;
   if (m === 'normal') stopPanned();
   else audioUnlock();
@@ -1531,7 +1590,7 @@ function setAudioMode(m) {
 }
 const AUDIO_NEXT = { normal: 'split', split: 'swap', swap: 'normal' };
 $('#audioChip').onclick = () => {
-  if (!SPLIT_OK) { setAudioMode('split'); return; }
+  if (!splitAccess().ok) { splitLocked(); return; }
   setAudioMode(AUDIO_NEXT[state.audioMode] || 'normal');
   const t = $('#audioChipTx').textContent;
   setStatus($('#talkStatus'), '<b>소리 출력</b> · ' + t);
@@ -1540,13 +1599,8 @@ document.querySelectorAll('#segAudio button').forEach(b => {
   b.onclick = () => setAudioMode(b.getAttribute('data-audio'));
 });
 $('#hsAuto').onchange = e => { state.hsAuto = !!e.target.checked; reflectAudio(); save(); };
-$('#testL').onclick = () => (SPLIT_OK ? testSide(-1) : splitLocked());
-$('#testR').onclick = () => (SPLIT_OK ? testSide(1) : splitLocked());
-if (!SPLIT_OK) {                                   /* 웹: 좌우 분리 버튼에 자물쇠 표시 */
-  document.querySelectorAll('#segAudio button[data-audio="split"], #segAudio button[data-audio="swap"], #testL, #testR')
-    .forEach(b => { b.textContent = '🔒 ' + b.textContent.trim(); b.style.opacity = '.6'; });
-  const n = $('#audioNote'); if (n) n.innerHTML = SPLIT_LOCK_MSG + '. 웹에서는 양쪽 같게 들립니다.';
-}
+$('#testL').onclick = () => (splitAccess().ok ? testSide(-1) : splitLocked());
+$('#testR').onclick = () => (splitAccess().ok ? testSide(1) : splitLocked());
 if (navigator.mediaDevices && 'ondevicechange' in navigator.mediaDevices) {
   navigator.mediaDevices.addEventListener('devicechange', detectHeadset);
 }
