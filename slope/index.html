@@ -8,12 +8,12 @@ addEventListener('error', function (e) { if (e.message) __ktsE(String(e.message)
 <script src="/shared/kts-parcel.js?v=20261210a"></script><!-- 474 지번 승계 -->
 <script src="/shared/kts-set1.js?v=20261210a"></script><!-- 481 통합 리포트 넘김 -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>KTS 지번·경사도 지도 — 지번 넣으면 그 자리 경사도가 그림으로 (하루 3건 무료)</title>
+<title>KTS 지번·경사도 지도 — 지번 넣으면 그 자리 경사도가 그림으로 (중개사 전용 · 평균 경사 숫자만 무료)</title>
 <!-- 458 — 링크 썸네일(카톡·페북). 이미지를 바꿀 때는 파일 이름을 새로 짓는다 -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="KTS 원클릭">
 <meta property="og:title" content="지번 하나로, 경사도가 그림으로 — KTS 지번·경사도 지도">
-<meta property="og:description" content="지번을 넣으면 필지 경계와 주변 경사도(°·%)·표고·향·단면이 5m 격자 그림으로 나옵니다. 하루 3건 무료.">
+<meta property="og:description" content="지번을 넣으면 필지 경계와 주변 경사도(°·%)·표고·향·단면이 5m 격자 그림으로 나옵니다. 중개사 전용, 평균 경사 숫자만 무료.">
 <meta property="og:url" content="https://autooneclick.com/slope/">
 <meta property="og:image" content="https://autooneclick.com/slope/og_20261209.jpg">
 <meta property="og:image:width" content="1200">
@@ -21,9 +21,9 @@ addEventListener('error', function (e) { if (e.message) __ktsE(String(e.message)
 <meta property="og:image:alt" content="경사도 지도 화면 — 지번 하나로 경사도가 그림으로">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="지번 하나로, 경사도가 그림으로">
-<meta name="twitter:description" content="주변 경사도·표고·향·단면을 5m 격자 그림으로. 하루 3건 무료.">
+<meta name="twitter:description" content="주변 경사도·표고·향·단면을 5m 격자 그림으로. 중개사 전용, 평균 경사 숫자만 무료.">
 <meta name="twitter:image" content="https://autooneclick.com/slope/og_20261209.jpg">
-<meta name="description" content="지번·주소를 넣으면 필지 위치와 경계, 주변 경사도(°·%)·표고·향·단면을 5m 격자 그림으로 보여 줍니다. 하루 3건 무료(자정 초기화), 10건권 9,000원.">
+<meta name="description" content="지번·주소를 넣으면 필지 위치와 경계, 주변 경사도(°·%)·표고·향·단면을 5m 격자 그림으로 보여 줍니다. 중개사 전용, 평균 경사 숫자만 무료. 그림 전체·저장·손님용 1장은 10건권 9,000원.">
 <meta name="theme-color" content="#0A1128">
 <meta name="format-detection" content="telephone=no">
 <link rel="icon" href="/assets/icons/slope-32.png" sizes="32x32">
@@ -483,6 +483,11 @@ details.adv .keyrow{margin-top:7px}
 /* 031 2차 감수 — 아래 고정 배너(바탕화면에 두기)에 마지막 칸 문구가 가리지 않게 */
 #app main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .ks-pn{margin:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));font-size:12px;color:var(--amber2);min-height:20px}
+/* 평균 경사 숫자만 무료 — 그림 전체는 유료 */
+.locktag{display:none;position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);z-index:6;background:rgba(8,14,30,.92);border:1px solid rgba(255,107,0,.65);color:#FFD9A6;border-radius:999px;padding:8px 14px;font-size:12px;font-weight:900;white-space:nowrap;pointer-events:none}
+body.slope-locked .locktag{display:block}
+body.slope-locked #mapcv,body.slope-locked #cv3d{filter:blur(7px) saturate(.55)}
+body.slope-locked .legend,body.slope-locked #sBase,body.slope-locked #pxStat,body.slope-locked #foldProf{display:none!important}
 </style><script>function ktsYMD(d){d=d||new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}</script>
 <link rel="manifest" href="/shared/pwa/slope.webmanifest"></head>
 <body>
@@ -492,7 +497,7 @@ details.adv .keyrow{margin-top:7px}
   <img class="hicon" src="/slope/icon-192.png" alt="" width="20" height="20">
   <span class="brand">KTS <i>경사도 지도</i></span>
   <span class="sp"></span>
-  <span class="st" id="planTag">하루 3건 무료</span>
+  <span class="st" id="planTag">평균 숫자만 무료</span>
 </header>
 <nav class="setnav" aria-label="1호 세트">
   <a href="/area/" id="setArea">면적 그리기 <b>→</b></a>
@@ -504,11 +509,11 @@ details.adv .keyrow{margin-top:7px}
 <main>
   <div class="hero">
     <h1>지번 하나로, 그 자리의<br><b>필지 경사도</b>가 그림으로</h1>
-    <p>필지 위치 · 주변 경사(°·%) · 표고 · 향 · 단면을 5m 격자 지도 위에 바로 그립니다.</p>
+    <p>중개사 전용입니다. 평균 경사 숫자는 무료로 확인하고, 손님한테 보여줄 그림 전체·저장·손님용 1장은 10건권 9,000원입니다.</p>
   </div>
 
   <section class="card">
-    <h2><i>1</i>지번·주소로 찾기<small id="freeTag">하루 3건 무료</small></h2>
+    <h2><i>1</i>지번·주소로 찾기<small id="freeTag">평균 숫자만 무료</small></h2>
     <form class="srch" id="sf" novalidate>
       <input id="q" type="search" inputmode="search" placeholder="예) 가평군 조종면 신하리" aria-label="지번 또는 주소" autocomplete="off">
       <button type="submit" id="qGo">찾기</button>
@@ -527,7 +532,7 @@ details.adv .keyrow{margin-top:7px}
     <div class="mapwrap bleed">
       <button type="button" class="fsbtn" id="fsBtn" aria-label="전체화면" title="전체화면">⛶</button>
       <div class="fsbar" id="fsBar" role="group" aria-label="전체화면 스위치"><button type="button" data-f="2d">2D</button><button type="button" data-f="3d">3D</button><button type="button" data-f="arrow">화살표</button><button type="button" data-f="px">픽셀</button><button type="button" data-f="leg">범례 접기</button><span class="sp"></span><button type="button" data-f="x" aria-label="전체화면 닫기">✕ 닫기</button></div>
-      <div class="demotag" id="demoTag">예시 지점입니다 — 위에 지번을 넣으면 내 땅으로 바뀝니다</div>
+      <div class="demotag" id="demoTag">예시 지점입니다 — 위에 지번을 넣으면 내 땅으로 바뀝니다</div><div class="locktag" id="lockTag">🔒 그림 전체는 유료 · 평균 경사 숫자만 무료</div>
       <canvas id="mapcv" width="360" height="392" aria-label="경사도 지도"></canvas>
       <canvas id="cv3d" class="hide" aria-label="3D 지형"></canvas>
       <div class="ui3d" id="ui3d">
@@ -658,23 +663,23 @@ details.adv .keyrow{margin-top:7px}
   </details>
 
   <details class="card cfold" id="foldPlan">
-    <summary><h2><i>7</i>이용 요금<small>하루 3건 무료 · 10건권 9,000원</small></h2></summary>
+    <summary><h2><i>7</i>이용 요금<small>평균 숫자만 무료 · 10건권 9,000원</small></h2></summary>
     <div class="plans">
       <div class="plan on" id="planFree"><span class="ck"></span><span class="pk">FREE</span><b>무료</b>
-        <span class="pr">하루 3건</span><span class="ds">매일 자정에 다시 채워짐</span></div>
+        <span class="pr">평균 숫자만</span><span class="ds">그림 전체·저장·손님용 1장은 유료</span></div>
       <div class="plan" id="planTen"><span class="ck"></span><span class="pk">10건권</span><b>실무용</b>
         <span class="pr">9,000원</span><span class="ds">10건 · 건당 900원</span></div>
     </div>
-    <div class="meter"><span>오늘 남은 무료</span><span class="dots" id="dots"><i></i><i></i><i></i></span><b id="leftN">3곳</b></div>
+    <div class="meter"><span>이용권 남은 건수</span><span class="dots" id="dots"><i></i><i></i><i></i></span><b id="leftN">0건</b></div>
     <div class="unlock" id="unlock">
-      <span id="ulMsg">이용권 코드를 넣으면 10건이 열립니다. 크몽에서 결제하면 이용권 코드가 바로 옵니다.</span>
+      <span id="ulMsg">크몽에서 결제 후 받은 이용권 코드를 넣으면 10건이 열립니다.</span>
       <div class="r" id="ulRow">
         <input id="ulCode" placeholder="이용권 코드 (예: SL2611-1234)" autocomplete="off">
         <button type="button" id="ulGo">확인</button>
       </div>
     </div>
-    <a class="btn" id="buy" href="https://kmong.com/gig/886727" target="_blank" rel="noopener">10건권 9,000원 · 크몽에서 바로 결제 →</a>
-    <p class="note">· 하루 3건 무료를 다 쓰면 새 지번은 <b>미리보기(워터마크)</b>로 열리고, 저장한 그림에 안내선이 들어갑니다. 자정(한국시간 0시)에 다시 3건이 채워집니다.</p>
+    <a class="btn" id="buy" href="https://kmong.com/gig/884339" target="_blank" rel="noopener">10건권 9,000원 · 크몽에서 바로 결제 →</a>
+    <p class="note">· 평균 경사 숫자는 무료입니다. 그림 전체·저장·손님용 1장은 이용권이 있어야 열립니다.</p>
   </details>
 
   <!-- 031·540~543 — 사진으로 경사도 · 정면 경사도 · 거리재기 (「똑똑한 카메라」 원리 편입, 칸 단위) -->
@@ -786,23 +791,22 @@ var LS={get:function(k,d){try{var v=localStorage.getItem(k);return v==null?d:v}c
 /* 기본 Vworld 오픈키 — 서비스 URL https://autooneclick.com 전용.
    6번 카드에 아무 키도 넣지 않아도 이 키로 연결된다. 6번 카드에서 직접 비우면 그때부터는 쓰지 않는다. */
 var DEFAULT_VW_KEY=((window.KTS_GOV||{}).vwKey||'');
-/* 오늘 날짜(한국시간 YYYY-MM-DD) — 하루 3건 무료를 자정에 다시 채우는 기준 */
+/* 날짜 키는 예전 저장값 호환용으로만 남긴다. 일일 무료는 폐지했다. */
 function todayKey(){var t=new Date().getTime()+9*3600*1000, d=new Date(t);return d.getUTCFullYear()+'-'+('0'+(d.getUTCMonth()+1)).slice(-2)+'-'+('0'+d.getUTCDate()).slice(-2)}
 var S={
   lat:37.8319, lon:127.3668, zoom:16.2,
   lay:{arrow:0,slope:0,cont:1,grid:0,parcel:0,zone:0,sat:0,px:1},
   op:0.38, radius:100, addr:'가평 · 신하리 일대(예시 지점)', profile:'both',
   key:(function(){var v=LS.get('kts_slope_vk',null); return v==null?DEFAULT_VW_KEY:v})(), demTpl:LS.get('kts_slope_dem',''),
-  free:(function(){var d=todayKey();if(LS.get('kts_slope_day','')!==d){LS.set('kts_slope_day',d);LS.set('kts_slope_free','0');return 0}return parseInt(LS.get('kts_slope_free','0'),10)||0})(),
+  free:3, /* 일일 무료 폐지 — 평균 경사 숫자만 무료, 그림·저장은 이용권 필요 */
   cred:parseInt(LS.get('kts_slope_cred','0'),10)||0,
   seen:(function(){try{var a=JSON.parse(LS.get('kts_slope_seen','[]'));return Array.isArray(a)?a:[]}catch(e){return []}})(),
-  preview:false, counted:null, hits:[]
+  preview:true, counted:null, countedUnlocked:false, hits:[]
 };
-setTimeout(function(){ try{ srvSync() }catch(e){} },0);   /* 034 — 서버 무료 횟수(있으면 정본) */
 function master(){return window.KTS_MASTER===true||(window.KTS&&window.KTS.isMaster&&window.KTS.isMaster())}
 function saveQ(){LS.set('kts_slope_day',todayKey());LS.set('kts_slope_free',String(S.free));LS.set('kts_slope_cred',String(S.cred));LS.set('kts_slope_seen',JSON.stringify(S.seen.slice(-40)))}
-/* 날짜가 바뀌었으면 무료 3건을 다시 채운다(페이지를 켜 둔 채로 자정이 지나도 적용) */
-function rollDay(){var d=todayKey();if(LS.get('kts_slope_day','')===d)return false;LS.set('kts_slope_day',d);LS.set('kts_slope_free','0');S.free=0;S.preview=false;S.counted=null;return true}
+/* 일일 무료 폐지 — 날짜가 바뀌어도 무료 그림은 다시 채워지지 않는다 */
+function rollDay(){return false}
 /* 검수용 읽기 전용 상태(손님 화면에는 영향 없음) — 줌·필지 확인 */
 window.__KTS_ST=function(){ return {zoom:S.zoom, tileZ:clamp(Math.round(S.zoom),3,TZMAX), maxZoom:ZMAX,jibun:(PC&&PC.jibun)||'', pnu:(PC&&PC.pnu)||'', pcLoaded:!!PC, bb:(PC&&PC.bb)||null} };
 /* 203 검수용 읽기 전용 — 필지 실패 상태·안내 표시 여부(화면·동작 영향 없음) */
@@ -1241,7 +1245,7 @@ function parcelArea(rings,latC){
   var s=0; for(var i=0;i<rings.length;i++) s+=ringAreaSigned(rings[i],latC);
   return Math.abs(s);
 }
-/* 203 (2026-11-24) — 필지 경계를 못 읽었을 때의 안내. 표시·문구만 담당하며 계산·단가·무료 3건 규칙과 무관. */
+/* 203 (2026-11-24) — 필지 경계를 못 읽었을 때의 안내. 표시·문구만 담당하며 계산·단가·요금 규칙과 무관. */
 function pcOffHost(){ var h=''; try{ h=(location.hostname||'').toLowerCase() }catch(e){} return !(h==='autooneclick.com'||h==='www.autooneclick.com') }
 function pcHelp(){
   var st=(PCF&&PCF.st)||'', h=''; try{ h=location.hostname||'' }catch(e){}
@@ -1720,7 +1724,9 @@ function paintResult(){
   if(X){ var v=verdictOf(X.mean,X.p95,X.g15p,X.g25p); vd.className='verdict'+(v.c?' '+v.c:''); vd.innerHTML='<b>'+v.t+'</b><span>'+v.s+'</span>' }
   else { vd.className='verdict'; vd.innerHTML='<b>계산 중…</b><span>필지 격자를 채우는 중입니다</span>' }
   $('#resTag').textContent=X?(X.lab+' 평균 '+fmt(X.mean,1)+'°'):'계산 중…';
+  S.avgText=X?fmt(X.mean,1)+'°':null;
   if(typeof slopeBasePaint==='function') slopeBasePaint();
+  if(typeof applySlopeLock==='function') applySlopeLock();
 }
 function pctOf(deg){return fmt(Math.tan(deg*Math.PI/180)*100,0)+'%'}
 function dirName(a){
@@ -1850,48 +1856,54 @@ document.querySelectorAll('.prof button').forEach(function(b){
 });
 
 /* ---------------- 검수/이용권 ---------------- */
-function quotaLeft(){ return master()?999:(S.free<3?3-S.free:S.cred) }
+function quotaLeft(){ return master()?999:S.cred }
+function applySlopeLock(){
+  document.body.classList.toggle('slope-locked',!!S.preview);
+  if(!S.preview) return;
+  ['kEl','kSl','kMax','kRng','kAsp'].forEach(function(id){ var el=document.getElementById(id); if(el) el.innerHTML='유료'; });
+  var bEl=$('#bEl'), bSl=$('#bSl'); if(bEl) bEl.textContent='표고 유료'; if(bSl) bSl.textContent='경사 그림 유료';
+  var dist=$('#dist'); if(dist) dist.innerHTML=S.avgText?('평균 경사 <b>'+S.avgText+'</b> · 그림 전체·저장·손님용 1장은 10건권 9,000원'):'평균 경사 숫자는 무료입니다 · 그림 전체는 10건권 9,000원';
+  var vd=$('#vd'); if(vd&&S.avgText) vd.innerHTML='<b>평균 경사 '+S.avgText+'</b><span>중개사 전용 · 그림 전체·저장·손님용 1장은 이용권이 있어야 열립니다.</span>';
+}
+function lockGate(){
+  if(!S.preview) return false;
+  toast('평균 경사 숫자만 무료입니다 · 그림 전체·저장·손님용 1장은 10건권 9,000원');
+  var f=$('#foldPlan'); if(f){ f.open=true; f.scrollIntoView({behavior:'smooth',block:'start'}); }
+  return true;
+}
 function paintQuota(){
-  if(rollDay()) S.preview=false;
-  var left=master()?'전체':(S.free<3?(3-S.free)+'곳':(S.cred>0?S.cred+'건':'0'));
-  $('#leftN').textContent=left;
+  if(master()) S.preview=false;
+  else if(S.countedUnlocked) S.preview=false;
+  else if(S.cred>0&&S.pendingCharge) S.preview=false;
+  else S.preview=true;
+  $('#leftN').textContent=master()?'전체':S.cred+'건';
   var dots=document.querySelectorAll('#dots i');
-  var shown=master()?3:(S.free<3?3-S.free:Math.min(3,S.cred));
+  var shown=master()?3:Math.min(3,S.cred);
   dots.forEach(function(d,i){ d.classList.toggle('on',i<shown) });
-  $('#freeTag').textContent=master()?'마스터':(S.free<3?(S.free===0?'하루 3건 무료':'오늘 무료 '+(3-S.free)+'/3건'):(S.cred>0?'이용권 '+S.cred+'건':'오늘 무료 소진'));
-  $('#planTag').textContent=master()?'마스터':(S.free<3?(S.free===0?'하루 3건 무료':'오늘 무료 '+(3-S.free)+'/3건'):(S.cred>0?'이용권 '+S.cred+'건':'오늘 무료 소진'));
-  var freeMode=(S.free<3&&S.cred<=0);
-  $('#planFree').classList.toggle('on',freeMode);
-  $('#planTen').classList.toggle('on',!freeMode);
-  var ul=$('#unlock');
-  if(S.cred>0&&!master()){ $('#ulMsg').innerHTML='<span class="okmsg">✓ 이용권 '+S.cred+'건 남음</span> — 새 지번도 그대로 분석됩니다.'; }
+  var tag=master()?'마스터':(S.cred>0?'이용권 '+S.cred+'건':'평균 숫자만 무료');
+  $('#freeTag').textContent=tag;
+  $('#planTag').textContent=tag;
+  $('#planFree').classList.toggle('on',S.preview);
+  $('#planTen').classList.toggle('on',!S.preview);
+  if(S.cred>0&&!master()){ $('#ulMsg').innerHTML='<span class="okmsg">✓ 이용권 '+S.cred+'건 남음</span> — 새 지번 그림이 그대로 열립니다.'; }
   else if(master()){ $('#ulMsg').innerHTML='<span class="okmsg">✓ 마스터 모드</span> — 횟수 제한 없이 열립니다.'; }
-  var kp=document.getElementById('kmCtaPv'); if(kp) kp.hidden=!S.preview;   /* 036 */
+  else { $('#ulMsg').textContent='크몽에서 결제 후 받은 이용권 코드를 넣으면 10건이 열립니다.'; }
+  var kp=document.getElementById('kmCtaPv'); if(kp) kp.hidden=!S.preview;
   var pv=$('#pv');
-  if(pv){ if(S.preview){ pv.classList.remove('hide'); pv.innerHTML='<b>오늘 무료 3건을 모두 쓰셨습니다.</b> 이 지번은 미리보기로 열렸고, 저장한 그림에 안내선이 들어갑니다. 내일 자정에 다시 3건이 채워지고, 10건권 9,000원으로 지금 바로 열 수도 있습니다.' } else pv.classList.add('hide'); }
+  if(pv){ if(S.preview){ pv.classList.remove('hide'); pv.innerHTML='<b>평균 경사 숫자는 무료입니다.</b> 그림 전체·저장·손님용 1장은 10건권 9,000원입니다.' } else pv.classList.add('hide'); }
+  applySlopeLock();
 }
 function distM(a,b){ var dy=(a.lat-b.lat)*111320, dx=(a.lon-b.lon)*111320*Math.cos(a.lat*Math.PI/180); return Math.sqrt(dx*dx+dy*dy) }
-/* 034 P1-1 — 무료 횟수는 '조회가 실제로 그려진 뒤'에만 줄인다(chargeOnce). 여기서는 자리만 잡는다.
-   · 같은 자리 80m 이내 재조회는 차감 없음 · 지형을 못 받으면(실패) 차감 0
-   · P1-9 — 서버(/api/quota)가 답하면 서버 값이 정본(로컬을 지워도 무제한이 되지 않는다), 없으면 지금 로컬 값 */
-var QAPI=(/pages\.dev$/.test(location.hostname)?'':'https://oneclick-4ex.pages.dev')+'/api/quota';
-function devId(){var v=LS.get('kts_dev_id','');if(!/^[A-Za-z0-9_-]{8,64}$/.test(v)){v='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);LS.set('kts_dev_id',v)}return v}
-function srvApply(j){ if(!j||typeof j.used!=='number')return; S.srv=true; S.free=Math.min(3,Math.max(0,j.used)); saveQ(); paintQuota(); }
-function srvSync(){
-  if(master())return Promise.resolve(null);
-  return fetch(QAPI+'?p=slope&k='+encodeURIComponent(devId()),{cache:'no-store'})
-    .then(function(r){return r.json().catch(function(){return null})}).catch(function(){return null})
-    .then(function(j){ if(j&&j.ok) srvApply(j); else S.srv=false; return j; });
-}
+/* 평균 경사 숫자만 무료 — 이용권이 있을 때만 새 지번 그림을 열고 1건 차감한다.
+   같은 자리 80m 이내 재조회는 차감 없음 · 지형을 못 받으면 차감 0 */
 function commitPlace(){
-  rollDay();
-  if(S.counted&&distM(S,S.counted)<80){ S.pendingCharge=null; return }
-  if(master()){ S.counted={lat:S.lat,lon:S.lon}; S.preview=false; S.pendingCharge=null; paintQuota(); return }
-  if(S.free<3||S.cred>0){ S.preview=false; S.pendingCharge=S.coarse?null:{lat:S.lat,lon:S.lon}; paintQuota(); return }
-  S.pendingCharge=null; S.preview=true; paintQuota(); toast('오늘 무료 3건을 다 쓰셨습니다 · 미리보기로 열립니다 (자정에 다시 3건)');
+  if(S.counted&&distM(S,S.counted)<80){ S.pendingCharge=null; S.preview=!S.countedUnlocked&&!master(); paintQuota(); return }
+  if(master()){ S.counted={lat:S.lat,lon:S.lon}; S.countedUnlocked=true; S.preview=false; S.pendingCharge=null; paintQuota(); return }
+  if(S.cred>0){ S.preview=false; S.countedUnlocked=false; S.pendingCharge=S.coarse?null:{lat:S.lat,lon:S.lon}; paintQuota(); return }
+  S.pendingCharge=null; S.countedUnlocked=false; S.preview=true; paintQuota();
+  toast('평균 경사 숫자만 무료입니다 · 그림 전체는 10건권 9,000원');
 }
-/* 043 — 실패는 차감하지 않는다: 지금 지점의 필지 경계와 지형이 모두 있을 때만 차감.
-   경계 실패·대기면 보류해 두었다가 [다시 조회]로 경계가 오면 그때 한 번 차감한다 */
+/* 실패는 차감하지 않는다: 필지 경계와 지형이 모두 있을 때만 차감 */
 function chargeReady(pc){
   if(!PC||!PC.rings||!PC.rings.length||PCF) return false;
   if(!((PC.at&&distM(PC.at,pc)<80)||(PC.c&&distM(PC.c,pc)<80))) return false;
@@ -1899,33 +1911,21 @@ function chargeReady(pc){
 }
 function noCharge(pc){
   if(S.ncAt&&distM(S.ncAt,pc)<80) return; S.ncAt={lat:pc.lat,lon:pc.lon};
-  toast('필지 경계를 확인하지 못해 이번 조회는 횟수를 차감하지 않았습니다');
+  toast('필지 경계를 확인하지 못해 이번 조회는 이용권을 차감하지 않았습니다');
 }
-/* 지형·경사가 그려진 직후, 그리고 필지 경계 조회가 끝난 직후에 부른다 — 차감은 한 번뿐 */
 function chargeOnce(){
   var pc=S.pendingCharge; if(!pc)return;
   if(!chargeReady(pc)){ if(PCF&&PCF.st!=='pending') noCharge(pc); return }
   S.pendingCharge=null;
-  if(master()||(S.counted&&distM(pc,S.counted)<80))return;
-  S.counted={lat:pc.lat,lon:pc.lon};
-  if(S.free<3){
-    S.free++; S.seen.push(pc.lat.toFixed(4)+','+pc.lon.toFixed(4)); saveQ(); paintQuota();
-    if(S.srv!==false){
-      fetch(QAPI,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p:'slope',k:devId()})})
-        .then(function(r){return r.json().catch(function(){return null})}).catch(function(){return null})
-        .then(function(j){
-          if(!j)return;
-          if(j.ok){ srvApply(j); return }
-          if(j.code==='exhausted'){ S.free=3; saveQ(); if(S.cred>0){ S.cred--; saveQ(); paintQuota(); toast('이용권 1건 사용 · 남은 '+S.cred+'건'); return } S.preview=true; paintQuota(); requestRender(); toast('오늘 무료 3건을 다 쓰셨습니다 · 미리보기로 열립니다 (자정에 다시 3건)'); }
-        });
-    }
-    return;
+  if(master()||(S.counted&&S.countedUnlocked&&distM(pc,S.counted)<80))return;
+  if(S.cred>0){
+    S.cred--; S.counted={lat:pc.lat,lon:pc.lon}; S.countedUnlocked=true; S.preview=false;
+    S.seen.push(pc.lat.toFixed(4)+','+pc.lon.toFixed(4)); saveQ(); paintQuota(); requestRender();
+    toast('이용권 1건 사용 · 남은 '+S.cred+'건'); return;
   }
-  if(S.cred>0){ S.cred--; saveQ(); paintQuota(); toast('이용권 1건 사용 · 남은 '+S.cred+'건'); return }
-  S.preview=true; paintQuota(); requestRender();
+  S.countedUnlocked=false; S.preview=true; paintQuota(); requestRender();
 }
-/* 034 검수용 — 무료 횟수 상태 읽기 + 지점 이동(손님 화면 영향 없음) */
-window.__KTS_Q=function(op,lat,lon){ if(op==='go'){ S.lat=lat; S.lon=lon; S.coarse=false; PC=null; PCF=null; commitPlace(); buildTerrain(); parcelFetch(lat,lon); } return {free:S.free,cred:S.cred,preview:S.preview,pending:!!S.pendingCharge,srv:S.srv} };
+window.__KTS_Q=function(op,lat,lon){ if(op==='go'){ S.lat=lat; S.lon=lon; S.coarse=false; PC=null; PCF=null; commitPlace(); buildTerrain(); parcelFetch(lat,lon); } return {cred:S.cred,preview:S.preview,pending:!!S.pendingCharge} };
 function codeOK(c){
   c=String(c||'').toUpperCase().replace(/\s/g,'');
   if(!/^SL\d{2}\d{2}-\d{4}$/.test(c)) return false;
@@ -1934,7 +1934,7 @@ function codeOK(c){
 }
 $('#ulGo').addEventListener('click',function(){
   var c=$('#ulCode').value;
-  if(codeOK(c)){ S.cred+=10; saveQ(); paintQuota(); $('#ulCode').value=''; toast('이용권 확인 — 10건이 열렸습니다'); }
+  if(codeOK(c)){ S.cred+=10; saveQ(); $('#ulCode').value=''; S.counted=null; S.countedUnlocked=false; commitPlace(); requestRender(); chargeOnce(); toast('이용권 확인 — 10건이 열렸습니다'); }
   else toast('코드를 다시 확인해 주세요 (문자로 받은 코드)');
 });
 
@@ -2297,6 +2297,7 @@ function paintCard(c,withBase){
   }
 }
 function exportPng(){
+  if(lockGate()) return;
   if(!RES){ toast('지형 계산이 끝난 뒤에 저장해 주세요'); return }
   var c=document.createElement('canvas'); c.width=1600; c.height=Math.round(1600*cardLayout().H/900);   /* 476-4-2 — 내용 높이에 맞춤(예전 3022 고정) */
   function go(withBase){
@@ -2381,6 +2382,7 @@ function psProfilePaint(){
   g.textAlign='center'; g.fillText('−150m',L+40,h-14); g.fillText('중심',L+gw/2,h-14); g.fillText('+150m',L+gw-40,h-14); g.textAlign='left';
 }
 function fillPrintSheet(){
+  if(S.preview) return false;
   if(!RES){
     $('#psAddr').textContent='지형 계산이 끝난 뒤에 인쇄해 주세요'; $('#psCoord').textContent='autooneclick.com/slope/ 에서 지번을 찾은 뒤 [A4 인쇄]를 눌러 주세요.';
     $('#psKv').innerHTML=''; $('#psTbl').innerHTML=''; return false;
@@ -2409,6 +2411,7 @@ function fillPrintSheet(){
   return true;
 }
 function printSheet(){
+  if(lockGate()) return;
   if(!RES){ toast('지형 계산이 끝난 뒤에 인쇄해 주세요'); return }
   fillPrintSheet(); PS_AT=Date.now();
   try{ window.print() }catch(e){ toast('인쇄 창을 열지 못했습니다 · 브라우저 메뉴의 인쇄를 이용해 주세요') }
@@ -2438,6 +2441,7 @@ function summaryText(){
   '※ 공개 DEM 30m 보간 · 참고용, 인허가 판단은 공부와 관청 확인'].join('\n');
 }
 $('#copyTxt').addEventListener('click',function(){
+  if(lockGate()) return;
   if(!RES){ toast('지형 계산이 끝난 뒤에 복사해 주세요'); return }
   var t=summaryText();
   function fallback(){
@@ -2475,6 +2479,7 @@ function kvRow(lab,val,unit){
   return '<div><span>'+lab+'</span><b>'+val+(unit?'<small>'+unit+'</small>':'')+'</b></div>';
 }
 function openResult(){
+  if(lockGate()) return;
   if(!RES||!T){ toast('지형 계산이 끝난 뒤에 확인해 주세요'); return }
   var R=RES;
   $('#resAddr').innerHTML=esc(S.addr||'선택한 지점')+'<small>'+S.lat.toFixed(5)+', '+S.lon.toFixed(5)+' · 반경 '+S.radius+'m · '+stamp()+'</small>';
@@ -2508,6 +2513,7 @@ function copyFallback(t){
   ta.remove();
 }
 $('#shareBtn').addEventListener('click',function(){
+  if(lockGate()) return;
   if(!RES){ toast('먼저 확인하기를 눌러 주세요'); return }
   var t=summaryText();
   if(navigator.share){
@@ -4290,6 +4296,7 @@ function set1PageCanvas(){
 var SL_PUSH_T=0;
 function slopePushLater(ms){ clearTimeout(SL_PUSH_T); SL_PUSH_T=setTimeout(slopePushSet1,ms||900) }
 function slopePushSet1(){
+  if(S.preview) return;
   if(!window.KtsSet1||!RES) return;
   var a=plainAddr(); if(!a||/예시/.test(a)) return;
   try{
