@@ -469,7 +469,7 @@ const renderPerson=id=>{const p=pOf(id);if(!p){$('#personBox').innerHTML='<p cla
   ${ms.length?ms.map(m=>{const l=lOf(m.lid);return `<div class="tl" data-mid="${esc(m._id)}"><a href="#item-${esc(m.lid)}"><b>${esc(l?.title||'(지운 물건)')}</b></a> <span class="meta">· ${esc(m.ch)} · ${esc(m.status)} ${esc(hm(m.sentAt||m.at))}${m.why?' · '+esc(m.why):''}</span><pre>${esc(m.text)}</pre>${['보냄','전달'].includes(m.status)?'<button class="btn" data-a="reply">답장 옴</button> ':''}${['예약','전달'].includes(m.status)?'<button class="btn" data-a="sent">보냄 표시</button>':''}</div>`}).join(''):'<p class="empty">아직 보낸 게 없어요.</p>'}
   <h2>소통하는 사람</h2>
   ${rel.length?rel.map(r=>`<div class="row"><span class="g gC">C</span><a href="#person-${esc(r._id)}">${esc(r.name)}</a><button class="btn" data-a="unrel" data-o="${esc(r._id)}">지우기</button></div>`).join(''):'<p class="meta">기록된 관계가 없어요.</p>'}
-  <div class="row"><select id="relPick" aria-label="소통하는 사람">${P.filter(x=>x._id!==id&&!nb(id).has(x._id)).map(x=>`<option value="${esc(x._id)}">${esc(x.name)}</option>`).join('')}</select><button class="btn" data-a="rel">소통하는 사이로 추가</button></div>
+  <div class="row"><select id="relPick" aria-label="소통하는 사람"><option value="">사람 고르기</option>${P.filter(x=>x._id!==id&&!nb(id).has(x._id)).map(x=>`<option value="${esc(x._id)}">${esc(x.name)}</option>`).join('')}</select><button class="btn" data-a="rel">소통하는 사이로 추가</button></div><p class="meta" id="relMsg" role="status"></p>
   <h2>정보</h2>
   <label for="eHon">내가 부르는 호칭</label><input id="eHon" data-f="hon" value="${esc(p.hon)}" placeholder="${esc((p.name||'')+' 사장님')}">
   <label for="eWant">찾는 조건</label><input id="eWant" data-f="want" value="${esc(p.want)}">
@@ -482,7 +482,7 @@ const renderPerson=id=>{const p=pOf(id);if(!p){$('#personBox').innerHTML='<p cla
 $('#personBox').addEventListener('change',async e=>{const f=e.target.dataset.f;if(!f||!ready)return;const id=scr().id;
   const v=e.target.type==='checkbox'?e.target.checked:e.target.value.trim();const p={[f]:v};if(f==='ok'&&v)p.okAt=Date.now();await db.doc('people/'+id).update(p);$('#eMsg').textContent='저장했어요.'});
 $('#personBox').addEventListener('click',async e=>{const a=e.target.dataset.a;if(!a||!ready)return;const id=scr().id;
-  if(a==='rel')return addRel(id,$('#relPick').value,'직접');
+  if(a==='rel'){const o=$('#relPick').value;if(!o){$('#relMsg').textContent='먼저 왼쪽 칸에서 사람을 골라 주세요.';return}return addRel(id,o,'직접')}
   if(a==='unrel'){const x=R.find(x=>(x.a===id&&x.b===e.target.dataset.o)||(x.b===id&&x.a===e.target.dataset.o));if(x)await db.doc('links/'+x._id).delete();return}
   if(a==='del'){await db.doc('people/'+id).delete();go('people');return}
   const m=M.find(x=>x._id===e.target.closest('[data-mid]')?.dataset.mid);if(!m)return;
