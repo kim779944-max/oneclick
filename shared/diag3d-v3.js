@@ -29,7 +29,7 @@
 (function (g) {
   'use strict';
   if (g.KTSDiag3D) return;
-  var VER = '20261222v3q', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
+  var VER = '20261222v3r', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
   var NOTE = '※ 참고용 그림자 시뮬레이션 — 법적 일조권 판정이 아닙니다';
   var DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
   var cur = null, dbg = {};
@@ -590,15 +590,16 @@
           return fetch(OVP[i] + '?data=' + encodeURIComponent(Q), ac ? { signal: ac.signal } : {}).then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('ovp' + r.status); return r.json(); })
             .catch(function (e) { clearTimeout(t); if (i + 1 < OVP.length && !dead) return go(i + 1); throw e; });
         }
-        var CK = 'kts3d_ovp2_' + bb + (PRIDE ? '_w' : ''), cached = null; try { cached = JSON.parse(g.localStorage.getItem(CK) || 'null'); } catch (e) { cached = null; }
+        var CK = 'kts3d_ovp3_' + bb + (PRIDE ? '_w' : ''), cached = null; try { cached = JSON.parse(g.localStorage.getItem(CK) || 'null'); } catch (e) { cached = null; }
         if (cached && cached.t > Date.now() - 7 * 864e5 && cached.j) { var pc = Promise.resolve(cached.j); return pc.then(function (j) { if (!dead) { takeOsm((j && j.elements) || []); dbg.ovpCache = 1; if (AUTO.on && WIDE) autoFit(); } }); }   /* v3(g) — 7일 동안 다시 받지 않음 */
         return go(0).then(function (j) { try { if (j && j.elements && j.elements.length) g.localStorage.setItem(CK, JSON.stringify({ t: Date.now(), j: { elements: j.elements } })); } catch (e) { } return j; }).then(function (j) { if (!dead) { takeOsm((j && j.elements) || []); if (AUTO.on && WIDE) autoFit(); } });
       }
       /* v3(d) — 큰길 가로등 자료는 다리와 따로(실패해도 다리는 그대로) */
+      function nearBuiltin(sg) { var m = sg[Math.floor(sg.length / 2)]; return BUILTIN_RD.some(function (k) { var b = k.pts.map(function (p) { return xz(p); }); for (var i = 1; i < b.length; i++) { var a = b[i - 1], c = b[i], dx = c[0] - a[0], dz = c[1] - a[1], L2 = dx * dx + dz * dz || 1, f = Math.max(0, Math.min(1, ((m[0] - a[0]) * dx + (m[1] - a[1]) * dz) / L2)); if (Math.hypot(m[0] - (a[0] + dx * f), m[1] - (a[1] + dz * f)) < 80) return true; } return false; }); }   /* v3(r) */
       function roadsOsm(bb) {      /* v3(l) — 큰길(올림픽대로·강변북로 등 고속·도시고속) 자료는 다리와 따로 받고 7일 보관. 다리 실패와 상관없이 받는다 */
         if (roadsOsm.busy) return; roadsOsm.busy = 1;
-        var CK2 = 'kts3d_rd1_' + bb, c2 = null; try { c2 = JSON.parse(g.localStorage.getItem(CK2) || 'null'); } catch (e) { c2 = null; }
-        function use(j) { if (dead) return; var RD = []; ((j && j.elements) || []).forEach(function (e) { var t = e.tags || {}, one = t.oneway === 'yes' || t.oneway === '1' || /^motorway/.test(t.highway || '') ? 1 : t.oneway === '-1' ? -1 : 0; if (e.geometry && e.geometry.length > 1) clipLine(e.geometry.map(function (p) { return xz([p.lon, p.lat]); })).forEach(function (sg) { if (sg.length > 1) { sg.one = one; RD.push(sg); } }); }); if (RD.length) { rds = RD; dbg.roads = RD.length; dbg.roadsBuiltin = 0; dbg.roadsOsm = 1; } else if (!rds.length) { rds = builtinRoads(); dbg.roads = rds.length; dbg.roadsBuiltin = rds.length; } build(); }   /* v3(o) — 자료가 오면 내장 올림픽대로와 겹치지 않게 통째로 교체, 안 오면 내장 유지 */
+        var CK2 = 'kts3d_rd2_' + bb, c2 = null; try { c2 = JSON.parse(g.localStorage.getItem(CK2) || 'null'); } catch (e) { c2 = null; }
+        function use(j) { if (dead) return; var RD = [], BL = builtinRoads(); ((j && j.elements) || []).forEach(function (e) { var t = e.tags || {}; if (PRIDE && /(올림픽대로|강변북로)/.test(t.name || '')) return; var one = t.oneway === 'yes' || t.oneway === '1' || /^motorway/.test(t.highway || '') ? 1 : t.oneway === '-1' ? -1 : 0; if (e.geometry && e.geometry.length > 1) clipLine(e.geometry.map(function (p) { return xz([p.lon, p.lat]); })).forEach(function (sg) { if (sg.length > 1 && !(PRIDE && nearBuiltin(sg))) { sg.one = one; RD.push(sg); } }); }); rds = PRIDE ? BL.concat(RD) : (RD.length ? RD : BL); dbg.roads = rds.length; dbg.roadsBuiltin = PRIDE ? BL.length : (RD.length ? 0 : BL.length); dbg.roadsOsm = RD.length ? 1 : 0; build(); }   /* v3(r) — 지도 자료가 와도(폰 7일 보관 포함) 내장 올림픽대로·강변북로를 덮지 않는다. 이름이 같은 길과 내장 길 80m 안쪽 조각은 빼고 나머지만 합친다 */
         if (c2 && c2.t > Date.now() - 7 * 864e5 && c2.j) { use(c2.j); return; }
         var Q2 = '[out:json][timeout:25];(way["highway"~"^(motorway|trunk|motorway_link)$"](' + bb + ');way["highway"]["name"~"(올림픽대로|강변북로|동부간선|분당수서)"](' + bb + '););out geom;';
         function go2(i) { var ac = g.AbortController ? new AbortController() : null, tm = setTimeout(function () { if (ac) ac.abort(); }, 12000);
@@ -661,7 +662,8 @@
         var B = [], TW = [], RD = [];
         E.forEach(function (e) {
           var t = e.tags || {};
-          if (e.type === 'way' && t.bridge && (t.highway || t.railway) && e.geometry && e.geometry.length > 1) {
+          if (PRIDE && e.type === 'way' && /(올림픽대로|강변북로)/.test(t.name || '')) { /* v3(r) — 내장 두 줄로만 그린다 */ }
+          else if (e.type === 'way' && t.bridge && (t.highway || t.railway) && e.geometry && e.geometry.length > 1) {
             var pts = e.geometry.map(function (p) { return xz([p.lon, p.lat]); }), hwy = t.highway || '', rail = !!t.railway && !t.highway;
             var w = num(t.width) || (num(t.lanes) ? num(t.lanes) * 3.3 + 1.5 : 0) || (rail ? (t.railway === 'subway' ? 9 : 6) * Math.max(1, num(t.tracks) || 1) * (num(t.tracks) > 1 ? .7 : 1)
               : /^(motorway|trunk)$/.test(hwy) ? 13 : /^primary$/.test(hwy) ? 12 : /^secondary$/.test(hwy) ? 9.5 : /_link$/.test(hwy) ? 6.5 : /^tertiary$/.test(hwy) ? 8 : /^(footway|cycleway|pedestrian|path|track)$/.test(hwy) ? 3 : /^service$/.test(hwy) ? 4.5 : 6.5);
