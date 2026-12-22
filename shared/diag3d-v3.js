@@ -29,7 +29,7 @@
 (function (g) {
   'use strict';
   if (g.KTSDiag3D) return;
-  var VER = '20261222v3y' /* v3y — 오늘 밤 고침 되돌림: 올림픽대로 두 줄만 남기고 나머지는 고치기 전으로 */, RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
+  var VER = '20261222v3z' /* v3z — 자료가 늦어도 12초 뒤 로딩을 끝내고 받은 것만 먼저 보여준다 */, RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
   var NOTE = '※ 참고용 그림자 시뮬레이션 — 법적 일조권 판정이 아닙니다';
   var DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
   var cur = null, dbg = {};
@@ -198,7 +198,7 @@
     setBox(HALF);
     var dead = false, ov = document.body.style.overflow, back = document.activeElement, sy = g.scrollY, kakao = /^\/kakao\//.test(location.pathname), added = '';
     var Y = today().slice(0, 4), PRE = [['동지', Y + '-12-21'], ['춘분', Y + '-03-20'], ['하지', Y + '-06-21'], ['오늘', today()]];
-    var V = { az: 215, el: 45, dist: 420, d: today(), t: 840, play: true }, load = { all: 0, done: 0 }, S = null, why = {}, playT = 0, playNow = 0;
+    var V = { az: 215, el: 45, dist: 420, d: today(), t: 840, play: true }, load = { all: 0, done: 0, over: false }, S = null, why = {}, playT = 0, playNow = 0;
     var WIDE = false, PRIDE = false, AUTO = { on: true }, TALL = [], GMAX = 0, urlDist = false;   /* 576 — WIDE: 높이 100m 초과 자동 넓게보기, AUTO: 사용자가 직접 당기기 전까지 그림자 끝에 맞춰 거리 자동 조절 */
     function alive() { return !dead; }
 
@@ -375,7 +375,7 @@
     document.addEventListener('keydown', keys, true);
     function size() { if (S) S.size(); }
     g.addEventListener('resize', size); if (g.visualViewport) g.visualViewport.addEventListener('resize', size);
-    function tick(a, d) { load.all += a; load.done += d; if (!dead) stat.textContent = load.done < load.all ? '위성·지형·건물 불러오는 중 ' + load.done + '/' + load.all : ''; }
+    function tick(a, d) { load.all += a; load.done += d; if (dead) return; stat.textContent = (!load.over && load.done < load.all) ? '위성·지형·건물 불러오는 중 ' + load.done + '/' + load.all : ''; }
 
     var api = { close: close }; cur = { api: api };
     dbg = KTS._dbg = { box: box, nBldg: 0, real: 0, guess: 0, none: 0, demOk: null, satOk: null, sat: '', texCount: 0, texRepeat: [], mine: null, renders: 0, disposed: false, view: V, cats: { live: 0, shop: 0, biz: 0, etc: 0 }, play: false, night: 0, emissive: {}, wide: WIDE, auto: AUTO.on, half: HALF };
@@ -384,7 +384,8 @@
     if (!gl) { card('이 기기에서는 3D를 켤 수 없습니다 — 위성 지도·지적도 보기로 확인해 주세요', [['map', '지도·지적도 보기', 1], ['close', '닫기']]); return Promise.resolve(api); }
     var lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
     stat.textContent = '3D를 준비하는 중입니다…';
-    return three().then(function (T) { if (!dead) { S = scene(T); S.sun(); S.fetch(); setPlay(true); } return api; }).catch(function () { broke(); return api; });
+    var gaveUp = false, threeT = setTimeout(function () { gaveUp = true; broke(); }, 20000);   /* v3z — 3D 엔진이 안 와도 로딩에서 영원히 멈추지 않게 */
+    return three().then(function (T) { clearTimeout(threeT); if (!dead && !gaveUp) { S = scene(T); S.sun(); S.fetch(); setPlay(true); } return api; }).catch(function () { clearTimeout(threeT); if (!gaveUp) broke(); return api; });
 
     /* ---------- 장면 ---------- */
     function scene(T) {
@@ -1259,7 +1260,7 @@
         });
       }
       function fetchAll() {
-        var bad = []; load.all = load.done = 0; why = {};
+        var bad = []; load.all = load.done = 0; load.over = false; why = {};
         var J = [];
         if (!dbg.satOk) J.push(sat('vw').catch(function () { dbg.satOk = false; bad.push('위성'); }));
         if (!dbg.demOk) J.push(dem().catch(function () { dbg.demOk = false; bad.push('지형'); }));
@@ -1267,10 +1268,18 @@
         if (PRIDE && !rds.length) { rds = builtinRoads(); dbg.roads = rds.length; dbg.roadsBuiltin = rds.length; } if (PRIDE && !dbg.roadsOsm) roadsOsm([box[1], box[0], box[3], box[2]].map(function (v) { return v.toFixed(6); }).join(','));   /* v3(l) */
         if (PRIDE && !brs) { brs = builtinBridges([]); brs.tmp = 1; dbg.bridgesBuiltin = brs.length; }   /* v3(n) — 남산·롯데: 지도 자료를 기다리지 않고 내장 다리를 먼저 세운다(지난판은 서버 3곳×30초를 기다린 뒤에야 세워 다리가 안 보였음) */
         if (!brs || brs.tmp) overpass().catch(function () { if (dead) return; why.osm = 1; dbg.bridges = -1; info(); });   /* v3(j) — 자료가 안 와도 잠실대교·잠실철교는 켠다 */
-        Promise.all(J).then(function () {
-          if (dead) return; build(); dbg.ready = performance.now(); stat.textContent = ''; if (!flash.once) { flash.once = 1; flash(4500); } q('[data-k=reload]').hidden = !bad.length; if (!bad.length) return;
+        /* v3z — 위성·지형·건물 중 하나라도 늦으면 로딩 표시가 영원히 남았다. 12초 뒤에는 로딩을 끝내고
+           내장 올림픽대로 두 줄·다리 불빛과 지금까지 받은 자료만으로 먼저 보여준다. 늦게 온 자료는 오는 대로 화면에 붙는다. */
+        var finished = false, loadT = setTimeout(function () { finish(true); }, 12000);
+        function finish(late) {
+          if (finished || dead) return; finished = true; load.over = true; clearTimeout(loadT);
+          build(); dbg.ready = performance.now(); stat.textContent = ''; if (!flash.once) { flash.once = 1; flash(4500); }
+          q('[data-k=reload]').hidden = !(bad.length || late);
+          if (late) { toast('자료가 늦어 받은 것만 먼저 보여 드립니다 — 늦게 오는 자료는 오는 대로 붙습니다'); return; }
+          if (!bad.length) return;
           toast(bad.length > 1 ? bad.join('·') + ' 자료를 불러오지 못했습니다 — 받은 것만 보여 드립니다. 잠시 뒤 다시 불러오기' : bad[0] === '위성' ? '위성 자료를 불러오지 못해 그림자 지형만 보여 드립니다 — 잠시 뒤 다시 보기' : bad[0] === '지형' ? '지형 고도를 불러오지 못해 평평한 화면으로 보여 드립니다' : '주변 건물 자료를 불러오지 못했습니다 — 잠시 뒤 다시 불러오기');
-        }).catch(broke);
+        }
+        Promise.all(J).then(function () { finish(false); }).catch(broke);
       }
       resize(); build(); idle();
       return {
