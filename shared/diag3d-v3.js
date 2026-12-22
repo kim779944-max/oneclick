@@ -29,7 +29,7 @@
 (function (g) {
   'use strict';
   if (g.KTSDiag3D) return;
-  var VER = '20261223v3ac', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
+  var VER = '20261223v3ad', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
   var NOTE = '※ 참고용 그림자 시뮬레이션 — 법적 일조권 판정이 아닙니다';
   var DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
   var cur = null, dbg = {};
@@ -978,6 +978,8 @@
         /* v3(d) — 롯데·63처럼 실제 모양을 따로 세우는 곳은 그 자리(롯데 반경 62m)에 걸친 건물 자료 상자를 모두 숨긴다(내 건물 포함) → 한 동만 보이게 */
         var LMX = marks.filter(function (m) { return m.L.shape; });
         if (LMX.length) a.forEach(function (b) { if (LMX.some(function (m) { var d = Math.hypot(b.m[0] - m.x, b.m[1] - m.z); return d < (m.L.shape === 'lotte' ? 62 : 40) || (d < 110 && (b.t.h >= 100 || (b.t.lm && b.t.lm === m.L.n))) || b.P.some(function (P) { return inRing(m.x, m.z, P[0]); }); })) b.hideLm = true; });   /* v3(e) — 110m 안 100m 넘는 자료 상자도 숨김 */
+        /* v3ad — 타워와 같은 땅의 딴 건물이 '내 건물'로 잡혀 대장의 타워 높이로 서던 노란 상자: 제 높이로 되돌려 보통 건물로 두고, 그래도 150m 넘으면 숨긴다 */
+        if (own && !own.hideLm && own.t.h >= 150 && LMX.some(function (m) { return +m.L.h >= 200 && (inMine([m.x, m.z]) || (m.b && m.b !== own && String((m.b.p || {}).pnu || '') === String(own.p.pnu || '-'))); })) { own.t = tall(own.p, false); if (own.t.h >= 150) own.hideLm = true; else own = null; dbg.ownFix = 1; }
         var keep = marks.map(function (m) { return m.b; }).filter(Boolean);
         dbg.total = a.length;
         if (WIDE && !PRIDE) {      /* v3 — 일반 넓게보기(100m 넘는 아파트 등)는 기존 그대로 가볍게 */
