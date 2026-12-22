@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>토지 사전검토 리포트 — 경사·구적·입지(중개사용) | KTS 원클릭</title>
+<meta name="description" content="주소 하나로 연속지적 경계의 예비 면적·변별 길이와 토지대장·용도지역·도로접면·경사 참고 정보를 모아 A4 리포트로 정리합니다. 사전검토·참고용.">
+<meta name="theme-color" content="#0A1128">
+<meta name="format-detection" content="telephone=no">
+<link rel="canonical" href="https://autooneclick.com/land-report/">
+<script src="/shared/gov.js?v=20261222a"></script>
+<style>
+:root{
+  --bg:#0A1128;--card:#0F1B33;--card2:#12203C;--line:#26375F;--line2:#2E4370;
+  --ink:#F7FAFF;--ink2:#D7E2F2;--muted:#93A6C2;--org:#FF6B00;--org2:#FFA24D;--on:#0A1224;
+  --ok:#2ED47A;--warn:#FFC21A;--bad:#FF5A4F;--gold:#E0B25A;
+}
+*,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{
+  background:#070D1E;color:var(--ink);line-height:1.55;letter-spacing:-.2px;word-break:keep-all;
+  font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",-apple-system,BlinkMacSystemFont,sans-serif,Roboto;
+  display:flex;justify-content:center;-webkit-text-size-adjust:100%;
+}
+button,input{font-family:inherit}
+#app{
+  width:100%;max-width:880px;min-height:100vh;padding-bottom:34px;overflow-x:hidden;
+  background:radial-gradient(120% 30% at 50% -5%,rgba(255,107,0,.10),rgba(255,107,0,0) 60%),linear-gradient(180deg,#0E1B3A,#0A1128 55%);
+}
+/* ── 상단 바 + 고지 고정 ── */
+header.top{position:sticky;top:0;z-index:30;background:rgba(10,17,40,.96);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topbar{display:flex;align-items:center;gap:8px;padding:9px 12px}
+.back{flex:0 0 auto;border:1px solid rgba(255,107,0,.45);background:rgba(255,107,0,.12);color:var(--org2);border-radius:999px;padding:5px 10px;font-size:12px;font-weight:900;line-height:1.2;cursor:pointer;white-space:nowrap}
+.back:active{transform:translateY(1px)}
+.brand{font-weight:900;font-size:14.5px;color:#fff;letter-spacing:-.4px;white-space:nowrap}
+.brand i{font-style:normal;color:var(--org2)}
+.sp{flex:1}
+.pill{display:inline-flex;align-items:center;font-size:10.5px;font-weight:900;border-radius:999px;padding:3px 8px;white-space:nowrap;line-height:1.3}
+.pill.soft{color:var(--org2);border:1px solid rgba(255,107,0,.5);background:rgba(255,107,0,.12)}
+.pill.dim{color:var(--ink2);border:1px solid var(--line2);background:#0D1830}
+.noticebar{display:flex;align-items:center;gap:6px;padding:5px 12px;font-size:11px;color:#FFD9B8;background:rgba(255,107,0,.08);border-top:1px solid rgba(255,255,255,.06);line-height:1.4}
+.noticebar b{color:#FFB066;font-weight:900;white-space:nowrap}
+main{padding:0 12px}
+.hero{padding:15px 2px 2px}
+.hero .eyebrow{font-size:11.5px;font-weight:900;color:var(--org2);letter-spacing:.02em}
+.hero h1{margin:4px 0 4px;font-size:24px;line-height:1.25;letter-spacing:-.8px;font-weight:900}
+.hero h1 b{color:var(--org2)}
+.hero p{margin:0;color:var(--ink2);font-size:12.5px}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:13px;margin-top:10px}
+.search label{display:block;font-size:12px;font-weight:800;color:var(--ink2);margin-bottom:6px}
+.srch{display:flex;gap:6px}
+.srch input{flex:1;min-width:0;background:#0B1729;border:1px solid var(--line2);border-radius:11px;color:#fff;font-size:15px;padding:11px 11px;outline:0}
+.srch input::placeholder{color:#8FA3BF}
+.srch input:focus{border-color:rgba(255,107,0,.85);box-shadow:0 0 0 3px rgba(255,107,0,.16)}
+.srch button{flex:0 0 auto;min-height:46px;border:0;border-radius:11px;padding:0 14px;font-size:13.5px;font-weight:900;background:linear-gradient(135deg,var(--org),var(--org2));color:var(--on);cursor:pointer;white-space:nowrap}
+.srch button:disabled{opacity:.55;cursor:default}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+.chips button{border:1px solid var(--line2);background:#0B1729;color:var(--ink2);border-radius:999px;padding:6px 10px;font-size:11.5px;font-weight:800;cursor:pointer;line-height:1.3}
+.chips button b{color:var(--org2);font-weight:900}
+.status{min-height:18px;margin:8px 2px 0;font-size:12px;color:var(--ink2);line-height:1.45}
+.status.err{color:#FF9B94;font-weight:700}
+.status.ok{color:#7FE3AE;font-weight:700}
+/* ── 리포트 ── */
+#printHead,.print-head,.print-foot{display:none}
+#report{margin-top:12px;scroll-margin-top:78px}
+.rep-head{padding:4px 2px 0}
+.rh-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rep-head h2{margin:7px 0 2px;font-size:19px;line-height:1.3;font-weight:900;letter-spacing:-.5px;overflow-wrap:anywhere}
+.rep-head .meta{font-size:11.5px;color:var(--muted)}
+.card h3{display:flex;align-items:center;gap:7px;margin:0 0 9px;font-size:13.5px;font-weight:900;letter-spacing:-.4px;color:#fff}
+.card h3 i{width:20px;height:20px;border-radius:6px;background:var(--org);color:var(--on);font-size:10.5px;font-weight:900;display:grid;place-items:center;font-style:normal;flex:0 0 auto}
+.card h3 small{margin-left:auto;font-size:10.5px;color:var(--muted);font-weight:800;white-space:nowrap}
+table.kv{width:100%;border-collapse:collapse;font-size:12.5px}
+table.kv th,table.kv td{padding:7px 8px;border:1px solid var(--line);text-align:left;vertical-align:top;line-height:1.45;overflow-wrap:anywhere}
+table.kv th{width:31%;background:#0E1A31;color:var(--ink2);font-weight:800}
+table.kv td{color:var(--ink)}
+.tag{display:inline-block;border:1px solid var(--line2);border-radius:999px;padding:2px 7px;margin:2px 4px 2px 0;font-size:11px;color:var(--ink2);line-height:1.35}
+.tag.warn{border-color:rgba(255,194,26,.55);color:#FFD66B}
+.tag.bad{border-color:rgba(255,90,79,.6);color:#FF9B94}
+.tag.ok{border-color:rgba(46,212,122,.5);color:#8DEBB6}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.kpi{background:#0C1830;border:1px solid var(--line);border-radius:12px;padding:9px 10px;min-width:0}
+.kpi .k{display:block;font-size:10.5px;font-weight:800;color:var(--muted);line-height:1.35}
+.kpi .v{display:block;font-size:16px;font-weight:900;letter-spacing:-.4px;line-height:1.25;margin-top:3px;color:#fff;overflow-wrap:anywhere}
+.kpi .v small{font-size:11px;font-weight:800;color:var(--ink2);margin-left:2px}
+.kpi.em{border-color:rgba(255,107,0,.55);background:linear-gradient(180deg,rgba(255,107,0,.14),rgba(15,27,51,.9))}
+.fn{margin:8px 0 0;font-size:11px;color:var(--muted);line-height:1.55}
+.figwrap{margin-top:10px;background:#0B1729;border:1px solid var(--line);border-radius:12px;padding:6px}
+.figwrap svg{display:block;width:100%;max-width:560px;height:auto;margin:0 auto}
+#figSvg .poly{fill:#FF6B00;fill-opacity:.16;stroke:#FF8A33;stroke-width:2;stroke-linejoin:round}
+#figSvg .vtx{fill:#FFB066;stroke:#0A1128;stroke-width:1.5}
+#figSvg .plabel{font-size:11px;font-weight:800;fill:#fff;stroke:#0B1729;stroke-width:3;stroke-linejoin:round;paint-order:stroke}
+#figSvg .axis{stroke:#7B90B4;stroke-width:1.5;fill:none}
+#figSvg .axistx{font-size:10.5px;fill:#B9C7DB;font-weight:700}
+.figcap{margin:6px 0 0;font-size:11px;color:var(--muted);line-height:1.5}
+.tblwrap{margin-top:10px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0B1729}
+.tw-scroll{overflow-x:auto}
+table.pts{width:100%;border-collapse:collapse;font-size:11.5px;table-layout:fixed}
+table.pts th,table.pts td{padding:6px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.pts th{background:#0E1A31;color:var(--ink2);font-weight:800;font-size:11px}
+table.pts th:first-child,table.pts td:first-child{text-align:center}
+table.pts td:last-child{font-weight:800;color:#FFD9B8}
+table.pts tr:last-child td{border-bottom:0}
+table.pts tr.more td{text-align:center;color:var(--muted);font-size:11px;padding:7px 4px}
+.linkbtn{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 13px;border-radius:10px;border:1px solid rgba(255,107,0,.6);background:rgba(255,107,0,.12);color:var(--org2);font-size:12.5px;font-weight:900;text-decoration:none;line-height:1.3}
+.chk{list-style:none;margin:0;padding:0}
+.chk li{position:relative;padding:5px 0 5px 23px;font-size:12.5px;color:var(--ink2);line-height:1.5}
+.chk li::before{content:"";position:absolute;left:0;top:8px;width:13px;height:13px;border:1.5px solid var(--org2);border-radius:3px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 16px;border-radius:12px;font-size:14px;font-weight:900;text-decoration:none;cursor:pointer;border:1px solid var(--line2);background:#0B1729;color:var(--ink);line-height:1.25}
+.btn.pri{flex:1 1 auto;border:0;background:linear-gradient(135deg,var(--org),var(--org2));color:var(--on)}
+.btn.sec{flex:0 0 auto}
+.legal{margin:10px 0 0;border:1px dashed var(--line2);border-radius:12px;padding:10px 11px;font-size:11px;color:var(--muted);line-height:1.65;background:rgba(10,17,40,.45)}
+.legal b{color:#FFD9B8;font-weight:900}
+.ctatext{margin:0 0 10px;font-size:12.5px;color:var(--ink2);line-height:1.55}
+.ctatext b{color:#fff}
+.screen-foot{margin:12px 2px 0;font-size:11px;color:#7F93B0;line-height:1.6}
+@media (max-width:520px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:359px){.brand{display:none}}
+/* ── A4 인쇄 · PDF ── */
+@media print{
+  @page{size:A4;margin:11mm 10mm 17mm}
+  html,body{background:#fff!important;color:#111!important;display:block!important;margin:0!important}
+  body{font-size:10pt;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #app{max-width:none!important;min-height:0!important;background:#fff!important;padding:0!important;overflow:visible!important}
+  .noprint,header.top,.hero,.search-card,#status,.actions,.cta,.screen-foot,.chips{display:none!important}
+  main{padding:0!important}
+  #report{display:block!important;margin:0!important;padding:0 0 16mm!important}
+  #report[hidden]{display:none!important}
+  .print-head{display:flex!important;justify-content:space-between;align-items:flex-end;gap:6mm;border-bottom:2px solid #111;padding-bottom:3mm;margin-bottom:3mm}
+  .print-head .ph-t{font-size:15pt;font-weight:900;letter-spacing:-.3pt;color:#111;line-height:1.2}
+  .print-head .ph-sub{font-size:8.5pt;color:#333;margin-top:1mm}
+  .print-head .ph-s{font-size:8pt;color:#333;text-align:right;line-height:1.5;white-space:nowrap}
+  .print-badge{display:inline-block!important;border:1.5px solid #111;border-radius:2mm;padding:.4mm 2mm;font-size:8.5pt;font-weight:900;color:#111}
+  .rep-head{padding:0 0 2mm!important}
+  .rep-head .rh-top{display:none!important}
+  .rep-head h2{font-size:14pt!important;color:#111!important;margin:0 0 1mm!important;letter-spacing:-.3pt}
+  .rep-head .meta{color:#333!important;font-size:8.5pt!important}
+  .card{background:#fff!important;border:1px solid #999!important;border-radius:0!important;padding:2.8mm 3.2mm!important;margin:0 0 2.4mm!important;break-inside:avoid;page-break-inside:avoid}
+  .card h3{color:#111!important;font-size:10.5pt!important;margin:0 0 1.8mm!important}
+  .card h3 i{background:#111!important;color:#fff!important;border-radius:1mm!important}
+  .card h3 small{color:#333!important;font-size:7.5pt!important}
+  table.kv{font-size:8.8pt!important}
+  table.kv th,table.kv td{border:1px solid #888!important;padding:1.3mm 1.8mm!important;color:#111!important;background:#fff!important}
+  table.kv th{background:#efefef!important;color:#111!important;font-weight:800}
+  .tag{border:1px solid #777!important;color:#111!important;background:#fff!important;font-size:7.8pt!important}
+  .kpis{gap:2mm!important}
+  .kpi{background:#fff!important;border:1px solid #888!important;border-radius:0!important;padding:1.6mm 2mm!important}
+  .kpi.em{background:#f4f4f4!important}
+  .kpi .k{color:#333!important;font-size:7.2pt!important}
+  .kpi .v{color:#111!important;font-size:11.5pt!important}
+  .kpi .v small{color:#333!important;font-size:7.8pt!important}
+  .fn,.figcap{color:#333!important;font-size:7.5pt!important;line-height:1.4!important}
+  #sec2{break-inside:auto!important;page-break-inside:auto!important}
+  .figwrap{background:#fff!important;border:1px solid #888!important;border-radius:0!important;padding:1mm 1.5mm!important;margin-top:1.8mm!important;break-inside:avoid;page-break-inside:avoid}
+  .figwrap svg{max-width:128mm!important}
+  #figSvg .poly{fill:#e3e3e3!important;fill-opacity:1!important;stroke:#111!important;stroke-width:2!important}
+  #figSvg .vtx{fill:#111!important;stroke:#fff!important}
+  #figSvg .plabel{fill:#111!important;stroke:#fff!important}
+  #figSvg .axis{stroke:#111!important}
+  #figSvg .axistx{fill:#111!important}
+  .tblwrap{border:1px solid #888!important;border-radius:0!important;margin-top:1.8mm!important;background:#fff!important;overflow:visible!important}
+  .tw-scroll{overflow:visible!important}
+  table.pts{font-size:7.8pt!important}
+  table.pts th,table.pts td{border-bottom:1px solid #bbb!important;color:#111!important;background:#fff!important;padding:.9mm 1.3mm!important}
+  table.pts th{background:#efefef!important;color:#111!important}
+  table.pts td:last-child{color:#111!important}
+  table.pts tr.more td{color:#333!important}
+  .linkbtn{border:1px solid #111!important;background:#fff!important;color:#111!important;min-height:0!important;padding:1mm 2mm!important;font-size:8pt!important}
+  .chk li{color:#111!important;font-size:8.6pt!important;padding:1mm 0 1mm 5.2mm!important}
+  .chk li::before{border:1.3px solid #111!important;width:2.6mm!important;height:2.6mm!important;top:1.5mm!important}
+  .legal{color:#222!important;border:1px solid #888!important;background:#fff!important;border-radius:0!important;font-size:7.6pt!important;line-height:1.5!important;break-inside:avoid;padding:1.8mm 2.2mm!important;margin-top:2mm!important}
+  .legal b{color:#111!important}
+  a{color:#111!important;text-decoration:none!important}
+  .print-foot{display:block!important;position:fixed;left:0;right:0;bottom:0;border-top:1px solid #333;padding:1.6mm 0 0;font-size:7.2pt;line-height:1.35;color:#222;background:#fff;text-align:left}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top noprint">
+    <div class="topbar">
+      <button type="button" class="back" id="btnBackTop">← 뒤로</button>
+      <span class="brand">KTS <i>원클릭</i></span>
+      <span class="sp"></span>
+      <span class="pill soft">사전검토·참고용</span>
+    </div>
+    <div class="noticebar"><b>사전검토·참고용</b><span>공개 자료를 정리한 참고 리포트이며 법적 효력이 없습니다</span></div>
+  </header>
+
+  <main>
+    <section class="hero noprint">
+      <div class="eyebrow">중개사용 · 1초 사전검토 리포트</div>
+      <h1>토지 <b>사전검토</b> 리포트</h1>
+      <p>경사 · 구적 · 입지 — 주소 하나로 필지 개요와 예비 구적·면적 조서를 정리합니다.</p>
+    </section>
+
+    <section class="card search-card noprint">
+      <label for="addr">주소 (지번 또는 도로명)</label>
+      <form class="srch" id="searchForm" autocomplete="off">
+        <input id="addr" type="text" inputmode="search" enterkeyhint="search" placeholder="예: 가평군 조종면 신하리 162" aria-label="조회할 토지 주소">
+        <button type="submit" id="go">리포트 생성</button>
+      </form>
+      <div class="chips" aria-label="예시 주소">
+        <button type="button" data-q="충남 당진시 석문면 초락도리 204-6"><b>예시</b> 충남 당진시 석문면 초락도리 204-6</button>
+        <button type="button" data-q="경기도 가평군 조종면 신하리 162"><b>예시</b> 경기도 가평군 조종면 신하리 162</button>
+      </div>
+    </section>
+
+    <div id="status" class="status noprint" role="status" aria-live="polite"></div>
+
+    <article id="report" hidden>
+      <div class="print-head">
+        <div>
+          <div class="ph-t">토지 사전검토 리포트</div>
+          <div class="ph-sub">경사 · 구적 · 입지 (중개사용)</div>
+        </div>
+        <div class="ph-s">
+          <span class="print-badge">사전검토·참고용</span><br>
+          <span id="phDate"></span>
+        </div>
+      </div>
+
+      <header class="rep-head">
+        <div class="rh-top">
+          <span class="pill soft">사전검토·참고용</span>
+          <span class="pill dim">법적 효력 없음</span>
+        </div>
+        <h2 id="rAddr"></h2>
+        <div class="meta" id="rMeta"></div>
+      </header>
+
+      <section class="card" id="sec1">
+        <h3><i>1</i>필지 개요</h3>
+        <table class="kv"><tbody id="ovBody"></tbody></table>
+      </section>
+
+      <section class="card" id="sec2">
+        <h3><i>2</i>예비 구적·면적 조서<small>신발끈 공식 · 참고값</small></h3>
+        <div class="kpis" id="kpis"></div>
+        <p class="fn" id="kpiNote"></p>
+        <div class="figwrap" id="figWrap"></div>
+        <p class="figcap" id="figCap"></p>
+        <div class="tblwrap">
+          <div class="tw-scroll">
+            <table class="pts">
+              <colgroup><col style="width:46px"><col><col><col style="width:88px"></colgroup>
+              <thead><tr><th scope="col">점</th><th scope="col">위도</th><th scope="col">경도</th><th scope="col">변 길이(m)</th></tr></thead>
+              <tbody id="ptsBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <p class="fn" id="ptsNote"></p>
+      </section>
+
+      <section class="card" id="sec3">
+        <h3><i>3</i>경사·입지 사전검토 요약</h3>
+        <table class="kv"><tbody id="sumBody"></tbody></table>
+      </section>
+
+      <section class="card" id="sec4">
+        <h3><i>4</i>확인 체크리스트</h3>
+        <ul class="chk">
+          <li>공부면적(토지대장)과 예비 산출면적(연속지적도)의 차이를 확인했습니다.</li>
+          <li>도로접면은 공부상 참고값입니다 — 현장 도로 폭과 진입로를 직접 확인하세요.</li>
+          <li>경사·표고·등고선은 「경사도」 화면에서 확인하고, 기준은 관할 시·군·구 조례를 확인하세요.</li>
+          <li>개발행위·산지전용·농지전용 등 인허가는 관할 행정청 협의로 확인하세요.</li>
+          <li>법적 면적·경계는 지적공부 원본과 관할 지적소관청 확인이 기준입니다.</li>
+        </ul>
+      </section>
+
+      <div class="actions noprint">
+        <button type="button" class="btn pri" id="btnPrint">A4 인쇄 · PDF로 저장</button>
+        <button type="button" class="btn sec" id="btnBack2">← 뒤로가기</button>
+      </div>
+
+      <div class="legal">
+        <b>사전검토·참고용.</b> 이 리포트는 공개 자료(국토교통부 브이월드 연속지적도·토지특성·토지이용계획·토지대장 공개 API, 공개 지형 타일)를 정리한 참고 자료이며 법적 효력이 없습니다.
+        예비 산출면적·변별 길이는 연속지적도 경계 좌표(EPSG:4326)를 위경도→미터로 환산해 평면 계산한 <b>도면면적(참고값)</b>으로, 토지대장 공부면적과 차이가 있을 수 있습니다.
+        1평 = 3.305785㎡. 법적 면적·경계는 지적공부 원본과 관할 지적소관청 확인이 기준입니다.
+        경사·표고 정보는 「경사도」 화면의 참고용 분석을 확인하세요. 인허가 여부와 기준은 관할 행정청과 현행 조례·고시를 확인하세요.
+      </div>
+    </article>
+
+    <section class="card cta noprint" id="ctaBox">
+      <h3><i>↗</i>중개사용 자료·템플릿</h3>
+      <p class="ctatext">손님 응대 전 1분 사전검토 — <b>토지 사전검토 리포트(경사·구적·입지)</b>를 크몽에서 <b>9,000원 자료·템플릿</b>으로 받아 보세요.</p>
+      <a class="btn pri" href="https://kmong.com/gig/886727" target="_blank" rel="noopener">크몽 9,000원 자료·템플릿 보기 →</a>
+    </section>
+
+    <footer class="screen-foot noprint">
+      출처: 국토교통부 브이월드(VWorld) 공개 API. 전국 연속지적 파일을 저장하지 않고 조회 시점의 공개 자료만 실시간으로 불러옵니다. 사전검토·참고용.
+    </footer>
+  </main>
+</div>
+
+<div class="print-foot" aria-hidden="true">
+  사전검토·참고용 — 이 리포트는 공개 자료를 정리한 참고 자료이며 법적 효력이 없습니다. 법적 면적·경계는 지적공부 원본과 관할 지적소관청 확인이 기준입니다. 예비 면적은 연속지적도 경계 좌표를 평면 계산한 참고값입니다. 인허가 여부는 관할 행정청·현행 조례 확인이 필요합니다.
+</div>
+
+<noscript><div style="padding:14px;color:#FFB066">이 리포트를 만들려면 자바스크립트를 켜 주세요.</div></noscript>
+
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function fmt(v,d){ if(v==null||v===''||!isFinite(+v)) return '—'; return (+v).toLocaleString('ko-KR',{minimumFractionDigits:d||0,maximumFractionDigits:d||0}); }
+function pad(x){ return (x<10?'0':'')+x }
+function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()) }
+function ymdStr(){ var d=new Date(); return ''+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate()) }
+function wait(ms){ return new Promise(function(r){ setTimeout(r,ms) }) }
+function arr(x){ return Array.isArray(x)?x:(x&&typeof x==='object'?[x]:[]) }
+
+var DOMAIN='autooneclick.com';
+var VWKEY=((window.KTS_GOV||{}).vwKey||'');
+var N=0;
+
+/* ── 브이월드 JSONP (서버 통로가 열려 있으면 /api/gov-proxy 경유) ── */
+function jsonp(url,ms){
+  return new Promise(function(res){
+    var cb='__lr'+(++N)+Math.floor(Math.random()*1e6), s=document.createElement('script'), done=false;
+    function fin(v){ if(done) return; done=true; clearTimeout(tm); try{delete window[cb]}catch(e){ window[cb]=null } if(s.parentNode) s.parentNode.removeChild(s); res(v); }
+    var tm=setTimeout(function(){ fin({__err:'timeout'}) }, ms||11000);
+    window[cb]=function(d){ clearTimeout(tm); fin(d) };
+    s.onerror=function(){ clearTimeout(tm); fin({__err:'network'}) };
+    var full=url+'&callback='+cb;
+    s.src=(window.KTS_GOV&&KTS_GOV.vw)?KTS_GOV.vw(full):full;
+    document.head.appendChild(s);
+  });
+}
+function qstr(o){
+  return Object.keys(o).filter(function(k){ return o[k]!==undefined&&o[k]!==null&&o[k]!=='' })
+    .map(function(k){ return k+'='+encodeURIComponent(o[k]) }).join('&');
+}
+function vwURL(path,params){
+  var p={}; for(var k in params) p[k]=params[k];
+  p.format='json'; p.key=VWKEY; p.domain=DOMAIN;
+  return 'https://api.vworld.kr/'+path+'?'+qstr(p);
+}
+var line=Promise.resolve();
+function vw(path,params){
+  function tryOnce(left){
+    return jsonp(vwURL(path,params),11000).then(function(r){
+      var s=r&&r.response&&r.response.status;
+      if((!r||r.__err||!s||s==='ERROR') && left>0) return wait(left===1?700:1500).then(function(){ return tryOnce(left-1) });
+      return r;
+    });
+  }
+  var p=line.then(function(){ return tryOnce(2) });
+  line=p.catch(function(){});
+  return p;
+}
+
+/* ── 주소 → 좌표 ── */
+function cleanAddr(t){
+  var s=String(t||'').replace(/\s+/g,' ').trim();
+  return s.replace(/\s*(번지|번)$/,'');
+}
+async function geocode(text){
+  var t=cleanAddr(text), types=['parcel','road'];
+  for(var i=0;i<types.length;i++){
+    var r=await vw('req/address',{service:'address',request:'getcoord',version:'2.0',crs:'EPSG:4326',type:types[i],address:t});
+    if(r&&r.response&&r.response.status==='OK'&&r.response.result&&r.response.result.point){
+      var pt=r.response.result.point;
+      if(isFinite(+pt.x)&&isFinite(+pt.y)){
+        return {lat:+pt.y,lon:+pt.x,refined:(r.response.refined&&r.response.refined.text)||t};
+      }
+    }
+  }
+  var r2=await vw('req/search',{service:'search',request:'search',version:'2.0',crs:'EPSG:4326',size:5,page:1,query:t,type:'address',category:'parcel'});
+  var items=(r2&&r2.response&&r2.response.result&&r2.response.result.items)||[];
+  if(items.length){
+    var a=items[0];
+    if(a&&a.point&&isFinite(+a.point.x)) return {lat:+a.point.y,lon:+a.point.x,refined:(a.address&&(a.address.parcel||a.address.road))||t};
+  }
+  return null;
+}
+
+/* ── 연속지적 필지 경계 ── */
+function featList(r){
+  if(!r||r.__err||!r.response) return null;
+  if(r.response.status==='NOT_FOUND') return [];
+  if(r.response.status!=='OK') return null;
+  var fc=r.response.result&&r.response.result.featureCollection;
+  return (fc&&fc.features)||[];
+}
+function ringsOf(gm){
+  if(!gm) return [];
+  if(gm.type==='Polygon') return (gm.coordinates||[]).slice();
+  if(gm.type==='MultiPolygon'){ var o=[]; (gm.coordinates||[]).forEach(function(poly){ (poly||[]).forEach(function(r){ o.push(r) }) }); return o; }
+  return [];
+}
+function normRing(r){
+  var o=[]; (r||[]).forEach(function(p){ if(p&&isFinite(+p[0])&&isFinite(+p[1])) o.push([+p[0],+p[1]]) });
+  if(o.length>2){
+    var a=o[0], b=o[o.length-1];
+    if(Math.abs(a[0]-b[0])<1e-12&&Math.abs(a[1]-b[1])<1e-12) o.pop();
+  }
+  return o;
+}
+function bboxOf(pts){
+  var b={minx:1e9,miny:1e9,maxx:-1e9,maxy:-1e9};
+  for(var i=0;i<pts.length;i++){
+    var p=pts[i]; if(!p) continue;
+    if(p[0]<b.minx)b.minx=p[0]; if(p[0]>b.maxx)b.maxx=p[0];
+    if(p[1]<b.miny)b.miny=p[1]; if(p[1]>b.maxy)b.maxy=p[1];
+  }
+  return b;
+}
+function pointInRing(lon,lat,ring){
+  var c=false;
+  for(var i=0,j=ring.length-1;i<ring.length;j=i++){
+    var xi=ring[i][0], yi=ring[i][1], xj=ring[j][0], yj=ring[j][1];
+    if(((yi>lat)!==(yj>lat)) && (lon < (xj-xi)*(lat-yi)/(yj-yi)+xi)) c=!c;
+  }
+  return c;
+}
+async function parcelAt(lat,lon){
+  var r=await vw('req/data',{service:'data',request:'GetFeature',version:'2.0',data:'LP_PA_CBND_BUBUN',geometry:'true',attribute:'true',crs:'EPSG:4326',size:1,page:1,geomFilter:'POINT('+lon.toFixed(7)+' '+lat.toFixed(7)+')'});
+  var fs=featList(r);
+  if(fs===null) return {st:'ERR'};
+  if(fs.length&&fs[0].geometry) return {st:'OK',feat:fs[0]};
+  var d=0.0004;
+  var r2=await vw('req/data',{service:'data',request:'GetFeature',version:'2.0',data:'LP_PA_CBND_BUBUN',geometry:'true',attribute:'true',crs:'EPSG:4326',size:12,page:1,
+    geomFilter:'BOX('+(lon-d).toFixed(6)+','+(lat-d).toFixed(6)+','+(lon+d).toFixed(6)+','+(lat+d).toFixed(6)+')'});
+  var fs2=featList(r2);
+  if(fs2===null) return {st:'ERR'};
+  if(!fs2.length) return {st:'NONE'};
+  var pick=null, near=1e18;
+  for(var i=0;i<fs2.length;i++){
+    var f=fs2[i], rs=ringsOf(f&&f.geometry).map(normRing).filter(function(x){ return x.length>=3 });
+    if(!rs.length) continue;
+    if(pointInRing(lon,lat,rs[0])){ pick=f; break; }
+    var bb=bboxOf([].concat.apply([],rs)), cx=(bb.minx+bb.maxx)/2, cy=(bb.miny+bb.maxy)/2, dd=Math.pow(cx-lon,2)+Math.pow(cy-lat,2);
+    if(dd<near){ near=dd; pick=f; }
+  }
+  return pick?{st:'OK',feat:pick}:{st:'NONE'};
+}
+function jibunParts(s){
+  var t=String(s||'').replace(/\s+/g,' ').trim();
+  var J={대:'대지',전:'전',답:'답',과:'과수원',목:'목장용지',임:'임야',광:'광천지',염:'염전',장:'장',창:'창고용지',철:'철도용지',구:'구거',유:'유지',무:'무',잡:'잡종지',체:'체육용지',수:'수도용지',공:'공원',원:'원',등:'등',락:'락',천:'천',사:'사적지',묘:'묘지',도:'도로',제:'제방',차:'차'};
+  var m=t.match(/^(산)?\s*(\d+(?:-\d+)?)\s*([가-힣]{0,2})?$/);
+  if(m) return {no:m[2], jm:m[1]?'산':'', hint:J[m[3]]||''};
+  var m2=t.match(/^(\d+(?:-\d+)?)\s*(.*)$/);
+  return m2?{no:m2[1], jm:'', hint:''}:{no:t, jm:'', hint:''};
+}
+
+/* ── 공부 자료 ── */
+async function fetchToji(pnu){
+  try{
+    var r=await vw('ned/data/ladfrlList',{pnu:pnu,numOfRows:3,pageNo:1});
+    var v=arr(r&&r.ladfrlVOList&&r.ladfrlVOList.ladfrlVOList)[0]||null;
+    if(!v) return null;
+    return {area:+v.lndpclAr||0, jmok:String(v.lndcgrCodeNm||'').trim(), daejang:String(v.regstrSeCodeNm||'').trim()};
+  }catch(e){ return null }
+}
+async function fetchChar(pnu){
+  var y=new Date().getFullYear();
+  for(var i=0;i<3;i++){
+    try{
+      var r=await vw('ned/data/getLandCharacteristics',{pnu:pnu,stdrYear:y-i,numOfRows:30,pageNo:1});
+      var f=arr(r&&r.landCharacteristicss&&r.landCharacteristicss.field);
+      if(f.length){
+        f.sort(function(a,b){ return String(b.lastUpdtDt||'').localeCompare(String(a.lastUpdtDt||'')) });
+        return f[0];
+      }
+    }catch(e){}
+  }
+  return null;
+}
+async function fetchUses(pnu){
+  try{
+    var r=await vw('ned/data/getLandUseAttr',{pnu:pnu,numOfRows:200,pageNo:1});
+    var f=arr(r&&r.landUses&&r.landUses.field), seen={}, out=[];
+    f.forEach(function(x){
+      var nm=String(x.prposAreaDstrcCodeNm||'').trim(), cn=String(x.cnflcAtNm||'').trim();
+      if(!nm) return;
+      var k=cn+'|'+nm; if(seen[k]) return; seen[k]=1;
+      out.push({nm:nm,cn:cn});
+    });
+    return out;
+  }catch(e){ return [] }
+}
+
+/* ── 구적 계산 (신발끈 공식 · 위경도→미터 근사) ── */
+function meters(latC){ return {mLat:111132, mLon:111320*Math.cos(latC*Math.PI/180)} }
+function areaOf(rings,latC){
+  var m=meters(latC), s=0;
+  rings.forEach(function(r){
+    for(var i=0;i<r.length;i++){
+      var a=r[i], b=r[(i+1)%r.length];
+      s+=(a[0]*m.mLon)*(b[1]*m.mLat)-(b[0]*m.mLon)*(a[1]*m.mLat);
+    }
+  });
+  return Math.abs(s/2);
+}
+function sideLen(a,b,m){
+  var dx=(b[0]-a[0])*m.mLon, dy=(b[1]-a[1])*m.mLat;
+  return Math.sqrt(dx*dx+dy*dy);
+}
+
+/* ── SVG 도형 ── */
+function buildFigure(rings,main,latC){
+  var m=meters(latC), W=380, H=260, PAD=34;
+  var bb=bboxOf([].concat.apply([],rings));
+  var wM=(bb.maxx-bb.minx)*m.mLon, hM=(bb.maxy-bb.miny)*m.mLat;
+  if(!(wM>0)) wM=1; if(!(hM>0)) hM=1;
+  var sc=Math.min((W-2*PAD)/wM,(H-2*PAD)/hM);
+  var ox=(W-wM*sc)/2, oy=(H-hM*sc)/2;
+  function P(p){ return [ox+(p[0]-bb.minx)*m.mLon*sc, H-oy-(p[1]-bb.miny)*m.mLat*sc]; }
+  function pathOf(r){ return r.map(function(p,i){ var q=P(p); return (i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1) }).join(' ')+' Z'; }
+  var paths=rings.map(pathOf).join(' ');
+  var out='<svg id="figSvg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="연속지적 필지 경계 참고 도형" xmlns="http://www.w3.org/2000/svg">';
+  out+='<path class="poly" fill-rule="evenodd" d="'+paths+'"/>';
+  var n=main.length, step=1;
+  if(n>12){
+    var avgPerim=0, mp=main.map(P);
+    for(var q=0;q<mp.length;q++){ var a=mp[q], b=mp[(q+1)%mp.length]; avgPerim+=Math.sqrt(Math.pow(b[0]-a[0],2)+Math.pow(b[1]-a[1],2)); }
+    avgPerim/=n;
+    if(avgPerim<16) step=Math.ceil(n/Math.max(6,Math.floor(n*16/Math.max(avgPerim,1))));
+  }
+  var mp2=main.map(P);
+  for(var i=0;i<n;i++){
+    var pt=mp2[i];
+    out+='<circle class="vtx" cx="'+pt[0].toFixed(1)+'" cy="'+pt[1].toFixed(1)+'" r="3"/>';
+    if(step===1||i%step===0){
+      var lx=pt[0]+5, ly=pt[1]-5;
+      if(lx>W-26) lx=pt[0]-22; if(ly<16) ly=pt[1]+16;
+      out+='<text class="plabel" x="'+lx.toFixed(1)+'" y="'+ly.toFixed(1)+'">'+(i+1)+'</text>';
+    }
+  }
+  /* 축척 막대 */
+  var cands=[1,2,5,10,20,50,100,200,500,1000], barM=0;
+  for(var c=0;c<cands.length;c++){ var px=cands[c]*sc; if(px>=36&&px<=100){ barM=cands[c]; break; } }
+  if(!barM){ for(var c2=cands.length-1;c2>=0;c2--){ if(cands[c2]*sc<=110){ barM=cands[c2]; break; } } }
+  if(!barM) barM=10;
+  var bw=Math.max(4,barM*sc), bx=20, by=H-18;
+  out+='<g class="axis"><path d="M'+bx+' '+by+' H'+(bx+bw).toFixed(1)+' M'+bx+' '+(by-5)+' V'+(by+5)+' M'+(bx+bw).toFixed(1)+' '+(by-5)+' V'+(by+5)+'"/></g>';
+  out+='<text class="axistx" x="'+bx+'" y="'+(by-9)+'">약 '+barM+' m</text>';
+  /* 북쪽 화살표 */
+  var nx=W-22, ny=20;
+  out+='<g class="axis"><path d="M'+nx+' '+(ny+22)+' V'+ny+' M'+(nx-5)+' '+(ny+6)+' L'+nx+' '+ny+' L'+(nx+5)+' '+(ny+6)+'"/></g>';
+  out+='<text class="axistx" x="'+nx+'" y="'+(ny+36)+'" text-anchor="middle">N</text>';
+  out+='</svg>';
+  return out;
+}
+
+/* ── 상태 표시 ── */
+function setStatus(msg,cls){
+  var el=$('#status');
+  el.textContent=msg||'';
+  el.className='status noprint'+(cls?' '+cls:'');
+}
+
+function goBack(){
+  try{ if(history.length>1) history.back(); else location.href='/'; }catch(e){ location.href='/' }
+}
+
+var BUSY=false;
+
+/* ── 리포트 그리기 ── */
+function render(ctx){
+  var g=ctx.geo, pr=ctx.pr, toji=ctx.toji, ch=ctx.ch, uses=ctx.uses||[];
+  var latC=ctx.latC, m=meters(latC);
+  var jp=jibunParts(pr.jibun||'');
+  if(!jp.no||!/\d/.test(jp.no)){ var tail=(g.refined||'').match(/(\d+(?:-\d+)?)$/); if(tail) jp.no=tail[1]; }
+  var addrTxt=g.refined||ctx.input;
+  var jibunTxt=(jp.jm?jp.jm+' ':'')+jp.no;
+  var jmok=(toji&&toji.jmok)||(ch&&String(ch.lndcgrCodeNm||'').trim())||jp.hint||'';
+  var daejang=(toji&&toji.daejang)||'';
+  var jmokTxt=jmok?(jmok+(daejang&&jmok!==daejang?' · '+daejang:'')):'미확인';
+  var official=(toji&&toji.area>0)?toji.area:((ch&&+ch.lndpclAr>0)?+ch.lndpclAr:0);
+
+  var z1=ch?String(ch.prposArea1Nm||'').trim():''; if(/지정되지\s*않음/.test(z1)) z1='';
+  var z2=ch?String(ch.prposArea2Nm||'').trim():''; if(/지정되지\s*않음/.test(z2)) z2='';
+  if(!z1){ for(var zi=0;zi<uses.length;zi++){ if(uses[zi].cn==='포함'&&/지역$/.test(uses[zi].nm)){ z1=uses[zi].nm; break; } } }
+  var zoneTxt=[z1,z2].filter(Boolean).join(' · ')||'미확인';
+  var limits=[]; uses.forEach(function(u){ if(/포함|저촉/.test(u.cn)&&u.nm!==z1&&u.nm!==z2&&limits.indexOf(u.nm)<0) limits.push(u.nm) });
+  var limitTxt=limits.length?limits.slice(0,10).map(function(x){ return '<span class="tag">'+esc(x)+'</span>' }).join('')+(limits.length>10?'<span class="tag">외 '+(limits.length-10)+'</span>':''):'<span class="tag">추가 제한 확인 안 됨</span>';
+
+  var roadSide=ch?String(ch.roadSideCodeNm||'').trim():''; if(/지정되지\s*않음/.test(roadSide)) roadSide='';
+  var roadTxt=roadSide||'미확인';
+  var mengCls,mengTxt;
+  if(/맹지/.test(roadSide)){ mengCls='bad'; mengTxt='공부상 도로 접면 「맹지」 — 현장 도로·통행권 확인 필요'; }
+  else if(roadSide){ mengCls='ok'; mengTxt='공부상 도로 접면 있음 — 실제 폭·진입로는 현장 확인'; }
+  else { mengCls='warn'; mengTxt='도로 접면 자료 미확인 — 현장 확인 필요'; }
+
+  var jiga=ch?(+ch.pblntfPclnd||0):0, jigaYear=ch?String(ch.stdrYear||'').trim():'';
+  var jigaTxt=jiga>0?(fmt(Math.round(jiga))+'원/㎡'+(jigaYear?' ('+jigaYear+' 기준)':'')):'미확인';
+
+  var mapArea=ctx.areaM2, mapPyeong=mapArea/3.305785;
+  var diffPct=official>0?((mapArea-official)/official*100):null;
+  var diffTxt=diffPct==null?'—':((diffPct>0?'+':'')+fmt(diffPct,1)+'%');
+  var diffCls=(diffPct!=null&&Math.abs(diffPct)>3)?'warn':'';
+  var perim=0; for(var i=0;i<ctx.main.length;i++){ perim+=sideLen(ctx.main[i],ctx.main[(i+1)%ctx.main.length],m); }
+
+  var slopeHref='/slope/?q='+encodeURIComponent(addrTxt);
+
+  /* 헤더 */
+  $('#rAddr').textContent=addrTxt;
+  $('#rMeta').textContent='지번 '+jibunTxt+' · 생성 '+todayStr()+' · 공개 자료 실시간 조회';
+  $('#phDate').textContent=todayStr();
+  document.title='토지_사전검토_리포트_'+(addrTxt.split(' ').slice(-2).join('_')||jibunTxt)+'_'+ymdStr();
+
+  /* 1. 필지 개요 */
+  var ov='';
+  function kv(k,v){ return '<tr><th scope="row">'+k+'</th><td>'+v+'</td></tr>' }
+  ov+=kv('주소',esc(addrTxt));
+  ov+=kv('지번',esc(jibunTxt));
+  ov+=kv('지목',esc(jmokTxt));
+  ov+=kv('공부면적 (토지대장)',official?fmt(official,1)+' ㎡ · '+fmt(official/3.305785,0)+'평':'미확인');
+  ov+=kv('용도지역',esc(zoneTxt));
+  ov+=kv('도로접면 (공부상)',esc(roadTxt));
+  ov+=kv('개별공시지가 (참고)',esc(jigaTxt));
+  $('#ovBody').innerHTML=ov;
+
+  /* 2. 예비 구적·면적 조서 */
+  var kpis='';
+  kpis+='<div class="kpi em"><span class="k">예비 산출면적</span><span class="v">'+fmt(mapArea,1)+'<small>㎡</small></span></div>';
+  kpis+='<div class="kpi em"><span class="k">평 환산</span><span class="v">'+fmt(mapPyeong,0)+'<small>평</small></span></div>';
+  kpis+='<div class="kpi"><span class="k">공부면적 · 토지대장</span><span class="v">'+(official?fmt(official,1)+'<small>㎡</small>':'미확인')+'</span></div>';
+  kpis+='<div class="kpi"><span class="k">참고 오차</span><span class="v">'+esc(diffTxt)+(diffPct!=null?'<small></small>':'')+'</span></div>';
+  $('#kpis').innerHTML=kpis;
+  $('#kpiNote').innerHTML='※ 예비 산출면적은 연속지적도 경계 좌표를 평면 계산한 <b>도면면적(참고값)</b>입니다. 참고 오차 = (예비 산출 − 공부면적) ÷ 공부면적 × 100'+(diffPct!=null&&Math.abs(diffPct)>3?' — <span style="color:#FFD66B">3%를 넘습니다. 공부면적·지적공부 원본을 확인하세요.</span>':'')+'.';
+
+  $('#figWrap').innerHTML=buildFigure(ctx.rings,ctx.main,latC);
+  $('#figCap').textContent='도형은 연속지적도 경계 좌표를 축척 없이 상대 비율로 그린 참고 도형입니다(북쪽 위 · 동쪽 오른쪽). 점 번호는 아래 좌표 표의 번호와 같습니다.';
+
+  var n=ctx.main.length, body='', showN=Math.min(n,80);
+  for(var r2=0;r2<showN;r2++){
+    var p=ctx.main[r2], nx=ctx.main[(r2+1)%n];
+    body+='<tr><td>'+(r2+1)+'</td><td>'+p[1].toFixed(6)+'</td><td>'+p[0].toFixed(6)+'</td><td>'+fmt(sideLen(p,nx,m),1)+'</td></tr>';
+  }
+  if(n>showN) body+='<tr class="more"><td colspan="4">외 '+(n-showN)+'점 생략 — 면적·둘레는 전체 좌표로 계산</td></tr>';
+  $('#ptsBody').innerHTML=body;
+  $('#ptsNote').innerHTML='좌표점 '+n+'개 · 경계 둘레 약 '+fmt(perim,1)+'m · 좌표계 EPSG:4326(위경도) · 산식: 신발끈 공식 Σ(xᵢ·yᵢ₊₁ − xᵢ₊₁·yᵢ) ÷ 2'+(ctx.rings.length>1?' · 내부 링 '+ctx.rings.length+'개 포함':'')+'. 변 길이는 위도별 경도 보정 근사 거리입니다.';
+
+  /* 3. 경사·입지 요약 */
+  var sum='';
+  sum+=kv('지목',esc(jmokTxt));
+  sum+=kv('면적',(official?'공부 '+fmt(official,1)+'㎡ ('+fmt(official/3.305785,0)+'평)':'공부 미확인')+' / 예비 산출 '+fmt(mapArea,1)+'㎡ ('+fmt(mapPyeong,0)+'평)');
+  sum+=kv('용도지역',esc(zoneTxt));
+  sum+=kv('도로접면 (공부상)',esc(roadTxt));
+  sum+=kv('맹지 여부 (참고)','<span class="tag '+mengCls+'">'+esc(mengTxt)+'</span>');
+  sum+=kv('토지이용계획 제한 (참고)',limitTxt);
+  sum+=kv('경사·표고·등고선','<a class="linkbtn" href="'+esc(slopeHref)+'" target="_blank" rel="noopener">경사도 화면에서 자세히 보기 →</a>');
+  $('#sumBody').innerHTML=sum;
+
+  $('#report').hidden=false;
+}
+
+/* ── 주소 조회 → 리포트 ── */
+async function run(){
+  if(BUSY) return;
+  var input=$('#addr').value.trim();
+  if(!input){ setStatus('주소를 입력해 주세요. 시·군·구와 지번을 함께 넣으면 정확합니다.','err'); $('#addr').focus(); return; }
+  BUSY=true; var btn=$('#go'); btn.disabled=true; $('#report').hidden=true;
+  try{
+    setStatus('주소를 확인하는 중…');
+    var geo=await geocode(input);
+    if(!geo){ setStatus('주소를 찾지 못했습니다 — 시·군·구와 지번을 함께 넣어 다시 시도해 주세요.','err'); return; }
+
+    setStatus('연속지적 필지 경계를 불러오는 중…');
+    var res=await parcelAt(geo.lat,geo.lon);
+    if(res.st==='ERR'){ setStatus('지적 자료 조회가 끊겼습니다 — 잠시 뒤 다시 시도해 주세요.','err'); return; }
+    if(res.st==='NONE'||!res.feat){ setStatus('지적 필지를 찾지 못했습니다 — 번지를 확인해 주세요.','err'); return; }
+    var feat=res.feat, pr=feat.properties||{}, pnu=pr.pnu||'';
+    var rings=ringsOf(feat.geometry).map(normRing).filter(function(r){ return r.length>=3 });
+    if(!rings.length){ setStatus('필지 경계 좌표가 없습니다 — 다시 조회해 주세요.','err'); return; }
+    var main=rings.slice().sort(function(a,b){ return b.length-a.length })[0];
+    var bb=bboxOf(main), latC=(bb.miny+bb.maxy)/2;
+    var areaM2=areaOf(rings,latC);
+
+    setStatus('토지대장·토지특성·토지이용계획을 확인하는 중…');
+    var infos=await Promise.all([
+      pnu?fetchToji(pnu):Promise.resolve(null),
+      pnu?fetchChar(pnu):Promise.resolve(null),
+      pnu?fetchUses(pnu):Promise.resolve([])
+    ]);
+
+    render({input:input, geo:geo, feat:feat, pr:pr, rings:rings, main:main, latC:latC, areaM2:areaM2, toji:infos[0], ch:infos[1], uses:infos[2]||[]});
+    setStatus('사전검토 리포트가 생성되었습니다 · '+todayStr()+' 공개 자료 조회','ok');
+    try{ $('#report').scrollIntoView({behavior:'smooth',block:'start'}) }catch(e){ $('#report').scrollIntoView() }
+  }catch(e){
+    setStatus('조회 중 연결이 끊겼습니다 — 잠시 뒤 다시 시도해 주세요.','err');
+  }finally{
+    BUSY=false; btn.disabled=false;
+  }
+}
+
+/* ── 이벤트 ── */
+$('#searchForm').addEventListener('submit',function(e){ e.preventDefault(); run() });
+$('#btnBackTop').addEventListener('click',goBack);
+$('#btnBack2').addEventListener('click',goBack);
+$('#btnPrint').addEventListener('click',function(){ try{ window.print() }catch(e){} });
+Array.prototype.forEach.call(document.querySelectorAll('.chips button[data-q]'),function(b){
+  b.addEventListener('click',function(){ $('#addr').value=b.getAttribute('data-q'); run(); });
+});
+
+/* 주소 파라미터로 바로 열기 (?q= 또는 ?addr=) */
+(function(){
+  var m=location.search.match(/[?&](?:q|addr)=([^&]*)/);
+  if(m){
+    try{ $('#addr').value=decodeURIComponent(m[1].replace(/\+/g,' ')); }catch(e){}
+    if($('#addr').value) run();
+  }
+})();
+})();
+</script>
+</body>
+</html>
