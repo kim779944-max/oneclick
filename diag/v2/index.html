@@ -203,9 +203,10 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .facts{font-size:12.5px}
 .paper table.sum{font-size:11.5px}
 .paper .sum th,.paper .sum td{padding:5px 4px}
-.paper .sum th:nth-child(1),.paper .sum td:nth-child(1){width:4.6em}
-.paper .sum th:nth-child(2),.paper .sum td:nth-child(2){width:5.8em}
-.paper .sum th:nth-child(3),.paper .sum td:nth-child(3){width:34%}
+.paper .sum th:nth-child(1),.paper .sum td:nth-child(1){width:4em}
+.paper .sum th:nth-child(2),.paper .sum td:nth-child(2){width:5em}
+.paper .sum th:nth-child(3),.paper .sum td:nth-child(3){width:31%}
+.paper .sum th:nth-child(4),.paper .sum td:nth-child(4){width:31%;font-size:11px}
 .paper .sum td:first-child span{white-space:normal}
 }
 @media print{
@@ -1056,6 +1057,10 @@ function parcelSvg(rings, area) {
     '<text x="306" y="18" font-size="12" font-weight="800" fill="#4a5466" text-anchor="middle">N↑</text></svg>';
 }
 function stripTags(h) { return String(h || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(); }
+function todoOf(x) {
+  const T = { '등기부등본': '등기부 PDF·원문 올리기', '선순위 권리': '등기부로 선순위 확인', '사건 접수 여부': '인터넷등기소 확인', '맹지 여부': '지적도·현장 확인', '도로 전면': '도로 폭·현장 확인', '경사도': '정밀 경사·현장 확인', '개발행위 가능성': '관할 행정청 협의', '용도지역': '토지이음 확인', '공시지가': '토지이음·정부24 확인', '주변 실거래가': '실거래 직접 확인', '시세 수준': '시세 재확인', '문화재·군사': '관할청 확인', '상수원·하천': '관할청 확인', '산지·농지 구분': '농지·산지 관할청 확인', '전세가율': '보증금·전용면적 입력' };
+  return T[x.t] || stripTags(x.m).slice(0, 32);
+}
 function factsOf() {
   const S = ST, zn = uqZones(S), ff = farmOrForest(S);
   const sang = ff.hit.length ? ff.hit.join(' · ') : ff.isForestMok ? '임야(지목) · 산지구분 미확인' : ff.isFarmMok ? ff.mok + '(농지 지목)' : (S.use && S.use.length ? '해당 없음(참고)' : '미확인');
@@ -1086,7 +1091,7 @@ function drawSum() {
     '<div class="head2"><dl class="facts">' + facts.map(f => '<dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd>').join('') + '</dl><figure class="map">' + map + '<figcaption>대상 필지 경계 — 브이월드 공개 지적도 자료를 단순하게 그린 약도(측량성과 아님)</figcaption></figure></div>' +
     '<h3>확인할 것</h3><div class="sym"><span>△ 주의</span><span>✕ 문제</span></div>' +
     '<table class="sum"><colgroup><col><col><col><col></colgroup><thead><tr><th>상태</th><th>항목</th><th>결과</th><th>할 일</th></tr></thead><tbody>' +
-    (order.length ? order.map(x => '<tr class="' + x.s + '"><td><span>' + L(x.s) + '</span></td><td>' + esc(x.t) + '</td><td>' + esc(x.v) + '</td><td>' + esc(stripTags(x.m)) + '</td></tr>').join('') : '<tr><td colspan="4">확인할 항목이 없습니다.</td></tr>') +
+    (order.length ? order.map(x => '<tr class="' + x.s + '"><td><span>' + L(x.s) + '</span></td><td>' + esc(x.t) + '</td><td>' + esc(x.v) + '</td><td>' + esc(todoOf(x)) + '</td></tr>').join('') : '<tr><td colspan="4">확인할 항목이 없습니다.</td></tr>') +
     '</tbody></table>' +
     '<p class="rest">나머지 ' + (cnt('ok') + cnt('info')) + '칸(정상 ' + cnt('ok') + ' · 참고 ' + cnt('info') + ')은 걸리는 것이 없습니다. 자세한 내용은 칸 보기에서 확인하세요.</p>' +
     discPrint() +
