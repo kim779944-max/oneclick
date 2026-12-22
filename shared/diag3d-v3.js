@@ -5,6 +5,8 @@
  *        다리 난간 6m마다 화면 고정 크기 불빛 점(멀리서도 보임), 남산·롯데(200m 넘는 랜드마크)는 반경 1.8km까지 — 일반 주소는 그대로
  *  · (c) 사장님 야경 사진 6장: 롯데 꼭대기 16% 마름모 격자 조명(분홍·빨강·흰빛 순환), 몸통 층별 가로 불빛 띠·빨강 점, 모서리·면 가운데 흰 세로선,
  *        다리 색 대부분 주황·일부 파랑/보라, 남산·롯데 넓게보기에서 큰길(고속·간선) 18m마다 주황 가로등 점
+ *  · (d) 롯데 자리 건물 자료 상자(내 건물 포함)·주황 역원뿔 숨김 → 한 동만, 남산·롯데는 내 땅이어도 실제 색, 낮엔 푸른 유리,
+ *        다리 자료 가볍게(큰 다리만)·큰길은 따로 받기, 남산·롯데는 남남서에서 북쪽을 보고 가까운 다리까지 한 화면에
  *  · 기존 /diag/ · /kakao/ 의 diag3d.js · diag3d-next.js 는 그대로 둔다
  */
 /* shared/diag3d-next.js — 시험판(diag/?d3=next 일 때만 불러온다 · 기존 shared/diag3d.js 는 그대로) — 571(045) 3D 일조·지형 블록 뷰 (독립 모듈 · 버튼을 누를 때만 불러온다)
@@ -27,7 +29,7 @@
 (function (g) {
   'use strict';
   if (g.KTSDiag3D) return;
-  var VER = '20261222v3c', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
+  var VER = '20261222v3d', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
   var NOTE = '※ 참고용 그림자 시뮬레이션 — 법적 일조권 판정이 아닙니다';
   var DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
   var cur = null, dbg = {};
@@ -220,6 +222,7 @@
         if (Math.abs(dx) <= HALF0 - 5 && Math.abs(dz) <= HALF0 - 5) { TALL.push({ x: dx, z: dz, h: k.h, n: k.n }); if (k.h >= 200) PRIDE = true; }   /* v3 — 남산·롯데 같은 200m 넘는 랜드마크면 '자존심' 넓게보기 */
       });
       if (TALL.length) { WIDE = true; GMAX = Math.max.apply(null, TALL.map(function (t) { return t.h; })); HALF = Math.max(wideHalf(TALL), PRIDE ? 1800 : 0); setBox(HALF); }
+      if (PRIDE && !new URLSearchParams(location.search).get('az')) { V.az = 200; V.el = 32; }   /* v3(d) — 남남서에서 북쪽(한강·다리)을 보도록 */
     })();
 
     var W = document.createElement('div'); W.id = 'k3dWrap'; W.setAttribute('role', 'dialog'); W.setAttribute('aria-modal', 'true'); W.setAttribute('aria-label', '3D 일조·지형 블록 뷰');
@@ -580,13 +583,20 @@
       var OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
       function overpass() {
         var bb = [box[1], box[0], box[3], box[2]].map(function (v) { return v.toFixed(6); }).join(','), hw = '^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|living_street|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|footway|cycleway|pedestrian|path|track|busway)$';
-        var Q = '[out:json][timeout:15];(way["bridge"]["bridge"!="no"]["highway"~"' + hw + '"](' + bb + ');way["bridge"]["bridge"!="no"]["railway"~"^(rail|subway|light_rail|tram|narrow_gauge|monorail)$"](' + bb + ');node["man_made"~"^(tower|mast)$"]["height"](' + bb + ');' + (PRIDE ? 'way["highway"~"^(motorway|trunk|primary)$"]["bridge"!~"."]["tunnel"!~"."](' + bb + ');' : '') + 'way["man_made"~"^(tower|mast)$"]["height"](' + bb + '););out tags geom;';
+        if (PRIDE) hw = '^(motorway|trunk|primary|secondary|tertiary|motorway_link|trunk_link|primary_link|footway|cycleway)$';   /* v3(d) — 넓은 곳은 큰 다리만(가볍게) */
+        var Q = '[out:json][timeout:25];(way["bridge"]["bridge"!="no"]["highway"~"' + hw + '"](' + bb + ');way["bridge"]["bridge"!="no"]["railway"~"^(rail|subway|light_rail|tram|narrow_gauge|monorail)$"](' + bb + ');node["man_made"~"^(tower|mast)$"]["height"](' + bb + ');way["man_made"~"^(tower|mast)$"]["height"](' + bb + '););out tags geom;';
         function go(i) {
           var ac = g.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ac) ac.abort(); }, 16000);
           return fetch(OVP[i] + '?data=' + encodeURIComponent(Q), ac ? { signal: ac.signal } : {}).then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('ovp' + r.status); return r.json(); })
             .catch(function (e) { clearTimeout(t); if (i + 1 < OVP.length && !dead) return go(i + 1); throw e; });
         }
-        return go(0).then(function (j) { if (!dead) takeOsm((j && j.elements) || []); });
+        return go(0).then(function (j) { if (!dead) { takeOsm((j && j.elements) || []); if (PRIDE) roadsOsm(bb); if (AUTO.on && WIDE) autoFit(); } });
+      }
+      /* v3(d) — 큰길 가로등 자료는 다리와 따로(실패해도 다리는 그대로) */
+      function roadsOsm(bb) {
+        var Q2 = '[out:json][timeout:25];way["highway"~"^(motorway|trunk|primary)$"]["bridge"!~"."]["tunnel"!~"."](' + bb + ');out geom;';
+        function go2(i) { return fetch(OVP[i] + '?data=' + encodeURIComponent(Q2)).then(function (r) { if (!r.ok) throw new Error('ovp'); return r.json(); }).catch(function (e) { if (i + 1 < OVP.length && !dead) return go2(i + 1); throw e; }); }
+        go2(0).then(function (j) { if (dead) return; var RD = []; ((j && j.elements) || []).forEach(function (e) { if (e.geometry && e.geometry.length > 1) clipLine(e.geometry.map(function (p) { return xz([p.lon, p.lat]); })).forEach(function (sg) { if (sg.length > 1) RD.push(sg); }); }); rds = RD; dbg.roads = RD.length; build(); }).catch(function () { dbg.roads = -1; });
       }
       function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; }
       function takeOsm(E) {
@@ -605,7 +615,7 @@
             if (ll) TW.push({ n: t['name:ko'] || t.name || (t.man_made === 'mast' ? '송신탑' : '탑'), lat: ll[1], lon: ll[0], h: Math.min(num(t.height), 650), type: 'tower', osm: 1 });
           }
         });
-        brs = B; osmTw = TW; rds = RD; dbg.roads = RD.length; dbg.bridges = B.length; dbg.bridgeNames = B.map(function (b) { return b.name; }).filter(function (n, i, a) { return n && a.indexOf(n) === i; }).slice(0, 8);
+        brs = B; osmTw = TW; dbg.bridges = B.length; dbg.bridgeNames = B.map(function (b) { return b.name; }).filter(function (n, i, a) { return n && a.indexOf(n) === i; }).slice(0, 8);
         var old = marks; marks = makeMarks(); marks.forEach(function (m) { old.forEach(function (o2) { if (o2.L === m.L) { m.found = o2.found; m.b = o2.b; } }); });
         dbg.marks = marks.map(function (m) { return { n: m.L.n, h: m.L.h, type: m.L.type, found: m.found }; }); build();
       }
@@ -785,7 +795,10 @@
         x.globalAlpha = 1; return tex(c, true);
       })();
       lotB.repeat.set(10, 9);
-      var mLotB = lam({ color: 0x9fb8d6, emissive: 0xffffff, emissiveMap: lotB, emissiveIntensity: 0 }); extra.push({ m: mLotB, ei: 1.7 });
+      var lotD = (function () { var c = cvs(256), x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, '#7f9fc8'); gr.addColorStop(.5, '#b4cbe6'); gr.addColorStop(1, '#86a6cc'); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+        x.fillStyle = 'rgba(40,60,95,.35)'; for (var r = 0; r < 256; r += 10.67) x.fillRect(0, Math.round(r), 256, 2); x.fillStyle = 'rgba(235,242,252,.5)'; for (var v = 0; v < 256; v += 16) x.fillRect(v, 0, 1, 256); return tex(c, true); })();
+      lotD.repeat.set(10, 9);   /* v3(d) — 낮: 푸른빛 유리 커튼월(사진 6번) */
+      var mLotB = lam({ color: 0xffffff, map: lotD, emissive: 0xffffff, emissiveMap: lotB, emissiveIntensity: 0 }); extra.push({ m: mLotB, ei: 1.7 });
       /* 꼭대기 마름모 격자 조명 — 분홍·빨강·흰빛으로 천천히 바뀜 */
       var latT = (function () {
         var c = cvs(256), x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256);
@@ -794,7 +807,7 @@
         return tex(c, true);
       })();
       latT.repeat.set(8, 17);
-      var mLat = lam({ color: 0x8fa6c0, emissive: 0xff4fb0, emissiveMap: latT, emissiveIntensity: 0, side: T.DoubleSide }); extra.push({ m: mLat, lat: 1 });
+      var mLat = lam({ color: 0xffffff, map: lotD, emissive: 0xff4fb0, emissiveMap: latT, emissiveIntensity: 0, side: T.DoubleSide }); extra.push({ m: mLat, lat: 1 });
       var LATC = [new T.Color('#ff3fa8'), new T.Color('#ff2a3a'), new T.Color('#ffffff'), new T.Color('#e040ff')], latC = new T.Color();
       var mLotTip = lam({ color: 0xd9cfe8, emissive: 0xff5fc8, emissiveIntensity: 0, side: T.DoubleSide }); extra.push({ m: mLotTip, ei: 1.9 });
       function lotte(x, z, gy, H, own) {
@@ -838,7 +851,7 @@
       function landmarks() {
         var tall = 0;
         marks.forEach(function (m) {
-          var L = m.L, H = L.h, gy = hAt(m.x, m.z), x = m.x, z = m.z, own = m === ownMark;
+          var L = m.L, H = L.h, gy = hAt(m.x, m.z), x = m.x, z = m.z, own = m === ownMark && !(H >= 200);   /* v3(d) — 남산·롯데는 내 땅이어도 실제 색(사진처럼) */
           if (L.type === 'tower') {
             var f = L.osm ? .5 : 1, MM = { tw: own ? mTwO : mTw, shaft: own ? mTwO : mShaft, glass: mGlass, band: mBand, ant: mAntRW }, pts = L.osm ? [[0, .82, 4 * f + 2, 2.5 * f + 1, own ? mTwO : mTw], [.82, .9, 6 * f + 2, 6 * f + 2, mTwPod], [.9, 1, 1.2, .4, mAnt]]
               : L.n === 'N서울타워' ? NAMSAN.map(function (q) { return [q[0], q[1], q[2], q[3], MM[q[4]]]; })
@@ -911,6 +924,9 @@
         var own = (o.pnu && big(function (b) { return String(b.p.pnu || '') === String(o.pnu); })) || big(function (b) { return inRing(0, 0, b.P[0][0]) && (!mine.length || inMine(b.m) || inMine([0, 0])); }) || big(function (b) { return inMine(b.m); }) || null;
         a = a.filter(function (b) { return b === own || (Math.abs(b.m[0]) <= HALF && Math.abs(b.m[1]) <= HALF); }).sort(function (x, y) { return x.r - y.r; });
         a.forEach(function (b) { b.t = tall(b.p, b === own); }); matchMarks(a);
+        /* v3(d) — 롯데·63처럼 실제 모양을 따로 세우는 곳은 그 자리(롯데 반경 62m)에 걸친 건물 자료 상자를 모두 숨긴다(내 건물 포함) → 한 동만 보이게 */
+        var LMX = marks.filter(function (m) { return m.L.shape; });
+        if (LMX.length) a.forEach(function (b) { if (LMX.some(function (m) { return Math.hypot(b.m[0] - m.x, b.m[1] - m.z) < (m.L.shape === 'lotte' ? 62 : 40) || b.P.some(function (P) { return inRing(m.x, m.z, P[0]); }); })) b.hideLm = true; });
         var keep = marks.map(function (m) { return m.b; }).filter(Boolean);
         dbg.total = a.length;
         if (WIDE && !PRIDE) {      /* v3 — 일반 넓게보기(100m 넘는 아파트 등)는 기존 그대로 가볍게 */
@@ -932,6 +948,7 @@
           keep.forEach(function (b, i) { if (a.indexOf(b) < 0) a[a.length - 2 - i] = b; });
         }
         dbg.real = dbg.guess = dbg.none = 0; dbg.cats = { live: 0, shop: 0, biz: 0, etc: 0 }; a.forEach(function (b) { dbg[b.t.k]++; if (b !== own) dbg.cats[b.k] = (dbg.cats[b.k] || 0) + 1; }); dbg.nBldg = a.length; dbg.mine = own ? { h: own.t.h, floors: own.t.n, kind: own.t.k } : null;
+        a = a.filter(function (b) { return !b.hideLm; }); dbg.hiddenUnderLandmark = LMX.length ? 1 : 0;
         dbg.texRepeat = a.slice(0, 40).map(function (b) { return { floors: b.t.n, v: b.t.n / 2 }; }); return { list: a, own: own };
       }
       function solid(list, wall, roof, seed) {
@@ -1003,7 +1020,7 @@
             }
           });
           signs(others);
-          if (feats.own) { feats.own.top = null; var w = solid([feats.own], mM, mT, 3); if (w) grp.add(new T.LineSegments(new T.EdgesGeometry(w.geometry, 20), mE)); top = feats.own.top || 0; }
+          if (feats.own && !feats.own.hideLm) { feats.own.top = null; var w = solid([feats.own], mM, mT, 3); if (w) grp.add(new T.LineSegments(new T.EdgesGeometry(w.geometry, 20), mE)); top = feats.own.top || 0; }
         }
         var bw = Math.max(.7, HALF / 420);      /* 576 — 넓게볼 때는 내 땅 경계 띠도 조금 굵게 보이게 */
         var b = []; mine.forEach(function (r) {       /* 내 땅 경계 — 땅을 따라 눕힌 오렌지 띠 */
@@ -1014,7 +1031,7 @@
           });
         });
         if (b.length) { var gm = new T.BufferGeometry(); gm.setAttribute('position', new T.Float32BufferAttribute(b, 3)); grp.add(new T.Mesh(gm, mO)); }
-        var pin = new T.Mesh(new T.ConeGeometry(5, 13, 4).rotateX(Math.PI), mO), at = feats && feats.own ? feats.own.m : [0, 0]; pin.position.set(at[0], (feats && feats.own ? top : hAt(0, 0)) + 13, at[1]); pin.scale.setScalar(Math.max(1, HALF / 300)); grp.add(pin);
+        if (!(feats && feats.own && feats.own.hideLm)) { var pin = new T.Mesh(new T.ConeGeometry(5, 13, 4).rotateX(Math.PI), mO), at = feats && feats.own ? feats.own.m : [0, 0]; pin.position.set(at[0], (feats && feats.own ? top : hAt(0, 0)) + 13, at[1]); pin.scale.setScalar(Math.max(1, HALF / 300)); grp.add(pin); }   /* v3(d) — 랜드마크 자리에선 주황 역원뿔 표시 생략 */
         dbg.beacons = 0; dbg.roofReds = 0; bridges(); roadLights(); landmarks();
         if (feats) feats.list.filter(function (b) { return b.t.h >= 60 && !b.t.lm; }).slice(0, 30).forEach(function (b) { var sp = new T.Sprite(mBeacon); sp.position.set(b.m[0], (b.top || b.t.h) + 1.5, b.m[1]); sp.scale.setScalar(.022); grp.add(sp); dbg.roofReds = (dbg.roofReds || 0) + 1; });
         applyWide();
@@ -1076,6 +1093,7 @@
           var ex = t.x + dx * Ls, ez = t.z + dz * Ls;
           pts.push([ex, hAt(ex, ez), ez]);
         });
+        if (PRIDE && brs && brs.length) brs.map(function (b) { var q = b.pts[Math.floor(b.pts.length / 2)]; return [q[0], q[1], Math.hypot(q[0], q[1])]; }).filter(function (q) { return q[2] < 1700; }).sort(function (u, v) { return u[2] - v[2]; }).slice(0, 4).forEach(function (q) { pts.push([q[0], hAt(q[0], q[1]) + 10, q[1]]); });   /* v3(d) — 남산·롯데: 가까운 다리까지 한 화면에 */
         var mnx = 1e9, mny = 1e9, mnz = 1e9, mxx = -1e9, mxy = -1e9, mxz = -1e9;
         pts.forEach(function (p) { mnx = Math.min(mnx, p[0]); mxx = Math.max(mxx, p[0]); mny = Math.min(mny, p[1]); mxy = Math.max(mxy, p[1]); mnz = Math.min(mnz, p[2]); mxz = Math.max(mxz, p[2]); });
         var cx = (mnx + mxx) / 2, cz = (mnz + mxz) / 2, midY = (mny + mxy) / 2, r = 40;
