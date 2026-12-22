@@ -4891,9 +4891,50 @@ function bindDocs(){
 window.KC = {get S(){ return S; }, set S(v){ S = v; }, get BG(){ return BG; }, set BG(v){ BG = v; },
   curForm, getV, setV, composeSpecial, syncSpecial, composite, compositeAll, pageCount, renderSheet, setTheme, themeId, go, mapPhoto, parseCText, kindOf, empties, renderPreview, stepList, setForm, FORMS, s5parse, s5fill, s5run, chipLines, toggleChip};
 let openLegalOnStart = false, ENTRY_ADDR = '';
+/* 채워진 링크 — 주소 뒤 #fill= 에 담긴 입력값을 이 기기에서만 읽어 채운다(서버로 보내지 않음).
+   읽은 뒤에는 주소창에서 # 부분을 지워, 화면을 공유해도 값이 남지 않게 한다. */
+function importHashFill(){
+  try{
+    const m = String(location.hash || '').match(/[#&]fill=([A-Za-z0-9\-_]+)/);
+    if (!m) return false;
+    let b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const d = JSON.parse(new TextDecoder('utf-8').decode(bytes));
+    if (!d || typeof d !== 'object') return false;
+    if (d.form && FORMS.some(f => f.id === d.form)) S.form = d.form;
+    if (d.v && typeof d.v === 'object'){
+      Object.keys(d.v).forEach(k => { if (typeof d.v[k] === 'string' && k.length < 80) S.v[k] = d.v[k].slice(0, 2000); });
+    }
+    if (d.exP && typeof d.exP === 'object'){
+      ['a','b'].forEach(g => {
+        if (!Array.isArray(d.exP[g])) return;
+        S.exP[g] = d.exP[g].slice(0, 14).map(p => ({
+          addr: String((p && p.addr) || '').slice(0, 200),
+          jimok: String((p && p.jimok) || '').slice(0, 40),
+          area: +((p && p.area) || 0) || 0,
+          eval: +((p && p.eval) || 0) || 0,
+          detail: String((p && p.detail) || '').slice(0, 500)
+        }));
+      });
+    }
+    if (d.exMulti && typeof d.exMulti === 'object') S.exMulti = { a: d.exMulti.a ? 1 : 0, b: d.exMulti.b ? 1 : 0 };
+    if (typeof d.free === 'string') S.free = d.free.slice(0, 4000);
+    if (Array.isArray(d.sp)) S.sp = d.sp.filter(x => typeof x === 'string').slice(0, 50);
+    if ('spl' in d) S.spl = (d.spl && typeof d.spl === 'object' && !Array.isArray(d.spl)) ? d.spl : {};
+    if (d.xd && typeof d.xd === 'object') S.xd = d.xd;
+    if (d.docs && typeof d.docs === 'object') S.docs = { fee: !!d.docs.fee, confirm: !!d.docs.confirm };
+    if (d.step === 0 || d.step === 1 || d.step === 2) S.step = d.step;
+    flush();
+    try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+    return true;
+  }catch(e){ return false; }
+}
 (async function start(){
   if (!FORMS.length){ toast('표준 양식 데이터를 읽지 못했습니다'); return; }
   if (!FORMS.some(f => f.id === S.form)) S.form = FORMS[0].id;
+  importHashFill();
   /* 248 — 다른 도구(서식 창고·양식만들기)에서 넘어온 양식·서류 */
   try{
     const q = new URLSearchParams(location.search);
