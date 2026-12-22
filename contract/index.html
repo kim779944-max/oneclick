@@ -221,6 +221,12 @@ body.micOn #toast{bottom:calc(250px + env(safe-area-inset-bottom))}
 .pcltot{margin-top:8px;border:1px solid var(--amber);border-radius:11px;padding:8px 10px;background:rgba(255,107,0,.10);font-size:12.5px;font-weight:900;color:#fff;display:none}
 .pcltot.on{display:block}
 .pcltot b{color:var(--amber2);font-size:14.5px}
+/* 교환 갑·을 여러 필지 — 기존 틀 그대로, 물건만 가·나·다로 추가 */
+.exlist{margin-top:2px}.exeval{display:flex;align-items:center;gap:6px;margin-top:6px}
+.exeval label{font-size:11px;font-weight:900;color:#FFD7B8;flex:0 0 auto}
+.exeval input{flex:1;min-width:0;font-size:13.5px;padding:8px 9px}
+.exadd{width:100%;margin-top:6px;padding:9px;border-radius:10px;border:1px dashed rgba(255,162,77,.65);color:#FFC08A;background:rgba(255,107,0,.08);font-size:12.5px;font-weight:900}
+.extot{margin-top:6px;font-size:12px;font-weight:900;color:#fff}.extot b{color:var(--amber2)}
 /* 함께 붙이는 서류 */
 .docs{display:grid;gap:6px;margin-top:6px}
 .docs label{display:flex;align-items:flex-start;gap:8px;border:1px solid var(--line2);border-radius:11px;padding:9px 10px;background:#0B1729;font-size:12.5px;font-weight:800;color:#E6EDF7;line-height:1.4}
@@ -452,9 +458,11 @@ body.micOn #micBub{z-index:420}   /* 302 — 미리보기(300) 위에서도 듣�
    <div class="pclrow"><div class="pcltop"><span class="pn">갑</span><input id="exAddrA" placeholder="갑 물건 — 동·지번만 넣어도 됩니다 (예: 신하리 162-9)"><button type="button" class="pd" data-exp="a" style="width:auto;padding:0 10px;background:var(--amber2);border-color:var(--amber);color:#0A1224;font-size:12.5px;font-weight:900">4대 공부</button></div></div>
    <!-- 343 — 갑 결과는 갑 물건 칸 바로 밑에 붙는다 -->
    <div class="exgb" id="gbCardA" hidden></div>
+   <div class="exlist" id="exListA"></div>
    <div class="pclrow"><div class="pcltop"><span class="pn">을</span><input id="exAddrB" placeholder="을 물건 — 동·지번만 넣어도 됩니다 (예: 호평동 24-16)"><button type="button" class="pd" data-exp="b" style="width:auto;padding:0 10px;background:var(--amber2);border-color:var(--amber);color:#0A1224;font-size:12.5px;font-weight:900">4대 공부</button></div></div>
    <!-- 343 — 을 결과는 을 물건 칸 바로 밑에 붙는다 -->
    <div class="exgb" id="gbCardB" hidden></div>
+   <div class="exlist" id="exListB"></div>
   </div>
   <p class="sub2" id="pclTip">주소만 넣으면 4대 공부(지목·면적·소재지)를 이 기기에서 바로 찾아 채웁니다. 2필지부터 인쇄물 뒤에 별지가 붙습니다.</p>
   <div id="pclList"></div>
@@ -671,9 +679,12 @@ function setMoneyPair(f, n){
 /* ---------- 상태 ---------- */
 const FORMS = window.KC_FORMS || [];
 const LS = 'kc_std_v2', LS_Q = 'kc_inquiry_queue';
-const fresh = () => ({form:'sale', step:0, v:{}, sp:[], free:'', cp:1, theme:'', gan:'0', seal:'', parcels:[], docs:{fee:false, confirm:true}});
+const fresh = () => ({form:'sale', step:0, v:{}, sp:[], free:'', cp:1, theme:'', gan:'0', seal:'', parcels:[], exP:{a:[],b:[]}, exMulti:{}, docs:{fee:false, confirm:true}});
 let S; try{ S = Object.assign(fresh(), JSON.parse(localStorage.getItem(LS) || 'null') || {}); }catch(e){ S = fresh(); }
 if (!Array.isArray(S.parcels)) S.parcels = [];
+if (!S.exP || typeof S.exP !== 'object') S.exP = {a:[],b:[]};
+['a','b'].forEach(g=>{ if(!Array.isArray(S.exP[g])) S.exP[g]=[]; });
+if (!S.exMulti || typeof S.exMulti !== 'object') S.exMulti = {};
 if (!S.docs || typeof S.docs !== 'object') S.docs = {fee:false};
 if (S.docs.confirm == null) S.docs.confirm = true; /* 035 — 계약서 + 중개대상물 확인·설명서(법정서식) 합본이 기본 */
 if (!Array.isArray(S.sp)) S.sp = [];
@@ -3001,7 +3012,7 @@ $('#newBtn').onclick = () => { const fm = S.form; S = fresh(); S.form = fm; try{
 function setForm(id){
   if (!id || id === S.form) return;
   S.form = id; S.sp = []; S.free = ''; S.theme = ''; save();
-  exAddrClear();
+  exAddrClear(true);
   if (!stepList().includes(S.step)) S.step = 0;
   const f = curForm(); BG = null; BG_SRC = null;
   go(0, true); toast(f.name + ' 양식입니다');
@@ -3563,6 +3574,18 @@ function fillProp(scope, d, onlyEmpty){
       if (sa) set(sa, s5fmtNum(s5cut(+d.unitArea, 2)) + '㎡', false, true);
     }
   }
+  /* 교환 갑·을 대표 필지 기록 — 여러 필지면 본문은 대표만, 나머지는 별지 */
+  try{
+    if ((scope === 'a' || scope === 'b') && ['exchange','exbroker'].indexOf(curForm().id) >= 0 && d.addr){
+      const l = exList(scope);
+      if (!l.length) l.push({addr:'',jimok:'',area:0,eval:0,detail:''});
+      l[0].addr = String(d.addr).trim(); l[0].jimok = d.jimok || l[0].jimok || '';
+      if (d.land) l[0].area = +d.land;
+      const tf = propTargets(scope).combo;
+      if (tf) l[0].detail = String(getV(tf.id) || '');
+      save(); exSync(scope);
+    }
+  }catch(e){}
   return done;
 }
 async function propLoad(scope){
@@ -3757,9 +3780,17 @@ function syncExProp(){
   const ea = $('#exAddrA'), eb = $('#exAddrB');
   if (ea && a && !ea.value) ea.value = first(getV(a.id));
   if (eb && b && !eb.value) eb.value = first(getV(b.id));
+  ['a','b'].forEach(g=>{
+    const l = exList(g), el = g==='b'?eb:ea, f = g==='b'?b:a;
+    if (!l.length) l.push({addr:'',jimok:'',area:0,eval:0,detail:''});
+    if (!l[0].addr && el && el.value) l[0].addr = String(el.value).trim();
+    if (!l[0].detail && f) l[0].detail = String(getV(f.id)||'');
+  });
+  exRender();
 }
 /* 304 — 새 계약서·양식을 바꿈 때 교환 갑·을 주소칸도 비운다 */
-function exAddrClear(){ ['#exAddrA', '#exAddrB'].forEach(s => { const el = $(s); if (el) el.value = ''; });
+function exAddrClear(keep){ if(!keep){ S.exP = {a:[],b:[]}; S.exMulti = {}; } save(); try{ exRender(); }catch(e){}
+  ['#exAddrA', '#exAddrB'].forEach(s => { const el = $(s); if (el) el.value = ''; });
   try{ window.__gbSide = {}; }catch(e){}
   ['#gbCardA', '#gbCardB'].forEach(s => { const el = $(s); if (el){ el.hidden = true; el.innerHTML = ''; } });
 }
@@ -3779,6 +3810,131 @@ function exPropGo(g){
     const el = $(pair[0]); if (!el) return;
     el.addEventListener('change', () => { if (String(el.value || '').trim().length >= 2) exPropGo(pair[1]); });
     el.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); exPropGo(pair[1]); } });
+  });
+})();
+
+
+/* ===== 교환 갑·을 여러 필지 (기존 틀 그대로 · 가·나·다 · 넘치면 대표만 본문, 나머지 별지) ===== */
+const EX_GAN = ['가','나','다','라','마','바','사','아','자','차','카','타','파','하'];
+function exList(g){
+  if (!S.exP || typeof S.exP !== 'object') S.exP = {a:[],b:[]};
+  if (!Array.isArray(S.exP[g])) S.exP[g] = [];
+  return S.exP[g];
+}
+function exFilled(g){ return exList(g).filter(p => String(p.addr||'').trim()); }
+function exEvalSum(g){ return exList(g).reduce((a,p)=>a+(moneyValue(p.eval)||0),0); }
+function exSync(g){
+  if (['exchange','exbroker'].indexOf(curForm().id) < 0) return;
+  const list = exFilled(g), f = curForm().fields.find(x=>x.grp===g && x.stack);
+  if (f && list.length){
+    const rep = String(list[0].addr||'').split(/\s*[·ㆍ\n]\s*/)[0].trim();
+    if (list.length > 1){
+      /* 칸이 넘치면 대표 필지만 본문에, 나머지는 전부 별지 */
+      const t = rep + ' 외 ' + (list.length-1) + '필지 (별지 참조)';
+      setV(f.id, t);
+      const inp = document.querySelector(`input[data-f="${f.id}"],textarea[data-f="${f.id}"]`);
+      if (inp) inp.value = t;
+      S.exMulti[g] = 1;
+    } else if (S.exMulti[g]){
+      const t = list[0].detail || rep;
+      setV(f.id, t);
+      const inp = document.querySelector(`input[data-f="${f.id}"],textarea[data-f="${f.id}"]`);
+      if (inp) inp.value = t;
+      S.exMulti[g] = 0;
+    }
+  }
+  /* 필지별 평가액 합계 → 본문 평가액 칸, 순가액·교환차액 자동 */
+  if (exList(g).some(p => (moneyValue(p.eval)||0) > 0)){
+    const ev = curForm().fields.find(x=>x.grp===g && /^평가액$/.test(LBL(x).trim()));
+    if (ev){ setMoneyPair(ev, exEvalSum(g)); autoNetWorth(ev); }
+    try{ exDiffAuto(); }catch(e){}
+  }
+  const tot = document.querySelector('[data-extot="'+g+'"]');
+  if (tot) tot.innerHTML = exTotHtml(g);
+  const sumT = $('#pclSumT');
+  if (sumT && ['exchange','exbroker'].indexOf(curForm().id) >= 0)
+    sumT.textContent = '갑 ' + Math.max(1,exFilled('a').length) + '필지 · 을 ' + Math.max(1,exFilled('b').length) + '필지';
+  save();
+}
+function exTotHtml(g){
+  const n = exFilled(g).length, sum = exEvalSum(g), nm = g==='b'?'을':'갑';
+  return nm + ' <b>' + Math.max(1,n) + '필지</b>' + (sum ? ' · 평가액 합계 <b>' + comma(sum) + '원</b>' : '')
+    + (n > 1 ? ' — 본문은 대표 필지만, 전체는 별지' : '');
+}
+function exRender(){
+  ['a','b'].forEach(g=>{
+    const box = g==='b' ? $('#exListB') : $('#exListA'); if (!box) return;
+    const list = exList(g);
+    if (!list.length) list.push({addr:'',jimok:'',area:0,eval:0,detail:''});
+    const nm = g==='b'?'을':'갑';
+    let h = '<div class="exeval"><label>' + nm + ' 가. 평가액</label>'
+      + '<input data-exeval="' + g + ':0" inputmode="numeric" placeholder="숫자만" value="' + escH(list[0].eval ? comma(moneyValue(list[0].eval)) : '') + '"></div>';
+    list.slice(1).forEach((p,i)=>{
+      const k = i+1, gan = EX_GAN[k] || (k+1);
+      h += '<div class="pclrow"><div class="pcltop"><span class="pn">' + nm + ' ' + gan + '</span>'
+        + '<input data-exaddr="' + g + ':' + k + '" value="' + escH(p.addr||'') + '" placeholder="' + nm + ' ' + gan + '. 물건 — 동·지번만 넣어도 됩니다">'
+        + '<button type="button" class="pd" data-exfind="' + g + ':' + k + '" style="width:auto;padding:0 10px;background:var(--amber2);border-color:var(--amber);color:#0A1224;font-size:12.5px;font-weight:900">4대 공부</button>'
+        + '<button type="button" class="pd" data-exdel="' + g + ':' + k + '" title="이 필지 빼기">✕</button></div>'
+        + '<div class="pclsub"><input class="pj" data-exjimok="' + g + ':' + k + '" value="' + escH(p.jimok||'') + '" placeholder="지목">'
+        + '<input class="pa" data-exarea="' + g + ':' + k + '" inputmode="decimal" value="' + (p.area ? s5fmtNum(p.area) : '') + '" placeholder="면적"><span class="unit">㎡</span>'
+        + '<span class="pst" data-exst="' + g + ':' + k + '">' + escH(p.area ? s5fmtNum(s5cut(m2ToPy(+p.area),2)) + '평' : '') + '</span></div>'
+        + '<div class="exeval"><label>' + nm + ' ' + gan + '. 평가액</label>'
+        + '<input data-exeval="' + g + ':' + k + '" inputmode="numeric" placeholder="숫자만" value="' + escH(p.eval ? comma(moneyValue(p.eval)) : '') + '"></div></div>';
+    });
+    h += '<button type="button" class="exadd" data-exadd="' + g + '">+ ' + nm + ' 필지 추가 (' + (EX_GAN[list.length]||'') + '.)</button>'
+      + '<div class="extot" data-extot="' + g + '">' + exTotHtml(g) + '</div>';
+    box.innerHTML = h;
+  });
+}
+async function exFind(g,k){
+  const p = exList(g)[k]; if (!p) return;
+  const a = String(p.addr||'').trim();
+  if (a.length < 2) return toast('주소를 넣어 주세요 — 동·지번만으로도 됩니다');
+  if (!window.KTS_GB) return toast('4대 공부를 불러올 수 없습니다 — 지목·면적을 직접 넣어 주세요');
+  const st = document.querySelector('[data-exst="'+g+':'+k+'"]');
+  if (st) st.textContent = '찾는 중…';
+  try{
+    const r = await KTS_GB.lookup(a);
+    if (!r || r.st !== 'OK'){ toast(gbWhyT(r)); if (st) st.textContent = gbWhyT(r); return; }
+    const d = gbPack(r, a);
+    p.addr = d.addr || a; p.jimok = d.jimok || p.jimok || '';
+    if (d.land) p.area = +d.land;
+    p.detail = [p.addr, p.jimok, p.area ? s5fmtNum(s5cut(p.area,2))+'㎡' : ''].filter(Boolean).join(' · ');
+    save(); exRender(); exSync(g);
+    toast((g==='b'?'을 ':'갑 ') + (EX_GAN[k]||'') + '. 물건 4대 공부를 불러왔습니다');
+  }catch(e){ toast(gbWhyT(null)); }
+}
+(function(){
+  document.addEventListener('click', e=>{
+    const ad = e.target.closest && e.target.closest('[data-exadd]');
+    if (ad){ const g = ad.dataset.exadd; exList(g).push({addr:'',jimok:'',area:0,eval:0,detail:''}); save(); exRender(); exSync(g);
+      const inp = document.querySelector('[data-exaddr="'+g+':'+(exList(g).length-1)+'"]'); if (inp) inp.focus(); return; }
+    const dl = e.target.closest && e.target.closest('[data-exdel]');
+    if (dl){ const [g,k] = dl.dataset.exdel.split(':'); exList(g).splice(+k,1); save(); exRender(); exSync(g); toast('필지를 뺐습니다'); return; }
+    const fd = e.target.closest && e.target.closest('[data-exfind]');
+    if (fd){ const [g,k] = fd.dataset.exfind.split(':'); const inp = document.querySelector('[data-exaddr="'+g+':'+k+'"]');
+      if (inp && exList(g)[+k]) exList(g)[+k].addr = inp.value.trim(); exFind(g,+k); return; }
+  });
+  document.addEventListener('input', e=>{
+    const el = e.target; if (!el.dataset) return;
+    if (el.id === 'exAddrA' || el.id === 'exAddrB'){ const g = el.id === 'exAddrB' ? 'b' : 'a';
+      const l = exList(g); if (!l.length) l.push({addr:'',jimok:'',area:0,eval:0,detail:''});
+      l[0].addr = String(el.value||'').trim(); save(); exSync(g); return; }
+    if (el.dataset.exeval != null){ const [g,k] = el.dataset.exeval.split(':'); const p = exList(g)[+k]; if (!p) return;
+      p.eval = moneyValue(el.value) || 0; save(); exSync(g); return; }
+    if (el.dataset.exaddr != null){ const [g,k] = el.dataset.exaddr.split(':'); const p = exList(g)[+k]; if (p){ p.addr = el.value; save(); } return; }
+    if (el.dataset.exjimok != null){ const [g,k] = el.dataset.exjimok.split(':'); const p = exList(g)[+k]; if (p){ p.jimok = el.value.trim(); save(); } return; }
+    if (el.dataset.exarea != null){ const [g,k] = el.dataset.exarea.split(':'); const p = exList(g)[+k]; if (p){ p.area = s5num(el.value); save(); } return; }
+  });
+  document.addEventListener('change', e=>{
+    const el = e.target;
+    if (el.dataset && el.dataset.exaddr != null && String(el.value||'').trim().length >= 2){
+      const [g,k] = el.dataset.exaddr.split(':'); exFind(g,+k);
+    }
+    if (el.dataset && el.dataset.exeval != null && String(el.value||'').trim()){
+      const [g,k] = el.dataset.exeval.split(':'); const p = exList(g)[+k];
+      if (p) el.value = p.eval ? comma(p.eval) : '';
+    }
   });
 })();
 
@@ -4495,6 +4651,19 @@ function a4fill(o, x, y, w, h, color){
 function appendixCanvases(maxW){
   const f = curForm();
   if (!(f.fields.some(isPropField) || ['sale', 'exchange', 'exbroker', 'lease', 'house', 'shop'].indexOf(f.id) >= 0)) return [];
+  /* 교환 — 갑·을 어느 쪽이든 2필지부터 별지. 양쪽 다 1필지면 별지 없이 본문 그대로 */
+  if (['exchange','exbroker'].indexOf(f.id) >= 0){
+    const A = exFilled('a'), B = exFilled('b');
+    if (A.length < 2 && B.length < 2) return [];
+    const lines = [];
+    [['a','갑',A],['b','을',B]].forEach(([g,nm,list])=>{
+      list.forEach((p,i)=>lines.push({side:nm, gan:EX_GAN[i]||String(i+1), addr:p.addr, jimok:p.jimok, area:p.area, eval:moneyValue(p.eval)||0}));
+      if (list.length) lines.push({sub:nm + ' 합계', area:list.reduce((a,p)=>a+(+p.area||0),0), eval:exEvalSum(g)});
+    });
+    const per = 11, pages = Math.ceil(lines.length/per), out = [];
+    for (let pg=0; pg<pages; pg++) out.push(drawExAppendix(lines.slice(pg*per,(pg+1)*per), pg+1, pages, maxW, pg===pages-1));
+    return out;
+  }
   const list = pclList().filter(p => String(p.addr || '').trim() || +p.area);
   if (list.length < 2) return [];
   const per = 12, out = [];
@@ -4504,6 +4673,52 @@ function appendixCanvases(maxW){
     out.push(drawAppendix(rows, pg + 1, pages, maxW));
   }
   return out;
+}
+
+function drawExAppendix(rows, pgNo, pgAll, maxW, last){
+  const o = a4sheet(maxW), M = 80, L = M, R = o.W - M, IW = R - L;
+  a4box(o, L, M, IW, o.H - M * 2, 2);
+  a4text(o, '별  지', L + IW / 2, 190, 46, { align: 'center' });
+  a4text(o, '교환 목적물 목록 (갑 · 을)', L + IW / 2, 236, 24, { align: 'center' });
+  a4line(o, L + 150, 262, R - 150, 262, 2);
+  const cols = [90, 470, 120, 210, 318], sum = cols.reduce((a,b)=>a+b,0), cw = cols.map(c=>c*IW/sum);
+  let y = 320; const hh = 56;
+  a4fill(o, L, y, IW, hh, '#EDEDED');
+  let x = L;
+  ['구분','소재지','지목','면적(㎡)','평가액(원)'].forEach((h,i)=>{ a4text(o,h,x+cw[i]/2,y+hh/2+9,22,{align:'center'}); x+=cw[i]; });
+  a4box(o, L, y, IW, hh, 1.4); y += hh;
+  rows.forEach(r=>{
+    if (r.sub){
+      const rh = 56; a4fill(o,L,y,IW,rh,'#EDEDED');
+      a4text(o, r.sub, L+(cw[0]+cw[1]+cw[2])/2, y+rh/2+9, 24, {align:'center'});
+      a4text(o, r.area?comma(s5cut(r.area,2)):'', L+cw[0]+cw[1]+cw[2]+cw[3]-14, y+rh/2+9, 24, {align:'right'});
+      a4text(o, r.eval?comma(r.eval):'', R-14, y+rh/2+9, 24, {align:'right'});
+      a4box(o,L,y,IW,rh,1); y+=rh; return;
+    }
+    const lines = a4wrap(o, String(r.addr||' '), 22, cw[1]-24);
+    const rh = Math.max(52, 26+lines.length*30);
+    let cx = L;
+    a4text(o, r.side+' '+r.gan+'.', cx+cw[0]/2, y+rh/2+8, 22, {align:'center'}); cx+=cw[0];
+    let cy = y+(rh-lines.length*30)/2+24;
+    lines.forEach(l=>{ a4text(o,l,cx+12,cy,22); cy+=30; }); cx+=cw[1];
+    a4text(o, String(r.jimok||''), cx+cw[2]/2, y+rh/2+8, 22, {align:'center'}); cx+=cw[2];
+    a4text(o, r.area?comma(s5cut(+r.area,2)):'', cx+cw[3]-14, y+rh/2+8, 22, {align:'right'}); cx+=cw[3];
+    a4text(o, r.eval?comma(r.eval):'', cx+cw[4]-14, y+rh/2+8, 22, {align:'right'});
+    a4box(o,L,y,IW,rh,1); y+=rh;
+  });
+  let vx = L; cols.forEach((c,i)=>{ if(i) a4line(o,vx,320+hh,vx,y,1); vx+=cw[i]; });
+  let ty = y + 70;
+  if (last){
+    const diff = Math.abs(exEvalSum('a') - exEvalSum('b'));
+    a4text(o, '갑 평가액 합계 ' + comma(exEvalSum('a')) + '원 · 을 평가액 합계 ' + comma(exEvalSum('b')) + '원', L + 14, ty, 22); ty += 40;
+    a4text(o, '차액 ' + comma(diff) + '원', L + 14, ty, 22); ty += 44;
+  }
+  a4text(o, '위 목록은 이 계약서 본문의 갑·을 대상물건 표시와 같습니다.', L + 14, ty, 20); ty += 36;
+  a4text(o, '본문에는 대표 필지만 적었습니다.', L + 14, ty, 20); ty += 40;
+  const d = baseDate();
+  a4text(o, d.y + '. ' + (+d.m) + '. ' + (+d.d) + '.', R - 210, o.H - M - 60, 24, { align: 'center' });
+  a4text(o, '별지 제' + pgNo + '호 / ' + pgAll, R - 210, o.H - M - 30, 17, { align: 'center' });
+  return o.cv;
 }
 function drawAppendix(rows, pgNo, pgAll, maxW){
   const o = a4sheet(maxW), M = 80, L = M, R = o.W - M, IW = R - L;
