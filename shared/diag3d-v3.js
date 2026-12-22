@@ -29,7 +29,7 @@
 (function (g) {
   'use strict';
   if (g.KTSDiag3D) return;
-  var VER = '20261222v3g', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
+  var VER = '20261222v3h', RAD = Math.PI / 180, HALF = 250, HALF0 = 250, LV = 3.3, SEG = 128, UP = 1.5, MAXB = 200, MAXB_W = 1100, NEAR_W = 450, DAY_MS = 36000, WIDE_H = 100;
   var NOTE = '※ 참고용 그림자 시뮬레이션 — 법적 일조권 판정이 아닙니다';
   var DIR = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
   var cur = null, dbg = {};
@@ -571,13 +571,13 @@
       mats.push(mWave); extra.push({ m: mWave, wave: 1 });
       /* v3 — 다리 불빛 점: 화면에서 일정한 크기(멀리서도 보임), 물결처럼 흐르고 다리마다 색이 다름 */
       var mDot = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-        uniforms: { uT: { value: 0 }, uN: { value: 0 }, uPx: { value: 3.6 * R.getPixelRatio() } },   /* v3(e) — 작은 전구 */
+        uniforms: { uT: { value: 0 }, uN: { value: 0 }, uPx: { value: 4.6 * R.getPixelRatio() } },   /* v3(h) — 작은 전구(3.6px는 멀리서 안 보여 4.6px) */
         vertexShader: 'attribute float aS; attribute float aH; uniform float uPx; varying float vS; varying float vH; void main(){ vS = aS; vH = aH; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = uPx; }',
         fragmentShader: 'uniform float uT; uniform float uN; varying float vS; varying float vH;'
           + 'vec3 hsv(float h, float s, float v){ vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return v * mix(vec3(1.0), k, s); }'
           + 'void main(){ vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.05, length(d)); float sw = sin(uT * 0.45 + vH * 6.2831); float ph = vS * 0.045 - uT * 1.6 * sign(sw + 0.0001);'
           + ' float w = pow(0.5 + 0.5 * sin(ph), 4.0) + 0.6 * pow(0.5 + 0.5 * sin(ph * 0.53 + 1.7), 6.0);'
-          + ' vec3 c = vec3(1.0, 0.52, 0.24); gl_FragColor = vec4(c * a * uN * (0.32 + 0.38 * w), 1.0); }' });   /* v3(e) — 붉은 기 도는 아주 약한 전구색(약 2200K), 흐름은 은은하게 */
+          + ' vec3 c = vec3(1.0, 0.6, 0.3); gl_FragColor = vec4(c * a * uN * (0.75 + 0.75 * w), 1.0); }' });   /* v3(h) — 전구색, 늘 보이게(0.75) + 은은한 흐름 */   /* v3(e) — 붉은 기 도는 아주 약한 전구색(약 2200K), 흐름은 은은하게 */
       mats.push(mDot); extra.push({ m: mDot, wave: 1 });
       var mRefl = basic({ color: 0x000000, side: T.DoubleSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending }); extra.push({ m: mRefl, day: 0, night: .3, c: [1, .52, .24] });   /* v3 — 다리 아래 물빛(밤에만) */   /* 사진 속 주황 가로등·다리 불빛 #d09050 */
       var OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
@@ -604,7 +604,7 @@
       /* v3(g) — 강 건너는 다리인지: 이름이 ○○대교·철교이거나, 길이 250m 넘는 다리 중 이름이 '…대로·…로·…길·고가·IC·JC'가 아닌 것(철도 다리 포함). 올림픽대로·강변북로 고가는 고정 가로등 */
       function flowOf(t, pts) {
         var bn = String(t['bridge:name'] || '').trim(), nm = String(t.name || '').trim();
-        if (/(대교|철교|Bridge)$/i.test(bn) || /(대교|철교|Bridge)$/i.test(nm)) return true;
+        if (/(대교|철교|Bridge)/i.test(bn) || /(대교|철교|Bridge)/i.test(nm)) return true;
         var L = 0; for (var i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
         if (L < 250) return false;
         if (/(대로|로|길|고가|고가도로|IC|JC|나들목|분기점)$/.test(bn || nm) && !t.railway) return false;
@@ -653,7 +653,7 @@
       }
       function bridges() {
         if (!brs || !brs.length) return;
-        var D = [], R2 = [], Q = [], S = [], F = [], Lm = [], WR = [], WV = [], WS = [], WH = [], DP = [], DS = [], DH = [];
+        var D = [], R2 = [], Q = [], S = [], F = [], Lm = [], WR = [], WV = [], WS = [], WH = [], DP = [], DS = [], DH = [], SL = [];
         function quad(arr, a, b, c, d) { arr.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1], d[2]); }
         function box3(arr, cx, cz, y0, y1, hx, hz, ux, uz) {      /* 방향(ux,uz)을 따라 놓인 사각 기둥 */
           var vx = -uz, vz = ux, c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (k) { return [cx + ux * hx * k[0] + vx * hz * k[1], cz + uz * hx * k[0] + vz * hz * k[1]]; });
@@ -690,6 +690,7 @@
             });
           }
           /* v3 — 난간 따라 6m마다 불빛 점(양쪽) */
+          if (!br.flow && !br.foot) for (var ds = 9; ds < Lt - 1; ds += 18) { var js = 0; while (js < s.length - 1 && s[js + 1] < ds) js++; var fs = (ds - s[js]) / ((s[js + 1] - s[js]) || 1); SL.push(p[js][0] + (p[js + 1][0] - p[js][0]) * fs, y[js] + (y[js + 1] - y[js]) * fs + 9, p[js][1] + (p[js + 1][1] - p[js][1]) * fs); }   /* v3(h) — 고가도로는 고정 가로등 점 */
           for (var dd = 2; br.flow && dd < Lt - 1; dd += 6) {
             var jd = 0; while (jd < s.length - 1 && s[jd + 1] < dd) jd++;
             var fd = (dd - s[jd]) / ((s[jd + 1] - s[jd]) || 1), dx2 = p[jd][0] + (p[jd + 1][0] - p[jd][0]) * fd, dz2 = p[jd][1] + (p[jd + 1][1] - p[jd][1]) * fd, dy2 = y[jd] + (y[jd + 1] - y[jd]) * fd + rh + .4, nd = N[jd];
@@ -715,6 +716,8 @@
         });
         function mk(arr, m, sh) { if (!arr.length) return; var gm = new T.BufferGeometry(); gm.setAttribute('position', new T.Float32BufferAttribute(arr, 3)); gm.computeVertexNormals(); var k = new T.Mesh(gm, m); k.castShadow = sh; k.receiveShadow = true; grp.add(k); }
         mk(D, mDeck, true); mk(R2, mRoad, false); mk(Q, mRail, false); mk(F, mPier, true); mk(Lm, mLamp, false); mk(WR, mRefl, false);
+        if (SL.length) { var gl2 = new T.BufferGeometry(); gl2.setAttribute('position', new T.Float32BufferAttribute(SL, 3)); var pl2 = new T.Points(gl2, mStreet); pl2.frustumCulled = false; grp.add(pl2); }
+        dbg.bridgeFlow = brs.filter(function (b) { return b.flow; }).length;
         if (DP.length) { var gd = new T.BufferGeometry(); gd.setAttribute('position', new T.Float32BufferAttribute(DP, 3)); gd.setAttribute('aS', new T.Float32BufferAttribute(DS, 1)); gd.setAttribute('aH', new T.Float32BufferAttribute(DH, 1)); var kd = new T.Points(gd, mDot); kd.renderOrder = 4; kd.frustumCulled = false; grp.add(kd); dbg.bridgeDots = DP.length / 3; }
         if (WV.length) { var gw = new T.BufferGeometry(); gw.setAttribute('position', new T.Float32BufferAttribute(WV, 3)); gw.setAttribute('aS', new T.Float32BufferAttribute(WS, 1)); gw.setAttribute('aH', new T.Float32BufferAttribute(WH, 1)); var kw = new T.Mesh(gw, mWave); kw.renderOrder = 3; grp.add(kw); dbg.bridgeWave = WV.length / 18; }
         dbg.bridgeDrawn = S.length;
