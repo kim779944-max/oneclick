@@ -1,6 +1,6 @@
 /* 앱 첫 화면: 스위치 하나. app-langs.js, app-inject.js 다음에 실행된다.
    - 소리 나갈 곳은 자동: 이어폰이 있으면 상대 말→내 이어폰, 내 말→폰 스피커 / 없으면 둘 다 폰 스피커
-   - [이어폰 나눠 끼기]를 켜면 양쪽 귀에 서로 다른 말(좌우 분리 — 웹의 체험·결제 판단을 그대로 거친다)
+   - 설정 → 고급의 [이어폰 나눠 끼기]를 켜면 양쪽 귀에 서로 다른 말(웹의 체험·결제 판단을 그대로 거친다)
    - 이어폰이 있으면 내가 말할 때 이어폰 마이크로 듣는다(나눠 끼기는 폰 마이크)
    - 평소에는 늘 상대 말을 듣고, 스위치를 한 번 누르면 내 말 한 마디를 듣고 저절로 돌아온다
    - 영화(PC·TV 소리를 폰 마이크로): 자막이 기본, [🎧 듣기]를 켜면 번역을 이어폰으로 읽어 준다
@@ -87,7 +87,7 @@
     var a = splitAccess();
     if (!a.ok) { goAuto(); msg(splitLockMsg()); return; }
     manual = false; apply('split');
-    if (a.why === 'new') { markTrial(); msg('<b>이어폰 나눠 끼기 무료 체험 시작</b> · 오늘 하루 무료, 그 뒤에는 ' + (a.price || '9,900원') + ' 한 번 결제'); }
+    if (a.why === 'new') { markTrial(); msg('<b>첫날 하루 모든 기능 무료 체험 시작</b> · 내일부터 ' + (a.price || '9,900원') + ' 한 번 결제'); }
   }
   function setLeft(l) { left = l; try { localStorage.setItem(KEY, JSON.stringify({ left: l })); } catch (e) {} apply(mode); }
 
@@ -96,8 +96,7 @@
     var your = mode === 'split' ? '🎧 ' + (left ? '오른쪽' : '왼쪽') + ' 귀' : '📱 폰 스피커';
     way.innerHTML = halt ? '<p>⛔ 소리 멈춤</p>' : '<p><span class="me">나 ' + mine + '</span> &nbsp;<span class="you">상대 ' + your + '</span></p>';
     if (dev.ear) {
-      if (mode === 'split') { var s = btn('⇄', function () { setLeft(!left); }); s.id = 'kFlip'; s.setAttribute('aria-label', '좌우 바꾸기'); way.appendChild(s); }
-      var h = btn('나눠 끼기', function () { setShare(mode !== 'split'); }, mode === 'split'); h.id = 'kShare'; h.setAttribute('aria-pressed', mode === 'split'); way.appendChild(h);
+      if (mode === 'split') { var s = btn('⇄', function () { setLeft(!left); }); s.id = 'kFlip'; s.setAttribute('aria-label', '반대로 바꾸기'); way.appendChild(s); }
     }
     var q = dev.list.filter(function (d) { return d.kind === 'ask'; })[0];
     ask.textContent = '';
@@ -202,7 +201,7 @@
   base.startMovie = window.startMovie;
   function cut(ms) { try { N.cutAfter(ms); } catch (e) {} }
   function own(on) { try { N.ownEar(on); } catch (e) {} }
-  window.startMovie = function () { cut(9000); own(true); try { N.packRefresh(); } catch (e) {} base.startMovie(); setStatus($$('movieStatus'), ''); setStatus($$('talkStatus'), ''); };
+  window.startMovie = function () { if (!payGate()) return; cut(9000); own(true); try { N.packRefresh(); } catch (e) {} base.startMovie(); setStatus($$('movieStatus'), ''); setStatus($$('talkStatus'), ''); };
   window.stopMovie = function () { cut(20000); flush(); showLive(''); base.stopMovie(); own(false); setStatus($$('movieStatus'), ''); if (movie()) apply(mode); };      // 읽던 소리도 멈춘다
 
   /* ── 스위치 ── */
@@ -352,6 +351,7 @@
     var out = [btn('자동 (권장)', goAuto, !manual && mode !== 'split'), btn('폰 스피커만', function () { apply('normal'); manual = true; paint(); }, manual && mode === 'normal'),
       btn('나는 자막만', function () { apply('caption'); manual = true; paint(); }, mode === 'caption')];
     if (dev.ext) out.push(btn('나는 외부 스피커', function () { apply('ext'); manual = true; paint(); }, mode === 'ext'));
+    if (dev.ear) { var h = btn('이어폰 나눠 끼기', function () { setShare(mode !== 'split'); }, mode === 'split'); h.id = 'kShare'; h.setAttribute('aria-pressed', mode === 'split'); out.push(h); }
     out.push(btn('🔊 소리 시험', function () { testNote('시험 중…'); N.routeTest(mode, left, hi(state.my), state.my, hi(state.lang), state.lang); }));
     fill(fOut, out);
     fill(fRead, [btn('저절로 읽기', function () { state.ttsAuto = true; save(); paint(); }, state.ttsAuto), btn('읽지 않기', function () { state.ttsAuto = false; save(); paint(); }, !state.ttsAuto)]);

@@ -17,7 +17,7 @@
         window.KTSNative.speakPan(word, 'ko-KR', pan < 0 ? -1 : 1);
         if (note) note.textContent = side + ' 귀에서만 "' + word + '"가 들리면 정상입니다.';
       } catch (e) {
-        if (note) note.textContent = '이 휴대폰에서는 좌우 소리 테스트를 할 수 없습니다.';
+        if (note) note.textContent = '이 휴대폰에서는 소리 테스트를 할 수 없습니다.';
       }
     };
   } catch (e) {}
@@ -29,7 +29,7 @@
   document.head.appendChild(css);
 
   // 4) 아래 안내 줄: 웹의 '무료·유료 API 없이' 문구 대신 앱 설명
-  try { var f = document.querySelector('footer'); if (f) f.textContent = '기기 음성인식 · 이어폰 좌우 분리 동시통역'; } catch (e) {}
+  try { var f = document.querySelector('footer'); if (f) f.textContent = '기기 음성인식 · 내 이어폰·상대 스피커 통역'; } catch (e) {}
 
   // 5) 언어 칸 [내 언어] ⇄ [상대 언어]: 제목 바로 아래로 옮겨 어떤 화면에서도 보이게 한다
   var bar = document.querySelector('.langbar'), head = document.querySelector('header');

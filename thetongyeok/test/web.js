@@ -1,6 +1,7 @@
-/* 더통역 시험용 웹판: 앱(APK)의 폰 기능 자리에 브라우저의 마이크·음성을 끼운다.
-   화면·버튼은 앱과 같은 파일(app-langs/app-inject/app-main)을 그대로 쓴다. 좌우 분리, 이어폰 마이크, Whisper 는 APK 에만 있다. */
+/* 더통역 웹판(본판·시험판 공용): 앱(APK)의 폰 기능 자리에 브라우저의 마이크·음성을 끼운다.
+   화면·버튼은 앱과 같은 파일(app-langs/app-inject/app-main)을 그대로 쓴다. 이어폰 나눠 끼기, 이어폰 마이크, Whisper 는 APK 에만 있다. */
 (function () {
+  if (window.KTSNative) return;      // 앱 안에서는 진짜 폰 기능을 덮지 않는다
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition, SS = window.speechSynthesis;
   var EARKEY = 'thetongyeok-test.ear', LK = 'thetongyeok-test.langs';
   function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
@@ -89,17 +90,26 @@
       var o = {}; JSON.parse(j).forEach(function (c) { o[c] = voice(c) ? 1 : 0; });
       call('__ktsVoices', JSON.stringify(o));
     },
-    keptLangs: function () { return get(LK); }, keepLangs: function (a, b) { put(LK, a + '|' + b); },
-    splitAccess: function () { return JSON.stringify({ unlocked: true }); }, startTrial: none, buyUnlock: none
+    keptLangs: function () { return get(LK); }, keepLangs: function (a, b) { put(LK, a + '|' + b); }
+    /* splitAccess·startTrial·buyUnlock 은 두지 않는다 → 웹의 첫날 하루 체험 판단(index.html)을 그대로 쓴다 */
   };
   if (SS && 'onvoiceschanged' in SS) SS.onvoiceschanged = function () { if (window.__ktsTtsReady) window.__ktsTtsReady(); };
+
+  /* 웹에서는 쇼룸으로 돌아가는 단추를 살려 둔다(앱에서는 app-inject 가 숨긴다) */
+  var home = document.createElement('style');
+  home.textContent = 'html body .kux-free{margin:0 16px 8px}html body header a[href^="https://autooneclick.com"]{display:inline-flex!important}#kWebNote{padding:6px 16px;font-size:12.5px;line-height:1.5;color:#ffa347;background:#0f1c30}#kReady,#kPick label,#kList .pk{display:none!important}';
+  document.head.appendChild(home);
+  window.__ktsWebNote = function (t) {
+    var app = document.querySelector('.app'), bar = document.getElementById('kWeb'), n = document.getElementById('kWebNote') || document.createElement('div');
+    n.id = 'kWebNote'; n.textContent = t; app.insertBefore(n, bar ? bar.nextSibling : app.firstChild);
+    if (typeof stopListening === 'function') (state.wantMovie ? stopMovie : stopListening)();      // '듣는 중'으로 남지 않게
+  };
 
   /* 맨 위 얇은 줄: 이어폰 화면 바꿔 보기 + APK 받기 */
   window.__ktsWebBar = function (apk) {
     var s = document.createElement('style');
     s.textContent = '#kWeb{display:flex;align-items:center;gap:8px;flex-shrink:0;padding:4px 16px;font-size:12px;color:#b9c7db;background:#0f1c30;border-bottom:1px solid #22324e}'
-      + '#kWeb b{color:#ffa347;font-weight:800;white-space:nowrap}#kWeb i{flex:1}#kWeb button,#kWeb a{height:32px;display:inline-flex;align-items:center;padding:0 10px;border:1px solid #22324e;border-radius:9px;background:none;color:#e9effb;font:700 12px inherit;font-family:inherit;text-decoration:none;white-space:nowrap}'
-      + '#kWebNote{padding:6px 16px;font-size:12.5px;line-height:1.5;color:#ffa347;background:#0f1c30}#kReady,#kPick label,#kList .pk{display:none!important}';
+      + '#kWeb b{color:#ffa347;font-weight:800;white-space:nowrap}#kWeb i{flex:1}#kWeb button,#kWeb a{height:32px;display:inline-flex;align-items:center;padding:0 10px;border:1px solid #22324e;border-radius:9px;background:none;color:#e9effb;font:700 12px inherit;font-family:inherit;text-decoration:none;white-space:nowrap}';
     document.head.appendChild(s);
     var d = document.createElement('div'); d.id = 'kWeb';
     d.innerHTML = '<b>시험용 웹판</b><i></i><button type="button"></button><a target="_blank" rel="noopener">APK 받기</a>';
@@ -107,9 +117,5 @@
     function paint() { b.textContent = ear ? '🎧 이어폰 있음' : '📱 이어폰 없음'; b.setAttribute('aria-label', '이어폰 화면 바꿔 보기, 지금 ' + (ear ? '있음' : '없음')); }
     b.onclick = function () { ear = !ear; put(EARKEY, ear ? '1' : '0'); paint(); hush(); call('__ktsDevices', devs()); if (want) on(); };
     d.querySelector('a').href = apk; paint(); app.insertBefore(d, app.firstChild);
-    window.__ktsWebNote = function (t) {
-      var n = document.getElementById('kWebNote') || document.createElement('div');
-      n.id = 'kWebNote'; n.textContent = t; app.insertBefore(n, d.nextSibling);
-    };
   };
 })();
