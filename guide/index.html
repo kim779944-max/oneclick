@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1526">
+<meta name="robots" content="noindex,nofollow">
+<title>진입 지도 — KTS 원클릭</title>
+<style>
+:root{--navy:#0b1526;--navy2:#0f1c30;--line:#22324e;--ink:#e9effb;--ink2:#b9c7db;--org:#ff6b00;--org2:#ffa347}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--navy);color:var(--ink);font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:16px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--org2);outline-offset:2px}
+main{max-width:1080px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom))}
+h1{margin:0;font-size:26px;line-height:1.3}
+h2{margin:28px 0 10px;font-size:18px}
+.sub{margin:4px 0 0;color:var(--ink2)}
+#gate{margin-top:16px;max-width:420px}
+.lock,#gBtn{min-height:44px;padding:0 16px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer}
+.lock{background:var(--navy2);border:1px solid var(--line);color:var(--ink)}
+#gForm{margin-top:12px}
+#gForm label{display:block;margin-bottom:6px;color:var(--ink2)}
+.pin{display:flex;gap:8px}
+#gPin{flex:1;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--navy2);color:var(--ink);font:inherit}
+#gBtn{border:0;background:var(--org);color:#0b1526}
+#gBtn:disabled{opacity:.6}
+#gErr{margin:8px 0 0;min-height:1.5em;color:var(--org2)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips a{display:flex;align-items:center;min-height:44px;padding:0 16px;border-radius:22px;background:var(--org);color:#0b1526;font-weight:700}
+.list{display:grid;gap:8px}
+.list a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center;min-height:44px;padding:9px 14px;border:1px solid var(--line);border-radius:10px;background:var(--navy2)}
+.list b{font-weight:700}
+.list i{font-style:normal;font-size:13px;color:var(--ink2);text-align:right}
+.list span{grid-column:1/-1;font-size:14px;color:var(--ink2)}
+.list a:hover,.lock:hover{border-color:var(--org2)}
+@media(min-width:760px){.list{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>진입 지도</h1>
+<p class="sub">손님용과 대표님 전용을 나눠 놓았어요.</p>
+<section id="gate">
+  <button type="button" class="lock" id="gOpen" aria-expanded="false" aria-controls="gForm">🔒 대표님 전용 (PIN)</button>
+  <form id="gForm" hidden><label for="gPin">대표님 PIN 4자리</label>
+  <div class="pin"><input id="gPin" type="password" inputmode="numeric" autocomplete="off"><button id="gBtn">열기</button></div>
+  <p id="gErr" role="status"></p></form>
+</section>
+<div id="own"></div>
+<section><h2>손님용 (공개 · 판매)</h2><div class="list" id="pub"></div></section>
+</main>
+<script src="/master.js?v=20261218a"></script>
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)};
+var PUB=[["주소 하나 종합진단","/","쇼룸 첫 화면 — 주소 한 칸"],
+["1초 진단","/kakao/","주소 하나로 5가지"],
+["종합진단","/diag/","지도·지적·3D 일조"],
+["4대 공부","/gongbu/","토지·건축물대장·지적도·이용계획"],
+["토지의 권리분석","/rights/","공부·규제·경사·진입로"],
+["경사도","/slope/","중개사 전용 · 유료"],
+["토지 사전검토 리포트","/land-report/","경사·구적·입지"],
+["5초 계약서","/contract/","계약서·양식"],
+["더양식 법률서류","/theform/legal.html","고소장·소장·소명서"],
+["사진으로 지번","/photo-jibeon/","사진 한 장 → 그 자리 지번"],
+["3D 입체 투어","/tour/","드론뷰·실내"],
+["전자명함","/namecard/","손님용 전자명함 상품"],
+["교환급매물","/exchange/","매물 공개 홈"],
+["더통역","/thetongyeok/","내 이어폰·상대 스피커 통역"],
+["세이캡","/saycap/","사진에 말로 자막"],
+["펫 소통기","/petmind/","반려견 마음 읽기"],
+["펫 말 연습","/petmind/talk.html","소리로 확인"],
+["펫 행동분석","/petmind/analyzer/","영상·사진"],
+["스마트 오더","/bungee/nfc/","QR·NFC 테이블오더 (시연)"],
+["번개알바 도구","/bungee/","견적·단독 홈피·포스터"],
+["더스캔","/thescan/","서류 스캔"],
+["더지우개","/theeraser/","사진 글씨 지우기"],
+["더뷰","/viewer.html","만능 뷰어"],
+["이용약관","/terms.html",""],
+["개인정보","/privacy.html",""]];
+var M='eyJxIjpbWyLqsITri6gg66ek66y87J6lIiwiL2xpc3RpbmcyL3NpbXBsZS8iXSxbIuyekOuPmeunpOusvOyepSIsIi9saXN0aW5nMi92Mi8iXSxbIjHstIgg7KeE64uoKOuMgO2RnOuLmCkiLCIvZGlhZy92Mi8iXSxbIuyCrOyepeuLmCDsoITsnpDrqoXtlagiLCIvYml6Y2FyZC8iXSxbIuyDge2Zqe2MkCIsIi9vcHMvIl1dLCJhIjpbWyLqsITri6gg66ek66y87J6lIiwiL2xpc3RpbmcyL3NpbXBsZS8iLCLsmKTripgg7JOw64qUIOq4sOuzuCDtmZTrqbQg4oCUIOuztOuCvCDqsoPCt+unpOusvMK364Sj6riwIl0sWyLsnpDrj5nrp6TrrLzsnqUiLCIvbGlzdGluZzIvdjIvIiwi7J6Q7IS47ZWcIO2ZlOuptCAo6rCZ7J2AIOyekOujjCkiXSxbIuyekOuPmeunpOusvOyepSDsm5Drs7giLCIvbGlzdGluZzIvIiwi7JuQ67O4Il0sWyIx7LSIIOynhOuLqCAo64yA7ZGc64uYKSIsIi9kaWFnL3YyLyIsIjIz7Lm4IOKAlCBQSU4iXSxbIjHstIgg7KeE64uoIOyLpOyXsOqysO2MkCIsIi9kaWFnL3YzLyIsIuyLnO2XmO2MkCDigJQgUElOIl0sWyLsgqzsnqXri5gg7KCE7J6Q66qF7ZWoIiwiL2JpemNhcmQvIiwib3duZXIuanMg66ek66y8IOuEmOq4sOq4sCJdLFsi66ek66y8IO2YhO2Zqe2MkCjsmJspIiwiL2RlYWxib2FyZC8iLCLrp6TrrLwg4oaUIOyGkOuLmCDqtIDqs4Trj4QiXSxbIuunpOusvOyepSDCtyDrrLzqsbTtkZwiLCIvbGlzdGluZy8iLCLrrLzqsbTtkZwg7J247IeEwrfqs7XsnKAiXSxbIuunpOusvCDsiJjsp5HquLAiLCIvcmVhbHR5LyIsIjHstIgg66ek66y8IOygleumrCJdLFsi7Ius7ZmUIOunpOusvOyepSIsIi9kZWVwLyIsIuuvuO2MhSAx7J6lIOu4jOumrO2VkSJdLFsi66ek7IiY7IaQ64uYIOunpOy5reyepSIsIi9idXllci1tYXRjaC8iLCLrp6TsiJjshpDri5gg7J6l67aAIl0sWyLrrLjsnpDCt+y5tO2GoSDruYTshJwiLCIvaW5ib3gvIiwiIl0sWyLrrLjsnpAg67Cc7Iah6riwIiwiL3NlbmRlci8iLCIiXSxbIuyImOyngOu2hOyEnSIsIi9zdWppLyIsIuyImOyehcK37KeA7LacwrfshpDsnbUgQTQiXSxbIuq1sOuLqCDsg4HtmantjJAiLCIvb3BzLyIsIu2ajOydmOyLpMK37IOB7Zmp7YyQIl0sWyLqtIDrpqzsnpAgwrcg7J207Jqp6raMIiwiL2FkbWluLmh0bWwiLCLqs4TsoozCt+ydtOyaqeq2jCJdLFsi7IaQ64uY6rSA66asIiwiL2NybS8iLCIiXSxbIuuMgO2RnOuLmCDrsJTroZzqsIDquLAiLCIvY2VvLyIsIiJdLFsi7Y+w7KCV66asIiwiL29yZ2FuaXplci8iLCIiXSxbIkFJIOq1sOuLqOyLpCIsIi9jb3Jwcy1yb29tLyIsIiJdXX0=';
+function el(t,x,c){var e=document.createElement(t);if(x)e.textContent=x;if(c)e.className=c;return e}
+function row(r){var a=el('a');a.href=r[1];a.append(el('b',r[0]),el('i',r[1]));if(r[2])a.append(el('span',r[2]));return a}
+function fill(box,rows){rows.forEach(function(r){box.append(row(r))});return box}
+function renderMaster(){
+  var d=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(M),function(c){return c.charCodeAt(0)})));
+  var chips=el('div','','chips');
+  d.q.forEach(function(r){var a=el('a',r[0]);a.href=r[1];chips.append(a)});
+  $('#own').replaceChildren(el('h2','바로 가는 곳'),chips,el('h2','대표님 전용 (PIN · 비판매)'),fill(el('div','','list'),d.a));
+  $('#gate').hidden=true;
+}
+function lockAgain(){$('#own').replaceChildren();$('#gate').hidden=false}
+fill($('#pub'),PUB);
+$('#gOpen').addEventListener('click',function(){var f=$('#gForm');f.hidden=!f.hidden;this.setAttribute('aria-expanded',String(!f.hidden));if(!f.hidden)$('#gPin').focus()});
+$('#gForm').addEventListener('submit',async function(e){
+  e.preventDefault();var er=$('#gErr'),pin=$('#gPin').value;
+  if(!pin){er.textContent='번호를 넣어 주세요.';return}
+  $('#gBtn').disabled=true;er.textContent='확인 중…';
+  var r=await KTS.verifyMaster(pin);$('#gBtn').disabled=false;$('#gPin').value='';
+  if(!r||!r.ok){er.textContent=r&&r.code==='locked'?'여러 번 틀려서 잠겼어요. 10분 뒤에 다시 해 주세요.':'번호가 맞지 않아요.'+(r&&r.left?' '+r.left+'번 더 할 수 있어요.':'');return}
+  er.textContent='';renderMaster();
+});
+document.addEventListener('kts:master',function(e){if(!e.detail.on)lockAgain()});
+if(KTS.isMaster())renderMaster();
+})();
+</script>
+</body>
+</html>
