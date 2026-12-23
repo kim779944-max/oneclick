@@ -194,7 +194,7 @@ const s = (v, n = 300) => mask(v).slice(0, n).trim();
 const arr = (v, n) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === 'object').slice(0, n);
 
 const TASK = {
-  compose: { tok: 800, make: (p) => { const l = p.listing || {}; return `너는 부동산 중개인 본인이 되어 손님에게 매물 소개 메시지를 쓴다. 아래 '내 말투'를 그대로 흉내 내라(어미, 길이, 이모티콘, 줄바꿈 습관까지). 첫머리에 호칭 "${s(p.hon, 60)}"을 그대로 쓴다. 3~5줄. 과장·지어낸 정보 금지, 매물 정보에 있는 것만. 지인·기존 손님에게 1:1로 보내는 안내 글이다. 광고 표기나 수신거부 번호는 넣지 마라. 맨 끝의 보내는 곳(중개법인 이름·대표번호)은 따로 붙이니 쓰지 마라. 중개보조원 개인 이름·번호는 넣지 마라.
+  compose: { tok: 800, make: (p) => { const l = p.listing || {}; return `너는 부동산 중개인 본인이 되어 손님에게 매물 소개 메시지를 쓴다. 아래 '내 말투'를 그대로 흉내 내라(어미, 길이, 이모티콘, 줄바꿈 습관까지). 첫머리에 호칭 "${s(p.hon, 60)}"을 그대로 쓴다. 3~5줄. '내 말투' 안에 반말·존댓말 지시가 있으면 그 지시가 가장 우선이다. 과장·지어낸 정보 금지, 매물 정보에 있는 것만. 지인·기존 손님에게 1:1로 보내는 안내 글이다. 광고 표기나 수신거부 번호는 넣지 마라. 맨 끝의 보내는 곳(중개법인 이름·대표번호)은 따로 붙이니 쓰지 마라. 중개보조원 개인 이름·번호는 넣지 마라.
 내 말투: ${s(p.tone, 1500) || '짧고 편한 존댓말, "~요" 체, 핵심만'}
 매물: ${JSON.stringify({ 제목: s(l.제목), 정보: s(l.정보), 특징: s(l.특징) })}
 손님 조건: ${s(p.want)}
@@ -206,7 +206,11 @@ JSON만: {"text":""}`; },
       const end = [String(p.agency || '소속 중개법인').slice(0, 60).trim(), String(p.phone || '').slice(0, 30).trim()].filter(Boolean).join(' ');
       return { text: body + '\n' + end };
     } },
-  intake: { tok: 4096, make: (p) => `한국 부동산 중개 보조. 아래 글에서 매물을 나눠 정리하고, 각 매물에 0~100 점수와 이유(30자 이내)를 매겨라. 경매·공매 물건은 빼라. 점수 기준: 시세 대비 싼 정도(임대가 있으면 연 임대 ÷ 목표 수익률로 본 적정가 대비), 도로·경사·용도 같은 실사용성, 급매·교환 여부. 사장님이 전에 내린 판단을 참고해 기준을 맞춰라. 글에 없는 값은 빈칸, 지어내지 마라.
+  intake: { tok: 4096, make: (p) => `한국 부동산 중개 보조. 아래 글에서 매물을 나눠 정리하고, 각 매물에 판단(좋다|보통|별로)과 이유(30자 이내)를 매겨라. 경매·공매 물건은 빼라. 판단 기준: 좋다 = 시세 대비 싸거나 급매·교환으로 실사용 조건이 좋음 / 보통 = 무난함 / 별로 = 비싸거나 조건이 나쁨. 시세 대비 싼 정도(임대가 있으면 연 임대 ÷ 목표 수익률로 본 적정가 대비), 도로·경사·용도 같은 실사용성, 급매·교환 여부를 본다. 이유에 점수 숫자를 쓰지 마라. 사장님이 전에 내린 판단을 참고해 기준을 맞춰라. 글에 없는 값은 빈칸, 지어내지 마라.
+가격·거래구분·상태가 없어도 주소·지번·면적 중 하나라도 있으면 반드시 items에 담아라. 모르는 값은 빈칸('')으로 두고, 항목을 빼지 마라.
+「매매가 미정」, 「가격 협의」, 「금액 미정」처럼 가격이 없어도 물건이다 — items에 담고 price는 빈칸.
+같은 줄·같은 칸에 금액과 다른 설명이 섞여 있어도(예: '매매 3억 급매 급처분', '평당 85만 즉시', '7억5천 대출 1억8천') 숫자와 단위(억·만·천만·만원·평당)를 분리해 price에 넣어라. 대출·융자·보증금은 매매가가 아니다.
+진짜 매물 글일 때 items는 절대 비우지 마라. 경매·공매·입금 알림·인사·광고 글만 items를 빈 배열로 둔다.
 같은 물건 판단: 아래 '이미 있는 매물' 중 지번이 같거나, 지역·종류가 같고 면적 차이 5% 이내·가격 차이 15% 이내면 같은 물건이다. 그때 same에 그 id를 넣어라.
 글에 "계약완료", "거래완료", "보류", "빠졌" 같은 말이 있으면 status를 "완료"로, "가격 조정", "인하" 등은 새 가격을 price에 넣어라.
 그리고 각 매물이 조건에 맞는 손님 id를 골라라(지역·종류·예산이 맞을 때만).
@@ -214,7 +218,7 @@ JSON만: {"text":""}`; },
 이미 있는 매물: ${JSON.stringify(arr(p.known, 200).map((x) => ({ id: s(x.id, 64), t: s(x.t), i: s(x.i), addr: s(x.addr, 80) })))}
 손님: ${JSON.stringify(arr(p.buyers, 800).map((x) => ({ id: s(x.id, 64), 조건: s(x.조건) })))}
 글: ${s(p.text, 30000)}
-JSON만: {"items":[{"same":"","status":"유효|완료","title":"지역+종류+핵심 한 줄","region":"","addr":"지번 주소(동·리+번지, 글에 있으면 그대로, 없으면 빈칸)","type":"토지|아파트|단독·전원주택|상가|공장·창고|빌라|오피스텔|기타","deal":"매매|전세|월세|교환","price":"","area":"","features":"80자 이내","url":"글에 있는 https 원문 주소","score":0,"reason":"","match":["손님id"]}]}` },
+JSON만: {"items":[{"same":"","status":"유효|완료","title":"지역+종류+핵심 한 줄","region":"","addr":"지번 주소(동·리+번지, 글에 있으면 그대로, 없으면 빈칸)","type":"토지|아파트|단독·전원주택|상가|공장·창고|빌라|오피스텔|기타","deal":"매매|전세|월세|교환","price":"","area":"","features":"80자 이내","url":"글에 있는 https 원문 주소","판단":"좋다|보통|별로","reason":"","match":["손님id"]}]}` },
   group: { tok: 1024, make: (p) => `부동산 중개인의 매물 출처 관계를 추정한다. 같은 물건(주소·면적·가격이 거의 같은 것)이 서로 다른 사람에게서 들어왔으면 그 두 사람은 서로 소통하는 사이일 가능성이 높다. 이미 기록된 관계는 다시 제안하지 마라. 근거가 약하면 제안하지 마라.
 사람: ${JSON.stringify(arr(p.people, 800).map((x) => ({ id: s(x.id, 64), 이름: s(x.이름, 60) })))}
 기록된 관계: ${JSON.stringify(arr(p.links, 2000).map((x) => [s(x[0], 64), s(x[1], 64)]))}
@@ -224,6 +228,31 @@ JSON만: {"pairs":[{"a":"id","b":"id","why":"25자 이내 근거"}]}` },
 ${s(p.samples, 8000)}
 JSON만: {"tone":""}` },
 };
+
+/* 050 · 614 — AI 가 매물을 하나도 못 찾았을 때만 규칙 파서로 한 번 더 본다(AI 추가 호출 없음). 비매물이면 null */
+function ruleItem(text) {
+  let l = null, f = null;
+  try { l = R.parseOne049(text); f = l && R.listingFields(l, text); } catch (_) { return null; }
+  if (!f || !(f.addr || f.area || f.price)) return null;
+  const per = f.price ? null : /평당\s*[\d,.]+\s*(?:천\s*)?만\s*원?/.exec(text);
+  return { same: '', status: '유효', title: clip(f.title, 120), region: clip(f.region, 60), addr: clip(f.addr, 80), type: clip(f.type, 30), deal: clip(f.deal, 20),
+    price: clip(f.price || (per ? per[0].trim() : ''), 60), area: clip(f.area, 60), features: clip(l.summaryText || l.summary, 200),
+    url: /^https:\/\//.test(f.url || '') ? clip(f.url, 400) : '', score: 0, reason: '', match: [] };
+}
+/* 050 · 616 — 판단(좋다·보통·별로)을 숫자로도 채운다: /listing2/·/listing2/v2/ 가 score 숫자를 그대로 읽는다 */
+const GRADE_SCORE = { 좋다: 80, 보통: 55, 별로: 25 };
+function finishIntake(json, text) {
+  if (!Array.isArray(json.items) || !json.items.length) {
+    const it = ruleItem(String(text || '').slice(0, 30000));
+    json.items = it ? [it] : [];
+    if (it) json.fromRule = true;
+  }
+  for (const o of json.items) {
+    if (!o || typeof o !== 'object') continue;
+    const g = GRADE_SCORE[String(o['판단'] || o.judge || '').trim()];
+    if (g && (o.score == null || o.score === '')) o.score = g;
+  }
+}
 
 export async function onRequestOptions() { return new Response(null, { status: 204, headers: CORS }); }
 
@@ -255,6 +284,7 @@ export async function onRequestPost({ request, env }) {
     const r = await gem(env, t.make(p), t.tok);
     const json = r.json && t.done ? t.done(r.json, p) : r.json;
     if (!json) return out({ ok: false, code: r.code || 'ai_fail', msg: r.code === 'rate_limited' ? 'AI 사용량이 잠시 막혔어요.' : 'AI 답을 읽지 못했어요.' });
+    if (b.task === 'intake') finishIntake(json, p.text);
     return out({ ok: true, json, model: r.model });
   }
 

@@ -106,12 +106,13 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1526;border:1px so
 </section>
 <section id="s-people" class="scr" hidden>
   <input id="pq" type="search" placeholder="이름·찾는 조건으로 찾기" aria-label="사람 찾기">
+  <div id="pTabs" class="seg" style="margin-top:12px"></div><p class="meta">손님·업자로 적은 사람은 두 곳에 다 보여요</p>
   <details class="fold" data-k="padd" id="pForm" style="margin-top:12px" hidden><summary>사람 추가</summary>
     <label for="pName">이름</label><input id="pName" placeholder="남OO">
     <label for="pWant">찾는 조건</label><input id="pWant" placeholder="화성 토지 500평 이상, 10억 이내">
     <label for="pPhone">연락처</label><input id="pPhone" inputmode="tel" placeholder="010-0000-0000">
     <label for="pHon">부르는 호칭 (비우면 "이름 사장님")</label><input id="pHon" placeholder="남 사장님">
-    <div class="row"><select id="pRole" aria-label="구분"><option>손님</option><option>업자</option><option>손님·업자</option></select><select id="pCh" aria-label="보내는 곳"><option>카톡</option><option>문자</option></select></div>
+    <div class="row"><select id="pRole" aria-label="구분"><option>손님</option><option>업자</option><option>손님·업자</option><option>기타</option></select><select id="pCh" aria-label="보내는 곳"><option>카톡</option><option>문자</option></select></div>
     <div class="sw"><input type="checkbox" id="pOk"><label for="pOk">매물 받기 동의함</label></div>
     <button id="pAdd" class="btn pri wide">추가</button><p id="pMsg" class="meta" role="status"></p>
   </details>
@@ -126,6 +127,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1526;border:1px so
   <div id="gList"></div>
   <h2>적어 둔 사이</h2><div id="rList"></div>
   <h2>매칭 지도</h2>
+  <p class="meta only-pc">물건이나 사람을 누르면 그것만 보여요.</p><p id="mapBar" class="meta" hidden></p>
   <div class="only-pc"><svg id="map" role="img" aria-label="매칭 지도"></svg></div>
   <div class="only-m sumlist" id="mapText"></div>
 </section>
@@ -150,7 +152,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1526;border:1px so
     <div class="sw"><input type="checkbox" id="sKakao"><label for="sKakao">카톡 자동</label></div>
     <div class="sw"><input type="checkbox" id="sSms"><label for="sSms">문자 자동</label></div>
     <label for="sCap">하루 전체 최대 (건)</label><input id="sCap" type="number" min="1" max="50" value="20">
-    <label for="cut">손님 추천 통과 점수</label><input id="cut" type="number" min="0" max="100" value="70">
+    <label for="cut2">손님 추천에 올릴 판단</label><select id="cut2"><option value="ok">좋다·보통만</option><option value="good">좋다만</option></select>
     <p class="meta">한 손님에게 하루 1건, 받는 사람끼리 10분 이상 띄워요. 밤 9시~아침 8시에는 안 보내요. 답장 온 손님은 3일 동안 자동 발송이 멈춰요. 확인한 지 14일 넘은 물건은 추천에서 빠져요.</p></details>
   <details class="fold" data-k="rv"><summary>손님이 찾는 물건 구해 오기</summary>
     <p class="meta">카페·밴드에서 급매·교환 글을 찾는 부탁 글을 복사해요. PC의 Claude Code에 붙여넣고, 나온 결과를 [넣기]에 붙여넣으세요. 경매·공매는 빼요.</p>
@@ -229,6 +231,10 @@ const nb=id=>new Set(R.filter(x=>x.a===id||x.b===id).map(x=>x.a===id?x.b:x.a));
 const grade=(s,r)=>{if(!s)return 'A';if(s===r)return 'C';const n=nb(s);if(n.has(r))return 'C';for(const k of n)if(nb(k).has(r))return 'B';return 'A'};
 const pOf=id=>P.find(p=>p._id===id);const lOf=id=>L.find(l=>l._id===id);
 const hon=p=>p?(p.hon||((p.name||'')+' 사장님')):'';
+/* 616 — 숫자 점수 대신 좋다·보통·별로. 새 판단이 없으면 옛 점수로 환산하고, 둘 다 없으면(문자로 바로 들어온 것) 빈칸 */
+const GR=['좋다','보통','별로'];
+const gradeOf=l=>{if(GR.includes(l.grade))return l.grade;const s=+l.score||0;return s>=70?'좋다':s>=45?'보통':s>0?'별로':''};
+const passRec=l=>($('#cut2').value==='good'?['좋다']:['좋다','보통']).includes(gradeOf(l));
 const line=l=>[l.region,l.kind||l.type,l.deal,l.price,l.area].filter(Boolean).join(' · ');
 
 /* 예약 시간: 낮이면 20~40분 뒤, 밤이면 다음날 9:00~10:30 */
@@ -238,7 +244,9 @@ const autoFor=p=>conf.autoAll&&(p.ch==='카톡'?conf.autoKakao:conf.autoSms)&&p.
 
 /* 말투로 메시지 쓰기 */
 const compose=async(l,p)=>{
-  const r=await ai('compose',{listing:{제목:l.title,정보:line(l),특징:l.features},hon:hon(p),want:p.want||'',ch:p.ch,tone:conf.tone||'',agency:conf.agency||'',phone:conf.phone||''});
+  /* 624 — 사람별 말투가 먼저, 없으면 공통 내 말투. 반말·존댓말 지시는 서버가 1500자에서 자르므로 맨 앞에 */
+  const T=(conf.tones||{})[p._id]||{},tone=[T.form?'이 사람에게는 '+T.form+'로 쓴다.':'',T.prof||conf.tone||''].filter(Boolean).join('\n');
+  const r=await ai('compose',{listing:{제목:l.title,정보:line(l),특징:l.features},hon:hon(p),want:p.want||'',ch:p.ch,tone,agency:conf.agency||'',phone:conf.phone||''});
   return str(r&&r.text,800)};
 
 /* 매물 넣기 */
@@ -259,7 +267,7 @@ const makeMatch=async(l,pid,from,now,k)=>{const p=pOf(pid);if(!p||already(l._id,
 
 $('#inGo').addEventListener('click',async()=>{
   const el=$('#inMsg'),t=$('#inText').value.trim();if(!t){el.textContent='붙여넣은 글이 없어요.';return}if(!aiOk(el))return;
-  const btn=$('#inGo');btn.disabled=true;el.innerHTML='<span class="spin">AI가 나누고 점수 매기는 중…</span>';
+  const btn=$('#inGo');btn.disabled=true;el.innerHTML='<span class="spin">AI가 나누고 판단하는 중…</span>';
   let step='AI 정리';
   try{
     const from=$('#inFrom').value||'';
@@ -268,12 +276,12 @@ $('#inGo').addEventListener('click',async()=>{
     const known=L.slice(0,200).map(l=>({id:l._id,t:l.title,i:line(l),addr:l.addr||''}));
     const r=await ai('intake',{text:t.slice(0,30000),liked,buyers,known});
     const items=Array.isArray(r&&r.items)?r.items:[];
-    if(!items.length){el.textContent='이 글에서 매물을 찾지 못했어요. 주소·가격이 들어 있는지 확인해 주세요. (등록 안 됨)';return}
+    if(!items.length){el.textContent='이 글에서 매물을 찾지 못했어요. 주소·면적·가격이 들어 있는지 확인해 주세요. (등록 안 됨)';return}
     const now=Date.now();let nl=0,nu=0,nm=0,nx=0,warn=[];
     const ids=new Set(P.map(p=>p._id)),lids=new Set(L.map(l=>l._id));
     step='저장';
     for(const o of items){if(!o||typeof o!=='object')continue;
-      const nw={title:str(o.title,120),region:str(o.region,60),addr:str(o.addr,80),type:str(o.type,30),deal:str(o.deal,20),price:str(o.price,60),area:str(o.area,60),features:str(o.features,200),url:/^https:\/\//.test(o.url||'')?str(o.url,400):'',score:Math.max(0,Math.min(100,Math.round(+o.score||0))),reason:str(o.reason,80)};
+      const nw={title:str(o.title,120),region:str(o.region,60),addr:str(o.addr,80),type:str(o.type,30),deal:str(o.deal,20),price:str(o.price,60),area:str(o.area,60),features:str(o.features,200),url:/^https:\/\//.test(o.url||'')?str(o.url,400):'',score:Math.max(0,Math.min(100,Math.round(+o.score||0))),reason:str(o.reason,80),grade:str(o.판단||o.judge||'',10).trim()};
       let l;
       if(o.same&&lids.has(o.same)){const old=lOf(o.same);const pat={checkedAt:now,raw:t.slice(0,1500),also:[...new Set([...(old.also||[]),from].filter(Boolean))]};
         if(o.status==='완료')pat.status='완료';if(nw.addr&&!old.addr)pat.addr=nw.addr;
@@ -285,7 +293,7 @@ $('#inGo').addEventListener('click',async()=>{
           else if(pat.price){await db.doc('matches/'+m._id).update({status:'대기',why:'가격 변동 — 문구 확인',text:(m.text||'').split(old.price).join(pat.price)});nx++}}
       }else{if(o.status==='완료')continue;const id=uid();l={...nw,_id:id,from,also:[],verdict:'',status:'유효',raw:t.slice(0,1500),createdAt:now,checkedAt:now};
         const {_id,...doc}=l;await db.doc('listings/'+id).set(doc);nl++}
-      if(!fresh(l)||l.score<(+$('#cut').value||70))continue;
+      if(!fresh(l)||!passRec(l))continue;
       step='매칭';
       for(const pid of (Array.isArray(o.match)?o.match:[]))if(ids.has(pid))nm+=await makeMatch(l,pid,l.from||from,now,nm)}
     $('#inText').value='';
@@ -311,7 +319,7 @@ ${bs.map(p=>'- '+p.name+': '+p.want).join('\n')}`;
   copy(t,el)});
 $('#pAdd').addEventListener('click',async()=>{const el=$('#pMsg');if(!ok(el))return;const name=$('#pName').value.trim();if(!name){el.textContent='이름을 넣어 주세요.';return}
   await db.doc('people/'+uid()).set({name,hon:$('#pHon').value.trim(),role:$('#pRole').value,ch:$('#pCh').value,want:$('#pWant').value.trim(),phone:$('#pPhone').value.trim(),ok:$('#pOk').checked,okAt:$('#pOk').checked?Date.now():0,auto:true,createdAt:Date.now()});
-  ['#pName','#pHon','#pWant','#pPhone'].forEach(s=>$(s).value='');$('#pOk').checked=false;el.textContent=name+' 추가했어요.'});
+  ['#pName','#pHon','#pWant','#pPhone'].forEach(s=>$(s).value='');$('#pOk').checked=false;pt=kindOf({role:$('#pRole').value})[0];el.textContent=name+' 추가했어요.'});
 const addRel=async(a,b,src)=>{if(!a||!b||a===b)return false;if(R.some(x=>(x.a===a&&x.b===b)||(x.a===b&&x.b===a)))return false;await db.doc('links/'+uid()).set({a,b,src,createdAt:Date.now()});return true};
 $('#rAdd').addEventListener('click',async()=>{const el=$('#rMsg');if(!ok(el))return;if(!$('#rA').value||!$('#rB').value){el.textContent='두 사람을 골라 주세요.';return}el.textContent=await addRel($('#rA').value,$('#rB').value,'직접')?'기록했어요.':'같은 사람이거나 이미 있어요.'});
 $('#rList').addEventListener('click',async e=>{if(e.target.dataset.a==='del')await db.doc('links/'+e.target.closest('.row').dataset.id).delete()});
@@ -349,8 +357,13 @@ $('#xApply').addEventListener('click',async()=>{const el=$('#xMsg2');if(!ok(el))
   const s=grab('보냄'),f=grab('실패'),rp=grab('답장');let n=0;
   for(const m of M){if(s.includes(+m.no)&&m.status!=='보냄'){await db.doc('matches/'+m._id).update({status:'보냄',sentAt:Date.now()});n++}else if(f.includes(+m.no)){await db.doc('matches/'+m._id).update({status:'대기',why:'발송 실패'});n++}else if(rp.includes(+m.no)){await markReply(m);n++}}
   el.textContent=`${n}건 반영했어요.`;$('#xRes').value=''});
-const drawMap=()=>{const svg=$('#map');if(!svg||svg.closest('[hidden]'))return;const W=svg.clientWidth||900;
-  const ms=M.filter(m=>lOf(m.lid)&&pOf(m.pid));const ls=[...new Set(ms.map(m=>m.lid))].slice(0,14).map(lOf);const ps=[...new Set(ms.map(m=>m.pid))].slice(0,14).map(pOf);
+/* 638 — 물건을 누르면 받은 사람 전부, 사람을 누르면 그 사람이 받은 물건 전부 */
+let mapSel=null;
+const selMs=()=>M.filter(m=>lOf(m.lid)&&pOf(m.pid)&&(!mapSel||(mapSel.k==='l'?m.lid:m.pid)===mapSel.id));
+const drawMap=()=>{if(mapSel&&!selMs().length)mapSel=null;const bar=$('#mapBar');bar.hidden=!mapSel;
+  if(mapSel){const l=mapSel.k==='l',n=new Set(selMs().map(m=>l?m.pid:m.lid)).size;bar.innerHTML=`<b>${esc(l?lOf(mapSel.id).title:hon(pOf(mapSel.id)))}</b> · ${l?`받은 사람 ${n}명`:`받은 물건 ${n}건`} 보는 중 <button class="btn" id="mapAll">전체 보기</button>`}
+  const svg=$('#map');if(!svg||svg.closest('[hidden]'))return;const W=svg.clientWidth||900;
+  const ms=selMs(),top=mapSel?1e9:14;const ls=[...new Set(ms.map(m=>m.lid))].slice(0,top).map(lOf);const ps=[...new Set(ms.map(m=>m.pid))].slice(0,top).map(pOf);
   const H=Math.max(260,Math.max(ls.length,ps.length)*54+40);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.height=H+'px';
   if(!ms.length){svg.innerHTML=`<text x="${W/2}" y="130" text-anchor="middle" fill="currentColor" font-size="15">매칭이 생기면 여기에 화살표로 그려져요.</text>`;return}
   const bw=Math.min(300,W*0.36),ly=i=>30+i*54,lx=12,rx=W-bw-12;
@@ -359,11 +372,13 @@ const drawMap=()=>{const svg=$('#map');if(!svg||svg.closest('[hidden]'))return;c
   for(const m of ms){const i=ls.findIndex(l=>l._id===m.lid),j=ps.findIndex(p=>p._id===m.pid);if(i<0||j<0)continue;
     const x1=lx+bw,y1=ly(i)+18,x2=rx,y2=ly(j)+18,cx=(x1+x2)/2;
     s+=`<path d="M${x1} ${y1}C${cx} ${y1},${cx} ${y2},${x2-2} ${y2}" fill="none" stroke="${col[m.grade]}" stroke-width="${['보냄','답장'].includes(m.status)?3.5:1.6}" ${m.grade==='C'?'stroke-dasharray="6 5"':''} marker-end="url(#ar${m.grade})" opacity=".9"/>`}
-  const box=(x,y,t,sub)=>`<rect x="${x}" y="${y}" width="${bw}" height="38" rx="6" fill="var(--bg)" stroke="var(--line)"/><text x="${x+10}" y="${y+16}" font-size="13" font-weight="700" fill="currentColor">${esc(t.slice(0,24))}</text><text x="${x+10}" y="${y+31}" font-size="11" fill="currentColor" opacity=".65">${esc(sub.slice(0,34))}</text>`;
-  ls.forEach((l,i)=>s+=box(lx,ly(i),l.score+'점 '+l.title,'받은 곳 '+(pOf(l.from)?.name||'모름')));
-  ps.forEach((p,j)=>s+=box(rx,ly(j),hon(p),p.want||''));
+  const box=(k,id,x,y,t,sub)=>`<g data-mk="${k}" data-id="${esc(id)}" style="cursor:pointer"><rect x="${x}" y="${y}" width="${bw}" height="38" rx="6" fill="var(--bg)" ${mapSel&&mapSel.k===k&&mapSel.id===id?'stroke="var(--org)" stroke-width="3"':'stroke="var(--line)"'}/><text x="${x+10}" y="${y+16}" font-size="13" font-weight="700" fill="currentColor">${esc(t.slice(0,24))}</text><text x="${x+10}" y="${y+31}" font-size="11" fill="currentColor" opacity=".65">${esc(sub.slice(0,34))}</text></g>`;
+  ls.forEach((l,i)=>s+=box('l',l._id,lx,ly(i),[gradeOf(l),l.title].filter(Boolean).join(' · '),'받은 곳 '+(pOf(l.from)?.name||'모름')));
+  ps.forEach((p,j)=>s+=box('p',p._id,rx,ly(j),hon(p),p.want||''));
   svg.innerHTML=s};
 new ResizeObserver(()=>drawMap()).observe(document.body);
+$('#map').addEventListener('click',e=>{const g=e.target.closest('[data-mk]');if(!g)return;const {mk:k,id}=g.dataset;mapSel=mapSel&&mapSel.k===k&&mapSel.id===id?null:{k,id};renderR()});
+$('#mapBar').addEventListener('click',e=>{if(e.target.id==='mapAll'){mapSel=null;renderR()}});
 const stopUI=()=>{$('#stopBtn').textContent=conf.paused?'멈춤 풀기':'긴급 멈춤';$('#stopMsg').textContent=conf.paused?'멈춰 있어요. 지시문이 만들어지지 않아요.':''};
 $('#stopBtn').addEventListener('click',async()=>{if(!ready)return;await saveConf({paused:!conf.paused});stopUI();renderS();if(conf.paused)copy('[발송 중지] 지금 하던 자동매물장 발송을 즉시 멈춰. 아직 안 보낸 번호를 "남은 것: 번호, 번호"로 알려 줘.',$('#stopMsg')).then(()=>{$('#stopMsg').textContent='멈췄어요. PC에 붙일 중지 지시문도 복사했어요 — Claude Code에 붙여넣으세요.'})});
 const fill=()=>{stopUI();$('#cAg').value=conf.agency||'';$('#cPh').value=conf.phone||'';$('#sAuto').checked=!!conf.autoAll;$('#sKakao').checked=!!conf.autoKakao;$('#sSms').checked=!!conf.autoSms;$('#sRev').checked=conf.review!==false;$('#sCap').value=conf.cap||20;$('#tProf').textContent=conf.tone||'아직 없어요';if(!$('#tSamp').value)$('#tSamp').value=conf.samples||''};
@@ -381,8 +396,18 @@ const go=h=>{location.hash=h};
 const SCR=['todo','log','list','add','people','rel','set'];
 const scr=()=>{const h=location.hash.slice(1),m=/^(item|send|person)-(.+)$/.exec(h);return m?{s:m[1],id:decodeURIComponent(m[2])}:{s:SCR.includes(h)?h:'todo'}};
 const TITLE={todo:'매물장',list:'매물장',log:'보낸 기록',item:'물건',send:'누구에게 보낼까요',add:'매물 넣기',people:'사람',person:'사람',rel:'아는 사이',set:'설정'};
-let depth=0;addEventListener('hashchange',()=>{depth++;pick.clear();$('#cq').value='';$('#mkMsg').textContent='';render();scrollTo(0,0)});
-$('#backBtn').addEventListener('click',()=>{if(depth>0){depth-=2;history.back()}else go('todo')});
+/* 615 — 뒤로 1번 = 정해진 윗화면 1칸. 지나온 기록은 되짚지 않는다.
+   hn = 이 화면이 방문 기록의 몇 번째인지(새로 연 화면은 state 가 비어 있다). 폰 뒤로가기로 더 작은 번호에 닿으면 그 칸을 윗화면으로 바꿔 그린다 */
+const parentOf=c=>c.s==='send'?'item-'+encodeURIComponent(c.id):c.s==='person'?'people':c.s==='todo'?'':'todo';
+let here=scr(),hn=Number.isInteger(history.state?.n)?history.state.n:0;history.replaceState({n:hn},'');
+const moved=()=>{here=scr();pick.clear();mapSel=null;$('#cq').value='';$('#mkMsg').textContent='';render();scrollTo(0,0)};
+const swap=h=>history.replaceState({n:hn},'','#'+h);
+addEventListener('popstate',()=>{const n=history.state?.n;
+  if(!Number.isInteger(n)){hn++;history.replaceState({n:hn},'')}
+  else if(n<hn){const up=parentOf(here);hn=n;swap(up||'todo');if(!up)history.go(-(n+1))}   /* 매물장에서 뒤로 = 앱에서 나가기 */
+  else hn=n;
+  moved()});
+$('#backBtn').addEventListener('click',()=>{swap(parentOf(here)||'todo');moved()});
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go)}});
 const menu=v=>{$('#menu').hidden=!v;$('#menuBtn').setAttribute('aria-expanded',v)};document.addEventListener('click',e=>menu(!!e.target.closest('#menuBtn')&&$('#menu').hidden));
 /* 펼친 칸은 다시 그려도 펼친 채로 */
@@ -436,7 +461,7 @@ const link=(l,base,t,a)=>l.addr?`<a class="btn f" href="https://autooneclick.com
 const renderItem=id=>{const l=lOf(id);if(!l){$('#itemBox').innerHTML='<p class="empty">없는 물건이에요.</p>';return}
   const kv=(k,v)=>v?`<dt>${k}</dt><dd>${v}</dd>`:'',also=(l.also||[]).map(i=>pOf(i)?.name||'').filter(Boolean).join(', '),hist=(l.priceHist||[]).map(h=>h.p).join(' → ');
   $('#itemBox').innerHTML=`<p class="big">${esc(l.title)}</p>${fresh(l)?'':'<p><span class="chip r" style="margin:0">손님 추천에서 빠져 있어요 — 확인한 지 오래됐거나 끝난 물건</span></p>'}
-  <dl class="kv">${kv('가격',esc(l.price)+(hist?` <span class="meta">(이전 ${esc(hist)})</span>`:''))}${kv('면적',esc(l.area))}${kv('종류',esc([l.kind||l.type,l.zone,l.deal].filter(Boolean).join(' · ')))}${kv('지역',esc(l.region))}${kv('특징',esc(l.features||l.info))}${kv('준 사람',esc(pOf(l.from)?.name||'모름')+(also?' 외 '+esc(also):''))}${kv('AI 점수',(+l.score||l.reason)?`${esc(l.score)}점${l.reason?' · '+esc(l.reason):''}`:'')}</dl>
+  <dl class="kv">${kv('가격',esc(l.price)+(hist?` <span class="meta">(이전 ${esc(hist)})</span>`:''))}${kv('면적',esc(l.area))}${kv('종류',esc([l.kind||l.type,l.zone,l.deal].filter(Boolean).join(' · ')))}${kv('지역',esc(l.region))}${kv('특징',esc(l.features||l.info))}${kv('준 사람',esc(pOf(l.from)?.name||'모름')+(also?' 외 '+esc(also):''))}${kv('판단',esc([gradeOf(l),l.reason].filter(Boolean).join(' · ')))}</dl>
   <details class="fold" ${op('i'+id)}><summary>더 보기</summary>
   <label for="iAddr">지번</label><input id="iAddr" class="keep" value="${esc(l.addr)}" maxlength="60" placeholder="장안동 310-4">
   <div class="row">${link(l,'diag/v3','1초 진단','needAddr')}${link(l,'deep','심화편 보고서','needAddr')}</div><p id="iMsg" class="meta" role="status"></p>
@@ -462,7 +487,7 @@ const renderSend=id=>{const l=lOf(id);$('#sendHead').innerHTML=l?`<p class="big"
   const q=$('#cq').value.trim(),all=P.map(p=>({p,g:grade(l.from,p._id),m:M.find(m=>m.lid===id&&m.pid===p._id&&LIVE.includes(m.status))}));
   const open=all.filter(c=>c.g!=='C'&&!c.m&&(!q||[c.p.name,c.p.hon,c.p.want].join(' ').includes(q))).sort((a,b)=>(b.p.ok?1:0)-(a.p.ok?1:0)||(/손님/.test(b.p.role)?1:0)-(/손님/.test(a.p.role)?1:0)||a.g.localeCompare(b.g)||heat(b.p._id)-heat(a.p._id));
   const blk=all.filter(c=>c.g==='C'),done=all.filter(c=>c.m);
-  $('#sendBox').innerHTML=(open.length?open.slice(0,150).map(c=>`<label class="pick"><input type="checkbox" data-pid="${esc(c.p._id)}"${pick.has(c.p._id)?' checked':''}><span><b>${esc(hon(c.p))}</b>${c.g==='B'?'<span class="chip o">한 다리 건너 주의</span>':''}${c.p.ok?'':'<span class="chip r">동의 전</span>'}<br><span class="meta">${esc(c.p.want||c.p.role)}</span></span></label>`).join(''):'<p class="empty">보낼 수 있는 사람이 없어요.</p>')
+  $('#sendBox').innerHTML=(open.length?open.slice(0,150).map(c=>`<label class="pick"><input type="checkbox" data-pid="${esc(c.p._id)}"${pick.has(c.p._id)?' checked':''}><span><b>${esc(hon(c.p))}</b>${kindChip(c.p)}${c.g==='B'?'<span class="chip o">한 다리 건너 주의</span>':''}${c.p.ok?'':'<span class="chip r">동의 전</span>'}<br><span class="meta">${esc(c.p.want||c.p.role)}</span></span></label>`).join(''):'<p class="empty">보낼 수 있는 사람이 없어요.</p>')
    +(done.length?`<p class="meta">이미 보냈거나 보낼 것에 있음: ${esc(done.map(c=>hon(c.p)).join(', '))}</p>`:'')+(blk.length?`<p class="meta">막음 (준 사람이거나 아는 사이): ${esc(blk.map(c=>hon(c.p)).join(', '))}</p>`:'')};
 $('#cq').addEventListener('input',()=>renderSend(scr().id));
 $('#sendBox').addEventListener('change',e=>{const i=e.target.dataset.pid;if(i){e.target.checked?pick.add(i):pick.delete(i);renderBar()}});
@@ -472,32 +497,49 @@ const make=async()=>{const id=scr().id,l=lOf(id),el=$('#mkMsg');if(making||!l)re
   catch(e){making=false;aiErr(e,el);if(n)el.textContent+=` ${n}명 글은 만들어져 "보낼 것"에 있어요.`;render()}};
 
 /* 4) 사람 */
+const ROLES=['손님','업자','손님·업자','기타'];
 const lastOf=pid=>M.reduce((x,m)=>m.pid===pid?Math.max(x,m.replyAt||0,m.sentAt||0):x,0);
 const fillPick=()=>{const o=P.map(p=>`<option value="${esc(p._id)}">${esc(p.name)}</option>`).join('');for(const s of ['#inFrom','#rA','#rB']){const c=$(s).value;$(s).innerHTML=(s==='#inFrom'?'<option value="">모름</option>':'<option value="">고르기</option>')+o;$(s).value=c}};
-const renderPeople=()=>{const q=$('#pq').value.trim(),v=P.filter(p=>!q||[p.name,p.hon,p.want,p.phone].join(' ').includes(q)).sort((a,b)=>heat(b._id)-heat(a._id)||lastOf(b._id)-lastOf(a._id)||(/손님/.test(b.role)?1:0)-(/손님/.test(a.role)?1:0));
-  $('#pList').innerHTML=v.length?v.slice(0,200).map(p=>`<button class="card" data-go="person-${esc(p._id)}"><b class="t">${esc(hon(p))}</b><span class="meta">${esc([p.role,p.want].filter(Boolean).join(' · '))}</span>${heat(p._id)===3?'<span class="chip o">답장 옴</span>':''}${p.ok?'':'<span class="chip r">동의 전</span>'}</button>`).join(''):`<p class="empty">${q?'맞는 사람이 없어요.':'아직 사람이 없어요.'}</p>`};
+/* 628 — 손님·업자·기타 */
+const kindOf=p=>{const k=['손님','업자'].filter(x=>String(p.role||'').includes(x));return k.length?k:['기타']};
+const kindChip=p=>kindOf(p).map(k=>`<span class="chip${k==='손님'?' o':''}">${k}</span>`).join('');
+let pt='손님';$('#pTabs').addEventListener('click',e=>{const b=e.target.closest('[data-pt]');if(b){pt=b.dataset.pt;renderPeople()}});
+const renderPeople=()=>{$('#pTabs').innerHTML=['손님','업자','기타'].map(k=>`<button data-pt="${k}" aria-pressed="${k===pt}">${k} ${P.filter(p=>kindOf(p).includes(k)).length}</button>`).join('');
+  const q=$('#pq').value.trim(),v=P.filter(p=>kindOf(p).includes(pt)&&(!q||[p.name,p.hon,p.want,p.phone].join(' ').includes(q))).sort((a,b)=>heat(b._id)-heat(a._id)||lastOf(b._id)-lastOf(a._id)||(/손님/.test(b.role)?1:0)-(/손님/.test(a.role)?1:0));
+  $('#pList').innerHTML=v.length?v.slice(0,200).map(p=>`<button class="card" data-go="person-${esc(p._id)}"><b class="t">${esc(hon(p))}${kindChip(p)}</b>${p.want?`<span class="meta">${esc(p.want)}</span>`:''}${heat(p._id)===3?'<span class="chip o">답장 옴</span>':''}${p.ok?'':'<span class="chip r">동의 전</span>'}</button>`).join(''):`<p class="empty">${q?'여기에는 맞는 사람이 없어요.':!P.length?'아직 사람이 없어요.':pt+(pt==='손님'?'으로':'로')+' 표시된 사람이 없어요 — 사람 상세의 [구분]에서 바꿀 수 있어요.'}</p>`};
 $('#pq').addEventListener('input',renderPeople);
+let toning='';
+const setTone=(pid,p)=>{const all={...(conf.tones||{})};if(p)all[pid]={form:'',prof:'',sample:'',...all[pid],...p,at:Date.now()};else delete all[pid];return saveConf({tones:all})};
+const toneBox=id=>{const T=(conf.tones||{})[id]||{};return `<details class="fold" style="margin-top:18px" ${op('tone'+id)}><summary>이 사람과의 말투${T.form||T.prof?`<span class="chip o">${esc(T.form||'배움')}</span>`:''}</summary>
+  <label for="tnForm">반말 / 존댓말</label><select id="tnForm" data-t="form"><option value="">정함 없음</option>${['반말','존댓말'].map(x=>`<option${x===T.form?' selected':''}>${x}</option>`).join('')}</select>
+  <label for="tnSamp">이 사람과 주고받은 카톡·문자 3~5개 (전화번호는 지우고)</label><textarea id="tnSamp" data-t="sample" rows="5">${esc(T.sample)}</textarea>
+  <div class="row"><button class="btn pri f" data-a="toneGo"${toning?' disabled':''}>${toning===id?'배우는 중…':'이 사람 말투 배우기'}</button></div>
+  ${T.prof?`<pre>${esc(T.prof)}</pre>`:'<p class="meta">비워 두면 설정의 [내 말투]로 써요.</p>'}${T.form||T.prof||T.sample?'<button class="btn warn" data-a="toneDel">이 사람 말투 지우기</button>':''}</details>`};
 const renderPerson=id=>{const p=pOf(id);if(!p){$('#personBox').innerHTML='<p class="empty">없는 사람이에요.</p>';return}
   const sel=(f,t,o)=>`<label for="e_${f}">${t}</label><select id="e_${f}" data-f="${f}">${o.map(c=>`<option${c===p[f]?' selected':''}>${c}</option>`).join('')}</select>`,inp=(f,t,h,x='')=>`<label for="e_${f}">${t}</label><input id="e_${f}" data-f="${f}" value="${esc(p[f])}" placeholder="${esc(h)}" ${x}>`;
   const ms=M.filter(m=>m.pid===id&&!['막힘','취소'].includes(m.status)).sort((a,b)=>(b.sentAt||b.at||0)-(a.sentAt||a.at||0)),rel=[...nb(id)].map(pOf).filter(Boolean);
   $('#personBox').innerHTML=`<p class="big">${esc(hon(p))}</p>${digits(p)?`<a class="btn wide" href="tel:${digits(p)}">전화하기</a>`:''}
   <div class="sw" style="margin-top:12px"><input type="checkbox" id="e_ok" data-f="ok" ${p.ok?'checked':''}><label for="e_ok">매물 받기 동의함</label></div>
+  <label for="e_role">구분</label><select id="e_role" data-f="role">${[...(ROLES.includes(p.role)?[]:[p.role||'']),...ROLES].map(r=>`<option value="${esc(r)}"${r===(p.role||'')?' selected':''}>${esc(r||'정하지 않음')}</option>`).join('')}</select>
   ${inp('want','찾는 조건','화성 토지 500평 이상, 10억 이내')}${inp('phone','연락처','010-0000-0000','inputmode="tel"')}
-  <details class="fold" style="margin-top:18px" ${op('p'+id)}><summary>더 보기</summary>${inp('hon','부르는 호칭',(p.name||'')+' 사장님')}<div class="row"><div style="flex:1">${sel('ch','보내는 곳',['카톡','문자'])}</div><div style="flex:1">${sel('role','구분',['손님','업자','손님·업자'])}</div></div>
+  ${toneBox(id)}  <details class="fold" style="margin-top:18px" ${op('p'+id)}><summary>더 보기</summary>${inp('hon','부르는 호칭',(p.name||'')+' 사장님')}${sel('ch','보내는 곳',['카톡','문자'])}
   <div class="sw"><input type="checkbox" id="e_auto" data-f="auto" ${p.auto!==false?'checked':''}><label for="e_auto">자동 발송에 넣기</label></div>
   <details ${op('r'+id)}><summary>아는 사이 ${rel.length}명</summary>${rel.map(r=>`<div class="row"><b style="flex:1">${esc(r.name)}</b><button class="btn" data-a="unrel" data-o="${esc(r._id)}">빼기</button></div>`).join('')}<div class="row"><select id="relPick" aria-label="아는 사람"><option value="">고르기</option>${P.filter(x=>x._id!==id&&!nb(id).has(x._id)).map(x=>`<option value="${esc(x._id)}">${esc(x.name)}</option>`).join('')}</select><button class="btn" data-a="rel">추가</button></div></details>
   <details ${op('h'+id)}><summary>주고받은 것 ${ms.length}건</summary>${ms.map(logRow).join('')||'<p class="meta">아직 없어요.</p>'}</details>
   <p><button class="btn warn" data-a="delp">지우기</button></p></details>`};
-$('#personBox').addEventListener('change',async e=>{const f=e.target.dataset.f;if(!f||!ready)return;const v=e.target.type==='checkbox'?e.target.checked:e.target.value.trim(),p={[f]:v};if(f==='ok'&&v)p.okAt=Date.now();if(e.target.matches('select,[type=checkbox]'))e.target.blur();await db.doc('people/'+scr().id).update(p);toast('저장했어요')});
+$('#personBox').addEventListener('change',async e=>{const tk=e.target.dataset.t;if(tk&&ready){const v=e.target.value.trim();if(tk==='form')e.target.blur();await setTone(scr().id,{[tk]:tk==='sample'?v.slice(0,8000):v});return}const f=e.target.dataset.f;if(!f||!ready)return;const v=e.target.type==='checkbox'?e.target.checked:e.target.value.trim(),p={[f]:v};if(f==='ok'&&v)p.okAt=Date.now();if(e.target.matches('select,[type=checkbox]'))e.target.blur();await db.doc('people/'+scr().id).update(p);toast('저장했어요')});
 $('#personBox').addEventListener('click',async e=>{const b=e.target.closest('[data-a]'),a=b&&b.dataset.a,id=scr().id;if(!a||!ready)return;
+  if(a==='toneGo'){const t=$('#tnSamp').value.trim().slice(0,8000),msg={textContent:''};if(!t){toast('주고받은 글을 붙여넣어 주세요');return}if(!aiOk(msg)){toast(msg.textContent);return}
+    toning=id;render();try{const r=await ai('tone',{samples:t}),prof=str(r&&r.tone,1400);if(!prof)throw {};await setTone(id,{prof,sample:t});toast('이 사람 말투를 배웠어요')}catch(x){aiErr(x,msg);toast(msg.textContent)}toning='';later();return}
+  if(a==='toneDel'&&twice(b)){await setTone(id,null);toast('이 사람 말투를 지웠어요')}
   if(a==='rel'){const o=$('#relPick').value;if(o)await addRel(id,o,'직접');else toast('사람을 먼저 골라 주세요')}
   if(a==='unrel'){const x=R.find(x=>(x.a===id&&x.b===b.dataset.o)||(x.b===id&&x.a===b.dataset.o));if(x)await db.doc('links/'+x._id).delete()}
-  if(a==='delp'&&twice(b)){await db.doc('people/'+id).delete();go('people')}});
+  if(a==='delp'&&twice(b)){await db.doc('people/'+id).delete();if((conf.tones||{})[id])await setTone(id,null);go('people')}});
 
 /* 5) 아는 사이 */
 const renderR=()=>{fillPick();$('#rList').innerHTML=R.length?R.map(x=>`<div class="row" data-id="${esc(x._id)}"><span style="flex:1"><b>${esc(pOf(x.a)?.name||'?')}</b> ↔ <b>${esc(pOf(x.b)?.name||'?')}</b> <span class="meta">${esc(x.src)}</span></span><button class="btn" data-a="del">지우기</button></div>`).join(''):'<p class="meta">아직 없어요.</p>';
   $('#gList').innerHTML=sug.map((s,i)=>`<div class="card"><b>${esc(pOf(s.a)?.name)}</b> ↔ <b>${esc(pOf(s.b)?.name)}</b><p class="meta">${esc(s.why)}</p><div class="row"><button class="btn pri f" data-i="${i}" data-a="yes">맞다</button><button class="btn f" data-i="${i}" data-a="no">아니다</button></div></div>`).join('');
-  $('#mapText').innerHTML=M.filter(m=>lOf(m.lid)&&pOf(m.pid)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,30).map(m=>`<div><span class="g g${esc(m.grade)}">${esc(m.grade)}</span> ${esc(lOf(m.lid).title)} → <b>${esc(hon(pOf(m.pid)))}</b> <span class="meta">${esc(m.status)}</span></div>`).join('')||'<p class="meta">아직 매칭이 없어요.</p>';drawMap()};
+  $('#mapText').innerHTML=selMs().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,30).map(m=>`<div><span class="g g${esc(m.grade)}">${esc(m.grade)}</span> ${esc(lOf(m.lid).title)} → <b>${esc(hon(pOf(m.pid)))}</b> <span class="meta">${esc(m.status)}</span></div>`).join('')||'<p class="meta">아직 매칭이 없어요.</p>';drawMap()};
 const renderS=()=>render();
 
 /* 보낼 것·기록·사람 화면에서 글 하나를 다루는 단추 */
@@ -527,7 +569,7 @@ const renderAll=render,fromHash=render;
 let held=false;addEventListener('pointerdown',()=>{held=true},true);for(const t of ['pointerup','pointercancel'])addEventListener(t,()=>setTimeout(()=>{held=false},30),true);
 const busy=()=>{const a=document.activeElement;return !!(a&&a.closest('.keep')&&a.matches('input:not([type=checkbox]),textarea,select'))};
 let tm=0;const later=()=>{clearTimeout(tm);tm=setTimeout(()=>held||busy()?later():render(),60)};
-const CK='kts_l2_cut';$('#cut').value=lsGet(CK)||70;$('#cut').addEventListener('change',e=>{try{localStorage.setItem(CK,e.target.value)}catch{}});
+const CK='kts_l2_cut2';$('#cut2').value=lsGet(CK)==='good'?'good':'ok';$('#cut2').addEventListener('change',e=>{try{localStorage.setItem(CK,e.target.value)}catch{}});
 
 /* 자료 보관 · 시험 자료(모두 가짜) */
 $('#dOut').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(snap())],{type:'application/json'}));a.download='자동매물장_'+dayKey(Date.now())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);$('#dMsg').textContent='파일로 내보냈어요.'});
@@ -548,7 +590,7 @@ $('#tPut').addEventListener('click',()=>{const el=$('#dMsg');if(!ok(el))return;i
   for(const p of P.filter(isTest)){const g=grade(a.from,p._id),c=g==='C';M.push({_id:'test-m'+(++no),no,lid:a._id,pid:p._id,grade:g,status:c?'막힘':'대기',at:spaced(slot(now)),text:c?'':hon(p)+', 화성 송산면 토지 하나 나왔어요.\n1,200평 · 평당 85만 급매예요. 한번 보세요~\n시험 중개법인 02-000-0000',ch:p.ch,sentAt:0,createdAt:now+no,why:c?(a.from===p._id?'물건 준 사람 본인':'직접 소통 사이'):'내 확인 대기',priceAt:a.price})}
   scheduleSave();el.textContent='가짜 매물 2건 · 사람 3명 · 관계 1개를 넣었어요. 실제로 보내지는 것은 없어요.'});
 $('#tDel').addEventListener('click',()=>{const el=$('#dMsg');if(!ok(el))return;const tid=new Set([...L,...P].filter(isTest).map(x=>x._id));
-  L=L.filter(x=>!isTest(x));P=P.filter(x=>!isTest(x));R=R.filter(x=>!isTest(x)&&!tid.has(x.a)&&!tid.has(x.b));M=M.filter(m=>!isTest(m)&&!tid.has(m.lid)&&!tid.has(m.pid));scheduleSave();el.textContent='시험 자료를 지웠어요.'});
+  L=L.filter(x=>!isTest(x));P=P.filter(x=>!isTest(x));R=R.filter(x=>!isTest(x)&&!tid.has(x.a)&&!tid.has(x.b));M=M.filter(m=>!isTest(m)&&!tid.has(m.lid)&&!tid.has(m.pid));if(conf.tones)conf={...conf,tones:Object.fromEntries(Object.entries(conf.tones).filter(([k])=>!k.startsWith('test-')))};scheduleSave();el.textContent='시험 자료를 지웠어요.'});
 
 const gateUI=on=>{$('#gate').hidden=!on;$('#top').hidden=on;document.querySelector('main').hidden=on;render()};
 const open=()=>{gateUI(false);fromHash();drawMap();return load()};
