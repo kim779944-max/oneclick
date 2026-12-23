@@ -88,8 +88,10 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                String js = readAsset("app-inject.js");
-                if (js != null) view.evaluateJavascript(js, null);
+                for (String f : new String[]{"app-langs.js", "app-inject.js", "app-main.js"}) {
+                    String js = readAsset(f);
+                    if (js != null) view.evaluateJavascript(js, null);
+                }
                 bridge.notifyHeadset();
             }
         });
@@ -144,6 +146,12 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         bridge.onPause();      // 화면을 떠나면 마이크를 끈다(배터리·개인정보)
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (bridge != null) bridge.onResume();   // 폰을 접거나 펴고 돌아오면 이어서 듣는다
     }
 
     @Override

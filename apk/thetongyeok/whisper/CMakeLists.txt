@@ -1,0 +1,13 @@
+# 영화·뉴스 듣기용 Whisper(whisper.cpp v1.9.6, MIT). 만드는 법은 README.
+cmake_minimum_required(VERSION 3.22)
+project(ktswh C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+add_subdirectory(${WHISPER_SRC} wh)
+add_library(${OUT} SHARED jni.cpp)
+target_link_libraries(${OUT} whisper android log)
+target_link_options(${OUT} PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL -s)

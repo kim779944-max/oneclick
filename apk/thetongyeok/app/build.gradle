@@ -15,10 +15,15 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix '.test'   // 시험용: 정식 더통역과 나란히 설치 (이름은 src/debug/res)
+        }
         release {
             minifyEnabled false   // 서명은 sign_aab.sh(사장님 업로드 키)로 따로
         }
     }
+
+    androidResources { noCompress += 'bin' }   // Whisper 모델을 풀지 않고 바로 읽는다
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
@@ -28,6 +33,7 @@ android {
 
 dependencies {
     implementation 'com.android.billingclient:billing:9.2.1'
+    implementation 'com.google.mlkit:translate:17.0.3'   // 앱 자체 통역(기기 내 번역)
     // 결제 라이브러리가 끌어오는 kotlin 표준 라이브러리 버전 맞춤(중복 클래스 방지)
     implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
 }
