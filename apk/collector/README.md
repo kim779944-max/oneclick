@@ -14,3 +14,4 @@
 - 다른 키로 서명하면 폰에서 **덮어 설치가 안 됩니다**(지우고 다시 설치 → 앱 안 기록 삭제). 그래서 만들지 않았습니다.
 - 키를 찾으면: v1.2 APK를 풀어 `assets/realty_parser.html`의 규칙 `<script>`를 `realty_rules_inject.js` 내용으로 바꾸고 versionName `1.3`으로 다시 묶어 같은 키로 서명합니다.
 - 그때까지 폰에서는 웹 `https://autooneclick.com/realty/`가 새 규칙을 씁니다.
+- 알림 전달기(카톡·문자 알림 → 매물장)는 `apk/notifier/` 에 따로 있습니다.
