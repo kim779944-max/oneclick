@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>물건 진단 전용</title>
+<style>
+:root{--navy:#0b1526;--navy2:#0f1c30;--line:#22324e;--ink:#e9effb;--ink2:#b9c7db;--org:#ff6b00;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--navy);color:var(--ink);font:17px/1.55 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:720px;margin:auto;padding:18px 16px 60px}h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:22px 0 6px}
+p{margin:6px 0}.m{color:var(--ink2);font-size:15px}
+.btn{min-height:50px;padding:8px 16px;border:1px solid var(--line);border-radius:13px;background:#182642;color:var(--ink);font:inherit;font-weight:700;cursor:pointer;flex:1}.pri{background:var(--org);border-color:var(--org);color:#101010}
+.row{display:flex;gap:8px;margin:14px 0}input{width:100%;min-height:50px;padding:10px 13px;border:1px solid var(--line);border-radius:12px;background:var(--navy2);color:var(--ink);font:inherit;margin:6px 0 12px}
+:focus-visible{outline:3px solid #ffa347;outline-offset:2px}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:12px 0}dt{color:var(--ink2)}dd{margin:0;font-variant-numeric:tabular-nums}
+li{padding:10px 0;border-bottom:1px solid var(--line)}ul{list-style:none;margin:0;padding:0}
+#gate{max-width:420px;margin:12vh auto 0}
+</style></head><body><main>
+<section id="gate"><h1>물건 진단 전용</h1><p class="m">이 기기에서는 물건 주소로 진단만 할 수 있어요. 손님 이름, 연락처, 입금가는 안 보여요.</p>
+<form id="gF"><label for="gP">대표님 번호 (한 번 넣으면 1년)</label><input id="gP" type="password" inputmode="numeric" autocomplete="off"><div class="row"><button class="btn pri" id="gB">진단만 열기</button></div><p id="gE" role="status"></p></form></section>
+<section id="app" hidden><h1>물건 진단 전용</h1><p class="m">결과는 매물장의 [물건 전체 진단]에도 들어가요.</p>
+<div class="row"><button class="btn pri" id="go">전부 진단하기</button><button class="btn" id="bad" hidden>안 된 것만 다시</button></div>
+<p id="msg" role="status"></p><dl id="sum"></dl><div id="box"></div><div class="row"><button class="btn" id="out">이 기기 잠그기</button></div></section>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s),zz=ms=>new Promise(r=>setTimeout(r,ms)),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const BASE=/(^|\.)autooneclick\.com$|github\.io$/.test(location.hostname)?'https://oneclick-4ex.pages.dev':'';
+const K='kts_dx_tok',get=k=>{try{return localStorage.getItem(k)||''}catch{return ''}},put=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}};
+const post=(p,b,t)=>fetch(BASE+p,{method:'POST',headers:{'Content-Type':'application/json',...(t?{'x-kts-master':t}:{})},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>null);
+const WHY={noaddr:'번지가 없음',addr:'주소를 못 찾음',parcel:'그 자리에 땅 자료가 없음',net:'지도 서버가 답이 없음',cad:'지적도 서버가 답이 없음',slow:'90초 안에 안 끝남',js:'프로그램 오류'};
+let tok=get(K),items=[],res={},run=false,halt=false;
+/* 1초 진단 화면이 이 표시를 보고 연다. 같은 사이트 안에서만 읽힌다 */
+window.__ktsDxRunner=false;
+const gate=t=>{window.__ktsDxRunner=false;$('#gate').hidden=false;$('#app').hidden=true;$('#gE').textContent=t||''};
+const num=a=>/\d/.test(a),dxOf=i=>num(i.addr)?res[i.id]||i.dx:{e:'noaddr',f:[],b:[],w:[]};
+const clean=a=>String(a).replace(/\([^)]*\)/g,' ').replace(/\s*외\s*\d*\s*(필지)?.*$/,'').split(/[,·;\/]/)[0].replace(/(번지|일대|일원|일부).*$/,'').replace(/\s+/g,' ').trim();
+const draw=()=>{const r=items.map(i=>({i,d:dxOf(i)})),done=r.filter(x=>x.d),bad=done.filter(x=>x.d.e),part=done.filter(x=>!x.d.e&&x.d.f.length),good=done.length-bad.length-part.length;
+  $('#go').textContent=run?'멈추기':done.length&&done.length<r.length?'남은 것 이어서 하기':'전부 진단하기';$('#bad').hidden=run||!done.some(x=>(x.d.e&&x.d.e!=='noaddr')||x.d.f.length);
+  $('#sum').innerHTML=`<dt>물건</dt><dd>${r.length}건 중 ${done.length}건 확인</dd><dt>다 됨</dt><dd>${good}건</dd><dt>일부 빠짐</dt><dd>${part.length}건</dd><dt>안 됨</dt><dd>${bad.length}건</dd>`;
+  const ul=(t,a)=>a.length?`<h2>${t}</h2><ul>${a.map(x=>`<li>${esc(x.i.addr||'주소 없음')}<br><span class="m">${esc(x.d.e?WHY[x.d.e]||x.d.e:'못 받은 자료: '+x.d.f.join(', '))}${x.d.js?' ['+esc(x.d.js.join(' | '))+']':''}</span></li>`).join('')}</ul>`:'';
+  $('#box').innerHTML=ul('안 됨',bad)+ul('일부 빠짐',part);return{n:r.length,done:done.length,good,part:part.length,bad:bad.length}};
+const load=async()=>{const j=await post('/api/listing2',{mode:'dxlist'},tok);if(j&&j.ok){items=j.items;window.__ktsDxRunner=true;$('#gate').hidden=true;$('#app').hidden=false;draw();return true}
+  if(j&&j.code==='bad_token'){put(K,'');tok='';gate('다시 번호를 넣어 주세요.')}else gate('자료를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.');return false};
+const frame=async()=>{const f=document.createElement('iframe');f.style.cssText='position:fixed;left:-2000px;top:0;width:800px;height:600px;border:0';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/diag/v3/';document.body.append(f);
+  for(let i=0;i<150;i++){await zz(200);try{if(f.contentWindow.__v2auth&&f.contentWindow.__dx)return f}catch{}}f.remove();return null};
+const start=async only=>{if(run){halt=true;$('#msg').textContent='하던 것만 마치고 멈출게요.';return}
+  const left=items.filter(i=>!dxOf(i)),w=only?items.filter(i=>{const d=dxOf(i);return d&&((d.e&&d.e!=='noaddr')||d.f.length)}):left.length?left:items.filter(i=>num(i.addr));
+  if(!w.length){$('#msg').textContent='진단할 물건이 없어요.';return}
+  run=true;halt=false;let at=0,since=0,ok=true,opened=false,code='';const mine={};let chain=Promise.resolve();draw();$('#msg').textContent='1초 진단을 여는 중…';
+  const save=()=>chain=chain.then(async()=>{if(!Object.keys(mine).length)return;const j=await post('/api/listing2',{mode:'dxsave',results:mine},tok);if(!j||!j.ok){ok=false;code=j&&j.code||''}});
+  const work=async()=>{let f=await frame();if(!f)return;opened=true;while(at<w.length&&!halt&&ok){const i=w[at++];$('#msg').textContent=`${at} / ${w.length} 진단 중`;let d=null;
+      for(let k=0;k<3;k++){const a=k?clean(i.addr):i.addr;try{d=await Promise.race([f.contentWindow.__dx(a),zz(90000).then(()=>({e:'slow',f:[],b:[],w:[]}))])}catch(e){d={e:'js',f:[],b:[],w:[],js:[String(e&&e.message||e)]}}
+        if(d.e==='slow'){f.remove();f=await frame();if(!f)break}if(!d.e&&!d.f.filter(x=>!/넓음/.test(x)).length)break;if(d.e==='addr'&&clean(i.addr)===a)break;if(k<2)await zz(1500*(k+1))}
+      res[i.id]=mine[i.id]={e:d.e||'',f:d.f||[],b:d.b||[],w:d.w||[],...(d.js&&d.js.length?{js:d.js}:{}),at:Date.now(),addr:i.addr};draw();if(++since>=10){since=0;await save()}if(!f)return}
+    if(f)f.remove()};
+  await Promise.all([work(),work()]);await save();run=false;const s=draw();
+  $('#msg').textContent=!opened?'1초 진단이 안 열렸어요. 새로고침해 주세요.':!ok?(code==='bad_token'?'이 기기가 잠겼어요. 새로고침하고 번호를 다시 넣어 주세요.':'결과를 저장하지 못했어요. 새로고침하고 다시 눌러 주세요.'):halt?'멈췄어요. 다시 누르면 이어서 해요.':s.done<s.n?`${s.n}건 중 ${s.done}건만 끝났어요. 다시 누르면 이어서 해요.`:`끝났어요. ${s.n}건 중 다 된 것 ${s.good}건, 일부 빠진 것 ${s.part}건, 안 된 것 ${s.bad}건이에요.`};
+$('#go').onclick=()=>start(false);$('#bad').onclick=()=>start(true);
+$('#out').onclick=()=>{halt=true;put(K,'');tok='';items=[];res={};gate('이 기기를 잠갔어요.')};
+$('#gF').onsubmit=async e=>{e.preventDefault();const p=$('#gP').value;$('#gP').value='';if(!p)return $('#gE').textContent='번호를 넣어 주세요.';$('#gB').disabled=true;const j=await post('/api/master',{pin:p,scope:'dx'});$('#gB').disabled=false;
+  if(!j||!j.ok){$('#gE').textContent=!j?'인터넷 연결을 확인해 주세요.':j.code==='locked'?'여러 번 틀려서 잠겼어요. 10분 뒤에 다시 해 주세요.':j.code==='no_pin'?'서버에 번호가 등록되지 않았어요.':`번호가 맞지 않아요.${j.left?` ${j.left}번 더 할 수 있어요.`:''}`;return}
+  tok=j.token;put(K,tok);load()};
+if(tok)load();
+}
+</script></body></html>

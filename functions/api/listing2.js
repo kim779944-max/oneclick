@@ -9,29 +9,12 @@
  * KV 는 다른 지역에 퍼지는 데 최대 60초가 걸린다 — rev 로 늦은 저장을 막지만 완전한 동시 편집용은 아니다.
  */
 import { KTS_REALTY as R } from './_realty-rules.js';
+import { tokenScope, same } from './_master-token.js';
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, x-kts-master, x-kts-pin' };
 const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, 'Content-Type': 'application/json;charset=UTF-8', 'Cache-Control': 'no-store' } });
 const KEY = 'l2:snapshot', MAX = 20 * 1024 * 1024, COLS = ['listings', 'people', 'links', 'matches'];
 const store = (env) => env.LISTING2 || env.BUYER_KV || env.QUOTA || null;
 const empty = () => ({ listings: [], people: [], links: [], matches: [], conf: {} });
-
-/* ── 토큰 확인: master.js 와 같은 식 ── */
-async function hmac(secret, msg) {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(msg));
-  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-function same(a, b) {
-  a = String(a); b = String(b);
-  if (a.length !== b.length) return false;
-  let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
-}
-async function checkToken(pin, t) {
-  const m = /^(\d{13})\.([0-9a-f]{64})$/.exec(String(t || ''));
-  if (!m || +m[1] < Date.now()) return false;
-  return same(m[2], await hmac(pin, 'm:' + m[1]));
-}
 
 /* ── AI 호출 분당 20회(이 인스턴스 메모리) ── */
 const HITS = new Map();
@@ -277,6 +260,39 @@ function finishIntake(json, text) {
   }
 }
 
+/* ── 진단 통로(2026-12-24) — 주소만 내주고 결과만 받는다. 결과는 매물장(l2:snapshot)과 따로 두어 고치는 중인 자료와 부딪치지 않는다 ── */
+const DXK = 'l2:dx', DX_E = ['noaddr', 'addr', 'parcel', 'net', 'cad', 'slow', 'js'];
+const dxLive = (l) => l && l.status !== '숨김' && l.status !== '완료' && l.tier !== '버림';
+/* 주소 칸에 섞여 들어온 번호·입금가까지 걷어 낸다 */
+const dxAddr = (l) => clip(mask(noFloor(l.addr)), 80).trim();
+const dxStrs = (v) => (Array.isArray(v) ? v : []).slice(0, 12).map((x) => clip(mask(x), 120));
+const dxClean = (d) => ({ e: DX_E.includes(d.e) ? d.e : '', f: dxStrs(d.f), b: dxStrs(d.b), w: dxStrs(d.w), ...(Array.isArray(d.js) && d.js.length ? { js: dxStrs(d.js) } : {}), at: Math.min(+d.at || 0, Date.now()) });
+async function dxRead(kv) { try { const j = JSON.parse((await kv.get(DXK)) || '{}'); return j && typeof j === 'object' ? j : {}; } catch (_) { return {}; } }
+function dxMerge(data, dx) {
+  if (!data || !Array.isArray(data.listings)) return data;
+  return { ...data, listings: data.listings.map((l) => { const d = l && Object.prototype.hasOwnProperty.call(dx, l._id) ? dx[l._id] : null;
+    return d && d.addr === dxAddr(l) && d.at > ((l.dx && l.dx.at) || 0) ? { ...l, dx: { ...d, addr: l.addr } } : l; }) };
+}
+async function dxPath(kv, b) {
+  if (!kv) return out({ ok: false, code: 'kv_missing', msg: '서버 저장이 연결되지 않았어요.' });
+  try {
+    const live = (((await read(kv)).data || empty()).listings || []).filter(dxLive), old = await dxRead(kv);
+    if (b.mode === 'dxlist') return out({ ok: true, items: live.map((l) => { const a = dxAddr(l), d = old[l._id];
+      const best = d && d.addr === a && d.at > ((l.dx && l.dx.at) || 0) ? d : l.dx && l.dx.addr === l.addr ? { ...dxClean(l.dx), addr: a } : null;
+      return { id: String(l._id), addr: a, dx: best }; }) });
+    if (!b.results || typeof b.results !== 'object' || Array.isArray(b.results)) return out({ ok: false, code: 'bad_data' }, 400);
+    /* 보내는 쪽이 이번에 한 것을 매번 통째로 보낸다 — KV 가 늦게 퍼져도 앞 묶음이 사라지지 않는다 */
+    const next = {}; let n = 0;
+    for (const l of live) {
+      const id = String(l._id), a = dxAddr(l), r = Object.prototype.hasOwnProperty.call(b.results, id) ? b.results[id] : null;
+      if (r && typeof r === 'object' && r.addr === a) { next[id] = { ...dxClean(r), addr: a }; n++; }
+      else if (old[id]) next[id] = old[id];
+    }
+    await kv.put(DXK, JSON.stringify(next));
+    return out({ ok: true, saved: n });
+  } catch (_) { return out({ ok: false, code: 'kv_fail', msg: '서버 저장에 실패했어요.' }); }
+}
+
 export async function onRequestOptions() { return new Response(null, { status: 204, headers: CORS }); }
 
 export async function onRequestGet({ env }) {
@@ -289,7 +305,11 @@ export async function onRequestPost({ request, env }) {
   let b; try { b = await request.json(); } catch (_) { b = null; }
   if (!b || typeof b !== 'object') return out({ ok: false, code: 'bad_data' }, 400);
   if (!env.MASTER_PIN) return out({ ok: false, code: 'no_pin' });
-  const tokOk = await checkToken(String(env.MASTER_PIN), request.headers.get('x-kts-master') || b.token);
+  let scope = '';
+  try { scope = await tokenScope(env, request.headers.get('x-kts-master') || b.token); } catch (_) { return out({ ok: false, code: 'kv_fail', msg: '서버 저장 칸을 읽지 못했어요.' }, 503); }
+  const tokOk = scope === 'all';
+  /* 진단 표로는 이 두 가지만 된다 — 손님·연락처·입금가·받은 글은 여기로 나가지 않는다 */
+  if (b.mode === 'dxlist' || b.mode === 'dxsave') return scope ? dxPath(store(env), b) : out({ ok: false, code: 'bad_token' }, 401);
   let pinOk = false;
   if (b.mode === 'intake') {
     const hp = request.headers.get('x-kts-pin'), bp = b.pin;
@@ -317,7 +337,7 @@ export async function onRequestPost({ request, env }) {
   try {
     if (b.mode === 'intake') { const r = await intake(kv, b); const j = await r.clone().json().catch(() => null); if (j && j.ok) await hbMark(kv, b, !!j.added); return r; }
     if (b.mode === 'ping') { await hbMark(kv, b, false); return out({ ok: true }); }
-    if (b.mode === 'load') return out({ ok: true, ...(await read(kv)), hb: await hbRead(kv) });
+    if (b.mode === 'load') { const c = await read(kv); return out({ ok: true, ...c, data: dxMerge(c.data, await dxRead(kv)), hb: await hbRead(kv) }); }
 
     if (b.mode === 'save') {
       const d = b.data;

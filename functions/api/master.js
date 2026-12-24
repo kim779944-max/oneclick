@@ -5,11 +5,14 @@
  * GET  /api/master?status=1   → {ok:true, ready:true|false}  (서버에 PIN이 등록됐는지만 — 값은 절대 돌려주지 않음)
  * 비밀값: Cloudflare Pages → Settings → Environment variables → MASTER_PIN (저장소에 값 금지)
  * 실패 제한: 같은 IP 5회/10분 — KV(QUOTA 또는 VISITS) 바인딩이 있으면 KV, 없으면 이 인스턴스 메모리.
- * 토큰: HMAC-SHA256(MASTER_PIN, "m:"+만료시각) — 서버에 상태를 남기지 않는다. 30일 유효.
+ * POST /api/master {pin, scope:'dx'}       → 진단만 되는 표
+ * POST /api/master {mode:'lockall', token} → 다른 기기를 모두 잠그고 이 기기에 새 표
+ * 토큰: _master-token.js 참고. 1년 유효(2026-12-24, 옛 30일짜리도 만료까지 유효)
  */
+import { makeToken, tokenScope, lockAll, same } from './_master-token.js';
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
 const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, 'Content-Type': 'application/json;charset=UTF-8', 'Cache-Control': 'no-store' } });
-const MAX_FAIL = 5, WIN = 600, TTL_DAYS = 30;
+const MAX_FAIL = 5, WIN = 600;
 const mem = new Map();
 
 function ipOf(request) { return request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'x'; }
@@ -29,28 +32,6 @@ async function clearFail(env, ip) {
   if (kv) { try { await kv.delete(k); } catch (e) {} }
   mem.delete(k);
 }
-async function hmac(secret, msg) {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(msg));
-  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-/* 길이가 같을 때만 비교 · 글자마다 다 돌아 시간 차이를 줄인다 */
-function same(a, b) {
-  a = String(a); b = String(b);
-  if (a.length !== b.length) return false;
-  let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
-}
-async function makeToken(pin) {
-  const exp = Date.now() + TTL_DAYS * 86400e3;
-  return { token: exp + '.' + (await hmac(pin, 'm:' + exp)), exp };
-}
-async function checkToken(pin, t) {
-  const m = /^(\d{13})\.([0-9a-f]{64})$/.exec(String(t || ''));
-  if (!m || +m[1] < Date.now()) return false;
-  return same(m[2], await hmac(pin, 'm:' + m[1]));
-}
-
 export async function onRequestOptions() { return new Response(null, { status: 204, headers: CORS }); }
 
 export async function onRequestGet({ request, env }) {
@@ -58,16 +39,23 @@ export async function onRequestGet({ request, env }) {
   const pin = env && env.MASTER_PIN;
   if (sp.get('status')) return out({ ok: true, ready: !!pin });
   if (!pin) return out({ ok: false, code: 'no_pin' });   // 200 — 페이지는 이 기기 비교로 폴백(콘솔 에러 0)
-  return out({ ok: await checkToken(pin, sp.get('token')) });
+  try { return out({ ok: (await tokenScope(env, sp.get('token'))) === 'all' }); } catch (e) { return out({ ok: false, code: 'kv_fail' }, 503); }
 }
 
 export async function onRequestPost({ request, env }) {
   const pin = env && env.MASTER_PIN;
   if (!pin) return out({ ok: false, code: 'no_pin' });   // 200 — 페이지는 이 기기 비교로 폴백(콘솔 에러 0)
+  let b = {}; try { b = (await request.json()) || {}; } catch (e) {}
+  if (b.mode === 'lockall') {
+    try {
+      if ((await tokenScope(env, b.token)) !== 'all') return out({ ok: false, code: 'bad_token' }, 401);
+      const t = await lockAll(env);
+      return t ? out({ ok: true, ...t }) : out({ ok: false, code: 'kv_missing' });
+    } catch (e) { return out({ ok: false, code: 'kv_fail' }, 503); }
+  }
   const ip = ipOf(request);
   const n = await fails(env, ip);
   if (n >= MAX_FAIL) return out({ ok: false, code: 'locked', wait: WIN }, 429);
-  let b = {}; try { b = await request.json(); } catch (e) {}
   const code = String((b && b.pin) || '').replace(/\D/g, '').slice(0, 12);
   if (!code || !same(code, String(pin))) {
     await addFail(env, ip, n + 1);
@@ -75,5 +63,5 @@ export async function onRequestPost({ request, env }) {
     return out({ ok: false, code: left ? 'bad_pin' : 'locked', left, wait: left ? 0 : WIN }, left ? 401 : 429);
   }
   await clearFail(env, ip);
-  return out({ ok: true, ...(await makeToken(String(pin))) });
+  return out({ ok: true, ...(await makeToken(pin, b.scope === 'dx' ? 'dx' : 'all')) });
 }

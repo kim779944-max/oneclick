@@ -110,7 +110,7 @@ body.sheet :is(input,textarea,select,pre){background:#fff;color:#111}body.sheet 
 <p id="stopNote" hidden>발송을 멈춰 두었어요. <button class="btn" data-go="set">설정에서 풀기</button></p>
 <section id="gate">
   <p class="big">대표님 번호를 넣어 주세요</p>
-  <form id="gForm"><label for="gPin">이 기기에서 30일 동안 열려요</label>
+  <form id="gForm"><label for="gPin">한 번 넣으면 이 기기에서 1년 동안 열려요</label>
   <input id="gPin" type="password" inputmode="numeric" autocomplete="off">
   <p><button class="btn pri wide" id="gBtn">열기</button></p><p id="gErr" class="meta" role="status"></p></form>
 </section>
@@ -217,6 +217,8 @@ body.sheet :is(input,textarea,select,pre){background:#fff;color:#111}body.sheet 
     <div class="row"><button id="dOut" class="btn f">내보내기</button><button id="dIn" class="btn f">불러오기</button><input id="dFile" type="file" accept=".json,application/json" hidden></div>
     <div class="row"><button id="tPut" class="btn f">연습 자료 넣기</button><button id="tDel" class="btn f">연습 자료 지우기</button></div>
     <p id="dMsg" class="meta" role="status"></p>
+    <p class="meta">폰을 잃어버렸거나 남의 컴퓨터에서 열었다면 누르세요. 이 기기만 남고 다른 기기는 모두 번호를 다시 넣어야 해요.</p>
+    <div class="row"><button id="lkAll" class="btn f warn">다른 기기 모두 잠그기</button></div><p id="lkMsg" class="meta" role="status"></p>
   <p class="row"><a class="btn f" href="/bizcard/" target="_blank" rel="noopener">전자명함</a><a class="btn f" href="/listing2/old/v2/">옛 화면으로</a></p>
   </details>
   <p id="sync" role="status"></p>
@@ -944,7 +946,7 @@ const TIPS=[
 ['#rAdd','아는 사이로 적기','두 분이 서로 아는 사이일 때','한쪽이 준 물건을 다른 쪽에 안 보내요.',''],['#gGo','AI로 찾기','누가 서로 아는지 모를 때','주고받은 물건을 보고 AI가 짐작해 줘요.','짐작이에요. 맞는지 직접 정하세요.'],['#gList [data-a]','AI 짐작 답하기','AI가 찾은 사이를 확인할 때','맞으면 아는 사이로 적고, 아니면 버려요.',''],
 ['#cSave','저장','중개법인 이름이나 번호를 바꿨을 때','물건표와 글에 쓸 이름과 번호를 저장해요.',''],['#tGo,[data-a="toneGo"]','말투 배우기','AI 글이 내 말투와 다를 때','붙여넣은 글을 보고 내 말투로 쓰게 해요.','이름과 전화번호는 지우고 넣으세요.'],
 ['#xCmd','PC 부탁 글 복사','예약한 것을 PC로 보낼 때','보낼 사람과 글을 묶어 복사해요. PC의 클로드 코드에 붙여넣으세요.','지정한 분 것만 들어가요.'],['#xApply','결과 반영','PC에서 보낸 결과가 있을 때','보냄, 실패, 답장을 기록에 적어요.',''],['#rvCmd','구해 오기 부탁 글','손님이 찾는 물건이 없을 때','카페·밴드에서 찾아 달라는 글을 복사해요.','PC의 클로드 코드에 붙여넣어야 돌아가요.'],
-['#dOut','내보내기','자료를 따로 보관할 때','모든 물건과 사람을 파일로 받아요.','연락처가 들어 있으니 남에게 주지 마세요.'],['#dIn','파일 불러오기','보관해 둔 파일로 되돌릴 때','지금 자료를 파일 내용으로 바꿔요.','지금 자료가 바뀌니 먼저 [내보내기]를 하세요.'],['#tPut','연습 자료 넣기','연습해 보고 싶을 때','가짜 사람과 물건을 넣어요.','진짜 자료와 섞여 보이니 끝나면 지우세요.'],
+['#dOut','내보내기','자료를 따로 보관할 때','모든 물건과 사람을 파일로 받아요.','연락처가 들어 있으니 남에게 주지 마세요.'],['#lkAll','다른 기기 모두 잠그기','폰을 잃어버렸을 때','이 기기만 남기고 모두 잠가요.','다른 기기에서는 번호를 다시 넣어야 해요.'],['#dIn','파일 불러오기','보관해 둔 파일로 되돌릴 때','지금 자료를 파일 내용으로 바꿔요.','지금 자료가 바뀌니 먼저 [내보내기]를 하세요.'],['#tPut','연습 자료 넣기','연습해 보고 싶을 때','가짜 사람과 물건을 넣어요.','진짜 자료와 섞여 보이니 끝나면 지우세요.'],
 ['#lamps','수신 불빛','문자·카톡·인터넷이 들어오는지 볼 때','초록은 하루 안에, 노랑은 사흘 안에 들어온 거예요. 빨강은 사흘 넘게 없는 거고, 회색은 한 번도 안 들어온 거예요.','글이 안 온 것과 고장은 구별하지 못해요.'],
 ['#dxGo','전부 진단하기','카카오 심사나 손님께 보내기 전에 한 번에 확인할 때','물건을 하나씩 1초 진단에 넣어 보고 몇 건이 왜 안 되는지 모아요.','물건이 많으면 오래 걸려요. 화면을 켜 두세요.'],
 ['#dxBad','안 된 것만 다시','지도 서버가 막혔다가 풀렸을 때','안 됐거나 자료가 빠진 물건만 다시 돌려요.','번지가 없는 물건은 번지를 넣어야 돼요.'],
@@ -1008,6 +1010,8 @@ $('#gForm').addEventListener('submit',async e=>{e.preventDefault();const el=$('#
   el.textContent='';TOKEN=r.via==='server'?lsGet('kts_master_tok')||'':'';
   if(TOKEN){if(ready&&!LOCAL){gateUI(false);if(dirty)scheduleSave();else load();return}LOCAL=false;note('');return open()}
   gateUI(false);fromHash();goLocal(NOPIN);if(!ready)applySnapshot(localData());sync('이 기기에만 저장')});
+$('#lkAll').addEventListener('click',async e=>{const m=$('#lkMsg'),b=e.currentTarget;if(!TOKEN){m.textContent='서버 로그인이 됐을 때만 돼요.';return}if(!b.dataset.sure){b.dataset.sure=1;b.textContent='한 번 더 누르면 잠가요';setTimeout(()=>{delete b.dataset.sure;b.textContent='다른 기기 모두 잠그기'},4000);return}b.disabled=true;let j=null;try{j=await fetch(API.replace('listing2','master'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'lockall',token:TOKEN})}).then(r=>r.json())}catch{}b.disabled=false;
+  if(j&&j.ok){TOKEN=j.token;try{localStorage.setItem('kts_master_tok',TOKEN)}catch{}m.textContent='다른 기기를 모두 잠갔어요. 길면 1분 뒤부터 막혀요.';return}if(j&&j.code==='bad_token')return reLogin();m.textContent='잠그지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'});
 const again=()=>{if(document.hidden){if(saveTimer&&!LOCAL)saveNow();return}if(!TOKEN||!ready||Date.now()-lastLoad<15000)return;
   const a=document.activeElement;if(busy())return;load()};
 document.addEventListener('visibilitychange',again);addEventListener('focus',again);

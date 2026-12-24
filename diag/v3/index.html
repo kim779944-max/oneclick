@@ -1518,6 +1518,8 @@ function open3d() {
 /* 시작: 이미 마스터로 열린 기기면 바로, 아니면 PIN 잠금 화면 */
 (function boot() {
   let on = false; try { on = !!(window.KTS && KTS.isMaster && KTS.isMaster()); } catch (e) { on = false; }
+  /* 진단 전용 화면(/listing2/dx/)이 안에서 부를 때 */
+  if (!on) try { on = window.parent !== window && window.parent.__ktsDxRunner === true; } catch (e) { on = false; }
   if (on) unlock();
 })();
 }
