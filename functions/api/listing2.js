@@ -111,7 +111,8 @@ function saleOnly(text, was) { if (!floorsOf(text).length) return was; try { con
 
 /* 보낸 사람을 people 에 잇는다: 번호(있으면) → 이름 순으로 찾고, 없으면 만든다. 사람 스키마는 listing2 와 같다 */
 async function linkPerson(people, sender, phone, ch, now) {
-  const nm = clip(sender == null ? '' : String(sender).trim(), 60);
+  /* 알림 제목에는 안 보이는 방향 글자가 붙어 온다 — 떼지 않으면 같은 사람이 둘로 갈린다 */
+  const nm = clip(sender == null ? '' : String(sender).replace(/[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, '').trim(), 60);
   const digits = String(phone || '').replace(/\D/g, '');
   if (!digits && !nm) return '';
   let p = null;
@@ -302,6 +303,26 @@ async function dxPath(kv, b) {
   } catch (_) { return out({ ok: false, code: 'kv_fail', msg: '서버 저장에 실패했어요.' }); }
 }
 
+/* 매크로는 글을 JSON 안에 그대로 끼워 넣는다 — 줄바꿈·따옴표가 든 글이면 JSON 이 깨져 진짜 매물 글이 400 으로 버려졌다(2026-12-25).
+   깨진 본문은 아는 칸 이름으로만 끊어 읽고, intake 일 때만 쓴다. 인증은 뒤에서 그대로 거친다 */
+const LAX = 'mode|pin|token|source|sender|phone|text';
+function laxIntake(raw) {
+  const t = String(raw || '').slice(0, 40000), o = {};
+  const re = new RegExp('(?:^\\s*\\{|",?|,)\\s*"(' + LAX + ')"\\s*:\\s*"', 'g'), at = [];
+  for (let m; (m = re.exec(t));) { at.push({ k: m[1], cut: m.index, from: re.lastIndex }); re.lastIndex--; }
+  at.forEach((x, i) => {
+    if (x.k in o) return;
+    let v = t.slice(x.from, i + 1 < at.length ? at[i + 1].cut : t.length);
+    if (i + 1 === at.length) v = v.replace(/"\s*,?\s*\}\s*$/, '');
+    o[x.k] = v.replace(/\\r\\n|\\n/g, '\n').replace(/\\"/g, '"').replace(/\r\n?/g, '\n');
+  });
+  return o.mode === 'intake' ? o : null;
+}
+async function bodyOf(request) {
+  let raw = ''; try { raw = await request.text(); } catch (_) { return null; }
+  try { return JSON.parse(raw); } catch (_) { return laxIntake(raw); }
+}
+
 export async function onRequestOptions() { return new Response(null, { status: 204, headers: CORS }); }
 
 export async function onRequestGet({ env }) {
@@ -311,7 +332,7 @@ export async function onRequestGet({ env }) {
 
 export async function onRequestPost({ request, env }) {
   env = env || {};
-  let b; try { b = await request.json(); } catch (_) { b = null; }
+  const b = await bodyOf(request);
   if (!b || typeof b !== 'object') return out({ ok: false, code: 'bad_data' }, 400);
   if (!env.MASTER_PIN) return out({ ok: false, code: 'no_pin' });
   let scope = '';
