@@ -209,8 +209,10 @@ jobs:
           grep -oE 'text="[^"]+"' u.xml | tail -2 | tee shots/texts_sms.txt
           adb exec-out screencap -p > shots/after_sms.png
           ! adb logcat -d -b crash | grep "$P"
+          # 화면을 줄여 로그에도 남긴다(가짜 값만 있는 가상 폰 화면)
+          pip install -q --break-system-packages pillow
           for f in home after_test after_sms; do
-            convert shots/$f.png -resize 540x -quality 70 $f.jpg 2>/dev/null || python3 -c "from PIL import Image;Image.open('shots/$f.png').convert('RGB').resize((540,1200)).save('$f.jpg',quality=70)" || continue
+            python3 -c "from PIL import Image; Image.open('shots/$f.png').convert('RGB').resize((540,1200)).save('$f.jpg',quality=70)"
             echo "IMG-BEGIN $f"; base64 -w 2000 $f.jpg; echo "IMG-END"
           done
       - uses: actions/upload-artifact@v4
