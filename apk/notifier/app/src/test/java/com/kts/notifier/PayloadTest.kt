@@ -54,7 +54,7 @@ class PayloadTest {
     @Test fun json_이스케이프_왕복() {
         val t = "따옴표 \" 역슬래시 \\ 줄\n바꿈\t탭 🏠 한글"
         val o = JSONObject(Payload.body("test-pin", "kakao", "방 \"이름\"", t))
-        assertEquals(setOf("mode", "pin", "source", "sender", "phone", "text"), o.keySet())
+        assertEquals(setOf("mode", "pin", "source", "sender", "phone", "text"), o.keys().asSequence().toSet())
         assertEquals("intake", o.getString("mode"))
         assertEquals("test-pin", o.getString("pin"))
         assertEquals("kakao", o.getString("source"))
