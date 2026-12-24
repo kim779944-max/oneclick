@@ -86,19 +86,27 @@ export async function onRequestGet({ request, env }) {
   const H = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
     'Referer': 'https://autooneclick.com/', 'Accept': rule.image ? 'image/png,image/*;q=0.9,*/*;q=0.5' : 'application/json,text/plain,*/*' };
   /* 2026-12-24 시야 — 정부 서버가 가끔 200 에 빈 본문을 주는데 그것이 1시간 캐시에 남아 다시 눌러도 계속 비었다.
-     빈 답·5xx·시간 초과면 캐시를 비껴 최대 3번까지 다시 받는다(_r 는 캐시 이름만 바꾸는 값). 4xx 는 다시 묻지 않는다 */
-  const waits = rule.image ? [15000] : [5000, 5000, 7000];
+     빈 답·5xx·시간 초과면 캐시를 비껴 최대 4번까지 다시 받는다(_r 는 캐시 이름만 바꾸는 값). 4xx 는 다시 묻지 않는다 */
   let r = null, text = '', code = 'upstream_fetch';
-  for (let i = 0; i < waits.length; i++) {
-    r = null; text = '';
-    try {
-      r = await fetch(target + (i ? '&_r=' + i : ''), { method: 'GET', redirect: 'follow', headers: H, signal: AbortSignal.timeout(waits[i]), cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': rule.ttl, '300-599': -1 } } });
-      if (r.ok && rule.image) break;
-      if (r.ok) { text = await r.text(); if (text.trim()) break; code = 'upstream_empty'; r = null; }
-      else { code = 'upstream_' + r.status; const st = r.status; r = null; if (st < 500 && st !== 429) break; }
-    } catch (e) { r = null; code = 'upstream_fetch'; }
-    if (i < waits.length - 1) await new Promise((ok) => setTimeout(ok, 250 * (i + 1)));
-  }
+  const ask = async (i) => {
+    const x = await fetch(target + (i ? '&_r=' + i : ''), { method: 'GET', redirect: 'follow', headers: H, signal: AbortSignal.timeout(15000 - i * 2000), cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': rule.ttl, '300-599': -1 } } });
+    if (!x.ok) { const e = new Error('upstream_' + x.status); e.stop = x.status < 500 && x.status !== 429; throw e; }
+    if (rule.image) return { r: x, t: '' };
+    const t = await x.text(); if (!t.trim()) throw new Error('upstream_empty');
+    return { r: x, t };
+  };
+  /* 답이 2초 넘게 없으면 기다리던 것은 그대로 두고 한 번 더 묻는다. 먼저 온 멀쩡한 답을 쓴다 */
+  const got = await new Promise((done) => {
+    let n = 0, live = 0, over = false, timer = null; const max = rule.image ? 1 : 4;
+    const end = (v) => { if (!over) { over = true; clearTimeout(timer); done(v); } };
+    const next = () => {
+      if (over || n >= max) return;
+      const i = n++; live++; clearTimeout(timer); if (n < max) timer = setTimeout(next, 2000);
+      ask(i).then(end, (e) => { live--; code = /^upstream_/.test(e && e.message) ? e.message : 'upstream_fetch'; if (e && e.stop) return end(null); if (n < max) { clearTimeout(timer); timer = setTimeout(next, 250); } else if (!live) end(null); });
+    };
+    next();
+  });
+  if (got) { r = got.r; text = got.t; }
   if (!r) return put({ ok: false, code }, 502, cb);
   const ct = r.headers.get('Content-Type') || '';
   const hit = r.headers.get('CF-Cache-Status') || '';
