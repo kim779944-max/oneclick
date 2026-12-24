@@ -48,6 +48,13 @@ jobs:
           sdkmanager "platforms;android-36" "build-tools;37.0.0" > /dev/null
           sdkmanager --list_installed | grep -E 'platforms|build-tools'
 
+      - name: 실제 배포된 버전 목록 (기록용)
+        run: |
+          for g in com/android/application/com.android.application.gradle.plugin androidx/work/work-runtime-ktx; do
+            echo "== $g"
+            curl -sSL "https://dl.google.com/android/maven2/$g/maven-metadata.xml" | grep -E '<(latest|release|version|lastUpdated)>' | tail -12 || true
+          done
+
       - name: 서명 열쇠 준비 (Secrets 가 있을 때만)
         env:
           KS_B64: ${{ secrets.KTS_NOTIFIER_KEYSTORE_BASE64 }}
