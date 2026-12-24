@@ -456,12 +456,17 @@
      대표님 실제 문자:
        경기도 화성시 삼성1로5길5  알엔디스테이션   203호 분양81평  전용41.50평  분양가 12억1.600만원  융자 무  삼성연구소앞 상권최고 / 입금33프로 */
   var NOT_NAME487 = /^(?:분양|전용|매매|매가|교환|급매|임대|융자|대출|근저당|입금|상권|최고|호|평|층|지상|지하|대지|건물|토지|임야|상가|주택|아파트|빌라|오피스텔|원룸)$/;
+  /* 058 — 「차로 10분」「도보로 5분」은 길 이름이 아니라 걸리는 시간·거리 */
+  function notRoad058(name, after){
+    return /^(?:(?:자동|승용|왕복)?차로|도보로|버스로|지하철로|전철로)/.test(name) || /^\s*(?:분|시간|초|킬로|km|KM)/.test(after || '');
+  }
   function ord487(t){
     var s = ' ' + String(t || '') + ' ', o = {};
     var rm = null, rre = /([가-힣]{1,6}\d*(?:로|길)\s*\d+(?:-\d+)?(?:\s*길\s*\d+)?)/g, rmm;
     while((rmm = rre.exec(s))){    /* 049 — 도로·용도로·대로·종로5가 같은 말은 거른다 */
       var rname = rmm[1];
       if(/^(?:도로|용도로|대로|도로변|대로변)/.test(rname)) continue;
+      if(notRoad058(rname, s.slice(rmm.index + rmm[0].length))) continue;
       if(s.charAt(rmm.index + rmm[0].length) === '가') continue;
       rm = rmm; break;
     }
@@ -1461,6 +1466,11 @@
     while((m = re.exec(seg))){
       if(cutIdx >= 0 && m.index >= cutIdx) break;
       var cluster = m[1];
+      /* 058 — 「이천시」「사천 사남면」의 이천·사천은 돈이 아니라 지역 이름. 「융자 이천」「매매가 이천만」은 돈 */
+      if(/^[이사]천/.test(cluster) && !/^[이사]천만/.test(cluster)){
+        var aft058 = seg.slice(m.index + 2, m.index + 14), bef058 = seg.slice(Math.max(0, m.index - 8), m.index);
+        if(/^(?:시|\s*[가-힣]{1,4}\d?(?:읍|면|동|리)(?![가-힣]))/.test(aft058) || !/(?:억|가|금|보|융자|대출|월세|전세|프리미엄|피|에)\s*[:：]?\s*$/.test(bef058)){ re.lastIndex = m.index + 2; continue; }
+      }
       if(/^[일이삼사오육칠팔구십백만억\s]+$/.test(cluster)){
         var w = seg.slice(Math.max(0, m.index - 8), m.index + cluster.length + 8);
         if(!/(?:매가|매매|교환|융자|대출|보증금|월세|권리금|잔금|잔가|억|만원|원|프리미엄|마피|호가|분양가|가격|매입|예산)/.test(w)) continue;
@@ -1556,6 +1566,9 @@
   function kind049(t, l){
     var m = String(t || '').match(/지목\s*[:：;.,]?\s*(과수원|대지|임야|잡종지|전|답|공장용지|창고용지|농지|주차장|도로|하천|구거|묘지|학교용지|유원지|체육용지|대)(?![가-힣])/);
     if(m){ var k = m[1]; if(k === '대') k = '대지'; var bk0 = /^(?:대지|전|답)?$/.test(k) ? bldgKind049(t) : ''; return (/^(?:대지)$/.test(k) && bk0) ? bk0 : k; }
+    /* 058 — 「양지면 전 350평」처럼 동네 바로 뒤에 온 지목 */
+    var j058 = String(t || '').match(/(?:읍|면|동|리)\s+(전|답)\s+[\d,.]+\s*(?:평|㎡|m2|제곱)/);
+    if(j058 && !kindOf(t) && !bldgKind049(t)) return j058[1];
     if(/임\s*\d[\d,]*\s*평/.test(t) && !/임야/.test(t) && !bldgKind049(t)) return '임야';
     if(/타운\s*하우스/.test(t)) return '타운하우스';
     var kkBase = kindOf(t);
@@ -1652,6 +1665,7 @@
     var hasRoad = false, rrm = /([가-힣]{1,6}(?:로|길))\s*(\d+(?:-\d+)?)/g, rmat;
     while((rmat = rrm.exec(t))){
       if(/^(?:도로|대로|용도로|도로변|대로변)/.test(rmat[1])) continue;
+      if(notRoad058(rmat[1], t.slice(rmat.index + rmat[0].length))) continue;
       hasRoad = true; break;
     }
     var hasArea = !!area049(raw, t);
