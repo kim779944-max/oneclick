@@ -481,7 +481,7 @@ function tx(svc, lawd) {
   if (!txCache[key]) txCache[key] = (function () {
     const yms = [], d = new Date(); for (let i = 0; i < 6; i++) { const m = new Date(d.getFullYear(), d.getMonth() - i, 1); yms.push('' + m.getFullYear() + pad2(m.getMonth() + 1)); }
     let out = [];
-    return yms.reduce((p, ym) => p.then(() => txMonth(svc, lawd, ym)).then(a => { out = out.concat(a); return wait(120); }), Promise.resolve()).then(() => out);
+    return yms.reduce((p, ym) => p.then(() => txMonth(svc, lawd, ym).catch(e => { if (/^(limit|key)$/.test(e && e.message)) throw e; return wait(500).then(() => txMonth(svc, lawd, ym)); })).then(a => { out = out.concat(a); return wait(120); }), Promise.resolve()).then(() => out);
   })().catch(e => { return { err: e.message || 'net' }; });
   return txCache[key];
 }

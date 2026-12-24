@@ -1533,7 +1533,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     for (var i = 0; i < 6; i++) { var m = new Date(d.getFullYear(), d.getMonth() - i, 1); yms.push('' + m.getFullYear() + ('0' + (m.getMonth() + 1)).slice(-2)); }
     var out = [];
     return yms.reduce(function (p, ym) {
-      return p.then(function () { return month(svc, lawd, ym); }).then(function (a) { out = out.concat(a); return wait(120); });
+      return p.then(function () { return month(svc, lawd, ym).catch(function (e) { if (/^(limit|key)$/.test(e && e.message)) throw e; return wait(500).then(function () { return month(svc, lawd, ym); }); }); }).then(function (a) { out = out.concat(a); return wait(120); });
     }, Promise.resolve()).then(function () { return out; });
   }
   function tx(svc, lawd) {
