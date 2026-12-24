@@ -103,7 +103,9 @@ const BANKISH = /잔액|Web발신|(?:은행|뱅크|농협|신협|새마을금고
 function floorsOf(text) { const t = String(text || ''); return BANKISH.test(t) ? [] : [...t.matchAll(RE_FLOOR)].map((m) => m[1].replace(/\s+/g, ' ').trim()); }
 const noFloor = (v) => String(v || '').replace(RE_FLOOR, ' ').replace(/\(\s*\)/g, ' ').replace(/\s{2,}/g, ' ').trim();
 /* 특징 글도 입금가를 뺀 글에서 만든다 — 안 그러면 입금가가 '매매가 9억에 나왔습니다'로 새어 나간다 */
-function featOf(text, l) { let x = l; if (floorsOf(text).length) { try { x = R.parseOne049(noFloor(text)) || {}; } catch (_) { x = {}; } } return clip(noFloor(x.summaryText || x.summary || ''), 200); }
+/* 특징은 손님께 나가는 글에 쓰인다 — 번지를 지우고 동·리까지만 남긴다 (listing2/v2 의 noJibun 과 같은 식) */
+const noJibun = (v) => String(v || '').replace(/((?!(?:진입|접도|통행|인접)?도?로\s)(?:[가-힣0-9]+(?:동|리|로|길)|[가-힣]*\d가))\s*(?:산\s*)?\d+(?:-\d+)?(?:\s*번*지?외?)?(?=[\s,.]|$)(?!\s*(?:m|M|미터|차선|평|㎡|억|만|천))/g, '$1').replace(/\s{2,}/g, ' ').trim();
+function featOf(text, l) { let x = l; if (floorsOf(text).length) { try { x = R.parseOne049(noFloor(text)) || {}; } catch (_) { x = {}; } } return clip(noJibun(noFloor(x.summaryText || x.summary || '')), 200); }
 /* 매매가는 입금가를 뺀 글에서 다시 읽는다 */
 function saleOnly(text, was) { if (!floorsOf(text).length) return was; try { const t = noFloor(text), l = R.parseOne049(t); return l ? R.listingFields(l, t).price || '' : ''; } catch (_) { return ''; } }
 

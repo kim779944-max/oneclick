@@ -104,7 +104,7 @@ body.sheet :is(input,textarea,select,pre){background:#fff;color:#111}body.sheet 
   <button id="lamps" type="button" aria-label="문자·카톡·인터넷 수신 상태"></button>
   <span id="act0"></span>
   <button class="btn" id="menuBtn" aria-label="메뉴" aria-expanded="false">☰</button>
-  <div id="menu" hidden><div id="acts"><button id="aSave">저장</button><button id="aPrint">인쇄</button><button id="aExit">나가기</button><button id="aHelp" aria-label="단추 설명 보기">?</button></div><button data-go="sent">보낸 물건</button><button data-go="todo">보낼 것</button><button data-go="list">내 매물 전체</button><button id="mDiag" data-go="diag">1초 진단</button><button data-go="dxall">물건 전체 진단</button><button data-go="mycard">내 전자명함</button><button data-go="add">직접 넣기</button><button data-go="people">사람</button><button data-go="rel">아는 사이</button><button data-go="log">보낸 기록</button><button data-go="set">설정</button><button data-go="care">인맥관리</button></div>
+  <div id="menu" hidden><div id="acts"><button id="aSave">저장</button><button id="aPrint">인쇄</button><button id="aExit">나가기</button><button id="aHelp" aria-label="단추 설명 보기">?</button></div><button data-go="sent">보낸 물건</button><button data-go="todo">보낼 것</button><button data-go="list">내 매물 전체</button><button id="mDiag" data-go="diag">1초 진단</button><button data-go="dxall">물건 전체 진단</button><button data-go="reread">받은 글 다시 읽기</button><button data-go="mycard">내 전자명함</button><button data-go="add">직접 넣기</button><button data-go="people">사람</button><button data-go="rel">아는 사이</button><button data-go="log">보낸 기록</button><button data-go="set">설정</button><button data-go="care">인맥관리</button></div>
 </header>
 <p id="note" hidden></p>
 <p id="stopNote" hidden>발송을 멈춰 두었어요. <button class="btn" data-go="set">설정에서 풀기</button></p>
@@ -145,6 +145,9 @@ body.sheet :is(input,textarea,select,pre){background:#fff;color:#111}body.sheet 
 <section id="s-dxall" class="scr" hidden>
   <p class="meta">매물장 물건을 하나씩 1초 진단에 넣어 보고, 안 되는 것과 이유를 모아요.</p>
   <div class="row"><button class="btn f o" id="dxGo">전부 진단하기</button><button class="btn f" id="dxBad">안 된 것만 다시</button></div><p id="dxMsg" class="meta" role="status"></p><div id="dxBox"></div></section>
+<section id="s-reread" class="scr" hidden>
+  <p class="meta">받은 글을 새 규칙으로 다시 읽어, 지금 적힌 것과 다른 물건만 보여요. 누르기 전에는 아무것도 안 바뀌어요.</p>
+  <div class="row"><button class="btn f o" id="rrGo" hidden>고른 것 바꾸기</button><button class="btn f" id="rrUndo" hidden>되돌리기</button></div><p id="rrMsg" class="meta" role="status"></p><div id="rrBox"></div></section>
 <section id="s-mycard" class="scr" hidden><iframe id="mcF" title="내 전자명함"></iframe></section>
 <section id="s-send" class="scr" hidden>
   <div id="sendHead"></div>
@@ -469,9 +472,9 @@ $('#tGo').addEventListener('click',async()=>{const el=$('#tMsg'),t=$('#tSamp').v
 
 /* ══ 여기부터 간단 화면 ══ */
 const go=h=>{enter(h);location.hash=h};
-const SCR=['new','care','sent','todo','log','list','add','people','rel','set','diag','mycard','dxall'];
+const SCR=['new','care','sent','todo','log','list','add','people','rel','set','diag','mycard','dxall','reread'];
 const scr=()=>{const h=location.hash.slice(1),m=/^(item|send|person|whom|goods|card|diag)-(.+)$/.exec(h);return m?{s:m[1],id:decodeURIComponent(m[2])}:{s:SCR.includes(h)?h:h==='graph'?'rel':'new'}};
-const TITLE={new:'자동매물장',care:'인맥관리',sent:'보낸 물건',whom:'이 물건이 간 사람',goods:'이 사람이 받은 물건',todo:'보낼 것',list:'내 매물 전체',log:'보낸 기록',item:'물건',card:'물건표',diag:'1초 진단',mycard:'내 전자명함',dxall:'물건 전체 진단',send:'누구에게 보낼까요',add:'매물 넣기',people:'사람',person:'사람',rel:'아는 사이',set:'설정'};
+const TITLE={new:'자동매물장',care:'인맥관리',sent:'보낸 물건',whom:'이 물건이 간 사람',goods:'이 사람이 받은 물건',todo:'보낼 것',list:'내 매물 전체',log:'보낸 기록',item:'물건',card:'물건표',diag:'1초 진단',mycard:'내 전자명함',dxall:'물건 전체 진단',reread:'받은 글 다시 읽기',send:'누구에게 보낼까요',add:'매물 넣기',people:'사람',person:'사람',rel:'아는 사이',set:'설정'};
 /* 615 — 뒤로 1번 = 정해진 윗화면 1칸. 지나온 기록은 되짚지 않는다.
    hn = 이 화면이 방문 기록의 몇 번째인지(새로 연 화면은 state 가 비어 있다). 폰 뒤로가기로 더 작은 번호에 닿으면 그 칸을 윗화면으로 바꿔 그린다 */
 /* 물건·사람은 눌러 들어온 화면으로 돌아간다 */
@@ -796,6 +799,34 @@ const dxStart=async bad=>{if(dxRun){dxHalt=true;$('#dxMsg').textContent='하던 
   $('#dxMsg').textContent=!went?'1초 진단이 안 열렸어요. 대표님 번호로 다시 들어와 주세요.':!ok?'결과를 저장하지 못했어요. 새로고침하고 다시 눌러 주세요.':dxHalt?'멈췄어요. 다시 누르면 이어서 해요.':`끝났어요. ${s.done.length}건 중 다 된 것 ${s.ok.length}건, 안 된 것 ${s.bad.length}건이에요.`;if(scr().s==='dxall')renderDx()};
 $('#dxGo').addEventListener('click',()=>dxStart(false));$('#dxBad').addEventListener('click',()=>dxStart(true));
 $('#dxBox').addEventListener('click',async e=>{if(e.target.id!=='dxCopy')return;try{await navigator.clipboard.writeText(dxText());toast('결과를 복사했어요')}catch{toast('복사가 안 됐어요')}});
+/* 055 — 받은 글 다시 읽기. 규칙이 좋아져도 이미 들어온 물건은 옛 값 그대로라, 다시 읽어 전 → 후를 보여 주고 고른 것만 바꾼다.
+   AI가 정리했거나 손으로 고친 물건(tidyAt)과 한 글에서 나눈 물건은 건드리지 않는다. 새로 읽은 값이 빈칸이면 옛 값을 둔다 */
+const RRF=[['price','가격'],['floor','입금가'],['area','면적'],['region','지역'],['addr','번지'],['kind','종류'],['deal','거래'],['features','설명']];
+let rrLib=null,rrV=null,rrRev=-1,rrOff=new Set(),rrBusy=false;
+const rrLoad=()=>rrLib||(rrLib=new Promise((ok,no)=>{const f=document.createElement('iframe');f.hidden=true;f.title='글 읽는 규칙';document.body.append(f);const d=f.contentDocument,add=u=>new Promise((y,n)=>{const e=d.createElement('script');e.src=u;e.onload=y;e.onerror=n;d.head.append(e)});
+  add('/shared/addr.js?v=20261224n').then(()=>add('/shared/realty-rules.js?v=20261224n')).then(()=>{const R=f.contentWindow.KTS_REALTY;R&&R.parseOne049?ok(R):no()}).catch(()=>{rrLib=null;f.remove();no()})}));
+const rrN=(k,v)=>{v=String(v||'').replace(/\s+/g,'');if(k==='price'||k==='floor')return v.replace(/,/g,'').replace(/(\d+)천만/g,'$1000만').replace(/(\d+)백만/g,'$100만').replace(/원$/,'');return k==='area'?v.replace(/,/g,'').replace(/^(?:연면적|대지|전용|약)/,''):v};
+/* 설명은 손님께 나가는 글에 쓰인다 — 번지를 지우고 동·리까지만 남긴다 */
+const noJibun=v=>String(v||'').replace(/((?!(?:진입|접도|통행|인접)?도?로\s)(?:[가-힣0-9]+(?:동|리|로|길)|[가-힣]*\d가))\s*(?:산\s*)?\d+(?:-\d+)?(?:\s*번*지?외?)?(?=[\s,.]|$)(?!\s*(?:m|M|미터|차선|평|㎡|억|만|천))/g,'$1').replace(/\s{2,}/g,' ').trim();
+const rrOne=(R,l)=>{const raw=String(l.raw||''),fl=[...raw.matchAll(RE_FLOOR)].map(m=>m[1].replace(/\s+/g,' ').trim())[0]||'',txt=fl?noFloor(raw):raw;let p=null,q=null;try{p=R.parseOne049(raw);q=fl?R.parseOne049(txt):p}catch{}
+  if(!p)return null;const a=R.listingFields(p,raw),b=q?R.listingFields(q,txt):a,desc=str(noJibun(noFloor((q||p).summaryText||(q||p).summary||'')),200),n={title:str(a.title,120),price:str(b.price,60),floor:str(fl,60),area:str(a.area,60),region:str(a.region,60),addr:str(a.addr,80),kind:str(a.kind,30),type:str(a.type,30),deal:str(a.deal,20),features:desc,info:desc};
+  const ch=RRF.filter(([k])=>n[k]&&rrN(k,n[k])!==rrN(k,k==='features'?l.features||l.info:k==='kind'?l.kind||l.type:l[k]));return{l,n,ch,warn:(p.warn||[]).filter(w=>/확인/.test(w))}};
+const rrScan=async()=>{const R=await rrLoad(),live=L.filter(l=>l.status!=='숨김'&&l.status!=='완료'&&String(l.raw||'').trim()),keep=live.filter(l=>l.tidyAt||l.split||l.rr),v=live.filter(l=>!keep.includes(l)).map(l=>rrOne(R,l)||{l,bad:1});
+  const bad=v.filter(x=>x.bad),d=v.filter(x=>!x.bad&&x.ch.length),old=(x,k)=>k==='kind'?x.l.kind||x.l.type:x.l[k],main=x=>x.ch.filter(([k])=>k!=='features');
+  const over=d.filter(x=>main(x).some(([k])=>old(x,k))),fill=d.filter(x=>main(x).length&&!over.includes(x)),desc=d.filter(x=>!main(x).length);rrRev=REV;rrOff=new Set(over.map(x=>x.l._id));
+  rrV={n:live.length,keep:keep.length,bad,same:v.length-bad.length-d.length,over,fill,desc,all:d}};
+const rrBtn=()=>{const n=rrV?rrV.all.filter(x=>!rrOff.has(x.l._id)).length:0,u=L.filter(l=>l.rr).length;$('#rrGo').hidden=!rrV||!rrV.all.length;$('#rrGo').disabled=rrBusy||!n;$('#rrGo').textContent=`고른 ${n}건 바꾸기`;$('#rrUndo').hidden=!u;$('#rrUndo').disabled=rrBusy;$('#rrUndo').textContent=`바꾼 ${u}건 되돌리기`};
+const renderRr=async()=>{rrBtn();if(!ready||rrBusy)return;if(!rrV||rrRev!==REV){$('#rrMsg').textContent='받은 글을 다시 읽는 중…';try{await rrScan()}catch{$('#rrMsg').textContent='글 읽는 규칙을 못 불러왔어요. 새로고침하고 다시 열어 주세요.';return}$('#rrMsg').textContent=''}
+  const s=rrV,old=(l,k)=>k==='features'?l.features||l.info:k==='kind'?l.kind||l.type:l[k];
+  const row=x=>`<div class="card" style="text-align:left"><label style="display:flex;gap:10px;align-items:flex-start;margin:0"><input type="checkbox" data-rr="${esc(x.l._id)}"${rrOff.has(x.l._id)?'':' checked'} style="flex:none;width:24px;height:24px;margin:2px 0 0"><b class="t">${esc(x.l.title)}</b></label><dl class="kv">${x.ch.map(([k,t])=>`<dt>${t}</dt><dd><span class="meta">${esc(old(x.l,k)||'없음')}</span> → <b>${esc(x.n[k])}</b></dd>`).join('')}</dl>${x.warn.length?`<p class="meta">${esc(x.warn.join(' / '))}</p>`:''}<details><summary class="meta">받은 글</summary><pre>${esc(x.l.raw)}</pre></details></div>`;
+  const fold=(t,h,a,o)=>a.length?`<details class="fold" ${o?'open':''}><summary>${t} ${a.length}건</summary><p class="meta">${h}</p>${a.map(row).join('')}</details>`:'';
+  $('#rrBox').innerHTML=`<dl class="kv"><dt>받은 글이 있는 물건</dt><dd>${s.n}건</dd><dt>그대로</dt><dd>${s.same}건</dd><dt>달라짐</dt><dd>${s.all.length}건</dd><dt>안 건드림</dt><dd>${s.keep}건 <span class="meta">AI가 정리했거나 손으로 고쳤거나 이미 바꾼 것</span></dd>${s.bad.length?`<dt>못 읽음</dt><dd>${s.bad.length}건 <span class="meta">그대로 둬요</span></dd>`:''}</dl>`+
+   fold('값이 바뀌는 것','받은 글과 맞는지 보고 맞는 것만 체크하세요.',s.over,1)+fold('빈칸이 채워지는 것','비어 있던 칸에 새로 읽은 값이 들어가요.',s.fill,1)+fold('설명만 바뀌는 것','가격과 면적은 그대로예요.',s.desc,0)+(s.all.length?'':'<p class="empty">달라지는 물건이 없어요.</p>');rrBtn()};
+$('#rrBox').addEventListener('change',e=>{const i=e.target.dataset.rr;if(!i)return;e.target.checked?rrOff.delete(i):rrOff.add(i);rrBtn()});
+const rrSave=async(ps,t)=>{rrBusy=true;rrBtn();$('#rrMsg').textContent='저장하는 중…';let ok=false;try{ok=await commit(ps)}catch{}rrBusy=false;rrV=null;if(scr().s==='reread')await renderRr();$('#rrMsg').textContent=ok?t:'저장하지 못했어요. 새로고침하고 다시 해 주세요.'};
+$('#rrGo').addEventListener('click',()=>{if(rrBusy||!rrV)return;const at=Date.now(),ps=rrV.all.filter(x=>!rrOff.has(x.l._id)).map(x=>{const set={};for(const[k]of x.ch)set[k]=x.n[k];if(set.kind&&x.n.type)set.type=x.n.type;if(set.features)set.info=set.features;if(x.ch.some(([k])=>k!=='features'&&k!=='floor')&&x.n.title)set.title=x.n.title;
+  const was={};for(const k of Object.keys(set))was[k]=x.l[k]??'';return{id:x.l._id,set:{...set,rr:{at,was,now:{...set}}},add:[]}});if(ps.length)rrSave(ps,`${ps.length}건을 바꿨어요. 틀렸으면 [되돌리기]를 누르세요.`)});
+$('#rrUndo').addEventListener('click',()=>{if(rrBusy)return;const ps=L.filter(l=>l.rr).map(l=>{const set={rr:null};for(const k in l.rr.was)if(l[k]===l.rr.now[k])set[k]=l.rr.was[k];return{id:l._id,set,add:[]}});if(ps.length)rrSave(ps,`${ps.length}건을 바꾸기 전으로 돌렸어요.`)});
 /* 내 전자명함 — 원래 앱을 그대로 안에서 연다. 손님에게 보낸 주소와 명함 자료는 바뀌지 않는다 */
 const renderMy=()=>{const f=$('#mcF');if(f.dataset.u)return;f.dataset.u=1;f.contentWindow.location.replace('/bizcard/')};
 $('#mcF').addEventListener('load',()=>{try{const d=$('#mcF').contentDocument,s=d.createElement('style');s.textContent='.kts-bb{display:none!important}';d.head.appendChild(s)}catch{}});
@@ -957,6 +988,7 @@ const TIPS=[
 ['#dxGo','전부 진단하기','카카오 심사나 손님께 보내기 전에 한 번에 확인할 때','물건을 하나씩 1초 진단에 넣어 보고 몇 건이 왜 안 되는지 모아요.','물건이 많으면 오래 걸려요. 화면을 켜 두세요.'],
 ['#dxBad','안 된 것만 다시','지도 서버가 막혔다가 풀렸을 때','안 됐거나 자료가 빠진 물건만 다시 돌려요.','동네까지만 올린 물건은 지번을 받은 뒤에 진단돼요.'],
 ['#dxCopy','결과 복사','지니나 시야에게 보낼 때','몇 건이 왜 안 됐는지 글로 복사해요.','주소가 들어 있으니 밖에는 보내지 마세요.'],
+['[data-go="reread"]','받은 글 다시 읽기','가격이나 설명이 받은 글과 다를 때','새 규칙으로 다시 읽어서 다른 것만 보여 줘요.','보기만 해서는 안 바뀌어요.'],['#rrGo','고른 것 바꾸기','전과 후를 보고 맞을 때','체크한 물건만 새로 읽은 값으로 바꿔요.','빈칸으로 바꾸지는 않아요.'],['#rrUndo','되돌리기','바꾼 것이 틀렸을 때','다시 읽기로 바꾼 것을 바꾸기 전 값으로 돌려요.','그 뒤에 손으로 고친 칸은 그대로 둬요.'],
 ['[data-go="dxall"]','물건 전체 진단','물건을 한꺼번에 확인할 때','전체 진단 화면을 열어요.',''],
 ['[data-go="mycard"]','내 전자명함','명함을 고치거나 보낼 때','원래 쓰시던 전자명함을 매물장 안에서 그대로 열어요.','손님에게 보낸 주소는 안 바뀌어요.'],
 ['a[href*="/old/"]','옛 화면으로','예전 화면이 필요할 때','합치기 전 화면을 열어요.','거기에는 지정한 사람만 막는 장치가 없어요.'],['a[href="/bizcard/"]','전자명함','명함을 고치거나 보낼 때','내 전자명함을 열어요.',''],
@@ -972,7 +1004,7 @@ const HK='kts_l2n_help';let shut={};try{shut=JSON.parse(lsGet(HK)||'{}')||{}}cat
 const renderHelp=s=>{const h=$('#help');h.hidden=!HELP[s];if(!HELP[s]||h.dataset.s===s)return;h.dataset.s=s;h.querySelector('div').innerHTML='<ol>'+HELP[s].map(t=>'<li>'+t+'</li>').join('')+'</ol>';h.open=!shut[s]};
 $('#help summary').addEventListener('click',()=>{const h=$('#help');shut[h.dataset.s]=h.open?1:0;try{localStorage.setItem(HK,JSON.stringify(shut))}catch{}});
 const render=()=>{const c=scr();renderHelp(c.s);document.querySelectorAll('.scr').forEach(x=>x.hidden=x.id!=='s-'+c.s);const root=c.s==='new';$('#backBtn').hidden=root;document.querySelectorAll('.top').forEach(x=>x.hidden=!root);$('#ttl').innerHTML=(root?'<i></i>':'')+esc(TITLE[c.s]);$('#stopNote').hidden=!conf.paused||c.s==='set'||document.querySelector('main').hidden;
-  document.body.classList.toggle('wide',['diag','mycard'].includes(c.s));$('#top').classList.toggle('root',root);lamps();({dxall:renderDx,mycard:renderMy,card:renderCard,diag:renderDiag,new:renderNew,care:renderCare,sent:renderSent,whom:renderWhom,goods:renderGoods,todo:renderTodo,log:renderLog,list:renderList,item:renderItem,send:renderSend,add:fillPick,people:renderPeople,person:renderPerson,rel:renderR,set:()=>{stopUI();renderSrc()}})[c.s](c.id);renderBar();drawPc()};
+  document.body.classList.toggle('wide',['diag','mycard'].includes(c.s));$('#top').classList.toggle('root',root);lamps();({reread:renderRr,dxall:renderDx,mycard:renderMy,card:renderCard,diag:renderDiag,new:renderNew,care:renderCare,sent:renderSent,whom:renderWhom,goods:renderGoods,todo:renderTodo,log:renderLog,list:renderList,item:renderItem,send:renderSend,add:fillPick,people:renderPeople,person:renderPerson,rel:renderR,set:()=>{stopUI();renderSrc()}})[c.s](c.id);renderBar();drawPc()};
 const renderAll=render,fromHash=render;
 /* 글을 고치는 중이거나 단추를 누르고 있는 중에는 다시 그리지 않는다(누른 단추가 사라지지 않게) */
 let held=false;addEventListener('pointerdown',()=>{held=true},true);for(const t of ['pointerup','pointercancel'])addEventListener(t,()=>setTimeout(()=>{held=false},30),true);
