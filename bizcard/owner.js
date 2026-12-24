@@ -28,7 +28,7 @@
   }
   function convert(l, names, old) {
     var C = g.KTS_CARD, clean = function (t) { return C.scrub(t, false, names); }, p = {};
-    try { p = KTS_PARSE.parse([C.maskAddr(l.addr) || l.region, l.type || l.kind, (l.deal || '') + ' ' + (l.price || ''), l.area, l.features || l.info].filter(Boolean).join('\n')) || {}; } catch (e) { }
+    try { p = KTS_PARSE.parse([C.maskAddr(l.addr) || l.region, l.type || l.kind, (l.deal || '') + ' ' + (l.price || ''), l.area, String(l.features || l.info || '').replace(/(?:급\s*[!！]*\s*)?입금\s*가?\s*[:：]?\s*((?:평당\s*)?(?:[\d,.]+\s*억(?:\s*[\d,.]+\s*(?:천\s*만|백\s*만|천|만)?)?|[\d,.]+\s*(?:천\s*만|만)|\d{1,3}(?:,\d{3}){2,}|\d{7,}))(?:\s*원)?(?:\s*이상)?(?!\s*(?:%|프로|퍼센트))/g,' ')].filter(Boolean).join('\n')) || {}; } catch (e) { }
     var addr = C.maskAddr(l.addr) || clean(l.region || ''), kind = l.type || l.kind || p.kind || '매물', last = addr.split(' ').pop() || '';
     var pl = (old && old.plateKey === last + kind && old.plate) || plate(last || kind, last ? kind : '');
     var own = ((old && old.photos) || []).filter(function (x) { return x && x !== (old && old.plate); });
@@ -77,5 +77,5 @@
   document.addEventListener('click', function () { setTimeout(check, 400); }, true);   /* 별표 단추가 누름을 막아도 받게 먼저 듣는다 */
   new MutationObserver(line).observe(document.getElementById('v-list'), { childList: true });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
-  var s = document.createElement('script'); s.src = '/listing2/v2/card.js?v=20261223b'; s.onload = function () { sync(true); }; document.head.appendChild(s);
+  var s = document.createElement('script'); s.src = '/listing2/v2/card.js?v=20261224a'; s.onload = function () { sync(true); }; document.head.appendChild(s);
 })(window);

@@ -273,6 +273,12 @@ const hon=p=>p?(p.hon||((p.name||'')+' 사장님')):'';
 const GR=['좋다','보통','별로'];
 const gradeOf=l=>{if(GR.includes(l.grade))return l.grade;const s=+l.score||0;return s>=70?'좋다':s>=45?'보통':s>0?'별로':''};
 const passRec=l=>($('#cut2').value==='good'?['좋다']:['좋다','보통']).includes(gradeOf(l));
+/* 입금가(floor) — 업자끼리의 하한선. 나만 보고, 밖으로 나가는 글에는 넣지 않는다 */
+const RE_FLOOR=/(?:급\s*[!！]*\s*)?입금\s*가?\s*[:：]?\s*((?:평당\s*)?(?:[\d,.]+\s*억(?:\s*[\d,.]+\s*(?:천\s*만|백\s*만|천|만)?)?|[\d,.]+\s*(?:천\s*만|만)|\d{1,3}(?:,\d{3}){2,}|\d{7,}))(?:\s*원)?(?:\s*이상)?(?!\s*(?:%|프로|퍼센트))/g;
+const noFloor=v=>String(v||'').replace(RE_FLOOR,' ').replace(/\(\s*\)/g,' ').replace(/\s{2,}/g,' ').trim();
+const numK=v=>String(v||'').replace(/[\s,원]/g,'');
+/* 업자는 찾는 조건이 없어도 싸고 좋은 물건이면 추천한다: 사장님이 고른 것(꼭·보낼) 먼저, 그다음 AI가 '좋다'로 본 것 */
+const isDealer=p=>/업자/.test(p.role||''),bargain=l=>l.tier==='꼭'||l.tier==='보낼'||(!l.tier&&gradeOf(l)==='좋다'&&l.verdict!=='별로');
 const line=l=>[l.region,l.kind||l.type,l.deal,l.price,l.area].filter(Boolean).join(' · ');
 
 /* 예약 시간: 낮이면 20~40분 뒤, 밤이면 다음날 9:00~10:30 */
@@ -284,7 +290,7 @@ const autoFor=p=>conf.autoAll&&(p.ch==='카톡'?conf.autoKakao:conf.autoSms)&&ca
 const compose=async(l,p)=>{
   /* 624 — 사람별 말투가 먼저, 없으면 공통 내 말투. 반말·존댓말 지시는 서버가 1500자에서 자르므로 맨 앞에 */
   const T=(conf.tones||{})[p._id]||{},tone=[T.form?'이 사람에게는 '+T.form+'로 쓴다.':'',T.prof||conf.tone||''].filter(Boolean).join('\n');
-  const r=await ai('compose',{listing:{제목:l.title,정보:line(l),특징:l.features},hon:hon(p),want:p.want||'',ch:p.ch,tone,agency:conf.agency||'',phone:conf.phone||''});
+  const r=await ai('compose',{listing:{제목:noFloor(l.title),정보:line(l),특징:noFloor(l.features)},hon:hon(p),want:p.want||'',ch:p.ch,tone,agency:conf.agency||'',phone:conf.phone||''});
   const t=str(r&&r.text,800);return conf.agency?t:t.replace(/\n?소속 중개법인[ \t]*/g,'\n').trim()};
 
 /* 매물 넣기 */
@@ -319,10 +325,11 @@ $('#inGo').addEventListener('click',async()=>{
     const ids=new Set(P.map(p=>p._id)),lids=new Set(L.map(l=>l._id));
     step='저장';
     for(const o of items){if(!o||typeof o!=='object')continue;
-      const nw={title:str(o.title,120),region:str(o.region,60),addr:str(o.addr,80),type:str(o.type,30),deal:str(o.deal,20),price:str(o.price,60),area:str(o.area,60),features:str(o.features,200),url:/^https:\/\//.test(o.url||'')?str(o.url,400):'',score:Math.max(0,Math.min(100,Math.round(+o.score||0))),reason:str(o.reason,80),grade:str(o.판단||o.judge||'',10).trim()};
+      const nw={floor:str(o.입금가,60).trim(),title:noFloor(str(o.title,120)),region:str(o.region,60),addr:str(o.addr,80),type:str(o.type,30),deal:str(o.deal,20),price:str(o.price,60),area:str(o.area,60),features:noFloor(str(o.features,200)),url:/^https:\/\//.test(o.url||'')?str(o.url,400):'',score:Math.max(0,Math.min(100,Math.round(+o.score||0))),reason:str(o.reason,80),grade:str(o.판단||o.judge||'',10).trim()};
+      if(nw.floor&&numK(nw.floor)===numK(nw.price))nw.price='';
       let l;
       if(o.same&&lids.has(o.same)){const old=lOf(o.same);const pat={checkedAt:now,raw:t.slice(0,1500),also:[...new Set([...(old.also||[]),from].filter(Boolean))]};
-        if(o.status==='완료')pat.status='완료';if(nw.addr&&!old.addr)pat.addr=nw.addr;
+        if(o.status==='완료')pat.status='완료';if(nw.addr&&!old.addr)pat.addr=nw.addr;if(nw.floor)pat.floor=nw.floor;
         if(nw.price&&nw.price!==old.price){pat.price=nw.price;if(old.tier==='두고'){pat.tier='';seenS.delete(old._id)}pat.priceHist=[...(old.priceHist||[]),{p:old.price,at:old.checkedAt||old.createdAt}].slice(-10);warn.push(old.title+' 가격 '+old.price+' → '+nw.price)}
         await db.doc('listings/'+o.same).update(pat);l={...old,...pat};nu++;
         /* 가격이 바뀌었거나 완료면, 아직 안 나간 메시지를 멈춤 */
@@ -485,7 +492,7 @@ const raws=()=>L.filter(l=>l.raw&&!l.tidyAt&&!gradeOf(l)&&!l.verdict&&!l.tier&&!
 const isNew=l=>(l.status||'유효')==='유효'&&!seenS.has(l._id)&&!l.tier&&srcOk(l)&&fresh(l)&&!M.some(m=>m.lid===l._id&&AR[m.status]);   /* 아직 안 열어 보고 안 보낸, 2주 안의 매물 */
 const gdChip=l=>{const g=gradeOf(l);if(l.tier)return `<span class="gd ${l.tier==='꼭'?'a':l.tier==='보낼'?'b':''}">${tName(LT,l.tier).replace(' 물건','')}</span>`;return g?`<span class="gd ${g==='좋다'?'a':g==='보통'?'b':''}">${g}</span>`:l.raw&&!l.tidyAt?'<span class="gd">정리 전</span>':''};
 const sentN=l=>M.filter(m=>m.lid===l._id&&['보냄','답장','전달'].includes(m.status)).length;
-const newCard=l=>{const n=sentN(l),s=l.status||'유효';return `<button class="card" data-go="item-${esc(l._id)}">${gdChip(l)}<b class="t">${esc(l.title)}</b><span class="meta">${esc([l.price||'가격 모름',l.area].filter(Boolean).join(' · '))}</span><br><span class="meta">${esc([l.src,pOf(l.from)?.name,hm(l.createdAt)].filter(Boolean).join(' · '))}</span>${s!=='유효'?`<span class="chip">${esc(s)}</span>`:fresh(l)?'':'<span class="chip r">오래됨</span>'}${l.dup?'<span class="chip">같은 물건 있음</span>':''}${n?`<span class="chip o">→ ${n}명 보냄</span>`:''}</button>`};
+const newCard=l=>{const n=sentN(l),s=l.status||'유효';return `<button class="card" data-go="item-${esc(l._id)}">${gdChip(l)}<b class="t">${esc(l.title)}</b><span class="meta">${esc([l.price||(l.floor?'':'가격 모름'),l.floor?'입금가 '+l.floor:'',l.area].filter(Boolean).join(' · '))}</span><br><span class="meta">${esc([l.src,pOf(l.from)?.name,hm(l.createdAt)].filter(Boolean).join(' · '))}</span>${s!=='유효'?`<span class="chip">${esc(s)}</span>`:fresh(l)?'':'<span class="chip r">오래됨</span>'}${l.dup?'<span class="chip">같은 물건 있음</span>':''}${n?`<span class="chip o">→ ${n}명 보냄</span>`:''}</button>`};
 /* 보낸 물건 — 화살표 */
 const AR={보냄:['#ff6b00','보냄'],답장:['#7fe0b8','문의 왔어요'],전달:['#ffa347','PC에 넘김'],대기:['#7d90b3','아직 안 보냄'],예약:['#7d90b3','보낼 예정']};
 const flows=()=>M.filter(m=>AR[m.status]&&m.grade!=='C'&&lOf(m.lid)&&pOf(m.pid));
@@ -536,8 +543,8 @@ $('#srcBox').addEventListener('change',e=>{const k=e.target.dataset.src;if(!k)re
 const zz=ms=>new Promise(r=>setTimeout(r,ms)),GAPMS=+(window.__gap||3200);
 /* AI가 적은 숫자가 받은 글에 있는 숫자일 때만 받는다 (5천만 → 5000만 같은 바꿔 쓰기는 허용) */
 const inRaw=(v,raw)=>{const n=String(raw).replace(/(\d),(?=\d{3})/g,'$1').match(/\d+/g)||[],z=x=>x.replace(/0+$/,'')||'0',S=new Set([...n,...n.map(z)]);return (String(v).replace(/(\d),(?=\d{3})/g,'$1').match(/\d+/g)||[]).every(x=>S.has(x)||S.has(z(x)))};
-const clean1=(o,raw)=>{const g=str(o.판단||o.judge,10).trim(),x={title:str(o.title,120).trim(),region:str(o.region,60).trim(),addr:str(o.addr,80).trim(),type:str(o.type,30).trim(),deal:str(o.deal,20).trim(),price:str(o.price,60).trim(),area:str(o.area,60).trim(),features:str(o.features,200).trim(),reason:str(o.reason,80).trim(),grade:GR.includes(g)?g:'',score:{좋다:80,보통:55,별로:25}[g]||0};
-  for(const k of ['title','addr','price','area'])if(x[k]&&!inRaw(x[k],raw))x[k]='';return x};
+const clean1=(o,raw)=>{const g=str(o.판단||o.judge,10).trim(),x={floor:str(o.입금가,60).trim(),title:noFloor(str(o.title,120)),region:str(o.region,60).trim(),addr:str(o.addr,80).trim(),type:str(o.type,30).trim(),deal:str(o.deal,20).trim(),price:str(o.price,60).trim(),area:str(o.area,60).trim(),features:noFloor(str(o.features,200)),reason:str(o.reason,80).trim(),grade:GR.includes(g)?g:'',score:{좋다:80,보통:55,별로:25}[g]||0};
+  for(const k of ['title','addr','price','area','floor'])if(x[k]&&!inRaw(x[k],raw))x[k]='';if(x.floor&&numK(x.floor)===numK(x.price))x.price='';return x};
 /* 한 건 정리 → 고칠 내용만 돌려준다(저장은 commit 에서) */
 const tidy1=async l=>{const near=str(l.region,60).split(' ')[0],ids=new Set(P.map(p=>p._id)),at=Date.now();
   const r=await ai('intake',{text:l.raw,liked:L.filter(x=>x.verdict).slice(0,20).map(x=>({물건:x.title+' '+line(x),판단:x.verdict})),buyers:P.filter(p=>p.want&&p.tier!=='버림').map(p=>({id:p._id,조건:p.want})),known:L.filter(x=>x._id!==l._id&&(!near||str(x.region,60).includes(near))).slice(0,80).map(x=>({id:x._id,t:x.title,i:line(x),addr:x.addr||''}))});
@@ -545,7 +552,7 @@ const tidy1=async l=>{const near=str(l.region,60).split(' ')[0],ids=new Set(P.ma
   if(!its.length)return {id:l._id,set:{tidyAt:at},add:[]};
   const one=o=>{const x=clean1(o,l.raw),fit=(Array.isArray(o.match)?o.match:[]).filter(i=>ids.has(i)),dup=o.same&&o.same!==l._id&&lOf(o.same)?o.same:'';return {...x,fit,dup}};
   const a=one(its[0]),set={tidyAt:at,fit:a.fit,dup:a.dup,reason:a.reason,grade:a.grade,score:a.score,was:{title:l.title,region:l.region,type:l.type,kind:l.kind||'',deal:l.deal,price:l.price,area:l.area,features:l.features}};
-  for(const k of ['title','region','type','deal','price','area','features'])if(a[k])set[k]=a[k];
+  for(const k of ['title','region','type','deal','price','area','features','floor'])if(a[k])set[k]=a[k];
   if(a.type)set.kind=a.type;if(a.addr&&!l.addr)set.addr=a.addr;if(its[0].status==='완료')set.status='완료';
   if(r.fromRule){delete set.grade;delete set.score}
   const add=its.slice(1).filter(o=>o.status!=='완료').map(o=>{const x=one(o);return {...x,kind:x.type,title:x.title||[x.region,x.type,x.area].filter(Boolean).join(' ')||'제목 없음',url:'',_id:uid(),from:l.from,also:[],verdict:'',status:'유효',raw:l.raw,src:l.src,split:l._id,createdAt:l.createdAt,checkedAt:l.checkedAt||l.createdAt,tidyAt:at}});
@@ -587,10 +594,10 @@ const isBan=p=>((conf.tones||{})[p._id]||{}).form==='반말';
 const hiList=p=>{const d=new Date(),h=d.getHours(),w=d.getDay(),m=d.getMonth()+1,T=HI[isBan(p)?'반':'존'];return [...T[h<11&&h>=5?'아침':h<17&&h>=11?'낮':'저녁'],...(m===12||m<3?T.겨울:m>6&&m<9?T.여름:[]),...(w===0||w===6?T.주말:w===1?T.월:w===5?T.금:[])]};
 const careX={};   /* 화면에서 고친 글·고른 덧붙이기(보낼 때까지만) */
 const cx=p=>careX[p._id]||(careX[p._id]={n:[...p._id].reduce((a,c)=>a+c.charCodeAt(0),dayN(Date.now())),ask:!!p.cAsk,rec:!!p.cRec&&!!p.ok});
-const recL=p=>L.filter(l=>(l.fit||[]).includes(p._id)&&fresh(l)&&l.from!==p._id&&!(l.also||[]).includes(p._id)&&grade(l.from,p._id)!=='C'&&!already(l._id,p._id)&&gradeOf(l)!=='별로'&&!['버림','두고'].includes(l.tier)).sort((a,b)=>lRank(a)-lRank(b)||(gradeOf(a)==='좋다'?0:1)-(gradeOf(b)==='좋다'?0:1)||(b.createdAt||0)-(a.createdAt||0))[0];
+const recL=p=>L.filter(l=>((l.fit||[]).includes(p._id)||isDealer(p)&&bargain(l))&&fresh(l)&&l.from!==p._id&&!(l.also||[]).includes(p._id)&&grade(l.from,p._id)!=='C'&&!already(l._id,p._id)&&gradeOf(l)!=='별로'&&!['버림','두고'].includes(l.tier)).sort((a,b)=>((b.fit||[]).includes(p._id)?1:0)-((a.fit||[]).includes(p._id)?1:0)||lRank(a)-lRank(b)||(gradeOf(a)==='좋다'?0:1)-(gradeOf(b)==='좋다'?0:1)||(b.createdAt||0)-(a.createdAt||0))[0];
 const careText=p=>{const x=cx(p);if(x.text!=null)return x.text;const b=isBan(p),hs=hiList(p),l=x.rec&&recL(p),out=[(b?(p.hon||p.name||''):hon(p))+(b?', ':', ')+hs[x.n%hs.length]];
   if(x.ask)out.push(b?'혹시 좋은 물건 나온 거 있으면 나도 좀 보내줘.':'혹시 좋은 물건 나온 것 있으시면 저한테도 보내 주세요.');
-  if(l)out.push((b?'참, ':'참, ')+[l.title,l.price&&!l.title.includes(l.price)?l.price:''].filter(Boolean).join(' ')+(b?' 나온 게 있는데 생각나서. 볼 만하면 말해줘.':' 나온 게 있는데 생각나서요. 볼 만하시면 말씀 주세요.'));return out.join('\n')};
+  if(l)out.push((b?'참, ':'참, ')+[noFloor(l.title),l.price&&!l.title.includes(l.price)?l.price:''].filter(Boolean).join(' ')+(b?' 나온 게 있는데 생각나서. 볼 만하면 말해줘.':' 나온 게 있는데 생각나서요. 볼 만하시면 말씀 주세요.'));return out.join('\n')};
 const EV=[[0,'안 함'],[1,'매일'],[2,'2일마다'],[7,'1주마다']];
 const evSel=(p,id='')=>`<select ${id?`id="${id}"`:''} data-ev="${esc(p._id)}" aria-label="${esc(p.name)} 안부 간격">${EV.map(([v,t])=>`<option value="${v}"${v===(+p.care||0)?' selected':''}>${t}</option>`).join('')}</select>`;
 let careQ='';
@@ -670,14 +677,14 @@ const link=(l,base,t,a)=>l.addr?`<a class="btn f" href="https://autooneclick.com
 const renderItem=id=>{const l=lOf(id);if(l)seen(id);if(!l){$('#itemBox').innerHTML='<p class="empty">없는 물건이에요.</p>';return}
   const kv=(k,v)=>v?`<dt>${k}</dt><dd>${v}</dd>`:'',also=(l.also||[]).map(i=>pOf(i)?.name||'').filter(Boolean).join(', '),hist=(l.priceHist||[]).map(h=>h.p).join(' → ');
   $('#itemBox').innerHTML=`<p class="big">${esc(l.title)}</p>${tierBox(LT,l.tier)}${fresh(l)?'':'<p><span class="chip r" style="margin:0">손님 추천에서 빠져 있어요 — 확인한 지 오래됐거나 끝난 물건</span></p>'}
-  <dl class="kv">${kv('가격',esc(l.price||'모름')+(hist?` <span class="meta">(이전 ${esc(hist)})</span>`:''))}${kv('면적',esc(l.area))}${kv('종류',esc([l.kind||l.type,l.zone,l.deal].filter(Boolean).join(' · ')))}${kv('지역',esc(l.region))}${kv('특징',esc(l.features||l.info))}${kv('준 사람',esc(pOf(l.from)?.name||'모름')+(also?' 외 '+esc(also):''))}${kv('판단',esc([gradeOf(l),l.reason].filter(Boolean).join(' · ')))}</dl>
+  <dl class="kv">${kv('가격',esc(l.price||'모름')+(hist?` <span class="meta">(이전 ${esc(hist)})</span>`:''))}${kv('입금가',l.floor?esc(l.floor)+' <span class="meta">나만 보여요. 보내는 글에는 안 들어가요</span>':'')}${kv('면적',esc(l.area))}${kv('종류',esc([l.kind||l.type,l.zone,l.deal].filter(Boolean).join(' · ')))}${kv('지역',esc(l.region))}${kv('특징',esc(l.features||l.info))}${kv('준 사람',esc(pOf(l.from)?.name||'모름')+(also?' 외 '+esc(also):''))}${kv('판단',esc([gradeOf(l),l.reason].filter(Boolean).join(' · ')))}</dl>
   ${l.dup&&lOf(l.dup)?`<p><button class="btn" data-go="item-${esc(l.dup)}">같은 물건으로 보이는 매물 보기</button></p>`:''}
   ${l.addr?`<div class="row">${link(l,'diag/v3','1초 진단','needAddr')}${link(l,'deep','심화편 보고서','needAddr')}</div>`:'<label for="iAddr">지번을 넣으면 1초 진단을 볼 수 있어요</label><input id="iAddr" class="keep" maxlength="60" placeholder="장안동 310-4">'}<p id="iMsg" class="meta" role="status"></p>
   ${l.raw?`<details class="fold" ${op('w'+id)}><summary>받은 글 그대로</summary><pre>${esc(l.raw)}</pre></details>`:''}
   <details class="fold" ${op('i'+id)}><summary>더 보기</summary>
   ${l.addr?`<label for="iAddr">지번</label><input id="iAddr" class="keep" value="${esc(l.addr)}" maxlength="60">`:''}
   <label for="iSt">상태</label><select id="iSt" class="keep">${['유효','거래중','완료','숨김'].map(x=>`<option${x===(l.status||'유효')?' selected':''}>${x}</option>`).join('')}</select><p class="meta">확인한 날 ${esc(hm(l.checkedAt||l.createdAt))}</p>
-  <h2>틀린 내용 고치기</h2>${[['title','제목'],['price','가격'],['area','면적'],['region','지역'],['kind','종류']].map(([k,t])=>`<label for="fx_${k}">${t}</label><input id="fx_${k}" class="keep" data-fx="${k}" maxlength="120" value="${esc(k==='kind'?l.kind||l.type:l[k])}">`).join('')}
+  <h2>틀린 내용 고치기</h2>${[['title','제목'],['price','매매가'],['floor','입금가'],['area','면적'],['region','지역'],['kind','종류']].map(([k,t])=>`<label for="fx_${k}">${t}</label><input id="fx_${k}" class="keep" data-fx="${k}" maxlength="120" value="${esc(k==='kind'?l.kind||l.type:l[k])}">`).join('')}
 <div class="row"><button class="btn" data-a="checked">오늘 가격 확인했어요</button><button class="btn" data-a="contact">${l.contact?'✓ 내 명함 매물 (빼기)':'내 명함 매물로'}</button><button class="btn" data-a="home">${l.onHome?'✓ 홈페이지 표시 (빼기)':'홈페이지 표시'}</button>${l.contact?'<a class="btn" href="/bizcard/#/list">물건표·사진</a>':''}${l.url?`<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">원문 링크</a>`:''}</div><button class="btn warn" data-a="del">지우기</button></details>
   ${(ms=>ms.length?`<h2>누구에게 보냈나</h2><div class="flow">${ms.map(toP).join('')}</div>`:'')(flows().filter(m=>m.lid===id).sort(byTime))}`};
 $('#itemBox').addEventListener('click',async e=>{const b=e.target.closest('[data-tier]'),id=scr().id,l=lOf(id);if(!b||!l||!ready)return;const t=b.dataset.tier===l.tier?'':b.dataset.tier,was={tier:l.tier||'',verdict:l.verdict||''};
@@ -697,10 +704,10 @@ $('#itemBox').addEventListener('click',async e=>{const b=e.target.closest('[data
 /* 3) 받을 사람 고르기 → 글은 AI 가 쓰고 "보낼 것"에 쌓인다 */
 const pick=new Set();
 const renderSend=id=>{const l=lOf(id);$('#sendHead').innerHTML=l?`<p class="big">${esc(l.title)}</p>${fresh(l)?'':'<p><span class="chip r" style="margin:0">확인한 지 오래됐거나 끝난 물건이에요. 가격부터 확인하세요</span></p>'}`:'';if(!l){$('#sendBox').innerHTML='<p class="empty">없는 물건이에요.</p>';return}
-  const q=$('#cq').value.trim(),ns=P.filter(p=>!canSend(p)&&p.tier!=='버림'),all=P.filter(canSend).map(p=>({p,g:(l.also||[]).includes(p._id)?'C':grade(l.from,p._id),rec:(l.fit||[]).includes(p._id),m:M.find(m=>m.lid===id&&m.pid===p._id&&LIVE.includes(m.status))}));
-  const open=all.filter(c=>c.g!=='C'&&!c.m&&(!q||[c.p.name,c.p.hon,c.p.want].join(' ').includes(q))).sort((a,b)=>(b.rec?1:0)-(a.rec?1:0)||pRank(a.p)-pRank(b.p)||(b.p.ok?1:0)-(a.p.ok?1:0)||(/손님/.test(b.p.role)?1:0)-(/손님/.test(a.p.role)?1:0)||a.g.localeCompare(b.g)||heat(b.p._id)-heat(a.p._id));
+  const q=$('#cq').value.trim(),ns=P.filter(p=>!canSend(p)&&p.tier!=='버림'),all=P.filter(canSend).map(p=>({p,g:(l.also||[]).includes(p._id)?'C':grade(l.from,p._id),rec:(l.fit||[]).includes(p._id),deal:isDealer(p)&&bargain(l),m:M.find(m=>m.lid===id&&m.pid===p._id&&LIVE.includes(m.status))}));
+  const open=all.filter(c=>c.g!=='C'&&!c.m&&(!q||[c.p.name,c.p.hon,c.p.want].join(' ').includes(q))).sort((a,b)=>(b.rec||b.deal?1:0)-(a.rec||a.deal?1:0)||pRank(a.p)-pRank(b.p)||(b.p.ok?1:0)-(a.p.ok?1:0)||(/손님/.test(b.p.role)?1:0)-(/손님/.test(a.p.role)?1:0)||a.g.localeCompare(b.g)||heat(b.p._id)-heat(a.p._id));
   const blk=all.filter(c=>c.g==='C'),done=all.filter(c=>c.m);
-  $('#sendBox').innerHTML=(open.length?open.slice(0,150).map(c=>`<label class="pick"><input type="checkbox" data-pid="${esc(c.p._id)}"${pick.has(c.p._id)?' checked':''}><span><b>${esc(hon(c.p))}</b><span class="chip${c.p.tier==='친한'?' o':''}">${c.p.tier==='친한'?'친한':'거래'}</span>${c.rec?'<span class="chip o">AI 추천</span>':''}${kindChip(c.p)}${c.g==='B'?'<span class="chip o">한 다리 건너 주의</span>':''}${c.p.ok?'':'<span class="chip r">동의 전</span>'}<br><span class="meta">${esc(c.p.want||c.p.role)}</span></span></label>${pick.has(c.p._id)&&!c.p.ok?`<div class="q" data-q="${esc(c.p._id)}">이 분이 매물 받기에 동의하셨나요?<div class="row"><button class="btn pri f" data-ok="1">네, 동의했어요</button><button class="btn f" data-ok="">아니요</button></div></div>`:''}`).join(''):`<p class="empty">${all.length?'보낼 수 있는 사람이 없어요.':'아직 지정한 사람이 없어요. 사람을 눌러 친한 사람이나 거래하는 사람으로 정하면 여기에 나와요.'}</p>`)+(ns.length?`<button class="btn wide" data-go="people">지정 안 한 사람 ${ns.length}명 보러 가기</button>`:'')
+  $('#sendBox').innerHTML=(open.length?open.slice(0,150).map(c=>`<label class="pick"><input type="checkbox" data-pid="${esc(c.p._id)}"${pick.has(c.p._id)?' checked':''}><span><b>${esc(hon(c.p))}</b><span class="chip${c.p.tier==='친한'?' o':''}">${c.p.tier==='친한'?'친한':'거래'}</span>${c.rec?'<span class="chip o">AI 추천</span>':c.deal?'<span class="chip o">업자 추천</span>':''}${kindChip(c.p)}${c.g==='B'?'<span class="chip o">한 다리 건너 주의</span>':''}${c.p.ok?'':'<span class="chip r">동의 전</span>'}<br><span class="meta">${esc(c.p.want||c.p.role)}</span></span></label>${pick.has(c.p._id)&&!c.p.ok?`<div class="q" data-q="${esc(c.p._id)}">이 분이 매물 받기에 동의하셨나요?<div class="row"><button class="btn pri f" data-ok="1">네, 동의했어요</button><button class="btn f" data-ok="">아니요</button></div></div>`:''}`).join(''):`<p class="empty">${all.length?'보낼 수 있는 사람이 없어요.':'아직 지정한 사람이 없어요. 사람을 눌러 친한 사람이나 거래하는 사람으로 정하면 여기에 나와요.'}</p>`)+(ns.length?`<button class="btn wide" data-go="people">지정 안 한 사람 ${ns.length}명 보러 가기</button>`:'')
    +(done.length?`<p class="meta">이미 보냈거나 보낼 것에 있음: ${esc(done.map(c=>hon(c.p)).join(', '))}</p>`:'')+(blk.length?`<p class="meta">막음 (준 사람이거나 아는 사이): ${esc(blk.map(c=>hon(c.p)).join(', '))}</p>`:'')};
 $('#cq').addEventListener('input',()=>renderSend(scr().id));
 $('#sendBox').addEventListener('change',e=>{const i=e.target.dataset.pid;if(i){e.target.checked?pick.add(i):pick.delete(i);if(!pOf(i)?.ok)renderSend(scr().id);renderBar()}});
@@ -794,7 +801,7 @@ const HELP={new:['맨 위 <b>불러오기</b>를 누르면 문자·카톡 매물
 item:['등급을 한 번 누르면 정해지고, 다시 누르면 풀려요.','버릴 물건은 숨기기만 해요. [내 매물 전체]의 <b>버릴</b>에서 다시 볼 수 있어요.','가격이나 면적이 틀렸으면 아래 <b>더 보기</b>에서 고쳐요.','보내려면 위의 <b>보내기</b>를 눌러요. 바로 나가지는 않아요.'],
 send:['친한 사람과 거래하는 사람으로 <b>지정한 분만</b> 나와요.','받을 분을 고르고 위의 <b>글 만들기</b>를 눌러요. 글을 읽고 나서 직접 보내요.'],
 people:['폰으로 들어온 분은 모두 <b>안 정함</b>에 있어요. 이름을 눌러 하나씩 정하세요.','<b>친한·거래</b>만 보낼 수 있어요. <b>버릴 사람</b>은 숨기고, 그분이 준 물건도 뒤로 빼요. 지우지는 않아요.'],
-person:['등급을 정하면 <b>자동발송</b> 칸이 나와요. 체크한 분만 자동발송에 들어가요.','<b>찾는 조건</b>을 적어 두면 그 뒤에 정리하는 물건부터 AI가 맞춰 봐요.','보내려면 <b>매물 받기 동의함</b>도 체크돼 있어야 해요.'],
+person:['등급을 정하면 <b>자동발송</b> 칸이 나와요. 체크한 분만 자동발송에 들어가요.','손님은 <b>찾는 조건</b>을 적어 두세요. 그 뒤에 정리하는 물건부터 AI가 맞춰 봐요. 업자는 안 적어도 싸고 좋은 물건을 골라 줘요.','보내려면 <b>매물 받기 동의함</b>도 체크돼 있어야 해요.'],
 todo:['글을 읽고 고칠 데는 바로 고쳐요. 카톡은 복사해서 붙여넣고, 돌아와 <b>보냈어요</b>를 눌러요.']};
 const HK='kts_l2n_help';let shut={};try{shut=JSON.parse(lsGet(HK)||'{}')||{}}catch{}
 const renderHelp=s=>{const h=$('#help');h.hidden=!HELP[s];if(!HELP[s]||h.dataset.s===s)return;h.dataset.s=s;h.querySelector('div').innerHTML='<ol>'+HELP[s].map(t=>'<li>'+t+'</li>').join('')+'</ol>';h.open=!shut[s]};

@@ -46,15 +46,17 @@
   /* l: 매물, o: {names:[가릴 이름], agency, phone, photos:[dataURL], gb:대장 결과|null} */
   function model(l, o) {
     var G = g.KTS_GOLD, ed = l.card || {}, show = !!ed.show, gb = o.gb || null;
-    var src = l.src && l.raw ? l.raw : [l.addr || l.region, l.type || l.kind, [l.deal, l.price].filter(Boolean).join(' '), l.area, l.features || l.info].filter(Boolean).join('\n');
+    /* 입금가(업자끼리 하한선)는 손님이 보는 물건표에 나오면 안 된다 */
+    var nf = function (t) { return String(t || '').replace(/(?:급\s*[!！]*\s*)?입금\s*가?\s*[:：]?\s*((?:평당\s*)?(?:[\d,.]+\s*억(?:\s*[\d,.]+\s*(?:천\s*만|백\s*만|천|만)?)?|[\d,.]+\s*(?:천\s*만|만)|\d{1,3}(?:,\d{3}){2,}|\d{7,}))(?:\s*원)?(?:\s*이상)?(?!\s*(?:%|프로|퍼센트))/g, ' '); };
+    var src = l.src && l.raw ? nf(l.raw) : [l.addr || l.region, l.type || l.kind, [l.deal, l.price].filter(Boolean).join(' '), l.area, nf(l.features || l.info)].filter(Boolean).join('\n');
     var p = {}; try { p = (g.KTS_PARSE && KTS_PARSE.parse(src)) || {}; } catch (e) { }
     var full = String(l.addr || '').trim(), clean = function (t) { return scrub(t, show, o.names); };
     var addr = ed.addr || (full ? (show ? full : maskAddr(full)) : clean(l.region || ''));
     var it = {
-      id: l._id, title: clean(ed.title || l.title || ''), addr: addr, kind: l.type || l.kind || p.kind || '',
+      id: l._id, title: clean(ed.title || nf(l.title).trim()), addr: addr, kind: l.type || l.kind || p.kind || '',
       areaM2: p.areaM2 || null, landM2: p.landM2 || null, buildM2: p.buildM2 || null,
       price: p.price || G.parseMoney(l.price) || null, deposit: p.deposit || null, monthly: p.monthly || null, loan: p.loan || null, noLoan: noLoan(l), interest: p.interest || null,
-      zone: l.zone || p.zone || '', tags: p.tags || [], hosil: p.hosil || [], leases: p.lease && p.lease.length ? p.lease : undefined, point: clean(ed.point || l.features || l.info || '').slice(0, 60),
+      zone: l.zone || p.zone || '', tags: p.tags || [], hosil: p.hosil || [], leases: p.lease && p.lease.length ? p.lease : undefined, point: clean(ed.point || nf(l.features || l.info).trim()).slice(0, 60),
       photos: (o.photos || []).slice(0, 6), gb: gb ? { char: gb.char, bld: gb.bld, use: gb.use, jiga: gb.jiga, toji: gb.toji, st: gb.st } : null, gbSt: gb ? gb.st : 'none'
     };
     if (show && gb) { it.lat = gb.lat; it.lon = gb.lon; it.map = gb.map; it.cad = gb.cad; it.jijukAir = gb.jijukAir; }

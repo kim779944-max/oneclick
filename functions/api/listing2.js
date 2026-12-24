@@ -114,6 +114,16 @@ function fmtPhone(v, digits) {
   if (d.length === 8) return d.slice(0, 4) + '-' + d.slice(4);
   return String(v || '').trim();
 }
+/* 입금가 — 업자끼리 '최소 이만큼은 지켜 달라'는 하한선. 은행 입금 알림도 아니고 매매가도 아니다. 따로 floor 에 받고, 밖으로 나가는 글(특징)에서는 뺀다 */
+const RE_FLOOR = /(?:급\s*[!！]*\s*)?입금\s*가?\s*[:：]?\s*((?:평당\s*)?(?:[\d,.]+\s*억(?:\s*[\d,.]+\s*(?:천\s*만|백\s*만|천|만)?)?|[\d,.]+\s*(?:천\s*만|만)|\d{1,3}(?:,\d{3}){2,}|\d{7,}))(?:\s*원)?(?:\s*이상)?(?!\s*(?:%|프로|퍼센트))/g;
+const BANKISH = /잔액|Web발신|(?:은행|뱅크|농협|신협|새마을금고)\s*(?:입금|출금|\])/;
+function floorsOf(text) { const t = String(text || ''); return BANKISH.test(t) ? [] : [...t.matchAll(RE_FLOOR)].map((m) => m[1].replace(/\s+/g, ' ').trim()); }
+const noFloor = (v) => String(v || '').replace(RE_FLOOR, ' ').replace(/\(\s*\)/g, ' ').replace(/\s{2,}/g, ' ').trim();
+/* 특징 글도 입금가를 뺀 글에서 만든다 — 안 그러면 입금가가 '매매가 9억에 나왔습니다'로 새어 나간다 */
+function featOf(text, l) { let x = l; if (floorsOf(text).length) { try { x = R.parseOne049(noFloor(text)) || {}; } catch (_) { x = {}; } } return clip(noFloor(x.summaryText || x.summary || ''), 200); }
+/* 매매가는 입금가를 뺀 글에서 다시 읽는다 */
+function saleOnly(text, was) { if (!floorsOf(text).length) return was; try { const t = noFloor(text), l = R.parseOne049(t); return l ? R.listingFields(l, t).price || '' : ''; } catch (_) { return ''; } }
+
 /* 보낸 사람을 people 에 잇는다: 번호(있으면) → 이름 순으로 찾고, 없으면 만든다. 사람 스키마는 listing2 와 같다 */
 async function linkPerson(people, sender, phone, ch, now) {
   const nm = clip(sender == null ? '' : String(sender).trim(), 60);
@@ -136,6 +146,8 @@ async function linkPerson(people, sender, phone, ch, now) {
 async function intake(kv, b) {
   const text = String(b.text == null ? '' : b.text).trim().slice(0, 8000);
   if (!text) return out({ ok: false, code: 'bad_text' }, 400);
+  /* 은행 입출금 알림(농협 입금 …원 잔액 …원)은 매물이 아니다 */
+  if (/잔액/.test(text) && /(?:입금|출금|지급|이체)\s*[\d,]{4,}\s*원/.test(text) && !/평|㎡|토지|상가|건물|공장|창고|임야|아파트|주택|매매|매도/.test(text)) return out({ ok: true, skipped: true, reason: 'non_listing' });
   let l = null; try { l = R.parseOne049(text); } catch (_) { l = null; }
   if (!l) return out({ ok: true, skipped: true, reason: 'non_listing' });
   const f = R.listingFields(l, text);
@@ -146,11 +158,11 @@ async function intake(kv, b) {
   const now = Date.now(), srcLabel = b.source === 'kakao' ? '카톡' : '문자';
   const people = Array.isArray(data.people) ? data.people.slice() : [];
   const from = await linkPerson(people, b.sender, b.phone, srcLabel, now);
-  const features = clip(l.summaryText || l.summary || '', 200);
+  const features = featOf(text, l), floor = floorsOf(text)[0] || '';
   const listing = {
     _id: 'imp-' + fp,
     title: clip(f.title, 120), region: clip(f.region, 60), addr: clip(f.addr, 80),
-    type: clip(f.type, 30), deal: clip(f.deal, 20), price: clip(f.price, 60), area: clip(f.area, 60),
+    type: clip(f.type, 30), deal: clip(f.deal, 20), price: clip(saleOnly(text, f.price), 60), floor: clip(floor, 60), area: clip(f.area, 60),
     features, url: /^https:\/\//.test(f.url || '') ? clip(f.url, 400) : '', score: 0, reason: '',
     from, also: [], verdict: '', status: '유효', raw: text.slice(0, 1500), createdAt: now, checkedAt: now,
     fp, key, src: srcLabel, kind: clip(f.kind, 30), zone: clip(l.zone, 30), info: features, time: kstTime(now),
@@ -210,7 +222,8 @@ JSON만: {"text":""}`; },
 가격·거래구분·상태가 없어도 주소·지번·면적 중 하나라도 있으면 반드시 items에 담아라. 모르는 값은 빈칸('')으로 두고, 항목을 빼지 마라.
 「매매가 미정」, 「가격 협의」, 「금액 미정」처럼 가격이 없어도 물건이다 — items에 담고 price는 빈칸.
 같은 줄·같은 칸에 금액과 다른 설명이 섞여 있어도(예: '매매 3억 급매 급처분', '평당 85만 즉시', '7억5천 대출 1억8천') 숫자와 단위(억·만·천만·만원·평당)를 분리해 price에 넣어라. 대출·융자·보증금은 매매가가 아니다.
-진짜 매물 글일 때 items는 절대 비우지 마라. 경매·공매·입금 알림·인사·광고 글만 items를 빈 배열로 둔다.
+진짜 매물 글일 때 items는 절대 비우지 마라. 경매·공매·은행 입출금 알림·인사·광고 글만 items를 빈 배열로 둔다.
+'입금 9억', '입금가 9억', '급입금 9억'은 은행 알림이 아니라 부동산 업자끼리 '최소 이 금액은 지켜 달라'고 적는 하한선이다. 이런 글은 매물이니 반드시 담고, 그 금액은 "입금가"에만 넣어라. price에는 매매가만 넣고, 매매가가 없으면 빈칸으로 둬라. title·features·reason에는 입금가를 쓰지 마라. '입금 33%' 같은 비율은 입금가가 아니다.
 같은 물건 판단: 아래 '이미 있는 매물' 중 지번이 같거나, 지역·종류가 같고 면적 차이 5% 이내·가격 차이 15% 이내면 같은 물건이다. 그때 same에 그 id를 넣어라.
 글에 "계약완료", "거래완료", "보류", "빠졌" 같은 말이 있으면 status를 "완료"로, "가격 조정", "인하" 등은 새 가격을 price에 넣어라.
 그리고 각 매물이 조건에 맞는 손님 id를 골라라(지역·종류·예산이 맞을 때만).
@@ -218,7 +231,7 @@ JSON만: {"text":""}`; },
 이미 있는 매물: ${JSON.stringify(arr(p.known, 200).map((x) => ({ id: s(x.id, 64), t: s(x.t), i: s(x.i), addr: s(x.addr, 80) })))}
 손님: ${JSON.stringify(arr(p.buyers, 800).map((x) => ({ id: s(x.id, 64), 조건: s(x.조건) })))}
 글: ${s(p.text, 30000)}
-JSON만: {"items":[{"same":"","status":"유효|완료","title":"지역+종류+핵심 한 줄","region":"","addr":"지번 주소(동·리+번지, 글에 있으면 그대로, 없으면 빈칸)","type":"토지|아파트|단독·전원주택|상가|공장·창고|빌라|오피스텔|기타","deal":"매매|전세|월세|교환","price":"","area":"","features":"80자 이내","url":"글에 있는 https 원문 주소","판단":"좋다|보통|별로","reason":"","match":["손님id"]}]}` },
+JSON만: {"items":[{"same":"","status":"유효|완료","title":"지역+종류+핵심 한 줄","region":"","addr":"지번 주소(동·리+번지, 글에 있으면 그대로, 없으면 빈칸)","type":"토지|아파트|단독·전원주택|상가|공장·창고|빌라|오피스텔|기타","deal":"매매|전세|월세|교환","price":"","입금가":"","area":"","features":"80자 이내","url":"글에 있는 https 원문 주소","판단":"좋다|보통|별로","reason":"","match":["손님id"]}]}` },
   group: { tok: 1024, make: (p) => `부동산 중개인의 매물 출처 관계를 추정한다. 같은 물건(주소·면적·가격이 거의 같은 것)이 서로 다른 사람에게서 들어왔으면 그 두 사람은 서로 소통하는 사이일 가능성이 높다. 이미 기록된 관계는 다시 제안하지 마라. 근거가 약하면 제안하지 마라.
 사람: ${JSON.stringify(arr(p.people, 800).map((x) => ({ id: s(x.id, 64), 이름: s(x.이름, 60) })))}
 기록된 관계: ${JSON.stringify(arr(p.links, 2000).map((x) => [s(x[0], 64), s(x[1], 64)]))}
@@ -236,7 +249,7 @@ function ruleItem(text) {
   if (!f || !(f.addr || f.area || f.price)) return null;
   const per = f.price ? null : /평당\s*[\d,.]+\s*(?:천\s*)?만\s*원?/.exec(text);
   return { same: '', status: '유효', title: clip(f.title, 120), region: clip(f.region, 60), addr: clip(f.addr, 80), type: clip(f.type, 30), deal: clip(f.deal, 20),
-    price: clip(f.price || (per ? per[0].trim() : ''), 60), area: clip(f.area, 60), features: clip(l.summaryText || l.summary, 200),
+    price: clip(saleOnly(text, f.price) || (per && !/입금\s*가?\s*[:：]?\s*$/.test(text.slice(0, per.index)) ? per[0].trim() : ''), 60), 입금가: clip(floorsOf(text)[0] || '', 60), area: clip(f.area, 60), features: featOf(text, l),
     url: /^https:\/\//.test(f.url || '') ? clip(f.url, 400) : '', score: 0, reason: '', match: [] };
 }
 /* 050 · 616 — 판단(좋다·보통·별로)을 숫자로도 채운다: /listing2/·/listing2/v2/ 가 score 숫자를 그대로 읽는다 */
