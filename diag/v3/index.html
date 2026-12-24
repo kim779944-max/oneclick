@@ -259,6 +259,13 @@ header .tool{height:34px;font-size:13px;padding:0 11px}
 .mlg i.d{border-style:dashed}
 .vnote{font-size:11.5px;color:var(--mute);margin:6px 0 0;line-height:1.45}
 </style>
+<style>
+/* 저장·인쇄·나가기 — 매물장과 같은 ☰ 안, 같은 순서 */
+#app .brand{position:relative}#mBtn{margin-left:auto;width:46px;height:40px;border:1px solid var(--line);border-radius:12px;background:#182642;color:#e9effb;font-size:18px;cursor:pointer}
+#mBox{position:absolute;right:0;top:46px;z-index:8;width:210px;padding:6px;border:1px solid var(--line);border-radius:14px;background:#182642;box-shadow:0 12px 30px #0008}#mBox:not([hidden]){display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:4px}
+#mBox button{height:48px;border:0;border-radius:10px;background:#22365c;color:#e9effb;font:700 16px/1 inherit;font-family:inherit;cursor:pointer}
+body.sheet .paper .acts{display:none}
+</style>
 </head>
 <body>
 
@@ -281,7 +288,7 @@ header .tool{height:34px;font-size:13px;padding:0 11px}
 <div id="app" hidden>
 <header>
  <div class="wrap">
-  <div class="brand"><i></i>부동산 1초 진단<small>실연결판 · 시험</small></div>
+  <div class="brand"><i></i>부동산 1초 진단<small>실연결판 · 시험</small><button type="button" id="mBtn" aria-label="메뉴" aria-expanded="false">☰</button><div id="mBox" hidden><button type="button" id="aSave">저장</button><button type="button" id="aPrint">인쇄</button><button type="button" id="aExit">나가기</button></div></div>
   <h1 id="h1">주소 하나로 23칸에<br>불이 켜집니다</h1>
   <form id="f">
    <input id="addr" aria-label="주소 또는 지번" placeholder="주소 또는 지번 (예: 신하리 162)" autocomplete="off">
@@ -341,6 +348,7 @@ header .tool{height:34px;font-size:13px;padding:0 11px}
 
 <script>window.__ktsVisitLoader=1;/* 비공개 화면 — 방문 집계에 넣지 않는다 */</script>
 <script src="/master.js?v=20261218a"></script>
+<script src="/shared/kts-acts.js?v=20261224a"></script>
 <script src="/shared/gov.js?v=20261222a"></script>
 <script src="/shared/addr.js?v=20261222a"></script>
 <script src="/shared/addr-fix.js?v=20261222a"></script>
@@ -1479,6 +1487,17 @@ function open3d() {
   k3P.then(M => M.open({ addr: S.refined || S.addr || '', lat: +S.lat, lon: +S.lon, pnu: S.pnu || '', rings: S.rings || [], bldg: S.bldgT || null }))
     .then(() => { const f = document.querySelector('#k3dWrap [data-k=fold]'), s2 = document.querySelector('#k3dWrap .k3s'); if (f && s2 && !s2.classList.contains('min')) f.click(); })
     .catch(() => { k3P = null; toast('3D 자료를 불러오지 못했습니다 — 잠시 뒤 다시 눌러 주세요'); });
+}
+
+/* 저장·인쇄·나가기 */
+{
+  const box = $('#mBox'), btn = $('#mBtn'), show = v => { box.hidden = !v; btn.setAttribute('aria-expanded', v); };
+  document.addEventListener('click', e => show(!!e.target.closest('#mBtn') && box.hidden));
+  const ready = () => { if (CELLS.length) { drawSum(); return '1초진단 ' + (ST.refined || ST.addr || ''); } toast('주소를 먼저 진단해 주세요'); return ''; };
+  $('#aPrint').onclick = () => { const n = ready(); if (n) setTimeout(() => KTSActs.print(n), 50); };
+  $('#aSave').onclick = async () => { const n = ready(); if (!n) return; const s = $('#sum'), was = s.hidden; s.hidden = false; toast('사진으로 만드는 중이에요');
+    try { await KTSActs.save(s.querySelector('.paper'), n); toast('한 장 요약을 사진으로 저장했어요'); } catch (e) { toast('저장하지 못했어요 — [인쇄]에서 PDF로 저장해 보세요'); } finally { s.hidden = was; } };
+  $('#aExit').onclick = () => { location.href = '/listing2/v2/'; };
 }
 
 /* 시작: 이미 마스터로 열린 기기면 바로, 아니면 PIN 잠금 화면 */

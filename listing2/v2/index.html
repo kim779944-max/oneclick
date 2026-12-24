@@ -71,13 +71,21 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1526;border:1px so
 #toast{position:fixed;left:16px;right:16px;bottom:20px;z-index:9;max-width:560px;margin:auto;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:14px;background:#e9effb;color:#0b1526;font-weight:700}#toast span{flex:1}#toast button{min-height:40px;border:0;border-radius:10px;background:#0b1526;color:#fff;font-family:inherit;font-weight:700;font-size:15px;padding:0 14px}
 #gate{max-width:420px;margin:14vh auto 0;padding:0 20px}
 .spin{color:var(--org2);font-weight:700}
-#menu{position:absolute;right:16px;top:62px;width:190px;background:#182642;border:1px solid var(--line);border-radius:16px;padding:6px;box-shadow:0 12px 30px #0008}#menu button{display:block;width:100%;min-height:52px;padding:0 16px;border:0;border-radius:11px;background:none;color:var(--ink);font-family:inherit;font-weight:700;font-size:18px;text-align:left;cursor:pointer}#menu button:hover{background:#22365c}
+#menu{position:absolute;right:16px;top:62px;width:190px;background:#182642;border:1px solid var(--line);border-radius:16px;padding:6px;box-shadow:0 12px 30px #0008}#menu :is(button,a){display:block;width:100%;min-height:52px;padding:0 16px;border:0;border-radius:11px;background:none;color:var(--ink);font-family:inherit;font-weight:700;font-size:18px;text-align:left;cursor:pointer}#menu a{line-height:52px;text-decoration:none}#menu :is(button,a):hover{background:#22365c}
 .ln{display:flex;gap:10px;align-items:baseline;width:100%;min-height:54px;padding:12px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.ln b{flex:none}.ln span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mute);font-size:15px}
 #map{width:100%;display:block}
 .sumlist div{padding:10px 0;border-bottom:1px solid var(--line)}
 .only-m{display:none}@media(max-width:760px){.only-pc{display:none}.only-m{display:block}}
 .tiers{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 16px}.tiers .btn[aria-pressed=true]{background:#22365c;border-color:var(--org);color:#fff}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.tabs .btn{min-height:44px;padding:6px 12px;font-size:15px}.tabs .btn[aria-pressed=true]{background:#22365c;border-color:var(--org);color:#fff}
+#acts{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:4px;border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:4px}#menu #acts button{padding:0 2px;text-align:center;font-size:16px;background:#22365c}
+#menu{max-height:calc(100dvh - 76px);overflow:auto}#sheetT{display:none}
+/* 인쇄·저장 모양: 흰 종이. 단추와 나만 볼 것(입금가·준 사람·받은 글·보낸 사람)은 뺀다 */
+body.sheet{color-scheme:light;--bg:#fff;--panel:#fff;--ink:#111;--mute:#444;--line:#c9d0da;--org2:#b34700;--red:#b3261e;background:#fff}
+body.sheet :is(#top,#help,#toast,#note,#stopNote,#pc,.own,.tabs,.seg,.tiers,.btn,.links,#pull,#pullMsg,#sync,input[type=search],#itemBox .fold,#itemBox label,#itemBox input,.askc .x){display:none!important}
+body.sheet main{max-width:720px!important;width:100%!important;margin:auto!important;padding:16px}body.sheet #sheetT{display:block;margin:0 0 14px;padding-bottom:8px;border-bottom:2px solid #111;font-weight:800;font-size:18px}
+body.sheet :is(input,textarea,select,pre){background:#fff;color:#111}body.sheet .card{break-inside:avoid}body.sheet .gd.a{background:#fff;border-color:#111}
+@media print{@page{size:A4;margin:12mm}}
 #help ol{margin:4px 0;padding-left:1.3em}#help li{margin:8px 0}
 </style>
 </head>
@@ -86,8 +94,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1526;border:1px so
   <button class="btn" id="backBtn" hidden aria-label="뒤로">← 뒤로</button>
   <h1 id="ttl"></h1>
   <span id="act0"></span>
-  <button class="btn top" id="menuBtn" aria-label="메뉴" aria-expanded="false">☰</button>
-  <div id="menu" hidden><button data-go="sent">보낸 물건</button><button data-go="todo">보낼 것</button><button data-go="list">내 매물 전체</button><button data-go="add">직접 넣기</button><button data-go="people">사람</button><button data-go="rel">아는 사이</button><button data-go="log">보낸 기록</button><button data-go="set">설정</button><button data-go="care">인맥관리</button></div>
+  <button class="btn" id="menuBtn" aria-label="메뉴" aria-expanded="false">☰</button>
+  <div id="menu" hidden><div id="acts"><button id="aSave">저장</button><button id="aPrint">인쇄</button><button id="aExit">나가기</button></div><button data-go="sent">보낸 물건</button><button data-go="todo">보낼 것</button><button data-go="list">내 매물 전체</button><a id="mDiag" href="/diag/v3/" target="_blank" rel="noopener">1초 진단</a><button data-go="add">직접 넣기</button><button data-go="people">사람</button><button data-go="rel">아는 사이</button><button data-go="log">보낸 기록</button><button data-go="set">설정</button><button data-go="care">인맥관리</button></div>
 </header>
 <p id="note" hidden></p>
 <p id="stopNote" hidden>발송을 멈춰 두었어요. <button class="btn" data-go="set">설정에서 풀기</button></p>
@@ -98,6 +106,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1526;border:1px so
   <p><button class="btn pri wide" id="gBtn">열기</button></p><p id="gErr" class="meta" role="status"></p></form>
 </section>
 <main hidden>
+<p id="sheetT"></p>
 <details class="fold" id="help"><summary>쓰는 법</summary><div></div></details>
 <section id="s-new" class="scr">
   <div id="callBox"></div>
@@ -202,6 +211,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1526;border:1px so
 <div id="toast" role="status" hidden><span></span><button type="button">되돌리기</button></div>
 <script>window.__ktsVisitLoader=1;/* 비공개 화면 — 방문 집계에 넣지 않는다 */</script>
 <script src="/master.js?v=20261218a"></script>
+<script src="/shared/kts-acts.js?v=20261224a"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -492,7 +502,7 @@ const raws=()=>L.filter(l=>l.raw&&!l.tidyAt&&!gradeOf(l)&&!l.verdict&&!l.tier&&!
 const isNew=l=>(l.status||'유효')==='유효'&&!seenS.has(l._id)&&!l.tier&&srcOk(l)&&fresh(l)&&!M.some(m=>m.lid===l._id&&AR[m.status]);   /* 아직 안 열어 보고 안 보낸, 2주 안의 매물 */
 const gdChip=l=>{const g=gradeOf(l);if(l.tier)return `<span class="gd ${l.tier==='꼭'?'a':l.tier==='보낼'?'b':''}">${tName(LT,l.tier).replace(' 물건','')}</span>`;return g?`<span class="gd ${g==='좋다'?'a':g==='보통'?'b':''}">${g}</span>`:l.raw&&!l.tidyAt?'<span class="gd">정리 전</span>':''};
 const sentN=l=>M.filter(m=>m.lid===l._id&&['보냄','답장','전달'].includes(m.status)).length;
-const newCard=l=>{const n=sentN(l),s=l.status||'유효';return `<button class="card" data-go="item-${esc(l._id)}">${gdChip(l)}<b class="t">${esc(l.title)}</b><span class="meta">${esc([l.price||(l.floor?'':'가격 모름'),l.floor?'입금가 '+l.floor:'',l.area].filter(Boolean).join(' · '))}</span><br><span class="meta">${esc([l.src,pOf(l.from)?.name,hm(l.createdAt)].filter(Boolean).join(' · '))}</span>${s!=='유효'?`<span class="chip">${esc(s)}</span>`:fresh(l)?'':'<span class="chip r">오래됨</span>'}${l.dup?'<span class="chip">같은 물건 있음</span>':''}${n?`<span class="chip o">→ ${n}명 보냄</span>`:''}</button>`};
+const newCard=l=>{const n=sentN(l),s=l.status||'유효';return `<button class="card" data-go="item-${esc(l._id)}">${gdChip(l)}<b class="t">${esc(l.title)}</b><span class="meta">${esc([l.price||'가격 모름',l.area].filter(Boolean).join(' · '))}${l.floor?`<span class="own"> · 입금가 ${esc(l.floor)}</span>`:''}</span><br class="own"><span class="meta own">${esc([l.src,pOf(l.from)?.name,hm(l.createdAt)].filter(Boolean).join(' · '))}</span>${s!=='유효'?`<span class="chip">${esc(s)}</span>`:fresh(l)?'':'<span class="chip r">오래됨</span>'}${l.dup?'<span class="chip">같은 물건 있음</span>':''}${n?`<span class="chip o">→ ${n}명 보냄</span>`:''}</button>`};
 /* 보낸 물건 — 화살표 */
 const AR={보냄:['#ff6b00','보냄'],답장:['#7fe0b8','문의 왔어요'],전달:['#ffa347','PC에 넘김'],대기:['#7d90b3','아직 안 보냄'],예약:['#7d90b3','보낼 예정']};
 const flows=()=>M.filter(m=>AR[m.status]&&m.grade!=='C'&&lOf(m.lid)&&pOf(m.pid));
@@ -675,7 +685,7 @@ $('#lq').addEventListener('input',()=>{more=40;renderList()});
 $('#listBox').addEventListener('click',e=>{if(e.target.id==='moreBtn'){more+=60;renderList()}});
 const link=(l,base,t,a)=>l.addr?`<a class="btn f" href="https://autooneclick.com/${base}/?addr=${encodeURIComponent(l.addr)}" target="_blank" rel="noopener">${t}</a>`:`<button class="btn f" data-a="${a}">${t}</button>`;
 const renderItem=id=>{const l=lOf(id);if(l)seen(id);if(!l){$('#itemBox').innerHTML='<p class="empty">없는 물건이에요.</p>';return}
-  const kv=(k,v)=>v?`<dt>${k}</dt><dd>${v}</dd>`:'',also=(l.also||[]).map(i=>pOf(i)?.name||'').filter(Boolean).join(', '),hist=(l.priceHist||[]).map(h=>h.p).join(' → ');
+  const OWN=['입금가','준 사람','판단'],kv=(k,v)=>v?(o=>`<dt${o}>${k}</dt><dd${o}>${v}</dd>`)(OWN.includes(k)?' class="own"':''):'',also=(l.also||[]).map(i=>pOf(i)?.name||'').filter(Boolean).join(', '),hist=(l.priceHist||[]).map(h=>h.p).join(' → ');
   $('#itemBox').innerHTML=`<p class="big">${esc(l.title)}</p>${tierBox(LT,l.tier)}${fresh(l)?'':'<p><span class="chip r" style="margin:0">손님 추천에서 빠져 있어요 — 확인한 지 오래됐거나 끝난 물건</span></p>'}
   <dl class="kv">${kv('가격',esc(l.price||'모름')+(hist?` <span class="meta">(이전 ${esc(hist)})</span>`:''))}${kv('입금가',l.floor?esc(l.floor)+' <span class="meta">나만 보여요. 보내는 글에는 안 들어가요</span>':'')}${kv('면적',esc(l.area))}${kv('종류',esc([l.kind||l.type,l.zone,l.deal].filter(Boolean).join(' · ')))}${kv('지역',esc(l.region))}${kv('특징',esc(l.features||l.info))}${kv('준 사람',esc(pOf(l.from)?.name||'모름')+(also?' 외 '+esc(also):''))}${kv('판단',esc([gradeOf(l),l.reason].filter(Boolean).join(' · ')))}</dl>
   ${l.dup&&lOf(l.dup)?`<p><button class="btn" data-go="item-${esc(l.dup)}">같은 물건으로 보이는 매물 보기</button></p>`:''}
@@ -686,7 +696,7 @@ const renderItem=id=>{const l=lOf(id);if(l)seen(id);if(!l){$('#itemBox').innerHT
   <label for="iSt">상태</label><select id="iSt" class="keep">${['유효','거래중','완료','숨김'].map(x=>`<option${x===(l.status||'유효')?' selected':''}>${x}</option>`).join('')}</select><p class="meta">확인한 날 ${esc(hm(l.checkedAt||l.createdAt))}</p>
   <h2>틀린 내용 고치기</h2>${[['title','제목'],['price','매매가'],['floor','입금가'],['area','면적'],['region','지역'],['kind','종류']].map(([k,t])=>`<label for="fx_${k}">${t}</label><input id="fx_${k}" class="keep" data-fx="${k}" maxlength="120" value="${esc(k==='kind'?l.kind||l.type:l[k])}">`).join('')}
 <div class="row"><button class="btn" data-a="checked">오늘 가격 확인했어요</button><button class="btn" data-a="contact">${l.contact?'✓ 내 명함 매물 (빼기)':'내 명함 매물로'}</button><button class="btn" data-a="home">${l.onHome?'✓ 홈페이지 표시 (빼기)':'홈페이지 표시'}</button>${l.contact?'<a class="btn" href="/bizcard/#/list">물건표·사진</a>':''}${l.url?`<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">원문 링크</a>`:''}</div><button class="btn warn" data-a="del">지우기</button></details>
-  ${(ms=>ms.length?`<h2>누구에게 보냈나</h2><div class="flow">${ms.map(toP).join('')}</div>`:'')(flows().filter(m=>m.lid===id).sort(byTime))}`};
+  ${(ms=>ms.length?`<h2 class="own">누구에게 보냈나</h2><div class="flow own">${ms.map(toP).join('')}</div>`:'')(flows().filter(m=>m.lid===id).sort(byTime))}`};
 $('#itemBox').addEventListener('click',async e=>{const b=e.target.closest('[data-tier]'),id=scr().id,l=lOf(id);if(!b||!l||!ready)return;const t=b.dataset.tier===l.tier?'':b.dataset.tier,was={tier:l.tier||'',verdict:l.verdict||''};
   await db.doc('listings/'+id).update({tier:t,verdict:t==='꼭'||t==='보낼'?'좋다':t==='버림'?'별로':''});toast(t?tName(LT,t)+'으로 정했어요':'안 정함으로 돌렸어요',()=>db.doc('listings/'+id).update(was))});
 $('#itemBox').addEventListener('change',async e=>{const id=scr().id;if(!ready)return;
@@ -815,6 +825,12 @@ const busy=()=>{const a=document.activeElement;return !!(a&&a.closest('.keep')&&
 let tm=0;const later=()=>{clearTimeout(tm);tm=setTimeout(()=>held||busy()?later():render(),60)};
 const CK='kts_l2_cut2';$('#cut2').value=lsGet(CK)==='good'?'good':'ok';$('#cut2').addEventListener('change',e=>{try{localStorage.setItem(CK,e.target.value)}catch{}});
 
+/* 저장·인쇄·나가기 — 모든 화면에서 ☰ 맨 위, 같은 순서 */
+const sheetN=()=>{const c=scr(),n=c.id&&(lOf(c.id)?.title||hon(pOf(c.id)))||TITLE[c.s];$('#sheetT').textContent=(c.s==='item'?'물건':TITLE[c.s])+' · '+dayKey(Date.now()).replaceAll('-','. ');return noFloor(n)};
+const ownNote=()=>['item','list','new'].includes(scr().s)?' 입금가와 준 사람은 뺐어요.':'';
+$('#aSave').addEventListener('click',async()=>{const n=sheetN();toast('사진으로 만드는 중이에요');try{await KTSActs.save(document.querySelector('main'),n);toast('사진으로 저장했어요.'+ownNote())}catch{toast('저장하지 못했어요. [인쇄]를 눌러 PDF로 저장해 보세요')}});
+$('#aPrint').addEventListener('click',()=>{const n=sheetN();menu(false);setTimeout(()=>KTSActs.print(n),50)});
+$('#aExit').addEventListener('click',()=>{if(scr().s!=='new'){swap('new');moved();return}if(dirty||saving||tidying){toast('저장이 끝나면 다시 눌러 주세요');return}location.href='/'});
 /* 자료 보관 · 시험 자료(모두 가짜) */
 $('#dOut').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(snap())],{type:'application/json'}));a.download='자동매물장_'+dayKey(Date.now())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);$('#dMsg').textContent='파일로 내보냈어요.'});
 $('#dIn').addEventListener('click',()=>$('#dFile').click());
