@@ -186,6 +186,33 @@ jobs:
           ! grep -q "$P" shots/crash.txt
           adb shell pidof $P
           grep -q '알림 접근 · 허용됨' shots/texts.txt
+          # 가짜 PIN 저장 → 연결 테스트는 401 이어야 정상(암호화 저장·HTTPS 전송·응답 분류까지 한 번에 확인)
+          ui() { adb shell uiautomator dump /sdcard/u.xml > /dev/null; adb exec-out cat /sdcard/u.xml > u.xml; }
+          tap() {
+            ui; XY=$(python3 - "$1" <<'PY'
+          import re, sys
+          m = re.search(r'resource-id="com\.kts\.notifier:id/%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % sys.argv[1], open('u.xml', encoding='utf-8').read())
+          a = list(map(int, m.groups())); print((a[0] + a[2]) // 2, (a[1] + a[3]) // 2)
+          PY
+            ); adb shell input tap $XY; sleep 1
+          }
+          tap pin; adb shell input text 000000; tap save; tap test; sleep 8; ui
+          grep -oE 'text="[^"]+"' u.xml | tee shots/texts_401.txt
+          adb exec-out screencap -p > shots/after_test.png
+          grep -q "401 · PIN이 맞지 않아요" shots/texts_401.txt
+          grep -q '저장됨' shots/texts_401.txt
+          ! adb logcat -d | grep -q '"pin":'
+          # 가짜 문자 1통 → 알림 포착 → 전송(가짜 PIN 이라 401). 문자 앱은 이미지마다 달라 기록만 한다
+          echo "문자 앱: $(adb shell settings get secure sms_default_application)"
+          adb emu sms send 15551234567 "notifier smoke test" || true
+          sleep 15; ui
+          grep -oE 'text="[^"]+"' u.xml | tail -2 | tee shots/texts_sms.txt
+          adb exec-out screencap -p > shots/after_sms.png
+          ! adb logcat -d -b crash | grep "$P"
+          for f in home after_test after_sms; do
+            convert shots/$f.png -resize 540x -quality 70 $f.jpg 2>/dev/null || python3 -c "from PIL import Image;Image.open('shots/$f.png').convert('RGB').resize((540,1200)).save('$f.jpg',quality=70)" || continue
+            echo "IMG-BEGIN $f"; base64 -w 2000 $f.jpg; echo "IMG-END"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
