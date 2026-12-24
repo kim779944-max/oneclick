@@ -1576,12 +1576,12 @@ function bVisionRun(files){
   var st=$('#bulkSt'), pic=$('#bulkPic'), fh=$('#bulkFh'), th=$('#bulkThumb'), ctl=window.AbortController?new AbortController():null, tm=0;
   pic.disabled=true;
   try{ th.src=URL.createObjectURL(files[0]); fh.hidden=false }catch(e){}
-  st.textContent='사진 '+files.length+'장에서 글자 읽는 중… (처음엔 조금 걸립니다)';
+  st.textContent='사진 '+files.length+'장에서 글자 읽는 중… (20~30초쯤 걸립니다)';
   bVisionPack(files).then(function(a){
     var body=JSON.stringify({images:a.map(function(x){ return {image:x,mimeType:'image/jpeg'} }),base:$('#bulkBase').value.trim(),k:deviceId()});
     return Promise.race([
       fetch(ocrApi(),{method:'POST',headers:{'Content-Type':'application/json'},body:body,signal:ctl?ctl.signal:undefined}).then(function(r){ return r.json() }),
-      new Promise(function(_,rej){ tm=setTimeout(function(){ if(ctl) ctl.abort(); rej(new Error('TIME')) },30000) })
+      new Promise(function(_,rej){ tm=setTimeout(function(){ if(ctl) ctl.abort(); rej(new Error('TIME')) },70000) })
     ]);
   }).then(function(j){
     clearTimeout(tm);

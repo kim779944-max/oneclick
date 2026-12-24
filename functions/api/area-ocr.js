@@ -106,15 +106,19 @@ async function spend(kv, ip, dev) {
   return true;
 }
 
-async function ask(key, model, images, base) {
+async function ask(key, model, images, base, quick) {
   const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key);
   const parts = [{ text: PROMPT + (base ? '\n\n[참고 — 손님이 적은 기준 주소] ' + base : '') }]
     .concat(images.map((i) => ({ inlineData: { mimeType: i.mime, data: i.b64 } })));
+  const generationConfig = { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0, maxOutputTokens: 8192 };
+  /* 표 옮겨 적기라 깊은 추론이 필요 없다 — 3 계열만 생각 단계를 줄여 응답을 앞당긴다 */
+  if (quick) generationConfig.thinkingConfig = { thinkingLevel: 'low' };
   const r = await fetch(url, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(60000),
-    body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0, maxOutputTokens: 8192 } }),
+    body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig }),
   });
   const text = await r.text();
+  if (r.status === 400 && quick) return ask(key, model, images, base, false);      /* 이 설정을 모르는 모델이면 빼고 한 번 더 */
   if (!r.ok) { const e = new Error('upstream_' + r.status); e.detail = text; e.status = r.status; throw e; }
   const d = JSON.parse(text);
   const raw = (((d.candidates && d.candidates[0] && d.candidates[0].content) || {}).parts || []).map((p) => p.text || '').join('');
@@ -158,7 +162,7 @@ export async function onRequestPost({ request, env }) {
   let lastErr = '';
   for (const model of MODELS(env)) {
     try {
-      const ai = await ask(key, model, images, base);
+      const ai = await ask(key, model, images, base, /^gemini-3/.test(model));
       const rows = cleanRows(ai.rows);
       if (!rows.length) { lastErr = 'no_rows'; continue; }
       return out({
