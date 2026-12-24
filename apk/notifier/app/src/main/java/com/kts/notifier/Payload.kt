@@ -82,11 +82,13 @@ object Payload {
         val json = try { JSONObject(body.orEmpty()) } catch (_: Exception) { null }
         val code = json?.optString("code").orEmpty()
         return when {
-            http == 200 && json == null -> Outcome(Action.RETRY, "재시도 대기") // 공용 와이파이 로그인 화면 등
-            http == 200 && json?.optBoolean("ok") != true -> Outcome(Action.DROP, "200·오류")
-            http == 200 && json.optBoolean("skipped") ->
-                Outcome(Action.DONE, if (json.optString("reason") == "duplicate") "200·중복" else "200·통과")
-            http == 200 -> Outcome(Action.DONE, "200")
+            http == 200 -> when {
+                json == null -> Outcome(Action.RETRY, "재시도 대기") // 공용 와이파이 로그인 화면 등
+                !json.optBoolean("ok") -> Outcome(Action.DROP, "200·오류")
+                !json.optBoolean("skipped") -> Outcome(Action.DONE, "200")
+                json.optString("reason") == "duplicate" -> Outcome(Action.DONE, "200·중복")
+                else -> Outcome(Action.DONE, "200·통과")
+            }
             http == 401 -> Outcome(Action.PIN_BAD, "401")
             http == 503 && code == "kv_missing" -> Outcome(Action.DROP, "503")
             http == 408 || http == 429 || http >= 500 || http in 300..399 -> Outcome(Action.RETRY, "재시도 대기")

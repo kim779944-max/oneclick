@@ -35,7 +35,7 @@ MacroDroid 를 대신합니다. 만료·광고·결제가 없습니다. 패키�
 ## 빌드
 - `apk/notifier/**` 를 `main` 에 푸시하면 GitHub Actions `⑧ KTS 알림전달기 APK 빌드`가 시험·빌드·Release 업로드까지 합니다.
 - 직접: `./gradlew :app:testDebugUnitTest :app:assembleDebug` (JDK 17 · Android SDK 필요).
-- 버전: AGP 9.6.0(내장 Kotlin 2.5.0) · Gradle 9.9.3 · WorkManager 2.12.0 · compileSdk 36 · targetSdk 35.
+- 버전: AGP 9.5.0(내장 Kotlin — 9.6.0 은 2026-12-25 현재 rc01 까지만 배포) · Gradle 9.9.3 · WorkManager 2.12.0 · compileSdk 36 · targetSdk 35.
 - GitHub 가 자산 파일명의 한글을 지우기 때문에 파일명은 영문이고, Release 화면의 이름표만 한글입니다.
 
 ## 서명
