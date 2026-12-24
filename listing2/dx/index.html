@@ -26,16 +26,17 @@ const $=s=>document.querySelector(s),zz=ms=>new Promise(r=>setTimeout(r,ms)),esc
 const BASE=/(^|\.)autooneclick\.com$|github\.io$/.test(location.hostname)?'https://oneclick-4ex.pages.dev':'';
 const K='kts_dx_tok',get=k=>{try{return localStorage.getItem(k)||''}catch{return ''}},put=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}};
 const post=(p,b,t)=>fetch(BASE+p,{method:'POST',headers:{'Content-Type':'application/json',...(t?{'x-kts-master':t}:{})},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>null);
-const WHY={noaddr:'번지가 없음',addr:'주소를 못 찾음',parcel:'그 자리에 땅 자료가 없음',net:'지도 서버가 답이 없음',cad:'지적도 서버가 답이 없음',slow:'90초 안에 안 끝남',js:'프로그램 오류'};
+const WHY={noaddr:'동네까지만 올림',addr:'주소를 못 찾음',parcel:'그 자리에 땅 자료가 없음',net:'지도 서버가 답이 없음',cad:'지적도 서버가 답이 없음',slow:'90초 안에 안 끝남',js:'프로그램 오류'};
 let tok=get(K),items=[],res={},run=false,halt=false;
 /* 1초 진단 화면이 이 표시를 보고 연다. 같은 사이트 안에서만 읽힌다 */
 window.__ktsDxRunner=false;
 const gate=t=>{window.__ktsDxRunner=false;$('#gate').hidden=false;$('#app').hidden=true;$('#gE').textContent=t||''};
-const num=a=>/\d/.test(a),dxOf=i=>num(i.addr)?res[i.id]||i.dx:{e:'noaddr',f:[],b:[],w:[]};
+const num=a=>/\d/.test(a)&&!/\d\s*(?:억|천만|만\s*원)/.test(a),dxOf=i=>num(i.addr)?res[i.id]||i.dx:{e:'noaddr',f:[],b:[],w:[]};
 const clean=a=>String(a).replace(/\([^)]*\)/g,' ').replace(/\s*외\s*\d*\s*(필지)?.*$/,'').split(/[,·;\/]/)[0].replace(/(번지|일대|일원|일부).*$/,'').replace(/\s+/g,' ').trim();
-const draw=()=>{const r=items.map(i=>({i,d:dxOf(i)})),done=r.filter(x=>x.d),bad=done.filter(x=>x.d.e),part=done.filter(x=>!x.d.e&&x.d.f.length),good=done.length-bad.length-part.length;
+/* 번지 없는 물건은 고장이 아니다 — 동네까지만 올리고 나중에 지번을 받는다 */
+const draw=()=>{const lot=items.filter(i=>num(i.addr)),hold=items.length-lot.length,r=lot.map(i=>({i,d:dxOf(i)})),done=r.filter(x=>x.d),bad=done.filter(x=>x.d.e),part=done.filter(x=>!x.d.e&&x.d.f.length),good=done.length-bad.length-part.length;
   $('#go').textContent=run?'멈추기':done.length&&done.length<r.length?'남은 것 이어서 하기':'전부 진단하기';$('#bad').hidden=run||!done.some(x=>(x.d.e&&x.d.e!=='noaddr')||x.d.f.length);
-  $('#sum').innerHTML=`<dt>물건</dt><dd>${r.length}건 중 ${done.length}건 확인</dd><dt>다 됨</dt><dd>${good}건</dd><dt>일부 빠짐</dt><dd>${part.length}건</dd><dt>안 됨</dt><dd>${bad.length}건</dd>`;
+  $('#sum').innerHTML=`<dt>번지 있는 물건</dt><dd>${r.length}건 중 ${done.length}건 확인</dd><dt>다 됨</dt><dd>${good}건</dd><dt>일부 빠짐</dt><dd>${part.length}건</dd><dt>안 됨</dt><dd>${bad.length}건</dd><dt>동네까지만</dt><dd>${hold}건 <span class="m">정상이에요</span></dd>`;
   const ul=(t,a)=>a.length?`<h2>${t}</h2><ul>${a.map(x=>`<li>${esc(x.i.addr||'주소 없음')}<br><span class="m">${esc(x.d.e?WHY[x.d.e]||x.d.e:'못 받은 자료: '+x.d.f.join(', '))}${x.d.js?' ['+esc(x.d.js.join(' | '))+']':''}</span></li>`).join('')}</ul>`:'';
   $('#box').innerHTML=ul('안 됨',bad)+ul('일부 빠짐',part);return{n:r.length,done:done.length,good,part:part.length,bad:bad.length}};
 const load=async()=>{const j=await post('/api/listing2',{mode:'dxlist'},tok);if(j&&j.ok){items=j.items;window.__ktsDxRunner=true;$('#gate').hidden=true;$('#app').hidden=false;draw();return true}

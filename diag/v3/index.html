@@ -351,7 +351,7 @@ body.sheet .paper .acts{display:none}
 <script src="/shared/kts-acts.js?v=20261224a"></script>
 <script src="/shared/gov.js?v=20261222a"></script>
 <script src="/shared/addr.js?v=20261222a"></script>
-<script src="/shared/addr-fix.js?v=20261222a"></script>
+<script src="/shared/addr-fix.js?v=20261224n"></script>
 <script src="/shared/use-classify.js?v=20261222a"></script>
 <script src="/diag/v2/deed.js?v=20261222b"></script>
 <script>
@@ -1306,7 +1306,9 @@ async function openL2Picker() {
     q = String(q || '').trim();
     const arr = items.filter(x => !q || [x.title, x.addr, x.region, x.price, x.type].join(' ').indexOf(q) >= 0).slice(0, 80);
     $('#l2list').innerHTML = arr.length ? arr.map(x => {
-      const a = String(x.addr || x.region || '').trim();
+      const R0 = String(x.region || '').trim(), A0 = String(x.addr || '').trim(), hd = A0.split(/\s+/)[0], rg = R0.split(/\s+/), ix = rg.indexOf(hd);
+      /* 055 — 지역 + 번지로 진단한다(번지만 넣으면 이름이 같은 다른 동네가 나온다) */
+      const a = !A0 ? R0 : !R0 || A0.indexOf(R0) === 0 || /(?:특별시|광역시|도|시|군)$/.test(hd) ? A0 : (ix >= 0 ? rg.slice(0, ix) : /(?:로|길)$/.test(hd) ? rg.filter(t => !/(?:동|리)$/.test(t)) : rg).concat(A0).join(' ');
       const addr = a || String(x.title || '').trim();
       if (!addr) return '';
       return '<button type="button" class="l2item" data-addr="' + esc(addr) + '"><b>' + esc(x.title || addr) + '</b><span>' + esc([x.addr, x.region, x.price, x.area, x.type].filter(Boolean).join(' · ')) + '</span>' + (x.status && x.status !== '유효' ? '<em>' + esc(x.status) + '</em>' : '') + '</button>';

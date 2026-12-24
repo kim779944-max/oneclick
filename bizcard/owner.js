@@ -78,5 +78,5 @@
   document.addEventListener('click', function () { setTimeout(check, 400); }, true);   /* 별표 단추가 누름을 막아도 받게 먼저 듣는다 */
   new MutationObserver(line).observe(document.getElementById('v-list'), { childList: true });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
-  var s = document.createElement('script'); s.src = '/listing2/v2/card.js?v=20261224b'; s.onload = function () { sync(true); }; document.head.appendChild(s);
+  var s = document.createElement('script'); s.src = '/listing2/v2/card.js?v=20261224n'; s.onload = function () { sync(true); }; document.head.appendChild(s);
 })(window);

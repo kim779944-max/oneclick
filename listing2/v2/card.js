@@ -35,6 +35,13 @@
   }
 
   var GB = {};   /* 주소별 대장 결과 — 화면을 다시 그려도 또 부르지 않는다 */
+  /* 055 — 대장은 지역 + 번지로 찾는다. 번지만 넣으면 이름이 같은 다른 동네 대장이 붙는다 (index.html dxAddr 와 같은 식) */
+  function fullAddr(l) {
+    var a = String(l.addr || '').replace(/\s+/g, ' ').trim(), r = String(l.region || '').replace(/\s+/g, ' ').trim(); if (!a || !r) return a;
+    var A = a.split(' '), G = r.split(' '); if (a.indexOf(r) === 0 || /(?:특별시|광역시|도|시|군)$/.test(A[0])) return a;
+    var i = G.indexOf(A[0]); if (i >= 0) return G.slice(0, i).concat(A).join(' ');
+    return (/(?:로|길)$/.test(A[0]) ? G.filter(function (x) { return !/(?:동|리)$/.test(x); }) : G).concat(A).join(' ');
+  }
   function gongbu(addr) {
     if (!addr || !/\d/.test(addr)) return Promise.resolve(null);
     if (GB[addr]) return GB[addr];
@@ -87,7 +94,7 @@
   }
   function make(l, o) {
     o = o || {};
-    return boot().then(function () { return o.lookup === false ? null : gongbu(String(l.addr || '').trim()); }).then(function (gb) {
+    return boot().then(function () { return o.lookup === false ? null : gongbu(fullAddr(l)); }).then(function (gb) {
       o.gb = gb; var M = model(l, o);
       return g.KTS_GOLD.renderCanvas(M, 'port', 2).then(function (cv) {
         return new Promise(function (ok, no) { cv.toBlob(function (b) { b ? ok({ blob: b, canvas: cv, model: M, gb: !!gb }) : no(new Error('그림')); }, 'image/png'); });

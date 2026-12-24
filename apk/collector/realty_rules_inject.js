@@ -1360,6 +1360,8 @@
   }
   function classifyMoney049(before, after, whole){
     var b = String(before || ''), a = String(after || '').slice(0, 16);
+    /* 055 — 「평당 85만 급매」의 85만은 평당가다. 총액(매매가)으로 읽지 않는다 */
+    if(/(?:평\s*당|평당가)\s*[:：=~]?\s*(?:약\s*)?$/.test(b)) return 'PYEONG';
     /* ① 금액 뒤에 붙는 확실한 표기: 「18억원 (급매) 매매 금액」 「12억 교환」 */
     if(/^\s*(?:원)?\s*[(\[]?\s*급매\s*[)\]]?\s*(?:매매|매가)/.test(a)) return 'SALE';
     if(/^\s*(?:원|에)?\s*(?:교환|매매|매도|호가)\s*(?:확인|가능|원함|문의|합니다|입니다|희망|하려|예정|함|임|중|$|[^가-힣\d])/.test(a)) return 'SALE';
@@ -1508,6 +1510,11 @@
       if(!pick && list.length) pick = list[0];
     }
     if(pick) pick = finalPrice049(list, seg, pick);
+    /* 055 — 「전 800평 7억5천 대출 1억8천」처럼 이름표 없는 억 단위 금액이 딱 하나면 매매가로 본다(확인 표시를 남긴다) */
+    if(!pick && !(l && (l.monthly || l.type === '임대' || l.type === '월세' || l.type === '전세')) && !/전세|임대|월세|구합|구해|찾습|찾는|예산|교환/.test(seg)){
+      var bare = list.filter(function(x){ return !x.cat && x.val >= 1e8 && !/(?:현금|수익|차익|입금\s*가?|최대|최소|필요|투자)\s*[:：]?\s*$/.test(x.before) && !/^\s*(?:원)?\s*(?:이상|이하|이내|미만|대\s|현금|필요|수익|투자|가능|대출|융자|[-~])(?!\s*[\d])/.test(x.after); });
+      if(bare.length === 1){ pick = { idx: bare[0].idx, val: bare[0].val, cat: 'SALE' }; res.guess = true; }
+    }
     if(pick){
       res.cat = pick.cat; res.value = pick.val; res.price = wonText049(pick.val);
       if(pick.cat === 'SALE'){ res.sale = pick.val; res.salePrice = pick.val; }
@@ -1719,7 +1726,15 @@
     l.deposit = ls.deposit;
     l.monthly = ls.monthly;
     /* 거래 가격 */
+    /* 055 — 평당가 × 평수로 셈한 매매가(입금 평당은 하한선이라 빼고, 이름표 붙은 매매가가 없을 때만 쓴다) */
+    var fromPy = l.saleFromPyeong && l.pyeongSource !== '입금' && l.sale ? l.sale : 0;
+    if(!fromPy && l.pyeongPrice && l.pyeongSource !== '입금' && (/토지|임야|대지|농지|과수원|잡종지|^전$|^답$/.test(l.kind || '') || /나대지|대지|토지|임야|부지|전답|농지/.test(t))){
+      var pys = (t.match(/[\d,]+(?:\.\d+)?\s*평(?!\s*당|형)/g) || []).map(function(x){ return parseFloat(x.replace(/[^\d.]/g, '')); }).filter(function(x, i, v){ return x > 0 && v.indexOf(x) === i; });
+      if(pys.length === 1) fromPy = Math.round(l.pyeongPrice * pys[0]);
+    }
     var pr = price049(raw, t, l);
+    if(fromPy && (!pr.cat || pr.guess)) pr = { price: wonText049(fromPy), sale: fromPy, salePrice: fromPy, bunyang: null, cat: 'SALE', value: fromPy };
+    else if(pr.guess) (l.warn = l.warn || []).push('이름표 없는 금액을 매매가로 봄 — 확인 필요');
     l.priceCat049 = pr.cat;
     if(pr.cat === 'SALE'){
       l.sale = pr.sale; l.salePrice = pr.salePrice; l.price = pr.price;

@@ -702,7 +702,7 @@ const renderList=()=>{const q=$('#lq').value.trim(),v=L.filter(l=>q?[l.title,l.r
   $('#listBox').innerHTML=!ready?'<p class="empty">불러오는 중…</p>':v.length?v.slice(0,more).map(newCard).join('')+(v.length>more?`<button class="btn wide" id="moreBtn">더 보기 (${v.length-more})</button>`:''):`<p class="empty">${q?'맞는 매물이 없어요.':'아직 매물이 없어요.'}</p>`};
 $('#lq').addEventListener('input',()=>{more=40;renderList()});
 $('#listBox').addEventListener('click',e=>{if(e.target.id==='moreBtn'){more+=60;renderList()}});
-const link=(l,base,t,a)=>l.addr?`<a class="btn f" href="https://autooneclick.com/${base}/?addr=${encodeURIComponent(l.addr)}" target="_blank" rel="noopener">${t}</a>`:`<button class="btn f" data-a="${a}">${t}</button>`;
+const link=(l,base,t,a)=>l.addr?`<a class="btn f" href="https://autooneclick.com/${base}/?addr=${encodeURIComponent(dxAddr(l))}" target="_blank" rel="noopener">${t}</a>`:`<button class="btn f" data-a="${a}">${t}</button>`;
 const renderItem=id=>{const l=lOf(id);if(l)seen(id);if(!l){$('#itemBox').innerHTML='<p class="empty">없는 물건이에요.</p>';return}
   const OWN=['입금가','준 사람','판단'],kv=(k,v)=>v?(o=>`<dt${o}>${k}</dt><dd${o}>${v}</dd>`)(OWN.includes(k)?' class="own"':''):'',also=(l.also||[]).map(i=>pOf(i)?.name||'').filter(Boolean).join(', '),hist=(l.priceHist||[]).map(h=>h.p).join(' → ');
   $('#itemBox').innerHTML=`<p class="big">${esc(l.title)}</p>${tierBox(LT,l.tier)}${fresh(l)?'':'<p><span class="chip r" style="margin:0">손님 추천에서 빠져 있어요 — 확인한 지 오래됐거나 끝난 물건</span></p>'}
@@ -742,7 +742,7 @@ const bcMerge=()=>{if(!ready||STALE||dirty||saving||tidying)return;const skip=ne
   L.push(...add);scheduleSave();if(add.length)toast(`전자명함에 있던 물건 ${add.length}건을 합쳤어요`,()=>{const ids=new Set(add.map(a=>a._id));L=L.filter(l=>!ids.has(l._id));conf={...conf,bcSkip:[...(conf.bcSkip||[]),...add.map(a=>a.bc)].slice(-500)};scheduleSave()})};
 
 /* 물건표 — 매물장 안에서 만들고 저장·보내기·링크까지 */
-let cardLib=null,cd={};const loadCard=()=>cardLib||(cardLib=new Promise((ok,no)=>{const s=document.createElement('script');s.src='/listing2/v2/card.js?v=20261224b';s.onload=ok;s.onerror=()=>{cardLib=null;no()};document.head.appendChild(s)}));
+let cardLib=null,cd={};const loadCard=()=>cardLib||(cardLib=new Promise((ok,no)=>{const s=document.createElement('script');s.src='/listing2/v2/card.js?v=20261224n';s.onload=ok;s.onerror=()=>{cardLib=null;no()};document.head.appendChild(s)}));
 const cardOpt=()=>({names:P.map(p=>p.name).filter(n=>n&&n.length>1),agency:conf.agency||'',phone:conf.agencyPhone||conf.phone||''});
 const cardPh=l=>{const x=bcOf(l);return cd.ph||((x&&x.photos)||[]).filter(u=>u&&u!==x.plate)};
 const renderCard=id=>{const l=lOf(id),b=$('#cardBox');if(!l){b.innerHTML='<p class="empty">없는 물건이에요.</p>';return}
@@ -763,29 +763,35 @@ $('#cardBox').addEventListener('change',async e=>{if(e.target.id!=='cdF')return;
   cd.key='';renderCard(l._id);toast(kept?'사진을 넣었어요. 전자명함에도 같이 보여요':'사진을 넣었어요. 이번 물건표에만 들어가요')});
 
 /* 1초 진단 — 매물장 안에서 바로 연다. 주소가 바뀔 때만 새로 부른다 */
-const renderDiag=id=>{const l=id&&lOf(id),u='/diag/v3/'+(l&&l.addr?'?addr='+encodeURIComponent(l.addr):''),f=$('#dgF');if(f.dataset.u===u)return;f.dataset.u=u;f.contentWindow.location.replace(u)};
+const renderDiag=id=>{const l=id&&lOf(id),u='/diag/v3/'+(l&&l.addr?'?addr='+encodeURIComponent(dxAddr(l)):''),f=$('#dgF');if(f.dataset.u===u)return;f.dataset.u=u;f.contentWindow.location.replace(u)};
 /* 물건 전체 진단 — 두 칸을 나란히 돌린다. 인터넷이 잠깐 막힌 것은 한 번 더 해 보고, 그래도 안 되면 이유를 적는다 */
-const DXE={noaddr:['번지가 없음','받은 글에 번지가 없어요. 번지를 물어서 물건에 넣으면 돼요'],addr:['주소를 못 찾음','주소가 틀렸거나 줄여 쓴 거예요. 시·군, 읍·면, 리, 번지까지 고쳐 주세요'],parcel:['그 자리에 땅 자료가 없음','번지가 바뀌었거나 합쳐진 땅일 수 있어요. 지적도를 확인해 주세요'],net:['지도 서버가 답이 없음','브이월드 서버 문제예요. 조금 뒤에 다시 눌러 주세요'],cad:['지적도 서버가 답이 없음','브이월드 서버 문제예요. 조금 뒤에 다시 눌러 주세요'],slow:['너무 오래 걸림','90초 안에 안 끝났어요. 다시 눌러 주세요'],js:['프로그램 오류','시야가 고쳐야 해요. 결과를 복사해서 보내 주세요']};
-const dxL=()=>L.filter(l=>l.status!=='숨김'&&l.status!=='완료'&&l.tier!=='버림'),dxOf=l=>!l.addr||!/\d/.test(l.addr)?{e:'noaddr',f:[],b:[],w:[]}:l.dx&&l.dx.addr===l.addr?l.dx:null;
+const DXE={noaddr:['동네까지만 올림','관심 있는 분이 나오면 지번을 받아 넣으세요. 넣으면 바로 진단돼요'],addr:['주소를 못 찾음','주소가 틀렸거나 줄여 쓴 거예요. 시·군, 읍·면, 리, 번지까지 고쳐 주세요'],parcel:['그 자리에 땅 자료가 없음','번지가 바뀌었거나 합쳐진 땅일 수 있어요. 지적도를 확인해 주세요'],net:['지도 서버가 답이 없음','브이월드 서버 문제예요. 조금 뒤에 다시 눌러 주세요'],cad:['지적도 서버가 답이 없음','브이월드 서버 문제예요. 조금 뒤에 다시 눌러 주세요'],slow:['너무 오래 걸림','90초 안에 안 끝났어요. 다시 눌러 주세요'],js:['프로그램 오류','시야가 고쳐야 해요. 결과를 복사해서 보내 주세요']};
+/* 진단에 넣을 주소 = 지역 + 번지. '고포리 123-4'만 넣으면 못 찾거나 이름이 같은 다른 동네가 나온다 */
+const dxAddr=l=>{const a=String(l.addr||'').replace(/\s+/g,' ').trim(),r=String(l.region||'').replace(/\s+/g,' ').trim();if(!a||!r)return a;const A=a.split(' '),Rg=r.split(' ');if(a.startsWith(r)||/(?:특별시|광역시|도|시|군)$/.test(A[0]))return a;
+  const i=Rg.findIndex(x=>x===A[0]);if(i>=0)return [...Rg.slice(0,i),...A].join(' ');
+  return /(?:로|길)$/.test(A[0])?[...Rg.filter(x=>!/(?:동|리)$/.test(x)),...A].join(' '):[...Rg,...A].join(' ')};
+const dxL=()=>L.filter(l=>l.status!=='숨김'&&l.status!=='완료'&&l.tier!=='버림'),/* '급매가 150억'처럼 금액이 주소 칸에 들어간 것은 번지가 아니다 */
+noLot=a=>!a||!/\d/.test(a)||/\d\s*(?:억|천만|만\s*원)/.test(a),dxOf=l=>noLot(l.addr)?{e:'noaddr',f:[],b:[],w:[]}:l.dx&&l.dx.addr===dxAddr(l)?l.dx:null;
 const dxClean=a=>String(a).replace(/\([^)]*\)/g,' ').replace(/\s*외\s*\d*\s*(필지)?.*$/,'').split(/[,·;\/]/)[0].replace(/(번지|일대|일원|일부).*$/,'').replace(/\s+/g,' ').trim();
 const pc=(n,d)=>d?(Math.round(n/d*1000)/10)+'%':'0%';let dxRun=false,dxHalt=false;
-const dxSum=()=>{const v=dxL(),r=v.map(l=>({l,d:dxOf(l)})),done=r.filter(x=>x.d),bad=done.filter(x=>x.d.e),part=done.filter(x=>!x.d.e&&x.d.f.length),ok=done.filter(x=>!x.d.e&&!x.d.f.length),try_=done.filter(x=>x.d.e!=='noaddr'),err=try_.filter(x=>x.d.e),cnt={};for(const x of bad)cnt[x.d.e]=(cnt[x.d.e]||0)+1;const fc={};for(const x of part)for(const k of x.d.f)fc[k]=(fc[k]||0)+1;return{v,r,done,bad,part,ok,try_,err,cnt,fc}};
+/* 번지 없는 물건은 고장이 아니다 — 동네까지만 올리고, 관심 있는 분이 나오면 지번을 받는다. 성적에서 빼고 따로 센다 */
+const dxSum=()=>{const all=dxL(),hold=all.filter(l=>noLot(l.addr)).map(l=>({l,d:dxOf(l)})),v=all.filter(l=>!noLot(l.addr)),r=v.map(l=>({l,d:dxOf(l)})),done=r.filter(x=>x.d),bad=done.filter(x=>x.d.e),part=done.filter(x=>!x.d.e&&x.d.f.length),ok=done.filter(x=>!x.d.e&&!x.d.f.length),try_=done.filter(x=>x.d.e!=='noaddr'),err=try_.filter(x=>x.d.e),cnt={};for(const x of bad)cnt[x.d.e]=(cnt[x.d.e]||0)+1;const fc={};for(const x of part)for(const k of x.d.f)fc[k]=(fc[k]||0)+1;return{all,hold,v,r,done,bad,part,ok,try_,err,cnt,fc}};
 const renderDx=()=>{const s=dxSum(),n=s.done.length;$('#dxGo').textContent=dxRun?'멈추기':n&&n<s.v.length?'남은 것 이어서 하기':'전부 진단하기';$('#dxBad').hidden=dxRun||!s.done.some(x=>x.d.e&&x.d.e!=='noaddr'||x.d.f.length);
   const li=x=>`<button class="card" data-go="item-${esc(x.l._id)}"><b class="t">${esc(x.l.title)}</b><span class="meta">${esc(x.l.addr||x.l.region||'주소 없음')}</span><br><span class="meta">${esc(x.d.e?DXE[x.d.e][0]+' · '+DXE[x.d.e][1]:x.d.f.length?'못 받은 자료: '+x.d.f.join(', '):[x.d.b.length?'문제: '+x.d.b.join(' / '):'',x.d.w.length?'주의: '+x.d.w.join(' / '):''].filter(Boolean).join(' · ')||'걸리는 것 없음')}</span></button>`;
   const fold=(t,a)=>a.length?`<details class="fold" ${op('dx'+t)}><summary>${t} ${a.length}건</summary>${a.map(li).join('')}</details>`:'';
-  $('#dxBox').innerHTML=!s.v.length?'<p class="empty">진단할 물건이 없어요.</p>':`<dl class="kv"><dt>물건</dt><dd>${s.v.length}건 중 ${n}건 확인</dd><dt>다 됨</dt><dd>${s.ok.length}건 · ${pc(s.ok.length,n)}</dd><dt>일부 빠짐</dt><dd>${s.part.length}건 · ${pc(s.part.length,n)}</dd><dt>안 됨</dt><dd>${s.bad.length}건 · ${pc(s.bad.length,n)}</dd><dt>번지가 있는데 안 된 것</dt><dd>${s.err.length}건 · ${pc(s.err.length,s.try_.length)}</dd></dl>`+
+  $('#dxBox').innerHTML=!s.all.length?'<p class="empty">진단할 물건이 없어요.</p>':`<dl class="kv"><dt>번지 있는 물건</dt><dd>${s.v.length}건 중 ${n}건 확인</dd><dt>다 됨</dt><dd>${s.ok.length}건 · ${pc(s.ok.length,n)}</dd><dt>일부 빠짐</dt><dd>${s.part.length}건 · ${pc(s.part.length,n)}</dd><dt>안 됨</dt><dd>${s.bad.length}건 · ${pc(s.bad.length,n)}</dd><dt>동네까지만</dt><dd>${s.hold.length}건 <span class="meta">정상이에요. 관심 있는 분이 나오면 지번을 받으세요</span></dd></dl>`+
    (Object.keys(s.cnt).length||Object.keys(s.fc).length?`<h2>이유</h2><dl class="kv">${Object.entries(s.cnt).sort((a,b)=>b[1]-a[1]).map(([k,c])=>`<dt>${DXE[k][0]}</dt><dd>${c}건 <span class="meta">${DXE[k][1]}</span></dd>`).join('')}${Object.entries(s.fc).sort((a,b)=>b[1]-a[1]).map(([k,c])=>`<dt>${esc(k)} 빠짐</dt><dd>${c}건</dd>`).join('')}</dl>`:'')+
-   (n?'<button class="btn wide" id="dxCopy">결과 복사</button>':'')+fold('안 됨',s.bad)+fold('일부 빠짐',s.part)+fold('다 됨',s.ok)};
-const dxText=()=>{const s=dxSum(),n=s.done.length;return `1초 진단 전체 결과 ${hm(Date.now())}\n물건 ${s.v.length} / 확인 ${n} / 다 됨 ${s.ok.length} (${pc(s.ok.length,n)}) / 일부 빠짐 ${s.part.length} / 안 됨 ${s.bad.length}\n번지가 있는데 안 된 것 ${s.err.length} / ${s.try_.length} (${pc(s.err.length,s.try_.length)})\n이유 ${Object.entries(s.cnt).map(([k,c])=>DXE[k][0]+' '+c).join(', ')||'없음'}\n빠진 자료 ${Object.entries(s.fc).map(([k,c])=>k+' '+c).join(', ')||'없음'}\n\n`+[...s.bad,...s.part].map(x=>`- ${x.l.addr||x.l.region||x.l.title} : ${x.d.e?DXE[x.d.e][0]:'빠짐 '+x.d.f.join(', ')}${x.d.js&&x.d.js.length?' ['+x.d.js.join(' | ')+']':''}`).join('\n')};
+   (n?'<button class="btn wide" id="dxCopy">결과 복사</button>':'')+fold('안 됨',s.bad)+fold('일부 빠짐',s.part)+fold('다 됨',s.ok)+fold('동네까지만',s.hold)};
+const dxText=()=>{const s=dxSum(),n=s.done.length;return `1초 진단 전체 결과 ${hm(Date.now())}\n동네까지만 올린 물건 ${s.hold.length} (정상)\n번지 있는 물건 ${s.v.length} / 확인 ${n} / 다 됨 ${s.ok.length} (${pc(s.ok.length,n)}) / 일부 빠짐 ${s.part.length} / 안 됨 ${s.bad.length}\n이유 ${Object.entries(s.cnt).map(([k,c])=>DXE[k][0]+' '+c).join(', ')||'없음'}\n빠진 자료 ${Object.entries(s.fc).map(([k,c])=>k+' '+c).join(', ')||'없음'}\n\n`+[...s.bad,...s.part].map(x=>`- ${dxAddr(x.l)||x.l.region||x.l.title} : ${x.d.e?DXE[x.d.e][0]:'빠짐 '+x.d.f.join(', ')}${x.d.js&&x.d.js.length?' ['+x.d.js.join(' | ')+']':''}`).join('\n')};
 const dxFrame=async()=>{const f=document.createElement('iframe');f.style.cssText='position:fixed;left:-2000px;top:0;width:800px;height:600px;border:0';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/diag/v3/';document.body.appendChild(f);for(let i=0;i<150;i++){await zz(200);try{if(f.contentWindow.__v2auth&&f.contentWindow.__dx)return f}catch{}}f.remove();return null};
 const dxStart=async bad=>{if(dxRun){dxHalt=true;$('#dxMsg').textContent='하던 것만 마치고 멈출게요.';return}
-  const w=dxL().filter(l=>{const d=dxOf(l);return !d||(bad&&(d.e&&d.e!=='noaddr'||d.f.length))||(!bad&&d.e!=='noaddr'&&!dxL().some(x=>!dxOf(x)))}).map(l=>l._id);if(!w.length){$('#dxMsg').textContent='진단할 물건이 없어요. 번지가 없는 물건은 번지를 먼저 넣어 주세요.';return}
+  const w=dxL().filter(l=>{const d=dxOf(l);return !d||(bad&&(d.e&&d.e!=='noaddr'||d.f.length))||(!bad&&d.e!=='noaddr'&&!dxL().some(x=>!dxOf(x)))}).map(l=>l._id);if(!w.length){$('#dxMsg').textContent='진단할 물건이 없어요. 동네까지만 올린 물건은 지번을 받은 뒤에 진단돼요.';return}
   dxRun=true;dxHalt=false;let at=0,ps=[],ok=true,chain=Promise.resolve();renderDx();$('#dxMsg').textContent='1초 진단을 여는 중…';
   const flush=()=>{const p=ps;ps=[];chain=chain.then(async()=>{if(p.length&&!await commit(p))ok=false}).catch(()=>{ok=false});return chain};
   const worker=async()=>{let f=await dxFrame();if(!f)return false;while(at<w.length&&!dxHalt&&ok){const l=lOf(w[at++]);if(!l)continue;$('#dxMsg').textContent=`${Math.min(at,w.length)} / ${w.length} 진단 중 · ${l.title}`;let d=null;
-      for(let k=0;k<3;k++){const a=k?dxClean(l.addr):l.addr;try{d=await Promise.race([f.contentWindow.__dx(a),zz(90000).then(()=>({e:'slow',f:[],b:[],w:[]}))])}catch(e){d={e:'js',f:[],b:[],w:[],js:[String(e&&e.message||e)]}}
-        if(d.e==='slow'){f.remove();f=await dxFrame();if(!f)return false}if(!d.e&&!d.f.filter(x=>!/넓음/.test(x)).length)break;if(d.e==='addr'&&dxClean(l.addr)===a)break;if(k<2)await zz(1500*(k+1))}
-      ps.push({id:l._id,set:{dx:{...d,at:Date.now(),addr:l.addr}},add:[]});if(ps.length>=10)await flush();if(scr().s==='dxall')renderDx()}f.remove();return true};
+      for(let k=0;k<3;k++){const A0=dxAddr(l),a=k?dxClean(A0):A0;try{d=await Promise.race([f.contentWindow.__dx(a),zz(90000).then(()=>({e:'slow',f:[],b:[],w:[]}))])}catch(e){d={e:'js',f:[],b:[],w:[],js:[String(e&&e.message||e)]}}
+        if(d.e==='slow'){f.remove();f=await dxFrame();if(!f)return false}if(!d.e&&!d.f.filter(x=>!/넓음/.test(x)).length)break;if(d.e==='addr'&&dxClean(A0)===a)break;if(k<2)await zz(1500*(k+1))}
+      ps.push({id:l._id,set:{dx:{...d,at:Date.now(),addr:dxAddr(l)}},add:[]});if(ps.length>=10)await flush();if(scr().s==='dxall')renderDx()}f.remove();return true};
   let went=false;try{went=(await Promise.all([worker(),worker()])).some(Boolean);await flush()}catch{ok=false}dxRun=false;const s=dxSum();
   $('#dxMsg').textContent=!went?'1초 진단이 안 열렸어요. 대표님 번호로 다시 들어와 주세요.':!ok?'결과를 저장하지 못했어요. 새로고침하고 다시 눌러 주세요.':dxHalt?'멈췄어요. 다시 누르면 이어서 해요.':`끝났어요. ${s.done.length}건 중 다 된 것 ${s.ok.length}건, 안 된 것 ${s.bad.length}건이에요.`;if(scr().s==='dxall')renderDx()};
 $('#dxGo').addEventListener('click',()=>dxStart(false));$('#dxBad').addEventListener('click',()=>dxStart(true));
@@ -949,7 +955,7 @@ const TIPS=[
 ['#dOut','내보내기','자료를 따로 보관할 때','모든 물건과 사람을 파일로 받아요.','연락처가 들어 있으니 남에게 주지 마세요.'],['#lkAll','다른 기기 모두 잠그기','폰을 잃어버렸을 때','이 기기만 남기고 모두 잠가요.','다른 기기에서는 번호를 다시 넣어야 해요.'],['#dIn','파일 불러오기','보관해 둔 파일로 되돌릴 때','지금 자료를 파일 내용으로 바꿔요.','지금 자료가 바뀌니 먼저 [내보내기]를 하세요.'],['#tPut','연습 자료 넣기','연습해 보고 싶을 때','가짜 사람과 물건을 넣어요.','진짜 자료와 섞여 보이니 끝나면 지우세요.'],
 ['#lamps','수신 불빛','문자·카톡·인터넷이 들어오는지 볼 때','초록은 하루 안에, 노랑은 사흘 안에 들어온 거예요. 빨강은 사흘 넘게 없는 거고, 회색은 한 번도 안 들어온 거예요.','글이 안 온 것과 고장은 구별하지 못해요.'],
 ['#dxGo','전부 진단하기','카카오 심사나 손님께 보내기 전에 한 번에 확인할 때','물건을 하나씩 1초 진단에 넣어 보고 몇 건이 왜 안 되는지 모아요.','물건이 많으면 오래 걸려요. 화면을 켜 두세요.'],
-['#dxBad','안 된 것만 다시','지도 서버가 막혔다가 풀렸을 때','안 됐거나 자료가 빠진 물건만 다시 돌려요.','번지가 없는 물건은 번지를 넣어야 돼요.'],
+['#dxBad','안 된 것만 다시','지도 서버가 막혔다가 풀렸을 때','안 됐거나 자료가 빠진 물건만 다시 돌려요.','동네까지만 올린 물건은 지번을 받은 뒤에 진단돼요.'],
 ['#dxCopy','결과 복사','지니나 시야에게 보낼 때','몇 건이 왜 안 됐는지 글로 복사해요.','주소가 들어 있으니 밖에는 보내지 마세요.'],
 ['[data-go="dxall"]','물건 전체 진단','물건을 한꺼번에 확인할 때','전체 진단 화면을 열어요.',''],
 ['[data-go="mycard"]','내 전자명함','명함을 고치거나 보낼 때','원래 쓰시던 전자명함을 매물장 안에서 그대로 열어요.','손님에게 보낸 주소는 안 바뀌어요.'],

@@ -31,6 +31,38 @@
     return from.length ? { q: out, from: from.join(' '), to: to.join(' ') } : null;
   }
 
+  /* ---------- 055 — 시·군·읍·면 이름이 틀린 글(요인시·팽창군·마도읍·예산면) ----------
+     ① 읍↔면만 바꿔 본다  ② '동·리+번지'만으로 찾되, 나온 주소의 시·군·읍·면이 원문과 한 글자까지만 다를 때만 쓴다.
+     하나라도 크게 다르면 이름이 같은 다른 동네이므로 버린다. */
+  function swapEM(q) {
+    var hit = false, s = String(q || '').trim().split(/\s+/).map(function (t) {
+      if (hit || !/^[가-힣]{2,}[읍면]$/.test(t)) return t; hit = true; return t.slice(0, -1) + (t.slice(-1) === '읍' ? '면' : '읍');
+    }).join(' ');
+    return hit ? s : '';
+  }
+  function near(a, b) {
+    if (a === b) return true; if (a.length !== b.length || a.length < 3) return false;
+    var d = 0; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) d++;
+    return d === 1 && (a.slice(-1) === b.slice(-1) || /[읍면]$/.test(a) && /[읍면]$/.test(b));
+  }
+  function bare(q) {
+    var t = String(q || '').trim().split(/\s+/), i = -1;
+    t.forEach(function (x, k) { if (/^[가-힣0-9]+(?:동|리|가)$/.test(x)) i = k; });
+    var head = i > 0 ? t.slice(0, i).filter(function (x) { return x.length > 2 && /[시군구읍면]$/.test(x); }) : [];
+    return head.length && i < t.length - 1 ? { q: t.slice(i).join(' '), head: head } : null;
+  }
+  function wrongName(q, vw) {   /* 못 찾으면 null */
+    var s = swapEM(q), b = bare(q), miss = function (e) { if (e && e.message === 'addr') return null; throw e; };
+    return (s ? vw(s).then(function (r) { r.fix = { from: '읍·면 이름', to: s }; r.q = s; return r; }, miss) : Promise.resolve(null)).then(function (r) {
+      if (r || !b) return r;
+      return vw(b.q).then(function (x) {
+        var got = String(x.addr || '').split(/\s+/);
+        if (!b.head.every(function (h) { return got.some(function (g) { return near(h, g); }); })) return null;
+        x.fix = { from: q, to: x.addr }; x.q = x.addr; return x;
+      }, miss);
+    });
+  }
+
   /* ---------- 카카오 주소검색 — listing/gb2.js 와 같은 호출법 ---------- */
   function pad4(v) { return ('0000' + String(v == null ? '' : v).replace(/\D/g, '')).slice(-4); }
   function get(kind, q) {   /* 실패·4초 초과는 조용히 null */
@@ -69,7 +101,7 @@
     return vw(q).catch(function (e) {
       var c = cand(q);
       if (e && e.message === 'addr') {
-        if (!c) throw e;
+        if (!c) return wrongName(q, vw).then(function (r) { if (!r) throw e; return r; });
         return vw(c.q).catch(function (e2) {
           if (e2 && e2.message === 'addr') throw e;
           return byAddress(c.q).then(function (r) { if (!r) throw e; return r; });

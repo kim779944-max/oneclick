@@ -264,21 +264,28 @@ function finishIntake(json, text) {
 const DXK = 'l2:dx', DX_E = ['noaddr', 'addr', 'parcel', 'net', 'cad', 'slow', 'js'];
 const dxLive = (l) => l && l.status !== '숨김' && l.status !== '완료' && l.tier !== '버림';
 /* 주소 칸에 섞여 들어온 번호·입금가까지 걷어 낸다 */
-const dxAddr = (l) => clip(mask(noFloor(l.addr)), 80).trim();
+/* 지역 + 번지로 내준다 — '신천리 산21-3'만 주면 이름이 같은 다른 동네가 진단된다. listing2/v2 의 dxAddr 와 같은 식 */
+function fullAddr(l) {
+  const a = String(l.addr || '').replace(/\s+/g, ' ').trim(), r = String(l.region || '').replace(/\s+/g, ' ').trim(); if (!a || !r) return a;
+  const A = a.split(' '), G = r.split(' '); if (a.startsWith(r) || /(?:특별시|광역시|도|시|군)$/.test(A[0])) return a;
+  const i = G.indexOf(A[0]); if (i >= 0) return [...G.slice(0, i), ...A].join(' ');
+  return (/(?:로|길)$/.test(A[0]) ? [...G.filter((x) => !/(?:동|리)$/.test(x)), ...A] : [...G, ...A]).join(' ');
+}
+const dxAddr = (l) => clip(mask(noFloor(fullAddr(l))), 80).trim();
 const dxStrs = (v) => (Array.isArray(v) ? v : []).slice(0, 12).map((x) => clip(mask(x), 120));
 const dxClean = (d) => ({ e: DX_E.includes(d.e) ? d.e : '', f: dxStrs(d.f), b: dxStrs(d.b), w: dxStrs(d.w), ...(Array.isArray(d.js) && d.js.length ? { js: dxStrs(d.js) } : {}), at: Math.min(+d.at || 0, Date.now()) });
 async function dxRead(kv) { try { const j = JSON.parse((await kv.get(DXK)) || '{}'); return j && typeof j === 'object' ? j : {}; } catch (_) { return {}; } }
 function dxMerge(data, dx) {
   if (!data || !Array.isArray(data.listings)) return data;
   return { ...data, listings: data.listings.map((l) => { const d = l && Object.prototype.hasOwnProperty.call(dx, l._id) ? dx[l._id] : null;
-    return d && d.addr === dxAddr(l) && d.at > ((l.dx && l.dx.at) || 0) ? { ...l, dx: { ...d, addr: l.addr } } : l; }) };
+    return d && d.addr === dxAddr(l) && d.at > ((l.dx && l.dx.at) || 0) ? { ...l, dx: { ...d, addr: fullAddr(l) } } : l; }) };
 }
 async function dxPath(kv, b) {
   if (!kv) return out({ ok: false, code: 'kv_missing', msg: '서버 저장이 연결되지 않았어요.' });
   try {
     const live = (((await read(kv)).data || empty()).listings || []).filter(dxLive), old = await dxRead(kv);
     if (b.mode === 'dxlist') return out({ ok: true, items: live.map((l) => { const a = dxAddr(l), d = old[l._id];
-      const best = d && d.addr === a && d.at > ((l.dx && l.dx.at) || 0) ? d : l.dx && l.dx.addr === l.addr ? { ...dxClean(l.dx), addr: a } : null;
+      const best = d && d.addr === a && d.at > ((l.dx && l.dx.at) || 0) ? d : l.dx && l.dx.addr === fullAddr(l) ? { ...dxClean(l.dx), addr: a } : null;
       return { id: String(l._id), addr: a, dx: best }; }) });
     if (!b.results || typeof b.results !== 'object' || Array.isArray(b.results)) return out({ ok: false, code: 'bad_data' }, 400);
     /* 보내는 쪽이 이번에 한 것을 매번 통째로 보낸다 — KV 가 늦게 퍼져도 앞 묶음이 사라지지 않는다 */
