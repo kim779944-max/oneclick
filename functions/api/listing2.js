@@ -143,6 +143,16 @@ async function linkPerson(people, sender, phone, ch, now) {
   people.push(person);
   return id;
 }
+/* 수신 불빛 — 길(문자·카톡·인터넷)마다 마지막으로 무엇이든 들어온 때. 매물이 아니거나 겹쳐서 버린 글도 '들어온 것'이다. 자료(rev)와 따로 두어 충돌을 만들지 않는다 */
+const HB = 'l2:hb', srcOfB = (b) => (b.source === 'kakao' ? '카톡' : ['web', 'internet', 'cafe', 'band'].includes(b.source) ? '인터넷' : '문자');
+async function hbRead(kv) { try { const h = JSON.parse((await kv.get(HB)) || '{}'); return h && typeof h === 'object' ? h : {}; } catch (_) { return {}; } }
+async function hbMark(kv, b, added) {
+  try {
+    const h = await hbRead(kv), k = srcOfB(b), now = Date.now(), was = h[k] || {};
+    if (!added && now - (was.at || 0) < 60000) return;   /* 글이 몰릴 때 저장을 아낀다 */
+    h[k] = { at: now, add: added ? now : was.add || 0 }; await kv.put(HB, JSON.stringify(h));
+  } catch (_) { /* 불빛 때문에 매물 받기가 실패하면 안 된다 */ }
+}
 async function intake(kv, b) {
   const text = String(b.text == null ? '' : b.text).trim().slice(0, 8000);
   if (!text) return out({ ok: false, code: 'bad_text' }, 400);
@@ -155,7 +165,7 @@ async function intake(kv, b) {
   const cur = await read(kv), data = cur.data || empty();
   const listings = Array.isArray(data.listings) ? data.listings : [];
   if (listings.some((x) => x && (x.fp === fp || x.key === key))) return out({ ok: true, skipped: true, reason: 'duplicate' });
-  const now = Date.now(), srcLabel = b.source === 'kakao' ? '카톡' : '문자';
+  const now = Date.now(), srcLabel = srcOfB(b);
   const people = Array.isArray(data.people) ? data.people.slice() : [];
   const from = await linkPerson(people, b.sender, b.phone, srcLabel, now);
   const features = featOf(text, l), floor = floorsOf(text)[0] || '';
@@ -301,12 +311,13 @@ export async function onRequestPost({ request, env }) {
     return out({ ok: true, json, model: r.model });
   }
 
-  if (!['load', 'save', 'sent', 'intake'].includes(b.mode)) return out({ ok: false, code: 'bad_mode' }, 400);
+  if (!['load', 'save', 'sent', 'intake', 'ping'].includes(b.mode)) return out({ ok: false, code: 'bad_mode' }, 400);
   const kv = store(env);
   if (!kv) return out({ ok: false, code: 'kv_missing', msg: '서버 저장이 연결되지 않았어요.' });
   try {
-    if (b.mode === 'intake') return await intake(kv, b);
-    if (b.mode === 'load') return out({ ok: true, ...(await read(kv)) });
+    if (b.mode === 'intake') { const r = await intake(kv, b); const j = await r.clone().json().catch(() => null); if (j && j.ok) await hbMark(kv, b, !!j.added); return r; }
+    if (b.mode === 'ping') { await hbMark(kv, b, false); return out({ ok: true }); }
+    if (b.mode === 'load') return out({ ok: true, ...(await read(kv)), hb: await hbRead(kv) });
 
     if (b.mode === 'save') {
       const d = b.data;

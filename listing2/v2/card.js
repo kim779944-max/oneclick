@@ -4,6 +4,7 @@
 (function (g) {
   'use strict';
   var FILES = ['/shared/gov.js?v=20261218d', '/bizcard/premium.js?v=20261202b', '/listing/gold.js?v=20261223a', '/bizcard/gongbu.js?v=20261202a', '/listing/gb2.js?v=20261203c', '/bizcard/parse.js?v=20261203f'];
+  var FLOOR = /(?:급\s*[!！]*\s*)?입금\s*가?\s*[:：]?\s*((?:평당\s*)?(?:[\d,.]+\s*억(?:\s*[\d,.]+\s*(?:천\s*만|백\s*만|천|만)?)?|[\d,.]+\s*(?:천\s*만|만)|\d{1,3}(?:,\d{3}){2,}|\d{7,}))(?:\s*원)?(?:\s*이상)?(?!\s*(?:%|프로|퍼센트))/g;
   var ready = null;
   function script(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.async = false; s.onload = ok; s.onerror = function () { no(new Error(src)); }; document.head.appendChild(s); }); }
   function boot() { return ready || (ready = Promise.all(FILES.map(script)).catch(function (e) { ready = null; throw e; })); }
@@ -63,12 +64,26 @@
     if (!it.photos.length && !(it.lat && it.lon)) it.photos = [plate(maskAddr(addr) || l.region, it.kind)];
     var me = {}; try { me = JSON.parse(localStorage.getItem('kts_bc_me') || '{}') || {}; } catch (e) { }
     if (o.agency) me = { org: o.agency, name: me.name || '김태수', title: me.name ? me.title : '', phone: o.phone || me.phone };
-    var M = G.model(it, me), deal = String(l.deal || '');
+    var M = G.model(it, me), src0 = { it: it, me: me, ov: {} }, deal = String(l.deal || '');
     if (/교환|전세|월세|임대/.test(deal)) M.money.label = /교환/.test(deal) ? '교환가' : deal;
     if (ed.price || (l.price && M.money.value === '—') || /전세|월세|임대/.test(deal)) M.money.value = ed.price || l.price || M.money.value;
     if (ed.area) M.specs[0].val = ed.area; else if (M.specs[0].val === '—' && l.area) M.specs[0].val = l.area;
     if (ed.zone) { M.specs[1].val = ed.zone; M.specs[1].note = ''; }
+    src0.ov = { label: M.money.label, money: M.money.value, area: M.specs[0].val, zone: M.specs[1].val }; M.src = src0;
     return M;
+  }
+  /* 손님에게 보낼 링크 — 번지·전화·준 사람·입금가를 뺀 자료만 주소에 담는다. 사진은 싣지 않는다(주소가 길어진다) */
+  function link(l, o) {
+    o = o || {};
+    return boot().then(function () {
+      /* 화면에 보이는 물건표와 같은 자료를 쓰되 번지는 항상 가린다 */
+      var x = Object.assign({}, l, { card: Object.assign({}, l.card || {}, { show: false }) });
+      delete x.card.addr;
+      var M = model(x, Object.assign({}, o, { photos: [], gb: null })), it = Object.assign({}, M.src.it);
+      ['photos', 'gb', 'gbSt', 'lat', 'lon', 'map', 'cad', 'jijukAir', 'leases'].forEach(function (k) { delete it[k]; });
+      it.id = 'guest';
+      return location.origin + '/listing/poster.html?m=' + g.KTS_BRIEF.enc({ v: 4, it: it, me: { org: M.src.me.org || '', name: M.src.me.name || '', title: M.src.me.title || '', phone: M.src.me.phone || '' }, ov: M.src.ov }) + '&g=1';
+    });
   }
   function make(l, o) {
     o = o || {};
@@ -99,5 +114,5 @@
       im.onerror = function () { URL.revokeObjectURL(u); ok(''); }; im.src = u;
     });
   }
-  g.KTS_CARD = { make: make, pdf: pdf, shrink: shrink, maskAddr: maskAddr, scrub: scrub, noLoan: noLoan };
+  g.KTS_CARD = { make: make, link: link, pdf: pdf, shrink: shrink, maskAddr: maskAddr, scrub: scrub, noLoan: noLoan };
 })(window);

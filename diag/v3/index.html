@@ -1338,6 +1338,21 @@ function initApp() {
   const P = new URLSearchParams(location.search), q0 = P.get('addr') || P.get('q');
   if (q0) { $('#addr').value = q0; run(q0).then(() => { if (P.get('s3d') === '1') open3d(); }); }
 }
+/* 한꺼번에 진단 — 매물장이 화면 없이 부른다. 어디서 왜 막혔는지를 출처별로 돌려준다 (잠금을 연 뒤에만) */
+window.__dx = async function (addr) {
+  if (!window.__v2auth) throw new Error('locked');
+  const my = ++seq, S = { addr: String(addr || '').trim() }, n0 = (window.__v2errs || []).length, t0 = Date.now(); let e = '', cells = [];
+  DEED = null; ST = S;
+  try { await diagnose(S, my); } catch (x) { e = 'js'; (window.__v2errs = window.__v2errs || []).push('dx: ' + ((x && x.message) || x)); }
+  if (my !== seq) return { e: 'cut' };
+  if (S.geoErr) e = S.geoErr === 'addr' ? 'addr' : 'net'; else if (S.noParcel) e = S.parcelErr ? 'cad' : 'parcel'; else if (!S.parsed && !e) e = 'js';
+  if (!e) try { cells = buildCells(S); } catch (x) { e = 'js'; window.__v2errs.push('cells: ' + ((x && x.message) || x)); }
+  const f = [];
+  if (!e) { if (S.landErr) f.push('토지대장'); if (S.chErr) f.push('토지특성'); if (S.useErr) f.push('토지이용계획'); if (S.bldgErr) f.push('건축물대장'); if (S.nearErr) f.push('도로 접면'); if (!S.slope) f.push(S.slopeErr === 'big' ? '경사(필지가 넓음)' : '경사'); if (S.priceErr) f.push('실거래가'); }
+  const own = [2, 21, 22];   /* 등기부를 올려야 나오는 칸은 세지 않는다 */
+  const pick = s => cells.filter(c => c.s === s && !own.includes(c.i)).map(c => c.t + ' — ' + stripTags(c.v));
+  return { e: e, f: f, b: pick('bad'), w: pick('warn'), at: Date.now(), ms: Date.now() - t0, ref: S.refined || '', js: (window.__v2errs || []).slice(n0, n0 + 2).map(String) };
+};
 function unlock() {
   $('#gate').hidden = true; $('#app').hidden = false;
   try { document.documentElement.setAttribute('data-v2', 'open'); } catch (e) { }

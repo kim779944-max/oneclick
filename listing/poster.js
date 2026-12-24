@@ -28,7 +28,32 @@
     n.textContent = msg || '';
     n.className = 'en-note' + (kind ? ' ' + kind : '');
   }
+  /* 손님 링크(?m=) — 주소에 담긴 자료로만 그린다. 이 기기의 매물·명함은 읽지도 고치지도 않는다 */
+  var GUEST = null;
+  function guestOf(code) {
+    var d = null; try { d = KTS_BRIEF.dec(code); } catch (e) { }
+    if (!d || typeof d !== 'object') return null;
+    if (d.v === 4 && d.it) return { it: d.it, me: d.me || {}, ov: d.ov || {} };
+    var m = d.money || {}, c = d.broker || {};   /* 전자명함이 이미 보낸 옛 링크 */
+    return { it: { id: 'guest', title: d.title || '', addr: d.addr || '', point: d.point || '', price: m.sale || m.exchange || null, loan: m.loan || null, deposit: m.deposit || null, photos: [], gb: null, gbSt: 'none' },
+      me: { org: c.org || '', name: c.name || '', title: c.title || '', phone: c.phone || '' }, ov: { spec: (d.specs || []).map(function (x) { return [x[0], x[1]]; }), money: '', label: String(m.label || '').replace(/\s/g, '') } };
+  }
+  function plate(a, b) {
+    var c = document.createElement('canvas'); c.width = 1200; c.height = 800; var x = c.getContext('2d'); x.fillStyle = '#13233f'; x.fillRect(0, 0, 1200, 800); x.textAlign = 'center';
+    [[a || '위치 문의', 375, 72, '#fff'], [b || '물건', 465, 54, '#ffa347'], ['자세한 위치는 문의해 주세요', 550, 36, '#b9c7db']].forEach(function (t) { var z = t[2]; do { x.font = '800 ' + z + 'px "Noto Sans KR","Malgun Gothic",sans-serif'; z -= 2; } while (x.measureText(t[0]).width > 1000 && z > 20); x.fillStyle = t[3]; x.fillText(t[0], 600, t[1]); });
+    return c.toDataURL('image/jpeg', 0.9);
+  }
+  function guestBoot() {
+    GUEST = qs('m') ? guestOf(qs('m')) : null;
+    if (!GUEST) return false;
+    IT = GUEST.it; IT.photos = [plate(IT.addr, IT.kind)];
+    document.documentElement.classList.add('guest');
+    var st = document.createElement('style'); st.textContent = '.guest .entry,.guest #entry,.guest #btnTools,.guest #hint,.guest #btnBack,.guest .kts-bb,.guest #enNote,.guest #pvNote{display:none!important}'; document.head.appendChild(st);
+    var en = document.getElementById('enNote'); if (en && en.closest('section')) en.closest('section').style.display = 'none';
+    return true;
+  }
   function me() {
+    if (GUEST) return GUEST.me;
     try { return (window.KTSProfile && KTSProfile.me()) || LS('kts_bc_me', {}) || {}; } catch (e) { return LS('kts_bc_me', {}) || {}; }
   }
   function saveMe(p) { LSSet('kts_bc_me', p); }
@@ -38,7 +63,7 @@
   function findItem(id) { var l = items(); for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
   function saveItem(it) {
     it = it || IT;
-    if (!it) return;
+    if (!it || GUEST) return;
     var l = items(), hit = -1;
     for (var i = 0; i < l.length; i++) if (l[i].id === it.id) hit = i;
     if (hit >= 0) l[hit] = it; else l.unshift(it);
@@ -49,6 +74,14 @@
   function buildModel() {
     if (IT && IT.photos) IT.photos = IT.photos.filter(Boolean).slice(0, 6);
     M = IT ? G.model(IT, me()) : null;
+    if (GUEST && M) {
+      var o = GUEST.ov;
+      if (o.label) M.money.label = o.label;
+      if (o.money) M.money.value = o.money;
+      if (o.area) M.specs[0].val = o.area;
+      if (o.zone) { M.specs[1].val = o.zone; M.specs[1].note = ''; }
+      (o.spec || []).forEach(function (x) { M.specs.forEach(function (y) { var k = y.lab || ''; if (y.val === '—' && x[1] && k && String(x[0]).replace(/\s/g, '') === String(k).replace(/\s/g, '')) y.val = x[1]; }); });
+    }
   }
   function render() {
     var pwrap = $('#pwrap');
@@ -142,6 +175,7 @@
   }
   var edKey = null;
   function bindEdits(root) {
+    if (GUEST) return;
     Array.prototype.forEach.call(root.querySelectorAll('[data-edit]'), function (el) {
       el.addEventListener('click', function (ev) {
         ev.preventDefault(); ev.stopPropagation();
@@ -200,6 +234,7 @@
 
   /* ---------------- 사진 칸 눌러 바꾸기 ---------------- */
   function bindSlots(root) {
+    if (GUEST) return;
     Array.prototype.forEach.call(root.querySelectorAll('.pb-slot'), function (el) {
       el.style.cursor = 'pointer';
       el.addEventListener('click', function (ev) {
@@ -726,15 +761,17 @@
     var HAND = null;
     try { HAND = JSON.parse(sessionStorage.getItem('kts_poster_hand') || 'null'); if (HAND) sessionStorage.removeItem('kts_poster_hand'); } catch (e) { }
     /* 388 — bizcard 는 ?item=, 매물장은 ?id= 로 연다 — 둘 다 받는다 */
-    var id = qs('id') || qs('item');
+    var guest = guestBoot();
+    if (!guest && qs('m')) toast('링크가 잘렸거나 올바르지 않아요 — 보내 주신 분께 다시 받아 주세요', 6000);
+    var id = guest ? '' : qs('id') || qs('item');
     var L = items();
-    IT = id ? findItem(id) : null;
+    if (!guest) IT = qs('m') ? null : id ? findItem(id) : null;
     if (id && !IT) toast('넘어온 매물을 이 기기에서 찾지 못했습니다 — 아래에 새로 만들어 주세요', 4200);
-    if (!IT) {
+    if (!IT && !qs('m')) {
       var last = LS(STATE, '');
       IT = last ? findItem(last) : null;
     }
-    if (!IT) {
+    if (!IT && !qs('m')) {
       var star = L.filter(function (x) { return x.starred; });
       IT = star[0] || null;
     }
@@ -754,7 +791,7 @@
         setTimeout(function () { var g = $('#enGo'); if (g && !g.disabled) g.click(); }, 80);
       }
     }
-    if (IT) {
+    if (IT && !guest) {
       LSSet(STATE, IT.id);
       /* 주소는 있는데 4대 공부가 비어 있으면 조용히 한 번 채운다 */
       if (IT.addr && (!IT.gb || !IT.gb.char)) setTimeout(function () { lookup(false); }, 500);

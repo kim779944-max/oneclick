@@ -14,6 +14,7 @@
       if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return;
       if (document.documentElement.getAttribute('data-no-back') === '1') return;
       if (document.querySelector('.kts-bb')) return;
+      try { if (window.top !== window.self && /^\/listing2\//.test(window.parent.location.pathname)) return; } catch (e) { }   /* 자동매물장 안에서 열리면 뒤로 단추가 이미 있다 */
 
       /* 이미 뒤로 가기가 있으면 두 줄이 되지 않게 그대로 둔다 */
       var nodes = document.querySelectorAll('a, button, .back');

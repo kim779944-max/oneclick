@@ -44,12 +44,13 @@
     var names = (data.people || []).map(function (p) { return p && p.name; }).filter(function (n) { return n && n.length > 1; });
     var mine = (data.listings || []).filter(function (l) { return l.contact && (l.status || '유효') === '유효'; });
     var cur = S.items || [], by = {}; cur.forEach(function (x) { by[x.id] = x; });
-    var next = mine.map(function (l) { return convert(l, names, by[PRE + l._id]); });
+    var kept = mine.filter(function (l) { return l.bc && by[l.bc]; });   /* 이 기기에서 직접 넣어 둔 원래 물건 — 사진·대장이 그대로 있으니 겹쳐 만들지 않는다 */
+    var next = mine.filter(function (l) { return kept.indexOf(l) < 0; }).map(function (l) { return convert(l, names, by[PRE + l._id]); });
     var all = next.concat(cur.filter(function (x) { return String(x.id).indexOf(PRE) !== 0; }));
-    seen = {}; next.forEach(function (x) { seen[x.id] = x.starred; });
+    seen = {}; next.forEach(function (x) { seen[x.id] = x.starred; }); kept.forEach(function (l) { seen[l.bc] = !!by[l.bc].starred; });
     var changed = JSON.stringify(all) !== JSON.stringify(cur);
     S.items = all; if (changed) { disk(all); repaint(); }
-    say('자동매물장과 이어져 있어요 · 컨택한 물건 ' + next.length + '건');
+    say('자동매물장과 이어져 있어요 · 내 명함 물건 ' + mine.length + '건');
   }
   function sync(force) {
     if (busy || (!force && Date.now() - last < 15000)) return; busy = true; last = Date.now();
@@ -62,7 +63,7 @@
   function push(ch, n) {
     return post({ mode: 'load' }).then(function (j) {
       if (!j || !j.ok || !j.data) throw j;
-      var hit = 0; j.data.listings.forEach(function (l) { var c = ch[PRE + l._id]; if (c) { Object.assign(l, c); hit = 1; } });
+      var hit = 0; j.data.listings.forEach(function (l) { var c = ch[PRE + l._id] || (l.bc && ch[l.bc]); if (c) { Object.assign(l, c); hit = 1; } });
       return hit ? post({ mode: 'save', baseRev: j.rev, data: j.data }) : { ok: true };
     }).then(function (r) { if (r && r.ok) return; if (r && r.code === 'stale' && n > 0) return push(ch, n - 1); throw r; });
   }
@@ -77,5 +78,5 @@
   document.addEventListener('click', function () { setTimeout(check, 400); }, true);   /* 별표 단추가 누름을 막아도 받게 먼저 듣는다 */
   new MutationObserver(line).observe(document.getElementById('v-list'), { childList: true });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
-  var s = document.createElement('script'); s.src = '/listing2/v2/card.js?v=20261224a'; s.onload = function () { sync(true); }; document.head.appendChild(s);
+  var s = document.createElement('script'); s.src = '/listing2/v2/card.js?v=20261224b'; s.onload = function () { sync(true); }; document.head.appendChild(s);
 })(window);
