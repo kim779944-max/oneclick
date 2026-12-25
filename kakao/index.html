@@ -448,7 +448,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 <script src="/shared/jibun-bulk.js?v=20261225a"></script>
 <script src="/shared/vision-ocr.js?v=20261225a"></script>
 <script src="/shared/recent-addr.js"></script><!--064: 최근 조회 주소-->
-<script src="/shared/multi-parcel.js?v=20261225g"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261225i"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script>
 (function (g) {
   'use strict';
@@ -926,7 +926,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       mode: 'single', addr: S.refined || S.addr, no: S.jibun || S.addr, fmt: fmt, parcels: ps.length ? ps : null, mok: S.jimok || '', area: S.landArea || 0, calc: calc, jiga: S.jiga || 0, gosi: S.gosi || '', jigaTotal: ps.length ? jigaSum() : 0,
       bldg: bg, use: S.use ? UI.uses(S.use, { lawIsUQ: lawIsUQ, useName: useName }) : null, useMiss: !S.use && (!!M.use || late), moves: mv,
       pnu: S.pnu || '', lad: S.lad || null, ladMiss: !!S.ladMiss || dead, chars: S.chars || [], expos: S.expos || [], expoMiss: !!S.expoMiss, expoWait: !!S.expoWait, expoPart: !!S.expoPart, at: S.bookAt || 0,
-      rings: S.rings, ringArea: S.rings && S.rings.length ? ringArea(S.rings, S.lat) : 0, ll: isFinite(+S.lat) && isFinite(+S.lon) && !!S.lat,
+      rings: S.rings, around: S.around || [], ringArea: S.rings && S.rings.length ? ringArea(S.rings, S.lat) : 0, ll: isFinite(+S.lat) && isFinite(+S.lon) && !!S.lat,
       slope: S.slope, slopeWhy: slopeEnd ? slopeT : '', meng: S.meng === 'suspect' && /개인 사도/.test(S.mengLine || '') ? 'priv' : S.meng || '', touch: S.touch, roadSide: S.roadSide || '',
       price: S.price, saleWhy: /받는 중/.test(why) ? '응답 지연' : why.split(' — ')[0].split('. ')[0], saleMiss: !!M.sale, span: (why.match(/\d{4}\.\d\d~\d{4}\.\d\d/) || [''])[0],
       kind: S.kind || '', unit: /아파트|오피스텔|빌라/.test(S.kind || '') || (!!S.multi && S.kind !== '토지'), deed: R, owner: R && R.owner ? g.KTS_DEED.mask(R.owner) : '', guard: S.guard,
@@ -1209,7 +1209,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     var my2 = 40 / 111132, mx = 40 / (111320 * Math.cos(s * RAD));
     S.nearArgs = [rings, pr];
     return Promise.all([
-      cap(K.feat('LP_PA_CBND_BUBUN', 'BOX(' + [w - mx, s - my2, e + mx, n2 + my2].join(',') + ')', 1000)).catch(function () { return null; }),
+      cap(K.feat('LP_PA_CBND_BUBUN', 'BOX(' + [w - mx, s - my2, e + mx, n2 + my2].join(',') + ')', 1000)).then(function (fs) { if (my === seq) { S.around = (fs || []).map(function (x) { return { pnu: x.properties.pnu, no: x.properties.jibun, rings: [].concat.apply([], polys(x.geometry)) }; }); } return fs; }).catch(function () { return null; }),
       cap(K.ned('getLandCharacteristics', pr.pnu, 'landCharacteristicss', { numOfRows: 30 })).catch(function () { return []; })
     ]).then(function (r) {
       if (my !== seq) return;
