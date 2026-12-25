@@ -234,7 +234,7 @@
       var busy = KM.run, k = busy ? live().indexOf(busy) + 1 : 0;
       return '<h2>묶음 요약</h2>' + (busy ? '<p class="s">조회 중 ' + k + '/' + s.n + ' — ' + esc(busy.q) + '</p>' : '')
         + '<div class="grid kmsum">'
-        + cell('필지 수', '총 ' + s.n + '필지', '성공 ' + s.ok.length + ' · 실패 ' + s.fail + (s.dup ? ' · 중복 ' + s.dup : '') + (hold ? ' · 확인 대기 ' + hold : ''))
+        + cell('필지 수', '총 ' + s.n + '필지', '성공 ' + s.ok.length + ' · 실패 ' + s.fail + (s.dup ? ' · 중복 ' + s.dup : '') + (hold ? ' · 확인 대기 ' + hold + '(미포함)' : ''))
         + cell('합계 면적', s.area ? '합계 ' + pyArea(s.area) : W, [s.calc ? '지적도 계산 ' + s.calc + '필지' : '', s.noArea ? '면적 미확인 ' + s.noArea + '필지 제외' : ''].filter(Boolean).join(' · '))
         + cell('공시지가 합계', s.jiga ? num(Math.round(s.jiga)) + '원' : W, [s.jiga ? A.fmt(s.jiga) : '', ys.length === 1 ? ys[0] + ' 기준' : ys.length ? ys.join('·') + ' 기준 (연도 섞임)' : '', s.noJiga ? '공시지가 미확인 ' + s.noJiga + '필지 제외' : ''].filter(Boolean).join(' · '), 1)
         + cell('용도지역', u.length ? u.slice(0, 4).map(function (x) { return esc(x) + ' ' + s.use[x]; }).join(' · ') + (u.length > 4 ? ' · 외 ' + (u.length - 4) : '') : W, u.length && s.noUse ? '용도지역 미확인 ' + s.noUse + '필지' : '', 1)
