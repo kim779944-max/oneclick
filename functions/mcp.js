@@ -115,8 +115,8 @@ function textResult(text, structuredContent) {
 
 function diagGuide(args) {
   const address = requireAddress(args);
-  const url = urlWithQuery('/diag/', address);
-  const sun3dUrl = url + '&s3d=1';
+  const url = urlWithQuery('/kakao/', address);
+  const sun3dUrl = urlWithQuery('/diag/', address) + '&s3d=1';
   const slopeUrl = urlWithQuery('/slope/', address);
   const gongbuUrl = urlWithQuery('/gongbu/', address);
   const rightsUrl = SITE + '/rights/';

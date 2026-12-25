@@ -89,7 +89,7 @@ function parcel(p) {
   const rows = [['지번', p.address], ['지목', f.jimok], ['면적', f.area], ['개별공시지가', f.price], ['공시지가 총액(참고)', f.totalT], ['용도지역', f.zone], ['도로 접면(공부상)', roadCell(p)], ['경사도', f.slope]];
   const body = `<h1>${esc(f.name)}</h1>
 <p class="sum">${esc(sum)}</p>
-<a class="cta" href="/diag/?addr=${q}&amp;from=diag_land">1초 진단으로 이 필지 이어서 보기</a>
+<a class="cta" href="/kakao/?addr=${q}&amp;from=kakao_land">1초 진단으로 이 필지 이어서 보기</a>
 <section><h2>핵심 정보</h2>
 <table><tbody>
 ${rows.map(([a, b]) => `<tr><th scope="row">${a}</th><td>${esc(b)}</td></tr>`).join('\n')}
@@ -124,7 +124,7 @@ pages.push(['/land/gyeonggi/', page({
   body: `<h1>경기도 필지 정보</h1>
 <p class="sum">지번 하나하나의 면적·지목·공시지가·용도지역·경사도를 공공데이터 그대로 정리합니다.</p>
 <section><h2>시·군 고르기</h2><ul class="list"><li><a href="/land/gapyeong/"><b>가평군</b><span>${groups.map(([e, a]) => e + ' ' + a.length).join(' · ')}</span></a></li></ul></section>
-<section><h2>찾는 지번이 없나요?</h2><p>주소를 넣으면 같은 공공데이터로 바로 확인해 드립니다.</p><a class="cta" href="/diag/">1초 진단 열기</a></section>
+<section><h2>찾는 지번이 없나요?</h2><p>주소를 넣으면 같은 공공데이터로 바로 확인해 드립니다.</p><a class="cta" href="/kakao/">1초 진단 열기</a></section>
 <p class="legal">현장조사 전 참고용입니다. 공공데이터 기준(기준일: ${upd})이며 법적 판단·인허가 결과가 아닙니다. 소유자 정보는 공개하지 않습니다. <a href="/land/gapyeong/sitemap-gapyeong.xml">가평군 전체 목록(XML)</a></p>` })]);
 /* /land/index.html 은 기존 1호 통합 화면(면적·경사도·4대 공부)이다 — 절대 덮어쓰지 않는다 */
 if (pages.some(([p]) => !/^\/land\/(?:gyeonggi|gapyeong)\//.test(p))) throw new Error('생성 범위를 벗어난 경로');

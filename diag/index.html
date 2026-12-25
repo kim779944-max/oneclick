@@ -460,7 +460,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         <label class="hb-ck" for="hbP-bldg"><input type="checkbox" id="hbP-bldg"><span>건축물대장(세움터)</span><em data-hbp="bldg"></em></label>
         <label class="hb-ck" for="hbP-land"><input type="checkbox" id="hbP-land"><span>토지·임야대장</span><em data-hbp="land"></em></label>
         <label class="hb-ck" for="hbP-use"><input type="checkbox" id="hbP-use"><span>토지이용계획확인원(정부24)</span><em data-hbp="use"></em></label>
-        <p class="hb-note">공식 직인 발급(등기고·틸코)은 업데이트 예정(API 연동 대기)입니다. 백업 발급 경로(apick)도 준비해 두었고, 연결되면 이 자리에서 켜집니다.</p>
+        <p class="hb-note">등기부 1통 2,400원 · 토지+건물 2통 4,800원(부가세 별도) — 유료 열람은 준비 중입니다. 지금은 무료 열람분만 바로 뽑을 수 있습니다.</p>
       </div>
     </div>
 
@@ -493,8 +493,8 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   var $ = function (s) { return document.querySelector(s); }, root = $('#diag'), D = root.dataset, P = new URLSearchParams(location.search);
   var K = g.KTSK = { state: {} }, seq = 0, file = null;
   var VW = ((window.KTS_GOV||{}).vwKey||''), DOM = 'autooneclick.com', n = 0;
-  // 예정 단가(원, 부가세 별도) — 확정 전 가안. 등기고·틸코 키 연결 회차에 실제 견적으로 교체
-  var HB_PRICE = { deed: 1190, bldg: 100, land: 100, use: 100 };
+  // 등기부 1통당 2,400원(부가세 별도) · 토지+건물 2통은 2배
+  var HB_PRICE = { deed: 2400, bldg: 100, land: 100, use: 100 };
   function err() { D.errs = +D.errs + 1; }
   g.addEventListener('error', function (e) { if (e.message) err(); });
   g.addEventListener('unhandledrejection', err);
@@ -1934,6 +1934,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   function go(a) {
     var v = (a == null ? $('#kAddr').value : a).trim();
     if (v.length < 2) return;
+    if (g.__diagAuto) g.__diagAuto = 0; else { location.href = '/kakao/?q=' + encodeURIComponent(v); return; }   /* 063 — 손으로 넣은 주소는 /kakao/ 로, ?q=·?addr= 자동 실행만 여기서 */
     if (document.activeElement) document.activeElement.blur();
     $('#kErr').hidden = true;
     if (KM && KM.text(v)) return;   /* 059 — 2필지 이상일 때만 묶음 화면. 1필지는 아래 그대로 */
@@ -2722,6 +2723,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         s += Pd.length ? '<p class="hb-tot">합계 ' + num(tot) + '원<span class="hb-vat">부가세 별도</span><span class="hb-vat">예정</span></p>'
           : '<p class="hb-tot">0원 (열람·브리핑용 무료)</p>';
         s += '<p class="s">' + n2 + '필지 × ' + docs + '서류 = ' + (n2 * docs) + '건</p>';
+        if (Pd.indexOf('deed') >= 0) s += '<p class="s">등기부 1통당 2,400원 · 토지+건물 2통 4,800원 · 부가세 별도</p>';
       }
       hbEl('hbSum').innerHTML = s;
       var run = hbEl('hbRun'), pay = hbEl('hbPay'), msg = hbEl('hbMsg'), rf = hbEl('hbRunFree');
@@ -3054,7 +3056,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         if (!HB.list.length) return;
         HB.st = 'paid-wait';
         var m = hbEl('hbMsg');
-        m.innerHTML = '<b>업데이트 예정(API 연동 대기)</b> — 공식 직인 발급(등기고·틸코) 연동 준비 중입니다. 지금은 무료 열람용만 바로 뽑을 수 있습니다.';
+        m.innerHTML = '<b>유료 등기부 열람 준비 중</b> — 등기부 1통 2,400원(토지+건물 2통 4,800원 · 부가세 별도) 연동 준비 중입니다. 지금은 무료 열람용만 바로 뽑을 수 있습니다.';
         if (window.KTS_KMONG) { var kw = document.createElement('span'); kw.style.display = 'block'; m.appendChild(kw); KTS_KMONG.show('pack', kw, { noCopy: true }); }   /* 036 — 결제창 없음 · 크몽 새 창 */
         m.hidden = false; hbSync(true);
       });
@@ -3098,7 +3100,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   if (PQ.length >= 2 && PQ.length <= 100) {
     var ll = String(P.get('ll') || '').split(','), pp = String(P.get('pnu') || '');
     if (/^\d{19}$/.test(pp) && ll.length === 2 && isFinite(+ll[0]) && isFinite(+ll[1]) && +ll[0] > 124 && +ll[0] < 132 && +ll[1] > 33 && +ll[1] < 39) PRE = { q: PQ, pnu: pp, lon: +ll[0], lat: +ll[1] };
-    $('#kAddr').value = PQ; if (P.get('addr')) ENTRY = PQ; ready(); go();
+    $('#kAddr').value = PQ; if (P.get('addr')) ENTRY = PQ; ready(); g.__diagAuto = 1; go();
   }
 
   /* ?from=diag_* 유입을 숫자로만 센다. 개인정보 0 · 실패하면 조용히 끝 */
@@ -3116,6 +3118,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 
 </script>
 <script>window.KTS_CTA_CFG={kind:'pack',mount:'#kmCta'};</script>
+<script src="/shared/deed-paid.js?v=20261225a"></script>
 <script src="/shared/kmong-cta.js?v=20261218f"></script>
 </body>
 </html>

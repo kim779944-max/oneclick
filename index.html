@@ -521,7 +521,7 @@ input::placeholder,textarea::placeholder{color:#6f82a0}
         <label class="hb-ck" for="hbP-bldg"><input type="checkbox" id="hbP-bldg"><span>건축물대장(세움터)</span><em data-hbp="bldg"></em></label>
         <label class="hb-ck" for="hbP-land"><input type="checkbox" id="hbP-land"><span>토지·임야대장</span><em data-hbp="land"></em></label>
         <label class="hb-ck" for="hbP-use"><input type="checkbox" id="hbP-use"><span>토지이용계획확인원(정부24)</span><em data-hbp="use"></em></label>
-        <p class="hb-note">공식 직인 발급(등기고·틸코)은 업데이트 예정(API 연동 대기)입니다. 백업 발급 경로(apick)도 준비해 두었고, 연결되면 이 자리에서 켜집니다.</p>
+        <p class="hb-note">등기부 1통 2,400원 · 토지+건물 2통 4,800원(부가세 별도) — 유료 열람은 준비 중입니다. 지금은 무료 열람분만 바로 뽑을 수 있습니다.</p>
       </div>
     </div>
 
@@ -540,6 +540,7 @@ input::placeholder,textarea::placeholder{color:#6f82a0}
 <section class="doors" id="doors">
   <h2 class="dh">손님이 바로 쓰는 부동산 도구</h2>
   <div class="dgrid">
+    <a href="/kakao/"><b>5대 공부</b><span>등기부+4대 공부 · 1통 2,400원</span></a>
     <a href="/slope/"><b>경사도</b><span>지번 한 줄 → 경사·화살표 지도</span></a>
     <a href="/rights/"><b>권리분석</b><span>공부·규제·경사·진입로</span></a>
     <a href="/gongbu/"><b>4대 공부</b><span>토지·건축물대장·지적도·이용계획</span></a>
@@ -589,8 +590,8 @@ input::placeholder,textarea::placeholder{color:#6f82a0}
   var $ = function (s) { return document.querySelector(s); }, root = $('#kakao'), D = root.dataset, P = new URLSearchParams(location.search);
   var K = g.KTSK = { state: {} }, seq = 0, file = null;
   var VW = ((window.KTS_GOV||{}).vwKey||''), DOM = 'autooneclick.com', n = 0;
-  // 예정 단가(원, 부가세 별도) — 확정 전 가안. 등기고·틸코 키 연결 회차에 실제 견적으로 교체
-  var HB_PRICE = { deed: 1190, bldg: 100, land: 100, use: 100 };
+  // 등기부 1통당 2,400원(부가세 별도) · 토지+건물 2통은 2배
+  var HB_PRICE = { deed: 2400, bldg: 100, land: 100, use: 100 };
   function err() { D.errs = +D.errs + 1; }
   g.addEventListener('error', function (e) { if (e.message) err(); });
   g.addEventListener('unhandledrejection', err);
@@ -1765,6 +1766,7 @@ input::placeholder,textarea::placeholder{color:#6f82a0}
   function go(a) {
     var v = (a == null ? $('#kAddr').value : a).trim();
     if (v.length < 2) return;
+    if (P.get('q') || P.get('addr')) location.replace('/kakao/?q=' + encodeURIComponent(v)); else location.href = '/kakao/?q=' + encodeURIComponent(v); return;   /* 063 — 1초 진단은 /kakao/ 한 곳. 아래는 되돌리기용으로 남김 */
     if (document.activeElement) document.activeElement.blur();
     $('#kErr').hidden = true;
     run(v);
@@ -1782,7 +1784,8 @@ input::placeholder,textarea::placeholder{color:#6f82a0}
   g.addEventListener('popstate', function () { if (skip) { skip = false; return; } if (+D.step === 2) step(1); });
 
   $('#kDeedOnly').addEventListener('click', function (e) {
-    e.preventDefault();    K.state = { addr: '', price: null, kind: null };
+    e.preventDefault(); location.href = '/kakao/?from=kakao_deed'; return;   /* 063 */
+       K.state = { addr: '', price: null, kind: null };
     $('#kOut').innerHTML = '<div class="card"><h2>등기부만으로 진단</h2><p class="s" style="margin:0">아래에 등기부를 올리면 권리·보증금을 계산합니다. 주소를 함께 넣으면 시세·공시지가와 낙찰가까지 계산합니다.</p></div>';
     $('#kGuard').innerHTML = ''; $('#kDeed').classList.add('on');
     $('#kNote').innerHTML = NOTE.deed;
@@ -2500,6 +2503,7 @@ input::placeholder,textarea::placeholder{color:#6f82a0}
         s += Pd.length ? '<p class="hb-tot">합계 ' + num(tot) + '원<span class="hb-vat">부가세 별도</span><span class="hb-vat">예정</span></p>'
           : '<p class="hb-tot">0원 (열람·브리핑용 무료)</p>';
         s += '<p class="s">' + n2 + '필지 × ' + docs + '서류 = ' + (n2 * docs) + '건</p>';
+        if (Pd.indexOf('deed') >= 0) s += '<p class="s">등기부 1통당 2,400원 · 토지+건물 2통 4,800원 · 부가세 별도</p>';
       }
       hbEl('hbSum').innerHTML = s;
       var run = hbEl('hbRun'), pay = hbEl('hbPay'), msg = hbEl('hbMsg'), rf = hbEl('hbRunFree');
@@ -2822,7 +2826,7 @@ input::placeholder,textarea::placeholder{color:#6f82a0}
         if (!HB.list.length) return;
         HB.st = 'paid-wait';
         var m = hbEl('hbMsg');
-        m.innerHTML = '<b>업데이트 예정(API 연동 대기)</b> — 공식 직인 발급(등기고·틸코) 연동 준비 중입니다. 지금은 무료 열람용만 바로 뽑을 수 있습니다.';
+        m.innerHTML = '<b>유료 등기부 열람 준비 중</b> — 등기부 1통 2,400원(토지+건물 2통 4,800원 · 부가세 별도) 연동 준비 중입니다. 지금은 무료 열람용만 바로 뽑을 수 있습니다.';
         if (window.KTS_KMONG) { var kw = document.createElement('span'); kw.style.display = 'block'; m.appendChild(kw); KTS_KMONG.show('pack', kw, { noCopy: true }); }   /* 036 — 결제창 없음 · 크몽 새 창 */
         m.hidden = false; hbSync(true);
       });
