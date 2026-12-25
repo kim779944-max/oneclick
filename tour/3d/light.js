@@ -9,7 +9,8 @@
 uniform sampler2D colorTexture;uniform highp sampler2D depthTexture;varying vec2 v_textureCoordinates;
 uniform mat4 toL;uniform vec4 cam;uniform vec2 px;uniform vec4 kk;uniform vec4 gold;uniform vec4 twr;
 float hs(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
-float zd(vec2 uv){return exp2(texture2D(depthTexture,uv).r*log2(cam.w-cam.z+1.))-1.+cam.z;}
+/* cam.z>0 로그 깊이, cam.z<0 보통 깊이(로그 깊이를 못 쓰는 폰) */
+float zd(vec2 uv){float d=texture2D(depthTexture,uv).r;if(cam.z<0.){float n=-cam.z;return n*cam.w/(cam.w-d*(cam.w-n));}return exp2(d*log2(cam.w-cam.z+1.))-1.+cam.z;}
 vec3 eye(vec2 uv){float z=zd(uv);return vec3((uv*2.-1.)*cam.xy*z,-z);}
 vec3 sky(float y){return mix(mix(vec3(.050,.070,.125),vec3(.008,.013,.032),clamp(y*2.2,0.,1.)),mix(vec3(.98,.50,.24),vec3(.17,.20,.40),smoothstep(0.,.55,y)),kk.y);}
 vec3 shade(vec2 uv,out vec3 e,out vec3 p,out float wall,out vec3 c){
@@ -74,7 +75,7 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
   function time() {
     var m = Math.floor(T), y = new Date(Date.now() + 324e5).getUTCFullYear(), a = sun(y, md[0], md[1], m).alt, p = function (x) { return (x < 10 ? '0' : '') + x; };
     $('lb').textContent = p(Math.floor(m / 60)) + ':' + p(m % 60);
-    $('lm').textContent = mode === 'auto' ? md[0] + '월 ' + md[1] + '일 하루 · 해 ' + (a > 0 ? '높이 ' + a.toFixed(0) + '°' : '진 뒤') + ' · 창 불빛은 연출입니다' : a > 0 ? md[0] + '월 ' + md[1] + '일 · 해 높이 ' + a.toFixed(0) + '° · 실제 건물 모형으로 본 참고용 그림자입니다' : md[0] + '월 ' + md[1] + '일 · 해가 떠 있지 않은 시각입니다';
+    $('lm').textContent = mode === 'auto' ? md[0] + '월 ' + md[1] + '일 하루 · 해 ' + (a > 0 ? '높이 ' + a.toFixed(0) + '°' : '진 뒤') + ' · 창 불빛은 연출입니다' + (NS ? code() : '') : a > 0 ? md[0] + '월 ' + md[1] + '일 · 해 높이 ' + a.toFixed(0) + '° · 실제 건물 모형으로 본 참고용 그림자입니다' : md[0] + '월 ' + md[1] + '일 · 해가 떠 있지 않은 시각입니다';
     if (!play || Math.abs(+$('lr').value - m) >= 1) $('lr').value = m;
     if (!v) return; v.clock.currentTime = C.JulianDate.fromDate(new Date(Date.UTC(y, md[0] - 1, md[1], 0, 0) + T * 6e4 - 324e5));
     /* 해 높이에 따라 낮→노을→밤이 이어진다. 해가 낮으면 그림자를 끄고 불을 켠다 */
@@ -157,13 +158,20 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
       lamps();
     }).catch(function () { });
   }
+  /* 어떤 폰이든 깊이 한 장으로 읽히게 맞춘다: 로그 깊이가 되면 켜고, 안 되면 가까운 쪽을 잘라 한 구간으로 그린다 */
+  function depth() {
+    var x = s.context; if (x.fragmentDepth && !Q.get('nolog')) { if (!s.logarithmicDepthBuffer) s.logarithmicDepthBuffer = true; }
+    else { if (s.logarithmicDepthBuffer) s.logarithmicDepthBuffer = false; s.farToNearRatio = 1e9; v.camera.frustum.near = Math.max(1, Math.min(40, (v.camera.positionCartographic.height - g0) * .06)); }
+  }
+  function code() { var l = s._view.frustumCommandsList; return ' [' + (s.logarithmicDepthBuffer ? 'L' : 'H') + (s.context.fragmentDepth ? 1 : 0) + (s.context.depthTexture ? 1 : 0) + '·' + l.length + '·' + (v.resolutionScale || 1) + ']'; }
   function stage() {
+    depth(); s.preUpdate.addEventListener(depth);
     var M = new C.Matrix4(), P = new C.Cartesian2(), W = new C.Cartesian4(), KK = new C.Cartesian4();
     NS = new C.PostProcessStage({ fragmentShader: FS, uniforms: {
       gold: function () { return gv; }, twr: function () { return tv; }, toL: function () { return C.Matrix4.multiplyTransformation(inv, v.camera.inverseViewMatrix, M); },
       kk: function () { KK.x = K; KK.y = G; KK.z = zmin; KK.w = LIT; return KK; },
       px: function () { P.x = 1 / s.drawingBufferWidth; P.y = 1 / s.drawingBufferHeight; return P; },
-      cam: function () { var f = v.camera.frustum, l = s._view.frustumCommandsList[0]; W.y = Math.tan(f.fovy / 2); W.x = W.y * f.aspectRatio; W.z = l ? l.near : .1; W.w = l ? l.far : 5e5; return W; } } });
+      cam: function () { var f = v.camera.frustum, l = s._view.frustumCommandsList[0]; W.y = Math.tan(f.fovy / 2); W.x = W.y * f.aspectRatio; W.z = (l ? l.near : .1) * (s.logarithmicDepthBuffer ? 1 : -1); W.w = l ? l.far : 5e5; return W; } } });
     s.postProcessStages.add(NS);
   }
   bar.addEventListener('click', function (e) {
