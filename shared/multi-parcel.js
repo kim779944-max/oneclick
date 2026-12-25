@@ -760,7 +760,7 @@
       var hoJ = p && p.ho && hqq && hqq.st === 'ok' && hqq.m2 && c.jiga > 0 ? Math.round(hqq.n * c.jiga) : 0;
       var unitL = c.unit || !!(p && p.ho && !hoJ), jtL = hoJ || jt, r0 = p && p.sale && jtL ? jtL / p.sale * 100 : 0;
       add('sale', M ? 'none' : W.sale ? '' : p ? 'info' : 'none', M ? NQ : p ? p.where + ' ' + p.n + '건 · ㎡당 ' + per(p.perM) : '자료 없음 — ' + (c.saleWhy || '시세를 받지 못했습니다'), null,
-        p && p.ho ? '최근 6개월 같은 동 집합상가 매매의 ㎡당 중위 × 이 호 전유면적 기준입니다 — 면적이 다른 호 거래도 ㎡당 단가로 견줬습니다. 감정평가가 아닙니다.' : '최근 6개월 같은 시·군·구 실거래(면적 ±25%) 기준입니다. 보정률은 당사 참고 기준이며 감정평가가 아닙니다.', { acts: M || W.sale ? [] : (c.saleMiss ? ['re:sale'] : []).concat(c.kind ? ['price'] : []) });
+        p && p.ho ? '최근 6개월 같은 동 집합상가 매매 중 이 호 전유면적 ±25% 안의 거래로 ㎡당 중위를 내어 × 이 호 전유면적 기준입니다. 감정평가가 아닙니다.' : '최근 6개월 같은 시·군·구 실거래(면적 ±25%) 기준입니다. 보정률은 당사 참고 기준이며 감정평가가 아닙니다.', { acts: M || W.sale ? [] : (c.saleMiss ? ['re:sale'] : []).concat(c.kind ? ['price'] : []) });
       add('level', M ? 'none' : W.sale ? '' : unitL ? 'none' : r0 ? (r0 >= 100 ? 'warn' : 'info') : 'none',
         M ? NQ : unitL ? (c.unit ? '해당 없음 — 공시지가는 단지·건물 전체 기준' : '해당 없음 — 호의 대지권 공시지가 미확인') : r0 ? (hoJ ? '대지권 공시지가가 시세의 ' + num(r0, r0 < 10 ? 1 : 0) + '%' : '공시지가가 시세의 ' + num(r0) + '%') : '자료 없음 — 시세 미확인',
         [[hoJ ? '대지권 공시지가' : '공시지가 합계', hoJ ? won(hoJ) : jt ? won(jt) : M ? '미조회' : '미확인'], ['추정 시세', p ? won(p.sale) : M ? '미조회' : '미확인'], ['비율', r0 && !unitL ? num(r0, r0 < 10 ? 1 : 0) + '%' : '계산하지 않음'], ['판단', unitL ? '집합·단지는 한 세대 시세와 비교하지 않음' : r0 >= 100 ? '추정 시세가 공시지가보다 낮음 — 거래 조건 확인' : r0 ? '추정 시세가 공시지가보다 높음' : '비교할 시세 없음']],

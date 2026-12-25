@@ -448,7 +448,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 <script src="/shared/jibun-bulk.js?v=20261225a"></script>
 <script src="/shared/vision-ocr.js?v=20261225a"></script>
 <script src="/shared/recent-addr.js?v=20261225a"></script><!--064: 최근 조회 주소-->
-<script src="/shared/multi-parcel.js?v=20261225r"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261225s"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script>
 (function (g) {
   'use strict';
@@ -1553,19 +1553,19 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       }).map(function (x) {
         var ar = +String(x[sc[1]] || '').replace(/[,\s]/g, '') || 0, amt = +String(x.dealAmount || '').replace(/[,\s]/g, '') * 1e4;
         return { v: amt / ar, amt: amt, ar: ar, umd: String(x.umdNm || '').trim() };
-      }).filter(function (x) { return x.ar > 0 && x.v > 0 && (jipHo || Math.abs(x.ar - area) <= area * 0.25); });   /* 656 — 집합상가는 호마다 면적이 달라 면적 ±25%로 거르지 않는다(㎡당 중위로 견줌) */
+      }).filter(function (x) { return x.ar > 0 && x.v > 0 && Math.abs(x.ar - area) <= area * 0.25; });   /* 656 — 집합상가는 비교 면적(area)이 건물 연면적이 아니라 그 호 전유면적이다 */
       var same = list.filter(function (x) { return umd && x.umd === umd; });
       var use = sure.length >= 3 ? { a: sure, where: '마스킹 지번 역매칭 정확매칭' } : same.length >= 3 ? { a: same, where: umd } : list.length >= 3 ? { a: list, where: '같은 시·군·구' } : null;
       if (!use) {
         S.price = null;
         setCell('sale', '');
-        setCell('salewhy', (jipHo ? '최근 6개월에 같은 동 집합상가 매매가 3건이 안 됩니다 — 시세를 직접 넣어 주세요.' : '최근 6개월에 비슷한 면적(±25%) 거래가 3건이 안 됩니다 — 시세를 직접 넣어 주세요.') + (mtLine && !jipHo ? '<br>' + mtLine : ''));
+        setCell('salewhy', '최근 6개월에 ' + (jipHo ? '집합상가 같은 면적(±25%)' : '비슷한 면적(±25%)') + ' 거래가 3건이 안 됩니다 — 시세를 직접 넣어 주세요.' + (mtLine && !jipHo ? '<br>' + mtLine : ''));
         setCell('perM', ''); setCell('cnt', list.length ? String(list.length) + '건' : ''); gemeLine(); return;
       }
       var perM = median(use.a.map(function (x) { return x.v; })), sale = perM * area;
       S.price = { sale: sale, perM: perM, n: use.a.length, where: use.where, kind: kind, ho: jipHo ? (S.ho.ho + '호') : '' };
       setCell('sale', fmt(sale) + ' <small>추정</small>');
-      setCell('salewhy', esc(use.where) + ' ' + esc(jipHo ? '집합상가' : kind) + ' 매매 ' + use.a.length + '건의 ㎡당 중위 × ' + num(area, 2) + '㎡ (' + span + (sure.length >= 3 ? (jipHo ? ' · 같은 건물 지번 일치' : ' · 건축년도·연면적 대조') : jipHo ? ' · ' + esc(S.ho.ho) + '호 전유면적 기준 · 면적 무관' : ' · 면적 ±25%') + ')' + (mtLine && !jipHo ? '<br>' + (sure.length >= 3 ? '' : '역매칭 정확 ' + mt.sure.length + '건뿐 — ' + esc(use.where) + ' 면적 기준<br>') + mtLine : ''));
+      setCell('salewhy', esc(use.where) + ' ' + esc(jipHo ? '집합상가' : kind) + ' 매매 ' + use.a.length + '건의 ㎡당 중위 × ' + num(area, 2) + '㎡ (' + span + (sure.length >= 3 ? (jipHo ? ' · 같은 건물 지번 일치' : ' · 건축연도·연면적 대조') : jipHo ? ' · ' + esc(S.ho.ho) + '호 전유면적 ±25%' : ' · 면적 ±25%') + ')' + (mtLine && !jipHo ? '<br>' + (sure.length >= 3 ? '' : '역매칭 정확 ' + mt.sure.length + '건뿐 — ' + esc(use.where) + ' 면적 기준<br>') + mtLine : ''));
       setCell('perM', perTxt(perM));
       setCell('cnt', use.a.length + '건');
       gemeLine();
