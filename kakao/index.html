@@ -24,7 +24,6 @@ header{background:#080e1e;color:#fff;border-bottom:1px solid var(--line);padding
 .band{position:relative;display:flex;align-items:center;gap:8px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:15px;color:#c9d1d8}
 .brand i{width:12px;height:12px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px var(--acc)}
-#kH1{font-size:clamp(28px,5vw,46px);line-height:1.08;margin:10px 0 14px;font-weight:800;letter-spacing:-.02em}
 #kForm{display:flex;gap:8px;flex-wrap:wrap}#kForm .kmw{flex:1 1 260px}#kFileSt{flex:1 1 100%;order:3;margin:4px 0 0}
 #kAddr{height:52px;min-height:52px;border-radius:12px;padding:0 52px 0 16px;font-size:17px;font-weight:700}
 .go{height:52px;padding:0 26px;border:0;border-radius:12px;background:var(--acc);color:#fff;font-family:inherit;font-weight:800;font-size:17px;cursor:pointer}
@@ -34,6 +33,8 @@ header{background:#080e1e;color:#fff;border-bottom:1px solid var(--line);padding
 .prog b{display:block;height:100%;width:0;background:var(--acc);transition:width .15s}
 body:has(#kakao[data-step="3"]) header .bar{display:none}
 @media (max-width:480px){.go{flex:1 1 100%}}
+/* 064 — 폰 결과 화면: 23칸이 스크롤 없이 한 화면에 들어오게 머리 부분만 얇게 */
+@media (max-width:600px){body:has(#kakao[data-step="2"]) header{padding:8px 0 6px}body:has(#kakao[data-step="2"]) .bar{margin-top:6px}body:has(#kakao[data-step="2"]) .prog{height:4px}#kakao[data-step="2"]{padding-top:8px}#kOut .q{margin-bottom:4px;font-size:16px;line-height:1.35}#kOut .q small{font-size:11.5px;margin-top:0}}
 main{max-width:1240px;margin:auto;padding:16px 16px calc(30px + env(safe-area-inset-bottom))}
 #kSv,#kDeed,#kCta,#kToDiag,#kNote,#kmCta,.kOld{max-width:760px;margin-left:auto!important;margin-right:auto!important}section[data-step="3"]{max-width:520px;margin:auto}
 /* 062 — 예전 카드는 값·저장용으로 살려 두고 화면에서만 감춘다(hidden 속성이 아니라 CSS — 저장 대상에서 빠지지 않게) */
@@ -56,7 +57,7 @@ input:focus,textarea:focus,.chip:focus-visible,a:focus-visible,button:focus-visi
 .btn:disabled{opacity:1;background:#26324a;color:#cdd8e8;border-color:#3c4d6e;box-shadow:none;cursor:default}   /* 034 P1-6 — 흐림(opacity) 대신 색으로: 대비 4.5:1 이상 */
 .btn2{margin-top:10px;background:var(--panel);border:1px solid var(--line);font-size:15px;font-weight:700;min-height:50px}
 .hint{margin:12px 0 0;color:var(--mute);font-size:12.5px;line-height:1.6}
-.hint a{color:var(--ink);font-weight:700}
+.hint a{color:var(--ink);font-weight:700}.kgo{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:8px}.kgo a{display:inline-flex;align-items:center;min-height:44px}
 .err a{color:inherit}.err{margin:12px 0 0;padding:12px;border-radius:12px;background:#3a1620;color:#ffb3ab;font-size:14px}
 .back{display:inline-flex;align-items:center;min-height:44px;color:var(--mute);font-size:13px;text-decoration:none}
 .q{margin:0 0 12px;font-size:18px;font-weight:800;line-height:1.45}
@@ -275,21 +276,13 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 </head>
 <body>
 <header><div class="wrap">
-  <div class="band"><div class="brand"><i></i><b id="ttl">부동산 1초 진단</b></div><button type="button" class="kmenu-btn" id="kMenuBtn" aria-label="이 화면 바로가기 메뉴" aria-controls="kMenuPanel" aria-expanded="false" aria-haspopup="true" hidden><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 4h14M2 9h14M2 14h14"/></svg></button><div class="kmenu" id="kMenuPanel" role="menu" aria-label="이 화면 바로가기" hidden></div></div>
+  <div class="band"><div class="brand"><i></i><b id="ttl" role="heading" aria-level="1">부동산 1초 진단</b></div><button type="button" class="kmenu-btn" id="kMenuBtn" aria-label="이 화면 바로가기 메뉴" aria-controls="kMenuPanel" aria-expanded="false" aria-haspopup="true" hidden><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 4h14M2 9h14M2 14h14"/></svg></button><div class="kmenu" id="kMenuPanel" role="menu" aria-label="이 화면 바로가기" hidden></div></div>
   <section data-step="1">
-    <h1 id="kH1">주소 하나로 23칸에<br>불이 켜집니다</h1>
     <label class="t" for="kAddr">주소 또는 지번</label>
-    <form id="kForm"><div class="kmw"><input type="text" id="kAddr" inputmode="text" enterkeyhint="search" autocomplete="off" placeholder="예: 서울 동대문구 장안동 310-4"><button type="button" class="kmclip" id="kAddrClip" aria-label="사진·PDF로 지번 읽기" title="사진·PDF로 지번 읽기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.6 5.6 0 0 1-7.9-7.9l8.9-8.9a3.7 3.7 0 0 1 5.3 5.3l-8.9 8.8a1.9 1.9 0 0 1-2.7-2.6l8.2-8.1"/></svg></button><input type="file" id="kAddrFile" accept="image/*,application/pdf" multiple hidden></div><button type="button" class="go" id="kGo" disabled>1초 진단</button></form>
-    <div class="chips"><i>예시</i>
-      <span class="chip" role="button" tabindex="0" data-q="서울 동대문구 장안동 310-4">장안동 310-4</span>
-      <span class="chip" role="button" tabindex="0" data-q="경기도 포천시 화현면 화현리 산 302-3">포천 화현리 산 302-3</span>
-      <span class="chip" role="button" tabindex="0" data-q="남양주시 오남읍 양지리 95-1">남양주 양지리 95-1</span>
-    </div>
+    <form id="kForm"><div class="kmw"><input type="text" id="kAddr" inputmode="text" enterkeyhint="search" autocomplete="off" placeholder="지번 · 주소 · 도로명을 넣어 주세요"><button type="button" class="kmclip" id="kAddrClip" aria-label="사진·PDF로 지번 읽기" title="사진·PDF로 지번 읽기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.6 5.6 0 0 1-7.9-7.9l8.9-8.9a3.7 3.7 0 0 1 5.3 5.3l-8.9 8.8a1.9 1.9 0 0 1-2.7-2.6l8.2-8.1"/></svg></button><input type="file" id="kAddrFile" accept="image/*,application/pdf" multiple hidden></div><button type="button" class="go" id="kGo" disabled>1초 진단</button></form>
+    <div class="chips" id="kRecent" aria-label="최근 조회" hidden></div>
     <p class="err" id="kErr" role="alert" hidden></p>
-    <p class="hint">공시지가·면적·지목·건축물 · 참고 실거래가 · 경사도·맹지·사도 · 3D 드론뷰를 <b>한 화면에</b>.<br>등기부를 올리면 선순위 채권·대항력·최우선변제·낙찰가 안전선까지 이어서 계산합니다.</p>
-    <p class="hint">등기부만 있으세요? <a href="#" id="kDeedOnly">등기부로 보증금 지킴이 →</a></p>
-    <p class="hint">여러 필지 서류 한꺼번에 — <a href="#" id="hbOpen">한방발급 →</a></p>
-    <p class="hint">1차 참고용 · 측량·법률 판단 아님 · 지금은 무료</p>
+    <p class="hint kgo"><a href="#" id="kDeedOnly">등기부로 보증금 지킴이 →</a><a href="#" id="hbOpen">한방발급 →</a></p>
   </section>
   <div class="bar"><div class="prog" role="progressbar" aria-label="확인한 칸" aria-valuemin="0" aria-valuemax="100"><b id="pb"></b></div></div>
 </div></header>
@@ -454,7 +447,8 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 <script src="/shared/addr-fix.js?v=20261224n"></script><!--037: 읍·면·동 오타 보정 + 백업 주소 조회-->
 <script src="/shared/jibun-bulk.js?v=20261225a"></script>
 <script src="/shared/vision-ocr.js?v=20261225a"></script>
-<script src="/shared/multi-parcel.js?v=20261225e"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/recent-addr.js"></script><!--064: 최근 조회 주소-->
+<script src="/shared/multi-parcel.js?v=20261225f"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script>
 (function (g) {
   'use strict';
@@ -659,19 +653,19 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         + '<p class="s">인접 도 필지가 개인·법인 사도인 경우 — 국공유 도로에 이미 접해 있으면 별도 승낙서 불필요</p>'
         + '<p class="s">지정되지 않은 개인 사도만 도로로 쓰는 경우에만 건축법 제45조 제1항에 따라 소유자 사용승낙(또는 건축위원회 심의) 필요</p>';
     } else if (o.m === 'short') {
-      h = '<div class="big warn">접도 부족 의심 — 접한 길이 ' + m1(o.len) + 'm</div>'
+      h = '<div class="big warn">도로 접면 ' + m1(o.len) + 'm — 확인 필요</div>'
         + '<p>현장·도로 폭 확인 필요 · 건축법 제44조 제1항은 ' + MENG_MIN + 'm 이상을 요구합니다</p>'
         + '<p>접한 도로 필지: <b>' + road.slice(0, 3).map(function (x) { return esc(x.no) + '(도) ' + m1(x.len) + 'm'; }).join(' · ') + '</b></p>';
     } else if (o.m === 'suspect') {
       h = o.priv
         ? '<div class="big warn">확인 필요 — 개인 사도 여부·소유자 확인</div><p>지목이 확인되지 않는 필지에만 접해 있습니다</p><p class="s">지정되지 않은 개인 사도만 도로로 쓰는 경우 건축법 제45조 제1항에 따라 소유자 사용승낙(또는 건축위원회 심의)이 필요합니다</p>'
-        : '<div class="big bad">맹지 의심</div><p>접한 필지에 도로가 없습니다</p><p class="s">지정되지 않은 개인 사도만 도로로 쓰는 경우에만 건축법 제45조 제1항에 따라 소유자 사용승낙(또는 건축위원회 심의) 필요</p>';
+        : '<div class="big warn">도로 접한 필지 없음 — 확인 필요</div><p>지적도에서 접한 도로 필지를 찾지 못했습니다</p><p class="s">지정되지 않은 개인 사도만 도로로 쓰는 경우에만 건축법 제45조 제1항에 따라 소유자 사용승낙(또는 건축위원회 심의) 필요</p>';
     } else {
       h = miss('meng');
     }
     return h;
   }
-  function mengLine(o) { return o.m === 'yes' ? '맹지 아님 · 도로 접면 ' + MENG_MIN + 'm 이상' : o.m === 'short' ? '접도 부족 의심 — 접한 길이 ' + m1(o.len) + 'm' : o.m === 'suspect' ? (o.priv ? '확인 필요 — 개인 사도 여부·소유자 확인' : '맹지 의심') : '미확인 — 다시 시도'; }
+  function mengLine(o) { return o.m === 'yes' ? '맹지 아님 · 도로 접면 ' + MENG_MIN + 'm 이상' : o.m === 'short' ? '도로 접면 ' + m1(o.len) + 'm — 확인 필요' : o.m === 'suspect' ? (o.priv ? '확인 필요 — 개인 사도 여부·소유자 확인' : '도로 접한 필지 없음 — 확인 필요') : '미확인 — 다시 시도'; }
   /* 검수용 창구 — 가짜 접면 목록으로 판정만 돌려 본다 (예: K.mengTest([{no:'345-2',mok:'도',len:1.2}])) */
   K.mengTest = function (list, failed) { var o = mengOf(list, failed); return { m: o.m, text: mengLine(o) }; };
   /* 033 — 3상태: 값 / 미확인 — 다시 시도 / 자료 없음 */
@@ -695,6 +689,29 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     }
     return go(2);
   }
+  /* 064 — 전유부·공용부분(호별). 표제부가 있을 때만 부르고, 100행씩 최대 6쪽 */
+  function expo(pnu) {
+    var U = 'https://apis.data.go.kr/1613000/BldRgstHubService/getBrExposPubuseAreaInfo?serviceKey=' + ((window.KTS_GOV || {}).dgKey || '') + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu.charAt(10) === '2' ? 1 : 0) + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&_type=json&numOfRows=100&pageNo=', out = { items: [], total: 0, complete: false };
+    function page(n, left) {
+      var u = U + n;
+      return fetch((window.KTS_GOV ? KTS_GOV.dg(u) : u), { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined }).then(function (r) { return r.json(); }).then(function (j) {
+        var b = j.response && j.response.body; if (!b) throw new Error('hub'); return b;
+      }).catch(function (e) { if (!left) throw e; return wait(900).then(function () { return page(n, left - 1); }); });
+    }
+    function go(n) {
+      return page(n, 1).then(function (b) {
+        var a = [].concat((b.items && b.items.item) || []); out.items = out.items.concat(a); out.total = +b.totalCount || out.items.length;
+        if (!a.length || a.length < 100 || out.items.length >= out.total) { out.complete = out.items.length >= out.total; return out; }
+        return n >= 6 ? out : go(n + 1);
+      }, function (e) { if (n === 1) throw e; return out; });   /* 뒤쪽만 못 받으면 받은 만큼(일부 표시) */
+    }
+    return go(1);
+  }
+  function expoLoad(S, pnu, my) {
+    S.expoWait = 1;
+    cap(expo(pnu), 30000).then(function (e) { if (my !== seq) return; S.expos = e.items; S.expoPart = !e.complete; }, function () { if (my === seq) S.expoMiss = 1; }).then(function () { if (my !== seq) return; S.expoWait = 0; roomsSoon(); });
+  }
+  K.expo = expo;
   K.slope = slope; K.touching = touching; K.ned = ned; K.title = title; K.split = split;
   /* 검수용 — 지도 그림·범례·역할을 밖에서도 부를 수 있게 */
   K.mapSnap = function () { return mapSnap(); };
@@ -901,12 +918,14 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     if (!S.t0) { S.t0 = Date.now(); clearTimeout(lateT); lateT = setTimeout(roomsSync, LATE + 200); }
     var late = dead || Date.now() - S.t0 > LATE, many = (S.parcels || []).length > 1, calc = /지적도 계산/.test(cellText('area')), sc = $('#kOut [data-k="slope"] .bd');
     var bookW = !late && (many ? !S.landArea : !S.titles || /받는 중/.test(cellText('booknote')));
-    var mv = (S.move || []).filter(function (x) { return x.ladMvmnDe; }).sort(function (x, y) { return String(y.ladMvmnDe).localeCompare(String(x.ladMvmnDe)); }).map(function (x) { return { d: String(x.ladMvmnDe), t: String(x.ladMvmnPrvonshCodeNm || '').trim() }; });
+    var mv = UI.movesOf(S.move);   /* 064 — 최신순 · 빈 괄호·중복 제거 */
     var bg = { list: T, miss: !!M.bldg || dead || !S.titles || many, raw: !T.length && !!S.bldgRaw }, slopeT = sc ? sc.textContent.trim() : '', slopeEnd = !!S.slopeMiss || /매우 넓어|계산하지 않/.test(slopeT);
-    var ps = (S.parcels || []).map(function (p, i) { return { no: p.jibun, mok: many ? p.mok : S.jimok, area: p.area, calc: calc && !many, jiga: p.jiga, gosi: many ? p.gosi : S.gosi, moved: i ? '' : mv[0] ? mv[0].d + ' ' + mv[0].t : '', use: i ? [] : S.use ? UI.uses(S.use, { lawIsUQ: lawIsUQ, useName: useName }) : [], useMiss: i ? true : !!M.use || dead, bldg: many ? null : bg }; });
+    var ps = (S.parcels || []).map(function (p, i) { return { no: p.jibun, mok: many ? p.mok : S.jimok, area: p.area, calc: calc && !many, jiga: p.jiga, gosi: many ? p.gosi : S.gosi, moved: i ? '' : mv[0] ? mv[0].d + ' ' + mv[0].t : '', use: i ? [] : S.use ? UI.uses(S.use, { lawIsUQ: lawIsUQ, useName: useName }) : [], useMiss: i ? true : !!M.use || dead, bldg: many ? null : bg,
+      pnu: p.pnu || S.pnu, lad: many ? p.lad || null : S.lad || null, ladMiss: many ? !p.lad : !!S.ladMiss || dead, chars: i ? [] : S.chars || [], moves: i ? [] : mv, expos: i ? [] : S.expos || [], expoMiss: !i && !!S.expoMiss, expoWait: !i && !!S.expoWait }; });
     return {
       mode: 'single', addr: S.refined || S.addr, no: S.jibun || S.addr, fmt: fmt, parcels: ps.length ? ps : null, mok: S.jimok || '', area: S.landArea || 0, calc: calc, jiga: S.jiga || 0, gosi: S.gosi || '', jigaTotal: ps.length ? jigaSum() : 0,
       bldg: bg, use: S.use ? UI.uses(S.use, { lawIsUQ: lawIsUQ, useName: useName }) : null, useMiss: !S.use && (!!M.use || late), moves: mv,
+      pnu: S.pnu || '', lad: S.lad || null, ladMiss: !!S.ladMiss || dead, chars: S.chars || [], expos: S.expos || [], expoMiss: !!S.expoMiss, expoWait: !!S.expoWait, expoPart: !!S.expoPart, at: S.bookAt || 0,
       rings: S.rings, ringArea: S.rings && S.rings.length ? ringArea(S.rings, S.lat) : 0, ll: isFinite(+S.lat) && isFinite(+S.lon) && !!S.lat,
       slope: S.slope, slopeWhy: slopeEnd ? slopeT : '', meng: S.meng === 'suspect' && /개인 사도/.test(S.mengLine || '') ? 'priv' : S.meng || '', touch: S.touch, roadSide: S.roadSide || '',
       price: S.price, saleWhy: /받는 중/.test(why) ? '응답 지연' : why.split(' — ')[0].split('. ')[0], saleMiss: !!M.sale, span: (why.match(/\d{4}\.\d\d~\d{4}\.\d\d/) || [''])[0],
@@ -920,10 +939,10 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     roomT = 0;
     var sig = $('#kSig'), S = K.state; if (!sig || +D.step !== 2) return;
     var old = $('#kOut .kOld'), samp = !!$('#kOut .sample');   /* 저장된 조회값(예시) 화면에서는 23칸을 켜지 않는다 */
-    if (samp) { sig.hidden = true; $('#kAlert').hidden = true; old.classList.add('all'); old.removeAttribute('aria-hidden'); if (RB) RB.drop(); return; }
+    if (samp) { sig.hidden = true; old.classList.add('all'); old.removeAttribute('aria-hidden'); if (RB) RB.drop(); return; }
     if (!RB || !sig.contains(RB.host)) {
       if (RB) RB.drop();
-      RB = UI.board({ host: $('#rooms'), alert: function () { return $('#kAlert'); }, addr: function () { return K.state.refined || K.state.addr || ''; }, tab: function () { RB.tab(false); }, act: roomAct });
+      RB = UI.board({ host: $('#rooms'), addr: function () { return K.state.refined || K.state.addr || ''; }, act: roomAct });
       RB.tab = UI.tabWire($('#tRooms'), $('#tSum'), $('#rooms'), $('#sum'), roomsSync);
       $('#sum').addEventListener('click', function (e) {
         var b = e.target.closest('button'); if (!b) return; var h = K.paper.html($('#kSumPaper'));
@@ -954,7 +973,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   /* ---------- 결과 틀 ---------- */
   function frame(addr) {
     var e3 = encodeURIComponent(String(addr || ''));
-    return '<button type="button" class="alert" id="kAlert" hidden>' + (UI ? UI.ALERT : '') + '</button><p class="q">' + esc(addr) + '</p>'
+    return '<p class="q">' + esc(addr) + '</p>'
       + '<div class="kOld' + (UI ? '' : ' all') + '" aria-hidden="' + !!UI + '"><div class="card vd" id="kVd"><b>한눈 판정</b><em id="kVdMiss" hidden>일부 미확인</em><span id="kVdT">조회 중…</span></div>'
       + card('book', '공시지가 · 면적 · 지목 · 건축물',
         '<div class="grid">'
@@ -1017,7 +1036,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     put('slope', slopeHtml(v.slope));
     put('meng', v.meng === 'yes'
       ? '<div class="big good">맹지 아님 · 도로 접면 있음</div><p>토지사용승낙서 불필요 <span class="s">(근거: 건축법 제44조 제1항 — 대지가 ' + MENG_MIN + 'm 이상 도로에 접하면 접도 의무 충족 · 접한 길이는 실시간 조회에서 확인)</span></p><p>접한 도로 필지: <b>' + v.road + '(도)</b></p>' + (v.side ? '<p>공부상 도로접면: <b>' + v.side + '</b></p>' : '')
-      : '<div class="big bad">맹지 의심</div><p>접한 필지에 도로가 없습니다.</p>' + (v.side ? '<p>공부상 도로접면: <b>' + v.side + '</b></p>' : '') + '<p class="bad">공부와 지적이 다릅니다 — 토지대장·지적도 확인</p>');
+      : '<div class="big warn">도로 접한 필지 없음 — 확인 필요</div><p>지적도에서 접한 도로 필지를 찾지 못했습니다.</p>' + (v.side ? '<p>공부상 도로접면: <b>' + v.side + '</b></p>' : '') + '<p class="bad">공부와 지적이 다릅니다 — 토지대장·지적도 확인</p>');
     setCell('sale', ''); setCell('salewhy', '통신이 막혀 실거래는 받지 못했습니다.');
     return true;
   }
@@ -1067,6 +1086,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       setCell('jibun', esc(jb.no) + (jb.mok ? '(' + esc(jb.mok) + ')' : ''));
       setCell('jiga', S.jiga ? num(S.jiga, 0) + '원/㎡' + (S.gosi ? ' <small>(' + esc(S.gosi) + ')</small>' : '') : '');
       vdUpdate(); S.land = [c, my]; toDiag();
+      if (g.KTSRecentAddr) KTSRecentAddr.add({ q: a2d, lat: c.lat, lon: c.lon });   /* 064 — 조회에 성공한 주소만 최근 목록 맨 앞으로 */
       set3dLinks(c.addr || a2d);
       condWait(slopeCard(rings, my), near(rings, pr, my), useCard(S.pnu, my));
       book(c, pr, jb, my);
@@ -1138,7 +1158,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       .sort(function (x, y) { return String(y.ladMvmnDe).localeCompare(String(x.ladMvmnDe)); });
     if (mv.length) {
       h += '<div class="lu"><b>토지 이동(변동) 사유</b><table class="tbl lm"><tr><th>일자</th><th>사유</th></tr>'
-        + mv.slice(0, 8).map(function (x) { return '<tr><td>' + esc(x.ladMvmnDe) + '</td><td>' + esc(x.ladMvmnPrvonshCodeNm || '') + '</td></tr>'; }).join('')
+        + mv.slice(0, 8).map(function (x) { return '<tr><td>' + esc(x.ladMvmnDe) + '</td><td>' + esc(UI ? UI.clean(x.ladMvmnPrvonshCodeNm) : x.ladMvmnPrvonshCodeNm || '') + '</td></tr>'; }).join('')
         + '</table></div>';
     }
     return h || '<p class="s">자료 없음 — 토지이음(eum.go.kr)에서 확인하세요.</p>';
@@ -1219,15 +1239,18 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     return Math.abs(sum) / 2;
   }
   function book(c, pr, jb, my) {
-    var S = K.state; S.bookArgs = [c, pr, jb];
+    var S = K.state; S.bookArgs = [c, pr, jb]; S.lad = null; S.chars = []; S.expos = []; S.ladMiss = S.expoMiss = S.expoWait = S.expoPart = 0;
     return Promise.all([
-      cap(K.ned('ladfrlList', pr.pnu, 'ladfrlVOList')).catch(function () { return []; }),
+      cap(K.ned('ladfrlList', pr.pnu, 'ladfrlVOList', null, true)).catch(function () { return 'err'; }),   /* 064 — '없음'과 '못 받음'을 구분 */
       cap(K.ned('getLandCharacteristics', pr.pnu, 'landCharacteristicss', { numOfRows: 30 })).catch(function () { return []; }),
       cap(K.feat('LT_C_BLDGINFO', 'POINT(' + c.lon + ' ' + c.lat + ')', 5)).catch(function () { return null; }),
       cap(K.title(pr.pnu)).catch(function () { return 'err'; })
     ]).then(function (r) {
       if (my !== seq) return;
       if (S.miss) delete S.miss.bldg;
+      if (r[0] === 'err') { S.ladMiss = 1; r[0] = []; }
+      S.lad = r[0][0] || {}; S.chars = r[1]; S.bookAt = Date.now();   /* 064 — 01 양식(축척·연도별 공시지가) */
+      if (r[3] !== 'err' && r[3].length) expoLoad(S, pr.pnu, my);
       var L = r[0][0] || {}, CH = (r[1].sort(function (a, b) { return String(b.stdrYear || '').localeCompare(String(a.stdrYear || '')); })[0]) || {};
       var jp = jigaPick(S.jiga, S.gosi, CH.pblntfPclnd, CH.stdrYear);   /* 033 — 최신 기준연도 우선 · 연도 병기 */
       if (jp.jg && (jp.jg !== S.jiga || String(jp.yr) !== String(S.gosi))) {
@@ -1716,11 +1739,15 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   $('#kGo').addEventListener('click', function () { go(); });
   $('#kAddr').addEventListener('input', ready);
   $('#kAddr').addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
-  Array.prototype.forEach.call(document.querySelectorAll('.chip[data-q]'), function (c) {
-    function pick() { $('#kAddr').value = c.getAttribute('data-q'); ready(); go(); }
-    c.addEventListener('click', pick);
-    c.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
-  });
+  /* 064 — 예시 칩 대신 내가 조회한 주소(최신순 4개). 저장·중복 정리는 shared/recent-addr.js 그대로 */
+  function recent() {
+    var a = KTSRecentAddr.list().slice(0, 4), e = $('#kRecent'); e.hidden = !a.length;
+    e.innerHTML = a.length ? '<i>최근 조회</i>' + a.map(function (x) { return '<span class="chip" role="button" tabindex="0" data-q="' + esc(x.q) + '">' + esc(KTSRecentAddr.short(x.q)) + '</span>'; }).join('') : '';
+  }
+  function pick(e) { var c = e.target.closest('.chip[data-q]'); if (!c) return; e.preventDefault(); $('#kAddr').value = c.getAttribute('data-q'); ready(); go(); }
+  $('#kRecent').addEventListener('click', pick);
+  $('#kRecent').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') pick(e); });
+  if (g.KTSRecentAddr) { recent(); KTSRecentAddr.on(recent); }
   function back1() { if (history.state && history.state.k === 2) history.replaceState(null, ''); step(1); }   /* 033 — 결과 화면 뒤로가기는 저장바의 버튼 하나 */
   K.back1 = back1;
   g.addEventListener('popstate', function () { if (skip) { skip = false; return; } if (+D.step === 2) step(1); });
@@ -2044,7 +2071,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   }
   function analyzeParcels(list) {
     var S = K.state, my = ++seq; if (!list || !list.length) return;
-    S.titles = S.touch = S.move = S.t0 = null; S.slopeMiss = 0; if (S.miss) { delete S.miss.use; delete S.miss.bldg; }   /* 062 — 앞 필지의 건축물·접한 필지가 새 칸에 남지 않게 */
+    S.titles = S.touch = S.move = S.t0 = S.lad = null; S.chars = []; S.expos = []; S.slopeMiss = S.ladMiss = S.expoMiss = S.expoWait = S.expoPart = 0; if (S.miss) { delete S.miss.use; delete S.miss.bldg; }   /* 062 — 앞 필지의 건축물·접한 필지가 새 칸에 남지 않게 */
     var prefix = String(S.refined || S.addr || '').replace(/\s*(?:산\s*)?\d+(?:-\d+)?\s*$/, '').trim();
     setCell('sale', '시세 확인 중…'); setCell('salewhy', '주변 실거래를 받는 중…');
     setCell('perM', ''); setCell('cnt', ''); setCell('gap', ''); setCell('gapnote', '');
@@ -2077,9 +2104,9 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     set3dLinks(prefix + ' ' + parcels[0].jibun);
     setCell('jibun', esc(S.jibun)); setCell('jiga', ''); setCell('bldg', ''); setCell('booknote', ''); setCell('area', ''); setCell('jigatot', '');
     Promise.all(parcels.map(function (x) {
-      return K.ned('ladfrlList', x.pnu, 'ladfrlVOList').then(function (a) { var ar = +((a[0] || {}).lndpclAr) || 0; if (ar > 0) x.area = ar; }, function () { });
+      return K.ned('ladfrlList', x.pnu, 'ladfrlVOList', null, true).then(function (a) { x.lad = a[0] || {}; var ar = +x.lad.lndpclAr || 0; if (ar > 0) x.area = ar; }, function () { });
     })).then(function () {
-      if (my !== seq) return;
+      if (my !== seq) return; S.bookAt = Date.now();
       S.landArea = parcels.reduce(function (t, x) { return t + x.area; }, 0); S.area = S.landArea;
       setCell('area', num(S.landArea, 1) + '㎡ (' + num(S.landArea / 3.305785, 1) + '평) <small>합산 ' + parcels.length + '필지</small>');
       setCell('jigatot', fmt(jigaSum()) + (S.gosi ? ' <small>(' + esc(S.gosi) + ' 기준)</small>' : ''));
@@ -2259,12 +2286,21 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 
     /* ---------- 062 — 칸 한 장·한 장 요약: 고른 방향으로 A4 인쇄 · 표 전체 그림 저장 ---------- */
     function pageStyle(css) { var e = document.getElementById('kPageStyle'); if (!css) { if (e) e.remove(); return; } if (!e) { e = document.createElement('style'); e.id = 'kPageStyle'; } e.textContent = css; document.head.appendChild(e); }
-    g.addEventListener('afterprint', function () { pageStyle(''); });
+    g.addEventListener('afterprint', function () { pageStyle(''); if (UI) UI.rrnOff(); });   /* 064 — 제출용 스위치는 인쇄 1회만 */
+    function finalize(h, full) { return full || !UI ? h : UI.maskRRN(h); }   /* 064 — 마지막 문에서 한 번 더 주민번호를 가린다 */
     K.pageStyle = pageStyle;
     var PORT = '@page{size:A4 portrait;margin:12mm}';
-    function printBox(h, page) {
+    /* 064 — 양식 한 장이 A4 한 쪽을 넘으면(긴 용도·긴 사유) 그 장만 줄여 한 쪽에 맞춘다 */
+    function fitDocs(p, land) {
+      var ds = p.querySelectorAll('.kdoc'); if (!ds.length) return;
+      var css = p.style.cssText, max = (land ? 188 : 268) * 96 / 25.4;
+      p.style.cssText = 'display:block!important;position:absolute;left:-9999px;top:0;width:' + (land ? 279 : 186) + 'mm';
+      Array.prototype.forEach.call(ds, function (d) { for (var z = 1; z > .5 && d.getBoundingClientRect().height > max; ) { z -= .04; d.style.zoom = z.toFixed(2); } });
+      p.style.cssText = css;
+    }
+    function printBox(h, page, opt) {
       var p = $('#kPrint'); if (!p) { p = document.createElement('div'); p.id = 'kPrint'; p.setAttribute('aria-hidden', 'true'); document.body.appendChild(p); }
-      p.innerHTML = h; pageStyle(page);
+      p.innerHTML = finalize(h, opt && opt.fullRrn); pageStyle(page); fitDocs(p, page !== PORT);
       setTimeout(function () { try { g.print(); } catch (e) { toast('인쇄 창을 열지 못했습니다 — 이미지로 저장해 주세요'); } }, 80);
     }
     function fileOf(cv, name) {
@@ -2277,10 +2313,11 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       });
     }
     K.paper = {
-      html: function (el) { var c = el.cloneNode(true); Array.prototype.forEach.call(c.querySelectorAll('.acts'), function (x) { x.remove(); }); Array.prototype.forEach.call(c.querySelectorAll('[id]'), function (x) { x.removeAttribute('id'); }); return '<div class="paper out">' + c.innerHTML + '</div>'; },
-      print: function (h, dir) { printBox(h, dir === 'land' ? '@page{size:A4 landscape;margin:9mm}' : PORT); },
+      html: function (el) { var c = el.cloneNode(true); Array.prototype.forEach.call(c.querySelectorAll('.acts'), function (x) { x.remove(); }); Array.prototype.forEach.call(c.querySelectorAll('[id]'), function (x) { x.removeAttribute('id'); }); return finalize('<div class="paper out">' + c.innerHTML + '</div>', false); },
+      finalize: finalize,
+      print: function (h, dir, opt) { printBox(h, dir === 'land' ? '@page{size:A4 landscape;margin:9mm}' : PORT, opt); },
       shot: function (h, addr, name) {   /* 화면 밖에 펼쳐서 뜬다 — 가로 스크롤 밖의 열도 잘리지 않게 */
-        var box = document.createElement('div'); box.className = 'ppshot'; box.innerHTML = h; document.body.appendChild(box);
+        var box = document.createElement('div'); box.className = 'ppshot'; box.innerHTML = finalize(h, false); document.body.appendChild(box);
         toast('그림을 만드는 중…');
         return fonts().then(lib).then(function (h2c) {
           var W = Math.max(box.offsetWidth, box.scrollWidth), H = box.scrollHeight;
