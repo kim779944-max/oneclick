@@ -300,15 +300,20 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 .sheet .sf{color:#55637a}
 .sheet .bx{background:#f4f7fc}.sheet .bf dt,.sheet .fx small,.sheet .ck small{color:#5b6b85}.sheet .ck em{color:#14754e}.sheet .card p.s{color:#5b6b85}.sheet .card li{border-top-color:#e6ecf5}
 #kPrint{background:#fff!important}
+/* 059 — 작은 이동 메뉴 1줄 */
+.knav{background:#0f1c30;color:#e9effb;border-top:1px solid #22324e}
+.knav div{max-width:520px;margin:auto;padding:0 12px;display:flex;flex-wrap:wrap;justify-content:space-between}
+.knav a{display:inline-flex;align-items:center;min-height:36px;padding:0 4px;color:inherit;font-size:11.5px;font-weight:700;letter-spacing:-.02em;text-decoration:none;white-space:nowrap}
 </style>
 </head>
 <body>
 <div class="band"><div><b id="ttl">1초 토지·건물 종합진단</b><span>KTS 원클릭 · 주소 하나로 5가지</span></div></div>
+<nav class="knav" aria-label="도구 바로가기"><div><a href="/area/">면적그리기</a><a href="/listing2/v2/">자동매물장</a><a href="/slope/">경사도</a><a href="/gongbu/">4대 공부(한방발급)</a><a href="/contract/">계약서</a></div></nav>
 <main id="diag" data-step="1" data-errs="0">
   <section data-step="1">
     <h1>주소나 지번 하나만 넣으세요</h1>
     <label class="t" for="kAddr">주소 또는 지번</label>
-    <input type="text" id="kAddr" inputmode="text" enterkeyhint="search" autocomplete="off" placeholder="예: 서울 동대문구 장안동 310-4">
+    <div class="kmw"><input type="text" id="kAddr" inputmode="text" enterkeyhint="search" autocomplete="off" placeholder="예: 서울 동대문구 장안동 310-4"><button type="button" class="kmclip" id="kAddrClip" aria-label="사진·PDF로 지번 읽기" title="사진·PDF로 지번 읽기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.6 5.6 0 0 1-7.9-7.9l8.9-8.9a3.7 3.7 0 0 1 5.3 5.3l-8.9 8.8a1.9 1.9 0 0 1-2.7-2.6l8.2-8.1"/></svg></button><input type="file" id="kAddrFile" accept="image/*,application/pdf" multiple hidden></div>
     <div class="chips"><i>예시</i>
       <span class="chip" role="button" tabindex="0" data-q="서울 동대문구 장안동 310-4">장안동 310-4</span>
       <span class="chip" role="button" tabindex="0" data-q="경기도 포천시 화현면 화현리 산 302-3">포천 화현리 산 302-3</span>
@@ -480,6 +485,9 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 <script src="/shared/use-classify.js?v=20261220a"></script><!--041: 실거래 대조·토지 선례·용도 판정-->
 <script src="/shared/addr.js?v=20261208c"></script><script>window.KTS_ADDR_PARSE=KTS_ADDR.parse</script><!-- 043 — 주소 꼴 판별(다음 줄이 KTS_ADDR 를 새로 만들므로 따로 들고 있는다) -->
 <script src="/shared/addr-fix.js?v=20261224n"></script><!--037: 읍·면·동 오타 보정 + 백업 주소 조회-->
+<script src="/shared/jibun-bulk.js?v=20261225a"></script>
+<script src="/shared/vision-ocr.js?v=20261225a"></script>
+<script src="/shared/multi-parcel.js?v=20261225a"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script>
 (function (g) {
   'use strict';
@@ -1933,6 +1941,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     if (v.length < 2) return;
     if (document.activeElement) document.activeElement.blur();
     $('#kErr').hidden = true;
+    if (KM && KM.text(v)) return;   /* 059 — 2필지 이상일 때만 묶음 화면. 1필지는 아래 그대로 */
     if (!(PRE && PRE.q === v) && !addrOk(v)) {   /* 043 — 주소 꼴이 아니면 서버에 묻지 않고 바로 알려 준다 */
       $('#kErr').textContent = '주소를 찾을 수 없습니다 — 「동·리 + 번지」로 넣어 주세요. 예: 서울 동대문구 장안동 310-4'; $('#kErr').hidden = false; $('#kAddr').focus(); return;
     }
@@ -1949,6 +1958,11 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   function back1() { if (history.state && history.state.k === 2) history.replaceState(null, ''); step(1); }   /* 033 — 결과 화면 뒤로가기는 저장바의 버튼 하나 */
   K.back1 = back1;
   g.addEventListener('popstate', function () { if (skip) { skip = false; return; } if (+D.step === 2) step(1); });
+  /* 059 — 다필지·사진·PDF 는 shared/multi-parcel.js 한 벌이 맡고, 이 화면의 조회 함수를 그대로 빌려 쓴다 */
+  var KM = g.KTS_MULTI ? KTS_MULTI.attach({
+    page: 'diag', push: true, $: $, K: K, esc: esc, num: num, fmt: fmt, polys: polys, ringArea: ringArea, bbox: bboxOfRings, useName: useName, lawIsUQ: lawIsUQ, note: NOTE.land,
+    next: function () { return ++seq; }, cur: function () { return seq; }, step: step, ready: ready, run: run, out: out
+  }) : null;
 
   $('#kDeedOnly').addEventListener('click', function (e) {
     e.preventDefault();    K.state = { addr: '', price: null, kind: null };
@@ -3053,7 +3067,14 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       });
       hbSync();
     } catch (e) { }
-    K.hb = { state: hbStateObj, add: hbAdd, addNow: hbAddNow, clear: hbClearAll, open: function () { hbOpen(1); }, run: hbRunFree, list: function () { return HB.list.map(function (x) { return { no: x.no, mok: x.mok, area: x.area }; }); } };
+    function hbAddItems(list) {   /* 059 — 묶음에서 조회된 필지를 다시 묻지 않고 그대로 담는다 */
+      if (!list.length) return 0;
+      var n2 = 0; list.forEach(function (x) { if (hbAddItem(x, hbPre(x.addr))) n2++; });
+      hbMapEnsure(list[0].lon, list[0].lat); hbFit(bboxOfRings([].concat.apply([], list.map(function (x) { return x.rings; })))); HB.map.pre = hbPre(list[0].addr);
+      hbSync(); hbOpen(2); toast(n2 ? n2 + '필지 담았습니다' : '이미 담은 필지입니다');
+      return n2;
+    }
+    K.hb = { state: hbStateObj, add: hbAdd, addItems: hbAddItems, addNow: hbAddNow, clear: hbClearAll, open: function () { hbOpen(1); }, run: hbRunFree, list: function () { return HB.list.map(function (x) { return { no: x.no, mok: x.mok, area: x.area }; }); } };
     K.hbSheet = function () { var h = HB.html || ''; return { ok: !!h, len: h.length, imgs: (h.match(/<img/g) || []).length, blocks: (h.match(/class="card"/g) || []).length }; };
   })();
 
