@@ -36,6 +36,9 @@ vec3 q=vec3(id,a*7.+sc);float h=hs(q),h2=hs(q+17.3),blk=hs(vec3(floor(p.xy/60.),
 float on=step(1.-mix(.30+.26*blk,.82,au)*mix(kk.w,1.,au*.6),h);
 vec3 lc=mix(mix(vec3(1.,.66,.32),vec3(1.,.88,.68),h2),vec3(.80,.90,1.),step(.88,h2)*(1.-au));lc=mix(lc,vec3(1.,.64,.25),au*.7);
 col+=wall*lc*mix(mix(.20,.44,au)*kk.w,win*on*(.65+.85*h2),cr)*mix(1.,1.2,au)*N*(1.-tw);
+float hill=step(twr.z,30.)*step(20.,twr.z)*smoothstep(1100.,650.,distance(p.xy,twr.xy))*smoothstep(twr.w-150.,twr.w-95.,p.z);
+if(hill>0.&&tw<.5){float near=smoothstep(260.,60.,distance(p.xy,twr.xy)),st=(1.-smoothstep(.05,.17,mx-mn))*smoothstep(.16,.42,L);
+col+=hill*N*(st*vec3(.52,.33,.15)*(.55+.75*near)+(1.-smoothstep(.75,.3,abs(n.z)))*near*vec3(.10,.065,.032)+smoothstep(.75,.3,abs(n.z))*near*vec3(.24,.15,.07));}
 if(tw>.5){float y=p.z-twr.w+6.,q1=fract(hue)*4.,sd=smoothstep(.75,.3,abs(n.z));
 vec3 A=vec3(.20,.50,1.),B=vec3(.22,.85,.62),Cc=vec3(.66,.38,1.),D2=vec3(1.,.80,.56);
 vec3 tc=q1<1.?mix(A,B,smoothstep(.55,1.,q1)):q1<2.?mix(B,Cc,smoothstep(.55,1.,q1-1.)):q1<3.?mix(Cc,D2,smoothstep(.55,1.,q1-2.)):mix(D2,A,smoothstep(.55,1.,q1-3.));
@@ -47,7 +50,7 @@ col+=N*(sd*mix(mix(fl,wn*.85+tc*.16,pod),wn*.7,low)*(1.-top)+top*an*(L*.6+.35));
 col=mix(col,sky(.06),smoothstep(2500.,26000.,dist)*.75);
 return col;}
 void main(){vec2 uv=v_textureCoordinates;vec3 e,p,c,c0=texture2D(colorTexture,uv).rgb;float w;
-float lk=clamp(min(c0.r,c0.b)-c0.g,0.,1.);if(lk>.30&&abs(c0.r-c0.b)<.12){gl_FragColor=vec4(mix(vec3(.10,.085,.075),mix(mix(vec3(.105,.066,.036),vec3(.30,.175,.070),smoothstep(.52,.66,lk)),vec3(1.,.76,.43)*(1.-kk.y*.35),smoothstep(.74,.95,lk)),kk.x),1.);return;}
+float lk=clamp(min(c0.r,c0.b)-c0.g,0.,1.);if(lk>.30&&abs(c0.r-c0.b)<.12){gl_FragColor=vec4(mix(vec3(.10,.085,.075),mix(vec3(.105,.066,.036),vec3(.92,.68,.38)*(1.-kk.y*.35),smoothstep(.55,.95,lk)),kk.x),1.);return;}
 if(texture2D(depthTexture,uv).r>=1.){vec3 rd=mat3(toL)*normalize(vec3((uv*2.-1.)*cam.xy,-1.));gl_FragColor=vec4(mix(c0,sky(max(rd.z,0.)),kk.x),1.);return;}
 vec3 col=shade(uv,e,p,w,c);float L=dot(c,vec3(.3,.59,.11));
 if(w<.1&&L<.20&&c.r<c.g&&c.b>c.g*.90&&p.z<kk.z){
@@ -148,19 +151,19 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
       f.forEach(function (x) {
         var q = x.properties, star = /소월로|소파로|남산공원/.test(q.road_name); if (/터널|지하/.test(q.rd_type_h)) return; var br = /교량|고가/.test(q.rd_type_h);
         x.geometry.coordinates.forEach(function (l) {
-          if (l.length < 2) return; if (!br) ins.push([l, star]); var acc = 0, st = star ? 24 : 42;
+          if (l.length < 2) return; if (!br) ins.push([l, star]); var acc = 0, st = star ? 30 : 42;
           for (var i = 1; i < l.length; i++) { var ax = l[i - 1], bx = l[i], len = Math.hypot((bx[0] - ax[0]) * 88000, (bx[1] - ax[1]) * 110950), o = st - acc; while (o < len) { pts.push([ax[0] + (bx[0] - ax[0]) * o / len, ax[1] + (bx[1] - ax[1]) * o / len, star, br]); o += st; } acc = (acc + len) % st; }
         });
       });
       if (roads) { s.primitives.remove(roads.a); if (roads.b) s.primitives.remove(roads.b); }
       var c = new C.PointPrimitiveCollection(), R = { a: c, b: null, show: true }, near = new C.NearFarScalar(250, 1.25, 3500, .6), key = new C.Color(1, 0, 1, 1);
-      pts.forEach(function (p) { c.add({ position: C.Cartesian3.fromDegrees(p[0], p[1], g0 + 8), color: key, pixelSize: (p[2] ? 3.2 : 1.8) * (v.resolutionScale || 1), scaleByDistance: near }); }); s.primitives.add(c); roads = R;
+      pts.forEach(function (p) { c.add({ position: C.Cartesian3.fromDegrees(p[0], p[1], g0 + 8), color: key, pixelSize: (p[2] ? 2.3 : 1.8) * (v.resolutionScale || 1), scaleByDistance: near }); }); s.primitives.add(c); roads = R;
       var lift = function () { if (roads !== R) return; pts.forEach(function (p, i) { var h = s.globe.getHeight(C.Cartographic.fromDegrees(p[0], p[1])); if (h !== undefined) c.get(i).position = C.Cartesian3.fromDegrees(p[0], p[1], h + (p[3] ? 14 : 7)); }); s.requestRender(); };
       lift(); [2500, 7000, 15000, 28000].forEach(function (m) { setTimeout(lift, m); });
       C.GroundPolylinePrimitive.initializeTerrainHeights().then(function () {
         if (roads !== R || !C.GroundPolylinePrimitive.isSupported(s)) return;
         R.b = new C.GroundPolylinePrimitive({ asynchronous: true, classificationType: C.ClassificationType.TERRAIN, appearance: new C.PolylineColorAppearance({ translucent: false }), geometryInstances: ins.map(function (q) {
-          return new C.GeometryInstance({ geometry: new C.GroundPolylineGeometry({ positions: q[0].map(function (z) { return C.Cartesian3.fromDegrees(z[0], z[1]); }), width: (q[1] ? 2.2 : 1.2) * (v.resolutionScale || 1) }), attributes: { color: C.ColorGeometryInstanceAttribute.fromColor(new C.Color(q[1] ? .7 : .5, 0, q[1] ? .7 : .5, 1)) } }); }) });
+          return new C.GeometryInstance({ geometry: new C.GroundPolylineGeometry({ positions: q[0].map(function (z) { return C.Cartesian3.fromDegrees(z[0], z[1]); }), width: (q[1] ? 1.6 : 1.2) * (v.resolutionScale || 1) }), attributes: { color: C.ColorGeometryInstanceAttribute.fromColor(new C.Color(.5, 0, .5, 1)) } }); }) });
         R.b.show = false; s.primitives.add(R.b); lamps(); s.requestRender();
       }).catch(function () { });
       lamps();
