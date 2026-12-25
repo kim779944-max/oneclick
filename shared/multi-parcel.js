@@ -616,7 +616,7 @@
       return H + hxTbl(['층', '용도', '구조', '면적'], k.rows, [3]) + k.foot;
     }
     function hxTx(c, st) {
-      var L = c.txList || [], land = c.kind === '토지', H = '<div class="hxh"><h5>주변 최근 실거래' + (L.length ? ' <small>' + cell(c.txWhere) + ' · ' + cell(c.kind) + (c.kind === '상가·업무' ? '(일반건물) ' : ' ') + '매매 최근 6개월</small>' : '') + '</h5></div>';
+      var L = c.txList || [], land = c.kind === '토지', H = '<div class="hxh"><h5>주변 최근 실거래' + (L.length ? ' <small>' + cell(c.txWhere) + ' · ' + cell(c.kind) + (c.txSub || '') + ' ' + '매매 최근 6개월</small>' : '') + '</h5></div>';
       if (c.txWait) return H + '<p class="hxn">최근 실거래 조회 중…</p>';
       if (c.txMiss) return H + '<p class="hxn">최근 실거래 미조회' + (st ? '' : ' — <button type="button" class="hxno" data-hxre="re:sale">다시 시도</button>') + '</p>';
       if (!L.length) return H + '<p class="hxn">최근 6개월 거래 없음</p>';

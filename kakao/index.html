@@ -448,7 +448,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 <script src="/shared/jibun-bulk.js?v=20261225a"></script>
 <script src="/shared/vision-ocr.js?v=20261225a"></script>
 <script src="/shared/recent-addr.js?v=20261225a"></script><!--064: 최근 조회 주소-->
-<script src="/shared/multi-parcel.js?v=20261225p"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261225q"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script>
 (function (g) {
   'use strict';
@@ -1006,7 +1006,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       bldg: bg, use: S.use ? UI.uses(S.use, { lawIsUQ: lawIsUQ, useName: useName }) : null, useMiss: !S.use && (!!M.use || late), moves: mv,
       pnu: S.pnu || '', lad: S.lad || null, ladMiss: !!S.ladMiss || dead, chars: S.chars || [], expos: S.expos || [], expoMiss: !!S.expoMiss, expoWait: !!S.expoWait, expoPart: !!S.expoPart, at: S.bookAt || 0,
       ho: S.ho || null, expoHo: S.expoHo || [], expoHoMiss: !!S.expoHoMiss, expoHoWait: !!S.expoHoWait, hoCo: S.hoCo || [], hoCoMiss: !!S.hoCoMiss, hoCoWait: !!S.hoCoWait, flrs: S.flrs || [], flrMiss: !!S.flrMiss, flrWait: !!S.flrWait,
-      stores: S.stores || [], storeMiss: !!S.storeMiss, storeWait: !!S.storeWait, storeNote: S.storeNote || '', txList: S.txList || [], txMiss: !!S.txMiss, txWait: !!S.txWait, txWhere: S.txWhere || '',
+      stores: S.stores || [], storeMiss: !!S.storeMiss, storeWait: !!S.storeWait, storeNote: S.storeNote || '', txList: S.txList || [], txMiss: !!S.txMiss, txWait: !!S.txWait, txWhere: S.txWhere || '', txSub: S.txSub || '',
       rings: S.rings, around: S.around || [], ringArea: S.rings && S.rings.length ? ringArea(S.rings, S.lat) : 0, ll: isFinite(+S.lat) && isFinite(+S.lon) && !!S.lat,
       slope: S.slope, slopeWhy: slopeEnd ? slopeT : '', meng: S.meng === 'suspect' && /개인 사도/.test(S.mengLine || '') ? 'priv' : S.meng || '', touch: S.touch, roadSide: S.roadSide || '',
       price: S.price, saleWhy: /받는 중/.test(why) ? '응답 지연' : why.split(' — ')[0].split('. ')[0], saleMiss: !!M.sale, span: (why.match(/\d{4}\.\d\d~\d{4}\.\d\d/) || [''])[0],
@@ -1550,10 +1550,11 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   }
   /* 065 — 주변 최근 실거래 목록 : 면적·3건 조건 없이 있는 만큼(최신 5건). 시세 추정(S.price)과는 따로 */
   function txTop(a, sc, S) {
-    var umd = (String(S.refined || '').match(/(\S+[동가리])\s+(?:산\s*)?\d/) || [])[1] || '', N = function (v) { return +String(v == null ? '' : v).replace(/[,\s]/g, '') || 0; }, land = sc[0] === 'RTMSDataSvcLandTrade';
+    var umd = (String(S.refined || '').match(/(\S+[동가리])\s+(?:산\s*)?\d/) || [])[1] || '', N = function (v) { return +String(v == null ? '' : v).replace(/[,\s]/g, '') || 0; }, land = sc[0] === 'RTMSDataSvcLandTrade', shop = sc[0] === 'RTMSDataSvcNrgTrade', bt = S.ho && S.ho.ho ? '집합' : '일반';   /* 호실을 넣었으면 집합상가끼리, 건물 전체면 일반건물끼리 견준다 */
+    S.txSub = shop ? (bt === '집합' ? '(집합상가)' : '(일반건물)') : '';
     var L = a.filter(function (x) {
       if (String(x.cdealType || '').trim() === 'O') return false;
-      return sc[0] !== 'RTMSDataSvcNrgTrade' || (!String(x.shareDealingType || '').trim() && String(x.buildingType || '').trim() === '일반');
+      return !shop || (!String(x.shareDealingType || '').trim() && String(x.buildingType || '').trim() === bt);
     }).map(function (x) {
       var fl = String(x.floor == null ? '' : x.floor).trim(), u = String(x.umdNm || '').trim();
       return { o: N(x.dealYear) * 10000 + N(x.dealMonth) * 100 + N(x.dealDay), umd: u, ar: N(x[sc[1]]), amt: N(x.dealAmount) * 1e4, fl: land ? String(x.jimok || '').trim() || '-' : /^-?\d+$/.test(fl) ? (+fl < 0 ? '지하 ' + -fl : fl) + '층' : String(x.houseType || '').trim() || u || '-' };
