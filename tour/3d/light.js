@@ -21,10 +21,10 @@ wall=smoothstep(.45,.25,abs(n.z))*step(kk.z,p.z)*step(dist,9000.);
 vec3 col=mix(c*vec3(.11,.14,.23)+vec3(.005,.007,.016),c*vec3(.78,.55,.50)+vec3(.06,.028,.025),D);
 float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),grey=(1.-smoothstep(.03,.15,mx-mn))*smoothstep(.2,.5,L)*(1.-wall);
 float N=1.-D*.30;
-col+=grey*vec3(.30,.175,.075)*step(p.z,gold.w)*N*smoothstep(6000.,900.,dist);
+col+=grey*vec3(.26,.140,.050)*step(p.z,gold.w)*N*smoothstep(6000.,900.,dist);
 float fw=dist*px.y*2.*cam.y;
 float lv=exp2(max(0.,floor(log2(fw*2.6/13.)+.5))),cs=13.*lv;vec2 q2=p.xy/cs,i2=floor(q2),f2=fract(q2)-.5;float h3=hs(vec3(i2,5.));
-col+=step(.45,h3)*smoothstep(.30,.05,length(f2+(h3-.7)*.5))*grey*smoothstep(700.,1600.,dist)*smoothstep(26000.,5000.,dist)*mix(vec3(1.,.62,.28),vec3(1.,.9,.74),fract(h3*9.))*.95*N;
+col+=step(.62,h3)*smoothstep(.24,.05,length(f2+vec2(fract(h3*37.)-.5,fract(h3*71.)-.5)*.52))*grey*smoothstep(700.,1600.,dist)*smoothstep(26000.,5000.,dist)*mix(vec3(1.,.62,.28),vec3(1.,.9,.74),fract(h3*9.))*.95*N;
 float a=floor(atan(n.y,n.x)/.1745+.5)*.1745;float u=dot(p.xy,vec2(-sin(a),cos(a)));
 float au=step(distance(p.xy,gold.xy),gold.z)*step(kk.z+6.,p.z);
 vec2 g=vec2(u/mix(3.2,2.4,au),p.z/mix(3.1,3.7,au)),f=fract(g),id=floor(g);
@@ -78,8 +78,14 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
   function stop() { clearInterval(play); play = 0; $('lp').textContent = '▶ 재생'; }
   function set(m) {
     mode = m; press('[data-m]', function (b) { return b.dataset.m === m; }); var S = m === 'sun'; ['ls', 'lh', 'ln'].forEach(function (i) { $(i).hidden = !S; }); if (!S) stop(); fit(); if (!v) return;
-    v.clock.shouldAnimate = false; s.light = S ? new C.SunLight() : baseLight; v.shadows = S; v.terrainShadows = S ? 1 : 0; if (S) { time(); fit(); }
+    v.clock.shouldAnimate = false; s.light = S ? new C.SunLight() : baseLight; v.shadows = S; v.terrainShadows = S ? 1 : 0; if (S) { time(); fit(); } feed(12);
     if (m === 'night' || m === 'dusk') { G = m === 'dusk' ? 1 : 0; if (!NS) stage(); KT = 1; } else KT = 0; anim();
+  }
+  /* 새 자리의 땅·건물을 다 받을 때까지 화면을 계속 그리게 한다 */
+  var fd = 0;
+  function feed(sec) {
+    clearInterval(fd); var t0 = Date.now(), ok = 0;
+    fd = setInterval(function () { s.requestRender(); ok = s.globe.tilesLoaded ? ok + 1 : 0; if (ok > 160 || Date.now() - t0 > sec * 1000) clearInterval(fd); }, 50);
   }
   /* 지금 보는 동네의 땅 높이를 재서 기준점을 잡는다(언덕·강변 모두) */
   function origin(la, lo) {
@@ -93,7 +99,7 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
   function go(k) {
     var g = GO[k], d = Math.PI / 180, b = g[3] * Math.cos(g[5] * d), la = g[0] - b * Math.cos(g[4] * d) / 110950, lo = g[1] - b * Math.sin(g[4] * d) / (111320 * Math.cos(g[0] * d));
     v.camera.cancelFlight(); v.camera.setView({ destination: C.Cartesian3.fromDegrees(lo, la, 25 + g[2] - g[3] * Math.sin(g[5] * d)), orientation: { heading: g[4] * d, pitch: g[5] * d, roll: 0 } });
-    press('[data-g]', function (x) { return x.dataset.g === k; }); origin(g[0], g[1]); [1500, 4000, 8000].forEach(function (ms) { setTimeout(function () { if (Math.abs(LAT - g[0]) < 1e-6) origin(g[0], g[1]); }, ms); });
+    feed(40); press('[data-g]', function (x) { return x.dataset.g === k; }); origin(g[0], g[1]); [1500, 4000, 8000].forEach(function (ms) { setTimeout(function () { if (Math.abs(LAT - g[0]) < 1e-6) origin(g[0], g[1]); }, ms); });
   }
   function stage() {
     var M = new C.Matrix4(), P = new C.Cartesian2(), W = new C.Cartesian4(), KK = new C.Cartesian4();
@@ -122,8 +128,10 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
     v.shadowMap.size = mob ? 1024 : 2048; v.shadowMap.maximumDistance = 2500; v.shadowMap.darkness = .35;
     fit(); window.KTSLight = { set: set, stage: function () { return NS; } };
     origin(LAT, LON);
-    var c0 = [LAT, LON], n = 0, gt = setInterval(function () {
-      if (++n === 1) { var w = Q.get('go'); if (top && GO[w]) go(w); var m = Q.get('m'); if (m && m !== 'day') set(m); }
+    var c0 = [LAT, LON], n = 0, hand = 0;
+    addEventListener('pointerdown', function () { hand = 1; }, true);
+    var  gt = setInterval(function () {
+      var w = Q.get('go'); if (top && GO[w] && n < 5 && !hand) go(w); if (++n === 1) { var m = Q.get('m'); if (m && m !== 'day') set(m); }
       else if (LAT === c0[0] && LON === c0[1]) origin(LAT, LON);
       if (n > 7) clearInterval(gt);
     }, 1200);
