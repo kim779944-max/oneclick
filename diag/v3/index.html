@@ -1439,6 +1439,22 @@ function visFit() {
   VM.z = z;
 }
 const ROLE = { self: ['#ff6b00', 3.6, 'rgba(255,107,0,.2)'], pub: ['#12b06a', 3, 'rgba(18,176,106,.14)'], priv: ['#ffd200', 3, 'rgba(255,210,0,.16)'], unk: ['#ff5b3d', 2.6, 'rgba(255,91,61,.08)', [7, 4]], other: ['rgba(223,230,242,.8)', 1.2, 'rgba(255,255,255,.03)'] };
+/* 화면에 보이는 땅 안쪽에서 번지 놓을 자리 — 경계에서 멀고 가운데에 가까운 빈자리. 꼭 적을 필지는 안쪽이 다 차면 바로 옆도 본다 */
+function visSpot(R, p0, p1, must, free) {
+  const x0 = Math.max(0, p0[0]), y0 = Math.max(0, p0[1]), x1 = Math.min(MW, p1[0]), y1 = Math.min(MH, p1[1]), n = must ? 36 : 9, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, C = [];
+  const E = []; R.forEach(r => { for (let i = 0, j = r.length - 1; i < r.length; j = i++) E.push([r[j][0], r[j][1], r[i][0], r[i][1]]); });
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const x = x0 + (x1 - x0) * (i + .5) / n, y = y0 + (y1 - y0) * (j + .5) / n; let on = false, d = 1e9;
+    E.forEach(e => { if ((e[1] > y) !== (e[3] > y) && x < (e[2] - e[0]) * (y - e[1]) / (e[3] - e[1]) + e[0]) on = !on; });
+    if (!on) continue;
+    E.forEach(e => { const vx = e[2] - e[0], vy = e[3] - e[1], u = Math.max(0, Math.min(1, ((x - e[0]) * vx + (y - e[1]) * vy) / (vx * vx + vy * vy || 1))); d = Math.min(d, Math.hypot(x - e[0] - u * vx, y - e[1] - u * vy)); });
+    C.push([x, y, Math.min(d, 40) - Math.hypot(x - mx, y - my) * .12]);
+  }
+  C.sort((a, b) => b[2] - a[2]);
+  const hit = C.find(c => free(c[0], c[1])); if (hit || !must) return hit || null;
+  for (let r = 12; r <= 72; r += 12) for (let i = 0; i < C.length; i += 4) for (let k = 0; k < 8; k++) { const x = C[i][0] + r * Math.cos(k * Math.PI / 4), y = C[i][1] + r * Math.sin(k * Math.PI / 4); if (free(x, y)) return [x, y]; }
+  return null;
+}
 function visDraw() {
   const cv = $('#vMap'); if (!cv) return; const g = cv.getContext('2d'), my = ++VM.seq;
   const z = VM.z, tz = Math.min(z, 19), sc = Math.pow(2, z - tz), ox = lon2x(VM.cx, z) - MW / 2, oy = lat2y(VM.cy, z) - MH / 2;
@@ -1452,12 +1468,18 @@ function visDraw() {
       g.closePath(); g.setLineDash(st[3] || []); g.fillStyle = st[2]; g.fill('evenodd'); g.strokeStyle = stroke; g.lineWidth = st[1]; g.stroke(); g.setLineDash([]);
     });
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 14px -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
-    VM.items.forEach(it => {
-      const b = it.bb, w = lon2x(b[2], z) - lon2x(b[0], z), h = lat2y(b[1], z) - lat2y(b[3], z);
-      if (it.role !== 'self' && (w < 46 || h < 20)) return;
-      const c = px((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); if (c[0] < -20 || c[0] > MW + 20 || c[1] < -20 || c[1] > MH + 20) return;
-      const t = it.no + (it.own && it.role !== 'self' ? ' · ' + it.own : ''); const tw = g.measureText(t).width;
-      g.fillStyle = VM.line ? 'rgba(255,255,255,.85)' : 'rgba(6,14,30,.66)'; g.fillRect(c[0] - tw / 2 - 4, c[1] - 10, tw + 8, 20);
+    /* 번지 — 이 필지 → 맞닿은 필지(진입로 포함) → 나머지 순서로, 땅 안쪽 빈자리에 놓는다. 겹치면 옮기고, 나머지 필지는 자리가 없으면 안 적는다 */
+    const put = [[628, 0, MW, 134]];   /* 오른쪽 위 +·- 단추 자리 */
+    const free = (x, y, w) => x - w / 2 > 2 && x + w / 2 < MW - 2 && y > 12 && y < MH - 12 && !put.some(r => x - w / 2 < r[2] && x + w / 2 > r[0] && y - 10 < r[3] && y + 10 > r[1]);
+    const PR = { self: 0, priv: 1, pub: 1, unk: 1, other: 2 };
+    VM.items.map((it, i) => [it, i]).sort((a, b) => PR[a[0].role] - PR[b[0].role] || a[1] - b[1]).forEach(a => {
+      const it = a[0], b = it.bb, p0 = px(b[0], b[3]), p1 = px(b[2], b[1]), must = it.role !== 'other';
+      if (p1[0] < 0 || p0[0] > MW || p1[1] < 0 || p0[1] > MH || !it.no) return;
+      if (!must && (p1[0] - p0[0] < 46 || p1[1] - p0[1] < 20)) return;
+      const t = it.no + (it.own && it.role !== 'self' ? ' · ' + it.own : ''), tw = g.measureText(t).width + 8;
+      const c = visSpot(it.rings.map(r => r.map(v => px(v[0], v[1]))), p0, p1, must, (x, y) => free(x, y, tw)); if (!c) return;
+      put.push([c[0] - tw / 2 - 1, c[1] - 11, c[0] + tw / 2 + 1, c[1] + 11]);
+      g.fillStyle = VM.line ? 'rgba(255,255,255,.85)' : 'rgba(6,14,30,.66)'; g.fillRect(c[0] - tw / 2, c[1] - 10, tw, 20);
       g.fillStyle = it.role === 'self' ? '#ff8a33' : VM.line ? '#16233d' : '#eaf1fb'; g.fillText(t, c[0], c[1]);
     });
   }
