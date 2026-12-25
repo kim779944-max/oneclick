@@ -190,7 +190,7 @@
   }
 
   /* 068 — 명소는 정밀 3D(/landmark/…)로 연다. 해·그림자는 그 안에 합쳤다(069). 예전 일조 화면은 [해·그림자] 안의 [예전 일조 화면] 단추로 열린다 */
-  var LM3 = [{ n: '63빌딩', lat: 37.5197, lon: 126.9402, r: 110, u: '/landmark/63/?v=20261225h' }];
+  var LM3 = [{ n: '63빌딩', lat: 37.5197, lon: 126.9402, r: 110, u: '/landmark/63/?v=20261226a' }];
   function landmark(o) {
     if (o.sun) return null;
     var hit = LM3.filter(function (m) { return Math.hypot((o.lat - m.lat) * 111132, (o.lon - m.lon) * 111320 * Math.cos(m.lat * Math.PI / 180)) < m.r; })[0];
