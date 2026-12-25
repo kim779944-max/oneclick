@@ -28,10 +28,10 @@ col+=step(.62,h3)*smoothstep(.24,.05,length(f2+vec2(fract(h3*37.)-.5,fract(h3*71
 float a=floor(atan(n.y,n.x)/.1745+.5)*.1745;float u=dot(p.xy,vec2(-sin(a),cos(a)));
 float tw=step(distance(p.xy,twr.xy),twr.z)*step(twr.w,p.z);
 float au=step(distance(p.xy,gold.xy),gold.z)*step(kk.z+6.,p.z);
-vec2 g=vec2(u/mix(3.2,2.4,au),p.z/mix(3.1,3.7,au)),f=fract(g),id=floor(g);
-float cr=clamp(1.7-fw/1.4,0.,1.);
+float sc=exp2(max(0.,floor(log2(fw/1.5)+.5)));vec2 g=vec2(u/mix(3.2,2.4,au),p.z/mix(3.1,3.7,au))/sc,f=fract(g),id=floor(g);
+float cr=.82;
 float win=smoothstep(.14,.24,f.x)*smoothstep(.86,.76,f.x)*smoothstep(.2,.3,f.y)*smoothstep(.85,.75,f.y);
-vec3 q=vec3(id,a*7.);float h=hs(q),h2=hs(q+17.3),blk=hs(vec3(floor(p.xy/60.),3.));
+vec3 q=vec3(id,a*7.+sc);float h=hs(q),h2=hs(q+17.3),blk=hs(vec3(floor(p.xy/60.),3.));
 float on=step(1.-mix(.30+.26*blk,.82,au)*mix(kk.w,1.,au*.6),h);
 vec3 lc=mix(mix(vec3(1.,.66,.32),vec3(1.,.88,.68),h2),vec3(.80,.90,1.),step(.88,h2)*(1.-au));lc=mix(lc,vec3(1.,.64,.25),au*.7);
 col+=wall*lc*mix(mix(.20,.44,au)*kk.w,win*on*(.65+.85*h2),cr)*mix(1.,1.2,au)*N*(1.-tw);
@@ -89,7 +89,7 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
   /* 하루 24시간을 50초에 한 바퀴. 폰이 버거우면 화소를 낮춘다 */
   function run() {
     stop(); var t0 = performance.now(), slow = 0; $('lp').textContent = '❚❚ 멈춤';
-    play = setInterval(function () { var n = performance.now(), d = n - t0; t0 = n; if (document.hidden) return; T = (T + Math.min(d, 400) * .0288) % 1440; time(); slow = d > 170 ? slow + 1 : Math.max(0, slow - .5); if (slow > 12 && v && v.resolutionScale > 1) { v.resolutionScale = 1; slow = 0; } }, 50);
+    play = setInterval(function () { var n = performance.now(), d = n - t0; t0 = n; if (document.hidden) return; T = (T + Math.min(d, 400) * .0288) % 1440; if (v) orbit(Math.min(d, 400)); time(); slow = d > 170 ? slow + 1 : Math.max(0, slow - .5); if (slow > 12 && v && v.resolutionScale > 1) { v.resolutionScale = 1; slow = 0; } }, 50);
   }
   function set(m) {
     mode = m; press('[data-m]', function (b) { return b.dataset.m === m; }); var S = m === 'sun', A = m === 'auto'; $('ls').hidden = !S; $('lh').hidden = $('ln').hidden = !S && !A; stop(); fit(); if (!v) return;
@@ -99,7 +99,7 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
     if (m === 'night' || m === 'dusk') { G = m === 'dusk' ? 1 : 0; if (!NS) stage(); KT = 1; } else KT = 0; anim();
   }
   /* 새 자리의 땅·건물을 다 받을 때까지 화면을 계속 그리게 한다 */
-  var fd = 0, hand = 0, n1 = 0, n2 = 0;
+  var fd = 0, hand = 0;
   function feed(sec) {
     clearInterval(fd); var t0 = Date.now(), ok = 0;
     fd = setInterval(function () { s.requestRender(); ok = s.globe.tilesLoaded ? ok + 1 : 0; if (ok > 160 || Date.now() - t0 > sec * 1000) clearInterval(fd); }, 50);
@@ -115,14 +115,20 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
   }
   /* [위도, 경도, 바라볼 높이m, 거리m, 방위, 숙임] */
   var GO = { '63빌딩': [37.5198, 126.9402, 125, 900, 215, -7], '국회의사당': [37.5319, 126.9141, 30, 620, 300, -16], '롯데타워': [37.5125, 127.1025, 270, 1500, 140, -9], '남산타워': [37.5512, 126.9882, 330, 1250, 10, -10] };
-  function go(k) {
-    var g = GO[k], d = Math.PI / 180, b = g[3] * Math.cos(g[5] * d), la = g[0] - b * Math.cos(g[4] * d) / 110950, lo = g[1] - b * Math.sin(g[4] * d) / (111320 * Math.cos(g[0] * d));
-    /* 순간 이동하면 브이월드가 건물을 안 보내 준다 → 짧게 날아가고, 도착 뒤 살짝 더 움직여 끝까지 받는다 */
-    var fly = function (sec, back) { v.camera.flyTo({ destination: C.Cartesian3.fromDegrees(lo, la, 25 + g[2] - g[3] * Math.sin(g[5] * d) + back), orientation: { heading: g[4] * d, pitch: g[5] * d, roll: 0 }, duration: sec }); };
-    v.camera.cancelFlight(); fly(2.2, 0); hand = 0; clearTimeout(n1); clearTimeout(n2);
-    n1 = setTimeout(function () { if (!hand) fly(.8, 6); }, 5500); n2 = setTimeout(function () { if (!hand) fly(.8, 0); }, 12000);
-    feed(45); press('[data-g]', function (x) { return x.dataset.g === k; }); origin(g[0], g[1]); [1500, 4000, 8000].forEach(function (ms) { setTimeout(function () { if (Math.abs(LAT - g[0]) < 1e-6) origin(g[0], g[1]); }, ms); });
+  /* 명소를 (방위, 거리)에서 바라본다. 브이월드는 화면이 움직여야 건물을 보내 주므로, 도착 뒤에도 몇 번 다가갔다 온다 */
+  var now = null, ns = [];
+  function see(g, h, dist) {
+    var d = Math.PI / 180, b = dist * Math.cos(g[5] * d);
+    return { destination: C.Cartesian3.fromDegrees(g[1] - b * Math.sin(h * d) / (111320 * Math.cos(g[0] * d)), g[0] - b * Math.cos(h * d) / 110950, 25 + g[2] - dist * Math.sin(g[5] * d)), orientation: { heading: h * d, pitch: g[5] * d, roll: 0 } };
   }
+  function fly(g, h, dist, sec) { var o = see(g, h, dist); o.duration = sec; v.camera.flyTo(o); }
+  function go(k) {
+    var g = GO[k]; now = { g: g, h: g[4], t: Date.now() + 2600 }; hand = 0; ns.forEach(clearTimeout); v.camera.cancelFlight(); fly(g, g[4], g[3], 2.2); feed(45);
+    ns = [[3500, 1.35], [6000, 1], [10000, 1.3], [13000, 1], [18000, 1.2], [20500, 1]].map(function (x) { return setTimeout(function () { if (!hand && mode !== 'auto') fly(g, g[4], g[3] * x[1], 1.8); }, x[0]); });
+    press('[data-g]', function (x) { return x.dataset.g === k; }); origin(g[0], g[1]); [1500, 4000, 8000].forEach(function (ms) { setTimeout(function () { if (now && now.g === g) origin(g[0], g[1]); }, ms); });
+  }
+  /* 24시간 모드: 손대기 전까지 명소 둘레를 천천히 돈다 */
+  function orbit(ms) { if (!now || hand || mode !== 'auto' || Date.now() < now.t) return; now.h += ms * .0022; v.camera.setView(see(now.g, now.h, now.g[3] * (1.12 - .12 * Math.cos((now.h - now.g[4]) * .05)))); }
   /* 진짜 길(브이월드 교통 링크) 자리에 가로등을 켠다. 터널·지하는 뺀다 */
   function jsonp(u) { return new Promise(function (ok, no) { var n = 'kl' + Math.random().toString(36).slice(2), e = document.createElement('script'); window[n] = function (d) { ok(d); e.remove(); }; e.onerror = no; e.src = u + '&callback=' + n; document.head.appendChild(e); setTimeout(no, 15000); }); }
   function lamps() { if (roads) { var o = K > .25; if (roads.show !== o) { roads.show = o; roads.a.show = o; if (roads.b) roads.b.show = o; } } }
@@ -139,13 +145,13 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
       });
       if (roads) { s.primitives.remove(roads.a); if (roads.b) s.primitives.remove(roads.b); }
       var c = new C.PointPrimitiveCollection(), R = { a: c, b: null, show: true }, near = new C.NearFarScalar(250, 1.5, 3500, .45), key = new C.Color(1, 0, 1, 1);
-      pts.forEach(function (p) { c.add({ position: C.Cartesian3.fromDegrees(p[0], p[1], g0 + 8), color: key, pixelSize: p[2] ? 5.5 : 4, scaleByDistance: near }); }); s.primitives.add(c); roads = R;
+      pts.forEach(function (p) { c.add({ position: C.Cartesian3.fromDegrees(p[0], p[1], g0 + 8), color: key, pixelSize: (p[2] ? 4.4 : 3.2) * (v.resolutionScale || 1), scaleByDistance: near }); }); s.primitives.add(c); roads = R;
       var lift = function () { if (roads !== R) return; pts.forEach(function (p, i) { var h = s.globe.getHeight(C.Cartographic.fromDegrees(p[0], p[1])); if (h !== undefined) c.get(i).position = C.Cartesian3.fromDegrees(p[0], p[1], h + (p[3] ? 14 : 7)); }); s.requestRender(); };
       lift(); [2500, 7000, 15000, 28000].forEach(function (m) { setTimeout(lift, m); });
       C.GroundPolylinePrimitive.initializeTerrainHeights().then(function () {
         if (roads !== R || !C.GroundPolylinePrimitive.isSupported(s)) return;
         R.b = new C.GroundPolylinePrimitive({ asynchronous: true, classificationType: C.ClassificationType.TERRAIN, appearance: new C.PolylineColorAppearance({ translucent: false }), geometryInstances: ins.map(function (q) {
-          return new C.GeometryInstance({ geometry: new C.GroundPolylineGeometry({ positions: q[0].map(function (z) { return C.Cartesian3.fromDegrees(z[0], z[1]); }), width: q[1] ? 4.5 : 2.6 }), attributes: { color: C.ColorGeometryInstanceAttribute.fromColor(new C.Color(q[1] ? .72 : .5, 0, q[1] ? .72 : .5, 1)) } }); }) });
+          return new C.GeometryInstance({ geometry: new C.GroundPolylineGeometry({ positions: q[0].map(function (z) { return C.Cartesian3.fromDegrees(z[0], z[1]); }), width: (q[1] ? 3.6 : 2.2) * (v.resolutionScale || 1) }), attributes: { color: C.ColorGeometryInstanceAttribute.fromColor(new C.Color(q[1] ? .72 : .5, 0, q[1] ? .72 : .5, 1)) } }); }) });
         R.b.show = R.show; s.primitives.add(R.b); s.requestRender();
       }).catch(function () { });
       lamps();
@@ -176,6 +182,7 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
     if (!window.Cesium || !window.ws3d || !ws3d.viewer || !ws3d.viewer.scene) return;
     clearInterval(w8); C = Cesium; v = ws3d.viewer; s = v.scene; baseLight = s.light;
     v.shadowMap.size = mob ? 1024 : 2048; v.shadowMap.maximumDistance = 2500; v.shadowMap.darkness = .35;
+    try { var bl = new vw.Map().getLayerElement('facility_build'); if (bl && bl._tileset) bl._tileset.cullRequestsWhileMoving = false; } catch (e) { }
     if (mob) try { v.resolutionScale = Math.min(1.7, Math.max(1, devicePixelRatio || 1)); } catch (e) { }
     fit(); window.KTSLight = { set: set, stage: function () { return NS; } };
     origin(LAT, LON);
