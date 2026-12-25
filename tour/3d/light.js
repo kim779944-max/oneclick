@@ -114,7 +114,7 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
     if (!road.at || Math.hypot((la - road.at[0]) * 110950, (lo - road.at[1]) * 88000) > 700) { road.at = [la, lo]; road(la, lo); } s.requestRender();
   }
   /* [위도, 경도, 바라볼 높이m, 거리m, 방위, 숙임] */
-  var GO = { '63빌딩': [37.5198, 126.9402, 125, 900, 215, -7], '국회의사당': [37.5319, 126.9141, 30, 620, 300, -16], '롯데타워': [37.5125, 127.1025, 270, 1500, 140, -9], '남산타워': [37.5512, 126.9882, 330, 1250, 10, -10] };
+  var GO = { '63빌딩': [37.5198, 126.9402, 125, 900, 215, -7], '국회의사당': [37.5319, 126.9141, 30, 620, 300, -16], '롯데타워': [37.5125, 127.1025, 270, 1500, 140, -9], '남산타워': [37.5512, 126.9882, 300, 1050, 25, -13] };
   /* 명소를 (방위, 거리)에서 바라본다. 브이월드는 화면이 움직여야 건물을 보내 주므로, 도착 뒤에도 몇 번 다가갔다 온다 */
   var now = null, ns = [];
   function see(g, h, dist) {
@@ -182,7 +182,7 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
     if (!window.Cesium || !window.ws3d || !ws3d.viewer || !ws3d.viewer.scene) return;
     clearInterval(w8); C = Cesium; v = ws3d.viewer; s = v.scene; baseLight = s.light;
     v.shadowMap.size = mob ? 1024 : 2048; v.shadowMap.maximumDistance = 2500; v.shadowMap.darkness = .35;
-    try { var bl = new vw.Map().getLayerElement('facility_build'); if (bl && bl._tileset) bl._tileset.cullRequestsWhileMoving = false; } catch (e) { }
+    try { var bl = new vw.Map().getLayerElement('facility_build'); if (bl && bl._tileset) { bl._tileset.cullRequestsWhileMoving = false; bl._tileset.maximumScreenSpaceError = 14; } } catch (e) { }
     if (mob) try { v.resolutionScale = Math.min(1.7, Math.max(1, devicePixelRatio || 1)); } catch (e) { }
     fit(); window.KTSLight = { set: set, stage: function () { return NS; } };
     origin(LAT, LON);
