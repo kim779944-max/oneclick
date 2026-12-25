@@ -56,7 +56,9 @@
     return { text: a.join(''), unsure: unsure };
   }
   /* PDF 글자 → 지번. 등기부·대장은 소유자 주소와 순위번호(1-1)가 섞여 있어 '그 부동산' 자리만 읽는다 */
+  function clean(t) { return String(t || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b\ufeff]+/g, ' ').replace(/ {2,}/g, ' '); }   /* PDF 글꼴에 따라 띄어쓰기가 제어문자로 나온다 — '산 12-3'의 산을 잃지 않게 */
   function readPdf(text, base) {
+    text = clean(text);
     var flat = String(text || '').replace(/[ \t\u00a0\r\n]+/g, ' '), out = [], seen = {}, m, rx;
     function add(x) { if (x && !seen[x.q]) { seen[x.q] = 1; out.push(x); } }
     if (/등기\s*사항|표\s*제\s*부/.test(flat)) {
@@ -404,7 +406,7 @@
       var p = imgs.length ? V.pack(imgs).then(function (a) { shots = a; }, function () { bad = 'img'; }) : Promise.resolve();
       pdfs.forEach(function (f) {
         p = p.then(function () { stEl('PDF 글자를 이 기기 안에서 읽는 중…'); return w.KTS_DEED.pdfText(f); }).then(function (t) {
-          var z = h || zoneOf(t.split('\n')[0]), a = t.replace(/\s/g, '').length < 30 ? [] : readPdf(t, z);
+          t = clean(t); var z = h || zoneOf(t.split('\n')[0]), a = t.replace(/\s/g, '').length < 30 ? [] : readPdf(t, z);
           if (a.length) { found = found.concat(a); return; }
           b0 = b0 || z;
           var room = IMG_MAX - shots.length; if (room < 1) { say = '사진·스캔 쪽은 합쳐서 5장까지만 읽습니다'; return; }
