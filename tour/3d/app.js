@@ -2,7 +2,7 @@
 Three.js(city.js)·3D 지도(terrain.html)는 누를 때 붙는다 */
 (g => {
 'use strict';
-var VW = ((window.KTS_GOV||{}).vwKey||''), DOM = 'autooneclick.com', V = '?v=20261226i';
+var VW = ((window.KTS_GOV||{}).vwKey||''), DOM = 'autooneclick.com', V = '?v=20261226j';
 var MODES = ['sat', 'city', 'terrain'], API = 'https://api.vworld.kr/req/', END = '&key=' + VW + '&domain=' + DOM, RAD = Math.PI / 180, E = encodeURIComponent;
 var K = {}, cache = {}, n = 0;
 function mk(t) { return document.createElement(t); }
