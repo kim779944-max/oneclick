@@ -7,7 +7,7 @@
   var GOLD = [[37.5198, 126.9402, 46]];
   var FS = `
 uniform sampler2D colorTexture;uniform highp sampler2D depthTexture;varying vec2 v_textureCoordinates;
-uniform mat4 toL;uniform vec4 cam;uniform vec2 px;uniform vec4 kk;uniform vec4 gold;uniform vec4 twr;
+uniform mat4 toL;uniform vec4 cam;uniform vec2 px;uniform vec4 kk;uniform vec4 gold;uniform vec4 twr;uniform float hue;
 float hs(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 /* cam.z>0 로그 깊이, cam.z<0 보통 깊이(로그 깊이를 못 쓰는 폰) */
 float zd(vec2 uv){float d=texture2D(depthTexture,uv).r;if(cam.z<0.){float n=-cam.z;return n*cam.w/(cam.w-d*(cam.w-n));}return exp2(d*log2(cam.w-cam.z+1.))-1.+cam.z;}
@@ -36,7 +36,14 @@ vec3 q=vec3(id,a*7.+sc);float h=hs(q),h2=hs(q+17.3),blk=hs(vec3(floor(p.xy/60.),
 float on=step(1.-mix(.30+.26*blk,.82,au)*mix(kk.w,1.,au*.6),h);
 vec3 lc=mix(mix(vec3(1.,.66,.32),vec3(1.,.88,.68),h2),vec3(.80,.90,1.),step(.88,h2)*(1.-au));lc=mix(lc,vec3(1.,.64,.25),au*.7);
 col+=wall*lc*mix(mix(.20,.44,au)*kk.w,win*on*(.65+.85*h2),cr)*mix(1.,1.2,au)*N*(1.-tw);
-col+=tw*smoothstep(.75,.3,abs(n.z))*(L*.9+.10)*vec3(.19,.52,1.05)*N*step(.4,kk.w+.1);
+if(tw>.5){float y=p.z-twr.w+6.,q1=fract(hue)*4.,sd=smoothstep(.75,.3,abs(n.z));
+vec3 A=vec3(.20,.50,1.),B=vec3(.22,.85,.62),Cc=vec3(.66,.38,1.),D2=vec3(1.,.80,.56);
+vec3 tc=q1<1.?mix(A,B,smoothstep(.55,1.,q1)):q1<2.?mix(B,Cc,smoothstep(.55,1.,q1-1.)):q1<3.?mix(Cc,D2,smoothstep(.55,1.,q1-2.)):mix(D2,A,smoothstep(.55,1.,q1-3.));
+float pod=smoothstep(104.,108.,y)*smoothstep(152.,147.,y),top=smoothstep(149.,154.,y),low=smoothstep(26.,18.,y);
+vec3 wn=mix(vec3(1.,.70,.36),vec3(1.,.90,.72),h2)*(.25+.75*win)*step(.25,h);
+vec3 an=mix(vec3(.85,.88,1.)*.75,vec3(1.,.16,.10)*1.1,step(.62,fract(y/19.)));
+vec3 fl=tc*(L*.8+.16)*(.62+.38*smoothstep(110.,25.,y));
+col+=N*(sd*mix(mix(fl,wn*.85+tc*.16,pod),wn*.7,low)*(1.-top)+top*an*(L*.6+.35));}
 col=mix(col,sky(.06),smoothstep(2500.,26000.,dist)*.75);
 return col;}
 void main(){vec2 uv=v_textureCoordinates;vec3 e,p,c,c0=texture2D(colorTexture,uv).rgb;float w;
@@ -169,7 +176,7 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
     depth(); s.preUpdate.addEventListener(depth);
     var M = new C.Matrix4(), P = new C.Cartesian2(), W = new C.Cartesian4(), KK = new C.Cartesian4();
     NS = new C.PostProcessStage({ fragmentShader: FS, uniforms: {
-      gold: function () { return gv; }, twr: function () { return tv; }, toL: function () { return C.Matrix4.multiplyTransformation(inv, v.camera.inverseViewMatrix, M); },
+      gold: function () { return gv; }, twr: function () { return tv; }, hue: function () { return (T / 60 / 5) % 1; }, toL: function () { return C.Matrix4.multiplyTransformation(inv, v.camera.inverseViewMatrix, M); },
       kk: function () { KK.x = K; KK.y = G; KK.z = zmin; KK.w = LIT; return KK; },
       px: function () { P.x = 1 / s.drawingBufferWidth; P.y = 1 / s.drawingBufferHeight; return P; },
       cam: function () { var f = v.camera.frustum, l = s._view.frustumCommandsList[0]; W.y = Math.tan(f.fovy / 2); W.x = W.y * f.aspectRatio; W.z = (l ? l.near : .1) * (s.logarithmicDepthBuffer ? 1 : -1); W.w = l ? l.far : 5e5; return W; } } });
