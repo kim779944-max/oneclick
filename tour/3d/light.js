@@ -2,12 +2,12 @@
    브이월드 자료는 저장하거나 꺼내지 않는다. 로고·출처 줄은 가리지 않는다. */
 (function () {
   'use strict';
-  var Q = new URLSearchParams(location.search), LAT = +Q.get('lat'), LON = +Q.get('lon'), C, v, s, NS, mode = 'day', T = 840, LIT = 1, tv = null, roads = null, baseLight, K = 0, KT = 0, G = 0, play = 0, zmin = 5, zmax = 14, g0 = 0, inv = null, gv = null, top = window === parent, mob = innerWidth < 760;
+  var Q = new URLSearchParams(location.search), LAT = +Q.get('lat'), LON = +Q.get('lon'), C, v, s, NS, mode = 'day', T = 840, LIT = 1, lit = null, tv = null, roads = null, baseLight, K = 0, KT = 0, G = 0, play = 0, zmin = 5, zmax = 14, g0 = 0, inv = null, gv = null, top = window === parent, mob = innerWidth < 760;
   /* 금빛 유리로 이름난 건물만 따로 물들인다 [위도, 경도, 반경m] */
   var GOLD = [[37.5198, 126.9402, 46]];
   var FS = `
 uniform sampler2D colorTexture;uniform highp sampler2D depthTexture;varying vec2 v_textureCoordinates;
-uniform mat4 toL;uniform vec4 cam;uniform vec2 px;uniform vec4 kk;uniform vec4 gold;uniform vec4 twr;uniform float hue;
+uniform mat4 toL;uniform vec4 cam;uniform vec2 px;uniform vec4 kk;uniform vec4 gold;uniform vec4 twr;uniform float hue;uniform vec2 ql;
 float hs(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 /* cam.z>0 로그 깊이, cam.z<0 보통 깊이(로그 깊이를 못 쓰는 폰) */
 float zd(vec2 uv){float d=texture2D(depthTexture,uv).r;if(cam.z<0.){float n=-cam.z;return n*cam.w/(cam.w-d*(cam.w-n));}return exp2(d*log2(cam.w-cam.z+1.))-1.+cam.z;}
@@ -16,11 +16,12 @@ vec3 sky(float y){return mix(mix(vec3(.050,.070,.125),vec3(.008,.013,.032),clamp
 /* 흐르는 색 */
 vec3 rain(float h){vec3 k=.5+.5*cos(6.28318*(h+vec3(0.,.33,.67)));return mix(vec3(dot(k,vec3(.33))),k,1.15)*1.05;}
 /* 타워 발밑에서 하늘로 쏘아 올리는 빛줄기 */
-vec3 beams(vec3 o,vec3 d,float tm){vec3 s=vec3(0.);if(twr.z<20.||twr.z>30.)return s;
-for(int i=0;i<6;i++){float a=float(i)*1.0472+hue*.05,tl=.16+.10*sin(hue*.23+float(i)*1.9);vec3 b=vec3(twr.xy+vec2(cos(a),sin(a))*24.,twr.w),u=normalize(vec3(cos(a)*tl,sin(a)*tl,1.)),w=o-b;
+vec3 beams(vec3 o,vec3 d,float tm){vec3 s=vec3(0.);if(twr.z<20.||twr.z>30.||ql.x<.5)return s;
+vec2 dh=d.xy,oh=twr.xy-o.xy;float dl=max(length(dh),1e-4),al=dot(oh,dh)/dl,off=abs(oh.x*dh.y-oh.y*dh.x)/dl;if(dl>.3&&(al<-150.||off>150.))return s;
+for(int i=0;i<6;i++){if(float(i)>=ql.x)break;float a=float(i)*6.28318/ql.x+hue*.05,tl=.16+.10*sin(hue*.23+float(i)*1.9);vec3 b=vec3(twr.xy+vec2(cos(a),sin(a))*24.,twr.w),u=normalize(vec3(cos(a)*tl,sin(a)*tl,1.)),w=o-b;
 float k=dot(d,u),dw=dot(d,w),uw=dot(u,w),den=max(1.-k*k,.02),tr=(k*uw-dw)/den,l=(uw-k*dw)/den;
 if(l<0.||l>420.||tr<0.||tr>tm)continue;float wd=2.2+l*.028,ds=length(w+d*tr-u*l);
-s+=rain(hue*.055+float(i)*.1667)*exp(-ds*ds/(wd*wd))*(1.-l/420.)*(1.-l/420.)*mix(1.,.45,smoothstep(0.,120.,l));}
+s+=rain(hue*.055+float(i)/ql.x)*exp(-ds*ds/(wd*wd))*(1.-l/420.)*(1.-l/420.)*mix(1.,.45,smoothstep(0.,120.,l));}
 return s*.42;}
 vec3 shade(vec2 uv,out vec3 e,out vec3 p,out float wall,out vec3 c){
 c=texture2D(colorTexture,uv).rgb;float L=dot(c,vec3(.3,.59,.11));
@@ -57,16 +58,16 @@ col+=N*(sd*mix(mix(fl,wn*.85+tc*.16,pod),wn*.7,low)*(1.-top)+top*an*(L*.6+.35));
 col=mix(col,sky(.06),smoothstep(2500.,26000.,dist)*.75);
 return col;}
 void main(){vec2 uv=v_textureCoordinates;vec3 e,p,c,c0=texture2D(colorTexture,uv).rgb;float w;
-float lk=clamp(min(c0.r,c0.b)-c0.g,0.,1.);if(lk>.30&&abs(c0.r-c0.b)<.12){gl_FragColor=vec4(mix(vec3(.10,.085,.075),mix(vec3(.105,.066,.036),vec3(.92,.68,.38)*(1.-kk.y*.35),smoothstep(.55,.95,lk)),kk.x),1.);return;}
+float lk=clamp(min(c0.r,c0.b)-c0.g,0.,1.);if(lk>.30&&abs(c0.r-c0.b)<.12){gl_FragColor=vec4(mix(vec3(.10,.085,.075),mix(vec3(.105,.066,.036),vec3(.95,.70,.40)*(1.-kk.y*.12),smoothstep(.55,.95,lk)),kk.x),1.);return;}
 if(texture2D(depthTexture,uv).r>=1.){vec3 rd=mat3(toL)*normalize(vec3((uv*2.-1.)*cam.xy,-1.));gl_FragColor=vec4(mix(c0,sky(max(rd.z,0.))+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(rd),1e6)*(1.-.5*kk.y),kk.x),1.);return;}
 vec3 col=shade(uv,e,p,w,c);float L=dot(c,vec3(.3,.59,.11));
-if(w<.1&&L<.20&&c.r<c.g&&c.b>c.g*.90&&p.z<kk.z){
+if(ql.y>1.&&w<.1&&L<.20&&c.r<c.g&&c.b>c.g*.90&&p.z<kk.z){
 vec3 up=normalize(vec3(toL[0].z,toL[1].z,toL[2].z)),V=normalize(e);
 vec2 rp=vec2(hs(vec3(floor(p.xy*vec2(.5,.5)),1.)),hs(vec3(floor(p.xy*.5),2.)))-.5;
 vec3 up2=normalize(up+(rp.x*vec3(1.,0.,0.)+rp.y*up.yzx)*.022);vec3 R=reflect(V,up2);
 vec3 rl=sky(max((mat3(toL)*R).z,0.));float t=5.,fr=.18+.62*pow(1.-max(dot(-V,up),0.),3.);
-for(int i=0;i<30;i++){vec3 s=e+R*t;if(s.z>-1.)break;vec2 su=s.xy/(-s.z)/cam.xy*.5+.5;if(su.x<0.||su.x>1.||su.y>1.||su.y<0.)break;
-float z=zd(su);if(-s.z>z+1.&&-s.z<z+6.+t*.30){vec3 a1,a2,a4;float a3;rl=shade(su,a1,a2,a3,a4);break;}t*=1.21;}
+for(int i=0;i<30;i++){if(float(i)>=ql.y)break;vec3 s=e+R*t;if(s.z>-1.)break;vec2 su=s.xy/(-s.z)/cam.xy*.5+.5;if(su.x<0.||su.x>1.||su.y>1.||su.y<0.)break;
+float z=zd(su);if(-s.z>z+1.&&-s.z<z+6.+t*.30){vec3 a1,a2,a4;float a3;rl=shade(su,a1,a2,a3,a4);break;}t*=(ql.y>20.?1.21:1.42);}
 col=mix(col*.6,rl,fr);}
 col+=beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(mat3(toL)*e),length(e))*(1.-.5*kk.y);
 gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
@@ -100,20 +101,20 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
     var q = function (lo, hi) { var x = Math.max(0, Math.min(1, (a - lo) / (hi - lo))); return x * x * (3 - 2 * x); }, day = a > 1.5;
     clearInterval(tmr); K = KT = 1 - q(0, 11); G = q(-8, -1); LIT = (1 - q(-3, 9) * .75) * (T < 300 ? .5 : T < 400 ? .6 : 1);
     if (K > 0 && !NS) stage(); if (NS) NS.enabled = K > 0;
-    if (v.shadows !== day) { v.shadows = day; v.terrainShadows = day ? 1 : 0; s.light = day ? new C.SunLight() : baseLight; }
+    var shade = day && !(mode === 'auto' && lv > 2); if (v.shadows !== shade || lit !== day) { lit = day; v.shadows = shade; v.terrainShadows = shade ? 1 : 0; s.light = day ? new C.SunLight() : baseLight; }
     lamps(); s.requestRender();
   }
   function anim() { clearInterval(tmr); tmr = setInterval(function () { var d = KT - K; K = Math.abs(d) < .03 ? KT : K + d * .22; if (NS) NS.enabled = K > 0; lamps(); s.requestRender(); if (K === KT) clearInterval(tmr); }, 33); }
   function stop() { clearInterval(play); play = 0; $('lp').textContent = '▶ 재생'; }
   /* 하루 24시간을 50초에 한 바퀴. 폰이 버거우면 화소를 낮춘다 */
   function run() {
-    stop(); var t0 = performance.now(), slow = 0; $('lp').textContent = '❚❚ 멈춤';
-    play = setInterval(function () { var n = performance.now(), d = n - t0; t0 = n; if (document.hidden) return; T = (T + Math.min(d, 400) * .0288) % 1440; if (v) orbit(Math.min(d, 400)); time(); slow = d > 170 ? slow + 1 : Math.max(0, slow - .5); if (slow > 12 && v && v.resolutionScale > 1) { v.resolutionScale = 1; slow = 0; } }, 50);
+    stop(); var t0 = performance.now(); $('lp').textContent = '❚❚ 멈춤';
+    play = setInterval(function () { var n = performance.now(), d = n - t0; t0 = n; if (document.hidden) return; T = (T + Math.min(d, 400) * .0288) % 1440; if (v) orbit(Math.min(d, 400)); time(); }, mob ? 66 : 50);
   }
   function set(m) {
     mode = m; press('[data-m]', function (b) { return b.dataset.m === m; }); var S = m === 'sun', A = m === 'auto'; $('ls').hidden = !S; $('lh').hidden = $('ln').hidden = !S && !A; stop(); fit(); if (!v) return;
     v.clock.shouldAnimate = false; feed(12);
-    if (S || A) { if (S) T = 840; v.shadows = false; time(); fit(); if (A) run(); return; }
+    if (S || A) { if (S) T = 840; v.shadows = false; lit = null; time(); fit(); if (A) run(); return; }
     s.light = baseLight; v.shadows = false; v.terrainShadows = 0; LIT = 1;
     if (m === 'night' || m === 'dusk') { G = m === 'dusk' ? 1 : 0; if (!NS) stage(); KT = 1; } else KT = 0; anim();
   }
@@ -151,7 +152,7 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
   /* 진짜 길(브이월드 교통 링크) 자리에 가로등을 켠다. 터널·지하는 뺀다 */
   function jsonp(u) { return new Promise(function (ok, no) { var n = 'kl' + Math.random().toString(36).slice(2), e = document.createElement('script'); window[n] = function (d) { ok(d); e.remove(); }; e.onerror = no; e.src = u + '&callback=' + n; document.head.appendChild(e); setTimeout(no, 15000); }); }
   /* 점은 어둑해질 때부터, 길바닥의 옅은 빛은 완전히 밤일 때만 */
-  function lamps() { if (roads) { var o = K > .55, n = K > .97 && G < .35; if (roads.a.show !== o) roads.a.show = o; if (roads.b && roads.b.show !== n) roads.b.show = n; } }
+  function lamps() { if (roads) { var o = K > .93 && LIT > .3, n = K > .97 && G < .35; if (roads.a.show !== o) roads.a.show = o; if (roads.b && roads.b.show !== n) roads.b.show = n; } }
   function road(la, lo) {
     var k = (window.KTS_GOV || {}).vwKey, dx = 1500 / 88000, dy = 1500 / 110950, me = road.id = (road.id || 0) + 1; if (!k) return;
     jsonp('https://api.vworld.kr/req/data?service=data&version=2.0&request=GetFeature&format=json&size=1000&page=1&data=LT_L_MOCTLINK&geomFilter=BOX(' + [lo - dx, la - dy, lo + dx, la + dy].map(function (x) { return x.toFixed(5); }).join(',') + ')&crs=EPSG:4326&domain=autooneclick.com&key=' + encodeURIComponent(k)).then(function (d) {
@@ -164,7 +165,7 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
         });
       });
       if (roads) { s.primitives.remove(roads.a); if (roads.b) s.primitives.remove(roads.b); }
-      var c = new C.PointPrimitiveCollection(), R = { a: c, b: null, show: true }, near = new C.NearFarScalar(250, 1.25, 3500, .6), key = new C.Color(1, 0, 1, 1);
+      var c = new C.PointPrimitiveCollection(), R = { a: c, b: null, show: true }, near = new C.NearFarScalar(250, 1, 3500, .6), key = new C.Color(1, 0, 1, 1);
       pts.forEach(function (p) { c.add({ position: C.Cartesian3.fromDegrees(p[0], p[1], g0 + 8), color: key, pixelSize: (p[2] ? 2.3 : 1.8) * (v.resolutionScale || 1), scaleByDistance: near }); }); s.primitives.add(c); roads = R;
       var lift = function () { if (roads !== R) return; pts.forEach(function (p, i) { var h = s.globe.getHeight(C.Cartographic.fromDegrees(p[0], p[1])); if (h !== undefined) c.get(i).position = C.Cartesian3.fromDegrees(p[0], p[1], h + (p[3] ? 14 : 7)); }); s.requestRender(); };
       lift(); [2500, 7000, 15000, 28000].forEach(function (m) { setTimeout(lift, m); });
@@ -182,14 +183,25 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
     var x = s.context; if (x.fragmentDepth && !Q.get('nolog')) { if (!s.logarithmicDepthBuffer) s.logarithmicDepthBuffer = true; }
     else { if (s.logarithmicDepthBuffer) s.logarithmicDepthBuffer = false; s.farToNearRatio = 1e9; v.camera.frustum.near = Math.max(1, Math.min(40, (v.camera.positionCartographic.height - g0) * .06)); }
   }
-  function code() { var l = s._view.frustumCommandsList; return ' [' + (s.logarithmicDepthBuffer ? 'L' : 'H') + (s.context.fragmentDepth ? 1 : 0) + (s.context.depthTexture ? 1 : 0) + '·' + l.length + '·' + (v.resolutionScale || 1) + ']'; }
+  function code() { var l = s._view.frustumCommandsList; return ' [' + (s.logarithmicDepthBuffer ? 'L' : 'H') + (s.context.fragmentDepth ? 1 : 0) + (s.context.depthTexture ? 1 : 0) + '·' + l.length + '·' + (+(v.resolutionScale || 1).toFixed(2)) + '·' + lv + ']'; }
+  /* 폰용 힘 조절: 0=기본 → 3=가장 가볍게. 화면이 밀리면 한 단계씩 내린다 */
+  var lv = 0, QL = null, gap = 0, last = 0, cnt = 0;
+  function flow() { return K > .5 && tv && tv.z > 20 && Math.hypot(v.camera.positionCartographic.longitude * 180 / Math.PI - 126.98823, v.camera.positionCartographic.latitude * 180 / Math.PI - 37.55117) < .035; }
+  function tune() {
+    if (!v) return; if (!QL) QL = new C.Cartesian2(); QL.x = mob ? [5, 4, 3, 3][lv] : 6; QL.y = mob ? [13, 11, 0, 0][lv] : 30;
+    if (!mob) return; var m = play || flow(), x = Math.min(m ? [1.3, 1.1, .95, .8][lv] : [1.6, 1.4, 1.2, 1][lv], Math.max(1, devicePixelRatio || 1)); if (Math.abs(v.resolutionScale - x) > .02) { v.resolutionScale = x; s.requestRender(); }
+  }
+  function watch() {
+    var n = performance.now(), d = n - last; last = n; if (!mob || lv > 2 || d > 700 || (!play && !flow())) return;
+    gap = gap ? gap * .9 + d * .1 : d; if (++cnt > 25 && gap > (play ? 100 : 135)) { lv++; cnt = 0; gap = 0; tune(); }
+  }
   function stage() {
-    depth(); s.preUpdate.addEventListener(depth);
+    tune(); s.postRender.addEventListener(watch); setInterval(tune, 700); depth(); s.preUpdate.addEventListener(depth);
     /* 남산이 보이는 밤에는 멈춰 있어도 타워 색이 흐른다 */
-    setInterval(function () { if (!play && K > .5 && !document.hidden && tv && tv.z > 20 && Math.hypot(v.camera.positionCartographic.longitude * 180 / Math.PI - 126.98823, v.camera.positionCartographic.latitude * 180 / Math.PI - 37.55117) < .035) s.requestRender(); }, 80);
+    setInterval(function () { if (!play && !document.hidden && flow()) s.requestRender(); }, mob ? 90 : 60);
     var M = new C.Matrix4(), P = new C.Cartesian2(), W = new C.Cartesian4(), KK = new C.Cartesian4();
     NS = new C.PostProcessStage({ fragmentShader: FS, uniforms: {
-      gold: function () { return gv; }, twr: function () { return tv; }, hue: function () { return performance.now() / 1000 % 3600; }, toL: function () { return C.Matrix4.multiplyTransformation(inv, v.camera.inverseViewMatrix, M); },
+      gold: function () { return gv; }, twr: function () { return tv; }, ql: function () { return QL; }, hue: function () { return performance.now() / 1000 % 3600; }, toL: function () { return C.Matrix4.multiplyTransformation(inv, v.camera.inverseViewMatrix, M); },
       kk: function () { KK.x = K; KK.y = G; KK.z = zmin; KK.w = LIT; return KK; },
       px: function () { P.x = 1 / s.drawingBufferWidth; P.y = 1 / s.drawingBufferHeight; return P; },
       cam: function () { var f = v.camera.frustum, l = s._view.frustumCommandsList[0]; W.y = Math.tan(f.fovy / 2); W.x = W.y * f.aspectRatio; W.z = (l ? l.near : .1) * (s.logarithmicDepthBuffer ? 1 : -1); W.w = l ? l.far : 5e5; return W; } } });
@@ -211,8 +223,8 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
     if (!window.Cesium || !window.ws3d || !ws3d.viewer || !ws3d.viewer.scene) return;
     clearInterval(w8); C = Cesium; v = ws3d.viewer; s = v.scene; baseLight = s.light;
     v.shadowMap.size = mob ? 1024 : 2048; v.shadowMap.maximumDistance = 2500; v.shadowMap.darkness = .35;
-    try { var bl = new vw.Map().getLayerElement('facility_build'); if (bl && bl._tileset) { bl._tileset.cullRequestsWhileMoving = false; bl._tileset.maximumScreenSpaceError = 14; } } catch (e) { }
-    if (mob) try { v.resolutionScale = Math.min(1.7, Math.max(1, devicePixelRatio || 1)); } catch (e) { }
+    try { var bl = new vw.Map().getLayerElement('facility_build'); if (bl && bl._tileset) { bl._tileset.cullRequestsWhileMoving = false; bl._tileset.maximumScreenSpaceError = mob ? 17 : 14; } } catch (e) { }
+    if (mob) try { v.resolutionScale = Math.min(1.3, Math.max(1, devicePixelRatio || 1)); } catch (e) { }
     fit(); window.KTSLight = { set: set, stage: function () { return NS; } };
     origin(LAT, LON);
     var c0 = [LAT, LON], n = 0;
