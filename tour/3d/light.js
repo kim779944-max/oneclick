@@ -36,11 +36,11 @@ vec3 q=vec3(id,a*7.+sc);float h=hs(q),h2=hs(q+17.3),blk=hs(vec3(floor(p.xy/60.),
 float on=step(1.-mix(.30+.26*blk,.82,au)*mix(kk.w,1.,au*.6),h);
 vec3 lc=mix(mix(vec3(1.,.66,.32),vec3(1.,.88,.68),h2),vec3(.80,.90,1.),step(.88,h2)*(1.-au));lc=mix(lc,vec3(1.,.64,.25),au*.7);
 col+=wall*lc*mix(mix(.20,.44,au)*kk.w,win*on*(.65+.85*h2),cr)*mix(1.,1.2,au)*N*(1.-tw);
-col+=tw*smoothstep(.75,.3,abs(n.z))*(L*.9+.10)*vec3(.22,.62,1.25)*N*step(.4,kk.w+.1);
+col+=tw*smoothstep(.75,.3,abs(n.z))*(L*.9+.10)*vec3(.13,.34,.70)*N*step(.4,kk.w+.1);
 col=mix(col,sky(.06),smoothstep(2500.,26000.,dist)*.75);
 return col;}
 void main(){vec2 uv=v_textureCoordinates;vec3 e,p,c,c0=texture2D(colorTexture,uv).rgb;float w;
-float lk=clamp(min(c0.r,c0.b)-c0.g,0.,1.);if(lk>.30&&abs(c0.r-c0.b)<.12){gl_FragColor=vec4(mix(vec3(.10,.085,.075),mix(vec3(.62,.33,.10),vec3(1.,.80,.46),smoothstep(.5,.95,lk)),kk.x),1.);return;}
+float lk=clamp(min(c0.r,c0.b)-c0.g,0.,1.);if(lk>.30&&abs(c0.r-c0.b)<.12){gl_FragColor=vec4(mix(vec3(.10,.085,.075),mix(vec3(.105,.066,.036),vec3(.92,.68,.38)*(1.-kk.y*.35),smoothstep(.55,.95,lk)),kk.x),1.);return;}
 if(texture2D(depthTexture,uv).r>=1.){vec3 rd=mat3(toL)*normalize(vec3((uv*2.-1.)*cam.xy,-1.));gl_FragColor=vec4(mix(c0,sky(max(rd.z,0.)),kk.x),1.);return;}
 vec3 col=shade(uv,e,p,w,c);float L=dot(c,vec3(.3,.59,.11));
 if(w<.1&&L<.20&&c.r<c.g&&c.b>c.g*.90&&p.z<kk.z){
@@ -53,7 +53,7 @@ float z=zd(su);if(-s.z>z+1.&&-s.z<z+6.+t*.30){vec3 a1,a2,a4;float a3;rl=shade(su
 col=mix(col*.6,rl,fr);}
 gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
   var css = document.createElement('style');
-  css.textContent = '#vmap{bottom:var(--lb,0px)!important;height:auto!important}#lt{position:absolute;left:0;right:0;bottom:0;z-index:50;background:#0f1c30;border-top:1px solid #22324e;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:6px 8px;box-sizing:border-box}' +
+  css.textContent = '#vmap{bottom:var(--lb,0px)!important;height:auto!important}html,body{touch-action:none;overscroll-behavior:none}#lt{touch-action:manipulation;position:absolute;left:0;right:0;bottom:0;z-index:50;background:#0f1c30;border-top:1px solid #22324e;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:6px 8px;box-sizing:border-box}' +
     '#lt .r{display:flex;gap:6px;align-items:center}#lt .r+.r{margin-top:6px}#lt button[data-m=auto]{flex:1.5}#lt button{flex:1;min-width:0;min-height:38px;border:1px solid #22324e;border-radius:9px;background:#0b1526;color:#e9effb;font:inherit;cursor:pointer;white-space:nowrap;padding:0 4px}#lt button[aria-pressed=true]{background:#ff6b00;border-color:#ff6b00;color:#fff}#lt button:focus-visible,#lt input:focus-visible{outline:2px solid #ffa347}' +
     '#lt input{flex:1;min-width:0;accent-color:#ff6b00;height:34px}#lt b{min-width:44px;text-align:center;font-size:15px}#lt small{color:#b9c7db;font-weight:500;line-height:1.45}#lt .x{flex:0 0 62px}#lt [hidden]{display:none!important}';
   document.head.appendChild(css);
@@ -132,7 +132,8 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
   function orbit(ms) { if (!now || hand || mode !== 'auto' || Date.now() < now.t) return; now.h += ms * .0022; v.camera.setView(see(now.g, now.h, now.g[3] * (1.12 - .12 * Math.cos((now.h - now.g[4]) * .05)))); }
   /* 진짜 길(브이월드 교통 링크) 자리에 가로등을 켠다. 터널·지하는 뺀다 */
   function jsonp(u) { return new Promise(function (ok, no) { var n = 'kl' + Math.random().toString(36).slice(2), e = document.createElement('script'); window[n] = function (d) { ok(d); e.remove(); }; e.onerror = no; e.src = u + '&callback=' + n; document.head.appendChild(e); setTimeout(no, 15000); }); }
-  function lamps() { if (roads) { var o = K > .25; if (roads.show !== o) { roads.show = o; roads.a.show = o; if (roads.b) roads.b.show = o; } } }
+  /* 점은 어둑해질 때부터, 길바닥의 옅은 빛은 완전히 밤일 때만 */
+  function lamps() { if (roads) { var o = K > .55, n = K > .97 && G < .35; if (roads.a.show !== o) roads.a.show = o; if (roads.b && roads.b.show !== n) roads.b.show = n; } }
   function road(la, lo) {
     var k = (window.KTS_GOV || {}).vwKey, dx = 1500 / 88000, dy = 1500 / 110950, me = road.id = (road.id || 0) + 1; if (!k) return;
     jsonp('https://api.vworld.kr/req/data?service=data&version=2.0&request=GetFeature&format=json&size=1000&page=1&data=LT_L_MOCTLINK&geomFilter=BOX(' + [lo - dx, la - dy, lo + dx, la + dy].map(function (x) { return x.toFixed(5); }).join(',') + ')&crs=EPSG:4326&domain=autooneclick.com&key=' + encodeURIComponent(k)).then(function (d) {
@@ -140,20 +141,20 @@ gl_FragColor=vec4(mix(c0,col,kk.x),1.);}`;
       f.forEach(function (x) {
         var q = x.properties, star = /소월로|소파로|남산공원/.test(q.road_name); if (/터널|지하/.test(q.rd_type_h)) return; var br = /교량|고가/.test(q.rd_type_h);
         x.geometry.coordinates.forEach(function (l) {
-          if (l.length < 2) return; if (!br) ins.push([l, star]); var acc = 0, st = star ? 24 : 38;
+          if (l.length < 2) return; if (!br) ins.push([l, star]); var acc = 0, st = star ? 30 : 42;
           for (var i = 1; i < l.length; i++) { var ax = l[i - 1], bx = l[i], len = Math.hypot((bx[0] - ax[0]) * 88000, (bx[1] - ax[1]) * 110950), o = st - acc; while (o < len) { pts.push([ax[0] + (bx[0] - ax[0]) * o / len, ax[1] + (bx[1] - ax[1]) * o / len, star, br]); o += st; } acc = (acc + len) % st; }
         });
       });
       if (roads) { s.primitives.remove(roads.a); if (roads.b) s.primitives.remove(roads.b); }
-      var c = new C.PointPrimitiveCollection(), R = { a: c, b: null, show: true }, near = new C.NearFarScalar(250, 1.5, 3500, .45), key = new C.Color(1, 0, 1, 1);
-      pts.forEach(function (p) { c.add({ position: C.Cartesian3.fromDegrees(p[0], p[1], g0 + 8), color: key, pixelSize: (p[2] ? 4.4 : 3.2) * (v.resolutionScale || 1), scaleByDistance: near }); }); s.primitives.add(c); roads = R;
+      var c = new C.PointPrimitiveCollection(), R = { a: c, b: null, show: true }, near = new C.NearFarScalar(250, 1.25, 3500, .6), key = new C.Color(1, 0, 1, 1);
+      pts.forEach(function (p) { c.add({ position: C.Cartesian3.fromDegrees(p[0], p[1], g0 + 8), color: key, pixelSize: (p[2] ? 2.3 : 1.8) * (v.resolutionScale || 1), scaleByDistance: near }); }); s.primitives.add(c); roads = R;
       var lift = function () { if (roads !== R) return; pts.forEach(function (p, i) { var h = s.globe.getHeight(C.Cartographic.fromDegrees(p[0], p[1])); if (h !== undefined) c.get(i).position = C.Cartesian3.fromDegrees(p[0], p[1], h + (p[3] ? 14 : 7)); }); s.requestRender(); };
       lift(); [2500, 7000, 15000, 28000].forEach(function (m) { setTimeout(lift, m); });
       C.GroundPolylinePrimitive.initializeTerrainHeights().then(function () {
         if (roads !== R || !C.GroundPolylinePrimitive.isSupported(s)) return;
         R.b = new C.GroundPolylinePrimitive({ asynchronous: true, classificationType: C.ClassificationType.TERRAIN, appearance: new C.PolylineColorAppearance({ translucent: false }), geometryInstances: ins.map(function (q) {
-          return new C.GeometryInstance({ geometry: new C.GroundPolylineGeometry({ positions: q[0].map(function (z) { return C.Cartesian3.fromDegrees(z[0], z[1]); }), width: (q[1] ? 3.6 : 2.2) * (v.resolutionScale || 1) }), attributes: { color: C.ColorGeometryInstanceAttribute.fromColor(new C.Color(q[1] ? .72 : .5, 0, q[1] ? .72 : .5, 1)) } }); }) });
-        R.b.show = R.show; s.primitives.add(R.b); s.requestRender();
+          return new C.GeometryInstance({ geometry: new C.GroundPolylineGeometry({ positions: q[0].map(function (z) { return C.Cartesian3.fromDegrees(z[0], z[1]); }), width: (q[1] ? 1.6 : 1.2) * (v.resolutionScale || 1) }), attributes: { color: C.ColorGeometryInstanceAttribute.fromColor(new C.Color(.5, 0, .5, 1)) } }); }) });
+        R.b.show = false; s.primitives.add(R.b); lamps(); s.requestRender();
       }).catch(function () { });
       lamps();
     }).catch(function () { });
