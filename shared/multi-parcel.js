@@ -245,7 +245,7 @@
         var cols = ['지번/대상', '구분', '거래 수', '㎡당 중위(원)', '추정 시세(원)', '기간', '비고'];
         if (c.mode === 'multi') return { cols: cols, r: [2, 3, 4], count: '총 ' + units(c).length + '필지', rows: units(c).map(function (u) { return off(u, 7) || dash([u.no], 6).concat(['미조회 — 전체 진단에서']); }), foot: '대상 ' + units(c).length + ' · 거래 합계 미조회' };
         var p = c.price;
-        return { cols: cols, r: [2, 3, 4], count: p ? '거래 ' + p.n + '건' : '거래 자료 없음', rows: [p ? [c.no, p.kind + ' 매매', num(p.n), num(Math.round(p.perM)), num(Math.round(p.sale)), c.span || '최근 6개월', p.where + (p.basis ? ' · 보정 단가' : '')] : [c.no, c.kind || '—', '—', '—', '—', c.span || '—', '자료 없음 — ' + (c.saleWhy || '시세를 받지 못했습니다')]],
+        return { cols: cols, r: [2, 3, 4], count: p ? '거래 ' + p.n + '건' : '거래 자료 없음', rows: [p ? [c.no, (p.ho ? '집합상가' : p.kind) + ' 매매', num(p.n), num(Math.round(p.perM)), num(Math.round(p.sale)), c.span || '최근 6개월', p.where + (p.basis ? ' · 보정 단가' : '')] : [c.no, c.kind || '—', '—', '—', '—', c.span || '—', '자료 없음 — ' + (c.saleWhy || '시세를 받지 못했습니다')]],
           foot: '대상 1 · 거래 합계 ' + (p ? num(p.n) + '건' : '자료 없음') };
       },
       deed: function (c, only) {
@@ -417,14 +417,30 @@
       function pt(v) { return [+((v[0] - mx) * kx * k + W / 2).toFixed(1), +((my - v[1]) * k + H / 2).toFixed(1)]; }
       function mid(q) { var A = 0, x = 0, y = 0; q.forEach(function (a, n) { var b = q[(n + 1) % q.length], c = a[0] * b[1] - b[0] * a[1]; A += c; x += (a[0] + b[0]) * c; y += (a[1] + b[1]) * c; }); return Math.abs(A) < 1 ? q[0] : [x / A / 3, y / A / 3]; }
       function hit(p0, q) { var c = false; q.forEach(function (a, n) { var b = q[(n + 1) % q.length]; if ((a[1] > p0[1]) !== (b[1] > p0[1]) && p0[0] < (b[0] - a[0]) * (p0[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; }); return c; }
+      function nearEdge(bx, q) {   /* 656 — 글자 상자가 경계선에 닿는지(선분을 몇 점으로 나눠 상자 안을 지나는지 본다) */
+        var x0 = bx[0], x1 = bx[2], y0 = bx[1], y1 = bx[3];
+        for (var i = 0; i < q.length; i++) {
+          var a = q[i], b = q[(i + 1) % q.length];
+          if (Math.min(a[0], b[0]) > x1 || Math.max(a[0], b[0]) < x0 || Math.min(a[1], b[1]) > y1 || Math.max(a[1], b[1]) < y0) continue;
+          for (var n = 0; n <= 8; n++) { var px = a[0] + (b[0] - a[0]) * n / 8, py = a[1] + (b[1] - a[1]) * n / 8; if (px >= x0 && px <= x1 && py >= y0 && py <= y1) return true; }
+        }
+        return false;
+      }
       function draw1(rs, no, me) {
         var q = rs.map(function (r) { return r.map(pt); }), big = q.slice().sort(function (a, b) { return b.length - a.length; })[0];
-        var vis = big.map(function (v) { return [Math.max(0, Math.min(W, v[0])), Math.max(0, Math.min(H, v[1]))]; }), m = mid(me ? big : vis), w0 = String(no || '').length * (me ? 13 : 10), inside = me || hit(m, big);   /* 옆 필지는 도면에 보이는 부분 가운데에 지번 */
+        var vis = big.map(function (v) { return [Math.max(0, Math.min(W, v[0])), Math.max(0, Math.min(H, v[1]))]; }), m = mid(me ? big : vis), w0 = String(no || '').length * (me ? 13 : 9.5), inside = me || hit(m, big);   /* 옆 필지는 도면에 보이는 부분 가운데에 지번 */
         var tx = me ? m[0] : Math.max(w0 / 2 + 4, Math.min(W - w0 / 2 - 4, m[0])), ty = me ? m[1] + 6 : Math.max(16, Math.min(H - 6, m[1] + 6)), box = [tx - w0 / 2, ty - 15, tx + w0 / 2, ty + 3];   /* 650 — 글자가 도면 밖으로 잘리지 않게 안쪽으로 당긴다 */
+        if (inside && !me && nearEdge(box, big)) {   /* 656 — 글자가 제 경계선을 가로지르면 조금 옮겨 본다(옮긴 자리도 필지 안이고 경계에 안 닿을 때만) */
+          var tries = [[0, -10], [0, 10], [-w0 / 2, 0], [w0 / 2, 0], [0, -15], [0, 15]];
+          for (var ti = 0; ti < tries.length; ti++) {
+            var ntx = Math.max(w0 / 2 + 4, Math.min(W - w0 / 2 - 4, tx + tries[ti][0])), nty = Math.max(16, Math.min(H - 6, ty + tries[ti][1])), nb = [ntx - w0 / 2, nty - 15, ntx + w0 / 2, nty + 3];
+            if (hit([ntx, nty - 6], big) && !nearEdge(nb, big)) { tx = ntx; ty = nty; box = nb; break; }
+          }
+        }
         if (!me && inside && seen.some(function (b) { return box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]; })) inside = false;   /* 당긴 글자가 다른 지번을 덮으면 그리지 않는다 */
         if (inside && no) seen.push(box);
         return q.map(function (r) { return '<polygon points="' + r.map(function (v) { return v.join(','); }).join(' ') + '" fill="none" stroke="#000" stroke-width="' + (me ? 3 : 1.2) + '" stroke-linejoin="round"/>'; }).join('')
-          + (inside && no ? '<text x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="middle" font-size="' + (me ? 20 : 15) + '" fill="#000">' + cell(no) + '</text>' : '') + (me ? '<circle cx="' + m[0].toFixed(1) + '" cy="' + m[1].toFixed(1) + '" r="48" fill="none" stroke="#000" stroke-width="1.6"/>' : '');
+          + (inside && no ? '<text x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="middle" font-size="' + (me ? 20 : 14) + '" fill="#000" paint-order="stroke" stroke="#fff" stroke-width="' + (me ? 5 : 3.2) + '" stroke-linejoin="round">' + cell(no) + '</text>' : '') + (me ? '<circle cx="' + m[0].toFixed(1) + '" cy="' + m[1].toFixed(1) + '" r="48" fill="none" stroke="#000" stroke-width="1.6"/>' : '');
       }
       var seen = [], main = draw1(R, f.no + clean(f.u.mok).charAt(0), true);
       return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-36 -24 ' + (W + 72) + ' ' + (H + 48) + '" width="' + (W + 72) + '" height="' + (H + 48) + '" role="img" aria-label="확인도면 — 지적도 경계">' + (f.around || []).filter(function (x) { return x.pnu !== f.u.pnu && x.rings.length; }).map(function (x) { return draw1(x.rings, x.no); }).join('') + main + '</svg>';
@@ -738,10 +754,17 @@
       var tt = totals(M ? { group: [c] } : c), many = !M && c.parcels && c.parcels.length > 1;
       add('jiga', W.book ? '' : c.jiga > 0 || (many && tt.jiga) ? 'info' : 'none', c.jiga > 0 ? '㎡당 ' + num(c.jiga) + '원' + (c.gosi ? ' (' + c.gosi + ')' : '') : many && tt.jiga ? c.parcels.length + '필지 합계 ' + c.fmt(tt.jiga) : '미확인', null, '국토교통부 공시 기준입니다 — 실제 거래가와 다릅니다.');
       /* 19 ~ 21 */
-      var p = c.price, jt = c.jigaTotal || 0, r0 = p && p.sale && jt ? jt / p.sale * 100 : 0;
-      add('sale', M ? 'none' : W.sale ? '' : p ? 'info' : 'none', M ? NQ : p ? p.where + ' ' + p.n + '건 · ㎡당 ' + per(p.perM) : '자료 없음 — ' + (c.saleWhy || '시세를 받지 못했습니다'), null, '최근 6개월 같은 시·군·구 실거래(면적 ±25%) 기준입니다. 보정률은 당사 참고 기준이며 감정평가가 아닙니다.', { acts: M || W.sale ? [] : (c.saleMiss ? ['re:sale'] : []).concat(c.kind ? ['price'] : []) });
-      add('level', M ? 'none' : W.sale ? '' : c.unit ? 'none' : r0 ? (r0 >= 100 ? 'warn' : 'info') : 'none', M ? NQ : c.unit ? '해당 없음 — 공시지가는 단지·건물 전체 기준' : r0 ? '공시지가가 시세의 ' + num(r0) + '%' : '자료 없음 — 시세 미확인',
-        [['공시지가 합계', jt ? won(jt) : M ? '미조회' : '미확인'], ['추정 시세', p ? won(p.sale) : M ? '미조회' : '미확인'], ['비율', r0 && !c.unit ? num(r0) + '%' : '계산하지 않음'], ['판단', c.unit ? '집합·단지는 한 세대 시세와 비교하지 않음' : r0 >= 100 ? '추정 시세가 공시지가보다 낮음 — 거래 조건 확인' : r0 ? '추정 시세가 공시지가보다 높음' : '비교할 시세 없음']], '시세는 실거래 보정 추정입니다. 감정평가가 아닙니다.', { todo: r0 >= 100 ? '시세가 공시지가보다 낮은 이유 확인' : '' });
+      var p = c.price, jt = c.jigaTotal || 0;
+      /* 656 — 집합상가 호실: 공시지가 합계는 토지 전체 기준이라 그 호 시세와 견줄 수 없다 → 그 호의 대지권 지분 공시지가로 견준다 */
+      var hq = hoHit(c), hqq = hq && hq.st === 'ok' ? quota(c, hq.g) : null;
+      var hoJ = p && p.ho && hqq && hqq.st === 'ok' && hqq.m2 && c.jiga > 0 ? Math.round(hqq.n * c.jiga) : 0;
+      var unitL = c.unit || !!(p && p.ho && !hoJ), jtL = hoJ || jt, r0 = p && p.sale && jtL ? jtL / p.sale * 100 : 0;
+      add('sale', M ? 'none' : W.sale ? '' : p ? 'info' : 'none', M ? NQ : p ? p.where + ' ' + p.n + '건 · ㎡당 ' + per(p.perM) : '자료 없음 — ' + (c.saleWhy || '시세를 받지 못했습니다'), null,
+        p && p.ho ? '최근 6개월 같은 동 집합상가 매매의 ㎡당 중위 × 이 호 전유면적 기준입니다 — 면적이 다른 호 거래도 ㎡당 단가로 견줬습니다. 감정평가가 아닙니다.' : '최근 6개월 같은 시·군·구 실거래(면적 ±25%) 기준입니다. 보정률은 당사 참고 기준이며 감정평가가 아닙니다.', { acts: M || W.sale ? [] : (c.saleMiss ? ['re:sale'] : []).concat(c.kind ? ['price'] : []) });
+      add('level', M ? 'none' : W.sale ? '' : unitL ? 'none' : r0 ? (r0 >= 100 ? 'warn' : 'info') : 'none',
+        M ? NQ : unitL ? (c.unit ? '해당 없음 — 공시지가는 단지·건물 전체 기준' : '해당 없음 — 호의 대지권 공시지가 미확인') : r0 ? (hoJ ? '대지권 공시지가가 시세의 ' + num(r0, r0 < 10 ? 1 : 0) + '%' : '공시지가가 시세의 ' + num(r0) + '%') : '자료 없음 — 시세 미확인',
+        [[hoJ ? '대지권 공시지가' : '공시지가 합계', hoJ ? won(hoJ) : jt ? won(jt) : M ? '미조회' : '미확인'], ['추정 시세', p ? won(p.sale) : M ? '미조회' : '미확인'], ['비율', r0 && !unitL ? num(r0, r0 < 10 ? 1 : 0) + '%' : '계산하지 않음'], ['판단', unitL ? '집합·단지는 한 세대 시세와 비교하지 않음' : r0 >= 100 ? '추정 시세가 공시지가보다 낮음 — 거래 조건 확인' : r0 ? '추정 시세가 공시지가보다 높음' : '비교할 시세 없음']],
+        (hoJ ? '대지권 공시지가는 이 호의 대지권 면적 × ㎡당 공시지가로 환산한 값입니다. ' : '') + '시세는 실거래 보정 추정입니다. 감정평가가 아닙니다.', { todo: r0 >= 100 ? '시세가 공시지가보다 낮은 이유 확인' : '' });
       var isLand = M ? !!b && !b.miss && !b.raw && !bn : c.kind === '토지' && !(b && b.miss), q = c.guard;
       s = !M && W.sale && !c.kind ? '' : isLand ? 'info' : q && q.ratio ? 'info' : 'none';
       add('jeonse', s, isLand ? '해당 없음 (토지)' : q && q.ratio ? '보증금+선순위 = 시세의 ' + num(q.ratio) + '%' : '자료 없음', isLand ? [['전세가율', '건물이 없어 계산하지 않음']] : [['보증금 + 선순위', q && q.ratio ? '시세의 ' + num(q.ratio) + '%' : '계산하지 못함'], ['보증금', q && q.dep ? won(q.dep) : '미입력'], ['선순위', q ? won(q.senior) : '등기부 필요'], ['시세', q && q.price ? won(q.price) : p ? won(p.sale) : '미확인']],

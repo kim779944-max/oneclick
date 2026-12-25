@@ -144,8 +144,14 @@ async function intake(kv, b) {
   if (!text) return out({ ok: false, code: 'bad_text' }, 400);
   /* 은행 입출금 알림(농협 입금 …원 잔액 …원)은 매물이 아니다 */
   if (/잔액/.test(text) && /(?:입금|출금|지급|이체)\s*[\d,]{4,}\s*원/.test(text) && !/평|㎡|토지|상가|건물|공장|창고|임야|아파트|주택|매매|매도/.test(text)) return out({ ok: true, skipped: true, reason: 'non_listing' });
-  let l = null; try { l = R.parseOne049(text); } catch (_) { l = null; }
-  if (!l) return out({ ok: true, skipped: true, reason: 'non_listing' });
+  /* 655 — 파서 예외를 non_listing 으로 숨기지 않는다. ①예외 → parse_error ②비매물 판정 → non_listing + why(짧은조각·문의·광고…)
+           비매물이면 KV 를 건드리지 않고 skipped 로 돌려준다(응답 모양은 그대로 — why 만 덧붙임) */
+  let l = null, perr = null; try { l = R.parseOne049(text); } catch (e) { perr = e; }
+  if (!l) {
+    if (perr) return out({ ok: true, skipped: true, reason: 'parse_error', why: String((perr && perr.message) || perr).slice(0, 160) });
+    let why = ''; try { why = R.nonListing049(text) || ''; } catch (_) {}
+    return out({ ok: true, skipped: true, reason: 'non_listing', why });
+  }
   const f = R.listingFields(l, text);
   const key = fpKey(text), fp = fpOfFields(f, key);
   const cur = await read(kv), data = cur.data || empty();

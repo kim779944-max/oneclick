@@ -444,11 +444,11 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 </main>
 <script src="/shared/gov.js?v=20261219a"></script><!--034: 공공 API 공통 접속기(키 한 곳)-->
 <script src="/shared/use-classify.js?v=20261220a"></script><!--041: 실거래 대조·토지 선례·용도 판정-->
-<script src="/shared/addr-fix.js?v=20261224n"></script><!--037: 읍·면·동 오타 보정 + 백업 주소 조회-->
+<script src="/shared/addr-fix.js?v=20261225a"></script><!--037: 읍·면·동 오타 보정 + 백업 주소 조회-->
 <script src="/shared/jibun-bulk.js?v=20261225a"></script>
 <script src="/shared/vision-ocr.js?v=20261225a"></script>
 <script src="/shared/recent-addr.js?v=20261225a"></script><!--064: 최근 조회 주소-->
-<script src="/shared/multi-parcel.js?v=20261225q"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261225r"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script>
 (function (g) {
   'use strict';
@@ -709,7 +709,22 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   }
   function expoLoad(S, pnu, my) {
     S.expoWait = 1;
-    return cap(expo(pnu), 30000).then(function (e) { if (my !== seq) return; S.expos = expoMerge(e.items, S.expoHo); S.expoPart = !e.complete; }, function () { if (my === seq) S.expoMiss = 1; }).then(function () { if (my !== seq) return; S.expoWait = 0; roomsSoon(); });
+    return cap(expo(pnu), 30000).then(function (e) { if (my !== seq) return; S.expos = expoMerge(e.items, S.expoHo); S.expoPart = !e.complete; }, function () { if (my === seq) S.expoMiss = 1; }).then(function () { if (my !== seq) return; S.expoWait = 0; roomsSoon(); kindSaleRefresh(S); });
+  }
+  /* 656 — 주소의 호(제603호) 전유면적 합 — 집합상가 실거래를 견줄 면적은 건물 전체(연면적)가 아니다 */
+  function hoExclArea(S) {
+    var h = S.ho && S.ho.ho; if (!h) return 0;
+    function nh(v) { return String(v == null ? '' : v).toUpperCase().replace(/\s+/g, '').replace(/^제/, '').replace(/호$/, '').replace(/^0+(?=.)/, ''); }
+    var w = nh(h), a = 0;
+    (S.expos || []).forEach(function (x) { if (String(x.exposPubuseGbCd) === '1' && nh(x.hoNm) === w) a += +x.area || 0; });
+    return a;
+  }
+  function kindSaleRefresh(S) {   /* 656 — 전유부가 도착하면: 호 면적이 생겼으면 그 면적으로, 없으면(일반건물 등) 기존 방식으로 다시 잡는다 */
+    try {
+      if (!(S && S.kind === '상가·업무' && S.ho && S.ho.ho && S.pnu)) return;
+      var a = S.expoMiss ? 0 : hoExclArea(S);
+      if (a > 0 ? S.priceArea !== a : S.hoSaleWait) applyKind(S.kind);
+    } catch (e) { }
   }
   /* ---------- 065 — 주소의 호 · 호 한정 전유부 · 대지권 비율 · 층별개요 · 입주 상가 ---------- */
   function parseHo(q) {   /* '화성시 병점동 844-4번지 센타프라자 제603호' → {dong:'', floor:'', ho:'603'} · 지번 뒤에 붙은 '844-4호'는 호로 보지 않는다 */
@@ -780,7 +795,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   function extraLoad(S, c, pnu, my) {   /* 건물이 있을 때만. 하나가 실패해도 나머지는 그대로 나온다 */
     function job(w0, p, ok, no) { S[w0] = 1; return cap(p, 30000).then(function (v) { if (my === seq) ok(v); }, function () { if (my === seq) no(); }).then(function () { if (my !== seq) return; S[w0] = 0; roomsSoon(); }); }
     var h = S.ho && S.ho.ho, jip = S.titles.some(function (t) { return /집합/.test(t.regstrGbCdNm) || String(t.regstrGbCd) === '2'; });
-    function one() { return job('expoHoWait', expoHo(pnu, h), function (a) { S.expoHo = a; S.expos = expoMerge(S.expos, a); }, function () { S.expoHoMiss = 1; }); }
+    function one() { return job('expoHoWait', expoHo(pnu, h), function (a) { S.expoHo = a; S.expos = expoMerge(S.expos, a); kindSaleRefresh(S); }, function () { S.expoHoMiss = 1; }); }
     function excl() { return (S.expos || []).some(function (x) { return String(x.exposPubuseGbCd) === '1'; }); }
     function land() { if (my === seq && excl()) return job('hoCoWait', hoCo(pnu, h), function (a) { S.hoCo = a; }, function () { S.hoCoMiss = 1; }); }
     var full = expoLoad(S, pnu, my);
@@ -1489,10 +1504,19 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       setCell('perM', ''); setCell('cnt', '');
       gemeLine(); return;
     }
-    var area = need ? S.excl : ((S.kind === '상가·업무' || S.kind === '단독·다가구') ? (S.bldgArea || S.landArea) : (S.landArea || S.bldgArea));
+    /* 656 — 주소에 호(제603호)가 있으면 집합상가: 실거래는 buildingType '집합', 비교 면적은 그 호의 전유면적 */
+    var jipHo = kind === '상가·업무' && S.ho && S.ho.ho && !S.expoMiss ? 1 : 0, hoAr = jipHo ? hoExclArea(S) : 0;
+    if (jipHo && !hoAr) {
+      if (S.expoWait) {   /* 전유부가 아직 안 왔으면 호 면적을 기다린다 — 오면 kindSaleRefresh 가 다시 부른다 */
+        S.hoSaleWait = 1; S.price = null; setCell('sale', '<span class="na">호 전유면적 확인 중</span>'); setCell('salewhy', '전유부에서 이 호의 전유면적을 받는 중…'); setCell('perM', ''); setCell('cnt', ''); gemeLine(); return;
+      }
+      jipHo = 0;   /* 전유부를 다 받았는데 이 호가 없으면(일반건물 등) 기존 방식(건물 연면적)으로 */
+    }
+    S.hoSaleWait = 0;
+    var area = need ? S.excl : ((kind === '상가·업무' || kind === '단독·다가구') ? (hoAr || S.bldgArea || S.landArea) : (S.landArea || S.bldgArea));
     S.priceArea = area || 0;
     if (!S.pnu || !area) { S.price = null; setCell('sale', ''); setCell('salewhy', ''); setCell('perM', ''); setCell('cnt', ''); gemeLine(); return; }
-    var sc = SVC[kind] || SVC['아파트'];
+    var sc = SVC[kind] || SVC['아파트'], bt = jipHo ? '집합' : '일반';
     if (S.miss) delete S.miss.sale;
     cap(tx(sc[0], S.pnu.slice(0, 5)), 20000).catch(function () { delete txCache[sc[0] + '|' + S.pnu.slice(0, 5)]; return { err: 'net' }; }).then(function (a) {
       return Promise.resolve(a.err ? null : kind === '토지' ? S.cond : kind === '상가·업무' ? atch(S.pnu) : null).then(function (x) { return [a, x]; });
@@ -1511,7 +1535,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       if (kind === '토지') { landPrice(a, span); if (K.state.deed) renderGuard(); return; }
       if (kind === '상가·업무') {   /* 041 — 가린 지번을 건축물대장 속성과 대조 */
         var T = S.bldgRaw || {}, set = at ? KTS_DEAL.attachedOf(at.items, at.total, S.jibun) : { list: [], complete: false }, won1 = function (v) { return +String(v || '').replace(/[,\s]/g, '') || 0; };
-        a = a.filter(function (x) { return String(x.cdealType || '').trim() !== 'O' && !String(x.shareDealingType || '').trim() && String(x.buildingType || '').trim() === '일반'; });
+        a = a.filter(function (x) { return String(x.cdealType || '').trim() !== 'O' && !String(x.shareDealingType || '').trim() && String(x.buildingType || '').trim() === bt; });
         mt = S.match = KTS_DEAL.matchMaskedDeals(a, { town: townOf(), jibun: S.jibun, year: +String(T.useAprDay || '').trim().slice(0, 4) || 0, tot: +T.totArea || 0, plat: +T.platArea || S.landArea || 0, attached: set.list, attachedComplete: set.complete, multiLot: set.list.length > 0 || +T.bylotCnt > 0, hasBldg: !!S.bldgRaw });
         mtLine = '정확매칭 ' + mt.sure.length + ' · 추정 ' + mt.guess.length + '(참고) · 제외 ' + mt.out + ' <small>(지번·건축년도·연면적 대조)</small>';
         if (mt.sure.length) {
@@ -1524,24 +1548,24 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       var umd = (String(S.refined || '').match(/(\S+[동가리])\s+(?:산\s*)?\d/) || [])[1] || '';
       var list = a.filter(function (x) {
         if (String(x.cdealType || '').trim() === 'O') return false;
-        if (sc[0] === 'RTMSDataSvcNrgTrade' && (String(x.shareDealingType || '').trim() || String(x.buildingType || '').trim() !== '일반')) return false;
+        if (sc[0] === 'RTMSDataSvcNrgTrade' && (String(x.shareDealingType || '').trim() || String(x.buildingType || '').trim() !== bt)) return false;
         return true;
       }).map(function (x) {
         var ar = +String(x[sc[1]] || '').replace(/[,\s]/g, '') || 0, amt = +String(x.dealAmount || '').replace(/[,\s]/g, '') * 1e4;
         return { v: amt / ar, amt: amt, ar: ar, umd: String(x.umdNm || '').trim() };
-      }).filter(function (x) { return x.ar > 0 && x.v > 0 && Math.abs(x.ar - area) <= area * 0.25; });
+      }).filter(function (x) { return x.ar > 0 && x.v > 0 && (jipHo || Math.abs(x.ar - area) <= area * 0.25); });   /* 656 — 집합상가는 호마다 면적이 달라 면적 ±25%로 거르지 않는다(㎡당 중위로 견줌) */
       var same = list.filter(function (x) { return umd && x.umd === umd; });
       var use = sure.length >= 3 ? { a: sure, where: '마스킹 지번 역매칭 정확매칭' } : same.length >= 3 ? { a: same, where: umd } : list.length >= 3 ? { a: list, where: '같은 시·군·구' } : null;
       if (!use) {
         S.price = null;
         setCell('sale', '');
-        setCell('salewhy', '최근 6개월에 비슷한 면적(±25%) 거래가 3건이 안 됩니다 — 시세를 직접 넣어 주세요.' + (mtLine ? '<br>' + mtLine : ''));
+        setCell('salewhy', (jipHo ? '최근 6개월에 같은 동 집합상가 매매가 3건이 안 됩니다 — 시세를 직접 넣어 주세요.' : '최근 6개월에 비슷한 면적(±25%) 거래가 3건이 안 됩니다 — 시세를 직접 넣어 주세요.') + (mtLine && !jipHo ? '<br>' + mtLine : ''));
         setCell('perM', ''); setCell('cnt', list.length ? String(list.length) + '건' : ''); gemeLine(); return;
       }
       var perM = median(use.a.map(function (x) { return x.v; })), sale = perM * area;
-      S.price = { sale: sale, perM: perM, n: use.a.length, where: use.where, kind: kind };
+      S.price = { sale: sale, perM: perM, n: use.a.length, where: use.where, kind: kind, ho: jipHo ? (S.ho.ho + '호') : '' };
       setCell('sale', fmt(sale) + ' <small>추정</small>');
-      setCell('salewhy', esc(use.where) + ' ' + esc(kind) + ' 매매 ' + use.a.length + '건의 ㎡당 중위 × ' + num(area, 2) + '㎡ (' + span + (sure.length >= 3 ? ' · 건축년도·연면적 대조' : ' · 면적 ±25%') + ')' + (mtLine ? '<br>' + (sure.length >= 3 ? '' : '역매칭 정확 ' + mt.sure.length + '건뿐 — ' + esc(use.where) + ' 면적 기준<br>') + mtLine : ''));
+      setCell('salewhy', esc(use.where) + ' ' + esc(jipHo ? '집합상가' : kind) + ' 매매 ' + use.a.length + '건의 ㎡당 중위 × ' + num(area, 2) + '㎡ (' + span + (sure.length >= 3 ? (jipHo ? ' · 같은 건물 지번 일치' : ' · 건축년도·연면적 대조') : jipHo ? ' · ' + esc(S.ho.ho) + '호 전유면적 기준 · 면적 무관' : ' · 면적 ±25%') + ')' + (mtLine && !jipHo ? '<br>' + (sure.length >= 3 ? '' : '역매칭 정확 ' + mt.sure.length + '건뿐 — ' + esc(use.where) + ' 면적 기준<br>') + mtLine : ''));
       setCell('perM', perTxt(perM));
       setCell('cnt', use.a.length + '건');
       gemeLine();

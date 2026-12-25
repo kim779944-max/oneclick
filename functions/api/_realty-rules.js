@@ -1740,9 +1740,10 @@
     l.deposit = ls.deposit;
     l.monthly = ls.monthly;
     /* 거래 가격 */
-    /* 055 — 평당가 × 평수로 셈한 매매가(입금 평당은 하한선이라 빼고, 이름표 붙은 매매가가 없을 때만 쓴다) */
+    /* 055 — 평당가 × 평수로 셈한 매매가(입금 평당은 하한선이라 빼고, 이름표 붙은 매매가가 없을 때만 쓴다)
+       641 — 지목(kind)이 비어 있는 글도 면적 1건 + 평당가면 셈한다(「충남 당진시 석문면 난지도리 290평 평당 50만」 → 1억 4,500만) */
     var fromPy = l.saleFromPyeong && l.pyeongSource !== '입금' && l.sale ? l.sale : 0;
-    if(!fromPy && l.pyeongPrice && l.pyeongSource !== '입금' && (/토지|임야|대지|농지|과수원|잡종지|^전$|^답$/.test(l.kind || '') || /나대지|대지|토지|임야|부지|전답|농지/.test(t))){
+    if(!fromPy && l.pyeongPrice && l.pyeongSource !== '입금' && (!l.kind || /토지|임야|대지|농지|과수원|잡종지|^전$|^답$/.test(l.kind || '') || /나대지|대지|토지|임야|부지|전답|농지/.test(t))){
       var pys = (t.match(/[\d,]+(?:\.\d+)?\s*평(?!\s*당|형)/g) || []).map(function(x){ return parseFloat(x.replace(/[^\d.]/g, '')); }).filter(function(x, i, v){ return x > 0 && v.indexOf(x) === i; });
       if(pys.length === 1) fromPy = Math.round(l.pyeongPrice * pys[0]);
     }
@@ -1783,7 +1784,7 @@
     normPhone: normPhone, maskPhone: maskPhone, decodeMime: decodeMime, verdict: verdict,
     titleOf: titleOf, leasesOf: leasesOf, leaseTotals: leaseTotals,
     finish: finish042, story: story042, gate: gate042, sumCheck: sumCheck042, fromListing: fromListing042, won: won42,
-    listingFields: listingFields049, area049: area049, url049: url049, kind049: kind049, deal049: deal049, scanNorm: scanNorm049, addrDebug: function(raw){ return { s: scanNorm049(raw), cands: collectAddr049(scanNorm049(raw)), regionOnly: regionOnly049(scanNorm049(raw)), loose: regionLoose049(scanNorm049(raw)) }; }, leaseDebug: lease049, moneyDebug: moneyList049, nonListing049: nonListing049, version: '20261221b'
+    listingFields: listingFields049, area049: area049, url049: url049, kind049: kind049, deal049: deal049, scanNorm: scanNorm049, addrDebug: function(raw){ return { s: scanNorm049(raw), cands: collectAddr049(scanNorm049(raw)), regionOnly: regionOnly049(scanNorm049(raw)), loose: regionLoose049(scanNorm049(raw)) }; }, leaseDebug: lease049, moneyDebug: moneyList049, nonListing049: nonListing049, version: '20261225a'
   };
 })(typeof window !== "undefined" ? window : globalThis);
 

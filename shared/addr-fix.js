@@ -15,8 +15,11 @@
     return c < 0 || c > 11171 ? null : [Math.floor(c / 588), Math.floor(c % 588 / 28), c % 28];
   }
   var ENDS = ['읍', '면', '동'], EJ = ENDS.map(jamo);
+  /* 641 — 시·도 머리말(경기도·강원도·충청남도…)은 끝 글자 '도'가 '동'과 자모 한 자리만 달라 경기동·강원동으로 고쳐졌다.
+     시·도 이름은 동 오타 보정 대상에서 뺀다(가평읩→가평읍 같은 진짜 오타만 고친다). */
+  var SIDO = /^(?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주|충청북|충청남|전라북|전라남|경상북|경상남)(?:특별시|광역시|특별자치시|특별자치도|도)?$/;
   function fixWord(t) {
-    if (!/^[가-힣0-9]+$/.test(t) || t.length < 2 || ENDS.indexOf(t.slice(-1)) >= 0) return t;
+    if (!/^[가-힣0-9]+$/.test(t) || t.length < 2 || ENDS.indexOf(t.slice(-1)) >= 0 || SIDO.test(t)) return t;
     var j = jamo(t.slice(-1)); if (!j) return t;
     for (var i = 0; i < EJ.length; i++) {
       var diff = 0; for (var k = 0; k < 3; k++) if (j[k] !== EJ[i][k]) diff++;
