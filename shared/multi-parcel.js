@@ -108,7 +108,7 @@
     return '/area/?q=' + encodeURIComponent(out.join(', '));
   }
 
-  var CSS = '#kakao{--km-l:#ececec;--km-b:#fff;--km-f:#f6f6f6;--km-s:#6f6f6f;--km-a:#FEE500;--km-w:#fff6cc;--km-wt:#6b5a00}'
+  var CSS = '#kakao,header{--km-l:#2a3b62;--km-b:#131c35;--km-f:#0f1730;--km-s:#9aa8c4;--km-a:#ff6b00;--km-w:#33290a;--km-wt:#ffd24d}'
     + '#diag{--km-l:#22324e;--km-b:#0f1c30;--km-f:#14233b;--km-s:#b9c7db;--km-a:#ff6b00;--km-w:#33290a;--km-wt:#ffd24d}'
     + '.kmon #kDeed,.kmon #kSv,.kmon #kCta,.kmon #kToDiag{display:none!important}'
     + '.kmw{position:relative}.kmw #kAddr{padding-right:52px}.kmw.drag #kAddr{border-color:var(--km-a)}'
@@ -138,11 +138,439 @@
   var USE_ZONES = ('도시지역 제1종전용주거지역 제2종전용주거지역 제1종일반주거지역 제2종일반주거지역 제3종일반주거지역 준주거지역 중심상업지역 일반상업지역 근린상업지역 유통상업지역'
     + ' 전용공업지역 일반공업지역 준공업지역 보전녹지지역 생산녹지지역 자연녹지지역 보전관리지역 생산관리지역 계획관리지역 농림지역 자연환경보전지역').split(' ');
 
+  /* =====================================================================
+     062 — /kakao/ 전용: 6그룹 23칸 신호등 · 상세 시트 · 격자 표(가로형/세로형) · 한 장 요약
+     · 칸은 이미 받은 조회 값(ctx)만으로 켠다. 여기서 새로 묻는 것은 없다(네트워크 0).
+     · 못 받았거나 확인 수단이 없는 칸은 none(자료 없음) — 초록(ok)으로 바꾸지 않는다.
+     ===================================================================== */
+  var UI = (function () {
+    var ST = { ok: '정상', info: '참고', warn: '주의', bad: '문제', none: '자료 없음' }, SY = { ok: '○', info: '□', warn: '△', bad: '✕', none: '–' };
+    var GR = ['4대 공부', '지도·보기', '도로·접근', '규제·용도', '가격·시세', '권리·위험'];
+    var DEF = [['land', 0, '토지대장'], ['bldg', 0, '건축물대장'], ['deed', 0, '등기부등본'], ['useplan', 0, '토지이용계획', '토지이용계획확인원'],
+      ['jijeok', 1, '지적도'], ['air', 1, '항공지도'], ['view3d', 1, '3D뷰'], ['drone', 1, '드론뷰 50°'], ['slope', 1, '경사도'],
+      ['meng', 2, '맹지 여부'], ['road', 2, '도로 전면'], ['nbr', 2, '인접지 소유'],
+      ['usezone', 3, '용도지역'], ['develop', 3, '개발행위 가능성'], ['forest', 3, '산지·농지 구분'], ['herit', 3, '문화재·군사'], ['water', 3, '상수원·하천'],
+      ['jiga', 4, '공시지가'], ['sale', 4, '주변 실거래가'], ['level', 4, '시세 수준'], ['jeonse', 4, '전세가율'],
+      ['right', 5, '선순위 권리'], ['case', 5, '사건 접수 여부']];
+    /* 한 장 요약 「할 일」 — 자료 없음 칸의 실제 다음 행동 */
+    var TODO = { land: '토지대장 원본에서 확인', bldg: '정부24 건축물대장에서 확인', deed: '등기부를 올리면 확인', useplan: '토지이음(eum.go.kr)에서 확인', jijeok: '지번 확인 후 다시 조회', air: '지번 확인 후 다시 조회', view3d: '주소 확인 후 다시 조회', drone: '주소 확인 후 다시 조회',
+      slope: '경사도 정밀분석에서 확인', meng: '지적도·현장에서 도로 확인', road: '현장·지적도에서 도로 폭 확인', nbr: '접한 필지 토지대장·등기부로 소유자 확인', usezone: '토지이음(eum.go.kr)에서 확인', develop: '지자체 인허가 부서에 확인', forest: '토지이음·산지관리시스템에서 확인', herit: '토지이음(eum.go.kr)에서 확인', water: '토지이음(eum.go.kr)에서 확인',
+      jiga: '부동산공시가격알리미에서 확인', sale: '국토부 실거래가 공개시스템에서 확인', level: '시세를 확인하면 비교', jeonse: '등기부·보증금·시세를 넣으면 계산', right: '등기부를 올리면 확인', 'case': '법원경매정보에서 확인' };
+
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+    function num(v, d) { return Number(v).toLocaleString('ko-KR', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
+    function two(n) { return ('0' + n).slice(-2); }
+    function won(v) { return num(Math.round(v)) + '원'; }
+    function ar(a) { return num(a, 1) + '㎡ (' + num(a / PY, 1) + '평)'; }
+    function per(v) { if (v < 100000) return num(Math.round(v)) + '원'; var k = Math.round(v / 1e3); return num(k / 10, k % 10 ? 1 : 0) + '만원'; }
+    function dt(v) { return v ? Math.floor(v / 10000) + '.' + two(Math.floor(v % 10000 / 100)) + '.' + two(v % 100) : '—'; }
+    function ymd() { var d = new Date(); return d.getFullYear() + '.' + two(d.getMonth() + 1) + '.' + two(d.getDate()); }
+    function uniq(a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); }
+    function sum(a, f) { return a.reduce(function (t, x) { return t + (f(x) || 0); }, 0); }
+    function isZone(n) { return USE_ZONES.indexOf(String(n).replace(/\s+/g, '')) >= 0; }
+    function dash(a, n) { while (a.length < n) a.push('—'); return a; }
+
+    /* ---------- 목록형 칸의 표 데이터 : 1행 = 1필지(1동·1권리·1구역) ---------- */
+    function units(c) { return c.group || c.parcels || [c]; }
+    function tag(u) { return [u.dup ? '중복 — 합계 제외' : '', u.calc ? '지적도 계산' : ''].filter(Boolean); }
+    function off(u, n) {   /* 실패·대기 필지도 빠뜨리지 않고 1행 */
+      return u.st === 'fail' ? dash([u.no], n - 1).concat(['조회 실패(' + u.why + ')']) : u.st === 'wait' ? dash([u.no], n - 1).concat(['조회 중…']) : null;
+    }
+    function good(c) { return units(c).filter(function (u) { return !u.st && !u.dup; }); }
+    function totals(c) {
+      var g = good(c), ys = uniq(g.map(function (u) { return u.jiga ? u.gosi : ''; })).sort();
+      return { n: units(c).length, area: sum(g, function (u) { return u.area; }), jiga: sum(g, function (u) { return (u.jiga || 0) * (u.area || 0); }), yr: ys.join('·') };
+    }
+    var LIST = {
+      land: function (c) {
+        var t = totals(c);
+        return { cols: ['지번', '지목', '면적(㎡)', '면적(평)', '공시지가(원/㎡)', '기준연도', '소유/구분', '변동일/비고'], r: [2, 3, 4], count: '총 ' + t.n + '필지',
+          rows: units(c).map(function (u) { return off(u, 8) || [u.no, u.mok || '미확인', u.area ? num(u.area, 1) : '미확인', u.area ? num(u.area / PY, 1) : '미확인', u.jiga ? num(u.jiga) : '미확인', u.jiga && u.gosi || '—', '미조회', [u.moved || ''].concat(tag(u)).filter(Boolean).join(' · ') || '—']; }),
+          foot: '총 ' + t.n + '필지 · 면적 합계 ' + (t.area ? ar(t.area) : '미확인') + ' · 공시지가 합계 ' + (t.jiga ? won(t.jiga) + (t.yr ? '(' + t.yr + ')' : '') : '미확인') };
+      },
+      bldg: function (c) {
+        var rows = [], n = 0, tot = 0, V = '미확인(정부24 원본)';
+        units(c).forEach(function (u) {
+          var o = off(u, 8); if (o) { rows.push(o); return; }
+          var b = u.bldg;
+          if (!b || b.miss) rows.push(dash([u.no, b ? '조회 실패' : '미조회'], 7).concat([V]));
+          else if (b.list.length) b.list.forEach(function (x) {
+            if (!u.dup) { n++; tot += x.area; }
+            rows.push([u.no, x.dong || '—', x.purps || x.etc || '—', x.strct || '—', [x.dn ? '지하 ' + x.dn : '', x.up ? '지상 ' + x.up : ''].filter(Boolean).join('/') || '—', x.area ? num(x.area, 2) + ' (' + num(x.area / PY, 1) + '평)' : '—', /^\d{8}$/.test(x.apr) ? x.apr.replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') : '—', V]);
+          });
+          else if (b.raw) { if (!u.dup) n++; rows.push(dash([u.no, '건물 있음(세부 미확인)'], 7).concat([V])); }
+          else rows.push(dash([u.no, '건물 없음'], 7).concat([V]));
+        });
+        return { cols: ['지번', '동/명칭', '주용도', '구조', '층수(지하/지상)', '연면적(㎡/평)', '사용승인', '위반 여부'], r: [5], count: '총 ' + units(c).length + '필지 · 건물 ' + n + '동', rows: rows,
+          foot: '총 ' + units(c).length + '필지 · 건물 ' + n + '동 · 연면적 합계 ' + (tot ? num(tot, 2) + '㎡ (' + num(tot / PY, 1) + '평)' : n ? '미확인' : '0㎡') };
+      },
+      useplan: function (c) {
+        var rows = [], k = {}, all = 0;
+        units(c).forEach(function (u) {
+          var o = off(u, 5); if (o) { rows.push(o); return; }
+          var L = u.use || [];
+          if (!L.length) rows.push([u.no, '—', '—', '자료 없음', u.useMiss ? '조회 실패' : '응답 없음']);
+          L.forEach(function (x) { if (!u.dup) { all++; k[x.law] = (k[x.law] || 0) + 1; k[x.cn] = (k[x.cn] || 0) + 1; } rows.push([u.no, x.law, x.cn, x.nm, u.dup ? '중복 — 합계 제외' : '—']); });
+        });
+        return { cols: ['지번', '법률 구분', '포함·저촉·접함', '구역·지구 명칭', '비고'], count: '총 ' + all + '건', rows: rows,
+          foot: '구역 ' + all + '개 (국토법 ' + (k['국토법'] || 0) + ' · 기타법률 ' + (k['기타법률'] || 0) + ') · 포함 ' + (k['포함'] || 0) + ' · 저촉 ' + (k['저촉'] || 0) + ' · 접함 ' + (k['접함'] || 0) };
+      },
+      usezone: function (c) {
+        return { cols: ['지번', '용도지역', '허가·관리구역', '그 밖의 구역'], count: '총 ' + units(c).length + '필지',
+          rows: units(c).map(function (u) {
+            var o = off(u, 4); if (o) return o;
+            var L = u.use || [], none = u.useMiss ? '미확인' : L.length ? '—' : '자료 없음';
+            function j(f) { return uniq(L.filter(f).map(function (x) { return x.nm + (x.cn === '포함' ? '' : '(' + x.cn + ')'); })).join(', ') || none; }
+            function uq(x) { return x.law === '국토법' && x.cn === '포함'; }
+            return [u.no, j(function (x) { return uq(x) && isZone(x.nm); }), j(function (x) { return uq(x) && !isZone(x.nm); }), j(function (x) { return !uq(x); })];
+          }), foot: '총 ' + units(c).length + '필지' };
+      },
+      jiga: function (c) {
+        var t = totals(c);
+        return { cols: ['지번', '공시지가(원/㎡)', '기준연도', '면적(㎡)', '면적(평)', '공시지가 합계(원)', '비고'], r: [1, 3, 4, 5], count: '총 ' + t.n + '필지',
+          rows: units(c).map(function (u) { return off(u, 7) || [u.no, u.jiga ? num(u.jiga) : '미확인', u.jiga && u.gosi || '—', u.area ? num(u.area, 1) : '미확인', u.area ? num(u.area / PY, 1) : '미확인', u.jiga && u.area ? num(Math.round(u.jiga * u.area)) : '미확인', tag(u).join(' · ') || '—']; }),
+          foot: '총 ' + t.n + '필지 · 공시지가 합계 ' + (t.jiga ? won(t.jiga) + (t.yr ? ' (' + t.yr + ')' : '') : '미확인') };
+      },
+      sale: function (c) {
+        var cols = ['지번/대상', '구분', '거래 수', '㎡당 중위(원)', '추정 시세(원)', '기간', '비고'];
+        if (c.mode === 'multi') return { cols: cols, r: [2, 3, 4], count: '총 ' + units(c).length + '필지', rows: units(c).map(function (u) { return off(u, 7) || dash([u.no], 6).concat(['미조회 — 전체 진단에서']); }), foot: '대상 ' + units(c).length + ' · 거래 합계 미조회' };
+        var p = c.price;
+        return { cols: cols, r: [2, 3, 4], count: p ? '거래 ' + p.n + '건' : '거래 자료 없음', rows: [p ? [c.no, p.kind + ' 매매', num(p.n), num(Math.round(p.perM)), num(Math.round(p.sale)), c.span || '최근 6개월', p.where + (p.basis ? ' · 보정 단가' : '')] : [c.no, c.kind || '—', '—', '—', '—', c.span || '—', '자료 없음 — ' + (c.saleWhy || '시세를 받지 못했습니다')]],
+          foot: '대상 1 · 거래 합계 ' + (p ? num(p.n) + '건' : '자료 없음') };
+      },
+      deed: function (c, only) {
+        if (c.mode === 'multi') return { cols: ['지번', '등기부', '비고'], count: '총 ' + units(c).length + '필지', rows: units(c).map(function (u) { return [u.no, '등기부 미업로드', '등기부 필요 — 자료 없음']; }), foot: '총 ' + units(c).length + '필지 · 등기부 미업로드' };
+        var cols = ['구분', '권리 종류', '내용(금액)', '일자', '비고'], R = c.deed;
+        if (!R) return { cols: cols, r: [], count: '등기부 없음', rows: [['—', '등기부 미업로드', '—', '—', '등기부 필요 — 자료 없음']], foot: only ? '을구 권리 미확인' : '근저당·압류·임차권 미확인' };
+        var rows = [], eul = 0;
+        if (!only) rows.push(['갑구', '소유권', [c.owner || '소유자 미확인', R.cause].filter(Boolean).join(' · '), dt(R.ownDate), '—']);
+        (R.seize || []).forEach(function (x) { rows.push(['갑구', x, '금액 미확인', '—', '처분 제한']); });
+        if (R.auction) rows.push(['갑구', R.auction, '—', '—', '경매 절차 시작']);
+        (R.other || []).forEach(function (x) { if (/신탁|가등기/.test(x) || x === '예고등기') rows.push(['갑구', x, '—', '—', '원문 확인']); });
+        (R.mort || []).forEach(function (m) { eul++; rows.push(['을구', '근저당권', m.won ? '채권최고액 ' + won(m.won) : '채권최고액 미확인', dt(m.date), m.hist && m.hist.length > 1 ? '설정 ' + won(m.hist[0]) + '에서 변경' : '—']); });
+        (R.lease || []).forEach(function (m) { eul++; rows.push(['을구', m.kind, m.won ? '보증금 ' + won(m.won) : '금액 미확인', dt(m.date), '—']); });
+        (R.other || []).forEach(function (x) { if (/전세권|지상권|지역권/.test(x) || (x === '임차권' && !(R.lease || []).length)) { eul++; rows.push(['을구', x, '금액 미확인', '—', '원문 확인']); } });
+        if (R.tax) rows.push(['—', '국세·지방세 문구', R.tax + '곳', '—', '원문 확인']);
+        if (only && !rows.length) rows.push(['을구', unread(R) ? '미확인' : '읽은 범위에 없음', '—', '—', unread(R) ? '요약 포함본 필요' : '—']);
+        return { cols: cols, r: [], count: '총 ' + rows.length + '건', rows: rows,
+          foot: only ? '을구 권리 ' + eul + '건' + (rows.length > eul && (R.seize.length || R.auction || R.other.length) ? ' · 갑구 제한 포함' : '') : '근저당 ' + R.mort.length + '건 채권최고액 합계 ' + (R.mortNa ? '미확인' : won(R.mortSum)) + ' · 압류·가압류 ' + R.seize.filter(function (x) { return /압류/.test(x); }).length + '건 · 임차권 ' + ((R.lease || []).length || R.other.filter(function (x) { return x === '임차권'; }).length) + '건' };
+      }
+    };
+    function unread(R) { return !!R.mortNa && !R.mort.length; }   /* 요약 없는 본문에서 근저당을 못 읽음 — '없음'이라 하지 않는다 */
+    function serious(R, tax) {   /* 등기부에서 바로 문제로 보는 것 */
+      var o = {}, a = [];
+      function p(k) { o[k] = (o[k] || 0) + 1; }
+      (R.seize || []).forEach(p); (R.other || []).forEach(function (x) { if (/신탁|가등기|예고등기/.test(x) || (x === '임차권' && !(R.lease || []).length)) p(x); });
+      (R.lease || []).forEach(function (x) { p(x.kind); }); if (R.auction) p(R.auction); if (tax && R.tax) p('국세·지방세');
+      Object.keys(o).forEach(function (k) { a.push(k + ' ' + o[k] + '건'); });
+      return a;
+    }
+
+    /* ---------- 23칸 판정 ---------- */
+    function rooms(c) {
+      var W = c.wait || {}, M = c.mode === 'multi', out = [], NQ = '미조회 — 전체 진단에서', U = c.use, R = c.deed;
+      /* s 가 '' 이면 아직 조회 중(불 꺼짐) */
+      function add(key, s, value, rows, note, x) {
+        var d = DEF[out.length]; x = x || {};
+        out.push({ n: out.length + 1, g: d[1], key: key, name: d[2], full: d[3] || d[2], s: s, label: s ? ST[s] : '조회 중', value: s ? value : '조회 중…', rows: rows || [], note: note, acts: (x.acts || []).concat(M ? ['one'] : []), list: LIST[key === 'right' ? 'deed' : key] ? LIST[key === 'right' ? 'deed' : key](c, key === 'right') : null, todo: x.todo || (s === 'none' ? TODO[key] : note.split(/ — |\. /)[0]) });
+      }
+      function pend(w) { return !!w; }
+      function names(rx) { return (U || []).filter(function (x) { return rx.test(x.nm); }); }
+      function hit(L) { return uniq(L.map(function (x) { return x.cn; })).map(function (cn) { return cn + ': ' + uniq(L.filter(function (x) { return x.cn === cn; }).map(function (x) { return x.nm; })).join(', '); }).join(' · '); }
+      var v, s, L, t;
+
+      /* 01 */
+      add('land', pend(W.book) ? '' : c.area && c.mok ? 'ok' : 'none', c.area && c.mok ? c.mok + ' · ' + ar(c.area) + (c.calc ? ' · 지적도 계산' : '') : '미확인', null,
+        '토지대장의 지목·면적입니다. 소유자·최근 변동은 이 자동 조회에 없습니다 — 등기부·정부24 원본에서 확인하세요.' + (c.calc ? ' 면적은 대장 값을 받지 못해 지적도 경계로 계산했습니다.' : ''), { acts: c.area ? [] : ['re:parcel'] });
+      /* 02 */
+      var b = c.bldg, bn = b && b.list.length, b1 = bn ? b.list[0] : null;
+      add('bldg', pend(W.book) ? '' : !b || b.miss ? 'none' : 'info', !b || b.miss ? '미확인' : bn > 1 ? '건축물 ' + bn + '동' : bn ? [b1.purps || b1.etc || '건축물 1동', b1.up ? '지상' + b1.up + '층' : ''].filter(Boolean).join(' · ') : b.raw ? '건축물 있음 (세부 미확인)' : '건축물 없음 (나대지·임야)', null,
+        '건축물대장(총괄표제부·표제부) 기준 · 가장 큰 동부터. 무허가·위반건축물 여부는 자동 조회에 없습니다 — 정부24 건축물대장 원본에서 확인하세요.', { acts: b && b.miss && !M ? ['re:bldg'] : [] });
+      /* 03 */
+      if (!R) add('deed', 'none', '등기부 필요', null, M ? '묶음 조회에서는 등기부를 보지 않습니다 — [이 필지 전체 진단]에서 등기부 PDF를 올리면 이 칸이 켜집니다.' : '아래 「등기부 · 보증금 지킴이」에서 등기부 PDF를 올리면 갑구·을구를 읽어 이 칸이 켜집니다.', { acts: M ? [] : ['deed'] });
+      else {
+        var sr = serious(R, 1), soft = R.other.filter(function (x) { return /전세권|지상권|지역권/.test(x); }), mt = '근저당 ' + R.mort.length + '건 · ' + (R.mortNa ? '채권최고액 미확인' : c.fmt(R.mortSum));
+        add('deed', sr.length ? 'bad' : R.mort.length || soft.length ? 'warn' : unread(R) ? 'none' : 'ok', sr.length ? sr.join(' · ') + (R.mort.length ? ' · ' + mt : '') : R.mort.length ? mt : soft.length ? uniq(soft).join('·') + ' 있음' : unread(R) ? '근저당 미확인 — 요약 포함본 필요' : '읽은 범위에 문제 없음', null,
+          '고객이 올린 등기부 기준입니다. 계약 전 근저당 말소 조건을 특약에 넣고 잔금일에 다시 확인하세요.', { acts: ['deed'], todo: sr.length ? '권리 말소·소유자 동의 확인 전 계약 보류' : R.mort.length ? '말소 조건 특약 · 잔금일 재확인' : unread(R) ? '「주요 등기사항 요약」 포함본으로 확인' : '원문에서 권리 내용 확인' });
+      }
+      /* 04 */
+      L = U || [];
+      var mv = (c.moves || []).slice(0, 3).map(function (x) { return x.d + ' ' + x.t; });
+      add('useplan', pend(W.use) ? '' : L.length ? 'info' : 'none', L.length ? uniq(L.map(function (x) { return x.nm; })).slice(0, 3).join(', ') + ' · ' + L.length + '개' : c.useMiss ? '미확인' : '자료 없음', null,
+        '토지이용계획확인원(토지e음) 기준입니다. 건폐율·용적률은 지자체 조례 확인이 필요합니다.' + (mv.length ? ' 토지이동 최근 ' + mv.length + '건: ' + mv.join(' · ') : ''), { acts: c.useMiss && !M ? ['re:use'] : [] });
+      /* 05 ~ 08 */
+      var hasR = !!(c.rings && c.rings.length);
+      add('jijeok', pend(W.parcel) ? '' : hasR ? 'ok' : 'none', hasR ? '경계 확인 · 지적면적 ' + num(c.ringArea, 1) + '㎡' : '미확인', hasR ? [['필지 번호', c.no], ['지목', c.mok || '미확인'], ['지적도 면적', ar(c.ringArea)], ['꼭짓점 수', num(sum(c.rings, function (r) { return Math.max(0, r.length - 1); })) + '개']] : [['지적 경계', '받지 못함']],
+        hasR ? '지적도 경계를 받았습니다 — 지도에서 위성과 겹쳐 보세요.' : '지적도 경계를 받지 못했습니다 — 잠시 뒤 다시 조회해 주세요.', { acts: hasR && !M ? ['map'] : [] });
+      add('air', pend(W.parcel) ? '' : hasR ? 'info' : 'none', hasR ? '위성 지도로 보기' : '미확인', [['위성영상', 'Vworld 위성 지도 (지도를 열 때 불러옴)'], ['지적도 겹쳐보기', hasR ? '가능' : '경계를 받지 못해 열 수 없음']], hasR ? '판정 값이 아닙니다 — 지도를 열어 현황을 눈으로 확인하세요.' : '필지 경계를 받지 못해 지도를 열 수 없습니다.', { acts: hasR && !M ? ['map'] : [] });
+      s = c.ll ? 'info' : W.parcel ? '' : 'none';
+      add('view3d', s, c.ll ? '도심 3D · 이 건물 보기' : '미확인', [['도심 3D', '이 건물 입체로 보기'], ['3D 일조·지형', '태양·경사 입체 보기']], '보기 도구입니다 — 저장하는 판정 값이 아닙니다.', { acts: c.ll && !M ? ['city', 'sun'] : [] });
+      add('drone', s, c.ll ? '드론뷰 50° 보기' : '미확인', [['시점', '항공 사진을 50° 기울여 보기'], ['지적 경계', '겹쳐 보기 가능']], '현장에 가지 않아도 필지 모양과 앞쪽 조망을 봅니다.', { acts: c.ll && !M ? ['drone'] : [] });
+      /* 09 */
+      var o = c.slope, f1 = function (x, u) { return x == null || !isFinite(+x) ? '미확인' : num(+x, 1) + u; };
+      add('slope', M ? 'none' : W.slope ? '' : !o ? 'none' : o.avg < 10 ? 'ok' : o.avg < 20 ? 'info' : o.avg < 25 ? 'warn' : 'bad', M ? NQ : o ? '평균 ' + f1(o.avg, '°') + ' · 15° 이상 ' + f1(o.p15, '%') : '미확인',
+        o ? [['평균 경사', f1(o.avg, '°')], ['최소 / 최대', f1(o.min, '°') + ' / ' + f1(o.max, '°')], ['15° 이상 면적', f1(o.p15, '%')], ['25° 이상 면적', f1(o.p25, '%')], ['필지 안 고저차', f1(o.dh, 'm')], ['표고', f1(o.lo, '') + '~' + f1(o.hi, 'm')]] : [['경사', M ? '묶음 조회에서 조회하지 않음' : c.slopeWhy || '지형 자료를 받지 못했습니다']],
+        '30m급 공개 지형자료로 계산한 값입니다. 허가 기준은 지자체·산지 구분마다 달라 이 색은 경사 크기 구간 표시일 뿐 허가 판정이 아닙니다.', { todo: M || !o ? TODO.slope : '토목 설계·지자체에서 경사 기준 확인' });
+      /* 10 ~ 12 */
+      t = c.touch || []; var road = t.filter(function (x) { return x.mok === '도'; }), rl = road.length ? road[0].len : 0, m = c.meng, side = c.roadSide || '';
+      var roadT = road.length ? road.slice(0, 3).map(function (x) { return x.no + '(도) ' + num(x.len, 1) + 'm'; }).join(' · ') : '', clash = side && (m === 'yes' || m === 'suspect') && /맹지/.test(side) === (m === 'yes');
+      var MV = { yes: '맹지 아님 · 도로 접면 2m 이상', 'short': '접도 부족 의심 · ' + num(rl, 1) + 'm', priv: '확인 필요 — 개인 사도 여부', suspect: '맹지 의심 — 접한 도로 없음' };
+      add('meng', M ? 'none' : W.meng ? '' : { yes: 'ok', 'short': 'warn', priv: 'warn', suspect: 'bad' }[m] || 'none', M ? NQ : MV[m] || '미확인',
+        [['도로 접함', M ? '미조회' : { yes: '접함 (2m 이상)', 'short': '접함 (2m 미만)', priv: '지목이 확인되지 않는 필지에만 접함', suspect: '접한 도로 없음' }[m] || '미확인'], ['접한 도로 필지', roadT || (MV[m] ? '없음' : '미확인')], ['공부상 도로접면', side || '자료 없음'], ['판정 근거', '건축법 제44조 제1항 — 도로 2m 이상 접면']].concat(clash ? [['공부와 지적', '서로 다름 — 토지대장·지적도 확인']] : []),
+        '지적도상 2m 이상 도로에 접하면 접도 의무를 충족합니다. 현황·도로 폭은 현장에서 확인하세요.', { acts: !M && m === 'unknown' ? ['re:meng'] : [], todo: M || !MV[m] ? TODO.meng : m === 'suspect' ? '진입로 확보(통행·토지사용승낙) 확인' : '현장·도로 폭과 도로 소유자 확인' });
+      add('road', M ? 'none' : W.meng ? '' : side ? (/맹지/.test(side) ? 'warn' : 'info') : 'none', M ? NQ : side ? '공부상 ' + side : '자료 없음 — 현장·지적도 확인',
+        [['공부상 도로접면', side || '자료 없음'], ['접한 도로 필지', roadT || (MV[m] ? '없음' : '미확인')], ['접면 길이', rl ? num(rl, 1) + 'm' : MV[m] ? '없음' : '미확인']], '토지특성 공부상 도로접면 표기입니다. 현황 도로 폭은 현장에서 확인하세요.', { todo: TODO.road });
+      add('nbr', M ? 'none' : W.meng ? '' : 'none', '자료 없음 · 소유자 미조회', [['접한 필지', t.length ? t.length + '곳 — ' + t.slice(0, 12).map(function (x) { return x.no + (x.mok ? '(' + x.mok + ')' : ''); }).join(', ') + (t.length > 12 ? ' 외 ' + (t.length - 12) + '곳' : '') : '미확인'], ['소유자', '이 조회에서 받지 않음 — 토지대장·지적도에서 확인']],
+        '맹지 해결을 위해 동의를 받을 상대를 찾으려면 접한 필지의 토지대장·등기부가 필요합니다.');
+      /* 13 */
+      L = uniq((U || []).filter(function (x) { return x.law === '국토법' && x.cn === '포함' && isZone(x.nm); }).map(function (x) { return x.nm; }));
+      add('usezone', W.use ? '' : L.length ? 'info' : 'none', L.length ? L.join(' · ') : c.useMiss ? '미확인' : '자료 없음', null, '국토의 계획 및 이용에 관한 법률 소관 용도지역입니다. 건폐율·용적률은 지자체 조례 확인이 필요합니다.', { acts: c.useMiss && !M ? ['re:use'] : [] });
+      /* 14 */
+      var inx = (U || []).filter(function (x) { return x.cn !== '접함'; }), RX_BO = /(^|[^준])보전산지|임업용산지|공익용산지/, why = uniq(inx.filter(function (x) { return /개발행위허가제한지역|개발제한구역/.test(x.nm) || RX_BO.test(x.nm); }).map(function (x) { return x.nm; }));
+      if (m === 'suspect') why.push('맹지 의심'); else if (m === 'short') why.push('접도 부족 의심'); else if (m === 'priv') why.push('개인 사도 여부');
+      if (o && o.avg >= 25) why.push('평균 경사 ' + f1(o.avg, '°'));
+      var full = U && U.length && MV[m] && o;
+      add('develop', M ? 'none' : W.use || W.meng || W.slope ? '' : why.length ? 'warn' : full ? 'info' : 'none', M ? NQ : why.length ? '확인 필요 · ' + why.join(' · ') : full ? '뚜렷한 제한 구역 없음 — 최종 허가는 지자체 확인' : '미조회 — 일부 자료 없음',
+        [['걸리는 점', why.join(' · ') || (full ? '조회한 범위에서 없음' : '미확인')], ['진입로', M ? '미조회' : MV[m] || '미확인'], ['경사', o ? '평균 ' + f1(o.avg, '°') : M ? '미조회' : '미확인'], ['확인할 것', '지자체 개발행위허가 부서 · 산지·농지 전용 여부']],
+        '허가 가능 여부를 판정하는 칸이 아닙니다 — 개발행위허가는 지자체 인허가 부서 확인이 필요합니다.', { todo: TODO.develop });
+      /* 15 */
+      var sanL = uniq(inx.filter(function (x) { return /산지/.test(x.nm); }).map(function (x) { return x.nm; })), nongL = uniq(inx.filter(function (x) { return /농지|농업진흥|농업보호|영농/.test(x.nm); }).map(function (x) { return x.nm; }));
+      var bo = sanL.some(function (x) { return RX_BO.test(x); }), any = sanL.concat(nongL), mk = String(c.mok || '');
+      s = bo ? 'warn' : any.length || /^(임|임야|전|답|과|과수원)$/.test(mk) ? 'info' : 'none';
+      add('forest', W.use || W.book ? '' : s, any.length ? any.join(' · ') : /^임/.test(mk) ? '임야 (지목) · 산지 구분 미확인' : s === 'info' ? '농지 (지목: ' + mk + ')' : c.useMiss ? '미확인' : '자료 없음', [['지목', mk || '미확인'], ['산지 구분', sanL.join(' · ') || '미확인'], ['농지 구역', nongL.join(' · ') || '미확인']],
+        '산지 구분·농업진흥구역은 응답에 있을 때만 적었습니다 — 없으면 토지이음·산지관리시스템에서 확인하세요.', { todo: s === 'warn' ? '산지전용 가능 여부를 지자체에 확인' : '' });
+      /* 16 · 17 — 응답에 이름이 있을 때만 켠다. 없으면 '해당 없음'이 아니라 자료 없음 */
+      [['herit', /문화재|국가유산|문화유산|역사문화환경|군사|비행안전|국방|고도제한/, [['문화재 보호구역', /문화재|국가유산|문화유산|역사문화/], ['군사시설 보호구역', /군사|비행안전|국방|고도제한/]], '이 자동 조회 응답에 없다고 해서 해당 없음이 아닙니다 — 토지이음(eum.go.kr)에서 확인하세요.'],
+        ['water', /상수원|수원보호|하천|수변|댐|습지|자연공원/, [['상수원 보호', /상수원|수원보호|수변/], ['하천 구역', /하천|댐|습지|자연공원/]], '응답에 없으면 「해당 없음」이 아닙니다 — 토지이음에서 확인하세요.']].forEach(function (k) {
+        var h = names(k[1]);
+        add(k[0], W.use ? '' : !h.length ? 'none' : h.some(function (x) { return x.cn === '저촉'; }) ? 'warn' : 'info', h.length ? hit(h) : c.useMiss ? '미확인' : '자료 없음 — 토지이음에서 확인', k[2].map(function (q) { var z = names(q[1]); return [q[0], z.length ? hit(z) : '응답 없음']; }), k[3], { todo: TODO[k[0]] });
+      });
+      /* 18 */
+      var tt = totals(M ? { group: [c] } : c), many = !M && c.parcels && c.parcels.length > 1;
+      add('jiga', W.book ? '' : c.jiga > 0 || (many && tt.jiga) ? 'info' : 'none', c.jiga > 0 ? '㎡당 ' + num(c.jiga) + '원' + (c.gosi ? ' (' + c.gosi + ')' : '') : many && tt.jiga ? c.parcels.length + '필지 합계 ' + c.fmt(tt.jiga) : '미확인', null, '국토교통부 공시 기준입니다 — 실제 거래가와 다릅니다.');
+      /* 19 ~ 21 */
+      var p = c.price, jt = c.jigaTotal || 0, r0 = p && p.sale && jt ? jt / p.sale * 100 : 0;
+      add('sale', M ? 'none' : W.sale ? '' : p ? 'info' : 'none', M ? NQ : p ? p.where + ' ' + p.n + '건 · ㎡당 ' + per(p.perM) : '자료 없음 — ' + (c.saleWhy || '시세를 받지 못했습니다'), null, '최근 6개월 같은 시·군·구 실거래(면적 ±25%) 기준입니다. 보정률은 당사 참고 기준이며 감정평가가 아닙니다.', { acts: M || W.sale ? [] : (c.saleMiss ? ['re:sale'] : []).concat(c.kind ? ['price'] : []) });
+      add('level', M ? 'none' : W.sale ? '' : c.unit ? 'none' : r0 ? (r0 >= 100 ? 'warn' : 'info') : 'none', M ? NQ : c.unit ? '해당 없음 — 공시지가는 단지·건물 전체 기준' : r0 ? '공시지가가 시세의 ' + num(r0) + '%' : '자료 없음 — 시세 미확인',
+        [['공시지가 합계', jt ? won(jt) : M ? '미조회' : '미확인'], ['추정 시세', p ? won(p.sale) : M ? '미조회' : '미확인'], ['비율', r0 && !c.unit ? num(r0) + '%' : '계산하지 않음'], ['판단', c.unit ? '집합·단지는 한 세대 시세와 비교하지 않음' : r0 >= 100 ? '추정 시세가 공시지가보다 낮음 — 거래 조건 확인' : r0 ? '추정 시세가 공시지가보다 높음' : '비교할 시세 없음']], '시세는 실거래 보정 추정입니다. 감정평가가 아닙니다.', { todo: r0 >= 100 ? '시세가 공시지가보다 낮은 이유 확인' : '' });
+      var isLand = M ? !!b && !b.miss && !b.raw && !bn : c.kind === '토지' && !(b && b.miss), q = c.guard;
+      s = !M && W.sale && !c.kind ? '' : isLand ? 'info' : q && q.ratio ? 'info' : 'none';
+      add('jeonse', s, isLand ? '해당 없음 (토지)' : q && q.ratio ? '보증금+선순위 = 시세의 ' + num(q.ratio) + '%' : '자료 없음', isLand ? [['전세가율', '건물이 없어 계산하지 않음']] : [['보증금 + 선순위', q && q.ratio ? '시세의 ' + num(q.ratio) + '%' : '계산하지 못함'], ['보증금', q && q.dep ? won(q.dep) : '미입력'], ['선순위', q ? won(q.senior) : '등기부 필요'], ['시세', q && q.price ? won(q.price) : p ? won(p.sale) : '미확인']],
+        '주택·상가일 때 등기부 보증금 지킴이에서 계산합니다.' + (q && q.ratio >= 80 ? ' 80%를 넘으면 경매 때 회수 위험이 큽니다 — 아래 지킴이 결과를 꼭 보세요.' : ''), { acts: M || isLand ? [] : ['deed'] });
+      /* 22 · 23 */
+      if (!R) add('right', 'none', '등기부 필요', null, '등기부 을구 기준입니다. 계약 전 말소 조건·잔금일 재확인.', { acts: M ? [] : ['deed'] });
+      else {
+        var s2 = serious(R), jr = R.other.filter(function (x) { return /전세권|지상권|지역권/.test(x); });
+        add('right', s2.length ? 'bad' : R.mort.length || jr.length ? 'warn' : unread(R) ? 'none' : 'ok', s2.length ? s2.join(' · ') : R.mort.length ? '근저당 ' + R.mort.length + '건 · ' + (R.mortNa ? '채권최고액 미확인' : c.fmt(R.mortSum)) : jr.length ? uniq(jr).join('·') + ' 있음' : unread(R) ? '미확인 — 요약 포함본 필요' : '선순위 권리 없음 (읽은 범위)', null,
+          '등기부 을구 기준입니다. 계약 전 말소 조건·잔금일 재확인.', { acts: ['deed'], todo: s2.length ? '말소·동의 확인 전 계약 보류' : unread(R) && !jr.length ? '「주요 등기사항 요약」 포함본으로 확인' : '말소 조건 특약 · 잔금일 재확인' });
+      }
+      var au = R && R.auction;
+      add('case', au ? 'bad' : 'none', au ? '등기부에 ' + au : '미조회 — 법원경매정보 확인', [['확인 시점', au ? '올린 등기부 기준' : '자동 조회 없음'], ['확인 방법', '법원경매정보(courtauction.go.kr) 사건검색 · 잔금 직전 재확인']], '경매·압류 사건 접수 여부는 이 화면에서 자동 조회하지 않습니다 — 법원경매정보에서 직접 확인하세요.', { todo: TODO['case'] });
+
+      var n = { ok: 0, info: 0, warn: 0, bad: 0, none: 0 }, lit = 0;
+      out.forEach(function (x) { if (x.s) { n[x.s]++; lit++; } });
+      return { rooms: out, counts: n, bad: out.filter(function (x) { return x.s === 'bad'; }), lit: lit };
+    }
+
+    /* ---------- 격자 표 : 가로형(1행=1건 + 합계 행) / 세로형(1건씩 블록) ---------- */
+    function tbl(L, name, ori) {
+      var land = ori !== 'port', num0 = function (i) { return (L.r || []).indexOf(i) >= 0 ? ' class="r"' : ''; }, h = '<div class="ktblwrap"' + (land ? ' tabindex="0" role="region" aria-label="' + esc(name) + ' 표"' : '') + '><table class="ktbl ' + (land ? 'wide' : 'tall') + '"><caption>' + esc(name) + ' · ' + (land ? '가로형' : '세로형') + ' · ' + esc(L.count) + '</caption>';
+      if (land) {
+        h += '<thead><tr>' + L.cols.map(function (x, i) { return '<th scope="col"' + num0(i) + '>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>'
+          + L.rows.map(function (r) { return '<tr>' + r.map(function (x, i) { return '<td' + num0(i) + '>' + esc(x) + '</td>'; }).join('') + '</tr>'; }).join('')
+          + '</tbody><tfoot><tr><th scope="row">합계</th><td colspan="' + (L.cols.length - 1) + '">' + esc(L.foot) + '</td></tr></tfoot>';
+      } else {
+        h += L.rows.map(function (r, k) {
+          return '<tbody><tr><th colspan="2" scope="rowgroup" class="hd">' + (k + 1) + ' · ' + esc(r[0]) + '</th></tr>' + r.slice(1).map(function (x, i) { return '<tr><th scope="row">' + esc(L.cols[i + 1]) + '</th><td>' + esc(x) + '</td></tr>'; }).join('') + '</tbody>';
+        }).join('') + '<tbody><tr><th colspan="2" scope="rowgroup" class="hd">합계</th></tr><tr><td colspan="2">' + esc(L.foot) + '</td></tr></tbody>';
+      }
+      return h + '</table></div>';
+    }
+    function detail(x, ori) { return x.list ? tbl(x.list, x.full, ori) : '<table class="kv">' + x.rows.map(function (r) { return '<tr><th scope="row">' + esc(r[0]) + '</th><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>'; }
+    function badge(x) { return '<span class="badge">' + (x.s ? SY[x.s] + ' ' : '') + x.label + (x.value && x.value !== x.label && x.s ? ' · ' + esc(x.value) : '') + '</span>'; }
+
+    /* ---------- 상세 시트(한 개를 같이 쓴다) ---------- */
+    var K = null, SH = { b: null, i: -1, back: null, lay: null, h: '' };
+    var AL = { map: '위성·지적도 지도 열기', city: '도심 3D 열기', sun: '3D 일조·지형', drone: '드론뷰 열기', deed: '등기부 올리기', price: '유형·전용면적 바꾸기', one: '이 필지 전체 진단 →' };
+    function ori() { return K.roomOrient === 'port' ? 'port' : 'land'; }
+    function lay() {
+      if (SH.lay) return SH.lay;
+      var l = SH.lay = document.createElement('div'); l.className = 'lay'; l.id = 'kLay';
+      l.innerHTML = '<div id="kSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="kSheetT"></div>'; document.body.appendChild(l);
+      l.addEventListener('click', function (e) {
+        if (e.target === l) return close();
+        var t = e.target.closest('button'); if (!t || t.disabled) return;
+        var go = t.getAttribute('data-go'), o = t.getAttribute('data-ori'), a = t.getAttribute('data-act'), x = SH.b.res.rooms[SH.i];
+        if (t.classList.contains('x')) close();
+        else if (go) { SH.i += +go; draw(true); }
+        else if (o) { K.roomOrient = o; draw(); }
+        else if (a === 'print') K.paper.print(onePage(x), x.list && ori() === 'land' ? 'land' : 'port');
+        else if (a === 'img') { t.disabled = true; K.paper.shot(onePage(x), SH.b.addr(), x.name).then(function () { t.disabled = false; }); }
+        else if (a) { var b = SH.b; close(true); b.act(a, x); }
+      });
+      document.addEventListener('keydown', function (e) {
+        if (SH.i < 0 || document.getElementById('kPrev')) return;
+        if (e.key === 'Escape') { e.preventDefault(); close(); }
+        else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !(e.target.closest && e.target.closest('.ktblwrap'))) { var n = SH.i + (e.key === 'ArrowLeft' ? -1 : 1); if (n >= 0 && n < 23) { e.preventDefault(); SH.i = n; draw(true); } }
+        else if (e.key === 'Tab') {   /* 시트 안에서만 돈다 */
+          var f = SH.lay.querySelectorAll('button:not(:disabled),[tabindex="0"]'), a = f[0], z = f[f.length - 1];
+          if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+        }
+      });
+      return l;
+    }
+    function sheetHtml(x) {
+      var R = SH.b.res.rooms, p = R[x.n - 2], q = R[x.n], o = ori();
+      return '<div class="sh"><h3 id="kSheetT"><span class="n">' + two(x.n) + ' · ' + GR[x.g] + (x.full !== x.name ? ' · ' + x.full : '') + '</span>' + esc(x.name) + '</h3><button type="button" class="x" aria-label="닫기">×</button></div>' + badge(x)
+        + (x.list ? '<div class="kori" role="group" aria-label="표 방향"><button type="button" data-ori="land" aria-pressed="' + (o === 'land') + '">가로형</button><button type="button" data-ori="port" aria-pressed="' + (o === 'port') + '">세로형</button></div>' : '')
+        + detail(x, o) + '<p class="note">' + esc(x.note) + '</p><div class="acts"><button type="button" class="p" data-act="print">이 칸 인쇄</button><button type="button" data-act="img">이미지 저장</button>'
+        + x.acts.map(function (a) { return '<button type="button" data-act="' + a + '">' + (AL[a] || '다시 조회') + '</button>'; }).join('') + '</div>'
+        + '<div class="nav"><button type="button" data-go="-1"' + (p ? '>‹ ' + esc(p.name) : ' disabled>‹ 처음') + '</button><button type="button" data-go="1"' + (q ? '>' + esc(q.name) : ' disabled>끝') + ' ›</button></div>';
+    }
+    function draw(top) {
+      var x = SH.b.res.rooms[SH.i], s = lay().firstChild, h = sheetHtml(x), a = document.activeElement, k = null;
+      if (h === SH.h) return;
+      if (s.contains(a)) ['data-act', 'data-go', 'data-ori'].forEach(function (n) { if (a.hasAttribute(n)) k = '[' + n + '="' + a.getAttribute(n) + '"]'; });
+      s.className = 'sheet ' + (x.s || 'wait'); s.innerHTML = SH.h = h; if (top) s.scrollTop = 0;
+      var f = k && s.querySelector(k + ':not(:disabled)') || s.querySelector('.x'); if (SH.lay.classList.contains('on')) f.focus({ preventScroll: true });
+    }
+    function open(b, i, from) { SH.b = b; SH.i = i; SH.back = from || null; SH.h = ''; draw(true); SH.lay.classList.add('on'); document.body.style.overflow = 'hidden'; SH.lay.querySelector('.x').focus({ preventScroll: true }); }
+    function close(quiet) {
+      if (SH.i < 0) return; var i = SH.i; SH.i = -1; SH.lay.classList.remove('on'); document.body.style.overflow = '';
+      if (quiet) return;
+      var f = SH.back && SH.back.isConnected ? SH.back : SH.b.host.querySelector('.room[data-i="' + (i + 1) + '"]'); if (f) f.focus({ preventScroll: true });
+    }
+    /* 인쇄·그림 저장용 한 장 — 버튼·토글 없이 글자와 표만 */
+    function onePage(x) {
+      return '<div class="pp"><div class="pph"><b>' + two(x.n) + ' ' + esc(x.full) + '</b><span>부동산 1초 진단 · 발급 ' + ymd() + ' · 1차 참고용</span></div><p class="ppa">' + esc(SH.b.addr()) + '</p><p class="pps">' + (x.s ? SY[x.s] + ' ' : '') + x.label + (x.s && x.value !== x.label ? ' · ' + esc(x.value) : '') + '</p>'
+        + detail(x, ori()) + '<p class="ppn">' + esc(x.note) + '</p><p class="ppn">공개 지형·지적·공부 자료 기반 1차 참고용이며 법적 측량·인허가 결과가 아닙니다 · autooneclick.com</p></div>';
+    }
+
+    /* ---------- 23칸 판 ---------- */
+    function boardHtml() {
+      return '<div class="legend"><span class="ok">정상 · 문제 없음</span><span class="info">참고 · 알아 둘 정보</span><span class="warn">주의 · 확인 필요</span><span class="bad">문제 · 해결해야 함</span><span class="none">자료 없음 · 못 받았거나 확인 수단 없음</span></div>'
+        + '<div class="score">' + Object.keys(ST).map(function (k) { return '<div class="' + k + '"><b data-s="' + k + '">0</b><small>' + ST[k] + '</small></div>'; }).join('') + '</div><div id="groups">'
+        + GR.map(function (g, i) {
+          var a = DEF.map(function (d, k) { return [d, k + 1]; }).filter(function (d) { return d[0][1] === i; });
+          return '<details class="grp" data-g="' + i + '" open><summary><h2>' + g + '</h2><span class="pips" aria-hidden="true">' + a.map(function (d) { return '<i class="pip" data-p="' + d[1] + '"></i>'; }).join('') + '</span></summary><div class="rgrid">'
+            + a.map(function (d) { return '<button type="button" class="room" data-i="' + d[1] + '"><span class="dot"></span><span class="n">' + two(d[1]) + '</span><span class="t">' + d[0][2] + '</span><span class="v"></span></button>'; }).join('') + '</div></details>';
+        }).join('') + '</div>';
+    }
+    function board(o) {   /* o: { host, alert(), addr(), act(name, room), tab() } */
+      o.host.innerHTML = boardHtml();
+      var B = { host: o.host, res: null, addr: o.addr, act: o.act };
+      o.host.addEventListener('click', function (e) { var r = e.target.closest('.room'); if (r && B.res) open(B, +r.getAttribute('data-i') - 1, r); });
+      B.set = function (res) {
+        B.res = res;
+        res.rooms.forEach(function (x) {
+          var b = o.host.querySelector('.room[data-i="' + x.n + '"]'), c = 'room' + (x.s ? ' ' + x.s + ' lit' : ''), t = two(x.n) + ' ' + x.name + ' — ' + x.label + (x.s ? ' · ' + x.value : '');
+          if (b.className !== c) b.className = c; if (b.getAttribute('aria-label') !== t) { b.setAttribute('aria-label', t); b.querySelector('.v').textContent = x.value; }
+          o.host.querySelector('[data-p="' + x.n + '"]').className = 'pip' + (x.s ? ' ' + x.s + ' lit' : '');
+        });
+        Object.keys(res.counts).forEach(function (k) { o.host.querySelector('[data-s="' + k + '"]').textContent = res.counts[k]; });
+        var al = o.alert(), on = res.lit === 23 && res.bad.length > 0;   /* 빨간 띠는 문제(bad)만 센다 */
+        if (al) { al.hidden = !on; al.classList.toggle('on', on); al.firstChild.textContent = on ? '문제 ' + res.bad.length + '건 · ' + res.bad.map(function (x) { return x.name; }).join(', ') : ''; al.onclick = function () { if (!B.res.bad.length) return; o.tab(); open(B, B.res.bad[0].n - 1, al); }; }
+        if (SH.b === B && SH.i >= 0) draw();
+      };
+      B.drop = function () { if (SH.b === B) close(true); };
+      return B;
+    }
+    var ALERT = '<span></span><u>보기 ›</u>';
+    function tabs(a, b, pa, pb) { return '<div class="tabs" role="tablist"><button type="button" role="tab" id="' + a + '" aria-controls="' + pa + '" aria-selected="true">칸 보기</button><button type="button" role="tab" id="' + b + '" aria-controls="' + pb + '" aria-selected="false" tabindex="-1">한 장 요약</button></div>'; }
+    function tabWire(a, b, pa, pb, on) {   /* 탭 두 개 — 화살표로도 옮긴다 */
+      function go(sum, focus) { a.setAttribute('aria-selected', !sum); b.setAttribute('aria-selected', !!sum); a.tabIndex = sum ? -1 : 0; b.tabIndex = sum ? 0 : -1; pa.hidden = !!sum; pb.hidden = !sum; on(!!sum); if (focus) (sum ? b : a).focus(); }
+      a.addEventListener('click', function () { go(false); }); b.addEventListener('click', function () { go(true); });
+      [a, b].forEach(function (x) { x.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); go(x === a, true); } }); });
+      return go;
+    }
+
+    /* ---------- 한 장 요약 ---------- */
+    function rings(list, one) {   /* 실제 지적 경계 좌표 → 한 도면 */
+      list = list.filter(function (x) { return x.rings && x.rings.length; }); if (!list.length) return '';
+      var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      list.forEach(function (p) { p.rings.forEach(function (r) { r.forEach(function (v) { x0 = Math.min(x0, v[0]); x1 = Math.max(x1, v[0]); y0 = Math.min(y0, v[1]); y1 = Math.max(y1, v[1]); }); }); });
+      var kx = Math.cos((y0 + y1) / 2 * Math.PI / 180), w0 = (x1 - x0) * kx || 1e-9, h0 = y1 - y0 || 1e-9, k = Math.min(280 / w0, 200 / h0), W = 300, H = 220, dx = (W - w0 * k) / 2, dy = (H - h0 * k) / 2;
+      function pt(v) { return [+((v[0] - x0) * kx * k + dx).toFixed(1), +((y1 - v[1]) * k + dy).toFixed(1)]; }
+      return '<figure class="map"><svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="지적도 경계 도면">' + list.map(function (p, i) {
+        var red = one || i === 0, big = p.rings.map(function (r) { return r.map(pt); }), b = big.slice().sort(function (a, c) { return c.length - a.length; })[0], cx = 0, cy = 0;
+        b.forEach(function (v) { cx += v[0] / b.length; cy += v[1] / b.length; });
+        return big.map(function (r) { return '<polygon points="' + r.map(function (v) { return v.join(','); }).join(' ') + '" fill="' + (one ? 'rgba(196,0,0,.1)' : 'none') + '" stroke="' + (red ? '#c40000' : '#1b2230') + '" stroke-width="' + (red ? 2.4 : 1.6) + '" stroke-linejoin="round"/>'; }).join('')
+          + (one ? '' : '<text x="' + cx.toFixed(1) + '" y="' + (cy + 5).toFixed(1) + '" text-anchor="middle" font-size="15" font-weight="800" fill="' + (red ? '#c40000' : '#1b2230') + '">' + p.i + '</text>');
+      }).join('') + '</svg><figcaption>지적도 경계 좌표로 그린 도면 · 축척 아님</figcaption></figure>';
+    }
+    function facts(a) { return '<dl class="facts">' + a.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>'; }
+    var SYM = '<p class="sym">○ 정상 · □ 참고 · △ 주의 · ✕ 문제 · – 자료 없음</p>';
+    function paperOne(c, res) {
+      var R = {}, n = res.counts, left = 23 - res.lit; res.rooms.forEach(function (x) { R[x.key] = x; });
+      var L = ['bad', 'warn', 'none'].reduce(function (a, s) { return a.concat(res.rooms.filter(function (x) { return x.s === s; })); }, []);
+      var v = (n.bad ? res.bad.map(function (x) { return x.name; }).join(', ') + '부터 해결해야 합니다' : n.warn ? '문제 항목은 없고 주의 ' + n.warn + '건을 확인하세요' : left ? '' : '문제·주의 항목이 없습니다');
+      return '<h2>1초 진단 한 장 요약</h2><p class="addr">' + esc(c.addr) + ' · 발급 ' + ymd() + ' · 1차 참고용</p>'
+        + '<div class="verdict' + (n.bad ? '' : ' calm') + '"><b>문제 ' + n.bad + ' · 주의 ' + n.warn + '</b>' + [v, n.none ? '자료 없음 ' + n.none + '칸은 아직 확인하지 못했습니다' : '', left ? '조회 중 ' + left + '칸' : ''].filter(Boolean).join(' · ') + '</div>'
+        + '<div class="head2">' + facts([['지목', W1(c.wait.book, c.mok)], ['면적', W1(c.wait.book, c.area ? ar(c.area) : '')], ['용도지역', R.usezone.value], ['산지·농지', R.forest.value], ['공시지가', R.jiga.value + (R.jiga.s === 'info' && c.jigaTotal ? ' · 합계 ' + c.fmt(c.jigaTotal) : '')], ['주변 시세', R.sale.value + (c.price && !c.wait.sale ? ' · 추정 ' + c.fmt(c.price.sale) : '')], ['경사', R.slope.value], ['진입', R.meng.value + (R.road.s && c.roadSide ? ' · ' + R.road.value : '')]]) + rings([{ rings: c.rings }], 1) + '</div>'
+        + '<h3>확인할 것</h3>' + SYM + '<table class="sum"><thead><tr><th>상태</th><th>항목</th><th>결과</th><th>할 일</th></tr></thead><tbody>'
+        + L.map(function (x) { return '<tr class="' + x.s + '"><td><span>' + SY[x.s] + ' ' + x.label + '</span></td><td>' + two(x.n) + ' ' + esc(x.name) + '</td><td>' + esc(x.value) + '</td><td>' + esc(x.todo) + '</td></tr>'; }).join('') + '</tbody></table>'
+        + '<p class="rest">나머지 ' + (n.ok + n.info) + '칸(정상 ' + n.ok + ' · 참고 ' + n.info + ')은 따로 확인할 것이 없습니다.</p>';
+    }
+    function W1(w0, v) { return w0 ? '조회 중…' : v || '미확인'; }
+    function acts(a, b) { return '<div class="acts"><button type="button" class="p" id="' + a + '">한 장 인쇄</button><button type="button" id="' + b + '">이미지/PDF 저장</button></div>'; }
+
+    var CSS = '.ks .tabs{display:flex;gap:6px;margin:12px 0 8px}.ks .tabs button{height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:700 15px/1 inherit;font-family:inherit;cursor:pointer}.ks .tabs [aria-selected=true]{background:var(--acc);color:#fff;border-color:var(--acc)}'
+      + '.alert{display:none;align-items:center;gap:12px;width:auto;min-width:calc(100% + 32px);margin:0 -16px 12px;padding:7px 16px;border:0;border-radius:0;background:var(--bad);color:#fff;font-weight:700;text-align:start;font-size:15px;font-family:inherit;cursor:pointer}.alert.on{display:flex;animation:kdrop .35s ease-out}.alert span{flex:1;min-width:0}.alert u{flex:none}@keyframes kdrop{from{transform:translateY(-12px);opacity:0}}'
+      + '.ks .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:0 0 10px}.ks .legend span{color:var(--mute)}.ks .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px;background:var(--c)}'
+      + '.ks .score{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 18px}.ks .score div{background:var(--panel);color:var(--ink);border-radius:12px;padding:10px 12px;border-top:4px solid var(--c)}.ks .score b{display:block;font-size:30px;line-height:1.1;font-weight:800}.ks .score small{font-size:13px;color:var(--mute)}'
+      + '#groups{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0 0 14px}.ks .grp{margin:0;border:1.5px solid var(--acc);border-radius:12px;padding:4px 12px;background:var(--panel);scroll-margin-top:10px}.ks .grp[open]{padding-bottom:10px}.ks .grp h2{font-size:15px;margin:0;color:#fff;font-weight:800;flex:1}'
+      + '.ks .grp summary{display:flex;align-items:center;gap:10px;min-height:40px;padding:0;color:#fff;cursor:pointer;list-style:none}.ks .grp summary::after{content:"›";color:var(--acc);font-weight:800;transition:transform .2s}.ks .grp[open] summary::after{content:"›";transform:rotate(90deg)}'
+      + '.ks .pips{display:flex;gap:4px}.ks .pip{width:8px;height:8px;border-radius:50%;background:var(--line);transition:background .3s}.ks .pip.lit{background:var(--c);box-shadow:0 0 6px var(--c)}'
+      + '.ks .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}.ks .room{position:relative;min-width:0;text-align:start;height:34px;padding:0 26px 0 10px;border-radius:10px;border:1px solid var(--line);background:var(--off);color:var(--ink);font-family:inherit;display:flex;align-items:center;gap:6px;cursor:pointer;opacity:.55;transition:background .3s,border-color .3s,opacity .3s;-webkit-tap-highlight-color:transparent}'
+      + '.ks .room .n{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}.ks .room .t{min-width:0;font-weight:800;font-size:14px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ks .room .v{display:none}.ks .room .dot{position:absolute;top:50%;margin-top:-6px;right:10px;width:12px;height:12px;border-radius:50%;background:var(--line)}'
+      + '.ks .room.lit{opacity:1;background:var(--panel);border-color:var(--acc)}.ks .room.lit .dot{background:var(--c);box-shadow:0 0 0 4px rgba(255,255,255,.08),0 0 16px var(--c);box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 25%,transparent),0 0 16px var(--c)}.ks .room.lit.none .dot{box-shadow:none}.ks .room.lit.bad .t{color:var(--bad)}.ks .room.none .t{color:var(--mute)}'
+      + '@media(max-width:600px){.ks .legend{font-size:12px;gap:4px 12px}.ks .score{gap:4px;margin-bottom:12px}.ks .score div{padding:8px 6px}.ks .score b{font-size:20px}.ks .score small{font-size:10.5px}#groups{gap:6px}.ks .grp,.ks .grp[open]{padding:6px;border-radius:10px}.ks .grp h2{font-size:12px}.ks .grp summary{min-height:32px}.ks .room{height:30px;padding:0 24px 0 8px;gap:5px;border-radius:8px}.ks .room .n{font-size:11px}.ks .room .t{font-size:13px}.ks .room .dot{width:10px;height:10px;margin-top:-5px;right:8px}}'
+      /* 상세 시트 */
+      + '.lay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:60}.lay.on{display:flex}'
+      + '#kSheet{--panel:#131c35;--ink:#f4f6fb;--mute:#9aa8c4;--off:#0f1730;--line:#2a3b62;--c:var(--line);background:var(--panel);color:var(--ink);width:min(560px,100%);max-width:100%;max-height:88vh;overflow:auto;border-radius:18px;border-top:6px solid var(--c);padding:20px;animation:kup .25s ease-out;overscroll-behavior:contain;font-family:inherit}@keyframes kup{from{transform:translateY(24px);opacity:0}}'
+      + '#kSheet.ok{--c:#22c55e}#kSheet.info{--c:#3d9bff}#kSheet.warn{--c:#ffc21a}#kSheet.bad{--c:#ff3b30}#kSheet.none{--c:#5b6b8c}@media(min-width:900px){#kSheet:has(.wide){width:min(1000px,100%)}}'
+      + '#kSheet .sh{display:flex;align-items:flex-start;gap:10px;border:0;margin:0;padding:0}#kSheet .sh h3{flex:1;margin:0;font-size:24px;line-height:1.2;color:var(--ink)}#kSheet .sh .n{display:block;font-size:13px;color:var(--mute);font-weight:600;margin-bottom:2px}#kSheet button{color:var(--ink);font-family:inherit;cursor:pointer}#kSheet button:disabled{opacity:.45;cursor:default}'
+      + '#kSheet .x{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--off);font-size:20px;flex:none}#kSheet .badge{display:inline-block;margin:10px 0 4px;padding:4px 12px;border-radius:20px;background:var(--c);color:#0b1226;font-weight:800;font-size:14px}#kSheet.none .badge,#kSheet.wait .badge{color:#fff}'
+      + '#kSheet .kv{width:100%;border-collapse:collapse;margin:12px 0;font-size:15px}#kSheet .kv th{text-align:start;font-weight:600;color:var(--mute);width:38%;padding:8px 8px 8px 0;vertical-align:top}#kSheet .kv td{padding:8px 0}#kSheet .kv tr+tr{border-top:1px solid var(--line)}'
+      + '#kSheet .note{background:var(--off);color:var(--ink);border-left:4px solid var(--c);border-radius:12px;padding:12px 14px;font-size:15px;margin:12px 0 14px}.acts{display:flex;flex-wrap:wrap;gap:8px}.acts button{flex:1 1 120px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;font-weight:700;font-size:15px;font-family:inherit;cursor:pointer}.acts .p,#kSheet .acts .p{background:var(--acc);color:#fff;border-color:var(--acc)}'
+      + '#kSheet .nav{display:flex;justify-content:space-between;gap:8px;margin:12px 0 0}#kSheet .nav button{height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--off);font-weight:600;font-size:14px}'
+      + '#kSheet .kori{display:flex;width:max-content;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:6px 0 10px}#kSheet .kori button{min-height:40px;padding:0 16px;border:0;background:var(--panel);color:var(--mute);font-weight:700;font-size:13.5px}#kSheet .kori button[aria-pressed=true]{background:var(--acc);color:#fff}'
+      + '.ktblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}.ktbl{border-collapse:collapse;width:100%;color:var(--ink)}.ktbl.wide{min-width:max-content}.ktbl caption{caption-side:top;text-align:left;font-weight:800;font-size:14px;padding:0 0 6px}.ktbl th,.ktbl td{border:1px solid var(--line);padding:8px 10px;font-size:13.5px;line-height:1.45;vertical-align:top;text-align:left}.ktbl.wide td{max-width:320px}'
+      + '.ktbl th{background:var(--off);font-weight:800}.ktbl thead th{white-space:nowrap}.ktbl .r{text-align:right;font-variant-numeric:tabular-nums}.ktbl tfoot td{background:var(--off);font-weight:800;max-width:none}.ktbl.tall tbody>tr>th:not(.hd){width:38%;font-weight:600;color:var(--mute)}'
+      + '@media(max-width:600px){.lay{align-items:flex-end;padding:0}#kSheet{border-radius:18px 18px 0 0;max-height:90vh;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}}'
+      /* 한 장 요약(밝은 종이) */
+      + '.paper{--ink:#1b2230;--mute:#5a6475;--line:#c3ccd9;--panel:#eef1f6;--off:#e2e7ef;--ok:#1b2230;--info:#1b2230;--warn:#c40000;--bad:#c40000;--none:#5a6475;background:#e9edf3;color:#111;max-width:794px;border-radius:4px;box-shadow:0 12px 40px rgba(0,0,0,.45);padding:clamp(16px,5vw,44px);margin:0 auto 30px;font-size:16px;line-height:1.5;scroll-margin-top:10px}'
+      + '.paper h2{font-size:24px;line-height:1.25;margin:0 0 4px;color:#111;font-weight:800}.paper h3{font-size:17px;margin:20px 0 6px;color:#111;font-weight:800}.paper .addr{margin:0 0 14px;color:var(--mute);font-size:14px}.paper .verdict{border-radius:12px;padding:14px 16px;background:var(--off);border-left:6px solid var(--bad);margin:0 0 16px;font-weight:600}.paper .verdict.calm{border-left-color:var(--ink)}.paper .verdict b{display:block;font-size:19px}'
+      + '.paper .head2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;align-items:start}.paper .facts{margin:0}.paper .facts div{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.paper .facts dt{color:var(--mute);font-size:14px;font-weight:600}.paper .facts dd{margin:0;font-size:15px;font-weight:700}'
+      + '.paper .map{margin:0}.paper .map svg{display:block;width:100%;height:auto;max-height:260px;border:1px solid var(--line);border-radius:8px;background:#fff}.paper .map figcaption{margin-top:4px;font-size:12px;color:var(--mute)}.paper .sym{margin:0 0 4px;font-size:12.5px;color:var(--mute)}'
+      + '.paper table.sum{width:100%;padding:0;border:0;border-radius:0;background:none;border-collapse:collapse;font-size:15px}.paper .sum th{text-align:start;font-size:13px;color:var(--mute);font-weight:600;padding:8px;border-bottom:2px solid var(--line)}.paper .sum td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top;color:#111}.paper .sum tr{color:#111}.paper .sum td:first-child span{font-weight:700;color:var(--c);white-space:nowrap}.paper .sum tr.none td{color:var(--mute)}.paper .sum tr.bad td:nth-child(-n+3){color:var(--bad);font-weight:700}.paper .sum tr.bad td:nth-child(3),.paper .sum tr.warn td:nth-child(3){text-decoration:underline;text-underline-offset:3px}'
+      + '.paper .rest{margin:12px 0 16px;font-size:14px;color:var(--mute)}.paper table.km{font-size:13px}.paper table.km th,.paper table.km td{border:1px solid var(--line);padding:7px 6px;color:#111}.paper table.km th{background:var(--off);color:#111;font-weight:800}.paper table.km .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.paper table.km tfoot td{background:var(--off);font-weight:800}'
+      + '@media(max-width:600px){.paper:not(.out) .head2{grid-template-columns:minmax(0,1fr)}.paper:not(.out) table.sum{font-size:12px}.paper:not(.out) .sum th,.paper:not(.out) .sum td{padding:7px 4px}.paper:not(.out) table.km{min-width:640px}}'
+      /* 이 칸 한 장(인쇄·그림 공용) */
+      + '.pp,.paper.out{--ink:#111;--mute:#444;--line:#333;--off:#eef1f6;--panel:#fff}.pp{background:#fff;color:#111;font-size:14px;line-height:1.5}.pph{display:flex;align-items:baseline;justify-content:space-between;gap:16px;border-bottom:2px solid var(--acc);padding-bottom:6px}.pph b{font-size:20px}.pph span{font-size:12px;color:#444}.ppa{margin:8px 0 0;font-weight:800;font-size:15px}.pps{margin:2px 0 10px;font-weight:700}.ppn{margin:10px 0 0;font-size:12px;color:#333}'
+      + '.pp .kv{width:100%;border-collapse:collapse}.pp .kv th,.pp .kv td{border:1px solid #333;padding:7px 9px;text-align:left;vertical-align:top}.pp .kv th{width:32%;background:#eef1f6}.pp .ktblwrap{overflow:visible}'
+      + '.ppshot{position:fixed;left:-20000px;top:0;width:max-content;min-width:620px;max-width:1500px;padding:24px;background:#fff}.ppshot .pp{width:max-content;min-width:572px}.ppshot .ppa,.ppshot .pps,.ppshot .ppn{width:0;min-width:100%}'
+      + '.paper table.km th,.paper table.km tfoot td{white-space:nowrap}.paper.out{width:794px;max-width:none;margin:0;box-shadow:none;border-radius:0;padding:34px;--line:#c3ccd9;--off:#e2e7ef;--mute:#5a6475}.paper.out .ktblwrap{overflow:visible}'
+      /* 다필지 */
+      + '#kmPick{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}#kmPick button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:700 14px inherit;font-family:inherit;cursor:pointer}#kmPick [aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}#kmPick small{font-weight:600;opacity:.8}'
+      + '#kmPRooms .btn2{margin:0 0 14px}#kSumPaper,#kmSumPaper,#kmPRooms{scroll-margin-top:10px}'
+      + '@media print{:root{color-scheme:light!important}#kPrint .pp,#kPrint .paper{width:auto;max-width:none;margin:0;padding:0;background:#fff;color:#111;box-shadow:none;border-radius:0}#kPrint .ktblwrap{overflow:visible!important}#kPrint table.ktbl{width:100%;min-width:0;font-size:9.5pt;line-height:1.35}#kPrint table.ktbl th,#kPrint table.ktbl td{border:1px solid #333;padding:3px 5px;color:#111;background:#fff;font-size:9.5pt;max-width:none;white-space:normal}#kPrint table.ktbl thead th,#kPrint table.ktbl tfoot td,#kPrint table.ktbl tfoot th,#kPrint table.ktbl .hd{background:#eef1f6;font-weight:800}'
+      + '#kPrint thead{display:table-header-group}#kPrint tfoot{display:table-row-group}#kPrint tr,#kPrint .verdict,#kPrint .map,#kPrint .facts div{break-inside:avoid}#kPrint .hd{break-after:avoid}#kPrint .paper h2{font-size:17pt}#kPrint .paper h3{font-size:12pt;margin:10px 0 4px;break-after:avoid}#kPrint .paper{font-size:10.5pt;--off:#eef1f6}#kPrint .paper .verdict{padding:8px 12px;margin-bottom:8px}#kPrint .paper .verdict b{font-size:12.5pt}#kPrint .paper .head2{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}#kPrint .paper .facts div{padding:3px 0}#kPrint .paper .facts dt,#kPrint .paper .facts dd{font-size:10pt}#kPrint .paper .map svg{max-height:42mm}#kPrint .paper table.sum{font-size:10pt;min-width:0}#kPrint .paper .sum th{font-size:9pt;padding:3px 5px}#kPrint .paper .sum td{padding:3px 5px}#kPrint .paper table.km th,#kPrint .paper table.km td{border-color:#333}#kPrint .acts{display:none!important}}'
+      + '@media(prefers-reduced-motion:reduce){.alert.on,#kSheet{animation:none}.ks .room,.ks .pip,.ks .grp summary::after,.prog b{transition:none!important}}';
+
+    return { rooms: rooms, board: board, tabs: tabs, tabWire: tabWire, ALERT: ALERT, rings: rings, facts: facts, paperOne: paperOne, acts: acts, SY: SY, esc: esc, ymd: ymd, bldgs: function (a) {
+      return (a || []).map(function (t) { var s = function (x) { return String(x || '').trim(); }; return { dong: s(t.dongNm) || s(t.bldNm), purps: s(t.mainPurpsCdNm), etc: s(t.etcPurps), strct: s(t.strctCdNm), up: +t.grndFlrCnt || 0, dn: +t.ugrndFlrCnt || 0, ht: +t.heit || 0, area: +t.totArea || 0, apr: s(t.useAprDay) }; }).sort(function (x, y) { return y.area - x.area; });
+    }, uses: function (a, A) {
+      return (a || []).map(function (u) { return { law: A.lawIsUQ(u) ? '국토법' : '기타법률', cn: String(u.cnflcAtNm || '').trim(), nm: A.useName(u) }; }).filter(function (x) { return x.nm && ['포함', '저촉', '접함'].indexOf(x.cn) >= 0; });
+    }, init: function (k) { K = k; if (!K.roomOrient) K.roomOrient = 'land'; var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); } };
+  })();
+
   function attach(A) {
     if (!J || !V) return null;
-    var $ = A.$, K = A.K, esc = A.esc, num = A.num, D = K.data, root = $('#' + A.page), box = $('#kOut');
+    var $ = A.$, K = A.K, esc = A.esc, num = A.num, D = K.data, root = $('#' + A.page), box = $('#kOut'), NEW = A.page === 'kakao';   /* 062 새 화면은 /kakao/ 에서만 */
     var KM = null, uid = 0, reading = false;
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    if (NEW) UI.init(K);
     /* 다필지 화면일 때만 단일 전용 칸(등기부 카드·저장바·경사도 버튼)을 숨긴다 — 결과가 바뀌면 저절로 돌아온다 */
     new MutationObserver(function () { root.classList.toggle('kmon', !!$('#kmBox')); }).observe(box, { childList: true });
 
@@ -185,6 +613,7 @@
             jiga: jp.jg || 0, gosi: jp.yr ? String(jp.yr) : '', uses: uses, useBad: !!bad.use,
             bldg: t || x[1] ? bldgLine(t, x[1]) : bad.bldg ? '' : '건축물 없음 (나대지·임야)',
             addr: c.addr || it.q, fix: c.fix || null, rings: rings, lat: c.lat, lon: c.lon,
+            useAll: UI.uses(r[2], A), bldgList: UI.bldgs(r[3]),   /* 062 — 같은 응답을 표로도 쓴다(새 호출 0) */
             off: ask0 && jb.no.replace(/\s+/g, '') !== ask0 ? jb.no : ''
           };
         });
@@ -311,9 +740,73 @@
         if (list.children[i] !== e) list.insertBefore(e, list.children[i] || null);
         put(e, cardHtml(it, i));
       });
+      if (NEW) paintNew(s, L);
+    }
+
+    /* ---------- 062 — 필지 칩 · 필지 23칸 · 다필지 한 장 요약 (/kakao/ 만) ---------- */
+    var BD = null;
+    function tail(it) { var m = String(it.r ? it.r.addr : it.q).match(/(산\s*)?\d+(?:-\d+)?$/); return m ? m[0].replace(/^산\s*/, '산 ') : short(it.q); }
+    function plain(h) { return String(h || '').replace(/<br>\s*<small>[\s\S]*$/, '').replace(/<[^>]*>/g, ' ').replace(/&#(\d+);/g, function (_, n) { return String.fromCharCode(n); }).replace(/\s+/g, ' ').trim(); }
+    function unit(it) {   /* 묶음 필지 → 방 엔진이 읽는 모양 */
+      var r = it.st === 'ok' ? it.r : null, u = { mode: 'multi', no: short(r ? r.addr : it.q), addr: r ? r.addr : it.q, fmt: A.fmt, dup: !!it.dup, wait: {} };
+      if (!r) { u.st = it.st === 'fail' ? 'fail' : 'wait'; u.why = plain(it.why); if (u.st === 'wait') u.wait = { parcel: 1, book: 1, use: 1 }; return u; }
+      u.mok = r.mok; u.area = r.area; u.calc = r.src === '지적도 계산'; u.jiga = r.jiga; u.gosi = r.gosi; u.use = r.useAll; u.useMiss = r.useBad;
+      u.rings = r.rings; u.ringArea = A.ringArea(r.rings, r.lat); u.ll = !!(r.lat && r.lon);
+      u.bldg = { list: r.bldgList, miss: !r.bldg, raw: !r.bldgList.length && !!r.bldg && !/^건축물 없음/.test(r.bldg) };
+      return u;
+    }
+    function ctxM(it) { var c = unit(it); c.group = live().map(unit); return c; }
+    function paintNew(s, L) {
+      var cur = L.filter(function (x) { return x.id === KM.pick; })[0], t = L.map(tail); if (!cur) KM.pick = 0;
+      put($('#kmPick'), '<button type="button" data-m="pick" data-p="0" aria-pressed="' + !cur + '">전체</button>' + L.map(function (x, i) { return '<button type="button" data-m="pick" data-p="' + x.id + '" aria-pressed="' + (x === cur) + '"><small>' + (i + 1) + '</small> ' + esc(t.indexOf(t[i]) !== t.lastIndexOf(t[i]) ? short(x.q) : t[i]) + '</button>'; }).join(''));
+      $('#kmList').hidden = !!cur; $('#kmPRooms').hidden = !cur;
+      if (cur) { $('#kmPRooms').setAttribute('data-id', cur.id); $('#kmPT').textContent = cur.r ? cur.r.addr : cur.q; BD.set(UI.rooms(ctxM(cur))); }
+      else { $('#kmAlert').hidden = true; $('#kmAlert').classList.remove('on'); BD.drop(); }
+      if (!$('#kmSumPanel').hidden) put($('#kmSumPaper'), paperM(s, L) + UI.acts('sprM', 'ssvM'));
+      $('#pb').style.width = Math.round((s.n - s.wait) / Math.max(1, s.n) * 100) + '%';
+    }
+    function paperM(s, L) {
+      var u = Object.keys(s.use).sort(function (a, b) { return s.use[b] - s.use[a] || a.localeCompare(b, 'ko'); }), ys = Object.keys(s.yr).sort(), W = s.wait ? '조회 중…' : '미확인';
+      function zone(f, none) { var a = u.filter(f); return a.length ? a.slice(0, 4).map(function (x) { return x + ' ' + s.use[x]; }).join(' · ') + (a.length > 4 ? ' · 외 ' + (a.length - 4) : '') : none; }
+      var z1 = zone(isUseZone, W), z2 = zone(notUseZone, s.wait || !u.length ? W : '없음'), area = s.area ? pyArea(s.area) : W, jg = s.jiga ? num(Math.round(s.jiga)) + '원' + (ys.length ? ' (' + ys.join('·') + ' 기준)' : '') : W;
+      var ck = [];
+      L.forEach(function (it) { if (it.st === 'ok' && !it.dup) UI.rooms(unit(it)).rooms.forEach(function (x) { if (x.s === 'bad' || x.s === 'warn') ck.push([it, x]); }); });
+      ck.sort(function (a, b) { return (a[1].s === 'bad' ? 0 : 1) - (b[1].s === 'bad' ? 0 : 1); });
+      var ad = KM.src === 'text' && KM.raw ? KM.raw : L.length ? (L[0].r ? L[0].r.addr : L[0].q) + (L.length > 1 ? ' 외 ' + (L.length - 1) + '필지' : '') : '';
+      return '<h2>1초 진단 한 장 요약 · 묶음 ' + s.n + '필지</h2><p class="addr">' + esc(ad) + ' · 발급 ' + UI.ymd() + ' · 1차 참고용</p>'
+        + '<div class="verdict' + (s.fail || (ck[0] && ck[0][1].s === 'bad') ? '' : ' calm') + '"><b>총 ' + s.n + '필지 · 성공 ' + s.ok.length + ' · 실패 ' + s.fail + '</b>합계 ' + area + ' · 공시지가 합계 ' + jg
+        + (s.wait ? '<br>조회 중 ' + s.wait + '필지' : '') + (s.fail ? '<br>실패 ' + s.fail + '필지는 합계에서 빠져 있습니다' : '') + (s.dup ? '<br>같은 필지 ' + s.dup + '건은 한 번만 더했습니다' : '') + (s.noArea || s.noJiga ? '<br>면적·공시지가를 못 받은 필지는 그 합계에서 빠져 있습니다' : '') + '</div>'
+        + '<div class="head2">' + UI.facts([['필지 수', '총 ' + s.n + '필지'], ['합계 면적', area], ['공시지가 합계', jg], ['용도지역', z1], ['허가·관리구역', z2], ['지적도 계산', s.calc ? s.calc + '필지' : '없음'], ['실패·중복', '실패 ' + s.fail + ' · 중복 ' + s.dup]])
+        + UI.rings(L.map(function (it, i) { return { i: i + 1, rings: it.st === 'ok' && !it.dup ? it.r.rings : null }; })) + '</div>'
+        + '<h3>용도지역 · 허가·관리구역</h3>' + UI.facts([['용도지역', z1], ['허가·관리구역', z2]])
+        + '<h3>필지별 요약</h3><div class="ktblwrap"><table class="sum km"><thead><tr><th>번호</th><th>지번</th><th>지목</th><th class="r">면적(㎡)</th><th class="r">면적(평)</th><th class="r">공시지가(원/㎡)</th><th class="r">공시지가 합계(원)</th><th>상태</th></tr></thead><tbody>'
+        + L.map(function (it, i) {
+          var r = it.st === 'ok' ? it.r : null, n = '<td class="r">—</td>';
+          return '<tr><td>' + (i + 1) + '</td><td>' + esc(r ? r.addr : it.q) + '</td><td>' + esc(r ? r.mok || '미확인' : '—') + '</td>' + (r ? '<td class="r">' + (r.area ? num(r.area, 1) : '미확인') + '</td><td class="r">' + (r.area ? num(r.area / PY, 1) : '미확인') + '</td><td class="r">' + (r.jiga ? num(r.jiga) : '미확인') + '</td><td class="r">' + (r.jiga && r.area ? num(Math.round(r.jiga * r.area)) : '미확인') + '</td>' : n + n + n + n)
+            + '<td>' + (r ? (it.dup ? '중복 — 합계 제외' : '성공') + (r.src === '지적도 계산' ? ' · 지적도 계산' : '') : it.st === 'fail' ? '조회 실패(' + esc(plain(it.why)) + ') · 합계 제외' : '조회 중…') + '</td></tr>';
+        }).join('') + '</tbody><tfoot><tr><td>합계</td><td>총 ' + s.n + '필지</td><td></td><td class="r">' + (s.area ? num(s.area, 1) : W) + '</td><td class="r">' + (s.area ? num(s.area / PY, 1) : W) + '</td><td></td><td class="r">' + (s.jiga ? num(Math.round(s.jiga)) + '원' : W) + '</td><td>성공 ' + s.ok.length + ' · 실패 ' + s.fail + '</td></tr></tfoot></table></div>'
+        + '<h3>확인할 것</h3>' + (ck.length ? '<table class="sum"><thead><tr><th>상태</th><th>필지</th><th>항목</th><th>결과</th><th>할 일</th></tr></thead><tbody>' + ck.map(function (x) { return '<tr class="' + x[1].s + '"><td><span>' + UI.SY[x[1].s] + ' ' + x[1].label + '</span></td><td>' + esc(tail(x[0])) + '</td><td>' + esc(x[1].name) + '</td><td>' + esc(x[1].value) + '</td><td>' + esc(x[1].todo) + '</td></tr>'; }).join('') + '</tbody></table>' : s.wait ? '<p class="rest">조회가 끝나면 표시합니다.</p>' : '<p class="rest">자동 조회에서 문제·주의로 표시된 항목은 없습니다 — 다만 경사도·맹지·등기부·실거래는 묶음 조회에서 조회하지 않아 「자료 없음」입니다. 필지 칩에서 그 필지 23칸을 보거나 [이 필지 전체 진단]으로 확인하세요.</p>');
+    }
+    function one(it) { var q = it.q; $('#kAddr').value = q; if (A.push) w.history.pushState({ k: 2 }, ''); A.run(q); }
+    function wireNew() {
+      BD = UI.board({ host: $('#kmPR'), alert: function () { return $('#kmAlert'); }, addr: function () { return $('#kmPT') ? $('#kmPT').textContent : ''; }, tab: function () { },
+        act: function (a) { var it = KM.items.filter(function (x) { return x.id === KM.pick; })[0]; if (a === 'one' && it) one(it); } });
+      UI.tabWire($('#kmTRooms'), $('#kmTSum'), $('#kmRoomsPanel'), $('#kmSumPanel'), function () { paint(); });
+      $('#kmSumPanel').addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return; var h = K.paper.html($('#kmSumPaper')), L = live();
+        if (b.id === 'sprM') K.paper.print(h, 'port'); else if (b.id === 'ssvM') K.paper.save(h, '한장요약', (L[0] ? short(L[0].q) : '') + (L.length > 1 ? ' 외 ' + (L.length - 1) + '필지' : ''));
+      });
     }
     function show() {
-      A.out('<div id="kmBox"><button type="button" class="kmbk" data-m="back">← 주소 고치기</button>'
+      if (NEW) {
+        A.out('<div id="kmBox" class="ks"><button type="button" class="kmbk" data-m="back">← 주소 고치기</button>'
+          + (KM.src === 'file' ? '<div class="kmchips" id="kmChips"></div><p class="kmsafe">' + SAFE + '</p>' : '')
+          + '<div id="kmWarn"></div><div class="card" id="kmSum"></div>' + UI.tabs('kmTRooms', 'kmTSum', 'kmRoomsPanel', 'kmSumPanel')
+          + '<div id="kmRoomsPanel" role="tabpanel" aria-labelledby="kmTRooms"><div id="kmPick" role="group" aria-label="필지 고르기"></div><button type="button" class="alert" id="kmAlert" hidden>' + UI.ALERT + '</button>'
+          + '<div id="kmPRooms" hidden><p class="q" id="kmPT"></p><button type="button" class="btn2" data-m="one">이 필지 전체 진단 →</button><div id="kmPR"></div></div><div id="kmAct"></div><div id="kmList"></div></div>'
+          + '<div id="kmSumPanel" role="tabpanel" aria-labelledby="kmTSum" hidden><div class="paper" id="kmSumPaper"></div></div></div>');
+        wireNew();
+      } else A.out('<div id="kmBox"><button type="button" class="kmbk" data-m="back">← 주소 고치기</button>'
         + (KM.src === 'file' ? '<div class="kmchips" id="kmChips"></div><p class="kmsafe">' + SAFE + '</p>' : '')
         + '<div id="kmWarn"></div><div class="card" id="kmSum"></div><div id="kmAct"></div><div id="kmList"></div></div>');
       $('#kNote').innerHTML = A.note;
@@ -322,7 +815,7 @@
     }
     function make(x) { return { id: ++uid, q: x.q, pre: x.pre || '', un: !!x.un, on: !x.un, src: KM.src, st: 'wait', r: null, why: '' }; }
     function start(list, src, raw, say) {
-      KM = { id: Date.now(), src: src, raw: raw || '', my: A.next(), items: [], open: {}, run: null, dn: 0, say: say || '', over: list.length > MULTI_MAX ? list.map(function (x) { return x.q; }) : null };
+      KM = { id: Date.now(), src: src, raw: raw || '', my: A.next(), items: [], open: {}, run: null, pick: 0, dn: 0, say: say || '', over: list.length > MULTI_MAX ? list.map(function (x) { return x.q; }) : null };
       KM.items = list.slice(0, MULTI_MAX).map(make);
       if (KM.items[0]) KM.open[KM.items[0].id] = 1;
       if (K.saveReset) K.saveReset();
@@ -357,13 +850,14 @@
     }
     box.addEventListener('click', function (e) {
       var t = e.target.closest && e.target.closest('[data-m]'); if (!t || !KM || !$('#kmBox')) return;
-      var m = t.getAttribute('data-m'), it = m === 'back' || m === 'hb' || m === 'again' ? null : byEl(t);
+      var m = t.getAttribute('data-m'), it = m === 'back' || m === 'hb' || m === 'again' || m === 'pick' ? null : byEl(t);
       if (m === 'back') back();
+      else if (m === 'pick') { var pk = t.getAttribute('data-p'); KM.pick = +pk; paint(); var pb = $('#kmPick [data-p="' + pk + '"]'); if (pb) pb.focus({ preventScroll: true }); }
       else if (m === 'tog') { KM.open[it.id] = !KM.open[it.id]; paint(); }
       else if (m === 'rm') { KM.items = KM.items.filter(function (x) { return x !== it; }); if (!KM.items.length) { $('#kAddr').value = ''; K.back1(); return; } pump(); }
       else if (m === 'ed') edit(it, t.closest('.kmchip'));
       else if (m === 'again') { KM.items.forEach(function (x) { if (x.st === 'fail') again(x); }); pump(); }
-      else if (m === 'one') { var q = it.q; $('#kAddr').value = q; if (A.push) w.history.pushState({ k: 2 }, ''); A.run(q); }
+      else if (m === 'one') one(it);
       else if (m === 'hb') K.hb.addItems(sums().ok.map(function (x) { var r = x.r; return { pnu: r.pnu, no: r.no, mok: r.mok, jiga: r.jiga, gosi: r.gosi, rings: r.rings, bb: A.bbox(r.rings), area: r.area, addr: r.addr, lon: r.lon, lat: r.lat }; }));
     });
     box.addEventListener('change', function (e) {
@@ -468,18 +962,23 @@
     + '.kmenu button+button{border-top:1px solid #ececec}'
     + '#kVd,#kmSum,#kmAct,#kmList,#kOut .card[data-k],#kOut .blk{scroll-margin-top:10px}';
   var NAV_DIAG = '.kmenu-btn{color:#e9effb}.band .kmenu{background:#14233b;border-color:#22324e;color:#e9effb}.kmenu button+button{border-top-color:#22324e}';
+  var NAV_KAKAO = '.kmenu-btn{color:#f4f6fb}.band .kmenu{background:#131c35;border-color:#2a3b62;color:#f4f6fb}.kmenu button+button{border-top-color:#2a3b62}';
   var NAV = {
     multi: [['묶음 요약', '#kmSum'], ['후속 도구', '#kmAct', '#kmAct > *'], ['필지별 상세', '#kmList', '#kmList .card.kmc']],
+    /* 062 — /kakao/ 새 구조. 지금 보이는 것만 나온다(탭·칩에 따라) */
+    sig: [['4대 공부', '.grp[data-g="0"]'], ['지도·보기', '.grp[data-g="1"]'], ['도로·접근', '.grp[data-g="2"]'], ['규제·용도', '.grp[data-g="3"]'], ['가격·시세', '.grp[data-g="4"]'], ['권리·위험', '.grp[data-g="5"]'], ['한 장 요약', '#kSumPaper']],
+    sigM: [['한 장 요약', '#kmSumPaper'], ['묶음 요약', '#kmSum'], ['필지 23칸', '#kmPRooms'], ['후속 도구', '#kmAct', '#kmAct > *'], ['필지별 상세', '#kmList', '#kmList .card.kmc']],
     kakao: [['한눈 판정', '#kVd'], ['공시지가·면적', '.card[data-k="book"]'], ['토지이용계획', '.card[data-k="use"]'], ['참고 실거래가', '.card[data-k="price"]'], ['경사도', '.card[data-k="slope"]'], ['맹지·사도', '.card[data-k="meng"]'], ['지도·3D', '.card[data-k="map"]']],
     diag: [['한눈 판정', '#kVd'], ['권리분석', '.blk[data-blk="right"]'], ['위험도', '.blk[data-blk="risk"]'], ['가치분석', '.blk[data-blk="value"]']]
   };
   function nav(o) {
     var $ = o.$, btn = $('#kMenuBtn'), pan = $('#kMenuPanel'), box = $('#kOut'); if (!btn || !pan || !box) return;
     var band = btn.closest('.band'), to = [];
-    var st = document.createElement('style'); st.textContent = NAV_CSS + (o.page === 'diag' ? NAV_DIAG : ''); document.head.appendChild(st);
+    var st = document.createElement('style'); st.textContent = NAV_CSS + (o.page === 'diag' ? NAV_DIAG : NAV_KAKAO); document.head.appendChild(st);
     function seen(e) { return !!e && !e.hidden && e.getClientRects().length > 0; }
     function sections() {
-      return NAV[box.querySelector('#kmBox') ? 'multi' : o.page].map(function (x) { return { t: x[0], el: box.querySelector(x[1]), has: !x[2] || !!box.querySelector(x[2]) }; })
+      var mb = box.querySelector('#kmBox'), sig = box.querySelector('#kSig');   /* 저장된 조회값 화면(예시)에서는 23칸이 없어 카드 목록으로 */
+      return NAV[mb ? (o.page === 'kakao' ? 'sigM' : 'multi') : sig && !sig.hidden ? 'sig' : o.page].map(function (x) { return { t: x[0], el: box.querySelector(x[1]), has: !x[2] || !!box.querySelector(x[2]) }; })
         .filter(function (x) { return x.has && seen(x.el); });
     }
     function close(focus) {
@@ -515,5 +1014,5 @@
     sync();
   }
 
-  w.KTS_MULTI = { attach: attach, nav: nav, read: read, readPdf: readPdf, rowsToItems: rowsToItems, areaUrl: areaUrl, MAX: MULTI_MAX };
+  w.KTS_MULTI = { attach: attach, nav: nav, ui: UI, rooms: UI.rooms, read: read, readPdf: readPdf, rowsToItems: rowsToItems, areaUrl: areaUrl, MAX: MULTI_MAX };
 })(window);

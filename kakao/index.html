@@ -3,166 +3,186 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>1초 진단 — 주소 하나로 5가지</title>
+<title>부동산 1초 진단 — 주소 하나로 23칸</title>
 <meta name="description" content="주소 하나로 공시지가·면적·지목·건축물, 실거래가, 경사도·맹지·사도, 3D 드론뷰를 한 화면에. 등기부를 올리면 선순위 채권·대항력·최우선변제·낙찰가 안전선까지 계산합니다.">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#FEE500">
+<meta name="theme-color" content="#0b1226">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
 <link rel="icon" href="data:,">
 <style>
-*{box-sizing:border-box}
+/* 062 — 딥네이비 · 오렌지 + 상태 4색 + 자료 없음 회색 */
+:root{color-scheme:dark!important;--bg:#0b1226;--panel:#131c35;--ink:#f4f6fb;--mute:#9aa8c4;--off:#0f1730;--line:#2a3b62;--acc:#ff6b00;
+  --ok:#22c55e;--info:#3d9bff;--warn:#ffc21a;--bad:#ff3b30;--none:#5b6b8c;
+  --badt:#ff7a70;--good:#4ade80;--warnt:#ffc21a;--hi:#2b2032}   /* 글자용 밝기 */
+.ok{--c:var(--ok)}.info{--c:var(--info)}.warn{--c:var(--warn)}.bad{--c:var(--bad)}.none{--c:var(--none)}
+*{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0}
-body{min-height:100vh;min-height:100dvh;background:#F7F7F8;color:#191919;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%;word-break:keep-all;overflow-wrap:anywhere}
-.band{background:#FEE500;padding:13px 16px}
-.band div{max-width:520px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.band b{font-size:17px;font-weight:800}
-.band span{font-size:12px;flex:none}
-main{max-width:520px;margin:auto;padding:16px 16px calc(30px + env(safe-area-inset-bottom))}
+body{min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--ink);font:15px/1.6 "Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%;word-break:keep-all;overflow-wrap:anywhere}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header{background:#080e1e;color:#fff;border-bottom:1px solid var(--line);padding:12px 0 14px}
+.band{position:relative;display:flex;align-items:center;gap:8px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:15px;color:#c9d1d8}
+.brand i{width:12px;height:12px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px var(--acc)}
+#kH1{font-size:clamp(28px,5vw,46px);line-height:1.08;margin:10px 0 14px;font-weight:800;letter-spacing:-.02em}
+#kForm{display:flex;gap:8px;flex-wrap:wrap}#kForm .kmw{flex:1 1 260px}#kFileSt{flex:1 1 100%;order:3;margin:4px 0 0}
+#kAddr{height:52px;min-height:52px;border-radius:12px;padding:0 52px 0 16px;font-size:17px;font-weight:700}
+.go{height:52px;padding:0 26px;border:0;border-radius:12px;background:var(--acc);color:#fff;font-family:inherit;font-weight:800;font-size:17px;cursor:pointer}
+.go:disabled{background:#26324a;color:#cdd8e8;cursor:default}
+.bar{display:flex;align-items:center;margin:16px 0 0}
+.prog{flex:1 1 220px;height:8px;background:var(--line);border-radius:9px;overflow:hidden}
+.prog b{display:block;height:100%;width:0;background:var(--acc);transition:width .15s}
+body:has(#kakao[data-step="3"]) header .bar{display:none}
+@media (max-width:480px){.go{flex:1 1 100%}}
+main{max-width:1240px;margin:auto;padding:16px 16px calc(30px + env(safe-area-inset-bottom))}
+#kSv,#kDeed,#kCta,#kToDiag,#kNote,#kmCta,.kOld{max-width:760px;margin-left:auto!important;margin-right:auto!important}section[data-step="3"]{max-width:520px;margin:auto}
+/* 062 — 예전 카드는 값·저장용으로 살려 두고 화면에서만 감춘다(hidden 속성이 아니라 CSS — 저장 대상에서 빠지지 않게) */
+.kOld>.card{display:none}.kOld.all>.card,.kOld.o-map>[data-k=map],.kOld.o-price>[data-k=price],.kOld.o-price>[data-k=book]{display:block}.kOld.all>.vd{display:flex}
 section{animation:in .18s}
 @keyframes in{from{opacity:0}}
 h1{font-size:21px;line-height:1.4;margin:8px 0 18px;font-weight:800;letter-spacing:-.02em}
 label.t{display:block;font-size:13px;font-weight:700;margin:12px 0 6px}
-input[type=text],input[type=date],textarea{width:100%;min-height:52px;padding:13px 14px;border:1px solid #dcdcdc;border-radius:12px;background:#fff;color:#191919;font-family:inherit;font-size:16px;line-height:1.5}
+input[type=text],input[type=date],textarea{width:100%;min-height:52px;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font-family:inherit;font-size:16px;line-height:1.5}
 textarea{min-height:104px;resize:vertical}
-input:focus,textarea:focus,.chip:focus-visible,a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid #191919;outline-offset:1px}
+input:focus,textarea:focus,.chip:focus-visible,a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
 @media (max-width:480px){.chips[data-k="kindchips"]{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-bottom:4px}.chips[data-k="kindchips"]::-webkit-scrollbar{display:none}.chips[data-k="kindchips"]>*{flex:0 0 auto}.chips[data-k="kindchips"] .chip{min-height:44px;font-size:12px;padding:4px 10px}}   /* 041 — 유형 6종 한 줄(칩 줄 안에서만 넘김) */
-.chips i{font-style:normal;color:#8a8a8a;font-size:12px;margin-right:2px}
-.chip{display:inline-flex;align-items:center;min-height:36px;max-width:100%;padding:4px 11px;border:1px solid #e3e3e3;border-radius:999px;background:#fff;color:#191919;font-size:12.5px;line-height:1.35;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-.chip:active{background:#fffbe0;border-color:#FEE500}
-.chip[aria-pressed=true]{background:#FEE500;border-color:#FEE500;font-weight:800}
-.btn,.btn2{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;margin-top:16px;padding:8px 14px;border:0;border-radius:14px;background:#FEE500;color:#191919;font-family:inherit;font-size:17px;font-weight:800;line-height:1.3;text-align:center;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
+.chips i{font-style:normal;color:var(--mute);font-size:12px;margin-right:2px}
+.chip{display:inline-flex;align-items:center;min-height:36px;max-width:100%;padding:4px 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ink);font-size:12.5px;line-height:1.35;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.chip:active{background:var(--hi);border-color:var(--acc)}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:800}
+.btn,.btn2{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;margin-top:16px;padding:8px 14px;border:0;border-radius:14px;background:var(--acc);color:#fff;font-family:inherit;font-size:17px;font-weight:800;line-height:1.3;text-align:center;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
 .btn:disabled{opacity:1;background:#26324a;color:#cdd8e8;border-color:#3c4d6e;box-shadow:none;cursor:default}   /* 034 P1-6 — 흐림(opacity) 대신 색으로: 대비 4.5:1 이상 */
-.btn2{margin-top:10px;background:#fff;border:1px solid #e3e3e3;font-size:15px;font-weight:700;min-height:50px}
-.hint{margin:12px 0 0;color:#6f6f6f;font-size:12.5px;line-height:1.6}
-.hint a{color:#191919;font-weight:700}
-.err{margin:12px 0 0;padding:12px;border-radius:12px;background:#fdeeeb;color:#b3321f;font-size:14px}
-.back{display:inline-flex;align-items:center;min-height:44px;color:#8a8a8a;font-size:13px;text-decoration:none}
+.btn2{margin-top:10px;background:var(--panel);border:1px solid var(--line);font-size:15px;font-weight:700;min-height:50px}
+.hint{margin:12px 0 0;color:var(--mute);font-size:12.5px;line-height:1.6}
+.hint a{color:var(--ink);font-weight:700}
+.err a{color:inherit}.err{margin:12px 0 0;padding:12px;border-radius:12px;background:#3a1620;color:#ffb3ab;font-size:14px}
+.back{display:inline-flex;align-items:center;min-height:44px;color:var(--mute);font-size:13px;text-decoration:none}
 .q{margin:0 0 12px;font-size:18px;font-weight:800;line-height:1.45}
-.q small{display:block;font-size:12.5px;font-weight:400;color:#6f6f6f;margin-top:2px}
-.card{margin:0 0 12px;padding:16px;background:#fff;border:1px solid #ececec;border-radius:14px}
-.card h2{margin:0 0 6px;font-size:14px;font-weight:700;color:#555}
+.q small{display:block;font-size:12.5px;font-weight:400;color:var(--mute);margin-top:2px}
+.card{margin:0 0 12px;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.card h2{margin:0 0 6px;font-size:14px;font-weight:700;color:var(--ink)}
 .card h3{margin:14px 0 4px;font-size:13.5px;font-weight:800}
 .card .lead{margin:0 0 10px;font-size:13.5px}
 .big{font-size:23px;line-height:1.35;font-weight:800;letter-spacing:-.01em}
-.big small{font-size:13px;font-weight:400;color:#6f6f6f}
+.big small{font-size:13px;font-weight:400;color:var(--mute)}
 .big2{font-size:19px;line-height:1.4;font-weight:800;margin:4px 0 4px}
-.bad{color:#c23a25}.good{color:#14754e}.na{color:#6f6f6f}.warn{color:#a1521f}
+.bad{color:var(--badt)}.good{color:var(--good)}.na{color:var(--mute)}.warn{color:var(--warnt)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
-.grid div{padding:10px;border-radius:10px;background:#f6f6f6;min-width:0}
-.grid span{display:block;color:#6f6f6f;font-size:12px}
+.grid div{padding:10px;border-radius:10px;background:var(--off);min-width:0}
+.grid span{display:block;color:var(--mute);font-size:12px}
 .grid b{font-size:15px;line-height:1.45;display:block}
 .card p{margin:8px 0 0;font-size:13.5px}
-.card p.s,.s{color:#6f6f6f;font-size:12.5px;line-height:1.55}
+.card p.s,.s{color:var(--mute);font-size:12.5px;line-height:1.55}
 .card ul{margin:8px 0 0;padding:0;list-style:none}
-.card li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;padding:8px 0;border-top:1px solid #f0f0f0;font-size:13.5px;line-height:1.5}
+.card li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px;line-height:1.5}
 .card li:first-child{border-top:0}
 .card li b{font-size:12.5px;line-height:1.5}
 .card ol{margin:8px 0 0;padding-left:20px;font-size:13.5px}
 .card ol li{display:list-item;padding:3px 0;border:0}
-.em{display:inline-block;padding:0 5px;border-radius:5px;background:#FEE500;font-size:11.5px;font-weight:700;vertical-align:1px}
-.tag{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:6px;background:#FEE500;color:#191919;font-size:11px;font-weight:800;vertical-align:2px}
+.em{color:#0b1226;display:inline-block;padding:0 5px;border-radius:5px;background:var(--acc);font-size:11.5px;font-weight:700;vertical-align:1px}
+.tag{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:6px;background:var(--acc);color:#fff;font-size:11px;font-weight:800;vertical-align:2px}
 .tag.hot{background:#ffe0d8;color:#b3321f}
 .gauge{display:flex;gap:4px;margin:2px 0 10px}
-.gauge i{flex:1;height:6px;border-radius:3px;background:#ededed}
+.gauge i{flex:1;height:6px;border-radius:3px;background:var(--off)}
 .gauge i.on.g{background:#1E9E6A}.gauge i.on.y{background:#E5A100}.gauge i.on.o{background:#EE7B2E}.gauge i.on.r{background:#E5533D}
 .lv{display:inline-block;padding:2px 9px;border-radius:7px;font-weight:800;font-size:12px;margin-bottom:2px}
 .lv.g{background:#e7f6ee;color:#14754e}.lv.y{background:#fff6cc;color:#7a6200}.lv.o{background:#ffe8d6;color:#a1521f}.lv.r{background:#fde3df;color:#b3321f}
-.sum{padding:13px;border-radius:12px;background:#fafafa;border:1px solid #efefef}
+.sum{padding:13px;border-radius:12px;background:var(--off);border:1px solid var(--line)}
 .money p{margin:5px 0;font-size:13.5px}
 .money b{font-weight:800}
-details{margin-top:10px;border-top:1px solid #f0f0f0;padding-top:6px}
-summary{cursor:pointer;font-size:13px;font-weight:800;color:#444;padding:6px 0;list-style:none}
+details{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}
+summary{cursor:pointer;font-size:13px;font-weight:800;color:var(--ink);padding:6px 0;list-style:none}
 summary::-webkit-details-marker{display:none}
-summary::after{content:" ▾";color:#9a9a9a}
+summary::after{content:" ▾";color:var(--mute)}
 details[open] summary::after{content:" ▴"}
 details .body{padding:2px 0 4px}
 .tbl{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
-.tbl th,.tbl td{padding:6px 4px;border-bottom:1px solid #f0f0f0;text-align:left;vertical-align:top}
-.tbl th{color:#6f6f6f;font-weight:700;font-size:11.5px}
+.tbl th,.tbl td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.tbl th{color:var(--mute);font-weight:700;font-size:11.5px}
 .tbl td.n{text-align:right;white-space:nowrap}
-.tbl tr.me td{background:#fffbe0;font-weight:800}
-.deed{border:2px dashed #FEE500;background:#fffdf3;scroll-margin-top:10px}
-.deed.on{border-style:solid;background:#fff}
-.deed h2{color:#191919}
+.tbl tr.me td{background:var(--hi);font-weight:800}
+.deed{border:2px dashed var(--acc);background:var(--panel);scroll-margin-top:10px}
+.deed.on{border-style:solid;background:var(--panel)}
+.deed h2{color:var(--ink)}
 .toolbtns{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px}
 .toolbtn{margin-top:0;justify-content:space-between!important;padding:8px 18px!important;text-align:left!important}
 button.toolbtn::after{content:"▾";font-size:14px;font-weight:700;opacity:.6}
-button.toolbtn[aria-expanded=true]{background:#fff!important;border:1px solid #FEE500!important;margin-top:0}
+button.toolbtn[aria-expanded=true]{background:var(--panel)!important;border:1px solid var(--acc)!important;margin-top:0}
 button.toolbtn[aria-expanded=true]::after{content:"▴"}
 #kDeedBody,#kAlarmBody{margin-top:12px}
-.deedsec{margin-top:14px;padding-top:12px;border-top:1px solid #f0f0f0}
+.deedsec{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .deedsec:first-child{margin-top:0;padding-top:0;border-top:0}
-.deedsec h2{color:#191919}
-.mapwrap{position:relative;margin-top:10px;border-radius:12px;overflow:hidden;background:#F7F3EA;border:1px solid #e3e3e3}
+.deedsec h2{color:var(--ink)}
+.mapwrap{position:relative;margin-top:10px;border-radius:12px;overflow:hidden;background:#F7F3EA;border:1px solid var(--line)}
 .mapwrap canvas{display:block;width:100%;height:auto;cursor:pointer;touch-action:manipulation}
 .mapmode{position:absolute;left:8px;top:8px;display:flex;gap:6px}
-.mapmode button{min-height:36px;padding:4px 14px;border-radius:999px;border:1px solid rgba(0,0,0,.15);background:rgba(255,255,255,.94);font:700 13px inherit;color:#191919;cursor:pointer}
-.mapmode button.on{background:#FEE500;border-color:#FEE500;font-weight:800}
+.mapmode button{min-height:36px;padding:4px 14px;border-radius:999px;border:1px solid rgba(0,0,0,.15);background:rgba(19,28,53,.94);font:700 13px inherit;color:var(--ink);cursor:pointer}
+.mapmode button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:800}
 .mapst{position:absolute;right:8px;bottom:8px;padding:3px 9px;border-radius:8px;background:rgba(25,25,25,.74);color:#fff;font-size:11.5px}
 .mapst:empty{display:none}
-.mapsel{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:8px 10px;border-radius:10px;background:#fffbe0;font-size:12.5px;line-height:1.45}
+.mapsel{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--hi);font-size:12.5px;line-height:1.45}
 .mapsel .mb{display:flex;gap:6px;flex:none}
-.mapsel button{padding:5px 10px;border-radius:8px;border:1px solid #e3d27a;background:#fff;font:700 12px inherit;color:#191919;cursor:pointer;white-space:nowrap}
-.mapsel button#kMapGo{background:#FEE500;border-color:#FEE500;font-weight:800}
+.mapsel button{padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font:700 12px inherit;color:var(--ink);cursor:pointer;white-space:nowrap}
+.mapsel button#kMapGo{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:800}
 /* 533 — 테두리 범례(이 필지·국공유 도로·개인 사도·소유 미확인) */
-.maplegend{margin-top:7px;font-size:11.5px;line-height:1.6;color:#6f6f6f}
+.maplegend{margin-top:7px;font-size:11.5px;line-height:1.6;color:var(--mute)}
 .maplegend:empty{display:none}
 .maplegend i{display:inline-block;width:14px;height:0;margin:0 4px 0 8px;vertical-align:middle;border-top:3px solid #999;border-radius:2px}
 .maplegend i:first-child{margin-left:0}
 .maplegend i.o{border-color:#ff6b00}.maplegend i.g{border-color:#12b06a}.maplegend i.y{border-color:#ffd200}.maplegend i.r{border-color:#ff5b3d;border-top-style:dashed}
-.maplegend b{color:#191919;font-weight:800}
-.file{display:flex;align-items:center;justify-content:center;min-height:58px;margin-top:10px;padding:10px 14px;border-radius:14px;background:#FEE500;color:#191919;font-size:16px;font-weight:800;cursor:pointer;text-align:center}
-.file.on{background:#fff;border:1px solid #e3e3e3;font-weight:700;font-size:14px;min-height:50px}
+.maplegend b{color:var(--ink);font-weight:800}
+.file{display:flex;align-items:center;justify-content:center;min-height:58px;margin-top:10px;padding:10px 14px;border-radius:14px;background:var(--acc);color:#fff;font-size:16px;font-weight:800;cursor:pointer;text-align:center}
+.file.on{background:var(--panel);border:1px solid var(--line);font-weight:700;font-size:14px;min-height:50px}
 .row2{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;align-items:center;margin-top:10px}
 .row2 label{font-size:13px;font-weight:700}
 .row2 .s{grid-column:1/-1;margin:0}
 .steps{margin:8px 0 0;padding:0;list-style:none;counter-reset:st}
 .steps li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;padding:5px 0;border:0;font-size:13px;line-height:1.5}
-.steps li::before{counter-increment:st;content:counter(st);display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#FEE500;font-size:11.5px;font-weight:800}
-.banks details{border-top:1px solid #f0f0f0}
+.steps li::before{color:#fff;counter-increment:st;content:counter(st);display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--acc);font-size:11.5px;font-weight:800}
+.banks details{border-top:1px solid var(--line)}
 .banks details:first-of-type{border-top:0}
 .banks summary{font-size:13.5px}
-.note{margin:16px 0 0;color:#6f6f6f;font-size:11.5px;line-height:1.65}
+.note{margin:16px 0 0;color:var(--mute);font-size:11.5px;line-height:1.65}
 .note a{color:inherit}
 /* ── 저장 바 (뒤로가기 · 한페이지 · 낱장·체크) ── */
-.svbar{position:sticky;top:auto;bottom:0;bottom:env(safe-area-inset-bottom,0);z-index:30;margin:12px 0;padding:8px;background:#fff;border:1px solid #ececec;border-radius:14px;box-shadow:0 3px 10px rgba(0,0,0,.06)}
+.svbar{position:sticky;top:auto;bottom:0;bottom:env(safe-area-inset-bottom,0);z-index:30;margin:12px 0;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 3px 10px rgba(0,0,0,.06)}
 .svrow{display:flex;gap:6px}
 .vd{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:12px 14px;font-size:14px;line-height:1.5;font-weight:700}.vd b{font-size:12px;font-weight:800;opacity:.75}.vd span{flex-basis:100%}.vd em{font-style:normal;font-size:12px;font-weight:800;padding:2px 9px;border-radius:99px;background:#ff6b00;color:#fff}.btn2.sm{display:inline-flex;width:auto;min-height:36px;margin:4px 0 0 6px;padding:4px 12px;font-size:13px;vertical-align:middle}.miss{margin:6px 0}.todiag{margin-top:10px;background:#ff6b00;color:#fff}
 .svrow+.svrow{margin-top:6px}
-.svb{display:flex;flex:1;min-width:0;align-items:center;justify-content:center;gap:4px;min-height:46px;padding:4px 8px;border:1px solid #e3e3e3;border-radius:12px;background:#fff;color:#191919;font-family:inherit;font-size:13.5px;font-weight:800;line-height:1.25;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.svb.p{background:#FEE500;border-color:#FEE500;font-size:14.5px}
-.svb.bk{flex:0 0 98px;color:#5b5b5b;font-weight:700;font-size:13px}
+.svb{display:flex;flex:1;min-width:0;align-items:center;justify-content:center;gap:4px;min-height:46px;padding:4px 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font-family:inherit;font-size:13.5px;font-weight:800;line-height:1.25;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.svb.p{background:var(--acc);border-color:var(--acc);color:#fff;font-size:14.5px}
+.svb.bk{flex:0 0 98px;color:var(--mute);font-weight:700;font-size:13px}
 .svb.sm{flex:0 0 68px;font-size:13px}
 .svb:disabled{opacity:1;background:#26324a;color:#cdd8e8;border-color:#3c4d6e;box-shadow:none;cursor:default}
-.svb.on{background:#fffbe0;border-color:#FEE500}
+.svb.on{background:var(--hi);border-color:var(--acc)}
 /* ── 낱장·체크 고르기 ── */
 .pk{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
-.pkc{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#555;cursor:pointer;user-select:none}
-.pkc input{width:20px;height:20px;margin:0;accent-color:#FEE500}
-.pkb{min-height:34px;padding:4px 10px;border:1px solid #e3e3e3;border-radius:9px;background:#fff;color:#191919;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer}
-.card.pickon{border-color:#FEE500;box-shadow:0 0 0 1px #FEE500 inset}
+.pkc{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--ink);cursor:pointer;user-select:none}
+.pkc input{width:20px;height:20px;margin:0;accent-color:var(--acc)}
+.pkb{min-height:34px;padding:4px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink);font-family:inherit;font-size:12px;font-weight:800;cursor:pointer}
+.card.pickon{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
 /* ── 저장 미리보기 패널 ── */
 #kPrev{position:fixed;inset:0;z-index:9990;background:rgba(20,20,20,.55);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
-.pvbox{max-width:560px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35)}
-.pvhd{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:11px 13px;border-bottom:1px solid #f0f0f0;background:#fff}
+.pvbox{max-width:560px;margin:0 auto;background:var(--panel);border-radius:16px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.pvhd{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:11px 13px;border-bottom:1px solid var(--line);background:var(--panel)}
 .pvhd b{font-size:15px}
-.pvhd span{font-size:11.5px;color:#8a8a8a;font-weight:400;margin-left:6px}
-.pvx{width:38px;height:38px;border:0;border-radius:10px;background:#f5f5f5;color:#333;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer}
+.pvhd span{font-size:11.5px;color:var(--mute);font-weight:400;margin-left:6px}
+.pvx{width:38px;height:38px;border:0;border-radius:10px;background:var(--off);color:var(--ink);font-family:inherit;font-size:15px;font-weight:800;cursor:pointer}
 .pvshot{padding:10px;min-height:120px}
 .pvshot img{display:block;width:100%;height:auto;border-radius:8px}
-.pvft{position:sticky;bottom:0;display:flex;gap:6px;padding:9px 11px calc(9px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #f0f0f0}
-.pvwarn{margin:0 0 8px;padding:9px 11px;border-radius:10px;background:#fff6cc;color:#6b5a00;font-size:11.5px;line-height:1.55}
+.pvft{position:sticky;bottom:0;display:flex;gap:6px;padding:9px 11px calc(9px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line)}
+.pvwarn{margin:0 0 8px;padding:9px 11px;border-radius:10px;background:#33290a;color:#ffd24d;font-size:11.5px;line-height:1.55}
 /* ── 저장 한 장(시트) ── */
-.sheet{width:520px;max-width:100%;background:#fff;color:#191919;padding:14px;font:13.5px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
-.sheet .sh{border-bottom:2px solid #FEE500;padding-bottom:8px;margin-bottom:10px}
+.sheet{--panel:#fff;--ink:#191919;--mute:#5f5f5f;--off:#f6f6f6;--line:#e6e6e6;--hi:#fff1e6;--badt:#c23a25;--good:#14754e;--warnt:#a1521f;width:520px;max-width:100%;background:#fff;color:#191919;padding:14px;font:13.5px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+.sheet .sh{border-bottom:2px solid var(--acc);padding-bottom:8px;margin-bottom:10px}
 .sheet .shr{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .sheet .shr b{font-size:17px;font-weight:800;letter-spacing:-.02em}
-.sheet .shr span{flex:none;font-size:11.5px;color:#6f6f6f}
+.sheet .shr span{flex:none;font-size:11.5px;color:var(--mute)}
 .sheet .sha{font-size:15px;font-weight:800;line-height:1.4;margin-top:4px}
-.sheet .shs{font-size:11px;color:#8a8a8a}
-.sheet .card{margin:0 0 10px;padding:13px;border:1px solid #ececec;border-radius:12px}
+.sheet .shs{font-size:11px;color:var(--mute)}
+.sheet .card{margin:0 0 10px;padding:13px;border:1px solid var(--line);border-radius:12px}
 .sheet .card h2{font-size:13px;margin-bottom:4px}
 .sheet .mapwrap{margin-top:8px}
 .sheet .sf{margin:10px 0 0;font-size:10.5px;line-height:1.6;color:#5c5c5c}   /* 034 2차 반영 — 4.29:1 → 6.7:1 */
@@ -170,19 +190,19 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 /* ── 토지이용계획 ── */
 .lu{margin-top:10px}
 .lu>b{display:block;margin-bottom:2px;font-size:12.5px;font-weight:800}
-.lur{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:start;padding:8px 0;border-top:1px solid #f0f0f0}
-.lur>span{padding-top:1px;font-size:11.5px;font-weight:700;color:#6b5a00}
+.lur{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
+.lur>span{padding-top:1px;font-size:11.5px;font-weight:700;color:var(--warnt)}
 .lur>b{font-size:12.5px;font-weight:800;line-height:1.55;text-align:right}
-.lm th:first-child,.lm td:first-child{width:92px;white-space:nowrap;color:#555}
+.lm th:first-child,.lm td:first-child{width:92px;white-space:nowrap;color:var(--ink)}
 /* ── 알림 ── */
-#kToast{position:fixed;left:50%;bottom:22px;z-index:9999;max-width:86%;padding:11px 16px;border-radius:12px;background:#191919;color:#fff;font-size:13px;line-height:1.45;text-align:center;opacity:0;transform:translate(-50%,16px);transition:opacity .18s,transform .18s;pointer-events:none}
+#kToast{border:1px solid var(--line);position:fixed;left:50%;bottom:22px;z-index:9999;max-width:86%;padding:11px 16px;border-radius:12px;background:#1d2a4a;color:#fff;font-size:13px;line-height:1.45;text-align:center;opacity:0;transform:translate(-50%,16px);transition:opacity .18s,transform .18s;pointer-events:none}
 #kToast.on{opacity:1;transform:translate(-50%,0)}
 #kPrint{display:none}
 /* 534 — 저장본 속 위성·지적도 그림 */
 .snapfig{margin:0}
 .snapfig+.snapfig{margin-top:6px}
-.snapfig img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid #e3e3e3}
-.snapfig figcaption{margin-top:2px;font-size:10.5px;color:#7a7a7a}
+.snapfig img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
+.snapfig figcaption{margin-top:2px;font-size:10.5px;color:var(--mute)}
 @media print{
   @page{size:A4 portrait;margin:7mm}
   html,body{margin:0;padding:0;background:#fff!important}
@@ -220,33 +240,33 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 }
 /* 030 — 한방발급(다필지 담기 · 서류 체크 · 체크한 것만 합산) */
 .mapsel{flex-wrap:wrap}.mapsel .mb{flex-wrap:wrap}
-.hb-sub{margin:-10px 0 14px;color:#6f6f6f;font-size:13px;line-height:1.55}
-.hb-h{margin:0 0 8px;font-size:15px;font-weight:800;color:#191919}
+.hb-sub{margin:-10px 0 14px;color:var(--mute);font-size:13px;line-height:1.55}
+.hb-h{margin:0 0 8px;font-size:15px;font-weight:800;color:var(--ink)}
 .hb-add{display:grid;grid-template-columns:minmax(0,1fr) 76px;gap:8px}
 .hb-add .btn{margin-top:0;min-height:52px;font-size:16px}
 .hb-cnt{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:13px;font-weight:800}
-.hb-cnt button,.hb-x{flex:none;min-height:44px;padding:4px 12px;border:1px solid #e3e3e3;border-radius:10px;background:#fff;color:#191919;font:700 12.5px inherit;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hb-cnt button,.hb-x{flex:none;min-height:44px;padding:4px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:700 12.5px inherit;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .hb-list{margin:6px 0 0;padding:0;list-style:none}
-.hb-list li{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #f0f0f0;font-size:13px;line-height:1.45}
-.hb-list li.hb-empty{display:block;color:#6f6f6f;font-size:12.5px}
+.hb-list li{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:13px;line-height:1.45}
+.hb-list li.hb-empty{display:block;color:var(--mute);font-size:12.5px}
 .hb-list .hb-x{width:44px;padding:0;font-size:16px}
 .hb-grp>b{display:block;font-size:14px;font-weight:800}
-.hb-grp>small{display:block;margin-bottom:2px;color:#6f6f6f;font-size:12px;line-height:1.5}
-.hb-grp+.hb-grp{margin-top:14px;padding-top:12px;border-top:1px solid #f0f0f0}
+.hb-grp>small{display:block;margin-bottom:2px;color:var(--mute);font-size:12px;line-height:1.5}
+.hb-grp+.hb-grp{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .hb-ck{display:flex;align-items:center;gap:10px;min-height:44px;padding:2px 0;font-size:14px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
-.hb-ck input{flex:none;width:22px;height:22px;margin:0;accent-color:#FEE500}
+.hb-ck input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--acc)}
 .hb-ck span{flex:1;min-width:0}
-.hb-ck em{flex:none;font-style:normal;font-size:12px;color:#6f6f6f}
-.hb-note{margin:4px 0 0;color:#6f6f6f;font-size:12px;line-height:1.55}
-.hb-sum{padding:13px;border-radius:12px;background:#fafafa;border:1px solid #efefef;font-size:13.5px;line-height:1.55}
+.hb-ck em{flex:none;font-style:normal;font-size:12px;color:var(--mute)}
+.hb-note{margin:4px 0 0;color:var(--mute);font-size:12px;line-height:1.55}
+.hb-sum{padding:13px;border-radius:12px;background:var(--off);border:1px solid var(--line);font-size:13.5px;line-height:1.55}
 .hb-sum p{margin:2px 0}
 .hb-sum .hb-tot{font-size:18px;font-weight:800}
-.hb-vat{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:6px;background:#FEE500;color:#191919;font-size:11px;font-weight:800;vertical-align:2px}
-.hb-msg{margin:10px 0 0;padding:11px 12px;border-radius:12px;background:#fff6cc;color:#6b5a00;font-size:13px;line-height:1.55}
-.hb-prog{margin:10px 0 0;color:#6f6f6f;font-size:12.5px}
+.hb-vat{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:6px;background:var(--acc);color:#fff;font-size:11px;font-weight:800;vertical-align:2px}
+.hb-msg{margin:10px 0 0;padding:11px 12px;border-radius:12px;background:#33290a;color:#ffd24d;font-size:13px;line-height:1.55}
+.hb-prog{margin:10px 0 0;color:var(--mute);font-size:12.5px}
 .hb-prog:empty{display:none}
 #hbPrev{position:fixed;inset:0;z-index:9990;background:rgba(20,20,20,.55);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
-.sheet .hb-doc{margin-top:8px;padding-top:6px;border-top:1px solid #f0f0f0}
+.sheet .hb-doc{margin-top:8px;padding-top:6px;border-top:1px solid var(--line)}
 .sheet .hb-doc:first-of-type{border-top:0;padding-top:0}
 .sheet .hb-doc .lur{grid-template-columns:52px minmax(0,1fr);gap:14px}
 .sheet .hb-doc h3{margin:0 0 2px;font-size:12.5px;font-weight:800}
@@ -254,25 +274,26 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 </style>
 </head>
 <body>
-<div class="band"><div><b id="ttl">1초 진단</b><span>주소 하나로 5가지</span><button type="button" class="kmenu-btn" id="kMenuBtn" aria-label="이 화면 바로가기 메뉴" aria-controls="kMenuPanel" aria-expanded="false" aria-haspopup="true" hidden><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 4h14M2 9h14M2 14h14"/></svg></button><div class="kmenu" id="kMenuPanel" role="menu" aria-label="이 화면 바로가기" hidden></div></div></div>
-<main id="kakao" data-step="1" data-errs="0">
+<header><div class="wrap">
+  <div class="band"><div class="brand"><i></i><b id="ttl">부동산 1초 진단</b></div><button type="button" class="kmenu-btn" id="kMenuBtn" aria-label="이 화면 바로가기 메뉴" aria-controls="kMenuPanel" aria-expanded="false" aria-haspopup="true" hidden><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 4h14M2 9h14M2 14h14"/></svg></button><div class="kmenu" id="kMenuPanel" role="menu" aria-label="이 화면 바로가기" hidden></div></div>
   <section data-step="1">
-    <h1>주소나 지번 하나만 넣으세요</h1>
+    <h1 id="kH1">주소 하나로 23칸에<br>불이 켜집니다</h1>
     <label class="t" for="kAddr">주소 또는 지번</label>
-    <div class="kmw"><input type="text" id="kAddr" inputmode="text" enterkeyhint="search" autocomplete="off" placeholder="예: 서울 동대문구 장안동 310-4"><button type="button" class="kmclip" id="kAddrClip" aria-label="사진·PDF로 지번 읽기" title="사진·PDF로 지번 읽기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.6 5.6 0 0 1-7.9-7.9l8.9-8.9a3.7 3.7 0 0 1 5.3 5.3l-8.9 8.8a1.9 1.9 0 0 1-2.7-2.6l8.2-8.1"/></svg></button><input type="file" id="kAddrFile" accept="image/*,application/pdf" multiple hidden></div>
+    <form id="kForm"><div class="kmw"><input type="text" id="kAddr" inputmode="text" enterkeyhint="search" autocomplete="off" placeholder="예: 서울 동대문구 장안동 310-4"><button type="button" class="kmclip" id="kAddrClip" aria-label="사진·PDF로 지번 읽기" title="사진·PDF로 지번 읽기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.6 5.6 0 0 1-7.9-7.9l8.9-8.9a3.7 3.7 0 0 1 5.3 5.3l-8.9 8.8a1.9 1.9 0 0 1-2.7-2.6l8.2-8.1"/></svg></button><input type="file" id="kAddrFile" accept="image/*,application/pdf" multiple hidden></div><button type="button" class="go" id="kGo" disabled>1초 진단</button></form>
     <div class="chips"><i>예시</i>
       <span class="chip" role="button" tabindex="0" data-q="서울 동대문구 장안동 310-4">장안동 310-4</span>
       <span class="chip" role="button" tabindex="0" data-q="경기도 포천시 화현면 화현리 산 302-3">포천 화현리 산 302-3</span>
       <span class="chip" role="button" tabindex="0" data-q="남양주시 오남읍 양지리 95-1">남양주 양지리 95-1</span>
     </div>
     <p class="err" id="kErr" role="alert" hidden></p>
-    <button type="button" class="btn" id="kGo" disabled>1초 진단</button>
     <p class="hint">공시지가·면적·지목·건축물 · 참고 실거래가 · 경사도·맹지·사도 · 3D 드론뷰를 <b>한 화면에</b>.<br>등기부를 올리면 선순위 채권·대항력·최우선변제·낙찰가 안전선까지 이어서 계산합니다.</p>
     <p class="hint">등기부만 있으세요? <a href="#" id="kDeedOnly">등기부로 보증금 지킴이 →</a></p>
     <p class="hint">여러 필지 서류 한꺼번에 — <a href="#" id="hbOpen">한방발급 →</a></p>
     <p class="hint">1차 참고용 · 측량·법률 판단 아님 · 지금은 무료</p>
   </section>
-
+  <div class="bar"><div class="prog" role="progressbar" aria-label="확인한 칸" aria-valuemin="0" aria-valuemax="100"><b id="pb"></b></div></div>
+</div></header>
+<main id="kakao" data-step="1" data-errs="0">
   <section data-step="2" hidden>
     <div id="kOut" aria-live="polite"></div>
     <div class="svbar" id="kSv">
@@ -433,7 +454,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 <script src="/shared/addr-fix.js?v=20261224n"></script><!--037: 읍·면·동 오타 보정 + 백업 주소 조회-->
 <script src="/shared/jibun-bulk.js?v=20261225a"></script>
 <script src="/shared/vision-ocr.js?v=20261225a"></script>
-<script src="/shared/multi-parcel.js?v=20261225d"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261225e"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script>
 (function (g) {
   'use strict';
@@ -519,7 +540,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     Array.prototype.forEach.call(c.querySelectorAll('.big'), function (b) { b.hidden = isBlankVal(b.innerHTML); });
     Array.prototype.forEach.call(c.querySelectorAll('p'), function (p) { if (!p.querySelector('a,button,input') && isBlankVal(p.innerHTML)) p.hidden = true; });
   }
-  function put(k, h) { var e = $('#kOut [data-k="' + k + '"] .bd'); if (e) { e.innerHTML = scrubCodes(h); tidyCard(k); } }
+  function put(k, h) { var e = $('#kOut [data-k="' + k + '"] .bd'); if (e) { e.innerHTML = scrubCodes(h); tidyCard(k); } roomsSoon(); }
   function append(k, h) { var e = $('#kOut [data-k="' + k + '"] .bd'); if (e) { e.insertAdjacentHTML('beforeend', scrubCodes(h)); tidyCard(k); } }
   function setCell(k, h) {
     var e = $('#kOut [data-c="' + k + '"]'); if (!e) return;
@@ -527,6 +548,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     e.innerHTML = h;
     var blank = isBlankVal(h), box = e.closest ? e.closest('.grid > div') : null;
     if (box) box.hidden = blank; else e.hidden = blank;
+    roomsSoon();
   }
   K.setCell = setCell; K.put = put;
   /* 525 — 손님 화면·인쇄에 내부 코드번호(PNU 19자리·법정동 10자리·용도지역 UQA… )는 내보내지 않는다 */
@@ -863,17 +885,77 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   function step(s) {
     if (s !== 2 && K.saveReset) K.saveReset();
     D.step = s; [1, 2, 3].forEach(function (i) { var e = $('section[data-step="' + i + '"]'); if (e) e.hidden = i !== s; });
-    if (s === 1) { seq++; $('#kOut').innerHTML = ''; K.state = {}; $('#kGuard').innerHTML = ''; $('#kDeed').classList.remove('on'); collapseTools(); ready(); }
+    if (s === 1) { seq++; $('#kOut').innerHTML = ''; K.state = {}; $('#kGuard').innerHTML = ''; $('#kDeed').classList.remove('on'); collapseTools(); ready(); roomsReset(); }
     g.scrollTo(0, 0);
   }
   var skip = false;
+
+  /* ============================================================
+     062 — 6그룹 23칸 신호등. 판정·표·시트는 shared/multi-parcel.js 의 KTS_MULTI.rooms 한 벌.
+     여기서는 이미 받은 K.state 를 읽어 넘기기만 한다(조회 호출·순서 0 변경).
+     ============================================================ */
+  var UI = g.KTS_MULTI && KTS_MULTI.ui, RB = null, roomT = 0, lateT = 0, LATE = 75000;
+  function cellText(k) { var e = $('#kOut [data-c="' + k + '"]'); if (!e) return ''; e = e.cloneNode(true); Array.prototype.forEach.call(e.querySelectorAll('button'), function (b) { b.remove(); }); return e.innerHTML.replace(/<br>/g, ' ').replace(/<[^>]*>/g, '').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); }
+  function ctxS() {
+    var S = K.state, M = S.miss || {}, dead = !!M.parcel, why = cellText('salewhy'), R = S.deed && S.deed.R, T = UI.bldgs(S.titles);
+    if (!S.t0) { S.t0 = Date.now(); clearTimeout(lateT); lateT = setTimeout(roomsSync, LATE + 200); }
+    var late = dead || Date.now() - S.t0 > LATE, many = (S.parcels || []).length > 1, calc = /지적도 계산/.test(cellText('area')), sc = $('#kOut [data-k="slope"] .bd');
+    var bookW = !late && (many ? !S.landArea : !S.titles || /받는 중/.test(cellText('booknote')));
+    var mv = (S.move || []).filter(function (x) { return x.ladMvmnDe; }).sort(function (x, y) { return String(y.ladMvmnDe).localeCompare(String(x.ladMvmnDe)); }).map(function (x) { return { d: String(x.ladMvmnDe), t: String(x.ladMvmnPrvonshCodeNm || '').trim() }; });
+    var bg = { list: T, miss: !!M.bldg || dead || !S.titles || many, raw: !T.length && !!S.bldgRaw }, slopeT = sc ? sc.textContent.trim() : '', slopeEnd = !!S.slopeMiss || /매우 넓어|계산하지 않/.test(slopeT);
+    var ps = (S.parcels || []).map(function (p, i) { return { no: p.jibun, mok: many ? p.mok : S.jimok, area: p.area, calc: calc && !many, jiga: p.jiga, gosi: many ? p.gosi : S.gosi, moved: i ? '' : mv[0] ? mv[0].d + ' ' + mv[0].t : '', use: i ? [] : S.use ? UI.uses(S.use, { lawIsUQ: lawIsUQ, useName: useName }) : [], useMiss: i ? true : !!M.use || dead, bldg: many ? null : bg }; });
+    return {
+      mode: 'single', addr: S.refined || S.addr, no: S.jibun || S.addr, fmt: fmt, parcels: ps.length ? ps : null, mok: S.jimok || '', area: S.landArea || 0, calc: calc, jiga: S.jiga || 0, gosi: S.gosi || '', jigaTotal: ps.length ? jigaSum() : 0,
+      bldg: bg, use: S.use ? UI.uses(S.use, { lawIsUQ: lawIsUQ, useName: useName }) : null, useMiss: !S.use && (!!M.use || late), moves: mv,
+      rings: S.rings, ringArea: S.rings && S.rings.length ? ringArea(S.rings, S.lat) : 0, ll: isFinite(+S.lat) && isFinite(+S.lon) && !!S.lat,
+      slope: S.slope, slopeWhy: slopeEnd ? slopeT : '', meng: S.meng === 'suspect' && /개인 사도/.test(S.mengLine || '') ? 'priv' : S.meng || '', touch: S.touch, roadSide: S.roadSide || '',
+      price: S.price, saleWhy: /받는 중/.test(why) ? '응답 지연' : why.split(' — ')[0].split('. ')[0], saleMiss: !!M.sale, span: (why.match(/\d{4}\.\d\d~\d{4}\.\d\d/) || [''])[0],
+      kind: S.kind || '', unit: /아파트|오피스텔|빌라/.test(S.kind || '') || (!!S.multi && S.kind !== '토지'), deed: R, owner: R && R.owner ? g.KTS_DEED.mask(R.owner) : '', guard: S.guard,
+      wait: { parcel: !late && !S.rings, book: bookW, use: !late && !S.use && !M.use, slope: !late && !S.slope && !slopeEnd, meng: !late && !S.meng, sale: !late && (bookW || (!S.price && /받는 중/.test(why))) }
+    };
+  }
+  function roomsSoon() { if (UI && !roomT) roomT = setTimeout(roomsSync, 120); }
+  function roomsReset() { clearTimeout(roomT); clearTimeout(lateT); roomT = 0; if (RB) RB.drop(); RB = null; var p = $('#pb'); if (p) p.style.width = '0'; }
+  function roomsSync() {
+    roomT = 0;
+    var sig = $('#kSig'), S = K.state; if (!sig || +D.step !== 2) return;
+    var old = $('#kOut .kOld'), samp = !!$('#kOut .sample');   /* 저장된 조회값(예시) 화면에서는 23칸을 켜지 않는다 */
+    if (samp) { sig.hidden = true; $('#kAlert').hidden = true; old.classList.add('all'); old.removeAttribute('aria-hidden'); if (RB) RB.drop(); return; }
+    if (!RB || !sig.contains(RB.host)) {
+      if (RB) RB.drop();
+      RB = UI.board({ host: $('#rooms'), alert: function () { return $('#kAlert'); }, addr: function () { return K.state.refined || K.state.addr || ''; }, tab: function () { RB.tab(false); }, act: roomAct });
+      RB.tab = UI.tabWire($('#tRooms'), $('#tSum'), $('#rooms'), $('#sum'), roomsSync);
+      $('#sum').addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return; var h = K.paper.html($('#kSumPaper'));
+        if (b.id === 'spr') K.paper.print(h, 'port'); else if (b.id === 'ssv') K.paper.save(h, '한장요약');
+      });
+      D.step = D.step;   /* 6그룹이 생긴 뒤 헤더 ≡ 를 다시 맞춘다 */
+    }
+    var c = ctxS(), res = UI.rooms(c), pct = Math.round(res.lit / 23 * 100);
+    K.rooms = res; RB.set(res);
+    $('#pb').style.width = pct + '%'; $('.prog').setAttribute('aria-valuenow', pct);
+    if (!$('#sum').hidden) { var h = UI.paperOne(c, res) + UI.acts('spr', 'ssv'), e = $('#kSumPaper'); if (e._h !== h) { e._h = h; e.innerHTML = h; } }
+  }
+  /* 칸 안의 버튼 — 새 주소를 만들지 않고 원래 있던 버튼·링크를 그대로 누른다 */
+  function roomAct(a) {
+    var o = $('#kOut .kOld');
+    function show(c, k) { o.classList.add(c); o.removeAttribute('aria-hidden'); var e = o.querySelector('[data-k="' + k + '"]'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    if (a === 'map') { if ($('#kMapBody').hidden) $('#kMapToggle').click(); show('o-map', 'map'); }
+    else if (a === 'price') show('o-price', 'price');
+    else if (a === 'city') $('#kCity').click();
+    else if (a === 'drone') $('#kDrone').click();
+    else if (a === 'sun') $('#kSun3d').click();
+    else if (a === 'deed') { setDeedOpen(true); $('#kDeed').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    else if (a === 're:parcel') run(K.state.addr);
+    else if (/^re:/.test(a)) { var b = $('#kOut .kRe[data-re="' + a.slice(3) + '"]'); if (b) b.click(); else run(K.state.addr); }
+  }
   function fail(h) { step(1); var e = $('#kErr'); e.innerHTML = h; e.hidden = false; }
 
   /* ---------- 결과 틀 ---------- */
   function frame(addr) {
     var e3 = encodeURIComponent(String(addr || ''));
-    return '<p class="q">' + esc(addr) + '</p>'
-      + '<div class="card vd" id="kVd"><b>한눈 판정</b><em id="kVdMiss" hidden>일부 미확인</em><span id="kVdT">조회 중…</span></div>'
+    return '<button type="button" class="alert" id="kAlert" hidden>' + (UI ? UI.ALERT : '') + '</button><p class="q">' + esc(addr) + '</p>'
+      + '<div class="kOld' + (UI ? '' : ' all') + '" aria-hidden="' + !!UI + '"><div class="card vd" id="kVd"><b>한눈 판정</b><em id="kVdMiss" hidden>일부 미확인</em><span id="kVdT">조회 중…</span></div>'
       + card('book', '공시지가 · 면적 · 지목 · 건축물',
         '<div class="grid">'
         + '<div hidden><span>공시지가</span><b data-c="jiga">—</b></div>'
@@ -914,7 +996,8 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         + '<div class="mapsel" id="kMapSel" hidden><span id="kMapSelT"></span><span class="mb"><button type="button" id="kMapGo">이 필지 분석하기</button><button type="button" id="kMapClear">선택 초기화</button><button type="button" id="kMapHb">한방발급에 담기</button></span></div>'
         + '<div class="maplegend" id="kMapLg"></div>'
         + '<p class="s">지도를 누르면 필지가 선택됩니다. 1필지는 그 필지 분석, 2필지 이상은 면적 합산 분석.</p>'
-        + '</div>');
+        + '</div>') + '</div>'
+      + (UI ? '<div id="kSig" class="ks" aria-live="off">' + UI.tabs('tRooms', 'tSum', 'rooms', 'sum') + '<div id="rooms" role="tabpanel" aria-labelledby="tRooms"></div><div id="sum" role="tabpanel" aria-labelledby="tSum" hidden><div class="paper" id="kSumPaper"></div></div></div>' : '');
   }
 
   /* ---------- 예시값(통신이 막혔을 때만) ---------- */
@@ -999,6 +1082,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     t.textContent = a.length ? a.join(' · ') : '조회 중…';
     var mi = S.miss && Object.keys(S.miss).length;
     if (b) b.hidden = !(mi || S.meng === 'unknown' || S.slopeMiss);
+    roomsSoon();
   }
   K.vdUpdate = vdUpdate;
   /* 033 티파니 — 결과 끝에서 /diag/ 로. PNU·좌표는 화면 글자로 내보내지 않고 주소 파라미터로만 */
@@ -1118,6 +1202,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       if (t.length) h += '<p class="s">접한 필지 ' + t.length + '곳: ' + t.slice(0, 8).map(function (x) { return esc(x.no) + (x.mok ? '(' + esc(x.mok) + ')' : ''); }).join(', ') + (t.length > 8 ? ' 외 ' + (t.length - 8) + '곳' : '') + '</p>';
       if (side) h += '<p>공부상 도로접면: <b>' + esc(side) + '</b></p>';
       if (side && (m === 'yes' || m === 'suspect') && (/맹지/.test(side)) === (m === 'yes')) h += '<p class="bad">공부와 지적이 다릅니다 — 토지대장·지적도 확인</p>';
+      S.touch = t;
       put('meng', h);
     });
   }
@@ -1513,6 +1598,8 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       + guardDetail(R, F, { dep: dep, price: price, top: top, topWhy: topWhy, senior: senior, win: win, recover: recover, short: short, rr: rr, tc: tc, effY: effY, confY: confY, ahead: ahead, addr: addr, ratio: ratio })
       + '<p class="s">이 결과는 참고용 셀프 진단입니다. 최종 판단은 공인중개사·법률 전문가와 확인하세요.</p>';
     $('#kGuard').innerHTML = h;
+    st.guard = { dep: dep, price: price, senior: senior, ratio: ratio };   /* 062 — 21 전세가율 칸이 같은 값을 읽는다 */
+    roomsSoon();
   }
 
   function guardDetail(R, F, c) {
@@ -1625,6 +1712,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     if (KM && KM.text(v)) return;   /* 059 — 2필지 이상일 때만 묶음 화면. 1필지는 아래 그대로 */
     run(v);
   }
+  $('#kForm').addEventListener('submit', function (e) { e.preventDefault(); });
   $('#kGo').addEventListener('click', function () { go(); });
   $('#kAddr').addEventListener('input', ready);
   $('#kAddr').addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
@@ -1956,6 +2044,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   }
   function analyzeParcels(list) {
     var S = K.state, my = ++seq; if (!list || !list.length) return;
+    S.titles = S.touch = S.move = S.t0 = null; S.slopeMiss = 0; if (S.miss) { delete S.miss.use; delete S.miss.bldg; }   /* 062 — 앞 필지의 건축물·접한 필지가 새 칸에 남지 않게 */
     var prefix = String(S.refined || S.addr || '').replace(/\s*(?:산\s*)?\d+(?:-\d+)?\s*$/, '').trim();
     setCell('sale', '시세 확인 중…'); setCell('salewhy', '주변 실거래를 받는 중…');
     setCell('perM', ''); setCell('cnt', ''); setCell('gap', ''); setCell('gapnote', '');
@@ -2003,7 +2092,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   document.addEventListener('click', function (e) {
     var t = e.target; if (!t || !t.closest) return;
     if (t.id === 'kMap') { mapClick(e); return; }
-    if (t.closest('#kMapToggle')) { var p = document.getElementById('kMapBody'); if (p && p.hidden) mapOpen(); else { if (p) p.hidden = true; var b = document.getElementById('kMapToggle'); if (b) b.setAttribute('aria-expanded', 'false'); } return; }
+    if (t.closest('#kMapToggle')) { var p = document.getElementById('kMapBody'); if (p && p.hidden) mapOpen(); else { if (p) p.hidden = true; var ko = document.querySelector('#kOut .kOld'); if (ko) ko.classList.remove('o-map'); var b = document.getElementById('kMapToggle'); if (b) b.setAttribute('aria-expanded', 'false'); } return; }
     var mv = t.closest('#kMapMode button');
     if (mv) {
       var mp = K.state.map; if (!mp) return;
@@ -2168,16 +2257,53 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       try { return document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve(); } catch (e) { return Promise.resolve(); }
     }
 
+    /* ---------- 062 — 칸 한 장·한 장 요약: 고른 방향으로 A4 인쇄 · 표 전체 그림 저장 ---------- */
+    function pageStyle(css) { var e = document.getElementById('kPageStyle'); if (!css) { if (e) e.remove(); return; } if (!e) { e = document.createElement('style'); e.id = 'kPageStyle'; } e.textContent = css; document.head.appendChild(e); }
+    g.addEventListener('afterprint', function () { pageStyle(''); });
+    K.pageStyle = pageStyle;
+    var PORT = '@page{size:A4 portrait;margin:12mm}';
+    function printBox(h, page) {
+      var p = $('#kPrint'); if (!p) { p = document.createElement('div'); p.id = 'kPrint'; p.setAttribute('aria-hidden', 'true'); document.body.appendChild(p); }
+      p.innerHTML = h; pageStyle(page);
+      setTimeout(function () { try { g.print(); } catch (e) { toast('인쇄 창을 열지 못했습니다 — 이미지로 저장해 주세요'); } }, 80);
+    }
+    function fileOf(cv, name) {
+      return new Promise(function (ok, no) {
+        cv.toBlob(function (b) {
+          if (!b) return no(new Error('png'));
+          var u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(u); }, 5000); ok();
+        }, 'image/png');
+      });
+    }
+    K.paper = {
+      html: function (el) { var c = el.cloneNode(true); Array.prototype.forEach.call(c.querySelectorAll('.acts'), function (x) { x.remove(); }); Array.prototype.forEach.call(c.querySelectorAll('[id]'), function (x) { x.removeAttribute('id'); }); return '<div class="paper out">' + c.innerHTML + '</div>'; },
+      print: function (h, dir) { printBox(h, dir === 'land' ? '@page{size:A4 landscape;margin:9mm}' : PORT); },
+      shot: function (h, addr, name) {   /* 화면 밖에 펼쳐서 뜬다 — 가로 스크롤 밖의 열도 잘리지 않게 */
+        var box = document.createElement('div'); box.className = 'ppshot'; box.innerHTML = h; document.body.appendChild(box);
+        toast('그림을 만드는 중…');
+        return fonts().then(lib).then(function (h2c) {
+          var W = Math.max(box.offsetWidth, box.scrollWidth), H = box.scrollHeight;
+          return h2c(box, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, width: W, height: H, windowWidth: W + 40, windowHeight: H + 40 });
+        }).then(function (cv) { var d = new Date(); return fileOf(cv, '1초진단_' + clean(addr) + '_' + clean(name) + '_' + d.getFullYear() + d2(d.getMonth() + 1) + d2(d.getDate()) + '.png'); })
+          .then(function () { toast('이미지를 저장했습니다 · 다운로드 폴더를 보세요'); }, function () { toast('그림 저장을 못 했습니다 — [이 칸 인쇄]로 저장해 주세요'); })
+          .then(function () { box.remove(); });
+      },
+      save: function (h, label, addr) { openPrev([{ id: 'paper' }], label, { html: h, addr: addr || '' }); }
+    };
+    function clean(a) { return String(a || '').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 26); }
+
     /* ---------- 미리보기 패널 ---------- */
+    var pvPaper = null;
     function closePrev() {
       var p = $('#kPrev'); if (p && p.parentNode) p.parentNode.removeChild(p);
       document.body.style.overflow = '';
       pvCanvas = null; pvHTML = '';
     }
-    function openPrev(items, label) {
+    function openPrev(items, label, paper) {
       if (!items.length) { toast('저장할 항목이 없습니다'); return; }
       closePrev();
-      pvLabel = label || '';
+      pvLabel = label || ''; pvPaper = paper || null;
       var p = document.createElement('div');
       p.id = 'kPrev'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-label', '저장 미리보기');
       p.innerHTML = '<div class="pvbox"><div class="pvhd"><b>저장 미리보기<span>' + esc(label || '') + '</span></b>'
@@ -2201,12 +2327,12 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       SNAP = null;
       (needMap ? mapSnap().then(function (s) { SNAP = s; }) : Promise.resolve()).catch(function () { }).then(function () {
         if (!$('#kPrev')) return;
-        pvHTML = sheetHTML(items, label);
+        pvHTML = paper ? paper.html : sheetHTML(items, label);
         var w0 = $('#kPvWait'); if (w0) w0.parentNode.removeChild(w0);
         shot.innerHTML = pvHTML;                 /* 시트를 화면에 올린 뒤 그림으로 뜬다(안 올리면 높이 0) */
         var miss = 0;
         Array.prototype.forEach.call(document.querySelectorAll('#kOut .card[data-k]'), function (c) { if (isLoading(c)) miss++; });
-        if (miss) {
+        if (miss && !paper) {
           var wo = document.createElement('p'); wo.className = 'pvwarn';
           wo.textContent = '계산 중인 항목 ' + miss + '개는 빼고 담았습니다 — 잠시 뒤 다시 저장하면 들어갑니다';
           shot.insertBefore(wo, shot.firstChild);
@@ -2219,6 +2345,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
             windowWidth: box.offsetWidth + 40, windowHeight: box.scrollHeight + 40
           });
         }).then(function (cv) {
+          if (!$('#kPrev')) return;
           pvCanvas = cv;
           var img = '<img alt="저장 미리보기" src="' + cv.toDataURL('image/png') + '">';
           if (sheetEl) sheetEl.outerHTML = img; else shot.innerHTML = img;
@@ -2239,7 +2366,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 
     /* ---------- PNG 내려받기 · 인쇄 ---------- */
     function fname(ext) {
-      var a = addrNow().replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 26), d = new Date();
+      var a = ((pvPaper && pvPaper.addr) || addrNow()).replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 26), d = new Date();
       return '1초진단' + (a ? '_' + a : '') + '_' + (pvLabel ? pvLabel.replace(/\s/g, '') + '_' : '') + d.getFullYear() + d2(d.getMonth() + 1) + d2(d.getDate()) + '.' + ext;
     }
     function savePng() {
@@ -2257,6 +2384,8 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     }
     function doPrint() {
       if (!pvHTML) return;
+      if (pvPaper) return printBox(pvHTML, PORT);
+      pageStyle('');
       var p = $('#kPrint');
       if (!p) { p = document.createElement('div'); p.id = 'kPrint'; p.setAttribute('aria-hidden', 'true'); document.body.appendChild(p); }
       p.innerHTML = pvHTML;
@@ -2649,6 +2778,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     }
     function hbPrint() {
       if (!HB.html) return;
+      pageStyle('');
       var p = $('#kPrint');
       if (!p) { p = document.createElement('div'); p.id = 'kPrint'; p.setAttribute('aria-hidden', 'true'); document.body.appendChild(p); }
       p.innerHTML = HB.html;
