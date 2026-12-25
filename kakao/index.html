@@ -251,15 +251,10 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 .sheet .hb-doc .lur{grid-template-columns:52px minmax(0,1fr);gap:14px}
 .sheet .hb-doc h3{margin:0 0 2px;font-size:12.5px;font-weight:800}
 @media (max-width:360px){.grid{grid-template-columns:1fr}.two{grid-template-columns:1fr}.svb{font-size:12.5px}.svb.p{font-size:13.5px}.svb.bk{flex-basis:84px;font-size:12.5px}}
-/* 059 — 작은 이동 메뉴 1줄 */
-.knav{background:#FEE500;color:#191919;border-top:1px solid rgba(0,0,0,.12)}
-.knav div{max-width:520px;margin:auto;padding:0 12px;display:flex;flex-wrap:wrap;justify-content:space-between}
-.knav a{display:inline-flex;align-items:center;min-height:36px;padding:0 4px;color:inherit;font-size:11.5px;font-weight:700;letter-spacing:-.02em;text-decoration:none;white-space:nowrap}
 </style>
 </head>
 <body>
-<div class="band"><div><b id="ttl">1초 진단</b><span>주소 하나로 5가지</span></div></div>
-<nav class="knav" aria-label="도구 바로가기"><div><a href="/area/">면적그리기</a><a href="/listing2/v2/">자동매물장</a><a href="/slope/">경사도</a><a href="/gongbu/">4대 공부(한방발급)</a><a href="/contract/">계약서</a></div></nav>
+<div class="band"><div><b id="ttl">1초 진단</b><span>주소 하나로 5가지</span><button type="button" class="kmenu-btn" id="kMenuBtn" aria-label="이 화면 바로가기 메뉴" aria-controls="kMenuPanel" aria-expanded="false" aria-haspopup="true" hidden><svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 4h14M2 9h14M2 14h14"/></svg></button><div class="kmenu" id="kMenuPanel" role="menu" aria-label="이 화면 바로가기" hidden></div></div></div>
 <main id="kakao" data-step="1" data-errs="0">
   <section data-step="1">
     <h1>주소나 지번 하나만 넣으세요</h1>
@@ -438,7 +433,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 <script src="/shared/addr-fix.js?v=20261224n"></script><!--037: 읍·면·동 오타 보정 + 백업 주소 조회-->
 <script src="/shared/jibun-bulk.js?v=20261225a"></script>
 <script src="/shared/vision-ocr.js?v=20261225a"></script>
-<script src="/shared/multi-parcel.js?v=20261225c"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261225d"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script>
 (function (g) {
   'use strict';
@@ -1646,6 +1641,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     page: 'kakao', push: false, $: $, K: K, esc: esc, num: num, fmt: fmt, polys: polys, ringArea: ringArea, bbox: bboxOfRings, useName: useName, lawIsUQ: lawIsUQ, note: NOTE.land,
     next: function () { return ++seq; }, cur: function () { return seq; }, step: step, ready: ready, run: run, out: function (h) { $('#kOut').innerHTML = h; }
   }) : null;
+  if (g.KTS_MULTI) KTS_MULTI.nav({ page: 'kakao', root: $('#kakao'), $: $, step: function () { return +D.step; } });   /* 060 — 결과 화면에서만 헤더 ≡ */
 
   $('#kDeedOnly').addEventListener('click', function (e) {
     e.preventDefault();    K.state = { addr: '', price: null, kind: null };

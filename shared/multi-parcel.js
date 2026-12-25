@@ -135,6 +135,9 @@
     + '.kmgo{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;color:inherit;font:700 13px inherit;font-family:inherit;text-decoration:underline;cursor:pointer}'
     + '.kmsum .wide{grid-column:1/-1}';
 
+  var USE_ZONES = ('도시지역 제1종전용주거지역 제2종전용주거지역 제1종일반주거지역 제2종일반주거지역 제3종일반주거지역 준주거지역 중심상업지역 일반상업지역 근린상업지역 유통상업지역'
+    + ' 전용공업지역 일반공업지역 준공업지역 보전녹지지역 생산녹지지역 자연녹지지역 보전관리지역 생산관리지역 계획관리지역 농림지역 자연환경보전지역').split(' ');
+
   function attach(A) {
     if (!J || !V) return null;
     var $ = A.$, K = A.K, esc = A.esc, num = A.num, D = K.data, root = $('#' + A.page), box = $('#kOut');
@@ -228,8 +231,14 @@
     K.multiSum = function () { if (!KM) return null; var s = sums(); return { n: s.n, ok: s.ok.length, fail: s.fail, dup: s.dup, wait: s.wait, area: +s.area.toFixed(2), jiga: Math.round(s.jiga), use: s.use, items: KM.items.map(function (x) { return { q: x.q, st: x.st, on: x.on }; }) }; };
     function pyArea(a) { return num(a, 1) + '㎡ (' + num(a / PY, 1) + '평)'; }
     function cell(t, v, sub, wide) { return '<div' + (wide ? ' class="wide"' : '') + '><span>' + t + '</span><b>' + v + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>'; }
+    /* 060 — 법정 용도지역 이름과 똑같을 때만 '용도지역', 나머지는 '허가·관리구역'(화면 표시용) */
+    function isUseZone(n) { return USE_ZONES.indexOf(String(n).replace(/\s+/g, '')) >= 0; }
+    function notUseZone(n) { return !isUseZone(n); }
     function sumHtml(s) {
-      var ys = Object.keys(s.yr).sort(), u = Object.keys(s.use).sort(function (a, b) { return s.use[b] - s.use[a] || (/지역$/.test(b) && b !== '도시지역') - (/지역$/.test(a) && a !== '도시지역') || a.localeCompare(b, 'ko'); });
+      var ys = Object.keys(s.yr).sort(), u = Object.keys(s.use).sort(function (a, b) { return s.use[b] - s.use[a] || a.localeCompare(b, 'ko'); });
+      function zoneCell(t, a, none) {
+        return cell(t, a.length ? a.slice(0, 4).map(function (x) { return esc(x) + ' ' + s.use[x]; }).join(' · ') + (a.length > 4 ? ' · 외 ' + (a.length - 4) : '') : none, u.length && s.noUse ? t + ' 미확인 ' + s.noUse + '필지' : '', 1);
+      }
       var W = s.wait ? '조회 중…' : '미확인', hold = KM.items.length - s.n;
       var busy = KM.run, k = busy ? live().indexOf(busy) + 1 : 0;
       return '<h2>묶음 요약</h2>' + (busy ? '<p class="s">조회 중 ' + k + '/' + s.n + ' — ' + esc(busy.q) + '</p>' : '')
@@ -237,7 +246,8 @@
         + cell('필지 수', '총 ' + s.n + '필지', '성공 ' + s.ok.length + ' · 실패 ' + s.fail + (s.dup ? ' · 중복 ' + s.dup : '') + (hold ? ' · 확인 대기 ' + hold + '(미포함)' : ''))
         + cell('합계 면적', s.area ? '합계 ' + pyArea(s.area) : W, [s.calc ? '지적도 계산 ' + s.calc + '필지' : '', s.noArea ? '면적 미확인 ' + s.noArea + '필지 제외' : ''].filter(Boolean).join(' · '))
         + cell('공시지가 합계', s.jiga ? num(Math.round(s.jiga)) + '원' : W, [s.jiga ? A.fmt(s.jiga) : '', ys.length === 1 ? ys[0] + ' 기준' : ys.length ? ys.join('·') + ' 기준 (연도 섞임)' : '', s.noJiga ? '공시지가 미확인 ' + s.noJiga + '필지 제외' : ''].filter(Boolean).join(' · '), 1)
-        + cell('용도지역', u.length ? u.slice(0, 4).map(function (x) { return esc(x) + ' ' + s.use[x]; }).join(' · ') + (u.length > 4 ? ' · 외 ' + (u.length - 4) : '') : W, u.length && s.noUse ? '용도지역 미확인 ' + s.noUse + '필지' : '', 1)
+        + zoneCell('용도지역', u.filter(isUseZone), W)
+        + zoneCell('허가·관리구역', u.filter(notUseZone), s.wait || !u.length ? W : '없음')
         + '</div>'
         + (s.fail ? '<p class="bad">실패 ' + s.fail + '필지는 합계에서 빠져 있습니다</p>' : '')
         + (s.dup ? '<p class="s">같은 필지로 찾힌 ' + s.dup + '건은 한 번만 더했습니다</p>' : '')
@@ -265,12 +275,13 @@
       if (!op) return h;
       if (!r) return h + '<div class="kmbd"><p' + (it.st === 'fail' ? ' class="bad"' : '') + '>' + (it.st === 'fail' ? '조회 실패(' + it.why + ')' : '앞 필지부터 차례로 조회하고 있습니다…') + '</p></div>';
       function row(t, v) { return '<dt>' + t + '</dt><dd>' + v + '</dd>'; }
+      function zones(f) { return r.uses.filter(f).map(esc).join(', ') || (r.useBad ? '미확인' : r.uses.length ? '없음' : '자료 없음'); }
       return h + '<div class="kmbd">' + (r.off ? '<p class="bad">넣은 지번과 지적도 지번(' + esc(r.off) + ')이 다릅니다 — 확인해 주세요</p>' : '') + (it.dup ? '<p class="s">앞 필지와 같은 땅이라 합계에 더하지 않았습니다</p>' : '') + '<dl>'
         + row('지번·지목', esc(r.no) + (r.mok ? '(' + esc(r.mok) + ')' : ''))
         + row('면적', r.area ? pyArea(r.area) + ' <small>' + r.src + '</small>' : '미확인')
         + row('공시지가', r.jiga ? num(r.jiga) + '원/㎡' + (r.gosi ? ' <small>(' + esc(r.gosi) + ')</small>' : '') : '미확인')
         + row('공시지가 합계', r.jiga && r.area ? num(Math.round(r.jiga * r.area)) + '원' : '미확인')
-        + row('용도지역', r.uses.length ? r.uses.map(esc).join(', ') : r.useBad ? '미확인' : '자료 없음')
+        + row('용도지역', zones(isUseZone)) + row('허가·관리구역', zones(notUseZone))
         + row('건축물', r.bldg || '미확인')
         + '</dl><button type="button" class="kmgo" data-m="one">이 필지 자세히 진단 →</button></div>';
     }
@@ -446,5 +457,63 @@
       files: files
     };
   }
-  w.KTS_MULTI = { attach: attach, read: read, readPdf: readPdf, rowsToItems: rowsToItems, areaUrl: areaUrl, MAX: MULTI_MAX };
+
+  /* ---------- 060 — 헤더 오른쪽 끝 ≡ : 지금 결과 화면에 실제로 있는 칸으로만 이동한다(바깥 링크 없음) ---------- */
+  var NAV_CSS = '.band div{position:relative}'
+    + '.kmenu-btn{flex:none;display:flex;align-items:center;justify-content:flex-end;width:44px;height:44px;margin:-10px 0 -10px auto;padding:0;border:0;background:none;color:#191919;cursor:pointer;-webkit-tap-highlight-color:transparent}'
+    + '.kmenu-btn svg{display:block}'
+    + '@media (max-width:480px){.band.kmnav span{display:none}}'
+    + '.band .kmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:50;display:block;width:210px;max-width:calc(100vw - 24px);margin:0;padding:6px;border:1px solid #ececec;border-radius:12px;background:#fff;color:#191919;box-shadow:0 6px 18px rgba(0,0,0,.12)}'
+    + '.kmenu button{display:block;width:100%;min-height:44px;padding:8px 12px;border:0;background:transparent;color:inherit;font-family:inherit;font-size:13.5px;font-weight:700;line-height:1.4;text-align:left;cursor:pointer}'
+    + '.kmenu button+button{border-top:1px solid #ececec}'
+    + '#kVd,#kmSum,#kmAct,#kmList,#kOut .card[data-k],#kOut .blk{scroll-margin-top:10px}';
+  var NAV_DIAG = '.kmenu-btn{color:#e9effb}.band .kmenu{background:#14233b;border-color:#22324e;color:#e9effb}.kmenu button+button{border-top-color:#22324e}';
+  var NAV = {
+    multi: [['묶음 요약', '#kmSum'], ['후속 도구', '#kmAct', '#kmAct > *'], ['필지별 상세', '#kmList', '#kmList .card.kmc']],
+    kakao: [['한눈 판정', '#kVd'], ['공시지가·면적', '.card[data-k="book"]'], ['토지이용계획', '.card[data-k="use"]'], ['참고 실거래가', '.card[data-k="price"]'], ['경사도', '.card[data-k="slope"]'], ['맹지·사도', '.card[data-k="meng"]'], ['지도·3D', '.card[data-k="map"]']],
+    diag: [['한눈 판정', '#kVd'], ['권리분석', '.blk[data-blk="right"]'], ['위험도', '.blk[data-blk="risk"]'], ['가치분석', '.blk[data-blk="value"]']]
+  };
+  function nav(o) {
+    var $ = o.$, btn = $('#kMenuBtn'), pan = $('#kMenuPanel'), box = $('#kOut'); if (!btn || !pan || !box) return;
+    var band = btn.closest('.band'), to = [];
+    var st = document.createElement('style'); st.textContent = NAV_CSS + (o.page === 'diag' ? NAV_DIAG : ''); document.head.appendChild(st);
+    function seen(e) { return !!e && !e.hidden && e.getClientRects().length > 0; }
+    function sections() {
+      return NAV[box.querySelector('#kmBox') ? 'multi' : o.page].map(function (x) { return { t: x[0], el: box.querySelector(x[1]), has: !x[2] || !!box.querySelector(x[2]) }; })
+        .filter(function (x) { return x.has && seen(x.el); });
+    }
+    function close(focus) {
+      if (pan.hidden) return;
+      pan.hidden = true; pan.innerHTML = ''; to = []; btn.setAttribute('aria-expanded', 'false');
+      if (focus && !btn.hidden) btn.focus({ preventScroll: true });
+    }
+    function open(focus) {
+      to = sections(); if (!to.length) return;
+      pan.innerHTML = '';
+      to.forEach(function (x) {
+        var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = x.t;
+        b.addEventListener('click', function () { close(true); x.el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+        pan.appendChild(b);
+      });
+      pan.hidden = false; btn.setAttribute('aria-expanded', 'true');
+      if (focus) pan.firstChild.focus({ preventScroll: true });
+    }
+    function sync() {
+      var on = o.step() === 2 && sections().length > 0;
+      if (!on || to.some(function (x) { return !box.contains(x.el); })) close();
+      btn.hidden = !on; band.classList.toggle('kmnav', on);
+    }
+    btn.addEventListener('click', function (e) { if (pan.hidden) open(e.detail === 0); else close(true); });   /* 키보드로 열면 첫 항목으로 */
+    pan.addEventListener('keydown', function (e) {
+      var d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0, a = pan.children; if (!d) return;
+      e.preventDefault(); a[(Array.prototype.indexOf.call(a, document.activeElement) + d + a.length) % a.length].focus({ preventScroll: true });
+    });
+    document.addEventListener('pointerdown', function (e) { if (!pan.contains(e.target) && !btn.contains(e.target)) close(true); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(true); });
+    new MutationObserver(sync).observe(o.root, { attributes: true, attributeFilter: ['data-step'] });
+    new MutationObserver(sync).observe(box, { childList: true });
+    sync();
+  }
+
+  w.KTS_MULTI = { attach: attach, nav: nav, read: read, readPdf: readPdf, rowsToItems: rowsToItems, areaUrl: areaUrl, MAX: MULTI_MAX };
 })(window);
