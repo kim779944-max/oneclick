@@ -73,7 +73,8 @@
         var disk = LS.get(K.items, []) || [];
         var have = {};
         (S.items || []).forEach(function (x) { have[x.id] = 1; });
-        disk.forEach(function (x) { if (x && x.id && !have[x.id]) S.items.push(x); });
+        /* 649 — 자동매물장에 로그인한 기기는 서버 목록이 원본이라 섞지 않고 따로 맡긴다(owner.js). 못 맡기면 예전처럼 합쳐 잃지 않는다 */
+        if (!g.KTS_OWNER || !KTS_OWNER.take(disk)) disk.forEach(function (x) { if (x && x.id && !have[x.id]) S.items.push(x); });
       } catch (e) { }
       LS.set(K.me, S.me); LS.set(K.items, S.items); LS.set(K.plan, S.plan);
       /* 295·297번 — 명함 정보는 공용 프로필에도 적어 매물장·물건표·계약서가 따라 바뀌게 */
@@ -1231,7 +1232,8 @@
 
   function byId(id) {
     for (var i = 0; i < S.items.length; i++) if (S.items[i].id === id) return S.items[i];
-    return null;
+    for (i = 0; i < S.items.length; i++) if (S.items[i].bc === id) return S.items[i];   /* 649 — 서버에 올라가 번호가 바뀐 물건 */
+    return g.KTS_OWNER ? KTS_OWNER.find(id) : null;
   }
 
   /* ---------------- ④ 문자 → 5초 ---------------- */
@@ -1498,6 +1500,7 @@
     /* 저장 시점에 한 번 더 — 등록 화면에서 이미 받았으면 캐시에서 즉시(같은 지번 재조회 없음) */
     if (g.KTS_PARCEL && it.addr) KTS_PARCEL.ensure(it).then(function () { KTS_PARCEL.putItem(it); });
     pending = null; newPhotos = [];
+    g.dispatchEvent(new Event('kts:bc-changed'));   /* 649 — 자동매물장으로 올리라는 신호 */
     return it;
   }
 
@@ -2184,6 +2187,7 @@
       appraisal: ($('e-sec-appraisal') && $('e-sec-appraisal').checked) ? 1 : 0
     };
     editing = null; save(); render();
+    g.dispatchEvent(new Event('kts:bc-changed'));
     if (!it.gb && it.addr) ensureFull(it);
     toast('고쳤습니다');
   }

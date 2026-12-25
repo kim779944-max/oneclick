@@ -447,8 +447,8 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 <script src="/shared/addr-fix.js?v=20261224n"></script><!--037: 읍·면·동 오타 보정 + 백업 주소 조회-->
 <script src="/shared/jibun-bulk.js?v=20261225a"></script>
 <script src="/shared/vision-ocr.js?v=20261225a"></script>
-<script src="/shared/recent-addr.js"></script><!--064: 최근 조회 주소-->
-<script src="/shared/multi-parcel.js?v=20261225i"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/recent-addr.js?v=20261225a"></script><!--064: 최근 조회 주소-->
+<script src="/shared/multi-parcel.js?v=20261225p"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script>
 (function (g) {
   'use strict';
@@ -709,8 +709,87 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   }
   function expoLoad(S, pnu, my) {
     S.expoWait = 1;
-    cap(expo(pnu), 30000).then(function (e) { if (my !== seq) return; S.expos = e.items; S.expoPart = !e.complete; }, function () { if (my === seq) S.expoMiss = 1; }).then(function () { if (my !== seq) return; S.expoWait = 0; roomsSoon(); });
+    return cap(expo(pnu), 30000).then(function (e) { if (my !== seq) return; S.expos = expoMerge(e.items, S.expoHo); S.expoPart = !e.complete; }, function () { if (my === seq) S.expoMiss = 1; }).then(function () { if (my !== seq) return; S.expoWait = 0; roomsSoon(); });
   }
+  /* ---------- 065 — 주소의 호 · 호 한정 전유부 · 대지권 비율 · 층별개요 · 입주 상가 ---------- */
+  function parseHo(q) {   /* '화성시 병점동 844-4번지 센타프라자 제603호' → {dong:'', floor:'', ho:'603'} · 지번 뒤에 붙은 '844-4호'는 호로 보지 않는다 */
+    var s = String(q || ''), out = { dong: '', floor: '', ho: '' }, m;
+    if ((m = s.match(/(?:^|[^0-9A-Za-z-])([0-9]{1,4})\s*동(?![가-힣])/))) out.dong = m[1];
+    if ((m = s.match(/지하\s*(?:([0-9]{1,2})\s*층\s*)?(?:제\s*)?([0-9]{1,4})\s*호(?![가-힣])/))) { out.floor = m[1] ? 'B' + m[1] : ''; out.ho = m[1] ? m[2] : 'B' + (+m[2]); }
+    else if ((m = s.match(/(?:^|[^0-9A-Za-z-])(지하\s*)?([0-9]{1,2})\s*층\s*(?:제\s*)?([A-Za-z]?[0-9]{1,4})\s*호(?![가-힣])/))) { out.floor = (m[1] ? 'B' : '') + m[2]; out.ho = m[3].toUpperCase(); }
+    else if ((m = s.match(/(?:^|[^0-9A-Za-z-])([A-Za-z]?[0-9]{1,4})\s*호(?![가-힣])/))) out.ho = m[1].toUpperCase();
+    return out;
+  }
+  function expoMerge(a, b) {   /* 같은 행은 한 번만 */
+    var seen = {}; function sig(x) { return ['dongNm', 'hoNm', 'flrNoNm', 'exposPubuseGbCd', 'etcPurps', 'area', 'strctCdNm', 'mgmBldrgstPk'].map(function (k) { return String(x[k] == null ? '' : x[k]).trim(); }).join('|'); }
+    (a || []).forEach(function (x) { seen[sig(x)] = 1; });
+    return (a || []).concat((b || []).filter(function (x) { return !seen[sig(x)]; }));
+  }
+  function dgJson(u, left) {
+    return fetch(window.KTS_GOV ? KTS_GOV.dg(u) : u, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined }).then(function (r) { return r.json(); }).catch(function (e) { if (!left) throw e; return wait(900).then(function () { return dgJson(u, left - 1); }); });
+  }
+  function hub(op, pnu, more) {
+    return dgJson('https://apis.data.go.kr/1613000/BldRgstHubService/' + op + '?serviceKey=' + ((window.KTS_GOV || {}).dgKey || '') + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu.charAt(10) === '2' ? 1 : 0) + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + (more || '') + '&_type=json&numOfRows=100&pageNo=1', 1).then(function (j) {
+      var b = j.response && j.response.body; if (!b) throw new Error('hub'); return [].concat((b.items && b.items.item) || []);
+    });
+  }
+  function expoHo(pnu, ho) {   /* 대장 표기가 '603' 인 곳과 '603호' 인 곳이 있다 */
+    var B = /^B/.test(ho) ? ['지하' + ho.slice(1), ho, '비' + ho.slice(1)] : [ho, ho + '호'];
+    return B.reduce(function (p, h) { return p.then(function (a) { return a.length ? a : hub('getBrExposPubuseAreaInfo', pnu, '&hoNm=' + encodeURIComponent(h)); }); }, Promise.resolve([]));
+  }
+  function flrInfo(pnu) { return hub('getBrFlrOulnInfo', pnu); }
+  function hoRowsOf(r) {   /* 응답 어디에 있든 호 목록 배열을 찾는다. 오류 응답이면 null */
+    var hit = null, zero = false;
+    (function walk(o, d) {
+      if (hit || !o || typeof o !== 'object' || d > 5) return;
+      if (Array.isArray(o)) { if (o.length && o[0] && typeof o[0] === 'object' && ('buldHoNm' in o[0] || 'ldaQotaRate' in o[0])) hit = o; else o.forEach(function (x) { walk(x, d + 1); }); return; }
+      if ('buldHoNm' in o) { hit = [o]; return; }
+      if ('totalCount' in o && !+o.totalCount) zero = true;
+      Object.keys(o).forEach(function (k) { walk(o[k], d + 1); });
+    })(r, 0);
+    return hit || (zero ? [] : null);
+  }
+  function hoCo(pnu, ho) {   /* 대지권 비율 — 100행씩, 그 호가 나오면 멈춘다(최대 6쪽) */
+    var all = [], want = String(ho).replace(/^B/, '').replace(/^0+/, '');
+    function go(n) {
+      return K.vw('ned/data/buldHoCoList', { pnu: pnu, numOfRows: 100, pageNo: n }).then(function (r) {
+        var a = hoRowsOf(r); if (!a) { if (n > 1) return all; throw new Error('hoco'); }
+        all = all.concat(a);
+        if (a.length < 100 || n >= 6 || a.some(function (x) { return String(x.buldHoNm || '').replace(/\D/g, '').replace(/^0+/, '') === want.replace(/\D/g, ''); })) return all;
+        return go(n + 1);
+      });
+    }
+    return go(1);
+  }
+  function stores(lon, lat, pnu, S) {   /* 이 건물(지번) 입주 업체 — 반경 500m 를 받아 같은 지번만. 1,000곳이 넘으면 뒤쪽에서 빠질 수 있어 가까운 150m 를 한 번 더 받는다 */
+    function ask(rad) {
+      return dgJson('https://apis.data.go.kr/B553077/api/open/sdsc2/storeListInRadius?serviceKey=' + ((window.KTS_GOV || {}).dgKey || '') + '&radius=' + rad + '&cx=' + (+lon).toFixed(6) + '&cy=' + (+lat).toFixed(6) + '&pageNo=1&numOfRows=1000&type=json', 1).then(function (j) {
+        var h = j.header || {}, b = j.body || {}, rc = String(h.resultCode == null ? '' : h.resultCode); if (rc === '03') return { items: [], total: 0 };
+        if (rc !== '00') throw new Error('key');
+        var a = b.items || []; if (!Array.isArray(a)) a = [].concat(a.item || []); return { items: a, total: +b.totalCount || a.length };
+      });
+    }
+    function here(x) {   /* 구가 새로 생긴 시는 건물관리번호에 옛 지역코드가 남아 있어 지번코드(lnoCd)도 본다 */
+      return String(x.bldMngNo || '').slice(0, 19) === pnu || String(x.lnoCd || '') === pnu || (!!S.jibun && !!S.bldgName && String(x.bldNm || '').trim() === S.bldgName.trim() && String(x.lnoAdr || '').split(' ').pop() === S.jibun.replace(/^산\s*/, ''));
+    }
+    if (!(lon && lat)) return Promise.reject(new Error('ll'));
+    return ask(500).then(function (r) { return r.total <= r.items.length ? r : ask(150).then(function (q) { return { items: r.items.concat(q.items), total: r.total }; }); }).then(function (r) {
+      var seen = {}; return { items: r.items.filter(function (x) { if (seen[x.bizesId] || !here(x)) return false; return (seen[x.bizesId] = 1); }), note: '이 건물 입주 상가·업체 정보 없음 (반경 500m ' + num(r.total) + '곳)' };
+    });
+  }
+  function extraLoad(S, c, pnu, my) {   /* 건물이 있을 때만. 하나가 실패해도 나머지는 그대로 나온다 */
+    function job(w0, p, ok, no) { S[w0] = 1; return cap(p, 30000).then(function (v) { if (my === seq) ok(v); }, function () { if (my === seq) no(); }).then(function () { if (my !== seq) return; S[w0] = 0; roomsSoon(); }); }
+    var h = S.ho && S.ho.ho, jip = S.titles.some(function (t) { return /집합/.test(t.regstrGbCdNm) || String(t.regstrGbCd) === '2'; });
+    function one() { return job('expoHoWait', expoHo(pnu, h), function (a) { S.expoHo = a; S.expos = expoMerge(S.expos, a); }, function () { S.expoHoMiss = 1; }); }
+    function excl() { return (S.expos || []).some(function (x) { return String(x.exposPubuseGbCd) === '1'; }); }
+    function land() { if (my === seq && excl()) return job('hoCoWait', hoCo(pnu, h), function (a) { S.hoCo = a; }, function () { S.hoCoMiss = 1; }); }
+    var full = expoLoad(S, pnu, my);
+    if (h && jip) one().then(function () { if (my !== seq) return; return excl() ? land() : full.then(land); });
+    else if (h) full.then(function () { if (my === seq && excl()) return one().then(land); });
+    job('flrWait', flrInfo(pnu), function (a) { S.flrs = a; }, function () { S.flrMiss = 1; });
+    job('storeWait', stores(c.lon, c.lat, pnu, S), function (r) { S.stores = r.items; S.storeNote = r.note; }, function () { S.storeMiss = 1; });
+  }
+  K.parseHo = parseHo;
   K.expo = expo;
   K.slope = slope; K.touching = touching; K.ned = ned; K.title = title; K.split = split;
   /* 검수용 — 지도 그림·범례·역할을 밖에서도 부를 수 있게 */
@@ -926,6 +1005,8 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       mode: 'single', addr: S.refined || S.addr, no: S.jibun || S.addr, fmt: fmt, parcels: ps.length ? ps : null, mok: S.jimok || '', area: S.landArea || 0, calc: calc, jiga: S.jiga || 0, gosi: S.gosi || '', jigaTotal: ps.length ? jigaSum() : 0,
       bldg: bg, use: S.use ? UI.uses(S.use, { lawIsUQ: lawIsUQ, useName: useName }) : null, useMiss: !S.use && (!!M.use || late), moves: mv,
       pnu: S.pnu || '', lad: S.lad || null, ladMiss: !!S.ladMiss || dead, chars: S.chars || [], expos: S.expos || [], expoMiss: !!S.expoMiss, expoWait: !!S.expoWait, expoPart: !!S.expoPart, at: S.bookAt || 0,
+      ho: S.ho || null, expoHo: S.expoHo || [], expoHoMiss: !!S.expoHoMiss, expoHoWait: !!S.expoHoWait, hoCo: S.hoCo || [], hoCoMiss: !!S.hoCoMiss, hoCoWait: !!S.hoCoWait, flrs: S.flrs || [], flrMiss: !!S.flrMiss, flrWait: !!S.flrWait,
+      stores: S.stores || [], storeMiss: !!S.storeMiss, storeWait: !!S.storeWait, storeNote: S.storeNote || '', txList: S.txList || [], txMiss: !!S.txMiss, txWait: !!S.txWait, txWhere: S.txWhere || '',
       rings: S.rings, around: S.around || [], ringArea: S.rings && S.rings.length ? ringArea(S.rings, S.lat) : 0, ll: isFinite(+S.lat) && isFinite(+S.lon) && !!S.lat,
       slope: S.slope, slopeWhy: slopeEnd ? slopeT : '', meng: S.meng === 'suspect' && /개인 사도/.test(S.mengLine || '') ? 'priv' : S.meng || '', touch: S.touch, roadSide: S.roadSide || '',
       price: S.price, saleWhy: /받는 중/.test(why) ? '응답 지연' : why.split(' — ')[0].split('. ')[0], saleMiss: !!M.sale, span: (why.match(/\d{4}\.\d\d~\d{4}\.\d\d/) || [''])[0],
@@ -933,8 +1014,9 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       wait: { parcel: !late && !S.rings, book: bookW, use: !late && !S.use && !M.use, slope: !late && !S.slope && !slopeEnd, meng: !late && !S.meng, sale: !late && (bookW || (!S.price && /받는 중/.test(why))) }
     };
   }
+  K.roomsSoon = function () { roomsSoon(); };
   function roomsSoon() { if (UI && !roomT) roomT = setTimeout(roomsSync, 120); }
-  function roomsReset() { clearTimeout(roomT); clearTimeout(lateT); roomT = 0; if (RB) RB.drop(); RB = null; var p = $('#pb'); if (p) p.style.width = '0'; }
+  function roomsReset() { clearTimeout(roomT); clearTimeout(lateT); roomT = 0; if (RB) RB.drop(); RB = null; if (UI) UI.hxReset(); var p = $('#pb'); if (p) p.style.width = '0'; }
   function roomsSync() {
     roomT = 0;
     var sig = $('#kSig'), S = K.state; if (!sig || +D.step !== 2) return;
@@ -945,15 +1027,23 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       RB = UI.board({ host: $('#rooms'), addr: function () { return K.state.refined || K.state.addr || ''; }, act: roomAct });
       RB.tab = UI.tabWire($('#tRooms'), $('#tSum'), $('#rooms'), $('#sum'), roomsSync);
       $('#sum').addEventListener('click', function (e) {
-        var b = e.target.closest('button'); if (!b) return; var h = K.paper.html($('#kSumPaper'));
+        var b = e.target.closest('button'); if (!b) return;
+        if (UI.hxAct(b)) return roomsSync(); if (b.hasAttribute('data-hxre')) return roomAct(b.getAttribute('data-hxre'));
+        var h = K.paper.html($('#kSumPaper'));
         if (b.id === 'spr') K.paper.print(h, 'port'); else if (b.id === 'ssv') K.paper.save(h, '한장요약');
       });
+      $('#sum').addEventListener('change', function (e) { if (UI.hxSel(e.target, ctxS())) roomsSync(); });
       D.step = D.step;   /* 6그룹이 생긴 뒤 헤더 ≡ 를 다시 맞춘다 */
     }
-    var c = ctxS(), res = UI.rooms(c), pct = Math.round(res.lit / 23 * 100);
+    var c = ctxS(), hit = S.hoPicked ? null : UI.hoHit(c);
+    if (hit && hit.st === 'ok') { S.hoPicked = 1; UI.hoSet(c.pnu, hit.g.key); }   /* 065 — 주소의 호를 02 양식·호별 표의 기본 선택으로 한 번만 */
+    var res = UI.rooms(c), pct = Math.round(res.lit / 23 * 100);
     K.rooms = res; RB.set(res);
     $('#pb').style.width = pct + '%'; $('.prog').setAttribute('aria-valuenow', pct);
-    if (!$('#sum').hidden) { var h = UI.paperOne(c, res) + UI.acts('spr', 'ssv'), e = $('#kSumPaper'); if (e._h !== h) { e._h = h; e.innerHTML = h; } }
+    if (!$('#sum').hidden) { var h = UI.paperOne(c, res) + UI.acts('spr', 'ssv'), e = $('#kSumPaper'); if (e._h !== h) {
+        var a = document.activeElement, k = null; if (e.contains(a)) ['data-hsel', 'data-more', 'data-act'].forEach(function (n) { if (a.hasAttribute(n)) k = '[' + n + '="' + a.getAttribute(n) + '"]'; });
+        e._h = h; e.innerHTML = h; if (k && (k = e.querySelector(k))) k.focus({ preventScroll: true });
+      } }
   }
   /* 칸 안의 버튼 — 새 주소를 만들지 않고 원래 있던 버튼·링크를 그대로 누른다 */
   function roomAct(a) {
@@ -1238,8 +1328,9 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     });
     return Math.abs(sum) / 2;
   }
+  function hoReset(S) { S.ho = null; S.hoPicked = 0; S.hoCo = null; S.hoCoMiss = S.hoCoWait = 0; S.expoHo = []; S.expoHoMiss = S.expoHoWait = 0; S.flrs = null; S.flrMiss = S.flrWait = 0; S.stores = null; S.storeMiss = S.storeWait = 0; S.storeNote = ''; S.txList = null; S.txMiss = S.txWait = 0; }
   function book(c, pr, jb, my) {
-    var S = K.state; S.bookArgs = [c, pr, jb]; S.lad = null; S.chars = []; S.expos = []; S.ladMiss = S.expoMiss = S.expoWait = S.expoPart = 0;
+    var S = K.state; S.bookArgs = [c, pr, jb]; S.lad = null; S.chars = []; S.expos = []; S.ladMiss = S.expoMiss = S.expoWait = S.expoPart = 0; hoReset(S); S.ho = S.origPnu && S.origPnu !== pr.pnu ? null : parseHo(S.addr || S.refined);   /* 지도에서 다른 필지를 고르면 주소의 호는 쓰지 않는다 */
     return Promise.all([
       cap(K.ned('ladfrlList', pr.pnu, 'ladfrlVOList', null, true)).catch(function () { return 'err'; }),   /* 064 — '없음'과 '못 받음'을 구분 */
       cap(K.ned('getLandCharacteristics', pr.pnu, 'landCharacteristicss', { numOfRows: 30 })).catch(function () { return []; }),
@@ -1250,7 +1341,6 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       if (S.miss) delete S.miss.bldg;
       if (r[0] === 'err') { S.ladMiss = 1; r[0] = []; }
       S.lad = r[0][0] || {}; S.chars = r[1]; S.bookAt = Date.now();   /* 064 — 01 양식(축척·연도별 공시지가) */
-      if (r[3] !== 'err' && r[3].length) expoLoad(S, pr.pnu, my);
       var L = r[0][0] || {}, CH = (r[1].sort(function (a, b) { return String(b.stdrYear || '').localeCompare(String(a.stdrYear || '')); })[0]) || {};
       var jp = jigaPick(S.jiga, S.gosi, CH.pblntfPclnd, CH.stdrYear);   /* 033 — 최신 기준연도 우선 · 연도 병기 */
       if (jp.jg && (jp.jg !== S.jiga || String(jp.yr) !== String(S.gosi))) {
@@ -1266,7 +1356,9 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       if (jt0 > 0) setCell('jigatot', fmt(jt0) + (S.gosi ? ' <small>(' + esc(S.gosi) + ' 기준)</small>' : ''));
       setCell('area', ar ? num(ar, 1) + '㎡ (' + num(ar / 3.305785, 1) + '평)' + src : '');
       var q = r[2] && r[2][0] && r[2][0].properties, t = (r[3] === 'err' ? [] : (r[3] || [])).slice().sort(function (a, b) { return (+b.totArea || 0) - (+a.totArea || 0); })[0];
-      S.bldgRaw = t || q || null; S.titles = r[3] === 'err' ? [] : (r[3] || []); setCell('usejudge', useLine(S.titles));
+      S.bldgRaw = t || q || null; S.titles = r[3] === 'err' ? [] : (r[3] || []); S.bldgName = t ? String(t.bldNm || '') : '';
+      if (S.titles.length) extraLoad(S, c, pr.pnu, my);
+      setCell('usejudge', useLine(S.titles));
       var h;
       if (t || q) {
         t = t || {}; q = q || {};
@@ -1387,7 +1479,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     var pl = $('#kOut [data-c="perM"]'); if (pl && pl.previousElementSibling) pl.previousElementSibling.textContent = kind === '토지' ? '㎡당 단가(보정)' : '㎡당 중위';
     var wrap = $('#kOut [data-k="kindchips"]');
     if (wrap) Array.prototype.forEach.call(wrap.querySelectorAll('.chip'), function (c) { var on = c.getAttribute('data-kind') === kind; c.setAttribute('aria-pressed', on); if (on) wrap.scrollLeft = Math.max(0, c.offsetLeft - wrap.offsetLeft - 60); });
-    setCell('kind', esc(kind));
+    setCell('kind', esc(kind)); txLoad(kind, SVC[kind] || SVC['아파트'], my);
     var need = /아파트|오피스텔|빌라/.test(kind), row = $('#kAreaRow');
     if (row) row.hidden = !need;
     if (need && !(S.excl > 0)) {
@@ -1455,6 +1547,25 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       gemeLine();
       if (K.state.deed) renderGuard();
     });
+  }
+  /* 065 — 주변 최근 실거래 목록 : 면적·3건 조건 없이 있는 만큼(최신 5건). 시세 추정(S.price)과는 따로 */
+  function txTop(a, sc, S) {
+    var umd = (String(S.refined || '').match(/(\S+[동가리])\s+(?:산\s*)?\d/) || [])[1] || '', N = function (v) { return +String(v == null ? '' : v).replace(/[,\s]/g, '') || 0; }, land = sc[0] === 'RTMSDataSvcLandTrade';
+    var L = a.filter(function (x) {
+      if (String(x.cdealType || '').trim() === 'O') return false;
+      return sc[0] !== 'RTMSDataSvcNrgTrade' || (!String(x.shareDealingType || '').trim() && String(x.buildingType || '').trim() === '일반');
+    }).map(function (x) {
+      var fl = String(x.floor == null ? '' : x.floor).trim(), u = String(x.umdNm || '').trim();
+      return { o: N(x.dealYear) * 10000 + N(x.dealMonth) * 100 + N(x.dealDay), umd: u, ar: N(x[sc[1]]), amt: N(x.dealAmount) * 1e4, fl: land ? String(x.jimok || '').trim() || '-' : /^-?\d+$/.test(fl) ? (+fl < 0 ? '지하 ' + -fl : fl) + '층' : String(x.houseType || '').trim() || u || '-' };
+    }).filter(function (x) { return x.ar > 0 && x.amt > 0; }).sort(function (x, y) { return y.o - x.o; });
+    var same = L.filter(function (x) { return umd && x.umd.split(' ').pop() === umd; });
+    S.txWhere = same.length ? umd : '같은 시·군·구';
+    return (same.length ? same : L).slice(0, 5).map(function (x) { x.d = dstr(x.o); return x; });
+  }
+  function txLoad(kind, sc, my) {
+    var S = K.state, key = sc[0] + '|' + String(S.pnu || '').slice(0, 5); S.txList = null; S.txMiss = 0; S.txWait = S.pnu ? 1 : 0; if (!S.pnu) return;
+    function live() { return S.kind === kind && my === seq && K.state === S; }
+    cap(tx(sc[0], S.pnu.slice(0, 5)), 20000).then(function (a) { if (a.err) throw new Error(a.err); if (live()) S.txList = txTop(a, sc, S); }).catch(function () { delete txCache[key]; if (live()) S.txMiss = 1; }).then(function () { if (live()) { S.txWait = 0; roomsSoon(); } });
   }
   function gemeName() {   /* 041 — 지목에 맞는 말: 임야·토지에 '대지'라고 쓰지 않는다 */
     var S = K.state; if (S.kind !== '토지' && S.bldgRaw) return '대지';
@@ -2071,7 +2182,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   }
   function analyzeParcels(list) {
     var S = K.state, my = ++seq; if (!list || !list.length) return;
-    S.titles = S.touch = S.move = S.t0 = S.lad = null; S.chars = []; S.expos = []; S.slopeMiss = S.ladMiss = S.expoMiss = S.expoWait = S.expoPart = 0; if (S.miss) { delete S.miss.use; delete S.miss.bldg; }   /* 062 — 앞 필지의 건축물·접한 필지가 새 칸에 남지 않게 */
+    S.titles = S.touch = S.move = S.t0 = S.lad = null; S.chars = []; S.expos = []; S.slopeMiss = S.ladMiss = S.expoMiss = S.expoWait = S.expoPart = 0; hoReset(S); if (S.miss) { delete S.miss.use; delete S.miss.bldg; }   /* 062 — 앞 필지의 건축물·접한 필지가 새 칸에 남지 않게 */
     var prefix = String(S.refined || S.addr || '').replace(/\s*(?:산\s*)?\d+(?:-\d+)?\s*$/, '').trim();
     setCell('sale', '시세 확인 중…'); setCell('salewhy', '주변 실거래를 받는 중…');
     setCell('perM', ''); setCell('cnt', ''); setCell('gap', ''); setCell('gapnote', '');
@@ -2260,7 +2371,9 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       var h = '<div class="sheet"><div class="sh"><div class="shr"><b>' + esc(brand) + (label ? ' · ' + esc(label) : '') + (samp ? ' · 예시 화면' : '') + '</b><span>' + ymdDot() + '</span></div>'
         + '<div class="sha">' + esc(a || '주소 미입력') + '</div><div class="shs">autooneclick.com/kakao</div></div>';
       if (samp) h += '<p class="s" style="margin:0 0 8px;color:#6b5a00">' + esc(String(samp.textContent).replace(/\s+/g, ' ').trim()) + '</p>';
-      items.forEach(function (it) { h += itemHTML(it); });
+      var hc = label === '한페이지' && UI && !samp && K.state && K.state.pnu ? ctxS() : null, hh = hc && UI.hoHit(hc);
+      if (hc) h += UI.hoTop(hc) + UI.ext(hc, { stat: 1 });   /* 065 — 호실·건물 값이 먼저 */
+      items.forEach(function (it) { var t = itemHTML(it); h += hh && hh.st === 'ok' && it.id === 'book' ? t.replace('</h2>', '</h2><p class="s">토지 전체 기준 — ' + esc(hh.g.ho.replace(/호$/, '')) + '호 전유·공용·대지권은 위 「호실 요약」</p>') : t; });
       h += '<p class="sf">공개 지형·지적·공부 자료 기반 1차 참고용이며 법적 측량·인허가 결과가 아닙니다 · KTS 원클릭 · autooneclick.com</p></div>';
       return h;
     }
@@ -2301,6 +2414,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         if (!i) for (e = d.previousElementSibling; e; e = e.previousElementSibling) room -= e.offsetHeight + 24;
         room = Math.max(room, max * .6);
         function fill() { if (land) d.style.minHeight = Math.floor((room - 3) / z) + 'px'; }
+        if (d.classList.contains('kdoc-land')) return fill();   /* 651 — 토지·임야대장은 A4 규격·글자 크기를 지킨다(넘치면 쪽을 나눔) */
         for (fill(); z > .5 && d.getBoundingClientRect().height > room; ) { z -= .04; d.style.zoom = z.toFixed(2); fill(); }
       });
       p.style.cssText = css;
@@ -2320,7 +2434,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       });
     }
     K.paper = {
-      html: function (el) { var c = el.cloneNode(true); Array.prototype.forEach.call(c.querySelectorAll('.acts'), function (x) { x.remove(); }); Array.prototype.forEach.call(c.querySelectorAll('[id]'), function (x) { x.removeAttribute('id'); }); return finalize('<div class="paper out">' + c.innerHTML + '</div>', false); },
+      html: function (el) { var c = el.cloneNode(true); Array.prototype.forEach.call(c.querySelectorAll('.acts,.hxno'), function (x) { x.remove(); }); Array.prototype.forEach.call(c.querySelectorAll('[id]'), function (x) { x.removeAttribute('id'); }); return finalize('<div class="paper out">' + c.innerHTML + '</div>', false); },
       finalize: finalize,
       print: function (h, dir, opt) { printBox(h, dir === 'land' ? '@page{size:A4 landscape;margin:9mm}' : PORT, opt); },
       shot: function (h, addr, name) {   /* 화면 밖에 펼쳐서 뜬다 — 가로 스크롤 밖의 열도 잘리지 않게 */

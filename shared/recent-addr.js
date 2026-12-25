@@ -8,7 +8,13 @@
   var KEY='kts_recent_addr_v1', MAX=8;
 
   function norm(s){ return String(s==null?'':s).replace(/\s+/g,' ').trim() }
-  function keyOf(s){ return norm(s).replace(/\s+/g,'').toLowerCase() }
+  /* 650 — '서울특별시 …'와 '서울 …'은 같은 주소다: 시·도를 줄인 이름으로 맞춘 뒤 비교한다(PROV 는 아래 short() 와 같은 목록) */
+  function keyOf(s){
+    s=norm(s).replace(/^(서울|부산|대구|인천|대전|울산|세종)시(?=\s)/,'$1');   /* '광주시'는 경기도에도 있어 건드리지 않는다 */
+    var m=PROV.exec(s+' ');
+    if(m) s=m[1]+' '+s.slice(m[0].length);
+    return s.replace(/[\s,·]+/g,'').toLowerCase();
+  }
   function num(v){ if(v==null||v==='') return null; var n=+v; return isFinite(n)?n:null }
 
   function read(){
