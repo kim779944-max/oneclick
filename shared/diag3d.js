@@ -159,8 +159,26 @@
     document.head.appendChild(s);
   }
 
+  /* 068 — 명소는 정밀 3D(/landmark/…)로 연다. 예전 해·그림자 화면은 위쪽 [해·그림자] 단추로 그대로 볼 수 있다 */
+  var LM3 = [{ n: '63빌딩', lat: 37.5197, lon: 126.9402, r: 110, u: '/landmark/63/' }];
+  function landmark(o) {
+    if (o.sun) return null;
+    var hit = LM3.filter(function (m) { return Math.hypot((o.lat - m.lat) * 111132, (o.lon - m.lon) * 111320 * Math.cos(m.lat * Math.PI / 180)) < m.r; })[0];
+    if (!hit) return null;
+    var w = document.createElement('div'), f = document.createElement('iframe'), b = document.createElement('button'), ov = document.body.style.overflow, back = document.activeElement;
+    w.id = 'kLm3'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', hit.n + ' 3D'); w.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#05070d';
+    f.src = hit.u; f.title = hit.n + ' 3D'; f.allow = 'fullscreen'; f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0';
+    b.type = 'button'; b.textContent = '해·그림자'; b.style.cssText = 'position:absolute;top:14px;left:50%;transform:translateX(-50%);min-height:46px;padding:0 16px;border:1px solid #f0b45a66;border-radius:23px;background:#10141fd9;color:#f6ead2;font:600 15px/1 "Noto Sans KR","Apple SD Gothic Neo",sans-serif;cursor:pointer';
+    function msg(e) { if (e.origin === location.origin && e.data === 'kts-landmark-close') close(); }
+    function key(e) { if (e.key === 'Escape') close(); }
+    function close() { if (!w.isConnected) return; w.remove(); g.removeEventListener('message', msg); g.removeEventListener('keydown', key); document.body.style.overflow = ov; if (back && back.isConnected) back.focus({ preventScroll: true }); }
+    b.onclick = function () { close(); var c = {}; for (var k in o) c[k] = o[k]; c.sun = true; g.KTSDiag3D.open(c); };
+    g.addEventListener('message', msg); g.addEventListener('keydown', key); w.appendChild(f); w.appendChild(b); document.body.appendChild(w); document.body.style.overflow = 'hidden'; f.focus();
+    return Promise.resolve({ close: close });
+  }
   function open(o) {
     if (cur) return Promise.resolve(cur.api);
+    var lm = landmark(o); if (lm) return lm;
     css();
     HALF = HALF0;      /* 576 — 앞서 넓게본 반경이 남지 않게 매번 기본 250m에서 시작 */
     var lat = +o.lat, lon = +o.lon, mx = 111320 * Math.cos(lat * RAD), box = [0, 0, 0, 0];
