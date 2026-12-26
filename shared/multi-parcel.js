@@ -1123,7 +1123,8 @@
       bk.name = '토지·건축물 대장 확인 조서'; bk.addr = addrOf(c, u, F);
       bk.head = function (g, k, n) {
         say(g, bk.name, x0, mm(19.5), 6.2, 900, '#0B1526');
-        if (n > 1) { var w1 = g.measureText(bk.name).width; say(g, '(' + n + '쪽 중 제' + (k + 1) + '쪽)', x0 + w1 + mm(3), mm(19.5), 3.4, 700, '#555'); }
+        var tot = bk.pgAll || n;   /* D3 — 조서만 세지 않고 미리보기 전체(5대 요약 포함) 쪽수로 센다 */
+        if (tot > 1) { var w1 = g.measureText(bk.name).width; say(g, '(총 ' + tot + '쪽 중 제' + ((bk.pgOff || 0) + k + 1) + '쪽)', x0 + w1 + mm(3), mm(19.5), 3.4, 700, '#555'); }
         say(g, iso() + ' · KTS 원클릭', bk.W - x0, mm(15.5), 3.4, 800, '#222', 'right'); say(g, '참고용 · 법적 효력 없음', bk.W - x0, mm(20.5), 2.9, 700, '#777', 'right');
         say(g, bk.addr + (F.area ? '   ·   ' + F.areaT : '') + (F.zone !== '미확인' ? '   ·   ' + F.zone : ''), x0, mm(27), 3.7, 800, '#111', 'left', bk.W - mm(24));
         say(g, '지목 ' + F.mok + '    대장 ' + F.book, x0, mm(31.2), 2.8, 700, '#555'); rule(g, bk, mm(33.4));
@@ -1219,10 +1220,11 @@
     }
     /* 미리보기 한 벌 → [{ name, draw(그리기) }] — 쪽수는 그리기 전에 정해진다 */
     function pagesOf(c, res, port, drawMap, o) {
-      o = o || {}; var out = [], many = c.parcels && c.parcels.length > 1 || c.mode === 'multi', L = many ? units(c) : [c];
-      function add(bk) { bk.pages.forEach(function (_, i) { out.push({ name: bk.name + (many && bk.addr ? ' (' + (bk.addr.match(/(산 )?[^ ]+$/) || [bk.addr])[0] + ')' : ''), w: bk.W, h: bk.H, draw: function () { return render(bk, i, drawMap); } }); }); }
+      o = o || {}; var out = [], books = [], many = c.parcels && c.parcels.length > 1 || c.mode === 'multi', L = many ? units(c) : [c];
+      function add(bk) { books.push({ bk: bk, at: out.length }); bk.pages.forEach(function (_, i) { out.push({ name: bk.name + (many && bk.addr ? ' (' + (bk.addr.match(/(산 )?[^ ]+$/) || [bk.addr])[0] + ')' : ''), w: bk.W, h: bk.H, draw: function () { return render(bk, i, drawMap); } }); }); }
       if (o.sum !== false) add(sumBook(c, res, port, o));
       if (o.law !== false) L.forEach(function (u, i) { if (u.st !== 'fail') add(lawBook(c, u, i, port)); });
+      books.forEach(function (x) { x.bk.pgAll = out.length; x.bk.pgOff = x.at; });   /* D3 — 머리 쪽수 = 미리보기 전체 쪽 기준 */
       return out;
     }
 
