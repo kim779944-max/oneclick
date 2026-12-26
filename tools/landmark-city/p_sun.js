@@ -1,0 +1,3 @@
+function solar(date,min){const d=date.split('-'),N=Math.round((Date.UTC(+d[0],d[1]-1,+d[2])-Date.UTC(+d[0],0,0))/864e5),dec=23.45*Math.sin(RD*360*(284+N)/365)*RD,b=RD*360*(N-81)/364,eot=9.87*Math.sin(2*b)-7.53*Math.cos(b)-1.5*Math.sin(b),off=(LON-135)*4+eot,f=LAT*RD,h=((min+off)/60-12)*15*RD;
+ const alt=Math.asin(Math.max(-1,Math.min(1,Math.sin(f)*Math.sin(dec)+Math.cos(f)*Math.cos(dec)*Math.cos(h)))),az=Math.atan2(Math.sin(h),Math.cos(h)*Math.sin(f)-Math.tan(dec)*Math.cos(f))/RD+180;return{alt:alt/RD,az:(az+360)%360}}
+const sunDir=(q,o)=>{const a=q.alt*RD,z=q.az*RD;return o.set(Math.sin(z)*Math.cos(a),Math.sin(a),-Math.cos(z)*Math.cos(a))};

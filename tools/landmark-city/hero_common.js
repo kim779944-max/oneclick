@@ -1,0 +1,3 @@
+/* 돌려 깎은 몸체 */
+const lathe=(pr,N,sx)=>{const pos=[],nor=[],k=[],a=[],ix=[];for(let i=0;i<pr.length-1;i++){const[r0,y0,K]=pr[i],[r1,y1]=pr[i+1],dy=y1-y0,dr=r1-r0,l=Math.hypot(dy,dr)||1,b=pos.length/3;for(let j=0;j<=N;j++){const t=j/N*6.28318,c=Math.cos(t),s=Math.sin(t);for(const[r,y]of[[r0,y0],[r1,y1]]){pos.push(c*r,TY+y,s*r);nor.push(c*dy/l,-dr/l,s*dy/l);k.push(K);a.push(j/N,y)}if(j<N){const q=b+j*2;ix.push(q,q+1,q+2,q+2,q+1,q+3)}}}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setAttribute('aK',new T.Float32BufferAttribute(k,1));g.setAttribute('aA',new T.Float32BufferAttribute(a,2));g.setIndex(ix);return g};
