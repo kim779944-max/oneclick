@@ -2870,6 +2870,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       v['주의사항'] = hxChecks(null, res, c);
       return v;
     }
+    function hxFile(s) { return String(s || '').replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 48).replace(/_+$/g, '') || '1초진단'; }
     function hxSave() {
       var K2 = g.KTSKordocForm;
       if (!K2 || typeof K2.fillHwpx !== 'function') { toast('한글 저장 도구를 불러오지 못했습니다 — 잠시 뒤 새로고침해 주세요'); return; }
@@ -2885,7 +2886,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         if (!out.ok) throw new Error(out.error || 'fill');
         var blob = new Blob([out.buffer], { type: 'application/hwp+zip' });
         var base = clean((c.mode === 'multi' && o && o.addr) || (c.addr || '') + (hxHoLabel(c) ? ' ' + hxHoLabel(c) : ''));
-        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (base || '1초진단') + '_5대공부.hwpx';
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = hxFile(base) + '_5대공부.hwpx';
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 8000);
         toast('한글 파일(.hwpx)로 저장했습니다 · ' + out.filled.length + '칸 · 미일치 ' + out.unmatched.length);
