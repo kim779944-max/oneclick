@@ -93,10 +93,11 @@ vec3 day(vec3 c,vec3 p){vec3 o=lift(c);float au=step(distance(p.xy,gold.xy),gold
 vec2 uv=v_textureCoordinates;vec3 e=eye(uv),r=eye(uv+vec2(px.x,0.)),q=eye(uv-vec2(px.x,0.)),t=eye(uv+vec2(0.,px.y)),b=eye(uv-vec2(0.,px.y));
 vec3 dx=abs(r.z-e.z)<abs(e.z-q.z)?r-e:e-q,dy=abs(t.z-e.z)<abs(e.z-b.z)?t-e:e-b,n=normalize(mat3(toL)*cross(dx,dy)),V=normalize(mat3(toL)*e);if(dot(n,V)>0.)n=-n;if(p.z<kk.z+45.&&distance(p.xy,gold.xy)>43.)return o;
 float wl=smoothstep(.55,.30,abs(n.z));if(wl<.01)return o;float h=clamp((p.z-kk.z)/245.,0.,1.),l=pow(clamp(dot(c,vec3(.3,.59,.11)),0.,1.),.6),f=max(dot(normalize(n.xy+1e-4),vec2(.97,.24)),0.);
-vec3 R=reflect(V,normalize(vec3(n.xy,0.)));float up=clamp(R.z+.18+h*.42,0.,1.),fr=.40+.4*pow(1.-abs(dot(V,n)),3.);
-vec3 g=mix(vec3(.34,.215,.085),vec3(.93,.655,.27),clamp(.10+.72*f+.30*l,0.,1.))*mix(.80,1.10,h);
-g=mix(g,mix(vec3(.93,.80,.58),vec3(.50,.60,.70),smoothstep(.12,.62,up))*mix(.50,1.10,f),fr*(.55+.45*smoothstep(-.5,.9,sin(p.z*.021+dot(p.xy,vec2(.05,-.04))+1.2))));
-g+=vec3(1.,.82,.46)*pow(f,3.)*smoothstep(.35,.95,h)*.20;
+vec3 R=reflect(V,normalize(vec3(n.xy,0.)));float up=clamp(R.z+.18+h*.42,0.,1.);
+vec3 g=mix(vec3(.17,.105,.042),vec3(.90,.62,.235),clamp(.10+.66*f+.34*l,0.,1.));
+float sk=smoothstep(-.30,.60,sin(p.z*.026+dot(p.xy,vec2(.09,-.07))+1.0)+.45*sin(p.z*.071-dot(p.xy,vec2(.05,.11))));
+vec3 rs=mix(vec3(1.,.88,.58),vec3(.92,.86,.70),smoothstep(.10,.55,up));g=mix(g,rs*mix(.60,1.05,f),(.05+.42*sk)*mix(.45,1.,h));
+g+=vec3(1.,.80,.38)*pow(f,3.)*exp(-pow((h-.62)*4.,2.))*.20;
 float a=atan(n.y,n.x),u=dot(p.xy,vec2(-sin(a),cos(a))),nr=smoothstep(1100.,420.,length(e));
 g*=1.-nr*.13*smoothstep(.28,.44,abs(fract((p.z-kk.z)/3.7)-.5));g*=1.-nr*.07*smoothstep(.34,.47,abs(fract(u/3.)-.5));
 g*=.97+.06*hs(vec3(floor((p.z-kk.z)/3.7),floor(u/3.),3.));
