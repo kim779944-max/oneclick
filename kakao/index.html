@@ -196,7 +196,18 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 #kMapView{position:fixed;inset:0;z-index:9980;display:flex;flex-direction:column;height:100vh;height:100dvh;background:#0B1526;color:var(--ink);overflow:hidden;overscroll-behavior:contain;touch-action:none}
 .kmvh{display:flex;align-items:center;gap:8px;flex:none;height:48px;padding:0 6px 0 12px;border-bottom:1px solid var(--line)}.kmvh b{flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kmvh .mapmode{position:static;flex:none}
 .kmvx{flex:none;width:44px;height:44px;border:0;background:transparent;color:var(--ink);font-size:26px;line-height:1;cursor:pointer}
-.kmvb{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}.kmvb canvas{display:block;flex:none;cursor:pointer;touch-action:none}
+.kmvb{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}.kmvb canvas{display:block;flex:none;cursor:grab;touch-action:none}.kmvb canvas.drag{cursor:grabbing}
+.kmvc{position:absolute;right:10px;bottom:12px;z-index:3;display:flex;flex-direction:column;gap:6px}
+.kmvc button{display:flex;align-items:center;justify-content:center;width:42px;height:42px;border:1px solid rgba(255,255,255,.2);border-radius:12px;background:rgba(15,25,48,.94);color:#fff;font-family:inherit;font-size:22px;font-weight:800;line-height:1;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.35);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.kmvc button:active{background:var(--acc);border-color:var(--acc)}
+.kmvc button.hm{width:auto;height:36px;padding:0 9px;font-size:12px;letter-spacing:-.02em;white-space:nowrap}
+.kmvl{display:flex;gap:6px;margin-top:6px}
+.kmvl a{flex:1 1 0;min-width:0;min-height:38px;display:flex;align-items:center;justify-content:center;padding:4px 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:13px;font-weight:800;line-height:1.2;text-decoration:none;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+.kmvl a:active{border-color:var(--acc)}
+.kmvl a.sl{color:#ffb27a;border-color:rgba(255,107,0,.55)}
+.exlnk{display:flex;gap:6px;max-width:760px;margin:8px auto 0}
+.exlnk a{flex:1 1 0;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;padding:6px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font-size:14px;font-weight:800;text-decoration:none;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+.exlnk a:active{border-color:var(--acc)}
 .kmvf{flex:none;padding:6px 12px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}.kmvf .mapst{position:static;padding:0;background:none;color:var(--mute);font-size:12px}.kmvf .maplegend{margin-top:2px;line-height:1.5}.kmvf .mapsel{margin-top:6px}.kmvf .mapsel button{min-height:40px}
 /* ── 저장 한 장(시트) ── */
 .sheet{--panel:#fff;--ink:#191919;--mute:#5f5f5f;--off:#f6f6f6;--line:#e6e6e6;--hi:#fff1e6;--badt:#c23a25;--good:#14754e;--warnt:#a1521f;width:520px;max-width:100%;background:#fff;color:#191919;padding:14px;font:13.5px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
@@ -410,6 +421,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 
     <a class="btn" id="kCta" href="/slope/" target="_blank" rel="noopener">경사도 · 맹지 정밀분석 →</a>
     <a class="btn todiag" id="kToDiag" href="/diag/?from=kakao_diag">무료로 계속 — 종합진단·한방발급 →</a>
+    <p class="exlnk" id="kExlnk"><a id="kExArea" href="/area/" target="_blank" rel="noopener">📐 면적 그리기</a><a id="kExSlope" href="/slope/" target="_blank" rel="noopener">⛰ 경사도</a></p>
     <p class="note" id="kNote"></p>
     <div id="kmCta"></div><!-- 036 결과 하단 → 크몽 올인원 (#kNote 바깥 별도 요소) -->
   </section>
@@ -1087,7 +1099,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       } }
   }
   function tuckCards(o, on) {   /* 658 — 결과 카드(예전 목록)에서도 집합건물이면 경사도·맹지 카드를 맨 아래 접힌 코너로 */
-    var x = o && o.querySelector('.kXtra'), q = $('#kCta'); if (q && /\/slope\//.test(q.href)) q.style.display = on ? 'none' : '';
+    var x = o && o.querySelector('.kXtra'), q = $('#kCta'); if (q && /\/slope\//.test(q.href)) { q.style.display = on ? 'none' : ''; var ex = $('#kExlnk'); if (ex) ex.style.display = on ? 'none' : ''; }
     var ad = $('#kmCta .km-t');   /* 광고 문구의 '경사도'도 집합건물에서는 뺀다(원문은 보관했다가 토지에서 되돌림) */
     if (ad) { if (!ad._t) ad._t = ad.textContent; var at = on ? ad._t.replace('경사도+', '') : ad._t; if (ad.textContent !== at) ad.textContent = at; }
     if (!o || !!x === on) return;
@@ -1147,6 +1159,8 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         + '<a class="btn toolbtn" id="kDrone" href="/tour/?addr=' + e3 + '&q=' + e3 + '&b3d=sat&from=kakao_land" target="_blank" rel="noopener">🚁 3D 드론뷰</a>'
         + '<a class="btn toolbtn" id="kCity" href="/tour/?addr=' + e3 + '&q=' + e3 + '&b3d=city&from=kakao_land" target="_blank" rel="noopener">🏢 도심 3D · 이 건물</a>'
         + '<button type="button" class="btn toolbtn" id="kSun3d" aria-haspopup="dialog">☀️ 3D 일조·지형 보기</button>'
+        + '<a class="btn toolbtn" id="kArea" href="/area/?q=' + e3 + '&from=kakao_area" target="_blank" rel="noopener">📐 면적 그리기</a>'
+        + '<a class="btn toolbtn" id="kSlope" href="/slope/?q=' + e3 + '&from=kakao_slope" target="_blank" rel="noopener">⛰ 경사도</a>'
         + '</div>') + '</div>'
       + (UI ? '<div id="kSig" class="ks" aria-live="off">' + UI.tabs('tRooms', 'tSum', 'rooms', 'sum') + '<div id="rooms" role="tabpanel" aria-labelledby="tRooms"></div><div id="sum" role="tabpanel" aria-labelledby="tSum" hidden><div class="paper" id="kSumPaper"></div></div></div>' : '');
   }
@@ -2003,9 +2017,16 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   function set3dLinks(addr) {
     var S3 = K.state; if (S3 && P.get('s3d') === '1' && !S3.__s3dAuto) { S3.__s3dAuto = 1; setTimeout(openSun3d, 0); }   /* 공유 링크 복원 */
     var e = encodeURIComponent(String(addr || '').trim()); if (!e) return;
-    var a = document.getElementById('kDrone'), b = document.getElementById('kCity');
+    var a = document.getElementById('kDrone'), b = document.getElementById('kCity'), ar = document.getElementById('kArea'), sl = document.getElementById('kSlope');
+    var ma = document.getElementById('kMapArea'), ms = document.getElementById('kMapSlope'), ea = document.getElementById('kExArea'), es = document.getElementById('kExSlope');
     if (a) a.href = '/tour/?addr=' + e + '&q=' + e + '&b3d=sat&from=kakao_land';
     if (b) b.href = '/tour/?addr=' + e + '&q=' + e + '&b3d=city&from=kakao_land';
+    if (ar) ar.href = '/area/?q=' + e + '&from=kakao_area';
+    if (sl) sl.href = '/slope/?q=' + e + '&from=kakao_slope';
+    if (ma) ma.href = '/area/?q=' + e + '&from=kakao_area';
+    if (ms) ms.href = '/slope/?q=' + e + '&from=kakao_slope';
+    if (ea) ea.href = '/area/?q=' + e + '&from=kakao_area';
+    if (es) es.href = '/slope/?q=' + e + '&from=kakao_slope';
   }
   /* 532 — 위성 타일: 국내 위성은 국토정보(Vworld Satellite)를 먼저 쓴다.
    *  해외 ArcGIS World_Imagery 는 국내 소형 필지 확대(z19 이상)에서 타일이 없어
@@ -2120,14 +2141,15 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     if (!cv || !mp) return Promise.resolve(0);
     token = token || { my: ++mapSeq, screen: true };
     var S = K.state, g = cv.getContext('2d'), R = token.k || 1, W = cv.width / R, H = cv.height / R;   /* R: 화면 해상도 배율(그림 좌표는 늘 720×520) */
-    var z = Math.min(mp.z || 19, mp.src === 'esri' ? 18.4 : 19.4), my = token.my;
-    var t = { x: lon2x(mp.cx, z) - W / 2, y: lat2y(mp.cy, z) - H / 2 };
+    var cam = token.cam || mp;   /* 107 — 지도 창(#kMapView)은 손으로 밀고 확대한 카메라(token.cam)로, 저장·미리보기·인쇄는 mp 그대로 */
+    var z = Math.min(cam.z || 19, mp.src === 'esri' ? 18.4 : 19.4), my = token.my;
+    var t = { x: lon2x(cam.cx, z) - W / 2, y: lat2y(cam.cy, z) - H / 2 };
     function px(lon, lat) { return [lon2x(lon, z) - t.x, lat2y(lat, z) - t.y]; }
     function alive() { return !token.screen || token.my === mapSeq; }
     g.setTransform(R, 0, 0, R, 0, 0); g.fillStyle = '#F7F3EA'; g.fillRect(0, 0, W, H);
     function overlay() {
       if (!alive()) return;
-      if (!mp.hb) return mapInk(g, { W: W, H: H, z: z, px: px, view: view, items: mp.items, sel: mp.sel, role: mp.role || {}, own: (S.parcels || []).map(function (p) { var it = mp.items.filter(function (x) { return x.pnu === p.pnu; })[0] || {}; return { pnu: p.pnu, no: it.no || p.jibun, mok: it.mok || (p.pnu === S.pnu ? String(S.jimok || '').replace(/^임야$/, '임') : ''), rings: p.rings }; }), u: token.t || 1, lat: mp.cy });   /* 089 — 그림 위 글씨까지 한 함수로 */
+      if (!mp.hb) return mapInk(g, { W: W, H: H, z: z, px: px, view: view, items: mp.items, sel: mp.sel, role: mp.role || {}, own: (S.parcels || []).map(function (p) { var it = mp.items.filter(function (x) { return x.pnu === p.pnu; })[0] || {}; return { pnu: p.pnu, no: it.no || p.jibun, mok: it.mok || (p.pnu === S.pnu ? String(S.jimok || '').replace(/^임야$/, '임') : ''), rings: p.rings }; }), u: token.t || 1, lat: cam.cy });   /* 089 — 그림 위 글씨까지 한 함수로 */
       mp.items.forEach(function (it) {
         var st = roleStyle(view, !!mp.sel[it.pnu], (mp.role || {})[it.pnu]);
         g.beginPath();
@@ -2164,11 +2186,11 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   }
   function mapDraw() {
     var S = K.state, mp = S.map; if (!mp) return;
-    var cv = document.getElementById('kMap'); if (!cv) return;
-    var my = ++mapSeq;
-    return paintMap(cv, mp, mp.view, { my: my, screen: true, k: cv.width / MAPW, t: Math.max(1, Math.min(2, MAPW / (cv.clientWidth || MAPW))) }).then(function (miss) {
+    var cv = document.getElementById('kMap'); if (!cv || !MVW) return;
+    var my = ++mapSeq, cam = MVW.cam;
+    return paintMap(cv, mp, mp.view, { my: my, screen: true, k: cv.width / MAPW, t: Math.max(1, Math.min(2, MAPW / (cv.clientWidth || MAPW))), cam: cam }).then(function (miss) {
       if (my !== mapSeq) return;
-      if (miss > 0 && mp.src !== 'esri') { mp.src = 'esri'; mapDraw(); return; }   /* 532 — Vworld 가 비면 ArcGIS z18 로 자동 전환 */
+      if (miss > 0 && mp.src !== 'esri') { mp.src = 'esri'; if (MVW && MVW.cam && MVW.cam.z > 18.4) MVW.cam.z = 18.4; mapDraw(); return; }   /* 532 — Vworld 가 비면 ArcGIS z18 로 자동 전환 */
       var st = document.getElementById('kMapSt');
       if (st && /지도를 누르면|필지를 누르면/.test(st.textContent)) st.textContent = (mp.view === 'sat' ? '위성' : '지적도') + (mp.src === 'esri' ? '(대체)' : '') + ' · 필지를 누르면 선택';
     });
@@ -2189,9 +2211,10 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     var S = K.state, mp = S.map; if (!mp) return Promise.resolve([]);
     if (mp.items && mp.items.length) return Promise.resolve(mp.items);
     if (mp.loading) return mp.loading;
-    var dj = 110, dA = dj / 111132, dO = dj / (111320 * Math.cos(mp.cy * RAD));
-    mp.loading = K.feat('LP_PA_CBND_BUBUN', 'BOX(' + [mp.cx - dO, mp.cy - dA, mp.cx + dO, mp.cy + dA].join(',') + ')', 300).then(function (fs) {
+    var dj = 110, dA = dj / 111132, dO = dj / (111320 * Math.cos(mp.cy * RAD)), box = { minx: mp.cx - dO, miny: mp.cy - dA, maxx: mp.cx + dO, maxy: mp.cy + dA };
+    mp.loading = K.feat('LP_PA_CBND_BUBUN', 'BOX(' + [box.minx, box.miny, box.maxx, box.maxy].join(',') + ')', 300).then(function (fs) {
       if (K.state !== S) return [];
+      mp.bb = box;   /* 107 — 어디까지 필지를 불러 두었는지(끌어서 멀리 가면 주변을 더 받는다) */
       mp.items = mapItems(fs || []);
       var have = {}; mp.items.forEach(function (it) { have[it.pnu] = 1; });
       (S.parcels || []).forEach(function (p) {
@@ -2274,28 +2297,186 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   }
   /* 659 — 지도 전용 화면. 결과 화면을 모두 가리고 그림을 화면에 꼭 맞춘다(스크롤 0) */
   var MVW = null;
+  /* 107 — 지도 창 안에서만 손으로 밀기·두 손가락 확대·마우스 휠·+/−/원래대로.
+     카메라는 MVW.cam 에 따로 둔다 — mp.cx/cy/z 는 그대로라 [미리보기]·인쇄(mapSnap→mapFit) 그림은 바뀌지 않는다. */
+  function mvZmax(mp) { return mp.src === 'esri' ? 18.4 : 19.4; }
+  function mvClampZ(mp, z) { return Math.max(15, Math.min(mvZmax(mp), z)); }
+  function mvBound(cam) { cam.cx = Math.max(123.5, Math.min(132.5, cam.cx)); cam.cy = Math.max(32.5, Math.min(43.5, cam.cy)); }
+  function mvApplyTf() {
+    var cv = document.getElementById('kMap'); if (!cv || !MVW) return;
+    var f = MVW.tf;
+    if (!f || (f.k === 1 && !f.tx && !f.ty)) { cv.style.transform = ''; return; }
+    cv.style.transformOrigin = '0 0';
+    cv.style.transform = 'translate(' + f.tx.toFixed(2) + 'px,' + f.ty.toFixed(2) + 'px) scale(' + f.k.toFixed(4) + ')';
+  }
+  function mvTfStart() {   /* 손대기 전 카메라를 기준으로 잡는다 */
+    if (MVW.g0) return;
+    MVW.g0 = { cx: MVW.cam.cx, cy: MVW.cam.cy, z: MVW.cam.z };
+    MVW.tf = { k: 1, tx: 0, ty: 0 };
+  }
+  function mvCommit() {   /* 화면에 바로 보여 준 변형(translate·scale)을 카메라로 확정 */
+    var mp = K.state.map, cv = document.getElementById('kMap');
+    if (!mp || !cv || !MVW || !MVW.g0 || !MVW.tf) return false;
+    var f = MVW.tf, g0 = MVW.g0, cssw = cv.clientWidth, cssh = cv.clientHeight;
+    if (!cssw || !cssh) return false;
+    var s = MAPW / cssw, k = f.k > 0 ? f.k : 1, z0 = g0.z;
+    var nz = mvClampZ(mp, z0 + Math.log(k) / Math.LN2), q = Math.pow(2, nz - z0);
+    var px0 = (cssw / 2 - f.tx) / k, py0 = (cssh / 2 - f.ty) / k;
+    var wx = (lon2x(g0.cx, z0) + (px0 - cssw / 2) * s) * q, wy = (lat2y(g0.cy, z0) + (py0 - cssh / 2) * s) * q;
+    MVW.cam.z = nz; MVW.cam.cx = x2lon(wx, nz); MVW.cam.cy = y2lat(wy, nz); mvBound(MVW.cam);
+    MVW.tf = null; MVW.g0 = null; mvApplyTf();
+    return true;
+  }
+  function mvRedraw() { if (!MVW) return; mapDraw(); mvEnsureItems(); }
+  function mvZoomAt(mx, my, dz) {   /* 캔버스 왼쪽 위 기준 (mx, my) 를 중심으로 dz 만큼 확대 */
+    var mp = K.state.map, cv = document.getElementById('kMap'); if (!mp || !cv || !MVW) return;
+    mvTfStart();
+    var z0 = MVW.g0.z, f = MVW.tf, kmin = Math.pow(2, 15 - z0), kmax = Math.pow(2, mvZmax(mp) - z0);
+    var nk = Math.max(kmin, Math.min(kmax, f.k * Math.pow(2, dz))), r = nk / f.k;
+    if (r === 1) return;
+    f.tx = r * (f.tx - mx) + mx; f.ty = r * (f.ty - my) + my; f.k = nk;
+    mvApplyTf();
+  }
+  function mvWheel(e) {
+    if (!MVW) return;
+    var mp = K.state.map, cv = document.getElementById('kMap'); if (!mp || !cv) return;
+    var r = cv.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+    var dy = e.deltaY || 0; if (e.deltaMode === 1) dy *= 33; else if (e.deltaMode === 2) dy *= 400;
+    if (!dy) return;
+    var t0 = MVW.tf;
+    mvZoomAt(e.clientX - r.left + (t0 ? t0.tx : 0), e.clientY - r.top + (t0 ? t0.ty : 0), Math.max(-0.5, Math.min(0.5, -dy / 400)));
+    clearTimeout(MVW.wt);
+    MVW.wt = setTimeout(function () { if (!MVW || !MVW.tf || Object.keys(MVW.ptr).length) return; mvCommit(); mvRedraw(); }, 260);
+  }
+  function mvPtrs() { var a = []; for (var id in MVW.ptr) a.push({ x: MVW.ptr[id].x, y: MVW.ptr[id].y }); return a; }
+  function mvDist(a, b) { return Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)) || 1; }
+  function mvDown(cv, e) {
+    if (!MVW || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    clearTimeout(MVW.wt); e.preventDefault();
+    try { cv.setPointerCapture(e.pointerId); } catch (_) { }
+    MVW.ptr[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var ids = Object.keys(MVW.ptr);
+    if (ids.length === 1) { MVW.tap = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }; MVW.pinch = null; }
+    else if (ids.length === 2) {
+      var a = mvPtrs(), r = cv.getBoundingClientRect(); mvTfStart();
+      var tf = MVW.tf;
+      MVW.pinch = { d: mvDist(a[0], a[1]), x: (a[0].x + a[1].x) / 2 - r.left + tf.tx, y: (a[0].y + a[1].y) / 2 - r.top + tf.ty, k: tf.k, tx: tf.tx, ty: tf.ty };
+      if (MVW.tap) MVW.tap.moved = true;
+    }
+  }
+  function mvMove(cv, e) {
+    if (!MVW || !MVW.ptr[e.pointerId]) return;
+    MVW.ptr[e.pointerId].x = e.clientX; MVW.ptr[e.pointerId].y = e.clientY;
+    var ids = Object.keys(MVW.ptr);
+    if (ids.length >= 2) {   /* 두 손가락 — 벌린 비율만큼 확대, 가운데가 움직이면 같이 민다 */
+      if (!MVW.pinch || !MVW.g0) return;
+      e.preventDefault();
+      var a = mvPtrs(), r = cv.getBoundingClientRect(), mp = K.state.map, p = MVW.pinch, z0 = MVW.g0.z, cur = MVW.tf || p;
+      var mx = (a[0].x + a[1].x) / 2 - r.left + cur.tx, my = (a[0].y + a[1].y) / 2 - r.top + cur.ty;
+      var nk = Math.max(Math.pow(2, 15 - z0), Math.min(Math.pow(2, mvZmax(mp) - z0), p.k * mvDist(a[0], a[1]) / p.d)), f = nk / p.k;
+      MVW.tf = { k: nk, tx: f * (p.tx - p.x) + mx, ty: f * (p.ty - p.y) + my };
+      mvApplyTf(); return;
+    }
+    if (MVW.tap && MVW.tap.id === e.pointerId) {
+      var dx = e.clientX - MVW.tap.x, dy = e.clientY - MVW.tap.y;
+      if (!MVW.tap.moved) {
+        if (Math.sqrt(dx * dx + dy * dy) < 8) return;   /* 8px 안은 누르기(필지 선택) */
+        MVW.tap.moved = true; mvTfStart(); MVW.tap.tx0 = MVW.tf.tx; MVW.tap.ty0 = MVW.tf.ty;
+        cv.classList.add('drag');
+      }
+      e.preventDefault();
+      MVW.tf.tx = MVW.tap.tx0 + dx; MVW.tf.ty = MVW.tap.ty0 + dy;
+      mvApplyTf();
+    }
+  }
+  function mvUp(cv, e) {
+    if (!MVW || !MVW.ptr[e.pointerId]) return;
+    delete MVW.ptr[e.pointerId];
+    try { cv.releasePointerCapture(e.pointerId); } catch (_) { }
+    var ids = Object.keys(MVW.ptr); cv.classList.remove('drag');
+    if (MVW.pinch) {
+      if (ids.length < 2) {
+        MVW.pinch = null; MVW.tap = null;
+        if (MVW.tf && (MVW.tf.k !== 1 || MVW.tf.tx || MVW.tf.ty)) { mvCommit(); mvRedraw(); }
+      }
+      return;
+    }
+    if (MVW.tap && MVW.tap.id === e.pointerId) {
+      var t = MVW.tap; MVW.tap = null;
+      if (t.moved) { MVW.picked = 1; setTimeout(function () { if (MVW) MVW.picked = 0; }, 400); if (mvCommit()) mvRedraw(); }   /* 끌고 나면 뒤따라오는 click 은 누르기로 치지 않는다 */
+      else if (e.type === 'pointerup') { MVW.picked = 1; mapPickAt(e.clientX, e.clientY); setTimeout(function () { if (MVW) MVW.picked = 0; }, 600); }
+    }
+  }
+  function mvStep(dir) {   /* +/− 버튼 — 가운데를 중심으로 0.8 단계 */
+    var mp = K.state.map, cv = document.getElementById('kMap'); if (!mp || !cv || !MVW) return;
+    clearTimeout(MVW.wt);
+    if (MVW.tf && mvCommit() && !Object.keys(MVW.ptr).length) mvRedraw();
+    if (Object.keys(MVW.ptr).length) return;
+    var z0 = MVW.cam.z, nz = mvClampZ(mp, z0 + dir * 0.8); if (nz === z0) return;
+    var k = Math.pow(2, nz - z0), w = cv.clientWidth, h = cv.clientHeight;
+    MVW.g0 = { cx: MVW.cam.cx, cy: MVW.cam.cy, z: z0 };
+    MVW.tf = { k: k, tx: (w / 2) * (1 - k), ty: (h / 2) * (1 - k) };
+    mvCommit(); mvRedraw();
+  }
+  function mvReset() {   /* 원래대로 — 처음 맞춘 중심·배율 */
+    var mp = K.state.map; if (!mp || !MVW) return;
+    clearTimeout(MVW.wt); MVW.tf = null; MVW.g0 = null; MVW.pinch = null; MVW.tap = null;
+    MVW.cam.cx = MVW.home.cx; MVW.cam.cy = MVW.home.cy; MVW.cam.z = Math.min(MVW.home.z, mvZmax(mp));
+    mvApplyTf(); mapDraw(); mvEnsureItems();
+  }
+  function mvEnsureItems() {   /* 보이는 범위가 불러 둔 필지 상자 밖으로 나가면 그 자리 주변 필지를 더 받는다(선택 mp.sel 은 그대로) */
+    var S = K.state, mp = S.map, cam = MVW && MVW.cam; if (!mp || !cam || !mp.bb) return;
+    var bb = mp.bb, mpp = 156543.03392 * Math.cos(cam.cy * RAD) / Math.pow(2, cam.z);
+    var hw = MAPW / 2 * mpp * 0.85, hh = MAPH / 2 * mpp * 0.85;
+    if (cam.cx - hw > bb.minx && cam.cx + hw < bb.maxx && cam.cy - hh > bb.miny && cam.cy + hh < bb.maxy) return;
+    if (mp.rloading) { mp.ragain = 1; return; }
+    var djx = Math.max(110, MAPW / 2 * mpp * 1.15), djy = Math.max(110, MAPH / 2 * mpp * 1.15);
+    var dA = djy / 111132, dO = djx / (111320 * Math.cos(cam.cy * RAD)), box = { minx: cam.cx - dO, miny: cam.cy - dA, maxx: cam.cx + dO, maxy: cam.cy + dA };
+    mp.rloading = 1;
+    K.feat('LP_PA_CBND_BUBUN', 'BOX(' + [box.minx, box.miny, box.maxx, box.maxy].join(',') + ')', 300).then(function (fs) {
+      mp.rloading = 0; mp.bb = box;
+      if (K.state !== S || !MVW) return;
+      var have = {}; (mp.items || []).forEach(function (it) { have[it.pnu] = 1; });
+      var add = mapItems(fs || []).filter(function (it) { return !have[it.pnu]; });
+      if (add.length) { mp.items = mp.items.concat(add); mapDraw(); }
+      if (mp.ragain) { mp.ragain = 0; mvEnsureItems(); }
+    }, function () { mp.rloading = 0; mp.ragain = 0; });
+  }
   function mapView(mp) {
     if (MVW) mapClose();
+    var eM = encodeURIComponent(String(K.state.refined || K.state.addr || '').trim());
     var v = document.createElement('div'); v.id = 'kMapView'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', '지도 · 지적도');
     v.innerHTML = '<div class="kmvh"><b>' + esc(K.state.refined || K.state.addr || '') + '</b><div class="mapmode" id="kMapMode"><button type="button" data-v="sat"' + (mp.view !== 'line' ? ' class="on"' : '') + '>위성</button><button type="button" data-v="line"' + (mp.view === 'line' ? ' class="on"' : '') + '>지적도</button></div><button type="button" class="kmvx" id="kMapX" aria-label="닫기">×</button></div>'
-      + '<div class="kmvb"><canvas id="kMap" width="720" height="520" aria-label="위성·지적도 지도"></canvas></div>'
-      + '<div class="kmvf"><div class="mapst" id="kMapSt">필지를 누르면 선택</div><div class="maplegend" id="kMapLg"></div><div class="mapsel" id="kMapSel" hidden><span id="kMapSelT"></span><span class="mb"><button type="button" id="kMapGo">이 필지 분석하기</button><button type="button" id="kMapClear">선택 초기화</button><button type="button" id="kMapHb">한방발급에 담기</button></span></div></div>';
-    MVW = { el: v, y: g.scrollY, back: document.activeElement, ov: document.body.style.overflow, w: 0 };
+      + '<div class="kmvb"><canvas id="kMap" width="720" height="520" aria-label="위성·지적도 지도 — 끌어서 이동, 두 손가락·휠로 확대·축소"></canvas>'
+      + '<div class="kmvc" role="group" aria-label="지도 확대·축소"><button type="button" id="kMapIn" aria-label="확대">+</button><button type="button" id="kMapOut" aria-label="축소">−</button><button type="button" id="kMapHome" class="hm" aria-label="원래대로 보기">원래대로</button></div></div>'
+      + '<div class="kmvf"><div class="mapst" id="kMapSt">필지를 누르면 선택</div><div class="maplegend" id="kMapLg"></div><div class="mapsel" id="kMapSel" hidden><span id="kMapSelT"></span><span class="mb"><button type="button" id="kMapGo">이 필지 분석하기</button><button type="button" id="kMapClear">선택 초기화</button><button type="button" id="kMapHb">한방발급에 담기</button></span></div><div class="kmvl"><a id="kMapArea" href="/area/?q=' + eM + '&from=kakao_area" target="_blank" rel="noopener">📐 면적 그리기</a><a id="kMapSlope" class="sl" href="/slope/?q=' + eM + '&from=kakao_slope" target="_blank" rel="noopener">⛰ 경사도</a></div></div>';
+    var z0 = Math.max(15, Math.min(mp.z || 19, mp.src === 'esri' ? 18.4 : 19.4));
+    MVW = { el: v, y: g.scrollY, back: document.activeElement, ov: document.body.style.overflow, w: 0, cam: { cx: mp.cx, cy: mp.cy, z: z0 }, home: { cx: mp.cx, cy: mp.cy, z: z0 }, ptr: {}, tap: null, pinch: null, g0: null, tf: null, wt: 0, picked: 0 };
     document.body.appendChild(v); document.body.style.overflow = 'hidden'; document.documentElement.style.overscrollBehavior = 'contain';
     v.addEventListener('touchmove', function (e) { if (e.touches.length < 2) e.preventDefault(); }, { passive: false });
-    v.addEventListener('wheel', function (e) { e.preventDefault(); }, { passive: false });
+    v.addEventListener('wheel', function (e) { e.preventDefault(); mvWheel(e); }, { passive: false });
     v.addEventListener('keydown', function (e) {
-      if (e.key === 'Tab') { var f = Array.prototype.filter.call(v.querySelectorAll('button'), function (b) { return b.offsetParent; }), a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
+      if (e.key === 'Tab') { var f = Array.prototype.filter.call(v.querySelectorAll('button,a[href]'), function (b) { return b.offsetParent; }), a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
     });
     $('#kMapX').addEventListener('click', mapClose); $('#kMapX').focus({ preventScroll: true });
-    mapSize(); if (g.ResizeObserver) { MVW.ro = new ResizeObserver(function () { if (mapSize()) mapDraw(); }); MVW.ro.observe(v.querySelector('.kmvb')); }
+    var cv = document.getElementById('kMap');
+    cv.addEventListener('pointerdown', function (e) { mvDown(cv, e); });
+    cv.addEventListener('pointermove', function (e) { mvMove(cv, e); });
+    cv.addEventListener('pointerup', function (e) { mvUp(cv, e); });
+    cv.addEventListener('pointercancel', function (e) { mvUp(cv, e); });
+    cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    $('#kMapIn').addEventListener('click', function () { mvStep(1); });
+    $('#kMapOut').addEventListener('click', function () { mvStep(-1); });
+    $('#kMapHome').addEventListener('click', mvReset);
+    mapSize(); if (g.ResizeObserver) { MVW.ro = new ResizeObserver(function () { if (mapSize()) { if (MVW && MVW.tf) { MVW.tf = null; MVW.g0 = null; mvApplyTf(); } mapDraw(); } }); MVW.ro.observe(v.querySelector('.kmvb')); }
   }
   function mapSize() {   /* 720:520 비율 그대로, 남은 자리의 폭·높이 중 작은 쪽에 맞춘다 */
     if (!MVW) return false; var b = MVW.el.querySelector('.kmvb'), cv = $('#kMap'), k = Math.min(b.clientWidth / MAPW, b.clientHeight / MAPH), w = Math.floor(MAPW * k), h = Math.floor(MAPH * k); if (!(k > 0) || w === MVW.w) return false;
     MVW.w = w; cv.style.width = w + 'px'; cv.style.height = h + 'px'; var r = Math.max(1, Math.min(3, k * (g.devicePixelRatio || 1))); cv.width = Math.round(MAPW * r); cv.height = Math.round(MAPH * r); return true;
   }
   function mapClose() {
-    if (!MVW) return; var m = MVW; MVW = null; mapSeq++; if (m.ro) m.ro.disconnect(); m.el.remove(); document.body.style.overflow = m.ov; document.documentElement.style.overscrollBehavior = '';
+    if (!MVW) return; var m = MVW; clearTimeout(m.wt); MVW = null; mapSeq++; if (m.ro) m.ro.disconnect(); m.el.remove(); document.body.style.overflow = m.ov; document.documentElement.style.overscrollBehavior = '';
     g.scrollTo(0, m.y); if (m.back && m.back.isConnected) m.back.focus({ preventScroll: true });
   }
   function mapOpen() {
@@ -2317,17 +2498,18 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       mapDraw();
     });
   }
-  function mapClick(ev) {
+  function mapPickAt(clientX, clientY) {   /* 누른 자리(탭)의 필지를 고른다 — 지도 창 카메라 기준 */
     var S = K.state, mp = S.map; if (!mp || !mp.items.length) return;
     var cv = document.getElementById('kMap'); if (!cv) return;
-    var r = cv.getBoundingClientRect(), z = Math.min(mp.z || 19, mp.src === 'esri' ? 18.4 : 19.4), X = (ev.clientX - r.left) * (MAPW / r.width), Y = (ev.clientY - r.top) * (MAPH / r.height);   /* 그릴 때와 같은 배율로 — 작은 필지에서 옆 필지가 눌리지 않게 */
-    var lon = x2lon(lon2x(mp.cx, z) - MAPW / 2 + X, z), lat = y2lat(lat2y(mp.cy, z) - MAPH / 2 + Y, z);
+    var cam = (MVW && MVW.cam) || mp, r = cv.getBoundingClientRect(), z = Math.min(cam.z || 19, mp.src === 'esri' ? 18.4 : 19.4), X = (clientX - r.left) * (MAPW / r.width), Y = (clientY - r.top) * (MAPH / r.height);   /* 그릴 때와 같은 배율로 — 작은 필지에서 옆 필지가 눌리지 않게 */
+    var lon = x2lon(lon2x(cam.cx, z) - MAPW / 2 + X, z), lat = y2lat(lat2y(cam.cy, z) - MAPH / 2 + Y, z);
     var hit = null;
     for (var i = 0; i < mp.items.length; i++) if (inRings(lon, lat, mp.items[i].rings)) { hit = mp.items[i]; break; }
     if (!hit) return;
     if (mp.sel[hit.pnu]) delete mp.sel[hit.pnu]; else mp.sel[hit.pnu] = hit;
     mapStatus(); mapDraw();
   }
+  function mapClick(ev) { mapPickAt(ev.clientX, ev.clientY); }
   function analyzeParcels(list) {
     var S = K.state, my = ++seq; if (!list || !list.length) return;
     S.titles = S.touch = S.move = S.t0 = S.lad = null; S.chars = []; S.expos = []; S.slopeMiss = S.ladMiss = S.expoMiss = S.expoWait = S.expoPart = 0; hoReset(S); if (S.miss) { delete S.miss.use; delete S.miss.bldg; }   /* 062 — 앞 필지의 건축물·접한 필지가 새 칸에 남지 않게 */
@@ -2377,7 +2559,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   }
   document.addEventListener('click', function (e) {
     var t = e.target; if (!t || !t.closest) return;
-    if (t.id === 'kMap') { mapClick(e); return; }
+    if (t.id === 'kMap') { if (MVW && MVW.picked) { MVW.picked = 0; return; } mapClick(e); return; }
     if (t.closest('#kMapToggle')) { mapOpen(); return; }
     var mv = t.closest('#kMapMode button');
     if (mv) {
