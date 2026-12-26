@@ -231,7 +231,7 @@
             var o = off(u, 4); if (o) return o;
             var L = u.use || [], none = u.useMiss ? '미확인' : L.length ? '—' : '자료 없음';
             function j(f) { return uniq(L.filter(f).map(function (x) { return x.nm + (x.cn === '포함' ? '' : '(' + x.cn + ')'); })).join(', ') || none; }
-            function uq(x) { return x.law === '국토법' && x.cn === '포함'; }
+            function uq(x) { return x.law === '국토법' && (x.cn === '포함' || x.cn === '저촉'); }   /* 저촉도 제 칸에 — (저촉) 표시는 붙는다 */
             return [u.no, j(function (x) { return uq(x) && isZone(x.nm); }), j(function (x) { return uq(x) && !isZone(x.nm); }), j(function (x) { return !uq(x); })];
           }), foot: '총 ' + units(c).length + '필지' };
       },
@@ -735,7 +735,7 @@
       add('nbr', M ? 'none' : W.meng ? '' : 'none', '자료 없음 · 소유자 미조회', [['접한 필지', t.length ? t.length + '곳 — ' + t.slice(0, 12).map(function (x) { return x.no + (x.mok ? '(' + x.mok + ')' : ''); }).join(', ') + (t.length > 12 ? ' 외 ' + (t.length - 12) + '곳' : '') : '미확인'], ['소유자', '이 조회에서 받지 않음 — 토지대장·지적도에서 확인']],
         '맹지 해결을 위해 동의를 받을 상대를 찾으려면 접한 필지의 토지대장·등기부가 필요합니다.');
       /* 13 */
-      L = uniq((U || []).filter(function (x) { return x.law === '국토법' && x.cn === '포함' && isZone(x.nm); }).map(function (x) { return x.nm; }));
+      L = zonesIn({ use: U });
       add('usezone', W.use ? '' : L.length ? 'info' : 'none', L.length ? L.join(' · ') : c.useMiss ? '미확인' : '자료 없음', null, '국토의 계획 및 이용에 관한 법률 소관 용도지역입니다. 건폐율·용적률은 지자체 조례 확인이 필요합니다.', { acts: c.useMiss && !M ? ['re:use'] : [] });
       /* 14 */
       var inx = (U || []).filter(function (x) { return x.cn !== '접함'; }), RX_BO = /(^|[^준])보전산지|임업용산지|공익용산지/, why = uniq(inx.filter(function (x) { return /개발행위허가제한지역|개발제한구역/.test(x.nm) || RX_BO.test(x.nm); }).map(function (x) { return x.nm; }));
@@ -1348,7 +1348,7 @@
           var r = x[0], L = r[0][0] || {}, CH = r[1].slice().sort(function (a, b) { return String(b.stdrYear || '').localeCompare(String(a.stdrYear || '')); })[0] || {};
           var jp = K.jigaPick(+pr.jiga || 0, pr.gosi_year || '', CH.pblntfPclnd, CH.stdrYear), ar = +L.lndpclAr || +CH.lndpclAr || 0, src = ar ? '토지대장' : '';
           if (!ar) { var g = A.ringArea(rings, c.lat); if (g > 1) { ar = g; src = '지적도 계산'; } }
-          var uses = r[2].filter(function (u) { return String(u.cnflcAtNm || '').trim() === '포함' && A.lawIsUQ(u); }).map(A.useName).filter(function (n, i, a) { return n && a.indexOf(n) === i; });
+          var uses = ['포함', '저촉'].reduce(function (a, cn) { return a.concat(r[2].filter(function (u) { return String(u.cnflcAtNm || '').trim() === cn && A.lawIsUQ(u); })); }, []).map(A.useName).filter(function (n, i, a) { return n && a.indexOf(n) === i; });
           var t = r[3].slice().sort(function (a, b) { return (+b.totArea || 0) - (+a.totArea || 0); })[0];
           var ask0 = (it.q.match(/(산\s*)?\d+(?:-\d+)?$/) || [''])[0].replace(/\s+/g, '');
           return {
