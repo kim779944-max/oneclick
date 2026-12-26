@@ -2,12 +2,12 @@
    브이월드 자료는 저장하거나 꺼내지 않는다. 로고·출처 줄은 가리지 않는다. */
 (function () {
   'use strict';
-  var Q = new URLSearchParams(location.search), LAT = +Q.get('lat'), LON = +Q.get('lon'), C, v, s, NS, mode = 'day', T = 840, LIT = 1, lit = null, tv = null, LO = null, AS = null, AR = null, AR0 = null, LF = 0, LZ = 0, LT = 0, FAR0 = 0, roads = null, baseLight, K = 0, KT = 0, G = 0, play = 0, zmin = 5, zmax = 14, g0 = 0, inv = null, gv = null, top = window === parent, mob = innerWidth < 760;
+  var Q = new URLSearchParams(location.search), LAT = +Q.get('lat'), LON = +Q.get('lon'), C, v, s, NS, mode = 'day', T = 840, LIT = 1, lit = null, tv = null, LO = null, AS = null, AR = null, AR0 = null, DBG = 0, LF = 0, LZ = 0, LT = 0, FAR0 = 0, roads = null, baseLight, K = 0, KT = 0, G = 0, play = 0, zmin = 5, zmax = 14, g0 = 0, inv = null, gv = null, top = window === parent, mob = innerWidth < 760;
   /* 금빛 유리로 이름난 건물만 따로 물들인다 [위도, 경도, 반경m] */
   var GOLD = [[37.5198, 126.9402, 46]];
   var FS = `
 uniform sampler2D colorTexture;uniform highp sampler2D depthTexture;varying vec2 v_textureCoordinates;
-uniform mat4 toL;uniform vec4 cam;uniform vec2 px;uniform vec4 kk;uniform vec4 gold;uniform vec4 twr;uniform float hue;uniform vec2 ql;uniform vec4 lot;uniform vec4 ctr;uniform vec4 gvm;uniform float lf;
+uniform mat4 toL;uniform vec4 cam;uniform vec2 px;uniform vec4 kk;uniform vec4 gold;uniform vec4 twr;uniform float hue;uniform vec2 ql;uniform vec4 lot;uniform vec4 ctr;uniform vec4 gvm;uniform float lf;uniform float dbg;
 float hs(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 /* cam.z>0 로그 깊이, cam.z<0 보통 깊이(로그 깊이를 못 쓰는 폰) */
 float zd(vec2 uv){float d=texture2D(depthTexture,uv).r;if(cam.z<0.){float n=-cam.z;return n*cam.w/(cam.w-d*(cam.w-n));}return exp2(d*log2(cam.w-cam.z+1.))-1.+cam.z;}
@@ -48,6 +48,8 @@ vec3 q=vec3(id,a*7.+sc);float h=hs(q),h2=hs(q+17.3),blk=hs(vec3(floor(p.xy/60.),
 float on=step(1.-mix(.14+.17*blk*blk,.82,au)*mix(kk.w,1.,au*.6),h);
 vec3 lc=mix(mix(vec3(1.,.66,.32),vec3(1.,.88,.68),h2),vec3(.80,.90,1.),step(.93,hs(q+5.1))*(1.-au));lc=mix(lc,vec3(1.,.64,.25),au*.7);
 col+=wall*lc*mix(mix(.055,.44,au)*kk.w,win*on*mix(.30+.95*h2*h2,.65+.85*h2,au),cr)*mix(1.,1.2,au)*N*(1.-tw)*(1.-lo)*(1.-.72*gsm);
+/* 63빌딩: 금빛 유리 몸체에 도는 빛 */
+col+=wall*au*N*(vec3(1.,.60,.20)*(.12+.12*smoothstep(-1.,1.,dot(n.xy,vec2(.6,.8))))*(.75+.6*exp(-max(p.z,0.)*.012))+vec3(1.,.73,.32)*win*step(.30,h)*.24);
 if(lo>.5){float y=p.z-lot.w+4.,tp=clamp(y/555.,0.,1.),sd=smoothstep(.75,.3,abs(n.z)),s2=exp2(max(0.,floor(log2(fw/1.1)+.5))),fx=abs(fract(u/(3.*s2))-.5),fin=smoothstep(.30,.5,fx);
 float top=smoothstep(.86,.985,tp),lit=step(.86,hs(vec3(floor(p.z/3.9/sc),7.,sc)))*.45;
 col=mix(col,vec3(L*.16)+vec3(.030,.026,.030),sd);
@@ -86,7 +88,7 @@ float low(){vec3 o=(toL*vec4(0.,0.,0.,1.)).xyz;return max(o.z,0.)/length(vec2(o.
 vec3 mist(float y){y=max(y+low(),0.);return mix(mix(vec3(.80,.89,.92),vec3(.36,.58,.79),smoothstep(0.,.42,y)),sky(y),kk.x);}
 float far(vec3 p){float d=length(p.xy-ctr.xy),f=clamp((d+max(p.z-45.,0.)*1.5*smoothstep(ctr.z-150.,ctr.z+250.,d)-ctr.z)/(ctr.w-ctr.z),0.,1.);f=1.-f*f*(3.-2.*f);return 1.-f*f;}
 vec3 haze(vec3 q,float z,vec3 p,vec3 e){if(ctr.w<1e5)return mix(q,mist((mat3(toL)*normalize(e)).z),far(p));if(cam.w>19000.)return q;return mix(q,mix(vec3(.80,.89,.92),sky(0.),kk.x),smoothstep(.45,.96,z/cam.w));}
-void main(){vec2 uv=v_textureCoordinates;vec3 e,p,c,c0=texture2D(colorTexture,uv).rgb;float w;
+void main(){vec2 uv=v_textureCoordinates;if(dbg>.5){float dz=texture2D(depthTexture,uv).r>=1.?1.:clamp(log(max(length(eye(uv)),41.)/40.)/4.6,0.,.985);gl_FragColor=vec4(dz,dz,dz,1.);return;}vec3 e,p,c,c0=texture2D(colorTexture,uv).rgb;float w;
 float lk=clamp(min(c0.r,c0.b)-c0.g,0.,1.);if(lk>.30&&abs(c0.r-c0.b)<.12&&(ctr.w>1e5||texture2D(depthTexture,uv).r<1.)){e=eye(uv);p=(toL*vec4(e,1.)).xyz;c=mix(vec3(.10,.085,.075),mix(vec3(.105,.066,.036),vec3(.95,.70,.40)*(1.-kk.y*.12),smoothstep(.55,.95,lk)),kk.x);gl_FragColor=vec4(ctr.w<1e5&&texture2D(depthTexture,uv).r<1.?haze(c,-e.z,p,e):c,1.);return;}
 if(texture2D(depthTexture,uv).r>=1.){vec3 rd=mat3(toL)*normalize(vec3((uv*2.-1.)*cam.xy,-1.));if(cam.w<19000.)c0=mix(vec3(.80,.89,.92),vec3(.36,.58,.79),smoothstep(0.,.42,rd.z));if(ctr.w<1e5){gl_FragColor=vec4(mist(rd.z)+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(rd),1e6)*(1.-.5*kk.y)*kk.x,1.);return;}gl_FragColor=vec4(mix(c0,sky(max(rd.z,0.))+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(rd),1e6)*(1.-.5*kk.y),kk.x),1.);return;}
 if(kk.x<=0.){e=eye(uv);gl_FragColor=vec4(haze(lift(c0),-e.z,(toL*vec4(e,1.)).xyz,e),1.);return;}
@@ -101,7 +103,7 @@ float z=zd(su);if(-s.z>z+1.&&-s.z<z+6.+t*.30){vec3 a1,a2,a4;float a3;rl=shade(su
 col=mix(col*.6,rl,fr);}
 gl_FragColor=vec4(haze(mix(lift(c0),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(mat3(toL)*e),length(e))*(1.-.5*kk.y)*kk.x,1.);}`;
   var css = document.createElement('style');
-  css.textContent = 'html.see #lt,html.see .dt-api-map--tool{display:none!important}#lw{position:absolute;left:10px;bottom:46px;z-index:51;min-height:44px;padding:0 16px;border:1px solid #22324e;border-radius:22px;background:#0b1526b8;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer}html:not(.see) #lw{display:none}' + '#vmap{bottom:var(--lb,0px)!important;height:auto!important}html,body{touch-action:none;overscroll-behavior:none}#lt{touch-action:manipulation;position:absolute;left:0;right:0;bottom:0;z-index:50;background:#0f1c30;border-top:1px solid #22324e;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:6px 8px;box-sizing:border-box}' +
+  css.textContent = 'html.see #lt,html.see .dt-api-map--tool,html.lm .dt-api-map--tool,html.see #lz,html:not(.lm) #lz{display:none!important}#lz{position:absolute;right:10px;bottom:calc(var(--lb,0px) + 92px);z-index:49;display:flex;flex-direction:column;gap:8px}#lz button{width:46px;height:46px;border:1px solid #22324e;border-radius:12px;background:#0b1526c4;color:#e9effb;font:700 20px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer;touch-action:manipulation;padding:0}#lz #l0{font-size:12px;line-height:1.2}#lz button:active{background:#ff6b00}#lw{position:absolute;left:10px;bottom:46px;z-index:51;min-height:44px;padding:0 16px;border:1px solid #22324e;border-radius:22px;background:#0b1526b8;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer}html:not(.see) #lw{display:none}' + '#vmap{bottom:var(--lb,0px)!important;height:auto!important}html,body{touch-action:none;overscroll-behavior:none}#lt{touch-action:manipulation;position:absolute;left:0;right:0;bottom:0;z-index:50;background:#0f1c30;border-top:1px solid #22324e;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:6px 8px;box-sizing:border-box}' +
     '#lt .r{display:flex;gap:6px;align-items:center}#lt .r+.r{margin-top:6px}#lt button[data-m=auto]{flex:1.5}#lt button{flex:1;min-width:0;min-height:38px;border:1px solid #22324e;border-radius:9px;background:#0b1526;color:#e9effb;font:inherit;cursor:pointer;white-space:nowrap;padding:0 4px}#lt button[aria-pressed=true]{background:#ff6b00;border-color:#ff6b00;color:#fff}#lt button:focus-visible,#lt input:focus-visible{outline:2px solid #ffa347}' +
     '#lt input{flex:1;min-width:0;accent-color:#ff6b00;height:34px}#lt b{min-width:44px;text-align:center;font-size:15px}#lt small{color:#b9c7db;font-weight:500;line-height:1.45}#lt .x{flex:0 0 62px}#lt [hidden]{display:none!important}';
   document.head.appendChild(css);
@@ -131,10 +133,10 @@ gl_FragColor=vec4(haze(mix(lift(c0),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.
     clearInterval(tmr); K = KT = 1 - q(0, 11); G = q(-8, -1); LIT = (1 - q(-3, 9) * .75) * (T < 300 ? .5 : T < 400 ? .6 : 1);
     if ((K > 0 || mob || now) && !NS) stage(); if (NS) NS.enabled = K > 0 || mob || !!now;
     var shade = day && !(mode === 'auto' && lv > 2); if (v.shadows !== shade || lit !== day) { lit = day; v.shadows = shade; v.terrainShadows = shade ? 1 : 0; s.light = day ? new C.SunLight() : baseLight; }
-    lamps(); s.requestRender();
+    lamps(); s.requestRender(); if (LA && carOn && (K < .9 || LIT < .3)) lightsOff();
   }
-  function anim() { clearInterval(tmr); tmr = setInterval(function () { var d = KT - K; K = Math.abs(d) < .03 ? KT : K + d * .22; if (NS) NS.enabled = K > 0 || mob || !!now; lamps(); s.requestRender(); if (K === KT) clearInterval(tmr); }, 33); }
-  function stop() { clearInterval(play); play = 0; fxOff(); $('lp').textContent = '▶ 재생'; }
+  function anim() { clearInterval(tmr); tmr = setInterval(function () { var d = KT - K; K = Math.abs(d) < .03 ? KT : K + d * .22; if (NS) NS.enabled = K > 0 || mob || !!now; lamps(); s.requestRender(); if (K === KT) { clearInterval(tmr); lkey = ''; if (now) { stN = 0; still(); } } }, 33); }
+  function stop() { clearInterval(play); play = 0; fxOff(); if (LA) lightsOff(); $('lp').textContent = '▶ 재생'; }
   /* 하루 24시간을 50초에 한 바퀴. 폰이 버거우면 화소를 낮춘다 */
   /* 폰: 24시간과 남산 밤은 장면을 1초에 서너 번만 그리고, 두 장을 겹쳐 서서히 넘긴다(넘기는 일은 폰이 따로 맡아 끊기지 않는다). 손을 대면 바로 진짜 화면으로 돌아온다 */
   var FX = null, shot = 0, tou = 0, flyT = 0, GAP = 280, beatT = 0, cost = 0;
@@ -146,7 +148,7 @@ gl_FragColor=vec4(haze(mix(lift(c0),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.
     var c = FX.c[FX.i], o = FX.c[1 - FX.i]; if (c.width !== q.width || c.height !== q.height) { c.width = q.width; c.height = q.height; }
     c.style.transition = 'none'; c.style.opacity = 0; c.getContext('2d', { alpha: false }).drawImage(q, 0, 0); c.style.zIndex = 2; o.style.zIndex = 1; void c.offsetWidth;
     if (FX.on) c.style.transition = 'opacity ' + GAP + 'ms linear'; c.style.opacity = 1; FX.on = 1; FX.i = 1 - FX.i;
-    var d = performance.now() - beatT; cost = cost ? cost * .8 + d * .2 : d; GAP = Math.max(280, Math.min(520, cost * 2.2));
+    var d = performance.now() - beatT; cost = cost ? cost * .8 + d * .2 : d; GAP = Math.max(280, Math.min(520, cost * 2.2)); if (play && cost > 330 && lf < 3) { lf++; cost = 0; tune(); } setTimeout(lights, 0);
   }
   function beat() { beatT = performance.now(); shot = fxOk() ? 1 : 0; if (!shot) fxOff(); }
   function run() {
@@ -193,7 +195,7 @@ gl_FragColor=vec4(haze(mix(lift(c0),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.
     var d = Math.PI / 180, b = dist * Math.cos(g[5] * d);
     return { destination: C.Cartesian3.fromDegrees(g[1] - b * Math.sin(h * d) / (111320 * Math.cos(g[0] * d)), g[0] - b * Math.cos(h * d) / 110950, 25 + g[2] - dist * Math.sin(g[5] * d)), orientation: { heading: h * d, pitch: g[5] * d, roll: 0 } };
   }
-  function fly(g, h, dist, sec) { flyT = Date.now() + sec * 1000 + 200; fxOff(); var o = see(g, h, dist); o.duration = sec; v.camera.flyTo(o); }
+  function fly(g, h, dist, sec) { flyT = Date.now() + sec * 1000 + 200; fxOff(); lightsOff(); var o = see(g, h, dist); o.duration = sec; v.camera.flyTo(o); }
   function go(k) {
     var g = GO[k]; now = { g: g, h: g[4], t: Date.now() + 2600 }; hand = 0; fxOff(); if (TS && !TS.isDestroyed()) TS.trimLoadedTiles(); ns.forEach(clearTimeout); v.camera.cancelFlight();
     /* 멀리 있는 명소는 중간 동네를 지나지 않고 앞에 바로 서서 다가간다 */
@@ -201,10 +203,10 @@ gl_FragColor=vec4(haze(mix(lift(c0),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.
     fly(g, g[4], g[3], 2.2); feed(45);
     ns = [[3500, 1.35], [6000, 1], [10000, 1.3], [13000, 1], [18000, 1.2], [20500, 1]].map(function (x) { return setTimeout(function () { if (!hand && mode !== 'auto' && (x[1] === 1 ? now.z : drawn() < 5)) { now.z = x[1] !== 1; fly(g, g[4], g[3] * x[1], 1.8); } }, x[0]); });
     ns.push(setTimeout(function () { if (!hand && again < 2 && now && now.g === g && got() < 6) { again++; go(k); } }, 15000));
-    press('[data-g]', function (x) { return x.dataset.g === k; }); origin(g[0], g[1]); if (inv && !NS) stage(); [1500, 4000, 8000, 12000, 17000, 24000, 34000].forEach(function (ms) { ns.push(setTimeout(function () { if (now && now.g === g) origin(g[0], g[1]); }, ms)); });
+    press('[data-g]', function (x) { return x.dataset.g === k; }); eSet(g, g[4], g[3]); document.documentElement.classList.add('lm'); try { s.screenSpaceCameraController.enableInputs = false; } catch (e) { } stN = 0; setTimeout(still, 2700); origin(g[0], g[1]); if (inv && !NS) stage(); [1500, 4000, 8000, 12000, 17000, 24000, 34000].forEach(function (ms) { ns.push(setTimeout(function () { if (now && now.g === g) origin(g[0], g[1]); }, ms)); });
   }
   /* 24시간 모드: 손대기 전까지 명소 둘레를 천천히 돈다 */
-  function orbit(ms) { if (!now || hand || mode !== 'auto' || Date.now() < now.t) return; now.a = (now.a || 0) + ms * (mob ? .00009 : .00006); now.h = mob ? now.g[4] + 9 * Math.sin(now.a) : now.h + ms * .0022;
+  function orbit(ms) { if (!now || hand || mode !== 'auto' || Date.now() < now.t) return; now.a = (now.a || 0) + ms * (mob ? .00009 : .00006); E && (E.h = W2.h = now.h); now.h = mob ? now.g[4] + 9 * Math.sin(now.a) : now.h + ms * .0022;
     v.camera.setView(see(now.g, now.h, now.g[3] * (1.12 - .12 * Math.cos((now.h - now.g[4]) * .05)))); }
   /* 진짜 길(브이월드 교통 링크) 자리에 가로등을 켠다. 터널·지하는 뺀다 */
   function jsonp(u) { return new Promise(function (ok, no) { var n = 'kl' + Math.random().toString(36).slice(2), e = document.createElement('script'); window[n] = function (d) { ok(d); e.remove(); }; e.onerror = no; e.src = u + '&callback=' + n; document.head.appendChild(e); setTimeout(no, 15000); }); }
@@ -214,18 +216,18 @@ gl_FragColor=vec4(haze(mix(lift(c0),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.
     var k = (window.KTS_GOV || {}).vwKey, dx = 1500 / 88000, dy = 1500 / 110950, me = road.id = (road.id || 0) + 1; if (!k) return;
 var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=data&version=2.0&request=GetFeature&format=json&size=1000&page=' + pg + '&data=LT_L_MOCTLINK&geomFilter=BOX(' + [lo - dx, la - dy, lo + dx, la + dy].map(function (x) { return x.toFixed(5); }).join(',') + ')&crs=EPSG:4326&domain=autooneclick.com&key=' + encodeURIComponent(k)); };
     part(1).then(function (d) { var tp = d.response.page ? +d.response.page.total : 1; if (!(tp > 1) || !d.response.result) return d; return Promise.all([2, 3].slice(0, tp - 1).map(function (n) { return part(n).catch(function () { return null; }); })).then(function (a) { a.forEach(function (q) { if (q && q.response.result) d.response.result.featureCollection.features = d.response.result.featureCollection.features.concat(q.response.result.featureCollection.features); }); return d; }); }).then(function (d) {
-      if (me !== road.id || !d.response.result) return; var f = d.response.result.featureCollection.features, pts = [], ins = [];
+      if (me !== road.id || !d.response.result) return; var f = d.response.result.featureCollection.features, pts = [], ins = [], raw = [];
       f.forEach(function (x) {
         var q = x.properties, star = /소월로|소파로|남산공원/.test(q.road_name); if (/터널|지하/.test(q.rd_type_h)) return; var br = /교량|고가/.test(q.rd_type_h), big = !star && (/대로$|국도|고속/.test(q.road_name) || /국도/.test(q.rd_rank_h));
         x.geometry.coordinates.forEach(function (l) {
-          if (l.length < 2) return; if (!br) ins.push([l, star]); var acc = 0, st = star ? 30 : br ? 27 : big ? 33 : 46;
+          if (l.length < 2) return; raw.push([l, star, br, big]); if (!br) ins.push([l, star]); var acc = 0, st = star ? 30 : br ? 27 : big ? 33 : 46;
           for (var i = 1; i < l.length; i++) { var ax = l[i - 1], bx = l[i], len = Math.hypot((bx[0] - ax[0]) * 88000, (bx[1] - ax[1]) * 110950), o = st - acc; while (o < len) { pts.push([ax[0] + (bx[0] - ax[0]) * o / len, ax[1] + (bx[1] - ax[1]) * o / len, star, br, big]); o += st; } acc = (acc + len) % st; }
         });
       });
       if (roads) { s.primitives.remove(roads.a); if (roads.b) s.primitives.remove(roads.b); }
-      var c = new C.PointPrimitiveCollection(), R = { a: c, b: null, show: true }, near = new C.NearFarScalar(250, 1, 3500, .6), key = new C.Color(1, 0, 1, 1);
+      var c = new C.PointPrimitiveCollection(), R = { a: c, b: null, show: true, raw: raw, pts: pts, at: [la, lo] }, near = new C.NearFarScalar(250, 1, 3500, .6), key = new C.Color(1, 0, 1, 1);
       pts.forEach(function (p) { c.add({ position: C.Cartesian3.fromDegrees(p[0], p[1], g0 + 8), color: key, pixelSize: (p[2] ? 2.3 : p[3] ? 3.3 : p[4] ? 2.15 : 1.6) * (v.resolutionScale || 1), scaleByDistance: near }); }); s.primitives.add(c); roads = R;
-      var lift = function () { if (roads !== R) return; pts.forEach(function (p, i) { var h = s.globe.getHeight(C.Cartographic.fromDegrees(p[0], p[1])); if (h !== undefined) c.get(i).position = C.Cartesian3.fromDegrees(p[0], p[1], h + (p[3] ? 18 : 7)); }); s.requestRender(); };
+      var lift = function () { if (roads !== R) return; pts.forEach(function (p, i) { var h = s.globe.getHeight(C.Cartographic.fromDegrees(p[0], p[1])); if (h !== undefined) c.get(i).position = C.Cartesian3.fromDegrees(p[0], p[1], h + (p[3] ? 18 : 7)); }); geo(R); s.requestRender(); };
       lift(); [2500, 7000, 15000, 28000].forEach(function (m) { setTimeout(lift, m); });
       C.GroundPolylinePrimitive.initializeTerrainHeights().then(function () {
         if (roads !== R || !C.GroundPolylinePrimitive.isSupported(s)) return;
@@ -275,9 +277,10 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   /* 폰용 힘 조절: 0=기본 → 3=가장 가볍게. 화면이 밀리면 한 단계씩 내린다 */
   var lv = 0, QL = null, gap = 0, last = 0, cnt = 0;
   function flow() { return K > .5 && tv && tv.z > 20 && Math.hypot(v.camera.positionCartographic.longitude * 180 / Math.PI - 126.98823, v.camera.positionCartographic.latitude * 180 / Math.PI - 37.55117) < .035; }
+  var lf = 0;
   function tune() {
-    if (!v) return; if (!QL) QL = new C.Cartesian2(); QL.x = mob ? [5, 4, 3, 3][lv] : 6; QL.y = mob ? [13, 11, 0, 0][lv] : 30;
-    if (!mob) return; var x = Math.min([1.3, 1.1, .95, .8][lv], Math.max(1, devicePixelRatio || 1)); if (Math.abs(v.resolutionScale - x) > .02) { v.resolutionScale = x; s.requestRender(); }
+    if (!v) return; if (!QL) QL = new C.Cartesian2(); QL.x = mob ? [5, 5, 4, 4][lf] : 6; QL.y = mob ? (tou ? 0 : [13, 11, 8, 0][lf]) : 30;
+    if (!mob) return; var x = Math.min(tou || Date.now() < flyT ? [1.15, 1, .85, .72][lv] : play ? [1.35, 1.2, 1, .85][lf] : [1.8, 1.5, 1.25, 1][lf], Math.max(1, devicePixelRatio || 1)); if (Math.abs(v.resolutionScale - x) > .02) { v.resolutionScale = x; s.requestRender(); }
   }
   function watch() {
     var n = performance.now(), d = n - last; last = n; if (!mob || lv > 2 || d > 700 || !tou) return;
@@ -289,7 +292,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     setInterval(function () { if (!play && !document.hidden && !tou && flow()) { if (mob) beat(); s.requestRender(); } }, mob ? 320 : 60);
     var M = new C.Matrix4(), P = new C.Cartesian2(), W = new C.Cartesian4(), KK = new C.Cartesian4();
     NS = new C.PostProcessStage({ fragmentShader: FS, uniforms: {
-      gold: function () { return gv; }, twr: function () { return tv; }, lot: function () { return LO; }, ctr: function () { return area() || AR0; }, gvm: function () { return AS; }, lf: function () { return LF; }, ql: function () { return QL; }, hue: function () { return performance.now() / 1000 % 3600; }, toL: function () { return C.Matrix4.multiplyTransformation(inv, v.camera.inverseViewMatrix, M); },
+      gold: function () { return gv; }, twr: function () { return tv; }, lot: function () { return LO; }, ctr: function () { return area() || AR0; }, gvm: function () { return AS; }, lf: function () { return LF; }, dbg: function () { return DBG; }, ql: function () { return QL; }, hue: function () { return performance.now() / 1000 % 3600; }, toL: function () { return C.Matrix4.multiplyTransformation(inv, v.camera.inverseViewMatrix, M); },
       kk: function () { KK.x = K; KK.y = G; KK.z = zmin; KK.w = LIT; return KK; },
       px: function () { P.x = 1 / s.drawingBufferWidth; P.y = 1 / s.drawingBufferHeight; return P; },
       cam: function () { var f = v.camera.frustum, l = s._view.frustumCommandsList[0]; W.y = Math.tan(f.fovy / 2); W.x = W.y * f.aspectRatio; W.z = (l ? l.near : .1) * (s.logarithmicDepthBuffer ? 1 : -1); W.w = l ? l.far : 5e5; return W; } } });
@@ -310,6 +313,98 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   $('lr').addEventListener('input', function () { stop(); T = +this.value; time(); });
   addEventListener('resize', fit);
   press('[data-d]', function (b) { return b.dataset.d === '12-21'; }); fit();
+  /* ── 손 조작: 늘 명소를 가운데 두고 돈다. 다른 데를 눌러도 튀지 않고, [처음]을 누르면 돌아온다 ── */
+  var E = null, W2 = null, ptr = {}, pg = null, raf = 0, rt = 0, tapT = 0, moved = 0, stT = 0, stN = 0, stK = '';
+  var lz = document.createElement('div'); lz.id = 'lz'; lz.innerHTML = '<button id="lp1" aria-label="확대">+</button><button id="lm1" aria-label="축소">−</button><button id="l0" aria-label="처음 자리로">처음<br>자리</button>'; document.body.appendChild(lz);
+  function clp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function eSet(g, h, d) { E = { la: g[0], lo: g[1], z: g[2], h: h, p: g[5], d: d }; W2 = Object.assign({}, E); }
+  function grab() { if (!E) return; hand = 1; if (Date.now() < flyT) { v.camera.cancelFlight(); flyT = 0; } clearTimeout(tou); clearTimeout(stT); if (tou !== 1) { tou = 1; fxOff(); lightsOff(); tune(); } if (!raf) { rt = performance.now(); raf = requestAnimationFrame(glide); } }
+  function letgo() { if (tou === 1) tou = setTimeout(function () { tou = 0; tune(); stN = 0; still(); }, 380); }
+  function put(e) {
+    var d = Math.PI / 180, b = e.d * Math.cos(e.p * d), la = e.la - b * Math.cos(e.h * d) / 110950, lo = e.lo - b * Math.sin(e.h * d) / (111320 * Math.cos(e.la * d)), g = s.globe.getHeight(C.Cartographic.fromDegrees(lo, la)) || 0;
+    if (25 + e.z - e.d * Math.sin(e.p * d) < g + 9) e.p = -Math.asin(clp((g + 9 - 25 - e.z) / e.d, -1, 1)) / d;
+    v.camera.setView(see([e.la, e.lo, e.z, 0, 0, e.p], e.h, e.d)); s.requestRender();
+  }
+  /* 손끝을 부드럽게 따라가고 스르르 멈춘다 */
+  function glide(n) {
+    var dt = Math.min(80, n - rt); rt = n; var k = 1 - Math.exp(-dt / 85), far = 0; ['la', 'lo', 'z', 'h', 'p'].forEach(function (q) { var x = W2[q] - E[q]; E[q] += x * k; far = Math.max(far, Math.abs(x) * (q === 'la' || q === 'lo' ? 1e5 : 1) / (q === 'z' ? 4 : 1)); }); var y = Math.log(W2.d / E.d); E.d *= Math.exp(y * k); far = Math.max(far, Math.abs(y) * 200);
+    put(E); if (far > .06 || Object.keys(ptr).length) raf = requestAnimationFrame(glide); else { raf = 0; letgo(); }
+  }
+  function zoom(f) { W2.d = clp(W2.d * f, 110, 2600); }
+  function hands() {
+    var c = s.canvas, two = function () { var k = Object.keys(ptr), a = ptr[k[0]], b = ptr[k[1]]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
+    c.style.touchAction = 'none';
+    c.addEventListener('pointerdown', function (e) { if (!E) { hand = 1; return; } try { c.setPointerCapture(e.pointerId); } catch (x) { } ptr[e.pointerId] = [e.clientX, e.clientY]; if (Object.keys(ptr).length === 1) moved = 0; pg = Object.keys(ptr).length === 2 ? two() : null; grab(); });
+    c.addEventListener('pointermove', function (e) {
+      var q = ptr[e.pointerId]; if (!q) return; var dx = e.clientX - q[0], dy = e.clientY - q[1], n = Object.keys(ptr).length; q[0] = e.clientX; q[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+      if (n === 1 && !(e.buttons === 2 || e.shiftKey)) { W2.h += dx * .17; W2.p = clp(W2.p - dy * .12, -82, 14); return; }
+      var t = n === 2 ? two() : null, mx = t && pg ? t.x - pg.x : dx, my = t && pg ? t.y - pg.y : dy, d = Math.PI / 180, m = 2 * Math.tan(v.camera.frustum.fovy / 2) * W2.d / c.clientHeight, sh = Math.sin(W2.h * d), ch = Math.cos(W2.h * d), f = my * m / Math.max(.4, Math.sin(Math.abs(W2.p) * d));
+      if (t && pg) { zoom(Math.pow(pg.d / t.d, 1.55)); var a = t.a - pg.a; if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI; W2.h -= a / d * .8; } if (t) pg = t;
+      var ex = -mx * m * ch + f * sh, ny = mx * m * sh + f * ch, X = (W2.lo - now.g[1]) * 88300 + ex, Y = (W2.la - now.g[0]) * 110950 + ny, L = Math.hypot(X, Y), l = L > 650 ? 650 / L : 1; W2.lo = now.g[1] + X * l / 88300; W2.la = now.g[0] + Y * l / 110950;
+    });
+    ['pointerup', 'pointercancel'].forEach(function (k) { c.addEventListener(k, function (e) { if (!ptr[e.pointerId]) return; delete ptr[e.pointerId]; pg = null; if (!E || Object.keys(ptr).length) return; var n = Date.now(); if (moved < 9 && k === 'pointerup') { if (n - tapT < 340) { zoom(.6); tapT = 0; } else tapT = n; } }); });
+    c.addEventListener('wheel', function (e) { if (!E) return; e.preventDefault(); grab(); zoom(Math.exp(clp(e.deltaY, -160, 160) * .0018)); }, { passive: false });
+    c.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    $('lp1').addEventListener('click', function () { if (E) { grab(); zoom(.66); } }); $('lm1').addEventListener('click', function () { if (E) { grab(); zoom(1.5); } });
+    $('l0').addEventListener('click', function () { if (!E) return; grab(); var g = now.g; W2 = { la: g[0], lo: g[1], z: g[2], h: E.h + ((g[4] - E.h + 540) % 360 + 360) % 360 - 180, p: g[5], d: g[3] }; });
+  }
+  /* 멈추면 한 장 선명하게 그리고, 건물이 더 들어오는 동안만 가끔 새로 그린다 */
+  function still() {
+    clearTimeout(stT); if (!v || !now || tou) return; if (Date.now() < flyT) { stT = setTimeout(still, 300); return; }
+    tune(); var k = (TS && TS.statistics ? TS.statistics.selected + '/' + TS._processingQueue.length : '') + s.globe.tilesLoaded; if (k !== stK) { stK = k; stN = 0; } stN++;
+    if (!play && !(flow() && mob)) { if (mob) beat(); else setTimeout(lights, 60); s.requestRender(); } if (stN < 7) stT = setTimeout(still, 1100);
+  }
+  /* ── 불빛 층: 화면 위에 따로 그려서 3D가 멈춰 있어도 자동차가 달린다. 길은 실제 도로 자료, 차는 연출이다 ── */
+  var LA = null, cars = [], VP = null, dmap = null, dW = 0, dH = 0, lkey = '', carOn = 0, carT = 0, SP = {};
+  function sprite(r, g, b, h) { var c = document.createElement('canvas'); c.width = c.height = 48; var x = c.getContext('2d'), q = x.createRadialGradient(24, 24, 0, 24, 24, 24), f = 'rgba(' + r + ',' + g + ',' + b + ','; q.addColorStop(0, h ? 'rgba(255,250,235,1)' : f + '1)'); q.addColorStop(.16, f + '.85)'); q.addColorStop(.45, f + '.22)'); q.addColorStop(1, f + '0)'); x.fillStyle = q; x.fillRect(0, 0, 48, 48); return c; }
+  function geo(R) {
+    if (R !== roads && roads) return; var L = [], at = {}, cx = now ? now.g : R.at, m = Math.cos(cx[0] * Math.PI / 180) * 111320;
+    R.raw.forEach(function (q) {
+      var l = q[0], P = [], n = 0, o = q[3] ? 4.6 : 2.6; if (Math.hypot((l[0][0] - cx[1]) * m, (l[0][1] - cx[0]) * 110950) > 1500) return;
+      for (var i = 0; i < l.length; i++) { var a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], tx = (b[0] - a[0]) * m, ty = (b[1] - a[1]) * 110950, t = Math.hypot(tx, ty) || 1, x = l[i][0] + ty / t * o / m, y = l[i][1] - tx / t * o / 110950;
+        var h = s.globe.getHeight(C.Cartographic.fromDegrees(l[i][0], l[i][1])); if (h === undefined) h = g0; h += q[2] ? 18 : 1.4; var w = C.Cartesian3.fromDegrees(x, y, h); if (i) n += C.Cartesian3.distance(w, P[P.length - 1].w); P.push({ w: w, s: n, r: Math.hypot((x - cx[1]) * m, (y - cx[0]) * 110950) }); }
+      if (n < 12) return; var k = { P: P, n: n, star: q[1], big: q[3], br: q[2], e: Math.round(l[l.length - 1][0] * 8e3) + ',' + Math.round(l[l.length - 1][1] * 1e4) }, b0 = Math.round(l[0][0] * 8e3) + ',' + Math.round(l[0][1] * 1e4); (at[b0] = at[b0] || []).push(k); L.push(k);
+    });
+    R.L = L; R.at2 = at; R.H = R.pts.map(function (p, i) { return { w: R.a.get(i).position, r: Math.hypot((p[0] - cx[1]) * m, (p[1] - cx[0]) * 110950), t: p[2] ? 1 : p[3] ? 3 : p[4] ? 2 : 0 }; }).filter(function (q) { return q.r < 1420; });
+    cars = []; var N = mob ? 330 : 480, tot = 0; L.forEach(function (k) { k.c = k.n * (k.big ? 1 : k.star ? .55 : k.br ? 1 : .3); tot += k.c; }); if (tot) for (var j = 0; j < Math.min(N, tot / 42); j++) { var z = Math.random() * tot, q = 0; while (q < L.length - 1 && (z -= L[q].c) > 0) q++; cars.push({ k: L[q], s: Math.random() * L[q].n, v: (L[q].big || L[q].br ? 14 : 8) * (.75 + Math.random() * .5), a: 0 }); } lkey = '';
+  }
+  function lightsOff() { lkey = ''; carOn = 0; if (LA) LA.forEach(function (c) { c.style.opacity = 0; }); }
+  function pj(w, o) { var m = VP, x = w.x, y = w.y, z = w.z, q = m[3] * x + m[7] * y + m[11] * z + m[15]; o.d = q; if (q < 5) return false; o.x = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / q * .5 + .5) * LA.w; o.y = (.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / q * .5) * LA.h; return o.x > -20 && o.x < LA.w + 20 && o.y > -20 && o.y < LA.h + 20; }
+  /* 건물 뒤에 가린 불빛은 뺀다 */
+  function seen(o) { if (!dmap) return true; var i = clp(o.x / LA.w * dW | 0, 0, dW - 1), j = clp(o.y / LA.h * dH | 0, 0, dH - 1), q = dmap[(j * dW + i) * 4]; return q > 252 || o.d * LA.k(o) < 40 * Math.exp(q / 255 * 4.6) * 1.06 + 8; }
+  function depthPic() {
+    dW = 300; dH = Math.max(40, Math.round(300 * LA.h / LA.w)); var c = depthPic.c = depthPic.c || document.createElement('canvas'); if (c.width !== dW || c.height !== dH) { c.width = dW; c.height = dH; } var x = c.getContext('2d', { willReadFrequently: true });
+    DBG = 1; try { s.requestRender(); v.render(); x.imageSmoothingEnabled = false; x.drawImage(s.canvas, 0, 0, dW, dH); dmap = x.getImageData(0, 0, dW, dH).data; } catch (e) { dmap = null; } DBG = 0; if (!mob || !(FX && FX.on)) { s.requestRender(); v.render(); }
+  }
+  function lights() {
+    if (!v || !now || !roads || !roads.L || tou || Date.now() < flyT || K < .9 || LIT < .3 || !NS || !NS.ready) { if (LA && carOn) lightsOff(); return; }
+    var c = v.camera, p = c.positionWC, key = [p.x.toFixed(1), p.y.toFixed(1), p.z.toFixed(1), c.heading.toFixed(4), c.pitch.toFixed(4), s.canvas.clientWidth, s.canvas.clientHeight].join(), dk = TS && TS.statistics ? TS.statistics.selected + '/' + TS.statistics.numberOfTilesWithContentReady : '';
+    if (key === lkey && dk === lights.dk) return; var mvd = play && lights.n % 5; lights.n = (lights.n || 0) + 1; lkey = key; lights.dk = dk;
+    if (!LA) { var bx = document.createElement('div'); bx.style.cssText = 'position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden'; var af = FX ? FX.c[0].parentNode : s.canvas; af.parentNode.insertBefore(bx, af.nextSibling); LA = [0, 1].map(function () { var q = document.createElement('canvas'); q.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;transition:opacity .35s'; bx.appendChild(q); return q; }); SP = { l: sprite(255, 168, 84), w: sprite(255, 236, 200, 1), r: sprite(255, 44, 26), g: sprite(255, 176, 70) }; }
+    else if (FX && LA[0].parentNode.previousSibling !== FX.c[0].parentNode) { var fb = FX.c[0].parentNode; fb.parentNode.insertBefore(LA[0].parentNode, fb.nextSibling); }
+    var W = s.canvas.clientWidth, H = s.canvas.clientHeight, R = Math.min(2, devicePixelRatio || 1); LA.w = W; LA.h = H; LA.R = R; LA.forEach(function (q) { if (q.width !== Math.round(W * R) || q.height !== Math.round(H * R)) { q.width = Math.round(W * R); q.height = Math.round(H * R); } });
+    if (!dmap || !mvd) depthPic(); VP = C.Matrix4.toArray(C.Matrix4.multiply(c.frustum.projectionMatrix, c.viewMatrix, new C.Matrix4()));
+    var ty = Math.tan(c.frustum.fovy / 2), tx = ty * W / H; LA.k = function (o) { var a = (o.x / W * 2 - 1) * tx, b = (o.y / H * 2 - 1) * ty; return Math.sqrt(1 + a * a + b * b); }; LA.f = H / (2 * ty); LA.dim = 1 - .45 * G;
+    var x = LA[0].getContext('2d'), a = {}, b = {}; x.setTransform(R, 0, 0, R, 0, 0); x.clearRect(0, 0, W, H); x.globalCompositeOperation = 'lighter'; x.lineCap = 'round';
+    /* 길바닥에 번지는 옅은 빛 */
+    roads.L.forEach(function (k) { if (!k.big && !k.br && !k.star) return; for (var i = 1; i < k.P.length; i++) { var u = k.P[i - 1], w = k.P[i], f = clp((1420 - w.r) / 420, 0, 1); if (!f) continue; var u1 = pj(u.w, a), w1 = pj(w.w, b); if (!u1 && !w1 || a.d < 5 || b.d < 5) continue; if (!seen(a) || !seen(b)) continue; x.strokeStyle = 'rgba(255,150,66,' + (.12 * f * LA.dim).toFixed(3) + ')'; x.lineWidth = clp((k.star ? 7 : 11) * LA.f / b.d, 1, 16); x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke(); } });
+    /* 가로등 */
+    roads.H.forEach(function (q) { var f = clp((1420 - q.r) / 420, 0, 1); if (!f || !pj(q.w, a) || !seen(a)) return; var z = clp([5, 5.5, 7.5, 8][q.t] * LA.f / a.d, 1.7, 15); x.globalAlpha = [.55, .6, .85, .9][q.t] * f * LA.dim; x.drawImage(SP.l, a.x - z, a.y - z, z * 2, z * 2); });
+    /* 63빌딩 둘레에 번지는 금빛 */
+    if (now.g === GO['63빌딩'] && pj(C.Cartesian3.fromDegrees(126.9402, 37.5198, 140), a)) { var z = 175 * LA.f / a.d; x.globalAlpha = .20 * LA.dim; x.drawImage(SP.g, a.x - z * .62, a.y - z * 1.12, z * 1.24, z * 2.24); }
+    x.globalAlpha = 1; LA.forEach(function (q) { q.style.opacity = 1; }); if (!carOn) { carOn = 1; carT = performance.now(); requestAnimationFrame(drive); }
+  }
+  function along(k, d, o) { var P = k.P, i = 1; while (i < P.length - 1 && P[i].s < d) i++; var u = P[i - 1], w = P[i], t = clp((d - u.s) / (w.s - u.s || 1), -.5, 1.5); o.x = u.w.x + (w.w.x - u.w.x) * t; o.y = u.w.y + (w.w.y - u.w.y) * t; o.z = u.w.z + (w.w.z - u.w.z) * t; o.r = u.r + (w.r - u.r) * t; return o; }
+  function drive(n) {
+    if (!carOn || !LA) return; requestAnimationFrame(drive); var dt = n - carT; if (dt < 30 || document.hidden) return; carT = n; dt = Math.min(dt, 120) / 1000;
+    var x = LA[1].getContext('2d'), a = {}, b = {}, q = {}, still1 = matchMedia('(prefers-reduced-motion:reduce)').matches; x.setTransform(LA.R, 0, 0, LA.R, 0, 0); x.clearRect(0, 0, LA.w, LA.h); x.globalCompositeOperation = 'lighter'; x.lineCap = 'round';
+    cars.forEach(function (c) {
+      if (!still1) c.s += c.v * dt; c.a = Math.min(1, c.a + dt * 1.6);
+      if (c.s > c.k.n) { var t = roads.at2[c.k.e], m = t && t[Math.random() * t.length | 0]; if (m) { c.s -= c.k.n; c.k = m; } else { c.k = roads.L[Math.random() * roads.L.length | 0]; c.s = 0; c.a = 0; } }
+      along(c.k, c.s, q); var f = clp((1400 - q.r) / 400, 0, 1) * c.a; if (!f || !pj(q, a) || !seen(a)) return; along(c.k, c.s - 9, q); if (!pj(q, b)) return;
+      var w = b.d > a.d, z = clp(3.6 * LA.f / a.d, 1.5, 12); x.globalAlpha = f * LA.dim * .5; x.strokeStyle = w ? 'rgb(255,226,176)' : 'rgb(255,52,30)'; x.lineWidth = Math.max(.8, z * .42); x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke(); x.globalAlpha = f * LA.dim; x.drawImage(w ? SP.w : SP.r, a.x - z, a.y - z, z * 2, z * 2);
+    });
+  }
   /* 지도가 준비되면 붙는다 */
   var w8 = setInterval(function () {
     if (!window.Cesium || !window.ws3d || !ws3d.viewer || !ws3d.viewer.scene) return;
@@ -321,8 +416,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     if (top && GO[Q.get('go')]) { var g1 = GO[Q.get('go')]; now = { g: g1, h: g1[4], t: Infinity }; }
     origin(LAT, LON);
     var c0 = [LAT, LON], n = 0;
-    addEventListener('pointerdown', function (e) { if (e.target.closest && !e.target.closest('#lt') && e.target.id !== 'lw') { hand = 1; clearTimeout(tou); tou = 1; fxOff(); s.requestRender(); } }, true);
-    ['pointerup', 'pointercancel'].forEach(function (n) { addEventListener(n, function () { if (tou) { clearTimeout(tou); tou = setTimeout(function () { tou = 0; }, 1400); } }, true); });
+    hands();
     var  gt = setInterval(function () {
       var w = Q.get('go'); if (top && GO[w] && n === 2 && !hand) go(w); if (++n === 1) { var m = Q.get('m') || (top ? 'auto' : ''); if (m === 'auto') { T = 930; } if (m && m !== 'day') set(m); }
       else if (LAT === c0[0] && LON === c0[1]) origin(LAT, LON);
