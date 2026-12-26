@@ -304,7 +304,11 @@
       if (u.jiga > 0 && (!a.length || +u.gosi > a[0].y)) a.unshift({ y: +u.gosi || 0, d: u.gosi ? u.gosi + '년 (기준일 -)' : '-', v: u.jiga });   /* 18 공시지가와 같은 최신 값 */
       return { list: a.slice(0, 7), more: a.length > 7 };
     }
-    function zoneNames(u) { return uniq((u.use || []).filter(function (x) { return x.law === '국토법' && x.cn === '포함' && isZone(x.nm); }).map(function (x) { return x.nm; })).join(' · ') || '미확인'; }
+    function zonesIn(u) {   /* 국토법 용도지역 — 정본처럼 '저촉'도 인정한다. '포함'이 먼저, '접함'(이웃 땅)은 뺀다 */
+      var L = (u.use || []).filter(function (x) { return x.law === '국토법' && isZone(x.nm); }), f = function (cn) { return L.filter(function (x) { return x.cn === cn; }).map(function (x) { return x.nm; }); };
+      return uniq(f('포함').concat(f('저촉')));
+    }
+    function zoneNames(u) { return zonesIn(u).join(' · ') || '미확인'; }
     function ownerOf(u, c, i) { var R = !i && c.mode !== 'multi' && c.deed; return R ? { date: kdate(R.ownDate), cause: clean(R.cause) || '-', name: c.owner || '-' } : null; }
     function waitOr(u, c, w0) { return u.st === 'fail' ? NA + (u.why ? ' — ' + u.why : '') : u.st === 'wait' || (c.mode !== 'multi' && w0) ? '조회 중…' : ''; }
 
@@ -1058,7 +1062,7 @@
     /* ---------- 받은 값 → 칸 ---------- */
     function facts5(c, u) {   /* u: 필지, c: 화면 전체 */
       var L = u.lad || {}, C = (u.chars || []).slice().sort(function (a, b) { return String(b.stdrYear || '').localeCompare(String(a.stdrYear || '')); }), c0 = C[0] || {}, Y = years(u).list, pv = Y[0] && Y[1] && Y[0].y - Y[1].y === 1 ? (Y[0].v - Y[1].v) / Y[1].v * 100 : null;
-      var zone = zoneNames(u), zs = (u.use || []).filter(function (x) { return x.law === '국토법' && x.cn === '포함' && isZone(x.nm); }).map(function (x) { return x.nm; }), lim = null, w0 = waitOr(u, c, c.wait.book);
+      var zone = zoneNames(u), zs = zonesIn(u), lim = null, w0 = waitOr(u, c, c.wait.book);
       zs.some(function (z) { var k = z.replace(/\s+/g, ''); return Object.keys(YL).some(function (n) { if (k.indexOf(n) === 0) lim = { z: z, b: YL[n][0], v: YL[n][1] }; return lim; }); });
       var jb = jibunOf(u, c), site = siteOf(u, c), one = Y[0] || {}, day = (C.filter(function (x) { return String(x.stdrYear) === String(u.gosi); })[0] || {}).pblntfDe, own = clean(L.posesnSeCodeNm);
       return { w0: w0, L: L, jb: jb, site: site, mok: u.mok || '-', area: u.area || 0, areaT: u.area ? num(u.area, u.area % 1 ? 1 : 0) + '㎡ (' + num(u.area / PY) + '평)' : '-', zone: zone, lim: lim, unit: u.jiga || 0,
