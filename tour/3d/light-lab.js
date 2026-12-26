@@ -379,7 +379,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   }
   /* ── 불빛 층: 화면 위에 따로 그려서 3D가 멈춰 있어도 자동차가 달린다. 길은 실제 도로 자료, 차는 연출이다 ── */
   var LA = null, cars = [], VP = null, dmap = null, dW = 0, dH = 0, lkey = '', carOn = 0, carT = 0, SP = {};
-  function sprite(r, g, b, h) { var c = document.createElement('canvas'); c.width = c.height = 48; var x = c.getContext('2d'), q = x.createRadialGradient(24, 24, 0, 24, 24, 24), f = 'rgba(' + r + ',' + g + ',' + b + ','; q.addColorStop(0, h ? 'rgba(255,250,235,1)' : f + '1)'); q.addColorStop(.16, f + '.85)'); q.addColorStop(.45, f + '.22)'); q.addColorStop(1, f + '0)'); x.fillStyle = q; x.fillRect(0, 0, 48, 48); return c; }
+  function sprite(r, g, b, h) { var c = document.createElement('canvas'); c.width = c.height = 48; var x = c.getContext('2d'), q = x.createRadialGradient(24, 24, 0, 24, 24, 24), f = 'rgba(' + r + ',' + g + ',' + b + ','; q.addColorStop(0, h ? 'rgba(255,250,235,1)' : f + '1)'); q.addColorStop(.14, f + '.80)'); q.addColorStop(.28, f + '.34)'); q.addColorStop(.5, f + '.11)'); q.addColorStop(.75, f + '.03)'); q.addColorStop(1, f + '0)'); x.fillStyle = q; x.fillRect(0, 0, 48, 48); return c; }
   function geo(R) {
     if (R !== roads && roads) return; var L = [], at = {}, cx = now ? now.g : R.at, m = Math.cos(cx[0] * Math.PI / 180) * 111320;
     R.raw.forEach(function (q) {
@@ -410,9 +410,9 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     var ty = Math.tan(c.frustum.fovy / 2), tx = ty * W / H; LA.k = function (o) { var a = (o.x / W * 2 - 1) * tx, b = (o.y / H * 2 - 1) * ty; return Math.sqrt(1 + a * a + b * b); }; LA.f = H / (2 * ty); LA.dim = 1 - .45 * G;
     var x = LA[0].getContext('2d'), a = {}, b = {}; x.setTransform(R, 0, 0, R, 0, 0); x.clearRect(0, 0, W, H); x.globalCompositeOperation = 'lighter'; x.lineCap = 'round';
     /* 길바닥에 번지는 옅은 빛 */
-    roads.L.forEach(function (k) { if (!k.big && !k.br && !k.star) return; for (var i = 1; i < k.P.length; i++) { var u = k.P[i - 1], w = k.P[i], f = clp((1420 - w.r) / 420, 0, 1); if (!f) continue; var u1 = pj(u.w, a), w1 = pj(w.w, b); if (!u1 && !w1 || a.d < 5 || b.d < 5) continue; if (!seen(a) || !seen(b)) continue; x.strokeStyle = 'rgba(255,150,66,' + (.12 * f * LA.dim).toFixed(3) + ')'; x.lineWidth = clp((k.star ? 7 : 11) * LA.f / b.d, 1, 16); x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke(); } });
+    roads.L.forEach(function (k) { if (!k.big && !k.br) return; for (var i = 1; i < k.P.length; i++) { var u = k.P[i - 1], w = k.P[i], f = clp((1420 - w.r) / 420, 0, 1); if (!f) continue; var u1 = pj(u.w, a), w1 = pj(w.w, b); if (!u1 && !w1 || a.d < 5 || b.d < 5) continue; if (!seen(a) || !seen(b)) continue; x.strokeStyle = 'rgba(255,150,66,' + (.12 * f * LA.dim).toFixed(3) + ')'; x.lineWidth = clp(11 * LA.f / b.d, 1, 16); x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke(); } });
     /* 가로등 */
-    roads.H.forEach(function (q) { var f = clp((1420 - q.r) / 420, 0, 1); if (!f || !pj(q.w, a) || !seen(a)) return; var z = clp([5, 5.5, 7.5, 8][q.t] * LA.f / a.d, 1.7, 15); x.globalAlpha = [.55, .6, .85, .9][q.t] * f * LA.dim; x.drawImage(SP.l, a.x - z, a.y - z, z * 2, z * 2); });
+    roads.H.forEach(function (q) { var f = clp((1420 - q.r) / 420, 0, 1); if (!f || !pj(q.w, a) || !seen(a)) return; if (q.t === 1) return; var z = clp([5, 5.5, 7.5, 8][q.t] * LA.f / a.d, 1.7, 15); x.globalAlpha = [.55, .6, .85, .9][q.t] * f * LA.dim; x.drawImage(SP.l, a.x - z, a.y - z, z * 2, z * 2); });
     /* 63빌딩 둘레에 번지는 금빛 */
     if (now.g === GO['63빌딩'] && pj(C.Cartesian3.fromDegrees(126.9402, 37.5198, 140), a)) { var z = 175 * LA.f / a.d; x.globalAlpha = .20 * LA.dim; x.drawImage(SP.g, a.x - z * .62, a.y - z * 1.12, z * 1.24, z * 2.24); }
     x.globalAlpha = 1; LA.forEach(function (q) { q.style.opacity = 1; }); if (!carOn) { carOn = 1; carT = performance.now(); requestAnimationFrame(drive); }
