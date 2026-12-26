@@ -88,11 +88,19 @@ float low(){vec3 o=(toL*vec4(0.,0.,0.,1.)).xyz;return max(o.z,0.)/length(vec2(o.
 vec3 mist(float y){y=max(y+low(),0.);return mix(mix(vec3(.80,.89,.92),vec3(.36,.58,.79),smoothstep(0.,.42,y)),sky(y),kk.x);}
 float far(vec3 p){float d=length(p.xy-ctr.xy),f=clamp((d+max(p.z-45.,0.)*1.5*smoothstep(ctr.z-150.,ctr.z+250.,d)-ctr.z)/(ctr.w-ctr.z),0.,1.);f=1.-f*f*(3.-2.*f);return 1.-f*f;}
 vec3 haze(vec3 q,float z,vec3 p,vec3 e){if(ctr.w<1e5)return mix(q,mist((mat3(toL)*normalize(e)).z),far(p));if(cam.w>19000.)return q;return mix(q,mix(vec3(.80,.89,.92),sky(0.),kk.x),smoothstep(.45,.96,z/cam.w));}
-/* 낮·노을의 63빌딩: 원래 사진의 밝고 어두움은 살리고 색만 금빛 유리로 */
+/* 낮·노을의 63빌딩: 거뭇한 사진 색을 하늘이 비치는 금빛 유리로. 땅과 지붕은 건드리지 않는다 */
 vec3 day(vec3 c,vec3 p){vec3 o=lift(c);float au=step(distance(p.xy,gold.xy),gold.z)*step(kk.z+6.,p.z);if(au<.5)return o;
-float l=pow(clamp(dot(c,vec3(.3,.59,.11)),0.,1.),.62),h=clamp((p.z-kk.z)/245.,0.,1.);l=clamp(l*1.05+.10+.16*h,0.,1.);
-vec3 g=mix(vec3(.30,.175,.065),vec3(.88,.58,.20),smoothstep(.10,.55,l));g=mix(g,vec3(1.,.86,.52),smoothstep(.50,.95,l));
-float fl=smoothstep(.0,.25,abs(fract((p.z-kk.z)/3.7)-.5)*2.);return g*mix(1.,.90+.10*fl,smoothstep(900.,350.,distance((toL*vec4(0.,0.,0.,1.)).xyz,p)));}
+vec2 uv=v_textureCoordinates;vec3 e=eye(uv),r=eye(uv+vec2(px.x,0.)),q=eye(uv-vec2(px.x,0.)),t=eye(uv+vec2(0.,px.y)),b=eye(uv-vec2(0.,px.y));
+vec3 dx=abs(r.z-e.z)<abs(e.z-q.z)?r-e:e-q,dy=abs(t.z-e.z)<abs(e.z-b.z)?t-e:e-b,n=normalize(mat3(toL)*cross(dx,dy)),V=normalize(mat3(toL)*e);
+float wl=smoothstep(.55,.30,abs(n.z));if(wl<.01)return o;float h=clamp((p.z-kk.z)/245.,0.,1.),l=pow(clamp(dot(c,vec3(.3,.59,.11)),0.,1.),.6),f=max(dot(normalize(n.xy+1e-4),vec2(.80,-.60)),0.);
+vec3 R=reflect(V,normalize(vec3(n.xy,0.)));float up=clamp(R.z+.18+h*.42,0.,1.),fr=.26+.5*pow(1.-abs(dot(V,n)),3.);
+vec3 g=mix(vec3(.235,.150,.070),vec3(.66,.44,.17),clamp(.14+.62*f+.55*l+.10*h,0.,1.));
+g=mix(g,mix(vec3(.93,.80,.58),vec3(.50,.60,.70),smoothstep(.15,.85,up))*mix(.62,1.05,f),fr*.62);
+g+=vec3(1.,.80,.42)*pow(f,5.)*smoothstep(.45,.98,h)*.24;
+float a=atan(n.y,n.x),u=dot(p.xy,vec2(-sin(a),cos(a))),nr=smoothstep(1100.,420.,length(e));
+g*=1.-nr*.30*smoothstep(.30,.42,abs(fract((p.z-kk.z)/3.7)-.5));g*=1.-nr*.16*smoothstep(.36,.46,abs(fract(u/3.)-.5));
+g*=.92+.16*hs(vec3(floor((p.z-kk.z)/3.7),floor(u/3.),3.));
+return mix(o,g,wl*smoothstep(8.,14.,p.z-kk.z));}
 void main(){vec2 uv=v_textureCoordinates;if(dbg>.5){float dz=texture2D(depthTexture,uv).r>=1.?1.:clamp(log(max(length(eye(uv)),41.)/40.)/4.6,0.,.985);gl_FragColor=vec4(dz,dz,dz,1.);return;}vec3 e,p,c,c0=texture2D(colorTexture,uv).rgb;float w;
 float lk=clamp(min(c0.r,c0.b)-c0.g,0.,1.);if(lk>.30&&abs(c0.r-c0.b)<.12&&(ctr.w>1e5||texture2D(depthTexture,uv).r<1.)){e=eye(uv);p=(toL*vec4(e,1.)).xyz;c=mix(vec3(.10,.085,.075),mix(vec3(.105,.066,.036),vec3(.95,.70,.40)*(1.-kk.y*.12),smoothstep(.55,.95,lk)),kk.x);gl_FragColor=vec4(ctr.w<1e5&&texture2D(depthTexture,uv).r<1.?haze(c,-e.z,p,e):c,1.);return;}
 if(texture2D(depthTexture,uv).r>=1.){vec3 rd=mat3(toL)*normalize(vec3((uv*2.-1.)*cam.xy,-1.));if(cam.w<19000.)c0=mix(vec3(.80,.89,.92),vec3(.36,.58,.79),smoothstep(0.,.42,rd.z));if(ctr.w<1e5){gl_FragColor=vec4(mist(rd.z)+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(rd),1e6)*(1.-.5*kk.y)*kk.x,1.);return;}gl_FragColor=vec4(mix(c0,sky(max(rd.z,0.))+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(rd),1e6)*(1.-.5*kk.y),kk.x),1.);return;}
