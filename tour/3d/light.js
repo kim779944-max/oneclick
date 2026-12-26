@@ -117,7 +117,7 @@ float z=zd(su);if(-s.z>z+1.&&-s.z<z+6.+t*.30){vec3 a1,a2,a4;float a3;rl=shade(su
 col=mix(col*.6,rl,fr);}
 gl_FragColor=vec4(haze(mix(day(c0,p),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(mat3(toL)*e),length(e))*(1.-.5*kk.y)*kk.x,1.);}`;
   var css = document.createElement('style');
-  css.textContent = 'html.see #lt,html.see .dt-api-map--tool,html.lm .dt-api-map--tool,html.see #lz,html:not(.lm) #lz,html.lm #footer3d{display:none!important}#lc{font:400 10px/1.2 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#b9c7db;opacity:.7;text-align:right;padding:2px 2px 0}#lz{position:absolute;right:10px;bottom:calc(var(--lb,0px) + 30px);z-index:49;display:grid;grid-template-columns:46px 46px;gap:8px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#lz button{width:46px;height:46px;border:1px solid #22324e;border-radius:12px;background:#0b1526c4;color:#e9effb;font:700 20px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer;touch-action:manipulation;padding:0}#lz #l0,#lz #lq{font-size:12px;line-height:1.35}#lz #lu,#lz #ld{font-size:15px}#lz #lq{font-size:11px;line-height:1.22}#lq span{display:block;opacity:.42}#lq span.on{opacity:1;color:#ffa347}#lz #lq:active span{color:#fff}#lz button:active{background:#ff6b00}#lw{position:absolute;left:10px;bottom:46px;z-index:51;min-height:44px;padding:0 16px;border:1px solid #22324e;border-radius:22px;background:#0b1526b8;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer}html:not(.see) #lw{display:none}' + '#vmap{bottom:var(--lb,0px)!important;height:auto!important}html,body{touch-action:none;overscroll-behavior:none}#lt{touch-action:manipulation;position:absolute;left:0;right:0;bottom:0;z-index:50;background:#0f1c30;border-top:1px solid #22324e;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:6px 8px;box-sizing:border-box}' +
+  css.textContent = 'html.see #lt,html.see .dt-api-map--tool,html.lm .dt-api-map--tool,html.see #lz,html:not(.lm) #lz,html:not(.ctl) #lz,html.see #lo,html:not(.lm) #lo,html.lm #footer3d{display:none!important}#lc{font:400 10px/1.2 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#b9c7db;opacity:.7;text-align:right;padding:2px 2px 0}#lz{position:absolute;right:10px;bottom:calc(var(--lb,0px) + 64px);z-index:49;display:grid;grid-template-columns:46px 46px;gap:8px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#lo{position:absolute;right:10px;bottom:calc(var(--lb,0px) + 10px);z-index:49;width:46px;height:46px;border:1px solid #22324e;border-radius:12px;background:#0b1526a6;color:#e9effb;font:700 12px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer;touch-action:manipulation;padding:0}html.ctl #lo{border-color:#ff6b00;color:#ffa347}#lz button{width:46px;height:46px;border:1px solid #22324e;border-radius:12px;background:#0b1526c4;color:#e9effb;font:700 20px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer;touch-action:manipulation;padding:0}#lz #l0,#lz #lq{font-size:12px;line-height:1.35}#lz #lu,#lz #ld{font-size:15px}#lz #lq{font-size:11px;line-height:1.22}#lq span{display:block;opacity:.42}#lq span.on{opacity:1;color:#ffa347}#lz #lq:active span{color:#fff}#lz button:active{background:#ff6b00}#lw{position:absolute;left:10px;bottom:46px;z-index:51;min-height:44px;padding:0 16px;border:1px solid #22324e;border-radius:22px;background:#0b1526b8;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer}html:not(.see) #lw{display:none}' + '#vmap{bottom:var(--lb,0px)!important;height:auto!important}html,body{touch-action:none;overscroll-behavior:none}#lt{touch-action:manipulation;position:absolute;left:0;right:0;bottom:0;z-index:50;background:#0f1c30;border-top:1px solid #22324e;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:6px 8px;box-sizing:border-box}' +
     '#lt .r{display:flex;gap:6px;align-items:center}#lt .r+.r{margin-top:6px}#lt button[data-m=auto]{flex:1.5}#lt button{flex:1;min-width:0;min-height:38px;border:1px solid #22324e;border-radius:9px;background:#0b1526;color:#e9effb;font:inherit;cursor:pointer;white-space:nowrap;padding:0 4px}#lt button[aria-pressed=true]{background:#ff6b00;border-color:#ff6b00;color:#fff}#lt button:focus-visible,#lt input:focus-visible{outline:2px solid #ffa347}' +
     '#lt input{flex:1;min-width:0;accent-color:#ff6b00;height:34px}#lt b{min-width:44px;text-align:center;font-size:15px}#lt small{color:#b9c7db;font-weight:500;line-height:1.45}#lt .x{flex:0 0 62px}#lt [hidden]{display:none!important}';
   document.head.appendChild(css);
@@ -351,7 +351,12 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   if (top) { press('[data-m]', function (b) { return b.dataset.m === (Q.get('m') || 'auto'); }); press('[data-g]', function (b) { return b.dataset.g === Q.get('go'); }); }
   /* ── 손 조작: 늘 명소를 가운데 두고 돈다. 다른 데를 눌러도 튀지 않고, [처음]을 누르면 돌아온다 ── */
   var E = null, W2 = null, ptr = {}, pg = null, raf = 0, rt = 0, tapT = 0, moved = 0, stT = 0, stN = 0, stK = '';
-  var lz = document.createElement('div'); lz.id = 'lz'; lz.innerHTML = '<button id="lu" aria-label="카메라 높이기">▲</button><button id="lp1" aria-label="확대">+</button><button id="ld" aria-label="카메라 낮추기">▼</button><button id="lm1" aria-label="축소">−</button><button id="lq" aria-label="한 손가락 조작: 회전"><span class="on">회전</span><span>이동</span><span>시선</span></button><button id="l0" aria-label="처음 자리로">처음<br>자리</button>'; document.body.appendChild(lz);
+  var lz = document.createElement('div'); lz.id = 'lz'; lz.innerHTML = '<button id="lu" aria-label="카메라 높이기">▲</button><button id="lp1" aria-label="확대">+</button><button id="ld" aria-label="카메라 낮추기">▼</button><button id="lm1" aria-label="축소">−</button><button id="lq" aria-label="한 손가락 조작: 이동"><span class="on">이동</span><span>회전</span><span>시선</span></button><button id="l0" aria-label="처음 자리로">처음<br>자리</button>'; document.body.appendChild(lz);
+  /* 조작 단추는 숨겨 두고 [조작]을 눌러야 펼친다. 닫으면 한 손가락은 다시 이동 */
+  var lo = document.createElement('button'); lo.id = 'lo'; lo.textContent = '조작'; lo.setAttribute('aria-expanded', 'false'); document.body.appendChild(lo);
+  lo.addEventListener('click', function () { var o = document.documentElement.classList.toggle('ctl'); lo.textContent = o ? '닫기' : '조작'; lo.setAttribute('aria-expanded', o); if (!o) mode1(0); });
+  /* 0 이동 · 1 회전 · 2 시선 */
+  function mode1(k) { mv = k; var a = $('lq').children; for (var i = 0; i < 3; i++) a[i].className = i === k ? 'on' : ''; $('lq').setAttribute('aria-label', '한 손가락 조작: ' + a[k].textContent); }
   /* 아래 띠는 걷고, 꼭 밝혀야 하는 지도 출처는 지도 밖 버튼판 맨 아래에 작게 */
   var lc = document.createElement('div'); lc.id = 'lc'; lc.textContent = '지도 국토교통부 브이월드'; if (top) { bar.appendChild(lc); fit(); }
   function clp(x, a, b) { return Math.max(a, Math.min(b, x)); }
@@ -369,13 +374,13 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     if (LK) aim(); put(E); if (far > .06 || Object.keys(ptr).length) raf = requestAnimationFrame(glide); else { raf = 0; letgo(); }
   }
   /* 시선(mv=2): 선 자리는 그대로 두고 고개만 돌린다. 바라보는 땅 위의 점을 새 중심으로 잡아 두면, 이어서 이동해도 그 각도와 높이가 유지된다 */
-  var LK = null;
+  var LK = null, P2 = null;
   function stand() { var d = Math.PI / 180, b = E.d * Math.cos(E.p * d); LK = { la: E.la - b * Math.cos(E.h * d) / 110950, lo: E.lo - b * Math.sin(E.h * d) / (111320 * Math.cos(E.la * d)), z: 25 + E.z - E.d * Math.sin(E.p * d), D: Math.max(E.d, now.g[3]) }; LK.g = gh(LK.lo, LK.la) || 0; W2 = Object.assign({}, E); }
   function aim() {
     var d = Math.PI / 180, sn = Math.sin(E.p * d), D = sn < -.01 ? clp((LK.z - LK.g) / -sn, 110, LK.D) : LK.D, b = D * Math.cos(E.p * d);
     E.d = D; E.la = LK.la + b * Math.cos(E.h * d) / 110950; E.lo = LK.lo + b * Math.sin(E.h * d) / (111320 * Math.cos(E.la * d)); E.z = LK.z - 25 + D * sn; W2.la = E.la; W2.lo = E.lo; W2.z = E.z; W2.d = E.d;
   }
-  /* 한 손 조작: mv=1 이면 한 손가락이 이동, ▲▼는 보는 방향 그대로 카메라만 오르내린다(누르고 있으면 계속) */
+  /* 한 손 조작: 한 손가락은 이동(mv=0), ▲▼는 보는 방향 그대로 카메라만 오르내린다(누르고 있으면 계속) */
   var mv = 0;
   function rise(k) {
     if (!E) return; grab(); var d = Math.PI / 180, b = W2.d * Math.cos(W2.p * d), g = gh(W2.lo - b * Math.sin(W2.h * d) / (111320 * Math.cos(W2.la * d)), W2.la - b * Math.cos(W2.h * d) / 110950) || 0;
@@ -391,12 +396,16 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   function hands() {
     var c = s.canvas, two = function () { var k = Object.keys(ptr), a = ptr[k[0]], b = ptr[k[1]]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
     c.style.touchAction = 'none';
-    c.addEventListener('pointerdown', function (e) { if (!E) { hand = 1; clearTimeout(tou); tou = 1; fxOff(); tune(); s.requestRender(); return; } try { c.setPointerCapture(e.pointerId); } catch (x) { } ptr[e.pointerId] = [e.clientX, e.clientY]; if (Object.keys(ptr).length === 1) moved = 0; pg = Object.keys(ptr).length === 2 ? two() : null; grab(); if (mv === 2 && !pg) stand(); });
+    c.addEventListener('pointerdown', function (e) { if (!E) { hand = 1; clearTimeout(tou); tou = 1; fxOff(); tune(); s.requestRender(); return; } try { c.setPointerCapture(e.pointerId); } catch (x) { } ptr[e.pointerId] = [e.clientX, e.clientY]; if (Object.keys(ptr).length === 1) moved = 0; pg = Object.keys(ptr).length === 2 ? two() : null; P2 = pg ? { x: pg.x, y: pg.y, d: pg.d, a: pg.a, k: 0 } : null; grab(); if (mv === 2 && !pg) stand(); });
     c.addEventListener('pointermove', function (e) {
       var q = ptr[e.pointerId]; if (!q) return; var dx = e.clientX - q[0], dy = e.clientY - q[1], n = Object.keys(ptr).length; q[0] = e.clientX; q[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+      if (n === 1 && P2) return; /* 두 손가락 뒤에 남은 한 손가락은 다 뗄 때까지 쉰다 */
       if (n === 1 && LK) { W2.h -= dx * .14; W2.p = clp(W2.p - dy * .16, -82, 14); return; }
-      if (n === 1 && !mv && !(e.buttons === 2 || e.shiftKey)) { W2.h += dx * .17; W2.p = clp(W2.p - dy * .12, -82, 14); return; }
+      if (n === 1 && (mv === 1) !== (e.buttons === 2 || e.shiftKey)) { W2.h += dx * .17; W2.p = clp(W2.p - dy * .12, -82, 14); return; }
       var t = n === 2 ? two() : null, mx = t && pg ? t.x - pg.x : dx, my = t && pg ? t.y - pg.y : dy, d = Math.PI / 180, m = 2 * Math.tan(v.camera.frustum.fovy / 2) * W2.d / c.clientHeight, sh = Math.sin(W2.h * d), ch = Math.cos(W2.h * d), f = my * m / Math.max(.4, Math.sin(Math.abs(W2.p) * d));
+      /* 두 손가락: 나란히 위아래로 끌면 선 자리에서 고개만 숙이고 들고, 벌리거나 비틀면 확대·회전·이동. 처음 움직임으로 한 번만 정한다 */
+      if (t && pg && !P2.k) { var a0 = Math.atan2(Math.sin(t.a - P2.a), Math.cos(t.a - P2.a)); if (Math.abs(Math.log(t.d / P2.d)) > .10 || Math.abs(a0) > .13 || Math.abs(t.x - P2.x) > 16) { P2.k = 1; pg = P2; mx = t.x - pg.x; my = t.y - pg.y; f = my * m / Math.max(.4, Math.sin(Math.abs(W2.p) * d)); } else if (Math.abs(t.y - P2.y) > 14) { P2.k = 2; stand(); } else return; }
+      if (t && P2.k === 2) { if (pg) W2.p = clp(W2.p - (t.y - pg.y) * .2, -82, 14); pg = t; return; }
       if (t && pg) { zoom(Math.pow(pg.d / t.d, 1.55)); var a = t.a - pg.a; if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI; W2.h -= a / d * .8; } if (t) pg = t;
       var ex = -mx * m * ch + f * sh, ny = mx * m * sh + f * ch, X = (W2.lo - now.g[1]) * 88300 + ex, Y = (W2.la - now.g[0]) * 110950 + ny, L = Math.hypot(X, Y), L0 = Math.max(650, Math.hypot((W2.lo - now.g[1]) * 88300, (W2.la - now.g[0]) * 110950)), l = L > L0 ? L0 / L : 1; W2.lo = now.g[1] + X * l / 88300; W2.la = now.g[0] + Y * l / 110950;
     });
@@ -406,7 +415,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     c.addEventListener('wheel', function (e) { if (!E) return; e.preventDefault(); grab(); zoom(Math.exp(clp(e.deltaY, -160, 160) * .0018)); }, { passive: false });
     c.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     $('lp1').addEventListener('click', function () { if (E) { grab(); zoom(.66); } }); $('lm1').addEventListener('click', function () { if (E) { grab(); zoom(1.5); } });
-    hold('lu', 1); hold('ld', -1); $('lq').addEventListener('click', function () { mv = (mv + 1) % 3; var a = $('lq').children; for (var i = 0; i < 3; i++) a[i].className = i === mv ? 'on' : ''; $('lq').setAttribute('aria-label', '한 손가락 조작: ' + a[mv].textContent); });
+    hold('lu', 1); hold('ld', -1); $('lq').addEventListener('click', function () { mode1((mv + 1) % 3); });
     $('l0').addEventListener('click', function () { if (!E) return; grab(); var g = now.g; W2 = { la: g[0], lo: g[1], z: g[2], h: E.h + ((g[4] - E.h + 540) % 360 + 360) % 360 - 180, p: g[5], d: g[3] }; });
   }
   /* 멈추면 한 장 선명하게 그리고, 건물이 더 들어오는 동안만 가끔 새로 그린다 */
