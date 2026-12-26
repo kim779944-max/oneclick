@@ -474,6 +474,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 <script src="/shared/vision-ocr.js?v=20261225a"></script>
 <script src="/shared/recent-addr.js?v=20261225a"></script><!--064: 최근 조회 주소-->
 <script src="/shared/multi-parcel.js?v=20261226c"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script>
 (function (g) {
   'use strict';
@@ -2553,9 +2554,9 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
        쪽(A4)을 먼저 나눠 총 N쪽을 정하고, 쪽마다 그림 한 장을 만들어 화면·저장(PNG)·인쇄가 같은 그림을 쓴다. */
     function mainOn() { return !!(UI && RB && K.rooms && K.state && K.state.pnu && !$('#kOut .sample') && !$('#kmBox')); }
     K.preview = {
-      open: function (c, res, o) { openPrev({ label: o.label, addr: o.addr, wait: o.wait, plan: function (port) { return UI.pagesOf(c, res, port, paintSheetMap, o); } }); },
+      open: function (c, res, o) { openPrev({ label: o.label, addr: o.addr, wait: o.wait, hc: c, hr: res, ho: o, plan: function (port) { return UI.pagesOf(c, res, port, paintSheetMap, o); } }); },
       rooms: function (list, addr, c, label, o) {
-        o = o || {}; openPrev({ label: label, addr: addr, port: o.port, full: o.full, plan: function (port, full) { return chain(list, function (x) { return htmlPages(UI.onePage(x, 0, port ? 'port' : 'land', addr, c), port, x.name, full); }); } });
+        o = o || {}; openPrev({ label: label, addr: addr, port: o.port, full: o.full, hc: c, plan: function (port, full) { return chain(list, function (x) { return htmlPages(UI.onePage(x, 0, port ? 'port' : 'land', addr, c), port, x.name, full); }); } });
       }
     };
     function chain(list, f) { var out = []; return list.reduce(function (p, x) { return p.then(function () { return f(x); }).then(function (a) { out = out.concat(a); }); }, Promise.resolve()).then(function () { return out; }); }
@@ -2567,7 +2568,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       if (!items.length) return toast('미리 볼 항목이 없습니다');
       var c = mainOn() ? ctxS() : null, res = c && UI.rooms(c), addr = (K.state && K.state.refined) || addrNow(), miss = 0;
       if (!c) Array.prototype.forEach.call(document.querySelectorAll('#kOut .card[data-k]'), function (e) { if (isLoading(e)) miss++; }); else items.forEach(function (it) { if (it.room && !it.room.s) miss++; });
-      openPrev({ label: label, addr: addr, port: !c, wait: miss, plan: function (port) {
+      openPrev({ label: label, addr: addr, port: !c, wait: miss, hc: c, hr: res, plan: function (port) {
         if (!c) return (items.some(function (it) { return it.id === 'map'; }) ? mapSnap().then(function (v) { SNAP = v; }) : Promise.resolve()).catch(function () { }).then(function () { return htmlPages(sheetHTML(items, label), port, label === '한페이지' ? '진단 결과' : items[0].title); });
         return chain(items, function (it) {
           if (it.id === 'p-sum' || it.id === 'p-law') return UI.pagesOf(c, res, port, paintSheetMap, { sum: it.id === 'p-sum', law: it.id === 'p-law', addr: addr });
@@ -2638,7 +2639,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         + '<div class="pvinf"><p id="kPvInfo" role="status">쪽수 계산 중…</p><div class="pvz" role="group" aria-label="크기"><button type="button" data-z="-1" aria-label="작게">−</button><button type="button" data-z="0">맞춤</button><button type="button" data-z="1" aria-label="크게">+</button></div></div></div>'
         + (o.wait ? '<p class="pvwarn">계산 중인 항목 ' + o.wait + '개는 빼고 담았습니다 — 잠시 뒤 다시 열면 들어갑니다</p>' : '') + (o.full ? '<p class="pvwarn">「주민번호 전부 표시」는 [인쇄] 한 번에만 적용됩니다 — 이 화면과 저장 그림은 가린 채로 둡니다</p>' : '')
         + '<div class="pvshot" id="kPvShot" tabindex="0" aria-label="쪽 미리보기"></div>'
-        + '<div class="pvft"><p class="pvtip">저장은 쪽마다 그림(PNG) 1장 · PDF는 [인쇄]에서 「PDF로 저장」</p><button type="button" class="svb bk" id="kPvBack">← 뒤로가기</button>'
+        + '<div class="pvft"><p class="pvtip">저장은 쪽마다 그림(PNG) 1장 · 한글(.hwpx) 버튼 · PDF는 [인쇄]에서 「PDF로 저장」</p><button type="button" class="svb" id="kPvHwpx" style="flex:1 0 100%">한글(.hwpx) 저장</button><button type="button" class="svb bk" id="kPvBack">← 뒤로가기</button>'
         + '<button type="button" class="svb p" id="kPvSave" disabled>저장</button>'
         + '<button type="button" class="svb" id="kPvPdf" disabled>인쇄</button></div></div>';
       document.body.appendChild(p);
@@ -2647,6 +2648,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       $('#kPvBack').addEventListener('click', closePrev);   /* 033 — 미리보기 닫기 = 결과로 복귀(1단계 이탈 금지) */
       $('#kPvSave').addEventListener('click', savePng);
       $('#kPvPdf').addEventListener('click', doPrint);
+      $('#kPvHwpx').addEventListener('click', hxSave);   /* 106 — 한글(.hwpx) 저장: 5대 공부 확인 조서 */
       $('#kPvOrient').addEventListener('click', function (e) { var b = e.target.closest('button'), v = b && b.getAttribute('data-o') === 'port'; if (b && v !== PV.port) { PV.port = v; build(); } });
       p.querySelector('.pvz').addEventListener('click', function (e) { var b = e.target.closest('button'), v = b && +b.getAttribute('data-z'); if (!b) return; PV.z = v ? Math.max(1, Math.min(5, PV.z + v * .5)) : 1; $('#kPvShot').style.setProperty('--z', PV.z); });
       p.addEventListener('keydown', function (e) {
@@ -2697,6 +2699,199 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
           if (full) { me.o.full = false; if (UI) UI.rrnOff(); setTimeout(function () { wipePrint(); tmp.forEach(function (x) { URL.revokeObjectURL(x.url); }); }, 1500); }   /* 064 — 제출용은 인쇄 1회만 */
         });
       }).catch(function () { toast('인쇄 창을 열지 못했습니다 — [저장]으로 그림을 받아 주세요'); }).then(function () { if (PV === me) pr.disabled = false; });
+    }
+
+    /* ============================================================
+       106 — 한글(.hwpx) 저장: 「1초 진단 · 5대 공부 확인 조서」
+       · /shared/tpl/gongbu_5_report.hwpx 의 누름틀(CLICK_HERE) 19칸을 kordoc(shared/kordoc-form.js)으로 채운다
+       · 서식(표·테두리·글꼴)은 그대로, 값만 XML 에 넣는다 — PNU·원가는 넣지 않는다
+       ============================================================ */
+    var HX_TPL = '/shared/tpl/gongbu_5_report.hwpx', HX_VER = '20261226a';
+    var HX_ZONES = ('도시지역 제1종전용주거지역 제2종전용주거지역 제1종일반주거지역 제2종일반주거지역 제3종일반주거지역 준주거지역 중심상업지역 일반상업지역 근린상업지역 유통상업지역'
+      + ' 전용공업지역 일반공업지역 준공업지역 보전녹지지역 생산녹지지역 자연녹지지역 보전관리지역 생산관리지역 계획관리지역 농림지역 자연환경보전지역').split(' ');
+    function hxPad2(v) { return (v < 10 ? '0' : '') + v; }
+    function hxToday() { var d = new Date(); return d.getFullYear() + '-' + hxPad2(d.getMonth() + 1) + '-' + hxPad2(d.getDate()); }
+    function hxNum(v, d) { return isFinite(+v) ? Number(v).toLocaleString('ko-KR', { minimumFractionDigits: 0, maximumFractionDigits: d == null ? 0 : d }) : '-'; }
+    function hxTxt(s) { return String(s == null ? '' : s).replace(/\b\d{19}\b/g, '').replace(/\b\d{10}\b/g, '').replace(/[ \t]+/g, ' ').trim(); }
+    function hxV(s) { var t = hxTxt(s); return t || '-'; }
+    function hxArea(a) { a = +a; return a > 0 ? hxNum(a, a % 1 ? 1 : 0) + '㎡ (' + hxNum(a / 3.3058, 1) + '평)' : '-'; }
+    function hxYmd8(v) { v = String(v || '').trim(); return /^\d{8}$/.test(v) ? v.replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3') : (v || '-'); }
+    function hxWon(v) { return isFinite(+v) && +v > 0 ? hxNum(Math.round(+v)) + '원' : '-'; }
+    function hxUniq(a) { var o = []; (a || []).forEach(function (x) { if (x && o.indexOf(x) < 0) o.push(x); }); return o; }
+    function hxHoLabel(c) { var h = c && c.ho; return h && h.ho ? (h.dong ? h.dong + '동 ' : '') + (/^B/.test(h.ho) ? '지하 ' : '제') + String(h.ho).replace(/^B/, '') + '호' : ''; }
+    function hxZonesOf(u) {   /* 국토법 용도지역 — 포함 먼저, 저촉도 표시(089 D1) */
+      var L = ((u && u.use) || []).filter(function (x) { return x.law === '국토법' && (x.cn === '포함' || x.cn === '저촉') && HX_ZONES.indexOf(String(x.nm || '').replace(/\s+/g, '')) >= 0; });
+      var out = [], seen = {};
+      ['포함', '저촉'].forEach(function (cn) { L.filter(function (x) { return x.cn === cn; }).forEach(function (x) { var k = String(x.nm).replace(/\s+/g, ''); if (seen[k]) return; seen[k] = 1; out.push(x.nm + (cn === '저촉' ? '(저촉)' : '')); }); });
+      return out;
+    }
+    function hxBldState(c) {
+      var b = c && c.bldg; if (!b || b.miss) return { s: '-', b0: null };
+      var n = (b.list || []).length;
+      if (!n) return { s: b.raw ? '있음 (세부 미확인)' : '없음 (나대지·임야)', b0: null };
+      return { s: n > 1 ? '있음 (' + n + '동)' : '있음', b0: b.list[0] };
+    }
+    function hxBldFields(v, b0) {
+      v['주용도'] = '-'; v['사용승인일'] = '-'; v['연면적'] = '-'; v['승강기'] = '-'; v['주차대수'] = '-';
+      if (!b0) return;
+      v['주용도'] = hxV(b0.purps && b0.etc && b0.etc !== b0.purps ? b0.purps + ' (' + b0.etc + ')' : (b0.purps || b0.etc));
+      v['사용승인일'] = hxYmd8(b0.apr || b0.useApr);
+      v['연면적'] = +b0.area > 0 ? hxArea(b0.area) : '-';
+      var eR = b0.elvRide, eE = b0.elvEmer;
+      if (eR != null || eE != null) v['승강기'] = ((+eR || 0) + (+eE || 0) === 0) ? '없음' : '승용 ' + (eR == null ? '-' : hxNum(eR)) + ' · 비상용 ' + (eE == null ? '-' : hxNum(eE));
+      var pp = [['옥내 자주식', b0.pkInAuto], ['옥외 자주식', b0.pkOutAuto], ['옥내 기계식', b0.pkInMech], ['옥외 기계식', b0.pkOutMech]].filter(function (x) { return x[1] != null; });
+      var tot = b0.totPkng != null ? +b0.totPkng : (pp.length ? pp.reduce(function (s, x) { return s + (+x[1] || 0); }, 0) : null);
+      if (tot != null) {
+        if (!tot && (pp.length === 4 || b0.totPkng === 0)) v['주차대수'] = '없음';
+        else { var parts = pp.map(function (x) { return x[0] + ' ' + hxNum(x[1]); }); v['주차대수'] = (parts.length ? parts.join(' · ') + ' · ' : '') + '합계 ' + hxNum(tot) + '대'; }
+      }
+    }
+    function hxKeyOf(x) { return UI.clean(UI.clean(x.dongNm) + ' ' + UI.clean(x.hoNm)); }
+    function hxUnitInfo(c) {   /* 고른 호의 전유·공용 면적과 대지권 비율 */
+      var h; try { h = UI.hoHit(c); } catch (e) { h = null; }
+      if (!h || h.st !== 'ok' || !h.g) return null;
+      var g = h.g, ex = { n: 0, s: 0 }, co = { n: 0, s: 0 };
+      (c.expos || []).forEach(function (x) {
+        if (hxKeyOf(x) !== g.key) return;
+        if (g.pk && x.mgmBldrgstPk && String(x.mgmBldrgstPk) !== g.pk) return;
+        var a = +x.area || 0, gb = String(x.exposPubuseGbCd);
+        if (gb === '1') { ex.n++; ex.s += a; } else if (gb === '2') { co.n++; co.s += a; }
+      });
+      var out = { ex: ex, co: co, quota: null };
+      function hn(s) { return String(s || '').replace(/\s/g, '').replace(/^제/, '').replace(/호$/, '').replace(/^0+(?=.)/, '').toUpperCase(); }
+      function dn(s) { var m = String(s || '').match(/\d+/); return m ? String(+m[0]) : ''; }
+      function fn(s) { var m = String(s || '').match(/^(지하|지|B)?\s*(\d+)\s*층?$/i); return m ? (m[1] ? '-' : '') + +m[2] : ''; }
+      var hc = (c.hoCo || []).filter(function (x) {
+        var a = dn(x.buldDongNm), b = dn(g.dong), p = fn(x.buldFloorNm), q = fn(g.floor);
+        return hn(x.buldHoNm) === hn(g.ho) && !(a && b && a !== b) && !(p && q && p !== q);
+      });
+      var on = hc.filter(function (x) { var k = String(x.clsSeCodeNm || '').trim(); return !k || k === '현재'; });
+      var rr = hxUniq(on.map(function (x) { return String(x.ldaQotaRate || '').trim(); }).filter(Boolean));
+      if (rr.length === 1) {
+        var m = rr[0].replace(/,/g, '').split('/'), nn = +m[0], dd = +m[1];
+        if (nn > 0 && dd > 0 && nn <= dd) out.quota = { n: nn, d: dd, m2: c.area > 0 && Math.abs(dd - c.area) / c.area <= 0.05 };
+      }
+      return out;
+    }
+    function hxTx(c) {
+      var X = c.txList || [];
+      if (!X.length) return (c.txWait || c.txMiss) ? '-' : '최근 6개월 실거래 없음';
+      var head = [c.txWhere, c.kind, c.txSub].filter(Boolean).join(' ') + ' 최근 6개월 매매';
+      var lines = X.slice(0, 3).map(function (x) {
+        return [x.d || '-', x.fl || '-', +x.ar > 0 ? hxNum(x.ar, 2) + '㎡' : '-', +x.amt > 0 ? (c.fmt ? c.fmt(x.amt) : hxWon(x.amt)) : '-'].join(' · ');
+      });
+      return head + '\n' + lines.join('\n') + (X.length > 3 ? '\n외 ' + (X.length - 3) + '건' : '');
+    }
+    function hxCharLine(ch) {
+      if (!ch) return '-';
+      var L = [];
+      if (ch.tpgrphHgCodeNm) L.push('표고 ' + hxTxt(ch.tpgrphHgCodeNm));
+      if (ch.tpgrphFrmCodeNm) L.push('형상 ' + hxTxt(ch.tpgrphFrmCodeNm));
+      if (ch.roadSideCodeNm) L.push('도로접면 ' + hxTxt(ch.roadSideCodeNm));
+      if (ch.ladUseSittnNm) L.push('이용상황 ' + hxTxt(ch.ladUseSittnNm));
+      if (ch.stdrYear) L.push('기준연도 ' + hxTxt(ch.stdrYear));
+      return L.join(' · ') || '-';
+    }
+    function hxChecks(checks, res, c) {
+      var L = [], jip = c ? UI.isJip(c) : false;
+      if (checks && checks.length) {
+        L = checks.map(function (x) { return (x.s === 'bad' ? '문제 · ' : '주의 · ') + hxTxt(x.name) + (x.todo ? ' — ' + hxTxt(x.todo) : ''); });
+      } else if (res && res.rooms) {
+        var R = res.rooms.filter(function (x) { return (x.s === 'bad' || x.s === 'warn') && !(jip && UI.XTRA.indexOf(x.key) >= 0); })
+          .sort(function (a, b) { return (a.s === 'bad' ? 0 : 1) - (b.s === 'bad' ? 0 : 1); });
+        L = R.map(function (x) { return (x.s === 'bad' ? '문제 · ' : '주의 · ') + hxTxt(x.name) + (x.todo ? ' — ' + hxTxt(x.todo) : (x.value ? ' — ' + hxTxt(x.value) : '')); });
+      }
+      if (!L.length) {
+        var none = res && res.counts ? (res.counts.none || 0) : 0;
+        return '자동 조회에서 문제 · 주의 항목이 없습니다' + (none ? ' (자료 없음 ' + none + '칸)' : '');
+      }
+      return L.slice(0, 8).join('\n') + (L.length > 8 ? '\n외 ' + (L.length - 8) + '건' : '');
+    }
+    function hxValues(c, res, o) {
+      var v = {};
+      v['작성기관'] = 'KTS 원클릭 · 1초 진단';
+      v['조회일자'] = hxToday();
+      if (!c) { v['문서제목'] = '1초 진단 · 5대 공부 확인 조서'; return v; }
+      /* ── 다필지 묶음(kmBox) ── */
+      if (c.mode === 'multi' && c.group) {
+        var ng = c.group.length, grp = c.group.filter(function (x) { return x && !x.st; });
+        var area = 0, jg = 0, moks = [], zones = [], zseen = {}, nb = 0, nn = 0, yrn = '';
+        grp.forEach(function (x) {
+          area += +x.area || 0;
+          if (+x.jiga > 0 && +x.area > 0) jg += Math.round(+x.jiga * +x.area);
+          if (x.mok) moks.push(x.mok);
+          hxZonesOf(x).forEach(function (z) { if (!zseen[z]) { zseen[z] = 1; zones.push(z); } });
+          if (x.bldg && !x.bldg.miss && (x.bldg.list || []).length) nb++; else if (x.bldg && !x.bldg.miss) nn++;
+          if (x.gosi && !yrn) yrn = String(x.gosi);
+        });
+        v['문서제목'] = '1초 진단 · 5대 공부 확인 조서 (' + ng + '필지)';
+        v['소재지'] = hxV((o && o.addr) || c.addr || '');
+        v['지목'] = hxUniq(moks).join(' · ') || '-';
+        v['면적'] = area > 0 ? '합계 ' + hxArea(area) + ' · ' + ng + '필지' : '-';
+        v['용도지역'] = zones.join(' · ') || '-';
+        v['공시지가'] = jg > 0 ? '합계 ' + hxWon(jg) + (yrn ? ' (' + yrn + '년 기준)' : '') + ' · ' + ng + '필지' : '-';
+        v['건축물유무'] = (nb && nn) ? ('있음 ' + nb + '필지 · 없음 ' + nn + '필지') : nb ? ('있음 ' + nb + '필지') : nn ? ('없음 (' + nn + '필지)') : '-';
+        var b0 = null; grp.some(function (x) { if (x.bldg && !x.bldg.miss && (x.bldg.list || []).length) { b0 = x.bldg.list[0]; return true; } return false; });
+        hxBldFields(v, b0);
+        v['전용공용'] = '-'; v['대지권지분'] = '-';
+        v['실거래요약'] = '-';
+        var ch0 = null; grp.some(function (x) { if ((x.chars || []).length) { ch0 = x.chars[0]; return true; } return false; });
+        v['토지특성'] = hxCharLine(ch0);
+        v['주의사항'] = hxChecks(o && o.checks, res, null);
+        return v;
+      }
+      /* ── 단일 주소(토지 · 집합건물 · 같은 주소 여러 필지) ── */
+      var ps = c.parcels || [], manyP = ps.length > 1, hlab = hxHoLabel(c), addr = String(c.addr || '');
+      if (hlab && addr && addr.indexOf(hlab) < 0 && addr.indexOf(String(c.ho.ho) + '호') < 0) addr += ' ' + hlab;
+      v['문서제목'] = '1초 진단 · 5대 공부 확인 조서';
+      v['소재지'] = hxV(addr + (manyP ? ' 외 ' + (ps.length - 1) + '필지' : ''));
+      if (manyP) {
+        var aSum = 0, jSum = 0, gyr = '';
+        ps.forEach(function (p) { aSum += +p.area || 0; if (+p.jiga > 0 && +p.area > 0) jSum += Math.round(+p.jiga * +p.area); if (p.gosi && !gyr) gyr = String(p.gosi); });
+        v['지목'] = hxUniq(ps.map(function (p) { return p.mok; })).join(' · ') || '-';
+        v['면적'] = aSum > 0 ? '합계 ' + hxArea(aSum) + ' · ' + ps.length + '필지' : '-';
+        var zm = hxZonesOf({ use: (ps[0] && ps[0].use || []).concat(c.use || []) });
+        v['용도지역'] = zm.join(' · ') || '-';
+        v['공시지가'] = jSum > 0 ? '합계 ' + hxWon(jSum) + (gyr ? ' (' + gyr + '년 기준)' : '') + ' · ' + ps.length + '필지' : '-';
+      } else {
+        v['지목'] = hxV(c.mok);
+        v['면적'] = (c.area > 0 ? hxArea(c.area) : '-') + (c.calc ? ' · 지적도 계산' : '');
+        v['용도지역'] = hxZonesOf(c).join(' · ') || '-';
+        v['공시지가'] = c.jiga > 0 ? hxNum(c.jiga) + '원/㎡' + (c.gosi ? ' (' + c.gosi + '년 기준)' : '') + (c.jigaTotal > 0 ? ' · 합계 ' + hxWon(c.jigaTotal) : '') : '-';
+      }
+      var bs = hxBldState(c);
+      v['건축물유무'] = bs.s;
+      hxBldFields(v, bs.b0);
+      var hi = hxUnitInfo(c);
+      v['전용공용'] = (hi && (hi.ex.n || hi.co.n)) ? '전용 ' + (hi.ex.s > 0 ? hxArea(hi.ex.s) : '-') + ' · 공용 ' + (hi.co.s > 0 ? hxArea(hi.co.s) : (hi.co.n ? '0㎡' : '-')) : '-';
+      v['대지권지분'] = (hi && hi.quota) ? hxNum(hi.quota.n / hi.quota.d * 100, 4) + '% (' + hi.quota.n.toLocaleString('ko-KR') + ' / ' + hi.quota.d.toLocaleString('ko-KR') + (hi.quota.m2 ? '㎡' : '') + ')' : '-';
+      v['실거래요약'] = hxTx(c);
+      v['토지특성'] = hxCharLine((c.chars || [])[0]);
+      v['주의사항'] = hxChecks(null, res, c);
+      return v;
+    }
+    function hxSave() {
+      var K2 = g.KTSKordocForm;
+      if (!K2 || typeof K2.fillHwpx !== 'function') { toast('한글 저장 도구를 불러오지 못했습니다 — 잠시 뒤 새로고침해 주세요'); return; }
+      if (!PV) return;
+      var c = PV.o.hc, res = PV.o.hr, o = PV.o.ho || PV.o;
+      if (!c || !c.addr) { toast('진단 결과가 있을 때만 한글 파일로 저장할 수 있습니다'); return; }
+      if (!res && c.mode !== 'multi' && UI) { try { res = UI.rooms(c); } catch (e) { res = null; } }
+      var btn = $('#kPvHwpx'); if (btn) btn.disabled = true;
+      var vals = hxValues(c, res, o);
+      fetch(HX_TPL + '?v=' + HX_VER).then(function (r) { if (!r.ok) throw new Error('template ' + r.status); return r.arrayBuffer(); }).then(function (buf) {
+        return K2.fillHwpx(buf, vals);
+      }).then(function (out) {
+        if (!out.ok) throw new Error(out.error || 'fill');
+        var blob = new Blob([out.buffer], { type: 'application/hwp+zip' });
+        var base = clean((c.mode === 'multi' && o && o.addr) || (c.addr || '') + (hxHoLabel(c) ? ' ' + hxHoLabel(c) : ''));
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (base || '1초진단') + '_5대공부.hwpx';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 8000);
+        toast('한글 파일(.hwpx)로 저장했습니다 · ' + out.filled.length + '칸 · 미일치 ' + out.unmatched.length);
+      }).catch(function (e) {
+        toast('한글 파일을 만들지 못했습니다 — ' + ((e && e.message) || '다시 시도해 주세요'));
+      }).then(function () { if (btn) btn.disabled = false; });
     }
 
     /* ---------- 낱장·체크 고르기 ---------- */

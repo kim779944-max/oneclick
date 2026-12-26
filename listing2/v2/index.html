@@ -234,6 +234,7 @@ body.sheet :is(input,textarea,select,pre){background:#fff;color:#111}body.sheet 
 <script>window.__ktsVisitLoader=1;/* 비공개 화면 — 방문 집계에 넣지 않는다 */</script>
 <script src="/master.js?v=20261218a"></script>
 <script src="/shared/kts-acts.js?v=20261224a"></script>
+<script src="/shared/kordoc-form.js?v=20261226a"></script><!-- 106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -750,13 +751,13 @@ const cardOpt=()=>({names:P.map(p=>p.name).filter(n=>n&&n.length>1),agency:conf.
 const cardPh=l=>{const x=bcOf(l);return cd.ph||((x&&x.photos)||[]).filter(u=>u&&u!==x.plate)};
 const renderCard=id=>{const l=lOf(id),b=$('#cardBox');if(!l){b.innerHTML='<p class="empty">없는 물건이에요.</p>';return}
   const key=[id,l.title,l.price,l.area,l.addr,l.features,l.type,conf.agency].join('|');if(cd.key===key&&b.firstChild)return;if(cd.id!==id)cd={id};cd.key=key;
-  b.innerHTML=`<p id="cdM" role="status"><span class="spin">물건표를 만드는 중이에요…</span></p><img id="cdI" alt="물건표" hidden><div class="row" id="cdB" hidden><button class="btn pri f" data-k2="send">보내기</button><button class="btn f" data-k2="link">링크 복사</button></div><div class="row" id="cdB2" hidden><button class="btn f" data-k2="img">그림 저장</button><button class="btn f" data-k2="pdf">PDF 저장</button><button class="btn f" data-k2="photo">사진 넣기</button></div><input id="cdF" type="file" accept="image/*" multiple hidden><p class="meta">번지, 준 사람, 입금가는 안 들어가요. 틀린 내용은 물건 화면의 [더 보기]에서 고치세요.</p>`;
+  b.innerHTML=`<p id="cdM" role="status"><span class="spin">물건표를 만드는 중이에요…</span></p><img id="cdI" alt="물건표" hidden><div class="row" id="cdB" hidden><button class="btn pri f" data-k2="send">보내기</button><button class="btn f" data-k2="link">링크 복사</button></div><div class="row" id="cdB2" hidden><button class="btn f" data-k2="img">그림 저장</button><button class="btn f" data-k2="pdf">PDF 저장</button><button class="btn f" data-k2="hwpx">한글(.hwpx) 저장</button><button class="btn f" data-k2="photo">사진 넣기</button></div><input id="cdF" type="file" accept="image/*" multiple hidden><p class="meta">번지, 준 사람, 입금가는 안 들어가요. 틀린 내용은 물건 화면의 [더 보기]에서 고치세요.</p>`;
   drawCard(l,key)};
 const drawCard=async(l,key)=>{try{await loadCard();const r=await KTS_CARD.make({...l,title:noFloor(l.title)},{...cardOpt(),photos:cardPh(l)});if(cd.key!==key)return;cd.r=r;if(cd.u)URL.revokeObjectURL(cd.u);cd.u=URL.createObjectURL(r.blob);$('#cdI').src=cd.u;$('#cdI').hidden=$('#cdB').hidden=$('#cdB2').hidden=false;$('#cdM').textContent=r.gb||!l.addr?'':'대장은 못 불러와서 받은 글 내용으로만 만들었어요.'}catch{if(cd.key===key){cd.key='';$('#cdM').textContent='물건표를 만들지 못했어요. 뒤로 갔다가 다시 열어 주세요.'}}};
 const saveBlob=(b,n)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000)};
 const cardN=l=>'물건표_'+noFloor(l.title).replace(/[^0-9A-Za-z가-힣 ._-]/g,' ').replace(/\s+/g,' ').trim().slice(0,40);
 $('#cardBox').addEventListener('click',async e=>{const b=e.target.closest('[data-k2]'),l=lOf(scr().id);if(!b||!l)return;const k=b.dataset.k2,n=cardN(l);
-  if(k==='photo'){$('#cdF').click();return}if(!cd.r)return;
+  if(k==='photo'){$('#cdF').click();return}if(k==='hwpx'){hxSaveListing(l,b);return}if(!cd.r)return;
   if(k==='img'){saveBlob(cd.r.blob,n+'.png');toast('그림으로 저장했어요')}
   if(k==='pdf'){saveBlob(KTS_CARD.pdf(cd.r.canvas),n+'.pdf');toast('PDF로 저장했어요')}
   if(k==='link'){try{const u=await KTS_CARD.link(l,cardOpt());await navigator.clipboard.writeText(u);toast('손님이 열어 볼 링크를 복사했어요')}catch{toast('링크를 복사하지 못했어요. [그림 저장]으로 보내 주세요')}}
@@ -764,6 +765,44 @@ $('#cardBox').addEventListener('click',async e=>{const b=e.target.closest('[data
 $('#cardBox').addEventListener('change',async e=>{if(e.target.id!=='cdF')return;const l=lOf(scr().id),fs=[...e.target.files].slice(0,6);if(!l||!fs.length)return;await loadCard();const ph=(await Promise.all(fs.map(f=>KTS_CARD.shrink(f)))).filter(Boolean);cd.ph=ph;
   const x=bcOf(l);let kept=false;if(x)try{const v=bcItems();v.find(y=>y.id===x.id).photos=ph;localStorage.setItem('kts_bc_items',JSON.stringify(v));kept=true}catch{}
   cd.key='';renderCard(l._id);toast(kept?'사진을 넣었어요. 전자명함에도 같이 보여요':'사진을 넣었어요. 이번 물건표에만 들어가요')});
+
+/* 106 — 한글(.hwpx) 저장: 「매물장 · 물건표」 서식(/shared/tpl/listing_sheet.hwpx)의 누름틀 16칸을 kordoc 으로 채운다.
+   서식(표·테두리·글꼴)은 그대로, 값만 XML 에 넣는다 — 입금가(floor)·준 사람 이름은 넣지 않는다 */
+const HX_TPL='/shared/tpl/listing_sheet.hwpx',HX_VER='20261226a';
+const hxYmd=t=>{const d=t?new Date(t):new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const hxTxt=(v,n)=>String(v==null?'':v).replace(/[\t ]+/g,' ').trim().slice(0,n||200);
+const hxPick=(t,re)=>{const m=String(t||'').match(re);return m?hxTxt(m[0],40):''};
+const hxListingValues=l=>{
+  const t=[noFloor(l.title||''),noFloor(l.features||''),noFloor(l.info||''),noFloor(l.raw||'')].filter(Boolean).join('\n'),f=noFloor(String(l.features||l.info||'').trim());
+  const loanM=hxPick(t,/(?:무\s*융자|융자\s*없음|융자\s*[:：]?\s*[^\n·,]{1,18}|근저당\s*[:：]?\s*[^\n·,]{1,16}|대출\s*[:：]?\s*[^\n·,]{1,16})/);
+  const loan=loanM?(/(없|무$|무융자)/.test(loanM)?'없음':loanM):'-';
+  const dep=hxPick(t,/보증금\s*[:：]?\s*[\d,.]+\s*(?:억|만|천)?\s*원?(?:\s*[\d,.]+\s*만?\s*원?)?/);
+  const mon=hxPick(t,/(?:월\s*세|월세|월)\s*[:：]?\s*[\d,.]+\s*(?:만|천)?\s*원?/);
+  const rent=[dep,mon].filter(Boolean).join(' / ')||(/월세|임대/.test(l.deal||'')&&l.price?hxTxt(l.price,40):'')||'-';
+  const exch=hxPick(t,/(?:맞)?교환[^\n·]{0,24}/)||(/교환/.test(l.deal||'')?'교환':'-');
+  const pm=(t.match(/(?:월\s*매출|매출|임대수익|수익률|월세\s*수입|공실)[^\n·]{0,24}/g)||[]).map(x=>hxTxt(x,40));
+  const profit=pm.find(x=>/\d/.test(x))||pm.find(x=>/공실\s*없|공실\s*0/.test(x))||'-';
+  const bm=t.match(/(?:연면적\s*[:：]?\s*[\d,.]+\s*(?:㎡|평)?|건평\s*[:：]?\s*[\d,.]+\s*(?:평|㎡)?|지상\s*\d+\s*층|지하\s*\d+\s*층|준공\s*[:：]?\s*[^\n·,]{1,10}|주차\s*\d+\s*대|구조\s*[:：]?\s*[^\n·,]{1,10})/g)||[];
+  const bld=[...new Set(bm.map(x=>hxTxt(x,24)).filter(Boolean))].slice(0,4).join(' · ')||'-';
+  const z0=hxTxt(l.zone||'',20);
+  const zone=(z0&&/지역/.test(z0)?z0:hxPick(t,/(?:제\d종\S*주거지역|준주거지역|중심상업지역|일반상업지역|근린상업지역|유통상업지역|전용공업지역|일반공업지역|준공업지역|보전녹지지역|생산녹지지역|자연녹지지역|보전관리지역|생산관리지역|계획관리지역|농림지역|자연환경보전지역)/))||'-';
+  const tel=[conf.agency,conf.agencyPhone||conf.phone].filter(Boolean).join(' · ')||'-';
+  return {'물건제목':hxTxt(noFloor(l.title)||'',60)||'-','등록일':hxYmd(l.createdAt),'매물종류':hxTxt(l.kind||l.type||'',30)||'-','소재지':hxTxt(l.addr||l.region||'',80)||'-','거래유형':hxTxt(l.deal||'',20)||'-','매매가':hxTxt(l.price||'',40)||'-','보증금월세':rent,'융자':loan,'면적':hxTxt(l.area||'',40)||'-','용도지역':zone,'건축물정보':bld,'교환희망':exch,'수익정보':profit,'핵심메모':f?hxTxt(f,300):'-','접수경로':hxTxt(l.src||'',20)||'-','연락처':tel};
+};
+const hxSaveListing=async(l,btn)=>{
+  const K2=window.KTSKordocForm;
+  if(!K2||typeof K2.fillHwpx!=='function'){toast('한글 저장 도구를 불러오지 못했어요 — 새로고침해 주세요');return}
+  if(btn)btn.disabled=true;
+  try{
+    const r=await fetch(HX_TPL+'?v='+HX_VER);if(!r.ok)throw new Error('http '+r.status);
+    const res=await K2.fillHwpx(await r.arrayBuffer(),hxListingValues(l));
+    if(!res.ok)throw new Error(res.error||'fill');
+    const nm=(String(l.addr||l.title||'매물').replace(/[\\/:*?"<>|\s]+/g,'_').replace(/_+/g,'_').slice(0,26)||'매물')+'_물건표.hwpx';
+    saveBlob(new Blob([res.buffer],{type:'application/hwp+zip'}),nm);
+    toast('한글 파일(.hwpx)로 저장했어요 · '+res.filled.length+'칸');
+  }catch(e){toast('한글 파일을 만들지 못했어요 — 다시 시도해 주세요')}
+  finally{if(btn)btn.disabled=false}
+};
 
 /* 1초 진단 — 매물장 안에서 바로 연다. 주소가 바뀔 때만 새로 부른다 */
 const renderDiag=id=>{const l=id&&lOf(id),u='/diag/v3/'+(l&&l.addr?'?addr='+encodeURIComponent(dxAddr(l)):''),f=$('#dgF');if(f.dataset.u===u)return;f.dataset.u=u;f.contentWindow.location.replace(u)};
@@ -961,7 +1000,7 @@ const TIPS=[
 ['a[href*="/deep/"],[data-a="needAddr"]','심화편 보고서','더 깊이 볼 때','심화편 보고서를 새 창으로 열어요.','번지가 있어야 해요.'],
 ['[data-k2="send"]','보내기','물건표를 바로 보낼 때','폰에서 카톡이나 문자를 골라 그림을 보내요.','받을 사람은 직접 고르세요. 지정한 사람만 막는 장치가 여기엔 없어요.'],
 ['[data-k2="link"]','링크 복사','주소로 보내고 싶을 때','손님이 눌러서 볼 수 있는 물건표 주소를 복사해요.','링크를 받은 사람은 누구나 볼 수 있어요. 사진은 안 들어가요.'],
-['[data-k2="img"]','그림 저장','사진첩에 두고 싶을 때','물건표를 그림으로 저장해요.',''],['[data-k2="pdf"]','PDF 저장','인쇄하거나 메일로 보낼 때','물건표를 PDF로 저장해요.',''],
+['[data-k2="img"]','그림 저장','사진첩에 두고 싶을 때','물건표를 그림으로 저장해요.',''],['[data-k2="pdf"]','PDF 저장','인쇄하거나 메일로 보낼 때','물건표를 PDF로 저장해요.',''],['[data-k2="hwpx"]','한글(.hwpx) 저장','한글에서 고쳐 쓰거나 인쇄할 때','물건표를 한글 문서(.hwpx) 서식으로 저장해요.',''],
 ['[data-k2="photo"]','사진 넣기','현장 사진이 있을 때','사진을 골라 물건표에 넣어요. 여섯 장까지 돼요.','이 기기에만 남아요.'],
 ['[data-a="checked"]','오늘 가격 확인','물건이 아직 있는지 물어봤을 때','확인한 날을 오늘로 적어요.','14일 넘게 확인 안 하면 추천에서 빠져요.'],
 ['[data-a="contact"]','내 명함 매물','손님에게 보여도 되는 물건일 때','내 전자명함 매물장에 같이 보여요.','번지와 준 사람은 안 나가요.'],
