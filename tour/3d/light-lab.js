@@ -2,12 +2,12 @@
    브이월드 자료는 저장하거나 꺼내지 않는다. 로고·출처 줄은 가리지 않는다. */
 (function () {
   'use strict';
-  var Q = new URLSearchParams(location.search), LAT = +Q.get('lat'), LON = +Q.get('lon'), C, v, s, NS, mode = 'day', T = 840, LIT = 1, lit = null, tv = null, LO = null, AS = null, AR = null, AR0 = null, FAR0 = 0, roads = null, baseLight, K = 0, KT = 0, G = 0, play = 0, zmin = 5, zmax = 14, g0 = 0, inv = null, gv = null, top = window === parent, mob = innerWidth < 760;
+  var Q = new URLSearchParams(location.search), LAT = +Q.get('lat'), LON = +Q.get('lon'), C, v, s, NS, mode = 'day', T = 840, LIT = 1, lit = null, tv = null, LO = null, AS = null, AR = null, AR0 = null, LF = 0, LZ = 0, LT = 0, FAR0 = 0, roads = null, baseLight, K = 0, KT = 0, G = 0, play = 0, zmin = 5, zmax = 14, g0 = 0, inv = null, gv = null, top = window === parent, mob = innerWidth < 760;
   /* 금빛 유리로 이름난 건물만 따로 물들인다 [위도, 경도, 반경m] */
   var GOLD = [[37.5198, 126.9402, 46]];
   var FS = `
 uniform sampler2D colorTexture;uniform highp sampler2D depthTexture;varying vec2 v_textureCoordinates;
-uniform mat4 toL;uniform vec4 cam;uniform vec2 px;uniform vec4 kk;uniform vec4 gold;uniform vec4 twr;uniform float hue;uniform vec2 ql;uniform vec4 lot;uniform vec4 ctr;uniform vec4 gvm;
+uniform mat4 toL;uniform vec4 cam;uniform vec2 px;uniform vec4 kk;uniform vec4 gold;uniform vec4 twr;uniform float hue;uniform vec2 ql;uniform vec4 lot;uniform vec4 ctr;uniform vec4 gvm;uniform float lf;
 float hs(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 /* cam.z>0 로그 깊이, cam.z<0 보통 깊이(로그 깊이를 못 쓰는 폰) */
 float zd(vec2 uv){float d=texture2D(depthTexture,uv).r;if(cam.z<0.){float n=-cam.z;return n*cam.w/(cam.w-d*(cam.w-n));}return exp2(d*log2(cam.w-cam.z+1.))-1.+cam.z;}
@@ -65,6 +65,8 @@ col+=N*body*(1.-side)*step(36.,ay)*wm*.16*exp(-max(ar-34.,0.)*.085);
 float dr=step(ay,49.8),dh=clamp((ay-49.8)/23.,0.,1.);
 vec3 dc=mix(vec3(.86,.88,.68),vec3(.36,.70,.63),smoothstep(0.,.5,dh))*(.50*exp(-dh*1.7)+.20);
 col=mix(col,mix(vec3(L)*vec3(.12,.17,.16)+dc*(.62+.38*L),wm*(.26+.20*exp(-max(ay-43.,0.)*.3)),dr*side),dome*N);}
+col+=wall*(1.-au)*(1.-lo)*(1.-gsm)*(1.-tw)*mix(c*vec3(.085,.080,.085)+vec3(.010,.009,.011),c*vec3(.20,.15,.13)+vec3(.045,.028,.022),D);
+if(lo>.5)col+=D*smoothstep(.75,.3,abs(n.z))*(c*vec3(.60,.46,.40)+vec3(.13,.070,.045));
 float hill=step(twr.z,30.)*step(20.,twr.z)*smoothstep(1100.,650.,distance(p.xy,twr.xy))*smoothstep(twr.w-150.,twr.w-95.,p.z);
 if(hill>0.&&tw<.5){float near=smoothstep(260.,60.,distance(p.xy,twr.xy)),st=(1.-smoothstep(.05,.17,mx-mn))*smoothstep(.16,.42,L);
 col+=hill*N*(st*vec3(.52,.33,.15)*(.55+.75*near)+(1.-smoothstep(.75,.3,abs(n.z)))*near*vec3(.10,.065,.032)+smoothstep(.75,.3,abs(n.z))*near*vec3(.24,.15,.07));}
@@ -77,14 +79,17 @@ col+=N*(sd*mix(mix(fl,wn*.85+tc*.16,pod),wn*.7,low)*(1.-top)+top*an*(L*.6+.35));
 col=mix(col,sky(.03),(1.-exp(-max(dist-900.,0.)/9500.))*.74);
 return col;}
 /* 폰: 먼 곳은 안개처럼 흐려지며 끊긴다(cam.w = 그리는 끝) */
+/* 낮·일조: 밝은 곳은 두고 그늘 쪽만 들어 올린다 */
+vec3 lift(vec3 q){float a=dot(q,vec3(.3,.59,.11)),b=pow(a,mix(1.,.62,lf));return mix(q,mix(vec3(b)*vec3(.94,.99,1.07),min(q*(b/max(a,.006)),vec3(1.)),.80),step(.001,lf));}
 /* 명소 둘레만 그릴 때: 땅이 끝나는 곳을 지평선으로 삼아 하늘을 그만큼 내린다 */
 float low(){vec3 o=(toL*vec4(0.,0.,0.,1.)).xyz;return max(o.z,0.)/length(vec2(o.z,length(o.xy-ctr.xy)+ctr.w*.86));}
 vec3 mist(float y){y=max(y+low(),0.);return mix(mix(vec3(.80,.89,.92),vec3(.36,.58,.79),smoothstep(0.,.42,y)),sky(y),kk.x);}
-vec3 haze(vec3 q,float z,vec3 p,vec3 e){if(ctr.w<1e5)return mix(q,mist((mat3(toL)*normalize(e)).z),smoothstep(ctr.z,ctr.w,length(p.xy-ctr.xy)));if(cam.w>19000.)return q;return mix(q,mix(vec3(.80,.89,.92),sky(0.),kk.x),smoothstep(.45,.96,z/cam.w));}
+float far(vec3 p){float d=length(p.xy-ctr.xy),f=clamp((d+max(p.z-45.,0.)*1.5*smoothstep(ctr.z-150.,ctr.z+250.,d)-ctr.z)/(ctr.w-ctr.z),0.,1.);f=1.-f*f*(3.-2.*f);return 1.-f*f;}
+vec3 haze(vec3 q,float z,vec3 p,vec3 e){if(ctr.w<1e5)return mix(q,mist((mat3(toL)*normalize(e)).z),far(p));if(cam.w>19000.)return q;return mix(q,mix(vec3(.80,.89,.92),sky(0.),kk.x),smoothstep(.45,.96,z/cam.w));}
 void main(){vec2 uv=v_textureCoordinates;vec3 e,p,c,c0=texture2D(colorTexture,uv).rgb;float w;
 float lk=clamp(min(c0.r,c0.b)-c0.g,0.,1.);if(lk>.30&&abs(c0.r-c0.b)<.12){e=eye(uv);p=(toL*vec4(e,1.)).xyz;c=mix(vec3(.10,.085,.075),mix(vec3(.105,.066,.036),vec3(.95,.70,.40)*(1.-kk.y*.12),smoothstep(.55,.95,lk)),kk.x);gl_FragColor=vec4(ctr.w<1e5&&texture2D(depthTexture,uv).r<1.?haze(c,-e.z,p,e):c,1.);return;}
 if(texture2D(depthTexture,uv).r>=1.){vec3 rd=mat3(toL)*normalize(vec3((uv*2.-1.)*cam.xy,-1.));if(cam.w<19000.)c0=mix(vec3(.80,.89,.92),vec3(.36,.58,.79),smoothstep(0.,.42,rd.z));if(ctr.w<1e5){gl_FragColor=vec4(mist(rd.z)+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(rd),1e6)*(1.-.5*kk.y)*kk.x,1.);return;}gl_FragColor=vec4(mix(c0,sky(max(rd.z,0.))+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(rd),1e6)*(1.-.5*kk.y),kk.x),1.);return;}
-if(kk.x<=0.){e=eye(uv);gl_FragColor=vec4(haze(c0,-e.z,(toL*vec4(e,1.)).xyz,e),1.);return;}
+if(kk.x<=0.){e=eye(uv);gl_FragColor=vec4(haze(lift(c0),-e.z,(toL*vec4(e,1.)).xyz,e),1.);return;}
 vec3 col=shade(uv,e,p,w,c);float L=dot(c,vec3(.3,.59,.11));
 if(ql.y>1.&&w<.1&&L<.20&&c.r<c.g&&c.b>c.g*.90&&p.z<kk.z){
 vec3 up=normalize(vec3(toL[0].z,toL[1].z,toL[2].z)),V=normalize(e);
@@ -94,7 +99,7 @@ vec3 rl=sky(max((mat3(toL)*R).z,0.));float t=5.,fr=.18+.62*pow(1.-max(dot(-V,up)
 for(int i=0;i<30;i++){if(float(i)>=ql.y)break;vec3 s=e+R*t;if(s.z>-1.)break;vec2 su=s.xy/(-s.z)/cam.xy*.5+.5;if(su.x<0.||su.x>1.||su.y>1.||su.y<0.)break;
 float z=zd(su);if(-s.z>z+1.&&-s.z<z+6.+t*.30){vec3 a1,a2,a4;float a3;rl=shade(su,a1,a2,a3,a4);break;}t*=(ql.y>20.?1.21:1.42);}
 col=mix(col*.6,rl,fr);}
-gl_FragColor=vec4(haze(mix(c0,col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(mat3(toL)*e),length(e))*(1.-.5*kk.y)*kk.x,1.);}`;
+gl_FragColor=vec4(haze(mix(lift(c0),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(mat3(toL)*e),length(e))*(1.-.5*kk.y)*kk.x,1.);}`;
   var css = document.createElement('style');
   css.textContent = '#vmap{bottom:var(--lb,0px)!important;height:auto!important}html,body{touch-action:none;overscroll-behavior:none}#lt{touch-action:manipulation;position:absolute;left:0;right:0;bottom:0;z-index:50;background:#0f1c30;border-top:1px solid #22324e;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:6px 8px;box-sizing:border-box}' +
     '#lt .r{display:flex;gap:6px;align-items:center}#lt .r+.r{margin-top:6px}#lt button[data-m=auto]{flex:1.5}#lt button{flex:1;min-width:0;min-height:38px;border:1px solid #22324e;border-radius:9px;background:#0b1526;color:#e9effb;font:inherit;cursor:pointer;white-space:nowrap;padding:0 4px}#lt button[aria-pressed=true]{background:#ff6b00;border-color:#ff6b00;color:#fff}#lt button:focus-visible,#lt input:focus-visible{outline:2px solid #ffa347}' +
@@ -211,14 +216,20 @@ gl_FragColor=vec4(haze(mix(c0,col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.,1.)).
   }
   /* 어떤 폰이든 깊이 한 장으로 읽히게 맞춘다: 로그 깊이가 되면 켜고, 안 되면 가까운 쪽을 잘라 한 구간으로 그린다 */
   /* 명소 둘레만 그린다: 중심에서 1km까지 또렷하게, 1.5km까지 안개로 넘기고 그 밖은 받지 않는다. 명소를 멀리 벗어나면 푼다 */
-  var RIN = 1000, ROUT = 1500;
+  var RIN = 930, ROUT = 1440;
   function area() {
     if (!AR0) { AR0 = new C.Cartesian4(1e7, 1e7, 1e7, 1e7); AR = new C.Cartesian4(); } if (!now || !inv) return null;
     var k = v.camera.positionCartographic, x = (k.longitude * 180 / Math.PI - now.g[1]) * 111320 * Math.cos(now.g[0] * Math.PI / 180), y = (k.latitude * 180 / Math.PI - now.g[0]) * 110950, q = Math.hypot(x, y);
     if (q > 4500 || k.height > 6000) return null;
     AR.x = (now.g[1] - LON) * 111320 * Math.cos(LAT * Math.PI / 180); AR.y = (now.g[0] - LAT) * 110950; AR.z = RIN; AR.w = ROUT; AR.d = Math.hypot(q, k.height - g0); return AR;
   }
-  function depth() {
+  /* 건물 그늘에 닿는 환경광: 일조·24시간의 낮은 많이, 낮은 조금, 밤·노을은 원래대로(63빌딩 톤 고정) */
+  function ambient() {
+    var d = 1 - K, a = mode === 'sun' || mode === 'auto'; LF = a ? 1 : mode === 'day' ? .5 : 0; var z = .2 + (a ? 2.5 : mode === 'day' ? 1.1 : 0) * d, n = Date.now();
+    if (Math.abs(z - LZ) < .02 && n - LT < 1500) return; LZ = z; LT = n;
+    for (var i = 0; i < s.primitives.length; i++) { var q = s.primitives.get(i); if (q instanceof C.Cesium3DTileset && q.imageBasedLighting) q.imageBasedLighting.luminanceAtZenith = z; }
+  }
+  function depth() { ambient();
     var ar = area(); if (!FAR0) FAR0 = v.camera.frustum.far;
     if (ar) v.camera.frustum.far = ar.d + ROUT + 60; else if (!mob && v.camera.frustum.far < 19000) v.camera.frustum.far = FAR0;
     if (mob && !ar) v.camera.frustum.far = Math.max(4000, v.camera.positionCartographic.height * 6);
@@ -243,7 +254,7 @@ gl_FragColor=vec4(haze(mix(c0,col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.,1.)).
     setInterval(function () { if (!play && !document.hidden && flow()) s.requestRender(); }, mob ? 90 : 60);
     var M = new C.Matrix4(), P = new C.Cartesian2(), W = new C.Cartesian4(), KK = new C.Cartesian4();
     NS = new C.PostProcessStage({ fragmentShader: FS, uniforms: {
-      gold: function () { return gv; }, twr: function () { return tv; }, lot: function () { return LO; }, ctr: function () { return area() || AR0; }, gvm: function () { return AS; }, ql: function () { return QL; }, hue: function () { return performance.now() / 1000 % 3600; }, toL: function () { return C.Matrix4.multiplyTransformation(inv, v.camera.inverseViewMatrix, M); },
+      gold: function () { return gv; }, twr: function () { return tv; }, lot: function () { return LO; }, ctr: function () { return area() || AR0; }, gvm: function () { return AS; }, lf: function () { return LF; }, ql: function () { return QL; }, hue: function () { return performance.now() / 1000 % 3600; }, toL: function () { return C.Matrix4.multiplyTransformation(inv, v.camera.inverseViewMatrix, M); },
       kk: function () { KK.x = K; KK.y = G; KK.z = zmin; KK.w = LIT; return KK; },
       px: function () { P.x = 1 / s.drawingBufferWidth; P.y = 1 / s.drawingBufferHeight; return P; },
       cam: function () { var f = v.camera.frustum, l = s._view.frustumCommandsList[0]; W.y = Math.tan(f.fovy / 2); W.x = W.y * f.aspectRatio; W.z = (l ? l.near : .1) * (s.logarithmicDepthBuffer ? 1 : -1); W.w = l ? l.far : 5e5; return W; } } });
