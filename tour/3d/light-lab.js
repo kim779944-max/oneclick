@@ -142,7 +142,7 @@ gl_FragColor=vec4(haze(mix(lift(c0),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.
   function fxOff() { shot = 0; if (FX && FX.on) { FX.on = 0; FX.c.forEach(function (c) { c.style.transition = 'none'; c.style.opacity = 0; }); } }
   function fxGrab() {
     if (!shot) return; shot = 0; if (!fxOk()) { fxOff(); return; } var q = s.canvas;
-    if (!FX) { FX = { i: 0, on: 0, c: [0, 1].map(function () { var c = document.createElement('canvas'); c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;opacity:0;will-change:opacity'; q.parentNode.appendChild(c); return c; }) }; }
+    if (!FX) { var box = document.createElement('div'); box.style.cssText = 'position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden'; q.parentNode.insertBefore(box, q.nextSibling); FX = { i: 0, on: 0, c: [0, 1].map(function () { var c = document.createElement('canvas'); c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;will-change:opacity'; box.appendChild(c); return c; }) }; }
     var c = FX.c[FX.i], o = FX.c[1 - FX.i]; if (c.width !== q.width || c.height !== q.height) { c.width = q.width; c.height = q.height; }
     c.style.transition = 'none'; c.style.opacity = 0; c.getContext('2d', { alpha: false }).drawImage(q, 0, 0); c.style.zIndex = 2; o.style.zIndex = 1; void c.offsetWidth;
     if (FX.on) c.style.transition = 'opacity ' + GAP + 'ms linear'; c.style.opacity = 1; FX.on = 1; FX.i = 1 - FX.i;
@@ -195,7 +195,10 @@ gl_FragColor=vec4(haze(mix(lift(c0),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.
   }
   function fly(g, h, dist, sec) { flyT = Date.now() + sec * 1000 + 200; fxOff(); var o = see(g, h, dist); o.duration = sec; v.camera.flyTo(o); }
   function go(k) {
-    var g = GO[k]; now = { g: g, h: g[4], t: Date.now() + 2600 }; hand = 0; fxOff(); if (TS && !TS.isDestroyed()) TS.trimLoadedTiles(); ns.forEach(clearTimeout); v.camera.cancelFlight(); fly(g, g[4], g[3], 2.2); feed(45);
+    var g = GO[k]; now = { g: g, h: g[4], t: Date.now() + 2600 }; hand = 0; fxOff(); if (TS && !TS.isDestroyed()) TS.trimLoadedTiles(); ns.forEach(clearTimeout); v.camera.cancelFlight();
+    /* 멀리 있는 명소는 중간 동네를 지나지 않고 앞에 바로 서서 다가간다 */
+    var cp = v.camera.positionCartographic, far = Math.hypot((cp.latitude * 180 / Math.PI - g[0]) * 110950, (cp.longitude * 180 / Math.PI - g[1]) * 88300) > 3000 || cp.height > 6000; if (far) v.camera.setView(see(g, g[4] - 10, g[3] * 1.45));
+    fly(g, g[4], g[3], 2.2); feed(45);
     ns = [[3500, 1.35], [6000, 1], [10000, 1.3], [13000, 1], [18000, 1.2], [20500, 1]].map(function (x) { return setTimeout(function () { if (!hand && mode !== 'auto' && (x[1] === 1 ? now.z : drawn() < 5)) { now.z = x[1] !== 1; fly(g, g[4], g[3] * x[1], 1.8); } }, x[0]); });
     ns.push(setTimeout(function () { if (!hand && again < 2 && now && now.g === g && got() < 6) { again++; go(k); } }, 15000));
     press('[data-g]', function (x) { return x.dataset.g === k; }); origin(g[0], g[1]); if (inv && !NS) stage(); [1500, 4000, 8000, 12000, 17000, 24000, 34000].forEach(function (ms) { ns.push(setTimeout(function () { if (now && now.g === g) origin(g[0], g[1]); }, ms)); });
@@ -248,12 +251,17 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     if (Math.abs(z - LZ) < .02 && n - LT < 1500) return; LZ = z; LT = n;
     for (var i = 0; i < s.primitives.length; i++) { var q = s.primitives.get(i); if (q instanceof C.Cesium3DTileset && q.imageBasedLighting) q.imageBasedLighting.luminanceAtZenith = z; }
   }
-  /* 브이월드는 화면이 움직이면 건물용 기억 공간을 20MB로 조이는데, 그걸 넘기면 받아 둔 건물이 처리되지 않고 줄만 쌓인다. 넉넉히 잡고 안 쓰는 것만 비운다 */
-  var TS = null, TT = 0;
+  /* 명소를 연달아 옮기면 지나온 동네의 건물 조각이 처리 줄 앞을 막아 새 건물이 안 서고, 그 줄을 매 장면 훑느라 화면도 무거워진다. 지금 안 보는 조각은 줄에서 버린다(다시 보면 다시 받는다) */
+  var TS = null, TT = 0, TP = 0;
   function tiles() {
     if (!TS || TS.isDestroyed()) { TS = null; for (var i = 0; i < s.primitives.length; i++) { var q = s.primitives.get(i); if (q instanceof C.Cesium3DTileset) { TS = q; break; } } if (!TS) return; }
-    var cap = mob ? 360 : 1500, n = Date.now(); if (TS.maximumMemoryUsage !== cap) TS.maximumMemoryUsage = cap;
+    var cap = mob ? 360 : 1500, n = Date.now(); if (TS.maximumMemoryUsage < cap) TS.maximumMemoryUsage = cap; if (TS.owner && TS.owner.maximumMemoryUsage !== cap) try { TS.owner.maximumMemoryUsage = cap; } catch (e) { }
     if (n - TT > 2500 && TS.totalMemoryUsageInBytes > cap * .8e6) { TT = n; TS.trimLoadedTiles(); }
+    if (n - TP > 400) { TP = n; purge(); }
+  }
+  function purge() {
+    var L = TS._processingQueue, f = s.frameState && s.frameState.frameNumber; if (!L || L.length < 4 || !f) return;
+    L.slice().forEach(function (x) { if (Math.max(x._visitedFrame || 0, x._touchedFrame || 0) < f - 8) try { x.unloadContent(); TS.statistics.numberOfTilesProcessing--; } catch (e) { } });
   }
   function drawn() { return TS && TS.statistics ? TS.statistics.selected : 0; }
   function depth() { ambient(); tiles();
