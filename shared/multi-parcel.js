@@ -848,7 +848,7 @@
     }
     function sheetHtml(x) {
       var R = SH.b.res.rooms, p = R[x.n - 2], q = R[x.n], o = ori();
-      return '<div class="sh"><h3 id="kSheetT"><span class="n">' + two(x.n) + ' · ' + GR[x.g] + (x.full !== x.name ? ' · ' + x.full : '') + '</span>' + esc(x.name) + '</h3><button type="button" class="x" aria-label="닫기">×</button></div>' + badge(x)
+      return '<div class="sh"><h3 id="kSheetT"><span class="n">' + two(x.n) + ' · ' + GR[x.g] + (x.full !== x.name ? ' · ' + x.full : '') + '</span>' + esc(x.name) + '</h3><button type="button" class="x" aria-label="닫기">×</button></div>' + badge(x) + (window.KTS_TERM ? KTS_TERM.chips(x.key) : '')
         + (x.list && x.key !== 'useplan' ? '<div class="kori" role="group" aria-label="표 방향"><button type="button" data-ori="land" aria-pressed="' + (o === 'land') + '">가로형</button><button type="button" data-ori="port" aria-pressed="' + (o === 'port') + '">세로형</button></div>' : '')
         + hoPick(x) + detail(x, o) + (x.key === 'bldg' || x.key === 'sale' ? ext(SH.b.res.c, { only: x.key }) : '') + '<p class="note">' + cell(x.note) + '</p>'
         + (x.doc ? '<label class="krrn" for="kRrnAll"><input type="checkbox" id="kRrnAll"' + (RRN_FULL ? ' checked' : '') + '><span>주민번호 전부 표시 (제출용)</span></label>' : '') + '<div class="acts"><button type="button" class="p" data-act="prev">미리보기</button>'
@@ -859,7 +859,7 @@
       var x = SH.b.res.rooms[SH.i], s = lay().firstChild, h = sheetHtml(x), a = document.activeElement, k = null;
       if (h === SH.h) return;
       if (s.contains(a)) ['data-act', 'data-go', 'data-ori', 'data-ho', 'data-more'].forEach(function (n) { if (a.hasAttribute(n)) k = '[' + n + '="' + a.getAttribute(n) + '"]'; });
-      s.className = 'sheet ' + (x.s || 'wait'); s.innerHTML = SH.h = h; if (top) s.scrollTop = 0;
+      s.className = 'sheet ' + (x.s || 'wait'); s.innerHTML = SH.h = h; if (window.KTS_TERM) KTS_TERM.mark(s, SH.b.res); if (top) s.scrollTop = 0;
       var f = k && s.querySelector(k + ':not(:disabled)') || s.querySelector('.x'); if (SH.lay.classList.contains('on')) f.focus({ preventScroll: true });
     }
     /* 064 — 제출용 스위치: 메모리 변수 하나. 인쇄 1회·시트 닫기·새로고침이면 꺼진다(저장·주소·서버 0) */
