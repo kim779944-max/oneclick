@@ -173,9 +173,10 @@ gl_FragColor=vec4(haze(mix(day(c0,p),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0
     play = setInterval(function () { var n = performance.now(), d = n - t0; t0 = n; if (document.hidden) return; T = (T + Math.min(d, 400) * .0288) % 1440; if (v) orbit(Math.min(d, 400)); time(); }, 50);
   }
   function set(m) {
+    if (m !== 'night' && m !== 'auto') psOff();
     mode = m; press('[data-m]', function (b) { return b.dataset.m === m; }); var S = m === 'sun', A = m === 'auto'; $('ls').hidden = !S; $('lh').hidden = $('ln').hidden = !S && !A; stop(); fit(); if (!v) return;
     v.clock.shouldAnimate = false; feed(12);
-    if (S || A) { if (S) T = 840; v.shadows = false; lit = null; time(); fit(); if (A) run(); return; }
+    if (S || A) { if (S) T = 840; v.shadows = false; lit = null; time(); fit(); if (A && !psOn()) run(); return; }
     s.light = baseLight; v.shadows = false; v.terrainShadows = 0; LIT = 1; if (mob && !NS) stage();
     if (m === 'night' || m === 'dusk') { G = m === 'dusk' ? 1 : 0; if (!NS) stage(); KT = 1; } else KT = 0; if (!NS && now && inv) stage(); anim();
   }
@@ -211,11 +212,11 @@ gl_FragColor=vec4(haze(mix(day(c0,p),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0
   }
   function fly(g, h, dist, sec) { flyT = Date.now() + sec * 1000 + 200; fxOff(); lightsOff(); var o = see(g, h, dist); o.duration = sec; v.camera.flyTo(o); }
   function go(k) {
-    var g = GO[k]; now = { g: g, h: g[4], t: Date.now() + 2600 }; hand = 0; fxOff(); if (TS && !TS.isDestroyed()) TS.trimLoadedTiles(); ns.forEach(clearTimeout); v.camera.cancelFlight();
+    var g = GO[k]; if (n1 && (!now || now.g !== g) && NS && K > .9 && (mode === 'night' || mode === 'auto')) psShow(k); n1 = 1; now = { g: g, h: g[4], t: Date.now() + 2600 }; hand = 0; fxOff(); if (TS && !TS.isDestroyed()) TS.trimLoadedTiles(); ns.forEach(clearTimeout); v.camera.cancelFlight();
     /* 멀리 있는 명소는 중간 동네를 지나지 않고 앞에 바로 서서 다가간다 */
     var cp = v.camera.positionCartographic, far = Math.hypot((cp.latitude * 180 / Math.PI - g[0]) * 110950, (cp.longitude * 180 / Math.PI - g[1]) * 88300) > 3000 || cp.height > 6000; if (far) v.camera.setView(see(g, g[4] - 10, g[3] * 1.45));
     fly(g, g[4], g[3], 2.2); feed(45);
-    ns = [[3500, 1.35], [6000, 1], [10000, 1.3], [13000, 1], [18000, 1.2], [20500, 1]].map(function (x) { return setTimeout(function () { if (!hand && mode !== 'auto' && (x[1] === 1 ? now.z : drawn() < 5)) { now.z = x[1] !== 1; fly(g, g[4], g[3] * x[1], 1.8); } }, x[0]); });
+    ns = [[3500, 1.35], [6000, 1], [10000, 1.3], [13000, 1], [18000, 1.2], [20500, 1]].map(function (x) { return setTimeout(function () { if (!hand && (mode !== 'auto' || psOn()) && (x[1] === 1 ? now.z : drawn() < 5)) { now.z = x[1] !== 1; fly(g, g[4], g[3] * x[1], 1.8); } }, x[0]); });
     ns.push(setTimeout(function () { if (!hand && again < 2 && now && now.g === g && got() < 6) { again++; go(k); } }, 15000));
     press('[data-g]', function (x) { return x.dataset.g === k; }); eSet(g, g[4], g[3]); document.documentElement.classList.add('lm'); try { s.screenSpaceCameraController.enableInputs = false; } catch (e) { } stN = 0; setTimeout(still, 2700); [6000, 11000, 18000, 27000, 40000].forEach(function (m) { ns.push(setTimeout(function () { if (now && now.g === g && !play && !tou) { lkey = ''; stN = 0; still(); } }, m)); }); origin(g[0], g[1]); if (inv && !NS) stage(); [1500, 4000, 8000, 12000, 17000, 24000, 34000].forEach(function (ms) { ns.push(setTimeout(function () { if (now && now.g === g) origin(g[0], g[1]); }, ms)); });
   }
@@ -333,6 +334,19 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   $('lr').addEventListener('input', function () { stop(); T = +this.value; time(); });
   addEventListener('resize', fit);
   press('[data-d]', function (b) { return b.dataset.d === '12-21'; }); fit();
+  /* ── 첫 화면 사진: 3D 가 다 서고 불빛까지 켜진 뒤에 스르르 걷는다. 24시간 재생도 그때 시작한다 ── */
+  var ps = $('ps'), n1 = 0, psT = Date.now(), psK = 0, psA = 0, PN = { '63빌딩': '63', '국회의사당': 'assembly', '롯데타워': 'lotte', '남산타워': 'namsan' };
+  function psOn() { return !!ps && ps.className === 'on'; }
+  function psShow(k) { if (!ps || !PN[k]) return; if (mode === 'auto') stop(); ps.firstChild.src = '/tour/3d/poster/' + PN[k] + '.webp'; ps.className = 'on'; psT = Date.now(); psK = 0; }
+  function psOff() { if (!psOn()) return; ps.className = ''; if (mode === 'auto' && !play && v) setTimeout(function () { if (mode === 'auto' && !play) run(); }, 900); Object.keys(PN).forEach(function (k) { new Image().src = '/tour/3d/poster/' + PN[k] + '.webp'; }); }
+  function psWait() {
+    if (!psOn()) return; var w = Date.now() - psT; if (w > 40000) { psOff(); return; } if (!v || !E || !now || !NS || !NS.ready || Date.now() < flyT) { psK = 0; return; }
+    var q = TS && TS._processingQueue ? TS._processingQueue.length : 9, ok = drawn() >= 5 && q < 2 && TS.tilesLoaded !== false && s.globe.tilesLoaded && K > .9;
+    /* 화면이 움직여야 건물을 보내 주므로 사진 뒤에서 아주 조금 흔든다 */
+    if (!ok && w < 25000) { psA++; psK = 0; put(Object.assign({}, E, { h: E.h + .6 * Math.sin(psA * .9) })); return; }
+    if (psK === 0) { put(E); lkey = ''; stN = 0; still(); } if (++psK > 5 && (carOn || w > 25000)) psOff(); else s.requestRender();
+  }
+  if (ps) setInterval(psWait, 250);
   /* ── 손 조작: 늘 명소를 가운데 두고 돈다. 다른 데를 눌러도 튀지 않고, [처음]을 누르면 돌아온다 ── */
   var E = null, W2 = null, ptr = {}, pg = null, raf = 0, rt = 0, tapT = 0, moved = 0, stT = 0, stN = 0, stK = '';
   var lz = document.createElement('div'); lz.id = 'lz'; lz.innerHTML = '<button id="lp1" aria-label="확대">+</button><button id="lm1" aria-label="축소">−</button><button id="l0" aria-label="처음 자리로">처음<br>자리</button>'; document.body.appendChild(lz);
@@ -340,7 +354,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   var lc = document.createElement('div'); lc.id = 'lc'; lc.textContent = '지도 국토교통부 브이월드'; document.body.appendChild(lc);
   function clp(x, a, b) { return Math.max(a, Math.min(b, x)); }
   function eSet(g, h, d) { E = { la: g[0], lo: g[1], z: g[2], h: h, p: g[5], d: d }; W2 = Object.assign({}, E); }
-  function grab() { if (!E) return; hand = 1; if (Date.now() < flyT) { v.camera.cancelFlight(); flyT = 0; } clearTimeout(tou); clearTimeout(stT); if (tou !== 1) { tou = 1; fxOff(); lightsOff(); tune(); } if (!raf) { rt = performance.now(); raf = requestAnimationFrame(glide); } }
+  function grab() { if (!E) return; hand = 1; psOff(); if (Date.now() < flyT) { v.camera.cancelFlight(); flyT = 0; } clearTimeout(tou); clearTimeout(stT); if (tou !== 1) { tou = 1; fxOff(); lightsOff(); tune(); } if (!raf) { rt = performance.now(); raf = requestAnimationFrame(glide); } }
   function letgo() { if (tou === 1) tou = setTimeout(function () { tou = 0; tune(); stN = 0; still(); }, 380); }
   function put(e) {
     var d = Math.PI / 180, b = e.d * Math.cos(e.p * d), la = e.la - b * Math.cos(e.h * d) / 110950, lo = e.lo - b * Math.sin(e.h * d) / (111320 * Math.cos(e.la * d)), g = gh(lo, la) || 0;
@@ -441,7 +455,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     var c0 = [LAT, LON], n = 0;
     hands();
     var  gt = setInterval(function () {
-      var w = Q.get('go'); if (top && GO[w] && n === 2 && !hand) go(w); if (++n === 1) { var m = Q.get('m') || (top ? 'auto' : ''); if (m === 'auto') { T = 930; } if (m && m !== 'day') set(m); }
+      var w = Q.get('go'); if (top && GO[w] && n === 2 && !hand) go(w); if (++n === 1) { var m = Q.get('m') || (top ? 'auto' : ''); if (m === 'auto') { T = psOn() ? 1230 : 930; } if (m && m !== 'day') set(m); }
       else if (LAT === c0[0] && LON === c0[1]) origin(LAT, LON);
       if (n > 7) clearInterval(gt);
     }, 1200);
