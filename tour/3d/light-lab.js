@@ -38,7 +38,7 @@ float lv=exp2(max(0.,floor(log2(fw*2.6/13.)+.5))),cs=13.*lv;vec2 q2=p.xy/cs,i2=f
 col+=step(.62,h3)*smoothstep(.24,.05,length(f2+vec2(fract(h3*37.)-.5,fract(h3*71.)-.5)*.52))*grey*smoothstep(700.,1600.,dist)*smoothstep(26000.,5000.,dist)*mix(vec3(1.,.62,.28),vec3(1.,.9,.74),fract(h3*9.))*.95*N;
 float a=floor(atan(n.y,n.x)/.1745+.5)*.1745;float u=dot(p.xy,vec2(-sin(a),cos(a)));
 float tw=step(distance(p.xy,twr.xy),twr.z)*step(twr.w,p.z);
-vec2 ad=p.xy-gvm.xy,au2=vec2(dot(ad,vec2(-.7915,-.6112)),dot(ad,vec2(.6112,-.7915)));float ay=p.z-gvm.z,gsm=gvm.w*step(abs(au2.x),70.)*step(abs(au2.y),50.)*step(3.,ay);
+vec2 ad=p.xy-gvm.xy,au2=vec2(dot(ad,vec2(-.772,-.636)),dot(ad,vec2(.636,-.772)));float ay=p.z-gvm.z,gsm=gvm.w*step(abs(au2.x),77.)*step(abs(au2.y),53.)*step(2.5,ay);
 float lr=distance(p.xy,lot.xy),lo=step(lr,lot.z)*step(lot.w,p.z);
 float au=step(distance(p.xy,gold.xy),gold.z)*step(kk.z+6.,p.z);
 float sc=exp2(max(0.,floor(log2(fw/1.5)+.5)));vec2 g=vec2(u/mix(3.2,2.4,au),p.z/mix(3.1,3.7,au))/sc,f=fract(g),id=floor(g);
@@ -54,13 +54,17 @@ col=mix(col,vec3(L*.16)+vec3(.030,.026,.030),sd);
 vec3 bw=vec3(1.,.86,.70)*(.165+.21*fin)*(.62+.55*exp(-y*.012)+.75*tp*tp)*(.62+.38*smoothstep(-1.,1.,dot(n.xy,normalize(vec2(-.5,.85)))));
 vec3 wl=mix(vec3(1.,.74,.48),vec3(1.,.92,.82),h2)*win*(step(.80,h)*(.45+.55*h2)+lit*.7);
 col+=N*sd*(bw+wl*.85+vec3(1.,.89,.74)*top*(.42+.30*fin))+N*(1.-sd)*top*vec3(.5,.42,.32);}
-if(gsm>.5){float ar=length(au2),dome=step(ar,34.5)*step(36.5,ay),side=smoothstep(.8,.3,abs(n.z));
-float up1=exp(-max(ay-4.,0.)*.042),lng=step(abs(dot(n.xy,vec2(-.7915,-.6112))),.5),cq=mix(abs(fract((au2.y+37.)/14.8+.5)-.5)*14.8,abs(fract((au2.x+57.5)/16.43+.5)-.5)*16.43,lng),pil=smoothstep(3.4,.9,cq);
-vec3 wm=vec3(1.,.78,.50);
-col+=N*(1.-dome)*side*wm*(L*.75+.25)*((.20+.52*pil)*up1+.16*smoothstep(28.5,30.5,ay)*step(ay,36.5)*(1.-dome));
-col+=N*(1.-dome)*(1.-side)*step(ay,40.)*wm*.035;
-float dh=clamp((ay-37.)/24.,0.,1.);col=mix(col,col*.6,dome*N);col+=N*dome*(L*.6+.40)*mix(vec3(.80,.86,.66),vec3(.34,.66,.60),smoothstep(0.,.55,dh))*(.60*exp(-dh*2.1)+.17);
-col+=N*wm*.42*smoothstep(1.6,.4,abs(ay-37.6))*step(ar,36.)*side;}
+if(gsm>.5){float ar=length(au2),dome=step(ar,36.)*step(42.6,ay),side=smoothstep(.85,.35,abs(n.z));vec3 wm=vec3(1.,.77,.49);
+float body=1.-dome,up1=exp(-max(ay-3.,0.)*.036),pil=max(smoothstep(39.5,41.,abs(au2.y)),smoothstep(63.,65.,abs(au2.x)))*step(ay,38.5);
+/* 지붕·단의 푸른 기운을 빼고, 기둥은 밑에서 올려 비추고, 안쪽 벽은 옅게, 처마는 한 줄로 */
+col=mix(col,vec3(L)*vec3(.19,.165,.15)+vec3(.018,.014,.013),N*(1.-side)*body);
+col+=N*body*side*wm*((.13+.62*pil)*up1+.045)*(L*.5+.5)*step(ay,38.5);
+col+=N*body*wm*side*.24*step(38.5,ay)*step(ay,43.);
+col+=N*body*(1.-side)*step(36.,ay)*wm*.16*exp(-max(ar-34.,0.)*.085);
+/* 돔: 아래 테는 따뜻하게, 위로 갈수록 옅은 청록 */
+float dr=step(ay,49.8),dh=clamp((ay-49.8)/23.,0.,1.);
+vec3 dc=mix(vec3(.86,.88,.68),vec3(.36,.70,.63),smoothstep(0.,.5,dh))*(.50*exp(-dh*1.7)+.20);
+col=mix(col,mix(vec3(L)*vec3(.12,.17,.16)+dc*(.62+.38*L),wm*(.26+.20*exp(-max(ay-43.,0.)*.3)),dr*side),dome*N);}
 float hill=step(twr.z,30.)*step(20.,twr.z)*smoothstep(1100.,650.,distance(p.xy,twr.xy))*smoothstep(twr.w-150.,twr.w-95.,p.z);
 if(hill>0.&&tw<.5){float near=smoothstep(260.,60.,distance(p.xy,twr.xy)),st=(1.-smoothstep(.05,.17,mx-mn))*smoothstep(.16,.42,L);
 col+=hill*N*(st*vec3(.52,.33,.15)*(.55+.75*near)+(1.-smoothstep(.75,.3,abs(n.z)))*near*vec3(.10,.065,.032)+smoothstep(.75,.3,abs(n.z))*near*vec3(.24,.15,.07));}
@@ -150,7 +154,7 @@ gl_FragColor=vec4(haze(mix(c0,col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.,1.)).
     if (!a.length && inv) return; a.sort(function (x, y) { return x - y; }); LAT = la; LON = lo; g0 = a.length ? a[a.length >> 1] : 0; zmin = a.length ? a[0] - g0 + 5 : 5; zmax = a.length ? Math.max(14, a[a.length - 1] - g0 + 14) : 14;
     inv = C.Matrix4.inverseTransformation(C.Transforms.eastNorthUpToFixedFrame(C.Cartesian3.fromDegrees(LON, LAT, g0)), new C.Matrix4()); gv = new C.Cartesian4(1e7, 1e7, 1, zmax);
     GOLD.forEach(function (g) { var x = (g[1] - LON) * 111320 * Math.cos(LAT * Math.PI / 180), y = (g[0] - LAT) * 110950; if (Math.hypot(x, y) < 9000) { gv.x = x; gv.y = y; gv.z = g[2]; } });
-    /* 국회의사당 본관 */ AS = new C.Cartesian4((126.91407 - LON) * 111320 * Math.cos(LAT * Math.PI / 180), (37.53202 - LAT) * 110950, 0, 0); if (Math.hypot(AS.x, AS.y) < 9000) { var ah = s.globe.getHeight(C.Cartographic.fromDegrees(126.91407, 37.53202)); AS.z = (ah === undefined ? g0 : ah) - g0; AS.w = 1; }
+    /* 국회의사당 본관 */ AS = new C.Cartesian4((126.914188 - LON) * 111320 * Math.cos(LAT * Math.PI / 180), (37.53186 - LAT) * 110950, 0, 0); if (Math.hypot(AS.x, AS.y) < 9000) { var ah = s.globe.getHeight(C.Cartographic.fromDegrees(126.914188, 37.53186)); AS.z = (ah === undefined ? g0 : ah) - g0; AS.w = 1; }
     /* 롯데월드타워 몸통(시험) */ LO = new C.Cartesian4((127.10272 - LON) * 111320 * Math.cos(LAT * Math.PI / 180), (37.51251 - LAT) * 110950, 46, 0); if (Math.hypot(LO.x, LO.y) > 9000) LO = new C.Cartesian4(1e7, 1e7, 1, 0); else { var lh = s.globe.getHeight(C.Cartographic.fromDegrees(127.1034, 37.5120)); LO.w = (lh || g0) - g0 + 4; }
     /* 남산서울타워 몸통 */ tv = new C.Cartesian4((126.98823 - LON) * 111320 * Math.cos(LAT * Math.PI / 180), (37.55117 - LAT) * 110950, 26, 0); if (Math.hypot(tv.x, tv.y) > 9000) tv = new C.Cartesian4(1e7, 1e7, 1, 0); else { var th = s.globe.getHeight(C.Cartographic.fromDegrees(126.98823, 37.55117)); tv.w = (th || 240) - g0 + 6; }
     if (!road.at || Math.hypot((la - road.at[0]) * 110950, (lo - road.at[1]) * 88000) > 700) { road.at = [la, lo]; road(la, lo); } s.requestRender();
