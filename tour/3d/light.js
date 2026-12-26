@@ -347,7 +347,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     if (psK === 0) { put(E); lkey = ''; stN = 0; still(); } if (++psK > 5 && (carOn || w > 25000)) psOff(); else s.requestRender();
   }
   if (ps) setInterval(psWait, 250);
-  if (psOn()) { press('[data-m]', function (b) { return b.dataset.m === (Q.get('m') || 'auto'); }); press('[data-g]', function (b) { return b.dataset.g === Q.get('go'); }); }
+  if (top) { press('[data-m]', function (b) { return b.dataset.m === (Q.get('m') || 'auto'); }); press('[data-g]', function (b) { return b.dataset.g === Q.get('go'); }); }
   /* ── 손 조작: 늘 명소를 가운데 두고 돈다. 다른 데를 눌러도 튀지 않고, [처음]을 누르면 돌아온다 ── */
   var E = null, W2 = null, ptr = {}, pg = null, raf = 0, rt = 0, tapT = 0, moved = 0, stT = 0, stN = 0, stK = '';
   var lz = document.createElement('div'); lz.id = 'lz'; lz.innerHTML = '<button id="lp1" aria-label="확대">+</button><button id="lm1" aria-label="축소">−</button><button id="l0" aria-label="처음 자리로">처음<br>자리</button>'; document.body.appendChild(lz);
