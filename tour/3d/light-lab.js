@@ -73,11 +73,13 @@ col+=N*(sd*mix(mix(fl,wn*.85+tc*.16,pod),wn*.7,low)*(1.-top)+top*an*(L*.6+.35));
 col=mix(col,sky(.03),(1.-exp(-max(dist-900.,0.)/9500.))*.74);
 return col;}
 /* 폰: 먼 곳은 안개처럼 흐려지며 끊긴다(cam.w = 그리는 끝) */
-vec3 mist(float y){vec3 k=sky(0.);k=mix(k,mix(vec3(.082,.067,.090),k*.66,kk.y),smoothstep(0.,-.17,y));return mix(vec3(.80,.89,.92)*(1.-.10*smoothstep(0.,-.2,y)),k,kk.x);}
+/* 명소 둘레만 그릴 때: 땅이 끝나는 곳을 지평선으로 삼아 하늘을 그만큼 내린다 */
+float low(){vec3 o=(toL*vec4(0.,0.,0.,1.)).xyz;return max(o.z,0.)/length(vec2(o.z,length(o.xy-ctr.xy)+ctr.w*.86));}
+vec3 mist(float y){y=max(y+low(),0.);return mix(mix(vec3(.80,.89,.92),vec3(.36,.58,.79),smoothstep(0.,.42,y)),sky(y),kk.x);}
 vec3 haze(vec3 q,float z,vec3 p,vec3 e){if(ctr.w<1e5)return mix(q,mist((mat3(toL)*normalize(e)).z),smoothstep(ctr.z,ctr.w,length(p.xy-ctr.xy)));if(cam.w>19000.)return q;return mix(q,mix(vec3(.80,.89,.92),sky(0.),kk.x),smoothstep(.45,.96,z/cam.w));}
 void main(){vec2 uv=v_textureCoordinates;vec3 e,p,c,c0=texture2D(colorTexture,uv).rgb;float w;
 float lk=clamp(min(c0.r,c0.b)-c0.g,0.,1.);if(lk>.30&&abs(c0.r-c0.b)<.12){e=eye(uv);p=(toL*vec4(e,1.)).xyz;c=mix(vec3(.10,.085,.075),mix(vec3(.105,.066,.036),vec3(.95,.70,.40)*(1.-kk.y*.12),smoothstep(.55,.95,lk)),kk.x);gl_FragColor=vec4(ctr.w<1e5&&texture2D(depthTexture,uv).r<1.?haze(c,-e.z,p,e):c,1.);return;}
-if(texture2D(depthTexture,uv).r>=1.){vec3 rd=mat3(toL)*normalize(vec3((uv*2.-1.)*cam.xy,-1.));if(cam.w<19000.)c0=mix(vec3(.80,.89,.92),vec3(.36,.58,.79),smoothstep(0.,.42,rd.z));if(ctr.w<1e5&&rd.z<0.){gl_FragColor=vec4(mist(rd.z)+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(rd),1e6)*(1.-.5*kk.y)*kk.x,1.);return;}gl_FragColor=vec4(mix(c0,sky(max(rd.z,0.))+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(rd),1e6)*(1.-.5*kk.y),kk.x),1.);return;}
+if(texture2D(depthTexture,uv).r>=1.){vec3 rd=mat3(toL)*normalize(vec3((uv*2.-1.)*cam.xy,-1.));if(cam.w<19000.)c0=mix(vec3(.80,.89,.92),vec3(.36,.58,.79),smoothstep(0.,.42,rd.z));if(ctr.w<1e5){gl_FragColor=vec4(mist(rd.z)+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(rd),1e6)*(1.-.5*kk.y)*kk.x,1.);return;}gl_FragColor=vec4(mix(c0,sky(max(rd.z,0.))+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(rd),1e6)*(1.-.5*kk.y),kk.x),1.);return;}
 if(kk.x<=0.){e=eye(uv);gl_FragColor=vec4(haze(c0,-e.z,(toL*vec4(e,1.)).xyz,e),1.);return;}
 vec3 col=shade(uv,e,p,w,c);float L=dot(c,vec3(.3,.59,.11));
 if(ql.y>1.&&w<.1&&L<.20&&c.r<c.g&&c.b>c.g*.90&&p.z<kk.z){
