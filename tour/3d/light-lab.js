@@ -337,8 +337,8 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   /* ── 첫 화면 사진: 3D 가 다 서고 불빛까지 켜진 뒤에 스르르 걷는다. 24시간 재생도 그때 시작한다 ── */
   var ps = $('ps'), n1 = 0, psT = Date.now(), psK = 0, psA = 0, PN = { '63빌딩': '63', '국회의사당': 'assembly', '롯데타워': 'lotte', '남산타워': 'namsan' };
   function psOn() { return !!ps && ps.className === 'on'; }
-  function psShow(k) { if (!ps || !PN[k]) return; if (mode === 'auto') stop(); ps.firstChild.src = '/tour/3d/poster/' + PN[k] + '.webp'; ps.className = 'on'; psT = Date.now(); psK = 0; }
-  function psOff() { if (!psOn()) return; ps.className = ''; if (mode === 'auto' && !play && v) setTimeout(function () { if (mode === 'auto' && !play) run(); }, 900); Object.keys(PN).forEach(function (k) { new Image().src = '/tour/3d/poster/' + PN[k] + '.webp'; }); }
+  function psShow(k) { if (!ps || !PN[k]) return; if (mode === 'auto') stop(); ps.firstChild.src = '/tour/3d/poster/' + PN[k] + '.webp'; ps.style.display = ''; ps.className = 'on'; psT = Date.now(); psK = 0; }
+  function psOff() { if (!psOn()) return; ps.className = ''; setTimeout(function () { if (!psOn()) ps.style.display = 'none'; }, 1300); if (mode === 'auto' && !play && v) setTimeout(function () { if (mode === 'auto' && !play) run(); }, 900); Object.keys(PN).forEach(function (k) { new Image().src = '/tour/3d/poster/' + PN[k] + '.webp'; }); }
   function psWait() {
     if (!psOn()) return; var w = Date.now() - psT; if (w > 40000) { psOff(); return; } if (!v || !E || !now || !NS || !NS.ready || Date.now() < flyT) { psK = 0; return; }
     var q = TS && TS._processingQueue ? TS._processingQueue.length : 9, ok = drawn() >= 5 && q < 2 && TS.tilesLoaded !== false && s.globe.tilesLoaded && K > .9;
