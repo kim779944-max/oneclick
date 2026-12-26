@@ -287,7 +287,9 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     L.slice().forEach(function (x) { if (Math.max(x._visitedFrame || 0, x._touchedFrame || 0) < f - 8) try { x.unloadContent(); TS.statistics.numberOfTilesProcessing--; } catch (e) { } });
   }
   function drawn() { return TS && TS.statistics ? TS.statistics.selected : 0; }
-  function depth() { ambient(); tiles();
+  /* 브이월드는 카메라가 움직인 장면에서만 건물을 새로 부른다. 멈춰 있어도 불러오게 눈에 안 보이는 만큼(10만분의 1도 아래)만 번갈아 튼다 */
+  var tw = 1e-7;
+  function depth() { ambient(); tiles(); if (now && !tou && Date.now() > flyT) { tw = -tw; v.camera.look(v.camera.up, tw); }
     var ar = area(); if (!FAR0) FAR0 = v.camera.frustum.far;
     if (ar) v.camera.frustum.far = ar.d + ROUT + 60; else if (!mob && v.camera.frustum.far < 19000) v.camera.frustum.far = FAR0;
     if (mob && !ar) v.camera.frustum.far = Math.max(4000, v.camera.positionCartographic.height * 6);
@@ -335,18 +337,17 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   addEventListener('resize', fit);
   press('[data-d]', function (b) { return b.dataset.d === '12-21'; }); fit();
   /* ── 첫 화면 사진: 3D 가 다 서고 불빛까지 켜진 뒤에 스르르 걷는다. 24시간 재생도 그때 시작한다 ── */
-  var ps = $('ps'), n1 = 0, psT = Date.now(), psK = 0, psA = 0, PN = { '63빌딩': '63', '국회의사당': 'assembly', '롯데타워': 'lotte', '남산타워': 'namsan' };
+  var ps = $('ps'), n1 = 0, psT = Date.now(), psK = 0, PN = { '63빌딩': '63', '국회의사당': 'assembly', '롯데타워': 'lotte', '남산타워': 'namsan' };
   function psOn() { return !!ps && ps.className === 'on'; }
   function psShow(k) { if (!ps || !PN[k]) return; if (mode === 'auto') stop(); ps.firstChild.src = '/tour/3d/poster/' + PN[k] + '.webp'; ps.style.display = ''; ps.className = 'on'; psT = Date.now(); psK = 0; }
   function psOff() { if (!psOn()) return; ps.className = ''; setTimeout(function () { if (!psOn()) ps.style.display = 'none'; }, 1300); if (mode === 'auto' && !play && v) setTimeout(function () { if (mode === 'auto' && !play) run(); }, 900); Object.keys(PN).forEach(function (k) { new Image().src = '/tour/3d/poster/' + PN[k] + '.webp'; }); }
   function psWait() {
     if (!psOn()) return; var w = Date.now() - psT; if (w > 40000) { psOff(); return; } if (!v || !E || !now || !NS || !NS.ready || Date.now() < flyT) { psK = 0; return; }
     var q = TS && TS._processingQueue ? TS._processingQueue.length : 9, ok = drawn() >= 5 && q < 2 && TS.tilesLoaded !== false && s.globe.tilesLoaded && K > .9;
-    /* 화면이 움직여야 건물을 보내 주므로 사진 뒤에서 아주 조금 흔든다 */
-    if (!ok && w < 25000) { psA++; psK = 0; put(Object.assign({}, E, { h: E.h + .6 * Math.sin(psA * .9) })); return; }
-    if (psK === 0) { put(E); lkey = ''; stN = 0; still(); } if (++psK > 5 && (carOn || w > 25000)) psOff(); else s.requestRender();
+    if (!ok && w < (drawn() < 5 ? 38000 : 25000)) { psK = 0; s.requestRender(); return; }
+    if (psK === 0) { put(E); lkey = ''; stN = 0; still(); } if (++psK > 12 && (carOn || w > 25000)) psOff(); else s.requestRender();
   }
-  if (ps) setInterval(psWait, 250);
+  if (ps) setInterval(psWait, 100);
   if (top) { press('[data-m]', function (b) { return b.dataset.m === (Q.get('m') || 'auto'); }); press('[data-g]', function (b) { return b.dataset.g === Q.get('go'); }); }
   /* ── 손 조작: 늘 명소를 가운데 두고 돈다. 다른 데를 눌러도 튀지 않고, [처음]을 누르면 돌아온다 ── */
   var E = null, W2 = null, ptr = {}, pg = null, raf = 0, rt = 0, tapT = 0, moved = 0, stT = 0, stN = 0, stK = '';
