@@ -162,7 +162,10 @@ gl_FragColor=vec4(haze(mix(c0,col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.,1.)).
   /* [위도, 경도, 바라볼 높이m, 거리m, 방위, 숙임] */
   var GO = { '63빌딩': [37.5198, 126.9402, 125, 900, 215, -7], '국회의사당': [37.5319, 126.9141, 30, 620, 300, -16], '롯데타워': [37.5125, 127.1025, 270, 1500, 140, -9], '남산타워': [37.5512, 126.9882, 300, 1050, 25, -13] };
   /* 명소를 (방위, 거리)에서 바라본다. 브이월드는 화면이 움직여야 건물을 보내 주므로, 도착 뒤에도 몇 번 다가갔다 온다 */
-  var now = null, ns = [];
+  var now = null, ns = [], again = 0;
+  /* 브이월드가 첫 신호를 놓쳐 건물이 하나도 안 들어왔으면 다시 부른다(두 번까지) */
+  try { performance.setResourceTimingBufferSize(8000); } catch (e) { }
+  function got() { return performance.getEntriesByType('resource').filter(function (x) { return /\.b3dm/i.test(x.name); }).length; }
   function see(g, h, dist) {
     var d = Math.PI / 180, b = dist * Math.cos(g[5] * d);
     return { destination: C.Cartesian3.fromDegrees(g[1] - b * Math.sin(h * d) / (111320 * Math.cos(g[0] * d)), g[0] - b * Math.cos(h * d) / 110950, 25 + g[2] - dist * Math.sin(g[5] * d)), orientation: { heading: h * d, pitch: g[5] * d, roll: 0 } };
@@ -171,6 +174,7 @@ gl_FragColor=vec4(haze(mix(c0,col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.,1.)).
   function go(k) {
     var g = GO[k]; now = { g: g, h: g[4], t: Date.now() + 2600 }; hand = 0; ns.forEach(clearTimeout); v.camera.cancelFlight(); fly(g, g[4], g[3], 2.2); feed(45);
     ns = [[3500, 1.35], [6000, 1], [10000, 1.3], [13000, 1], [18000, 1.2], [20500, 1]].map(function (x) { return setTimeout(function () { if (!hand && mode !== 'auto') fly(g, g[4], g[3] * x[1], 1.8); }, x[0]); });
+    ns.push(setTimeout(function () { if (!hand && again < 2 && now && now.g === g && got() < 6) { again++; go(k); } }, 15000));
     press('[data-g]', function (x) { return x.dataset.g === k; }); origin(g[0], g[1]); if (inv && !NS) stage(); [1500, 4000, 8000].forEach(function (ms) { setTimeout(function () { if (now && now.g === g) origin(g[0], g[1]); }, ms); });
   }
   /* 24시간 모드: 손대기 전까지 명소 둘레를 천천히 돈다 */
