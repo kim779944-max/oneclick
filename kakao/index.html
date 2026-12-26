@@ -1086,7 +1086,10 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       } }
   }
   function tuckCards(o, on) {   /* 658 — 결과 카드(예전 목록)에서도 집합건물이면 경사도·맹지 카드를 맨 아래 접힌 코너로 */
-    var x = o && o.querySelector('.kXtra'), q = $('#kCta'); if (q && /\/slope\//.test(q.href)) q.style.display = on ? 'none' : ''; if (!o || !!x === on) return;
+    var x = o && o.querySelector('.kXtra'), q = $('#kCta'); if (q && /\/slope\//.test(q.href)) q.style.display = on ? 'none' : '';
+    var ad = $('#kmCta .km-t');   /* 광고 문구의 '경사도'도 집합건물에서는 뺀다(원문은 보관했다가 토지에서 되돌림) */
+    if (ad) { if (!ad._t) ad._t = ad.textContent; var at = on ? ad._t.replace('경사도+', '') : ad._t; if (ad.textContent !== at) ad.textContent = at; }
+    if (!o || !!x === on) return;
     var a = ['slope', 'meng'].map(function (k) { return o.querySelector('[data-k="' + k + '"]'); });
     if (on) { x = document.createElement('details'); x.className = 'card kXtra'; x.innerHTML = '<summary>추가로 확인하고 싶은 것</summary>'; a.forEach(function (e) { if (e) x.appendChild(e); }); o.appendChild(x); }
     else { a.forEach(function (e) { if (e) o.insertBefore(e, o.querySelector('[data-k="map"]')); }); x.remove(); }
