@@ -153,6 +153,8 @@ async function intake(kv, b) {
     return out({ ok: true, skipped: true, reason: 'non_listing', why });
   }
   const f = R.listingFields(l, text);
+  /* 655 (2026-12-26) — 주소·면적·가격 중 하나도 못 읽은 글은 매물로 넣지 않는다. AI 정리가 못 찾았을 때 보는 ruleItem() 과 같은 기준 */
+  if (!f.addr && !f.area && !f.price) return out({ ok: true, skipped: true, reason: 'non_listing', why: '물건단서없음' });
   const key = fpKey(text), fp = fpOfFields(f, key);
   const cur = await read(kv), data = cur.data || empty();
   const listings = Array.isArray(data.listings) ? data.listings : [];
