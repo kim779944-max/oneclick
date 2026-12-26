@@ -26,15 +26,23 @@
     a = list.filter(function (c) { return String(c.name || '').replace(/\s+/g, '') === n; });
     return a.length === 1 ? a[0] : null;
   }
-  /* 소리 자르기 — 28초 안쪽의 가장 조용한 자리에서 끊는다(말 중간을 덜 자르게) */
+  /* 소리 자르기 — 말이 있는 자리만 골라 28초 안쪽 토막으로 나눈다. 한 토막에 긴 침묵이 끼면 뒷말을 빠뜨리기 때문이다.
+     0.8초 넘게 조용하면 끊고, 앞뒤로 0.3초씩 여유를 둔다. 애매하게 작은 소리는 말로 친다(놓치는 것보다 낫다). */
   function cuts(pcm, sr) {
-    var out = [], s = 0, n = pcm.length, w = Math.round(sr * 0.2);
-    while (s < n) {
-      var e = Math.min(n, s + 28 * sr);
-      if (e < n) { var best = e, low = Infinity; for (var i = s + 18 * sr; i + w <= e; i += w) { var q = 0; for (var k = i; k < i + w; k += 4) q += pcm[k] * pcm[k]; if (q <= low) { low = q; best = i + (w >> 1); } } e = best; }
-      out.push([s, e]); s = e;
-    }
-    return out;
+    var w = Math.round(sr * 0.05), N = Math.ceil(pcm.length / w), e = new Float32Array(N), i, k;
+    for (i = 0; i < N; i++) { var q = 0, a = i * w, b = Math.min(pcm.length, a + w); for (k = a; k < b; k += 2) q += pcm[k] * pcm[k]; e[i] = Math.sqrt(q / ((b - a) / 2 || 1)); }
+    var o = Array.from(e).sort(function (x, y) { return x - y; }), noise = o[Math.floor(N * 0.1)] || 0, top = o[Math.floor(N * 0.95)] || 0, th = Math.max(0.0008, Math.min(noise * 2.2, top * 0.12));
+    var R = [], s = -1, last = -1;
+    for (i = 0; i < N; i++) if (e[i] > th) { if (s < 0) s = i; else if (i - last > 16) { R.push([s, last + 1]); s = i; } last = i; }
+    if (s >= 0) R.push([s, last + 1]);
+    var out = [], max = 560;
+    R.forEach(function (r) {
+      if (r[1] - r[0] < 3) return; var x = r[0];
+      while (r[1] - x > max) { var best = x + max, low = Infinity; for (var j = x + 360; j <= x + max - 4; j++) { var v = e[j] + e[j + 1] + e[j + 2] + e[j + 3]; if (v <= low) { low = v; best = j + 2; } } out.push([x, best]); x = best; }
+      out.push([x, r[1]]);
+    });
+    var pad = Math.round(sr * 0.3);
+    return out.map(function (r, n) { var p = n ? out[n - 1][1] * w : 0, q = n + 1 < out.length ? out[n + 1][0] * w : pcm.length; return [Math.max(p, r[0] * w - pad, 0), Math.min(q, r[1] * w + pad, pcm.length)]; });
   }
   function loud(pcm, a, b) { var w = 1600, top = 0; for (var i = a; i < b; i += w) { var q = 0, c = 0; for (var k = i; k < Math.min(b, i + w); k += 2) { q += pcm[k] * pcm[k]; c++; } top = Math.max(top, Math.sqrt(q / (c || 1))); } return top; }
   /* 글은 빠짐없이 둔다. 기계가 한 낱말을 끝없이 되풀이한 것만 접는다 */

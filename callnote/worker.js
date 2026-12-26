@@ -21,9 +21,18 @@ onmessage = async (ev) => {
   try {
     if (m.type === 'load') { const g = await load(m.kind, m.noGpu); postMessage({ type: 'ready', gpu: g }); }
     if (m.type === 'run') {
-      const r = await asr(m.pcm, { language: 'korean', task: 'transcribe', return_timestamps: true, max_new_tokens: 440 });
-      const c = r.chunks && r.chunks.length ? r.chunks : [{ timestamp: [0], text: r.text }];
-      postMessage({ type: 'part', n: m.n, segs: c.map((x) => ({ t: m.at + ((x.timestamp && x.timestamp[0]) || 0), x: x.text })) });
+      /* 침묵 뒤의 말을 빠뜨리고 일찍 끝내는 일이 있다 → 끝난 자리부터 남은 소리를 다시 듣는다(끝까지) */
+      const SR = 16000, all = m.pcm, total = all.length / SR, segs = []; let at = 0;
+      for (let k = 0; k < 8 && total - at > 0.6; k++) {
+        const r = await asr(at ? all.slice(Math.round(at * SR)) : all, { language: 'korean', task: 'transcribe', return_timestamps: true, max_new_tokens: 440 });
+        const c = (r.chunks && r.chunks.length ? r.chunks : [{ timestamp: [0, null], text: r.text }]).filter((x) => x.text && x.text.trim());
+        if (!c.length) { if (total - at > 3) segs.push({ t: m.at + at, x: '(여기는 알아들은 말이 없습니다)', miss: 1 }); break; }
+        for (const x of c) segs.push({ t: m.at + at + ((x.timestamp && x.timestamp[0]) || 0), x: x.text });
+        const end = c[c.length - 1].timestamp && c[c.length - 1].timestamp[1];
+        if (end == null || end < 0.5 || total - at - end < 1.2) break;
+        at += end;
+      }
+      postMessage({ type: 'part', n: m.n, segs });
     }
   } catch (e) { postMessage({ type: 'error', during: m.type, n: m.n, message: String((e && e.message) || e).slice(0, 300) }); }
 };

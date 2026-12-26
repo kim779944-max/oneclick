@@ -24,7 +24,7 @@
   /* ---- 말 → 글 일꾼 ---- */
   var W = null, wait = {}, loaded = '';
   function worker() {
-    if (W) return W; W = new Worker('worker.js?v=20261226a', { type: 'module' });
+    if (W) return W; W = new Worker('worker.js?v=20261226c', { type: 'module' });
     W.onmessage = function (e) { var m = e.data; if (m.type === 'load') { prog(m.got / m.all, '알아듣는 파일 받는 중 ' + Math.round(m.got / 1e6) + ' / ' + Math.round(m.all / 1e6) + 'MB (처음 한 번만)'); return; } var k = m.type === 'ready' || m.during === 'load' ? 'load' : 'run', w = wait[k]; delete wait[k]; if (w) m.type === 'error' ? w[1](new Error(m.message)) : w[0](m); };
     W.onerror = function () { Object.keys(wait).forEach(function (k) { wait[k][1](new Error('worker')); }); wait = {}; W = null; loaded = ''; };
     return W;
@@ -56,12 +56,12 @@
     n.dur = pcm.length / SR;
     try { if (loaded !== kind) { await ask('load', { type: 'load', kind: kind }); loaded = kind; } }
     catch (e) { loaded = ''; n.state = 'stop'; n.why = '알아듣는 파일을 못 받았습니다. 인터넷을 확인하고 [이어서 바꾸기]를 눌러 주세요.'; await put(n); toast(n.why); draw(); stop = true; return; }
-    var cs = CN.cuts(pcm, SR), t0 = Date.now(), did = 0, fails = 0;
+    var cs = CN.cuts(pcm, SR); if (n.cutv !== 2) { n.cutv = 2; n.next = 0; n.segs = []; } var t0 = Date.now(), did = 0, fails = 0;
     for (var i = n.next; i < cs.length; i++) {
       if (stop) { n.state = 'stop'; n.why = '멈춘 통화입니다.'; await put(n); draw(); return; }
       var a = cs[i][0], b = cs[i][1], left = did ? (Date.now() - t0) / did * (cs.length - i) / 1000 : 0;
       prog(i / cs.length, CN.clock(a / SR) + ' / ' + CN.clock(n.dur) + (left ? ' · 남은 시간 약 ' + (left < 60 ? Math.ceil(left) + '초' : Math.ceil(left / 60) + '분') : ''));
-      if (CN.loud(pcm, a, b) >= 0.002) {
+      {
         try { var r = await ask('run', { type: 'run', n: i, at: a / SR, pcm: pcm.slice(a, b) }); n.segs = n.segs.concat(CN.clean(r.segs)); }
         catch (e) {
           if (!fails++) { try { if (W) W.terminate(); W = null; await ask('load', { type: 'load', kind: kind, noGpu: true }); i--; continue; } catch (x) { } }
