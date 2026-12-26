@@ -412,7 +412,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
       }
       if (t && P2.k === 2) { if (pg) W2.p = clp(W2.p - (t.y - pg.y) * .2, -82, 14); pg = t; return; }
       if (t && pg) { zoom(Math.pow(pg.d / t.d, 1.55)); var a = t.a - pg.a; if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI; W2.h -= a / d * .8; } if (t) pg = t;
-      var ex = -mx * m * ch + f * sh, ny = mx * m * sh + f * ch, X = (W2.lo - now.g[1]) * 88300 + ex, Y = (W2.la - now.g[0]) * 110950 + ny, L = Math.hypot(X, Y), L0 = Math.max(650, Math.hypot((W2.lo - now.g[1]) * 88300, (W2.la - now.g[0]) * 110950)), l = L > L0 ? L0 / L : 1; W2.lo = now.g[1] + X * l / 88300; W2.la = now.g[0] + Y * l / 110950;
+      var ex = -mx * m * ch + f * sh, ny = mx * m * sh + f * ch, X = (W2.lo - now.g[1]) * 88300 + ex, Y = (W2.la - now.g[0]) * 110950 + ny, L = Math.hypot(X, Y), L0 = Math.max(1500, Math.hypot((W2.lo - now.g[1]) * 88300, (W2.la - now.g[0]) * 110950)), l = L > L0 ? L0 / L : 1; W2.lo = now.g[1] + X * l / 88300; W2.la = now.g[0] + Y * l / 110950;
     });
     ['pointerup', 'pointercancel'].forEach(function (k) { c.addEventListener(k, function (e) { if (!ptr[e.pointerId]) return; delete ptr[e.pointerId]; pg = null; if (!E || Object.keys(ptr).length) return; var n = Date.now(); if (moved < 9 && k === 'pointerup') { if (n - tapT < 340) { zoom(.6); tapT = 0; } else tapT = n; } }); });
     /* 명소가 아닌 일반 주소: 브이월드 원래 조작 그대로, 손을 떼면 덮는 장면을 다시 켠다 */
