@@ -396,7 +396,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   function hands() {
     var c = s.canvas, two = function () { var k = Object.keys(ptr), a = ptr[k[0]], b = ptr[k[1]]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
     c.style.touchAction = 'none';
-    c.addEventListener('pointerdown', function (e) { if (!E) { hand = 1; clearTimeout(tou); tou = 1; fxOff(); tune(); s.requestRender(); return; } try { c.setPointerCapture(e.pointerId); } catch (x) { } ptr[e.pointerId] = [e.clientX, e.clientY]; if (Object.keys(ptr).length === 1) moved = 0; pg = Object.keys(ptr).length === 2 ? two() : null; P2 = pg ? { x: pg.x, y: pg.y, d: pg.d, a: pg.a, k: 0 } : null; grab(); if (mv === 2 && !pg) stand(); });
+    c.addEventListener('pointerdown', function (e) { if (!E) { hand = 1; clearTimeout(tou); tou = 1; fxOff(); tune(); s.requestRender(); return; } try { c.setPointerCapture(e.pointerId); } catch (x) { } ptr[e.pointerId] = [e.clientX, e.clientY]; if (Object.keys(ptr).length === 1) moved = 0; pg = Object.keys(ptr).length === 2 ? two() : null; P2 = pg ? { x: pg.x, y: pg.y, d: pg.d, a: pg.a, k: 0, s: {} } : null; if (P2) Object.keys(ptr).forEach(function (k) { P2.s[k] = ptr[k].slice(); }); grab(); if (mv === 2 && !pg) stand(); });
     c.addEventListener('pointermove', function (e) {
       var q = ptr[e.pointerId]; if (!q) return; var dx = e.clientX - q[0], dy = e.clientY - q[1], n = Object.keys(ptr).length; q[0] = e.clientX; q[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
       if (n === 1 && P2) return; /* 두 손가락 뒤에 남은 한 손가락은 다 뗄 때까지 쉰다 */
@@ -404,7 +404,12 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
       if (n === 1 && (mv === 1) !== (e.buttons === 2 || e.shiftKey)) { W2.h += dx * .17; W2.p = clp(W2.p - dy * .12, -82, 14); return; }
       var t = n === 2 ? two() : null, mx = t && pg ? t.x - pg.x : dx, my = t && pg ? t.y - pg.y : dy, d = Math.PI / 180, m = 2 * Math.tan(v.camera.frustum.fovy / 2) * W2.d / c.clientHeight, sh = Math.sin(W2.h * d), ch = Math.cos(W2.h * d), f = my * m / Math.max(.4, Math.sin(Math.abs(W2.p) * d));
       /* 두 손가락: 나란히 위아래로 끌면 선 자리에서 고개만 숙이고 들고, 벌리거나 비틀면 확대·회전·이동. 처음 움직임으로 한 번만 정한다 */
-      if (t && pg && !P2.k) { var a0 = Math.atan2(Math.sin(t.a - P2.a), Math.cos(t.a - P2.a)); if (Math.abs(Math.log(t.d / P2.d)) > .10 || Math.abs(a0) > .13 || Math.abs(t.x - P2.x) > 16) { P2.k = 1; pg = P2; mx = t.x - pg.x; my = t.y - pg.y; f = my * m / Math.max(.4, Math.sin(Math.abs(W2.p) * d)); } else if (Math.abs(t.y - P2.y) > 14) { P2.k = 2; stand(); } else return; }
+      if (t && pg && !P2.k) {
+        var u = Object.keys(ptr).map(function (k) { var g = P2.s[k] || ptr[k]; return [ptr[k][0] - g[0], ptr[k][1] - g[1]]; }), l0 = Math.hypot(u[0][0], u[0][1]), l1 = Math.hypot(u[1][0], u[1][1]), hi = Math.max(l0, l1);
+        /* 두 손가락의 신호는 번갈아 오므로, 나머지 한 손가락도 움직였는지 보고 정한다 */
+        if (hi < 9 || Math.min(l0, l1) < 4 && hi < 30) return;
+        var y0 = u[0][1], y1 = u[1][1]; if (y0 * y1 > 0 && Math.min(Math.abs(y0), Math.abs(y1)) > .35 * Math.max(Math.abs(y0), Math.abs(y1)) && Math.abs(y0 + y1) > 1.2 * Math.abs(u[0][0] + u[1][0])) { P2.k = 2; stand(); } else { P2.k = 1; pg = P2; mx = t.x - pg.x; my = t.y - pg.y; f = my * m / Math.max(.4, Math.sin(Math.abs(W2.p) * d)); }
+      }
       if (t && P2.k === 2) { if (pg) W2.p = clp(W2.p - (t.y - pg.y) * .2, -82, 14); pg = t; return; }
       if (t && pg) { zoom(Math.pow(pg.d / t.d, 1.55)); var a = t.a - pg.a; if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI; W2.h -= a / d * .8; } if (t) pg = t;
       var ex = -mx * m * ch + f * sh, ny = mx * m * sh + f * ch, X = (W2.lo - now.g[1]) * 88300 + ex, Y = (W2.la - now.g[0]) * 110950 + ny, L = Math.hypot(X, Y), L0 = Math.max(650, Math.hypot((W2.lo - now.g[1]) * 88300, (W2.la - now.g[0]) * 110950)), l = L > L0 ? L0 / L : 1; W2.lo = now.g[1] + X * l / 88300; W2.la = now.g[0] + Y * l / 110950;
