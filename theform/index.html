@@ -319,6 +319,24 @@ body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.
 #storeSheet .kv{margin-top:10px}
 #keepBtn.on{color:#0A1224;background:linear-gradient(135deg,#FFA24D,#FF6B00);border-color:#FF6B00}
 #autoBar.keep span{color:#FFD7B8}
+/* ── 2026-12-26 · 내 HWPX 양식 그대로 채우기 (kordoc v4.26.16 순수 JS, 서식 보존) ── */
+.hxcard{border-color:rgba(255,107,0,.45);scroll-margin-top:96px}
+.hxcard h2 small{font-size:10.5px;color:var(--gray);font-weight:800;margin-left:4px}
+.hxfields{margin-top:6px}
+.hxfields label.lb{margin:8px 0 3px}
+.hxfields label.lb em{font-style:normal;color:var(--amber2);font-size:10px;margin-left:5px}
+.hxfields .hxin{width:100%}
+.hxrow{display:flex;gap:5px;margin-top:6px}
+.hxrow input{flex:1;min-width:0}
+.hxrow button{flex:none;font-size:12px;font-weight:900;border-radius:9px;padding:0 10px;border:1px solid rgba(239,68,68,.55);background:rgba(239,68,68,.14);color:#FFC9C9}
+.hxcard.hxdrag{outline:2px dashed var(--amber2);outline-offset:-6px}
+.hxstat{font-size:11.5px;color:var(--ink2);line-height:1.6;margin-top:8px}
+.hxstat b{color:var(--amber2)}
+.hxstat .hxmiss{color:#FF9B9B;font-weight:800}
+.hxfill{max-height:170px;overflow:auto;margin-top:6px;border:1px solid var(--line);border-radius:10px;background:#0B1729;padding:6px 8px;font-size:11px;color:#C9D6E6;line-height:1.6}
+.hxfill .f{color:#BFE9CF}
+.hxfill .m{color:#FFB0B0}
+.hxfill .w{color:#FFD59A}
 </style>
 <link rel="manifest" href="/shared/pwa/theform.webmanifest"></head><body>
 <div id="app">
@@ -372,11 +390,29 @@ body.cv main,body.cv .bar,body.cv #fillDock,body.cv #steps,body.cv .ktsRsv,body.
   </div>
   <p class="kv sm">같은 6칸(위임인 · 수임인 · 양수인 · 채무자 · 채권 종류 · 금액)이 세 서류에 함께 들어갑니다</p>
   <p class="kv sm" style="margin-top:8px">이미 가진 엑셀·한글 파일의 표·글자를 고치려면 → <a href="../viewer/edit.html" style="font-weight:900">표·글자 고치기</a></p>
+  <p class="kv sm">이미 가진 한글 양식(.hwpx)을 서식 그대로 채우려면 → <a href="#hxCard" style="font-weight:900">HWPX 양식 그대로 채우기</a></p>
   <input type="file" id="photoIn" accept="image/*,application/pdf" hidden>
   <div id="regBox" style="display:none">
    <div class="stage" id="regStage"><canvas id="regCv"></canvas></div>
    <div class="seg" id="regSeg"><button data-v="fix" class="on">보정 후</button><button data-v="raw">보정 전</button></div>
    <p class="kv" id="regInfo"></p>
+  </div>
+ </div>
+ <!-- 2026-12-26 · 내 HWPX 양식 그대로 채우기 — kordoc v4.26.16 (MIT) 순수 JS, 이 기기 안에서만 처리 -->
+ <div class="card hxcard" id="hxCard">
+  <h2><span class="n">📄</span>내 HWPX 양식 그대로 채우기 <small>서식 보존</small></h2>
+  <p class="sub">가진 한글 양식(.hwpx)의 누름틀·표 칸에 값만 넣습니다. 글꼴·테두리·병합을 원본 그대로 두고, 파일은 이 기기 밖으로 나가지 않습니다.</p>
+  <input type="file" id="hxFile" accept=".hwpx,application/hwp+zip" hidden>
+  <div class="row"><button type="button" class="btn pri sm" id="hxPick">📄 .hwpx 양식 고르기</button></div>
+  <p class="kv" id="hxHint">고르거나 이 카드로 끌어다 놓으세요 · .hwpx 전용 (.hwp 는 한글에서 HWPX로 저장)</p>
+  <div id="hxBody" hidden>
+   <p class="kv" id="hxName"></p>
+   <div class="hxfields" id="hxFields"></div>
+   <div id="hxExtra"></div>
+   <div class="row"><button type="button" class="btn sec sm" id="hxAdd">+ 직접 항목 추가</button></div>
+   <div class="row" style="margin-top:10px"><button type="button" class="btn pri" id="hxGo">원본 서식 그대로 채워서 저장</button></div>
+   <div class="hxstat" id="hxStat"></div>
+   <div class="hxfill" id="hxResult" hidden></div>
   </div>
  </div>
  <div class="card">
@@ -5125,6 +5161,150 @@ updKey(); go(1);
 <script>
 /* 도우미 작성 모드 연결 — helper.js 가 올라온 뒤에 붙인다 */
 (function(){ try{ if (window.KTS_HELPER && KTS_HELPER.writing) KTS_HELPER.writing(guideState); }catch(e){ console.warn('guide off', e); } })();
+</script>
+<!-- 2026-12-26 · HWPX 서식 보존 채우기 — kordoc v4.26.16 (MIT, github.com/chrisryugj/kordoc) 순수 JS 번들 -->
+<script src="/shared/kordoc-form.js?v=20261226a"></script>
+<script>
+/* 내 HWPX 양식 그대로 채우기 — 파일 선택 → 칸 자동 인식(누름틀·표 라벨) → 값 입력 → 원본 서식 그대로 저장 (서버 전송 0) */
+(function(){
+  var K = window.KTSKordocForm;
+  var card = document.getElementById('hxCard'); if (!card) return;
+  var pick = document.getElementById('hxPick'), fileIn = document.getElementById('hxFile'), hint = document.getElementById('hxHint');
+  var body = document.getElementById('hxBody'), nameEl = document.getElementById('hxName'), fieldsEl = document.getElementById('hxFields');
+  var extraEl = document.getElementById('hxExtra'), addBtn = document.getElementById('hxAdd'), goBtn = document.getElementById('hxGo');
+  var statEl = document.getElementById('hxStat'), resEl = document.getElementById('hxResult');
+  if (!K || typeof K.fillHwpx !== 'function' || typeof K.inspectHwpxFields !== 'function'){
+    hint.textContent = 'HWPX 채우기 모듈을 불러오지 못했습니다 · 잠시 뒤 새로고침해 주세요'; pick.disabled = true; return;
+  }
+  var srcFile = null, srcBuf = null, busy = false;
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+  function kb(n){ return Math.max(1, Math.round(n / 1024)) + 'KB'; }
+
+  pick.addEventListener('click', function(){ if (!busy) fileIn.click(); });
+  fileIn.addEventListener('change', function(){ var f = fileIn.files && fileIn.files[0]; if (f) openFile(f); fileIn.value = ''; });
+  ['dragenter','dragover'].forEach(function(t){ card.addEventListener(t, function(e){ e.preventDefault(); card.classList.add('hxdrag'); }); });
+  ['dragleave','drop'].forEach(function(t){ card.addEventListener(t, function(e){ e.preventDefault(); card.classList.remove('hxdrag'); }); });
+  card.addEventListener('drop', function(e){ var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) openFile(f); });
+
+  function openFile(f){
+    if (busy) return;
+    if (!/\.hwpx$/i.test(f.name || '')){ hint.textContent = '한글 .hwpx 파일만 지원합니다 · .hwp 는 한글에서 [다른 이름으로 저장 → HWPX]로 바꿔 주세요'; return; }
+    busy = true; hint.textContent = '양식의 칸을 읽는 중…';
+    body.hidden = true; statEl.innerHTML = ''; resEl.hidden = true; resEl.innerHTML = '';
+    var fr = new FileReader();
+    fr.onerror = function(){ busy = false; hint.textContent = '파일을 읽지 못했습니다 · 다시 골라 주세요'; };
+    fr.onload = async function(){
+      try {
+        srcBuf = fr.result; srcFile = f;
+        var r = await K.inspectHwpxFields(srcBuf);
+        if (!r.ok){ busy = false; hint.textContent = '양식을 읽지 못했습니다: ' + (r.error || '알 수 없는 오류'); return; }
+        renderFields(r, f);
+        hint.textContent = '다른 .hwpx 양식을 고르거나 이 카드로 끌어다 놓아도 됩니다 · .hwp 바이너리는 지원하지 않습니다';
+        busy = false;
+      } catch (e){ busy = false; hint.textContent = '양식을 읽지 못했습니다: ' + ((e && e.message) || e); }
+    };
+    fr.readAsArrayBuffer(f);
+  }
+
+  function renderFields(r, f){
+    fieldsEl.innerHTML = ''; extraEl.innerHTML = '';
+    var n = r.fields.length;
+    nameEl.innerHTML = '<b style="color:#FFC08A">' + esc(f.name) + '</b> · ' + kb(f.size) + ' · 찾은 칸 <b style="color:#FFC08A">' + n + '개</b>'
+      + (r.clickHere.length ? ' · 누름틀 ' + r.clickHere.length : '') + (r.labels.length ? ' · 표 라벨 ' + r.labels.length : '');
+    var idx = 0;
+    r.fields.forEach(function(fl){
+      idx++;
+      var lb = document.createElement('label'); lb.className = 'lb'; lb.setAttribute('for', 'hxIn' + idx);
+      lb.appendChild(document.createTextNode(fl.name));
+      var em = document.createElement('em'); em.textContent = fl.kind === 'clickhere' ? '누름틀' : '표 라벨'; lb.appendChild(em);
+      var inp = document.createElement('input');
+      inp.type = 'text'; inp.id = 'hxIn' + idx; inp.className = 'hxin';
+      inp.setAttribute('data-hx-name', fl.name); inp.setAttribute('autocomplete', 'off');
+      var cur = fl.value && fl.value.trim();
+      inp.placeholder = cur ? ('지금: ' + cur).slice(0, 60) : (fl.placeholder ? ('예: ' + fl.placeholder).slice(0, 60) : '값을 입력하세요');
+      fieldsEl.appendChild(lb); fieldsEl.appendChild(inp);
+    });
+    if (!n){
+      var p = document.createElement('p'); p.className = 'kv';
+      p.innerHTML = '자동으로 찾은 칸이 없습니다 · 아래 <b style="color:#FFC08A">[+ 직접 항목 추가]</b>에서 칸 이름(양식의 라벨 글)과 값을 넣어 보세요';
+      fieldsEl.appendChild(p);
+      addExtraRow(false);
+    }
+    body.hidden = false;
+  }
+
+  function addExtraRow(focus){
+    var row = document.createElement('div'); row.className = 'hxrow';
+    var i1 = document.createElement('input'); i1.type = 'text'; i1.placeholder = '칸 이름 (양식의 라벨 글)'; i1.setAttribute('data-hx-k', '1'); i1.setAttribute('autocomplete', 'off');
+    var i2 = document.createElement('input'); i2.type = 'text'; i2.placeholder = '넣을 값'; i2.setAttribute('data-hx-v', '1'); i2.setAttribute('autocomplete', 'off');
+    var rm = document.createElement('button'); rm.type = 'button'; rm.textContent = '✕'; rm.setAttribute('aria-label', '이 항목 지우기');
+    rm.addEventListener('click', function(){ row.parentNode && row.parentNode.removeChild(row); });
+    row.appendChild(i1); row.appendChild(i2); row.appendChild(rm);
+    extraEl.appendChild(row);
+    if (focus !== false) i1.focus();
+  }
+  addBtn.addEventListener('click', function(){ addExtraRow(true); });
+
+  function collect(){
+    var v = {};
+    Array.prototype.forEach.call(fieldsEl.querySelectorAll('.hxin'), function(inp){
+      var val = inp.value.trim(); if (!val) return;
+      v[inp.getAttribute('data-hx-name')] = val;
+    });
+    Array.prototype.forEach.call(extraEl.querySelectorAll('.hxrow'), function(row){
+      var k = row.querySelector('[data-hx-k]'), val = row.querySelector('[data-hx-v]');
+      if (!k || !val) return;
+      var kk = k.value.trim(), vv = val.value.trim();
+      if (kk && vv) v[kk] = vv;
+    });
+    return v;
+  }
+
+  goBtn.addEventListener('click', async function(){
+    if (busy || !srcBuf) return;
+    var values = collect();
+    if (!Object.keys(values).length){ statEl.innerHTML = '<span class="hxmiss">넣을 값을 하나 이상 적어 주세요</span>'; return; }
+    busy = true; goBtn.disabled = true; goBtn.textContent = '원본 서식 그대로 채우는 중…';
+    try {
+      var res = await K.fillHwpx(srcBuf, values);
+      if (!res.ok){ statEl.innerHTML = '<span class="hxmiss">채우지 못했습니다: ' + esc(res.error || '알 수 없는 오류') + '</span>'; return; }
+      var outName = ((srcFile && srcFile.name) ? srcFile.name : '양식.hwpx').replace(/\.hwpx$/i, '') + '_작성완료.hwpx';
+      if (res.filled.length){
+        var blob = new Blob([res.buffer], {type: 'application/hwp+zip'});
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a'); a.href = url; a.download = outName; a.style.display = 'none';
+        document.body.appendChild(a); a.click();
+        setTimeout(function(){ URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 4000);
+        statEl.innerHTML = '<b>' + res.filled.length + '칸</b>을 채웠습니다 · 미일치 <b>' + res.unmatched.length + '칸</b>'
+          + (res.warnings.length ? ' · 경고 ' + res.warnings.length + '건' : '')
+          + '<br>파일: <b>' + esc(outName) + '</b> (' + kb(res.buffer.byteLength) + ') — 글꼴·테두리·병합은 원본 그대로입니다';
+      } else {
+        statEl.innerHTML = '<span class="hxmiss">채워진 칸이 없습니다</span> — 칸 이름을 원본 양식의 라벨 글과 똑같이 맞춰 주세요'
+          + (res.unmatched.length ? '<br>미일치: ' + esc(res.unmatched.join(', ')) : '');
+      }
+      resEl.hidden = false; resEl.innerHTML = '';
+      res.filled.forEach(function(x){
+        var d = document.createElement('div'); d.className = 'f';
+        d.textContent = '✓ ' + x.label + ' → ' + String(x.value == null ? '' : x.value).replace(/\s+/g, ' ').slice(0, 40);
+        resEl.appendChild(d);
+      });
+      res.unmatched.forEach(function(u){
+        var d = document.createElement('div'); d.className = 'm';
+        d.textContent = '△ ' + u + ' — 원본에서 자리를 찾지 못했습니다';
+        resEl.appendChild(d);
+      });
+      res.warnings.forEach(function(w){
+        var d = document.createElement('div'); d.className = 'w';
+        d.textContent = '! ' + w;
+        resEl.appendChild(d);
+      });
+    } catch (e){
+      statEl.innerHTML = '<span class="hxmiss">채우지 못했습니다: ' + esc((e && e.message) || e) + '</span>';
+    } finally {
+      busy = false; goBtn.disabled = false; goBtn.textContent = '원본 서식 그대로 채워서 저장';
+    }
+  });
+})();
 </script>
 <script src="/shared/pwa-install.js?v=20261126" data-name="양식만들기" data-start="/theform/" data-manifest="/shared/pwa/theform.webmanifest" defer></script>
 </body></html>
