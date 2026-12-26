@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>통화 녹취록 — 녹음을 글로, 손님별로 요약 | KTS 원클릭</title>
+<meta name="description" content="통화 녹음을 이 기기 안에서 글로 바꾸고, 조건·금액·약속을 뽑아 손님별로 모아 둡니다. 녹음은 밖으로 나가지 않습니다.">
+<meta name="theme-color" content="#0b1526">
+<link rel="manifest" href="/callnote/manifest.webmanifest">
+<link rel="icon" href="/icon.png">
+<style>
+:root{--navy:#0b1526;--navy2:#0f1c30;--line:#22324e;--ink:#e9effb;--ink2:#b9c7db;--org:#ff6b00;--org2:#ffa347;--gold:#e0b25a}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;background:var(--navy);color:var(--ink);font:16px/1.6 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+body{overflow-x:hidden;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:760px;margin:0 auto;padding:14px 14px 90px}
+header{display:flex;align-items:center;gap:8px;max-width:760px;margin:0 auto;padding:12px 14px 0}
+header h1{font-size:19px;margin:0;flex:1}
+a{color:var(--org2)}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--navy2);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button:focus-visible,.btn:focus-within,input:focus-visible,select:focus-visible,[contenteditable]:focus-visible{outline:2px solid var(--org2);outline-offset:2px}
+.pri{background:var(--org);border-color:var(--org);color:#0b1526;font-weight:700}
+.card{background:var(--navy2);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 12px}
+.card h2{font-size:16px;margin:0 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.s{font-size:14px;color:var(--ink2);margin:8px 0 0}
+input[type=text],input[type=search],select{font:inherit;width:100%;min-height:46px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--navy);color:var(--ink)}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--org)}
+.file{position:relative;overflow:hidden}.file input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+.bar{height:10px;border-radius:5px;background:var(--navy);border:1px solid var(--line);overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;width:0;background:var(--org)}
+.item{display:block;width:100%;text-align:left;margin:0 0 10px;padding:13px 14px;border-radius:14px}
+.item b{font-size:17px}.item .d{font-size:14px;color:var(--ink2)}.item .m{font-size:15px;margin-top:4px;color:var(--ink);white-space:pre-line}
+.tag{font-size:13px;color:var(--gold);border:1px solid var(--gold);border-radius:6px;padding:0 6px;margin-left:6px;white-space:nowrap}
+.sum h3{font-size:15px;color:var(--org2);margin:12px 0 4px}.sum ul{margin:0;padding-left:20px}.sum li{margin:3px 0}
+.sum .t,.ln .t{min-height:36px;padding:2px 8px;font-size:13px;color:var(--ink2);border-radius:8px}
+.ln{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:6px;align-items:start;padding:6px 0;border-top:1px solid var(--line)}
+.ln .w{min-height:36px;min-width:52px;padding:2px 6px;font-size:13px;border-radius:8px}.ln .w.me{border-color:var(--org2);color:var(--org2)}.ln .w.you{border-color:var(--gold);color:var(--gold)}
+.ln .x{padding:5px 4px;min-height:36px;border-radius:6px}.ln .x mark,.item mark{background:var(--org);color:#0b1526;border-radius:3px}
+.miss{color:var(--org2)}
+audio{width:100%;margin-top:8px}
+.pick{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.pick span{flex:1;min-width:0}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--navy);padding:10px 16px;border-radius:10px;max-width:90vw;z-index:9}
+.pv{position:fixed;inset:0;background:var(--navy);z-index:5;display:flex;flex-direction:column}
+.pv .top{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.pv .box{flex:1;overflow:auto;padding:12px}.pv canvas{display:block;background:#fff;margin:0 auto 12px}
+</style>
+</head>
+<body>
+<header><button id="back" hidden aria-label="뒤로가기">← 뒤로</button><h1 id="ttl">통화 녹취록</h1><a class="btn" href="/crm/">손님관리</a></header>
+<main>
+<section id="home">
+  <div class="card">
+    <h2>녹음 불러오기</h2>
+    <div class="row">
+      <label class="btn pri file">녹음 고르기<input id="pick" type="file" multiple accept="audio/*,.m4a,.mp3,.wav,.amr,.3gp,.3ga,.ogg" aria-label="녹음 고르기"></label>
+      <button id="dir" hidden>통화 폴더 연결</button>
+      <button id="demo">예시로 해 보기</button>
+    </div>
+    <p class="s">녹음은 이 기기 안에서만 글로 바뀝니다. 건당 요금이 없습니다.</p>
+    <div id="cand"></div>
+    <div style="margin-top:12px"><label for="kind" class="s">알아듣는 힘</label>
+      <select id="kind"><option value="good">정확하게 (처음 한 번 200~300MB 받음)</option><option value="fast">빠르게 (처음 한 번 100MB쯤 받음)</option></select></div>
+  </div>
+  <div class="card" id="job" hidden><h2 id="jobT"></h2><div class="bar"><i id="jobB"></i></div><p class="s" id="jobS" aria-live="polite"></p><button id="jobX">멈추기</button></div>
+  <input id="q" type="search" placeholder="이름, 번호, 통화 내용 찾기  예) 창고 5억" aria-label="통화 찾기" style="margin-bottom:12px">
+  <div id="list"></div>
+  <details class="card"><summary>쓰는 법 · 옮기기</summary>
+    <p class="s">1. 녹음을 고르거나, 휴대폰 녹음 목록에서 [공유] → [통화녹취록]을 누릅니다(홈 화면에 추가한 뒤).<br>2. 처음부터 끝까지 글로 다 바꾼 다음 요약합니다. 그동안 이 화면을 켜 두세요.<br>3. 번호나 이름이 손님관리와 같으면 그 손님 기록에 요약이 저절로 붙습니다.<br>4. 지번·금액은 잘못 들을 수 있으니 시간을 눌러 그 자리를 다시 들어 보세요.</p>
+    <div class="row" style="margin-top:10px"><button id="exp">글만 내보내기</button><label class="btn file">가져오기<input id="imp" type="file" accept=".json,application/json" aria-label="백업 가져오기"></label></div>
+    <p class="s">기록은 이 기기에만 있습니다. 인터넷 사용 기록을 지우면 같이 지워지니 가끔 내보내 두세요.</p></details>
+</section>
+<section id="note" hidden></section>
+</main>
+<div id="toast" role="status" hidden></div>
+<script src="core.js?v=20261226a"></script>
+<script src="app.js?v=20261226a"></script>
+</body>
+</html>
