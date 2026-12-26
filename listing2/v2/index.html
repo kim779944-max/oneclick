@@ -712,7 +712,7 @@ const renderItem=id=>{const l=lOf(id);if(l)seen(id);if(!l){$('#itemBox').innerHT
   $('#itemBox').innerHTML=`<p class="big">${esc(l.title)}</p>${tierBox(LT,l.tier)}${fresh(l)?'':'<p><span class="chip r" style="margin:0">손님 추천에서 빠져 있어요 — 확인한 지 오래됐거나 끝난 물건</span></p>'}
   <dl class="kv">${kv('가격',esc(l.price||'모름')+(hist?` <span class="meta">(이전 ${esc(hist)})</span>`:''))}${kv('입금가',l.floor?esc(l.floor)+' <span class="meta">나만 보여요. 보내는 글에는 안 들어가요</span>':'')}${kv('면적',esc(l.area))}${kv('종류',esc([l.kind||l.type,l.zone,l.deal].filter(Boolean).join(' · ')))}${kv('지역',esc(l.region))}${kv('특징',esc(l.features||l.info))}${kv('준 사람',esc(pOf(l.from)?.name||'모름')+(also?' 외 '+esc(also):''))}${kv('판단',esc([gradeOf(l),l.reason].filter(Boolean).join(' · ')))}</dl>
   ${l.dup&&lOf(l.dup)?`<p><button class="btn" data-go="item-${esc(l.dup)}">같은 물건으로 보이는 매물 보기</button></p>`:''}
-  ${l.addr?`<div class="row"><button class="btn f" data-go="card-${esc(encodeURIComponent(id))}">물건표</button><button class="btn f" data-go="diag-${esc(encodeURIComponent(id))}">1초 진단</button>${link(l,'deep','심화편 보고서','needAddr')}</div>`:`<div class="row"><button class="btn f" data-go="card-${esc(encodeURIComponent(id))}">물건표</button></div><label for="iAddr">지번을 넣으면 1초 진단을 볼 수 있어요</label><input id="iAddr" class="keep" maxlength="60" placeholder="장안동 310-4">`}<p id="iMsg" class="meta" role="status"></p>
+  ${l.addr?`<div class="row"><button class="btn f" data-go="card-${esc(encodeURIComponent(id))}">물건표</button><button class="btn f" data-go="diag-${esc(encodeURIComponent(id))}">1초 진단</button>${link(l,'deep','심화편 보고서','needAddr')}<button class="btn f" data-a="hwpx">한글(.hwpx) 저장</button></div>`:`<div class="row"><button class="btn f" data-go="card-${esc(encodeURIComponent(id))}">물건표</button><button class="btn f" data-a="hwpx">한글(.hwpx) 저장</button></div><label for="iAddr">지번을 넣으면 1초 진단을 볼 수 있어요</label><input id="iAddr" class="keep" maxlength="60" placeholder="장안동 310-4">`}<p id="iMsg" class="meta" role="status"></p>
   ${l.raw?`<details class="fold" ${op('w'+id)}><summary>받은 글 그대로</summary><pre>${esc(l.raw)}</pre></details>`:''}
   <details class="fold" ${op('i'+id)}><summary>더 보기</summary>
   ${l.addr?`<label for="iAddr">지번</label><input id="iAddr" class="keep" value="${esc(l.addr)}" maxlength="60">`:''}
@@ -728,6 +728,7 @@ $('#itemBox').addEventListener('change',async e=>{const id=scr().id;if(!ready)re
   if(e.target.id==='iSt'){const v=e.target.value;e.target.blur();await db.doc('listings/'+id).update({status:v,checkedAt:Date.now()});
     if(v!=='유효')for(const m of M.filter(m=>m.lid===id&&['대기','예약'].includes(m.status)))await put(m._id,{status:'취소',why:'물건 '+v})}});
 $('#itemBox').addEventListener('click',async e=>{const b=e.target.closest('[data-a]'),a=b&&b.dataset.a,id=scr().id,l=lOf(id);if(!a||!l||!ready)return;const up=p=>db.doc('listings/'+id).update(p);
+  if(a==='hwpx'){hxSaveListing(l,b);return}
   if(a==='needAddr'){$('#iMsg').textContent='지번을 먼저 넣어 주세요.';$('#iAddr').focus();return}
   if(a==='checked'){await up({checkedAt:Date.now()});toast('오늘 확인한 것으로 적었어요')}
   if(a==='home')await up({onHome:!l.onHome});
@@ -751,13 +752,13 @@ const cardOpt=()=>({names:P.map(p=>p.name).filter(n=>n&&n.length>1),agency:conf.
 const cardPh=l=>{const x=bcOf(l);return cd.ph||((x&&x.photos)||[]).filter(u=>u&&u!==x.plate)};
 const renderCard=id=>{const l=lOf(id),b=$('#cardBox');if(!l){b.innerHTML='<p class="empty">없는 물건이에요.</p>';return}
   const key=[id,l.title,l.price,l.area,l.addr,l.features,l.type,conf.agency].join('|');if(cd.key===key&&b.firstChild)return;if(cd.id!==id)cd={id};cd.key=key;
-  b.innerHTML=`<p id="cdM" role="status"><span class="spin">물건표를 만드는 중이에요…</span></p><img id="cdI" alt="물건표" hidden><div class="row" id="cdB" hidden><button class="btn pri f" data-k2="send">보내기</button><button class="btn f" data-k2="link">링크 복사</button></div><div class="row" id="cdB2" hidden><button class="btn f" data-k2="img">그림 저장</button><button class="btn f" data-k2="pdf">PDF 저장</button><button class="btn f" data-k2="hwpx">한글(.hwpx) 저장</button><button class="btn f" data-k2="photo">사진 넣기</button></div><input id="cdF" type="file" accept="image/*" multiple hidden><p class="meta">번지, 준 사람, 입금가는 안 들어가요. 틀린 내용은 물건 화면의 [더 보기]에서 고치세요.</p>`;
+  b.innerHTML=`<p id="cdM" role="status"><span class="spin">물건표를 만드는 중이에요…</span></p><img id="cdI" alt="물건표" hidden><div class="row" id="cdB" hidden><button class="btn pri f" data-k2="send">보내기</button><button class="btn f" data-k2="link">링크 복사</button></div><div class="row" id="cdB2" hidden><button class="btn f" data-k2="img">그림 저장</button><button class="btn f" data-k2="pdf">PDF 저장</button><button class="btn f" data-k2="photo">사진 넣기</button></div><input id="cdF" type="file" accept="image/*" multiple hidden><p class="meta">번지, 준 사람, 입금가는 안 들어가요. 틀린 내용은 물건 화면의 [더 보기]에서 고치세요.</p>`;
   drawCard(l,key)};
 const drawCard=async(l,key)=>{try{await loadCard();const r=await KTS_CARD.make({...l,title:noFloor(l.title)},{...cardOpt(),photos:cardPh(l)});if(cd.key!==key)return;cd.r=r;if(cd.u)URL.revokeObjectURL(cd.u);cd.u=URL.createObjectURL(r.blob);$('#cdI').src=cd.u;$('#cdI').hidden=$('#cdB').hidden=$('#cdB2').hidden=false;$('#cdM').textContent=r.gb||!l.addr?'':'대장은 못 불러와서 받은 글 내용으로만 만들었어요.'}catch{if(cd.key===key){cd.key='';$('#cdM').textContent='물건표를 만들지 못했어요. 뒤로 갔다가 다시 열어 주세요.'}}};
 const saveBlob=(b,n)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000)};
 const cardN=l=>'물건표_'+noFloor(l.title).replace(/[^0-9A-Za-z가-힣 ._-]/g,' ').replace(/\s+/g,' ').trim().slice(0,40);
 $('#cardBox').addEventListener('click',async e=>{const b=e.target.closest('[data-k2]'),l=lOf(scr().id);if(!b||!l)return;const k=b.dataset.k2,n=cardN(l);
-  if(k==='photo'){$('#cdF').click();return}if(k==='hwpx'){hxSaveListing(l,b);return}if(!cd.r)return;
+  if(k==='photo'){$('#cdF').click();return}if(!cd.r)return;
   if(k==='img'){saveBlob(cd.r.blob,n+'.png');toast('그림으로 저장했어요')}
   if(k==='pdf'){saveBlob(KTS_CARD.pdf(cd.r.canvas),n+'.pdf');toast('PDF로 저장했어요')}
   if(k==='link'){try{const u=await KTS_CARD.link(l,cardOpt());await navigator.clipboard.writeText(u);toast('손님이 열어 볼 링크를 복사했어요')}catch{toast('링크를 복사하지 못했어요. [그림 저장]으로 보내 주세요')}}
@@ -1000,7 +1001,7 @@ const TIPS=[
 ['a[href*="/deep/"],[data-a="needAddr"]','심화편 보고서','더 깊이 볼 때','심화편 보고서를 새 창으로 열어요.','번지가 있어야 해요.'],
 ['[data-k2="send"]','보내기','물건표를 바로 보낼 때','폰에서 카톡이나 문자를 골라 그림을 보내요.','받을 사람은 직접 고르세요. 지정한 사람만 막는 장치가 여기엔 없어요.'],
 ['[data-k2="link"]','링크 복사','주소로 보내고 싶을 때','손님이 눌러서 볼 수 있는 물건표 주소를 복사해요.','링크를 받은 사람은 누구나 볼 수 있어요. 사진은 안 들어가요.'],
-['[data-k2="img"]','그림 저장','사진첩에 두고 싶을 때','물건표를 그림으로 저장해요.',''],['[data-k2="pdf"]','PDF 저장','인쇄하거나 메일로 보낼 때','물건표를 PDF로 저장해요.',''],['[data-k2="hwpx"]','한글(.hwpx) 저장','한글에서 고쳐 쓰거나 인쇄할 때','물건표를 한글 문서(.hwpx) 서식으로 저장해요.',''],
+['[data-k2="img"]','그림 저장','사진첩에 두고 싶을 때','물건표를 그림으로 저장해요.',''],['[data-k2="pdf"]','PDF 저장','인쇄하거나 메일로 보낼 때','물건표를 PDF로 저장해요.',''],['[data-a="hwpx"]','한글(.hwpx) 저장','한글에서 고쳐 쓰거나 인쇄할 때','물건표를 한글 문서(.hwpx) 서식으로 저장해요.',''],
 ['[data-k2="photo"]','사진 넣기','현장 사진이 있을 때','사진을 골라 물건표에 넣어요. 여섯 장까지 돼요.','이 기기에만 남아요.'],
 ['[data-a="checked"]','오늘 가격 확인','물건이 아직 있는지 물어봤을 때','확인한 날을 오늘로 적어요.','14일 넘게 확인 안 하면 추천에서 빠져요.'],
 ['[data-a="contact"]','내 명함 매물','손님에게 보여도 되는 물건일 때','내 전자명함 매물장에 같이 보여요.','번지와 준 사람은 안 나가요.'],
