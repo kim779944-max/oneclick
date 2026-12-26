@@ -223,6 +223,12 @@ gl_FragColor=vec4(haze(mix(day(c0,p),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0
   function orbit(ms) { if (!now || hand || mode !== 'auto' || Date.now() < now.t) return; now.a = (now.a || 0) + ms * (mob ? .00009 : .00006); E && (E.h = W2.h = now.h); now.h = mob ? now.g[4] + 9 * Math.sin(now.a) : now.h + ms * .0022;
     v.camera.setView(see(now.g, now.h, now.g[3] * (1.12 - .12 * Math.cos((now.h - now.g[4]) * .05)))); }
   /* 진짜 길(브이월드 교통 링크) 자리에 가로등을 켠다. 터널·지하는 뺀다 */
+  /* 땅 높이: globe.getHeight 는 한 번에 2~3ms 라 수천 점이면 화면이 몇 초씩 선다. 지금 그린 땅 조각의 높이표에서 바로 읽는다 */
+  function gh(lo, la) {
+    var S = s.globe._surface, T = S && S._tilesToRender, b = null, i, t, r, d; lo *= Math.PI / 180; la *= Math.PI / 180; if (!T) return;
+    for (i = 0; i < T.length; i++) { t = T[i]; r = t.rectangle; if (lo >= r.west && lo <= r.east && la >= r.south && la <= r.north && (!b || t.level > b.level)) b = t; }
+    try { d = b && b.data && b.data.terrainData; d = d && d.interpolateHeight(b.rectangle, lo, la); } catch (e) { d = undefined; } return typeof d === 'number' && isFinite(d) ? d : undefined;
+  }
   function jsonp(u) { return new Promise(function (ok, no) { var n = 'kl' + Math.random().toString(36).slice(2), e = document.createElement('script'); window[n] = function (d) { ok(d); e.remove(); }; e.onerror = no; e.src = u + '&callback=' + n; document.head.appendChild(e); setTimeout(no, 15000); }); }
   /* 점은 어둑해질 때부터, 길바닥의 옅은 빛은 완전히 밤일 때만 */
   function lamps() { if (roads) { var o = K > .93 && LIT > .3, n = K > .97 && G < .35; if (roads.a.show !== o) roads.a.show = o; if (roads.b && roads.b.show !== n) roads.b.show = n; } }
@@ -241,7 +247,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
       if (roads) { s.primitives.remove(roads.a); if (roads.b) s.primitives.remove(roads.b); }
       var c = new C.PointPrimitiveCollection(), R = { a: c, b: null, show: true, raw: raw, pts: pts, at: [la, lo] }, near = new C.NearFarScalar(250, 1, 3500, .6), key = new C.Color(1, 0, 1, 1);
       pts.forEach(function (p) { c.add({ position: C.Cartesian3.fromDegrees(p[0], p[1], g0 + 8), color: key, pixelSize: (p[2] ? 2.3 : p[3] ? 3.3 : p[4] ? 2.15 : 1.6) * (v.resolutionScale || 1), scaleByDistance: near }); }); s.primitives.add(c); roads = R;
-      var lift = function () { if (roads !== R) return; pts.forEach(function (p, i) { var h = s.globe.getHeight(C.Cartographic.fromDegrees(p[0], p[1])); if (h !== undefined) c.get(i).position = C.Cartesian3.fromDegrees(p[0], p[1], h + (p[3] ? 18 : 7)); }); geo(R); s.requestRender(); };
+      var lift = function () { if (roads !== R) return; pts.forEach(function (p, i) { var h = gh(p[0], p[1]); if (h !== undefined) c.get(i).position = C.Cartesian3.fromDegrees(p[0], p[1], h + (p[3] ? 18 : 7)); }); geo(R); s.requestRender(); };
       lift(); [2500, 7000, 15000, 28000].forEach(function (m) { setTimeout(lift, m); });
       C.GroundPolylinePrimitive.initializeTerrainHeights().then(function () {
         if (roads !== R || !C.GroundPolylinePrimitive.isSupported(s)) return;
@@ -337,7 +343,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   function grab() { if (!E) return; hand = 1; if (Date.now() < flyT) { v.camera.cancelFlight(); flyT = 0; } clearTimeout(tou); clearTimeout(stT); if (tou !== 1) { tou = 1; fxOff(); lightsOff(); tune(); } if (!raf) { rt = performance.now(); raf = requestAnimationFrame(glide); } }
   function letgo() { if (tou === 1) tou = setTimeout(function () { tou = 0; tune(); stN = 0; still(); }, 380); }
   function put(e) {
-    var d = Math.PI / 180, b = e.d * Math.cos(e.p * d), la = e.la - b * Math.cos(e.h * d) / 110950, lo = e.lo - b * Math.sin(e.h * d) / (111320 * Math.cos(e.la * d)), g = s.globe.getHeight(C.Cartographic.fromDegrees(lo, la)) || 0;
+    var d = Math.PI / 180, b = e.d * Math.cos(e.p * d), la = e.la - b * Math.cos(e.h * d) / 110950, lo = e.lo - b * Math.sin(e.h * d) / (111320 * Math.cos(e.la * d)), g = gh(lo, la) || 0;
     if (25 + e.z - e.d * Math.sin(e.p * d) < g + 9) e.p = -Math.asin(clp((g + 9 - 25 - e.z) / e.d, -1, 1)) / d;
     v.camera.setView(see([e.la, e.lo, e.z, 0, 0, e.p], e.h, e.d)); s.requestRender();
   }
@@ -379,7 +385,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     R.raw.forEach(function (q) {
       var l = q[0], P = [], n = 0, o = q[3] ? 4.6 : 2.6; if (Math.hypot((l[0][0] - cx[1]) * m, (l[0][1] - cx[0]) * 110950) > 1500) return;
       for (var i = 0; i < l.length; i++) { var a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], tx = (b[0] - a[0]) * m, ty = (b[1] - a[1]) * 110950, t = Math.hypot(tx, ty) || 1, x = l[i][0] + ty / t * o / m, y = l[i][1] - tx / t * o / 110950;
-        var h = s.globe.getHeight(C.Cartographic.fromDegrees(l[i][0], l[i][1])); if (h === undefined) h = g0; h += q[2] ? 18 : 1.4; var w = C.Cartesian3.fromDegrees(x, y, h); if (i) n += C.Cartesian3.distance(w, P[P.length - 1].w); P.push({ w: w, s: n, r: Math.hypot((x - cx[1]) * m, (y - cx[0]) * 110950) }); }
+        var h = gh(l[i][0], l[i][1]); if (h === undefined) h = g0; h += q[2] ? 18 : 1.4; var w = C.Cartesian3.fromDegrees(x, y, h); if (i) n += C.Cartesian3.distance(w, P[P.length - 1].w); P.push({ w: w, s: n, r: Math.hypot((x - cx[1]) * m, (y - cx[0]) * 110950) }); }
       if (n < 12) return; var k = { P: P, n: n, star: q[1], big: q[3], br: q[2], e: Math.round(l[l.length - 1][0] * 8e3) + ',' + Math.round(l[l.length - 1][1] * 1e4) }, b0 = Math.round(l[0][0] * 8e3) + ',' + Math.round(l[0][1] * 1e4); (at[b0] = at[b0] || []).push(k); L.push(k);
     });
     R.L = L; R.at2 = at; R.H = R.pts.map(function (p, i) { return { w: R.a.get(i).position, r: Math.hypot((p[0] - cx[1]) * m, (p[1] - cx[0]) * 110950), t: p[2] ? 1 : p[3] ? 3 : p[4] ? 2 : 0 }; }).filter(function (q) { return q.r < 1420; });
