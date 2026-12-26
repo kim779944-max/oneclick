@@ -44,14 +44,15 @@ float sc=exp2(max(0.,floor(log2(fw/1.5)+.5)));vec2 g=vec2(u/mix(3.2,2.4,au),p.z/
 float cr=.82;
 float win=smoothstep(.14,.24,f.x)*smoothstep(.86,.76,f.x)*smoothstep(.2,.3,f.y)*smoothstep(.85,.75,f.y);
 vec3 q=vec3(id,a*7.+sc);float h=hs(q),h2=hs(q+17.3),blk=hs(vec3(floor(p.xy/60.),3.));
-float on=step(1.-mix(.10+.17*blk*blk,.82,au)*mix(kk.w,1.,au*.6),h);
+float on=step(1.-mix(.14+.17*blk*blk,.82,au)*mix(kk.w,1.,au*.6),h);
 vec3 lc=mix(mix(vec3(1.,.66,.32),vec3(1.,.88,.68),h2),vec3(.80,.90,1.),step(.93,hs(q+5.1))*(1.-au));lc=mix(lc,vec3(1.,.64,.25),au*.7);
-col+=wall*lc*mix(mix(.055,.44,au)*kk.w,win*on*mix(.22+.95*h2*h2,.65+.85*h2,au),cr)*mix(1.,1.2,au)*N*(1.-tw)*(1.-lo);
+col+=wall*lc*mix(mix(.055,.44,au)*kk.w,win*on*mix(.30+.95*h2*h2,.65+.85*h2,au),cr)*mix(1.,1.2,au)*N*(1.-tw)*(1.-lo);
 if(lo>.5){float y=p.z-lot.w+4.,tp=clamp(y/555.,0.,1.),sd=smoothstep(.75,.3,abs(n.z)),s2=exp2(max(0.,floor(log2(fw/1.1)+.5))),fx=abs(fract(u/(3.*s2))-.5),fin=smoothstep(.30,.5,fx);
 float top=smoothstep(.86,.985,tp),lit=step(.86,hs(vec3(floor(p.z/3.9/sc),7.,sc)))*.45;
-vec3 bw=vec3(1.,.85,.64)*(.115+.17*fin)*(.62+.55*exp(-y*.012)+.75*tp*tp)*(.62+.38*smoothstep(-1.,1.,dot(n.xy,normalize(vec2(-.5,.85)))));
-vec3 wl=mix(vec3(1.,.76,.46),vec3(1.,.93,.80),h2)*win*(step(.80,h)*(.45+.55*h2)+lit*.7);
-col+=N*sd*(bw+wl*.85+vec3(1.,.90,.72)*top*(.30+.28*fin))+N*(1.-sd)*top*vec3(.5,.42,.32);}
+col=mix(col,vec3(L*.16)+vec3(.030,.026,.030),sd);
+vec3 bw=vec3(1.,.86,.70)*(.165+.21*fin)*(.62+.55*exp(-y*.012)+.75*tp*tp)*(.62+.38*smoothstep(-1.,1.,dot(n.xy,normalize(vec2(-.5,.85)))));
+vec3 wl=mix(vec3(1.,.74,.48),vec3(1.,.92,.82),h2)*win*(step(.80,h)*(.45+.55*h2)+lit*.7);
+col+=N*sd*(bw+wl*.85+vec3(1.,.89,.74)*top*(.42+.30*fin))+N*(1.-sd)*top*vec3(.5,.42,.32);}
 float hill=step(twr.z,30.)*step(20.,twr.z)*smoothstep(1100.,650.,distance(p.xy,twr.xy))*smoothstep(twr.w-150.,twr.w-95.,p.z);
 if(hill>0.&&tw<.5){float near=smoothstep(260.,60.,distance(p.xy,twr.xy)),st=(1.-smoothstep(.05,.17,mx-mn))*smoothstep(.16,.42,L);
 col+=hill*N*(st*vec3(.52,.33,.15)*(.55+.75*near)+(1.-smoothstep(.75,.3,abs(n.z)))*near*vec3(.10,.065,.032)+smoothstep(.75,.3,abs(n.z))*near*vec3(.24,.15,.07));}
@@ -61,7 +62,7 @@ vec3 wn=mix(vec3(1.,.70,.36),vec3(1.,.90,.72),h2)*(.25+.75*win)*step(.25,h);
 vec3 an=mix(vec3(.85,.88,1.)*.75,vec3(1.,.16,.10)*1.1,step(.62,fract(y/19.)));
 vec3 fl=tc*(L*.7+.30)*(.34+.95*exp(-max(y-18.,0.)/42.)+.30*smoothstep(.80,1.,sin(y*.075-hue*1.7)));
 col+=N*(sd*mix(mix(fl,wn*.85+tc*.16,pod),wn*.7,low)*(1.-top)+top*an*(L*.6+.35));}
-col=mix(col,sky(.03),(1.-exp(-max(dist-900.,0.)/7500.))*.88);
+col=mix(col,sky(.03),(1.-exp(-max(dist-900.,0.)/9500.))*.74);
 return col;}
 /* 폰: 먼 곳은 안개처럼 흐려지며 끊긴다(cam.w = 그리는 끝) */
 vec3 haze(vec3 q,float z){if(cam.w>19000.)return q;return mix(q,mix(vec3(.80,.89,.92),sky(0.),kk.x),smoothstep(.45,.96,z/cam.w));}
