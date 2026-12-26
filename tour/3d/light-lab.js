@@ -21,7 +21,7 @@ vec2 dh=d.xy,oh=twr.xy-o.xy;float dl=max(length(dh),1e-4),al=dot(oh,dh)/dl,off=a
 for(int i=0;i<6;i++){if(float(i)>=ql.x)break;float a=float(i)*6.28318/ql.x+hue*.05,tl=.16+.10*sin(hue*.23+float(i)*1.9);vec3 b=vec3(twr.xy+vec2(cos(a),sin(a))*24.,twr.w),u=normalize(vec3(cos(a)*tl,sin(a)*tl,1.)),w=o-b;
 float k=dot(d,u),dw=dot(d,w),uw=dot(u,w),den=max(1.-k*k,.02),tr=(k*uw-dw)/den,l=(uw-k*dw)/den;
 if(l<0.||l>420.||tr<0.||tr>tm)continue;float oc=smoothstep(0.,30.,tm-tr);float wd=2.2+l*.028,ds=length(w+d*tr-u*l);
-s+=oc*rain(hue*.055+float(i)/ql.x)*exp(-ds*ds/(wd*wd))*(1.-l/420.)*(1.-l/420.)*mix(1.,.45,smoothstep(0.,120.,l));}
+s+=oc*rain(hue*.040+float(i)*.035)*exp(-ds*ds/(wd*wd))*(1.-l/420.)*(1.-l/420.)*mix(1.,.45,smoothstep(0.,120.,l));}
 return s*.42;}
 vec3 shade(vec2 uv,out vec3 e,out vec3 p,out float wall,out vec3 c){
 c=texture2D(colorTexture,uv).rgb;float L=dot(c,vec3(.3,.59,.11));
@@ -69,8 +69,8 @@ col+=wall*(1.-au)*(1.-lo)*(1.-gsm)*(1.-tw)*mix(c*vec3(.085,.080,.085)+vec3(.010,
 if(lo>.5)col+=D*smoothstep(.75,.3,abs(n.z))*(c*vec3(.60,.46,.40)+vec3(.13,.070,.045));
 float hill=step(twr.z,30.)*step(20.,twr.z)*smoothstep(1100.,650.,distance(p.xy,twr.xy))*smoothstep(twr.w-150.,twr.w-95.,p.z);
 if(hill>0.&&tw<.5){float near=smoothstep(260.,60.,distance(p.xy,twr.xy)),st=(1.-smoothstep(.05,.17,mx-mn))*smoothstep(.16,.42,L);
-col+=hill*N*(st*vec3(.52,.33,.15)*(.55+.75*near)+(1.-smoothstep(.75,.3,abs(n.z)))*near*vec3(.10,.065,.032)+smoothstep(.75,.3,abs(n.z))*near*vec3(.24,.15,.07));}
-if(tw>.5){float y=p.z-twr.w+6.,sd=smoothstep(.75,.3,abs(n.z));vec3 tc=rain(hue*.055-y*.0036);
+col+=hill*N*mix(1.,.40,smoothstep(twr.w+6.,twr.w+16.,p.z))*(st*vec3(.52,.33,.15)*(.55+.75*near)+(1.-smoothstep(.75,.3,abs(n.z)))*near*vec3(.10,.065,.032)+smoothstep(.75,.3,abs(n.z))*near*vec3(.24,.15,.07));}
+if(tw>.5){float y=p.z-twr.w+6.,sd=smoothstep(.75,.3,abs(n.z));vec3 tc=rain(hue*.040-y*.0011);
 float pod=smoothstep(104.,108.,y)*smoothstep(152.,147.,y),top=smoothstep(149.,154.,y),low=smoothstep(26.,18.,y);
 vec3 wn=mix(vec3(1.,.70,.36),vec3(1.,.90,.72),h2)*(.25+.75*win)*step(.25,h);
 vec3 an=mix(vec3(.85,.88,1.)*.75,vec3(1.,.16,.10)*1.1,step(.62,fract(y/19.)));
@@ -80,7 +80,7 @@ col=mix(col,sky(.03),(1.-exp(-max(dist-900.,0.)/9500.))*.74);
 return col;}
 /* 폰: 먼 곳은 안개처럼 흐려지며 끊긴다(cam.w = 그리는 끝) */
 /* 낮·일조: 밝은 곳은 두고 그늘 쪽만 들어 올린다 */
-vec3 lift(vec3 q){float a=dot(q,vec3(.3,.59,.11)),b=pow(a,mix(1.,.62,lf));return mix(q,mix(vec3(b)*vec3(.94,.99,1.07),min(q*(b/max(a,.006)),vec3(1.)),.80),step(.001,lf));}
+vec3 lift(vec3 q){float a=dot(q,vec3(.3,.59,.11)),b=pow(a,mix(1.,.62,lf));return mix(q,mix(vec3(b)*vec3(.98,.99,1.03),min(q*(b/max(a,.006)),vec3(1.)),mix(.80,.60,smoothstep(.02,.22,q.b-max(q.r,q.g*.92)))),step(.001,lf));}
 /* 명소 둘레만 그릴 때: 땅이 끝나는 곳을 지평선으로 삼아 하늘을 그만큼 내린다 */
 float low(){vec3 o=(toL*vec4(0.,0.,0.,1.)).xyz;return max(o.z,0.)/length(vec2(o.z,length(o.xy-ctr.xy)+ctr.w*.86));}
 vec3 mist(float y){y=max(y+low(),0.);return mix(mix(vec3(.80,.89,.92),vec3(.36,.58,.79),smoothstep(0.,.42,y)),sky(y),kk.x);}
@@ -101,12 +101,12 @@ float z=zd(su);if(-s.z>z+1.&&-s.z<z+6.+t*.30){vec3 a1,a2,a4;float a3;rl=shade(su
 col=mix(col*.6,rl,fr);}
 gl_FragColor=vec4(haze(mix(lift(c0),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(mat3(toL)*e),length(e))*(1.-.5*kk.y)*kk.x,1.);}`;
   var css = document.createElement('style');
-  css.textContent = '#vmap{bottom:var(--lb,0px)!important;height:auto!important}html,body{touch-action:none;overscroll-behavior:none}#lt{touch-action:manipulation;position:absolute;left:0;right:0;bottom:0;z-index:50;background:#0f1c30;border-top:1px solid #22324e;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:6px 8px;box-sizing:border-box}' +
+  css.textContent = 'html.see #lt,html.see .dt-api-map--tool{display:none!important}#lw{position:absolute;left:10px;bottom:46px;z-index:51;min-height:44px;padding:0 16px;border:1px solid #22324e;border-radius:22px;background:#0b1526b8;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer}html:not(.see) #lw{display:none}' + '#vmap{bottom:var(--lb,0px)!important;height:auto!important}html,body{touch-action:none;overscroll-behavior:none}#lt{touch-action:manipulation;position:absolute;left:0;right:0;bottom:0;z-index:50;background:#0f1c30;border-top:1px solid #22324e;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:6px 8px;box-sizing:border-box}' +
     '#lt .r{display:flex;gap:6px;align-items:center}#lt .r+.r{margin-top:6px}#lt button[data-m=auto]{flex:1.5}#lt button{flex:1;min-width:0;min-height:38px;border:1px solid #22324e;border-radius:9px;background:#0b1526;color:#e9effb;font:inherit;cursor:pointer;white-space:nowrap;padding:0 4px}#lt button[aria-pressed=true]{background:#ff6b00;border-color:#ff6b00;color:#fff}#lt button:focus-visible,#lt input:focus-visible{outline:2px solid #ffa347}' +
     '#lt input{flex:1;min-width:0;accent-color:#ff6b00;height:34px}#lt b{min-width:44px;text-align:center;font-size:15px}#lt small{color:#b9c7db;font-weight:500;line-height:1.45}#lt .x{flex:0 0 62px}#lt [hidden]{display:none!important}';
   document.head.appendChild(css);
   var bar = document.createElement('div'); bar.id = 'lt';
-  bar.innerHTML = (top ? '<div class="r"><button data-g="63빌딩">63빌딩</button><button data-g="국회의사당">의사당</button><button data-g="롯데타워">롯데타워</button><button data-g="남산타워">남산</button><button class="x" id="lx" style="flex-basis:44px" aria-label="닫기">✕</button></div>' : '') +
+  bar.innerHTML = (top ? '<div class="r"><button data-g="63빌딩">63빌딩</button><button data-g="국회의사당">의사당</button><button data-g="롯데타워">롯데타워</button><button data-g="남산타워">남산</button><button class="x" id="lv" style="flex-basis:52px" aria-label="버튼 접고 감상하기">접기</button><button class="x" id="lx" style="flex-basis:44px" aria-label="닫기">✕</button></div>' : '') +
     '<div class="r" id="ls" hidden><button data-d="12-21">동지</button><button data-d="3-20">춘분</button><button data-d="6-21">하지</button><button data-d="now">오늘</button></div>' +
     '<div class="r" id="lh" hidden><button class="x" id="lp">▶ 재생</button><input id="lr" type="range" min="0" max="1439" step="1" value="840" aria-label="시각"><b id="lb">14:00</b></div><div class="r" id="ln" hidden><small id="lm"></small></div>' +
     '<div class="r"><button data-m="auto">⏱ 24시간</button><button data-m="day" aria-pressed="true">낮</button><button data-m="dusk">노을</button><button data-m="night">밤</button><button data-m="sun">일조</button></div>';
@@ -191,19 +191,20 @@ gl_FragColor=vec4(haze(mix(lift(c0),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.
   function lamps() { if (roads) { var o = K > .93 && LIT > .3, n = K > .97 && G < .35; if (roads.a.show !== o) roads.a.show = o; if (roads.b && roads.b.show !== n) roads.b.show = n; } }
   function road(la, lo) {
     var k = (window.KTS_GOV || {}).vwKey, dx = 1500 / 88000, dy = 1500 / 110950, me = road.id = (road.id || 0) + 1; if (!k) return;
-    jsonp('https://api.vworld.kr/req/data?service=data&version=2.0&request=GetFeature&format=json&size=1000&page=1&data=LT_L_MOCTLINK&geomFilter=BOX(' + [lo - dx, la - dy, lo + dx, la + dy].map(function (x) { return x.toFixed(5); }).join(',') + ')&crs=EPSG:4326&domain=autooneclick.com&key=' + encodeURIComponent(k)).then(function (d) {
+var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=data&version=2.0&request=GetFeature&format=json&size=1000&page=' + pg + '&data=LT_L_MOCTLINK&geomFilter=BOX(' + [lo - dx, la - dy, lo + dx, la + dy].map(function (x) { return x.toFixed(5); }).join(',') + ')&crs=EPSG:4326&domain=autooneclick.com&key=' + encodeURIComponent(k)); };
+    part(1).then(function (d) { var tp = d.response.page ? +d.response.page.total : 1; if (!(tp > 1) || !d.response.result) return d; return Promise.all([2, 3].slice(0, tp - 1).map(function (n) { return part(n).catch(function () { return null; }); })).then(function (a) { a.forEach(function (q) { if (q && q.response.result) d.response.result.featureCollection.features = d.response.result.featureCollection.features.concat(q.response.result.featureCollection.features); }); return d; }); }).then(function (d) {
       if (me !== road.id || !d.response.result) return; var f = d.response.result.featureCollection.features, pts = [], ins = [];
       f.forEach(function (x) {
-        var q = x.properties, star = /소월로|소파로|남산공원/.test(q.road_name); if (/터널|지하/.test(q.rd_type_h)) return; var br = /교량|고가/.test(q.rd_type_h);
+        var q = x.properties, star = /소월로|소파로|남산공원/.test(q.road_name); if (/터널|지하/.test(q.rd_type_h)) return; var br = /교량|고가/.test(q.rd_type_h), big = !star && (/대로$|국도|고속/.test(q.road_name) || /국도/.test(q.rd_rank_h));
         x.geometry.coordinates.forEach(function (l) {
-          if (l.length < 2) return; if (!br) ins.push([l, star]); var acc = 0, st = star ? 30 : 42;
-          for (var i = 1; i < l.length; i++) { var ax = l[i - 1], bx = l[i], len = Math.hypot((bx[0] - ax[0]) * 88000, (bx[1] - ax[1]) * 110950), o = st - acc; while (o < len) { pts.push([ax[0] + (bx[0] - ax[0]) * o / len, ax[1] + (bx[1] - ax[1]) * o / len, star, br]); o += st; } acc = (acc + len) % st; }
+          if (l.length < 2) return; if (!br) ins.push([l, star]); var acc = 0, st = star ? 30 : br ? 27 : big ? 33 : 46;
+          for (var i = 1; i < l.length; i++) { var ax = l[i - 1], bx = l[i], len = Math.hypot((bx[0] - ax[0]) * 88000, (bx[1] - ax[1]) * 110950), o = st - acc; while (o < len) { pts.push([ax[0] + (bx[0] - ax[0]) * o / len, ax[1] + (bx[1] - ax[1]) * o / len, star, br, big]); o += st; } acc = (acc + len) % st; }
         });
       });
       if (roads) { s.primitives.remove(roads.a); if (roads.b) s.primitives.remove(roads.b); }
       var c = new C.PointPrimitiveCollection(), R = { a: c, b: null, show: true }, near = new C.NearFarScalar(250, 1, 3500, .6), key = new C.Color(1, 0, 1, 1);
-      pts.forEach(function (p) { c.add({ position: C.Cartesian3.fromDegrees(p[0], p[1], g0 + 8), color: key, pixelSize: (p[2] ? 2.3 : 1.8) * (v.resolutionScale || 1), scaleByDistance: near }); }); s.primitives.add(c); roads = R;
-      var lift = function () { if (roads !== R) return; pts.forEach(function (p, i) { var h = s.globe.getHeight(C.Cartographic.fromDegrees(p[0], p[1])); if (h !== undefined) c.get(i).position = C.Cartesian3.fromDegrees(p[0], p[1], h + (p[3] ? 14 : 7)); }); s.requestRender(); };
+      pts.forEach(function (p) { c.add({ position: C.Cartesian3.fromDegrees(p[0], p[1], g0 + 8), color: key, pixelSize: (p[2] ? 2.3 : p[3] ? 2.6 : p[4] ? 2.15 : 1.6) * (v.resolutionScale || 1), scaleByDistance: near }); }); s.primitives.add(c); roads = R;
+      var lift = function () { if (roads !== R) return; pts.forEach(function (p, i) { var h = s.globe.getHeight(C.Cartographic.fromDegrees(p[0], p[1])); if (h !== undefined) c.get(i).position = C.Cartesian3.fromDegrees(p[0], p[1], h + (p[3] ? 18 : 7)); }); s.requestRender(); };
       lift(); [2500, 7000, 15000, 28000].forEach(function (m) { setTimeout(lift, m); });
       C.GroundPolylinePrimitive.initializeTerrainHeights().then(function () {
         if (roads !== R || !C.GroundPolylinePrimitive.isSupported(s)) return;
@@ -225,7 +226,7 @@ gl_FragColor=vec4(haze(mix(lift(c0),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.
   }
   /* 건물 그늘에 닿는 환경광: 일조·24시간의 낮은 많이, 낮은 조금, 밤·노을은 원래대로(63빌딩 톤 고정) */
   function ambient() {
-    var d = 1 - K, a = mode === 'sun' || mode === 'auto'; LF = a ? 1 : mode === 'day' ? .42 : 0; var z = .2 + (a ? 2.5 : mode === 'day' ? .22 : 0) * d, n = Date.now();
+    var d = 1 - K, a = mode === 'sun' || mode === 'auto'; LF = a ? 1 : mode === 'day' ? .42 : 0; var z = .2 + (a ? 2.2 : mode === 'day' ? .22 : 0) * d, n = Date.now();
     if (Math.abs(z - LZ) < .02 && n - LT < 1500) return; LZ = z; LT = n;
     for (var i = 0; i < s.primitives.length; i++) { var q = s.primitives.get(i); if (q instanceof C.Cesium3DTileset && q.imageBasedLighting) q.imageBasedLighting.luminanceAtZenith = z; }
   }
@@ -268,6 +269,10 @@ gl_FragColor=vec4(haze(mix(lift(c0),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.
     if (b.dataset.d) { var k = new Date(Date.now() + 324e5); md = b.dataset.d === 'now' ? [k.getUTCMonth() + 1, k.getUTCDate()] : b.dataset.d.split('-').map(Number); press('[data-d]', function (x) { return x === b; }); time(); }
     if (b.id === 'lp') { if (play) stop(); else run(); }
   });
+  /* 감상: 버튼과 측정 도구를 접는다. 국토교통부·브이월드 출처 줄은 남긴다 */
+  var lw = document.createElement('button'); lw.id = 'lw'; lw.textContent = '버튼 보기'; document.body.appendChild(lw);
+  function see(o) { document.documentElement.classList.toggle('see', o); fit(); (o ? lw : $('lv')).focus({ preventScroll: true }); }
+  lw.addEventListener('click', function () { see(false); }); if ($('lv')) $('lv').addEventListener('click', function () { see(true); });
   $('lr').addEventListener('input', function () { stop(); T = +this.value; time(); });
   addEventListener('resize', fit);
   press('[data-d]', function (b) { return b.dataset.d === '12-21'; }); fit();
@@ -279,6 +284,7 @@ gl_FragColor=vec4(haze(mix(lift(c0),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.
     try { var bl = new vw.Map().getLayerElement('facility_build'); if (bl && bl._tileset) { bl._tileset.cullRequestsWhileMoving = false; bl._tileset.maximumScreenSpaceError = mob ? 17 : 14; } } catch (e) { }
     if (mob) try { v.resolutionScale = Math.min(1.3, Math.max(1, devicePixelRatio || 1)); } catch (e) { }
     fit(); window.KTSLight = { set: set, stage: function () { return NS; } };
+    if (top && GO[Q.get('go')]) { var g1 = GO[Q.get('go')]; now = { g: g1, h: g1[4], t: Infinity }; }
     origin(LAT, LON);
     var c0 = [LAT, LON], n = 0;
     addEventListener('pointerdown', function (e) { if (e.target.closest && !e.target.closest('#lt')) hand = 1; }, true);
