@@ -371,7 +371,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   function hands() {
     var c = s.canvas, two = function () { var k = Object.keys(ptr), a = ptr[k[0]], b = ptr[k[1]]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
     c.style.touchAction = 'none';
-    c.addEventListener('pointerdown', function (e) { if (!E) { hand = 1; return; } try { c.setPointerCapture(e.pointerId); } catch (x) { } ptr[e.pointerId] = [e.clientX, e.clientY]; if (Object.keys(ptr).length === 1) moved = 0; pg = Object.keys(ptr).length === 2 ? two() : null; grab(); });
+    c.addEventListener('pointerdown', function (e) { if (!E) { hand = 1; clearTimeout(tou); tou = 1; fxOff(); tune(); s.requestRender(); return; } try { c.setPointerCapture(e.pointerId); } catch (x) { } ptr[e.pointerId] = [e.clientX, e.clientY]; if (Object.keys(ptr).length === 1) moved = 0; pg = Object.keys(ptr).length === 2 ? two() : null; grab(); });
     c.addEventListener('pointermove', function (e) {
       var q = ptr[e.pointerId]; if (!q) return; var dx = e.clientX - q[0], dy = e.clientY - q[1], n = Object.keys(ptr).length; q[0] = e.clientX; q[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
       if (n === 1 && !(e.buttons === 2 || e.shiftKey)) { W2.h += dx * .17; W2.p = clp(W2.p - dy * .12, -82, 14); return; }
@@ -380,6 +380,8 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
       var ex = -mx * m * ch + f * sh, ny = mx * m * sh + f * ch, X = (W2.lo - now.g[1]) * 88300 + ex, Y = (W2.la - now.g[0]) * 110950 + ny, L = Math.hypot(X, Y), l = L > 650 ? 650 / L : 1; W2.lo = now.g[1] + X * l / 88300; W2.la = now.g[0] + Y * l / 110950;
     });
     ['pointerup', 'pointercancel'].forEach(function (k) { c.addEventListener(k, function (e) { if (!ptr[e.pointerId]) return; delete ptr[e.pointerId]; pg = null; if (!E || Object.keys(ptr).length) return; var n = Date.now(); if (moved < 9 && k === 'pointerup') { if (n - tapT < 340) { zoom(.6); tapT = 0; } else tapT = n; } }); });
+    /* 명소가 아닌 일반 주소: 브이월드 원래 조작 그대로, 손을 떼면 덮는 장면을 다시 켠다 */
+    ['pointerup', 'pointercancel'].forEach(function (k) { addEventListener(k, function () { if (!E && tou) { clearTimeout(tou); tou = setTimeout(function () { tou = 0; tune(); }, 1400); } }, true); });
     c.addEventListener('wheel', function (e) { if (!E) return; e.preventDefault(); grab(); zoom(Math.exp(clp(e.deltaY, -160, 160) * .0018)); }, { passive: false });
     c.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     $('lp1').addEventListener('click', function () { if (E) { grab(); zoom(.66); } }); $('lm1').addEventListener('click', function () { if (E) { grab(); zoom(1.5); } });
