@@ -87,7 +87,7 @@ vec3 mist(float y){y=max(y+low(),0.);return mix(mix(vec3(.80,.89,.92),vec3(.36,.
 float far(vec3 p){float d=length(p.xy-ctr.xy),f=clamp((d+max(p.z-45.,0.)*1.5*smoothstep(ctr.z-150.,ctr.z+250.,d)-ctr.z)/(ctr.w-ctr.z),0.,1.);f=1.-f*f*(3.-2.*f);return 1.-f*f;}
 vec3 haze(vec3 q,float z,vec3 p,vec3 e){if(ctr.w<1e5)return mix(q,mist((mat3(toL)*normalize(e)).z),far(p));if(cam.w>19000.)return q;return mix(q,mix(vec3(.80,.89,.92),sky(0.),kk.x),smoothstep(.45,.96,z/cam.w));}
 void main(){vec2 uv=v_textureCoordinates;vec3 e,p,c,c0=texture2D(colorTexture,uv).rgb;float w;
-float lk=clamp(min(c0.r,c0.b)-c0.g,0.,1.);if(lk>.30&&abs(c0.r-c0.b)<.12){e=eye(uv);p=(toL*vec4(e,1.)).xyz;c=mix(vec3(.10,.085,.075),mix(vec3(.105,.066,.036),vec3(.95,.70,.40)*(1.-kk.y*.12),smoothstep(.55,.95,lk)),kk.x);gl_FragColor=vec4(ctr.w<1e5&&texture2D(depthTexture,uv).r<1.?haze(c,-e.z,p,e):c,1.);return;}
+float lk=clamp(min(c0.r,c0.b)-c0.g,0.,1.);if(lk>.30&&abs(c0.r-c0.b)<.12&&(ctr.w>1e5||texture2D(depthTexture,uv).r<1.)){e=eye(uv);p=(toL*vec4(e,1.)).xyz;c=mix(vec3(.10,.085,.075),mix(vec3(.105,.066,.036),vec3(.95,.70,.40)*(1.-kk.y*.12),smoothstep(.55,.95,lk)),kk.x);gl_FragColor=vec4(ctr.w<1e5&&texture2D(depthTexture,uv).r<1.?haze(c,-e.z,p,e):c,1.);return;}
 if(texture2D(depthTexture,uv).r>=1.){vec3 rd=mat3(toL)*normalize(vec3((uv*2.-1.)*cam.xy,-1.));if(cam.w<19000.)c0=mix(vec3(.80,.89,.92),vec3(.36,.58,.79),smoothstep(0.,.42,rd.z));if(ctr.w<1e5){gl_FragColor=vec4(mist(rd.z)+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(rd),1e6)*(1.-.5*kk.y)*kk.x,1.);return;}gl_FragColor=vec4(mix(c0,sky(max(rd.z,0.))+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(rd),1e6)*(1.-.5*kk.y),kk.x),1.);return;}
 if(kk.x<=0.){e=eye(uv);gl_FragColor=vec4(haze(lift(c0),-e.z,(toL*vec4(e,1.)).xyz,e),1.);return;}
 vec3 col=shade(uv,e,p,w,c);float L=dot(c,vec3(.3,.59,.11));
@@ -216,7 +216,7 @@ gl_FragColor=vec4(haze(mix(lift(c0),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.
   }
   /* 어떤 폰이든 깊이 한 장으로 읽히게 맞춘다: 로그 깊이가 되면 켜고, 안 되면 가까운 쪽을 잘라 한 구간으로 그린다 */
   /* 명소 둘레만 그린다: 중심에서 1km까지 또렷하게, 1.5km까지 안개로 넘기고 그 밖은 받지 않는다. 명소를 멀리 벗어나면 푼다 */
-  var RIN = 930, ROUT = 1440;
+  var RIN = 900, ROUT = 1420;
   function area() {
     if (!AR0) { AR0 = new C.Cartesian4(1e7, 1e7, 1e7, 1e7); AR = new C.Cartesian4(); } if (!now || !inv) return null;
     var k = v.camera.positionCartographic, x = (k.longitude * 180 / Math.PI - now.g[1]) * 111320 * Math.cos(now.g[0] * Math.PI / 180), y = (k.latitude * 180 / Math.PI - now.g[0]) * 110950, q = Math.hypot(x, y);
@@ -225,7 +225,7 @@ gl_FragColor=vec4(haze(mix(lift(c0),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.
   }
   /* 건물 그늘에 닿는 환경광: 일조·24시간의 낮은 많이, 낮은 조금, 밤·노을은 원래대로(63빌딩 톤 고정) */
   function ambient() {
-    var d = 1 - K, a = mode === 'sun' || mode === 'auto'; LF = a ? 1 : mode === 'day' ? .5 : 0; var z = .2 + (a ? 2.5 : mode === 'day' ? 1.1 : 0) * d, n = Date.now();
+    var d = 1 - K, a = mode === 'sun' || mode === 'auto'; LF = a ? 1 : mode === 'day' ? .42 : 0; var z = .2 + (a ? 2.5 : mode === 'day' ? .22 : 0) * d, n = Date.now();
     if (Math.abs(z - LZ) < .02 && n - LT < 1500) return; LZ = z; LT = n;
     for (var i = 0; i < s.primitives.length; i++) { var q = s.primitives.get(i); if (q instanceof C.Cesium3DTileset && q.imageBasedLighting) q.imageBasedLighting.luminanceAtZenith = z; }
   }
