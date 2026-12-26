@@ -271,8 +271,8 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   });
   /* 감상: 버튼과 측정 도구를 접는다. 국토교통부·브이월드 출처 줄은 남긴다 */
   var lw = document.createElement('button'); lw.id = 'lw'; lw.textContent = '버튼 보기'; document.body.appendChild(lw);
-  function see(o) { document.documentElement.classList.toggle('see', o); fit(); (o ? lw : $('lv')).focus({ preventScroll: true }); }
-  lw.addEventListener('click', function () { see(false); }); if ($('lv')) $('lv').addEventListener('click', function () { see(true); });
+  function foldUI(o) { document.documentElement.classList.toggle('see', o); fit(); (o ? lw : $('lv')).focus({ preventScroll: true }); }
+  lw.addEventListener('click', function () { foldUI(false); }); if ($('lv')) $('lv').addEventListener('click', function () { foldUI(true); });
   $('lr').addEventListener('input', function () { stop(); T = +this.value; time(); });
   addEventListener('resize', fit);
   press('[data-d]', function (b) { return b.dataset.d === '12-21'; }); fit();
