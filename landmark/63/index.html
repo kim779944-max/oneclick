@@ -23,13 +23,14 @@ button:active,button[aria-pressed=true],button.hot{background:#ff6b00;border-col
 body.sun #go,body.intro #go,body:not(.intro) #skip,body.min #pan>:not(#ft),body.min #in,body.min #out,body.min #save,body.wide #bar,body.wide #pan,body:not(.wide) #small{display:none}body.min #ft{grid-template-columns:minmax(0,1fr)}
 #small{position:absolute;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));background:#14233ccc}
 #dot{position:absolute;left:0;top:0;width:18px;height:18px;margin:-9px;border-radius:50%;background:#ff6b00;border:3px solid #fff;pointer-events:none}
-@media(min-width:900px){#pan{padding-inline:calc(50% - 380px)}#go{flex-wrap:wrap}}
+@media(min-width:900px){#pan{padding-inline:calc(50% - 430px)}#go{flex-wrap:wrap}}
 :focus-visible{outline-offset:-2px!important}
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
 #load{position:absolute;inset:0;display:grid;place-content:center;gap:8px;text-align:center;background:#05070d;padding:20px;transition:opacity .7s}
 #load.off{opacity:0;pointer-events:none}#load b{font-size:32px;line-height:1.1}#load span{color:var(--mute)}
 </style>
 </head>
+<!-- 시야 · 2026-12-26 · 111 밤 한강 물빛(glow)과 물빛 단추. 이전판: backup/index_20261226_111before.html -->
 <body>
 <div id="bar"><b>63빌딩</b><button onclick="location.href='/tour/3d/terrain.html?lat=37.5198&lon=126.9402&d=250&m=auto&go=63%EB%B9%8C%EB%94%A9'">🏙 실제 건물</button><button id="wide">⛶ 넓게</button><button id="back" hidden>✕ 닫기</button></div>
 <div id="stage"><canvas id="c" aria-label="하늘에서 63빌딩 창문 앞까지 다가가는 밤 풍경"></canvas><i id="dot" hidden></i>
@@ -117,12 +118,23 @@ const gT=new T.DataTexture(grass,GN,GN);gT.magFilter=gT.minFilter=T.LinearFilter
 const refl=new T.WebGLRenderTarget(512,512,{type:T.HalfFloatType});
 const water=(()=>{const s=new T.Shape(river.map(p=>new T.Vector2(p[0],-p[1]))),g=new T.ShapeGeometry([s,...riv2.map(q=>new T.Shape(q.map(p=>new T.Vector2(p[0],-p[1]))))]);g.rotateX(-Math.PI/2);
  const m=new T.Mesh(g,mat(`varying vec3 w;varying vec4 c;void main(){w=position;c=projectionMatrix*viewMatrix*vec4(w,1.);gl_Position=c;}`,
-`uniform sampler2D uR;varying vec3 w;varying vec4 c;
+`uniform sampler2D uR;uniform float uW;varying vec3 w;varying vec4 c;
+ /* 물빛 — 밤에만. 물결 기울기만큼 비친 불빛을 세로로 늘이고, 잔물결 조각마다 어긋나게 집어 반짝이게 한다 */
+ vec3 glow(vec3 v,float d,vec2 s){float gz=clamp(-v.y,.012,1.),st=d*.0016/gz;vec2 q=w.xz;
+  float a1=1.-smoothstep(10.,45.,st),a2=1.-smoothstep(2.5,11.,st),a3=1.-smoothstep(.7,3.5,st);
+  float g1=(ns(q*.085+vec2(uT*.20,-uT*.14))-.5)*a1,g2=(ns(q*.27+vec2(-uT*.38,uT*.30))-.5)*a2,g3=(ns(q*.85+vec2(uT*.75,uT*.6))-.5)*a3;
+  float h1=(ns(q*.15+vec2(7.-uT*.24,uT*.2))-.5)*a2,sl=g1*.8+g2+g3*.8;
+  float L=mix(.26,.44,smoothstep(.30,.70,ns(q*.0050+vec2(uT*.012,3.))));
+  float wx=(h1+g3*.6)*.014;vec3 o=vec3(0),b=vec3(0);float ws=0.;
+  for(int i=0;i<12;i++){float t=(float(i)+.5+sl)/12.;vec2 p=s+vec2(wx*(.4+t),t*abs(t)*L+sl*.022);float e=exp(-t*2.1);vec3 x=min(texture2D(uR,clamp(p,.002,.998)).rgb,vec3(7.));float l=max(x.r,max(x.g,x.b)),y=smoothstep(.05,.24,l);o+=x*y*e;b+=min(x,vec3(.10))*(1.-y)*e;ws+=e;}
+  o/=ws;b/=ws;float cr=smoothstep(-.13,.22,sl);
+  vec3 h=min(texture2D(uR,clamp(s+vec2(wx*1.5,sl*.06),.002,.998)).rgb,vec3(6.));float l=max(h.r,max(h.g,h.b));
+  return b*(1.+sl*.35)+o*3.5*mix(1.,.22+1.5*cr,max(a2,a1*.7))+h*smoothstep(.15,.9,l)*(.22+.55*cr);}
  vec2 rip(vec2 p,float k){vec2 a=vec2(ns(p*.09+uT*.35),ns(p*.09+9.-uT*.3))-.5;vec2 b=vec2(ns(p*.42-uT*.8),ns(p*.42+5.+uT*.7))-.5;vec2 e=vec2(ns(p*1.7+uT*1.4),ns(p*1.7-uT*1.2+3.))-.5;return a*.7+b*.6*k+e*.5*k*k;}
  void main(){vec3 v=w-uCam;float d=length(v);v/=d;vec2 s=c.xy/c.w*.5+.5;s.y=1.-s.y;float k=exp(-d*.0022);vec2 r=rip(w.xz,k);
  vec3 a=vec3(0);float amp=.010+.035*k;for(int i=0;i<7;i++){float t=float(i)/6.-.5;a+=texture2D(uR,clamp(s+vec2(r.x*amp*.55,(r.y+t*1.5)*amp),.002,.998)).rgb*(1.2-abs(t));}a/=6.6;
  float cs=clamp(-v.y+r.y*.12*k,0.,1.);float f=.05+.95*pow(1.-cs,4.);
- vec3 col=vec3(.004,.008,.015)+a*(f*.95+.10);col+=vec3(.02,.024,.03)*k*smoothstep(.15,.5,r.x+r.y)*f;vec3 cd=vec3(0);if(uD>0.){float ff=.06+.94*pow(1.-cs,3.2);vec3 body=mix(vec3(.050,.125,.135),vec3(.085,.075,.105),uS)*(.85+.3*ns(w.xz*.012));cd=mix(body,a,clamp(ff*.92,0.,1.));vec3 nn=normalize(vec3(r.x*.30*k,1.,r.y*.30*k));float sp=max(dot(reflect(v,nn),uSun),0.);cd+=sunC()*(pow(sp,240.)*2.2+pow(sp,28.)*.10);}gl_FragColor=out2(col,cd,w);}`,{u:{uR:{value:refl.texture}}}));
+ vec3 lt=a*(f*.95+.10);if(uW>.5&&uD<.25){float f2=.07+.93*pow(1.-clamp(-v.y,0.,1.),3.4);lt=mix(glow(v,d,s)*(f2*.98+.10),lt,smoothstep(0.,.25,uD));}vec3 col=vec3(.004,.008,.015)+lt;col+=vec3(.02,.024,.03)*k*smoothstep(.15,.5,r.x+r.y)*f;vec3 cd=vec3(0);if(uD>0.){float ff=.06+.94*pow(1.-cs,3.2);vec3 body=mix(vec3(.050,.125,.135),vec3(.085,.075,.105),uS)*(.85+.3*ns(w.xz*.012));cd=mix(body,a,clamp(ff*.92,0.,1.));vec3 nn=normalize(vec3(r.x*.30*k,1.,r.y*.30*k));float sp=max(dot(reflect(v,nn),uSun),0.);cd+=sunC()*(pow(sp,240.)*2.2+pow(sp,28.)*.10);}gl_FragColor=out2(col,cd,w);}`,{u:{uR:{value:refl.texture},uW:{value:1}}}));
  m.layers.set(NR);sc.add(m);return m})();
 
 const shadows=[],ds=new T.Scene(),shade=(g,vs)=>{const m=new T.Mesh(g,mat('uniform vec3 uSun;varying vec2 pw;'+vs,`varying vec2 pw;void main(){vec3 e=(uSMt*vec4(pw.x,-1.2,pw.y,1.)).xyz;if(max(abs(e.x-.5),abs(e.y-.5))<.495)discard;gl_FragColor=vec4(mix(vec3(.035,.05,.085),vec3(.05,.035,.07),uS),(.62-.16*uS)*uD);}`,{x:{transparent:true,depthWrite:false,stencilWrite:true,stencilRef:1,stencilFunc:T.NotEqualStencilFunc,stencilZPass:T.ReplaceStencilOp,side:T.DoubleSide}}));m.frustumCulled=false;m.layers.set(NR);m.visible=false;m.renderOrder=5;sc.add(m);shadows.push(m);
@@ -491,7 +503,8 @@ const wz=fp(0,1.75,TF*FL+1.88,0),faz=Math.atan2(N1.x,N1.z),bm=railP(railL*.42,0,
 const VW={'전체':{g:V(0,112,0),d:0,az:1.24,el:.13},'정면':{g:V(0,128,0),d:1,az:faz,el:.03},'국회의사당':{g:V(NAx+12,20,NAz+16),d:270,az:.36,el:.13},'꼭대기':{g:V(0,238,0),d:130,az:.35,el:.42},'창문 앞':{g:wz,d:3.4,az:faz+.12,el:.02},'한강에서':{g:V(0,95,0),d:700,az:1.42,el:-.10},'한강철교':{g:bm,d:190,az:1.95,el:.16},'여의도 전체':{g:V(-420,60,-200),d:1750,az:.95,el:.52}};
 const view=n=>{const v=VW[n],k=W<Hh?1.25:1.15;return{g:v.g.clone(),az:v.az,el:v.el,d:v.d===0?560*k:v.d===1?390*k:v.d}};
 $('go').innerHTML=Object.keys(VW).map(n=>'<button>'+n+'</button>').join('')+'<button id="again">인트로 다시</button>';
-$('go').onclick=e=>{const b=e.target.closest('button');if(!b)return;b.id==='again'?start():go(view(b.textContent))};
+{const b=document.createElement('button');b.id='wl';b.textContent='물빛';b.setAttribute('aria-pressed',true);$('go').prepend(b)}
+$('go').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='wl'){const u=water.material.uniforms.uW,o=u.value<.5;u.value=o?1:0;b.setAttribute('aria-pressed',o);return}b.id==='again'?start():go(view(b.textContent))};
 $('tm').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='sunB')return sunOpen(!SN.on);if(SN.on)sunOpen(false);setT(b.textContent)};
 /* 해·그림자 — 날짜와 시각대로 해를 실제 자리에 놓는다 */
 const now9=()=>new Date(Date.now()+324e5).toISOString(),YR=now9().slice(0,4),DAY={동지:YR+'-12-21',춘분:YR+'-03-20',하지:YR+'-06-21',오늘:now9().slice(0,10)};SN.d=DAY.오늘;let dName='오늘',pick=false,PK=null,real=0;
@@ -562,7 +575,7 @@ const wait=()=>new Promise(r=>setTimeout(r,0)),one=new Uint8Array(4);
 (async()=>{const gl=R.getContext(),fence=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,one);for(const q of[0,3,5,6.6,8,10]){draw(q,0,q);fence();await wait()}
  for(let k=0;k<4;k++){const a=performance.now();for(const q of[2.8,4.4,10]){draw(q,0,q);fence()}const ms=(performance.now()-a)/3;if(ms<13||DPR<=.8)break;DPR=Math.max(.8,DPR*Math.max(.6,Math.sqrt(12/ms)));size();await wait()}
  setT('노을',1);mode='free';draw(10,0,1);fence();setT('밤',1);mode='intro';$('load').classList.add('off');window.__ready=1;draw(0,0,0);if(calm){Object.assign(E,view('전체'));mode='free';show(true)}else{setTimeout(()=>{if(!window.__hold)start()},500)}requestAnimationFrame(loop)})().catch(e=>{$('msg').textContent='이 기기에서는 3D 화면을 열지 못했어요';console.error(e)});
-window.__shot=(q,i)=>{mode='intro';draw(q,i||0,q+(i||0))};window.__tm=n=>setT(n,1);window.__sun=(d,m)=>{SN.on=!!d;if(d){dName=d;SN.d=DAY[d];SN.m=m}};window.__ms=(x,y,z)=>{measure(V(x,y,z));return window.__pk};window.__sol=(d,m)=>solar(d,m);window.__view=(n,o)=>{Object.assign(E,view(n),o||{});mode='free';draw(10,0,20)};window.__s=()=>({nB:B.length,nR:roofM.geometry.instanceCount,nL:FL2.length,mode,d:E.d,az:E.az,el:E.el,g:E.g.toArray().map(v=>+v.toFixed(1)),DPR});window.__set=d=>{DPR=d;size()};
+window.__shot=(q,i)=>{mode='intro';draw(q,i||0,q+(i||0))};window.__tm=n=>setT(n,1);window.__sun=(d,m)=>{SN.on=!!d;if(d){dName=d;SN.d=DAY[d];SN.m=m}};window.__ms=(x,y,z)=>{measure(V(x,y,z));return window.__pk};window.__sol=(d,m)=>solar(d,m);window.__view=(n,o)=>{Object.assign(E,view(n),o||{});mode='free';draw(10,0,20)};window.__s=()=>({nB:B.length,nR:roofM.geometry.instanceCount,nL:FL2.length,mode,d:E.d,az:E.az,el:E.el,g:E.g.toArray().map(v=>+v.toFixed(1)),DPR});window.__wl=o=>{water.material.uniforms.uW.value=o};window.__set=d=>{DPR=d;size()};
 </script>
 </body>
 </html>
