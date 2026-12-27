@@ -60,12 +60,17 @@ summary::before{content:'▸';margin-right:6px;color:var(--k-accent-2)}details[o
 .seg{display:flex;gap:6px;margin:10px 0}.seg .b{flex:1;padding:0 6px}.seg .b[aria-pressed=true]{background:var(--k-accent);border-color:var(--k-accent);color:var(--k-on-accent)}
 .bar{position:sticky;top:57px;z-index:15;display:flex;gap:8px;padding:8px 0;background:var(--k-bg)}
 .bar .b{flex:1}
-.chk{display:flex;flex-direction:row;align-items:center;gap:8px;min-height:44px;cursor:pointer;color:var(--k-ink);font-size:14px}
-.chk input{width:20px;height:20px;margin:0;accent-color:var(--k-accent)}
+.chk{display:flex;flex-direction:row;align-items:center;gap:12px;min-height:44px;padding:0 2px;cursor:pointer;color:var(--k-ink);font-size:14.5px}
+.chk input{width:20px;height:20px;margin:0;flex:0 0 auto;accent-color:var(--k-accent)}
+.rseg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0}
+.rseg .b{min-height:44px;padding:0 4px;font-size:13px;border-radius:8px}
+.rsep{margin-top:12px;padding-top:12px;border-top:1px dashed var(--k-line-2)}
 details.card>summary{font-weight:800;font-size:15px}
-.pr{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed var(--k-line-2);font-size:14px}
+.pr{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:7px 0;border-bottom:1px dashed var(--k-line-2);font-size:14px}
+.pr>span:first-child{flex:1 1 auto;min-width:0}
+.pr>span:last-child{flex:0 1 auto;min-width:0;text-align:right}
 .pr b{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
-.pr small{display:block;color:var(--k-ink-2);font-weight:400;font-size:12px;white-space:normal}
+.pr small{display:block;color:var(--k-ink-2);font-weight:400;font-size:12px;white-space:normal;text-align:right}
 .pr.hl b{font-size:18px;font-weight:900}
 @media (max-width:640px){
   #res table.wide thead{display:none}#res table.wide,#res .wide tbody,#res .wide tfoot{display:block}
@@ -123,13 +128,33 @@ details.card>summary{font-weight:800;font-size:15px}
         <label class="f" for="pmCost">투입 토목·인허가 비용(원)<input type="text" class="n" id="pmCost" inputmode="numeric" placeholder="예: 100,000,000"></label>
         <label class="f" for="pmMok">변경 예정 지목<select id="pmMok"></select></label>
       </div>
+      <div class="g rsep" id="roadFields">
+        <p class="s all" style="margin:0"><b>도로지분</b> — 도로 지분이 있을 때만 넣어 주세요. 없으면 비워 둡니다.</p>
+        <label class="f" for="pmRoadPct">도로지분 비율(%)<input type="text" class="n" id="pmRoadPct" inputmode="decimal" placeholder="예: 20"></label>
+        <label class="f" for="pmRoadArea">도로지분 면적(㎡)<input type="text" class="n" id="pmRoadArea" inputmode="decimal" placeholder="또는 직접 입력"></label>
+        <div class="all">
+          <span class="s" style="display:block;margin:0 0 4px">도로지분 단가 비율</span>
+          <div class="seg rseg" id="pmRoadSeg" role="group" aria-label="도로지분 단가 비율">
+            <button type="button" class="b" data-road="100" aria-pressed="true" title="대지 단가 100% (분양·개발 관행)">100%</button>
+            <button type="button" class="b" data-road="50" aria-pressed="false" title="대지 단가 50% (은행·법원 보통)">50%</button>
+            <button type="button" class="b" data-road="33" aria-pressed="false" title="대지 단가 1/3 (33%, 보수적)">1/3</button>
+            <button type="button" class="b" data-road="direct" aria-pressed="false" title="직접 단가 입력(원/㎡)">직접 단가</button>
+          </div>
+          <label class="f" id="pmRoadPriceWrap" for="pmRoadPrice" hidden style="margin-top:8px">도로지분 단가(원/㎡)<input type="text" class="n" id="pmRoadPrice" inputmode="numeric" placeholder="예: 150,000"></label>
+          <p class="s" id="pmRoadHint" style="margin:6px 0 0"></p>
+        </div>
+      </div>
       <p class="s" id="pmHint"></p>
     </details>
     <div class="card" id="permOut" hidden></div>
     <div class="card"><h2>토지 표</h2><div id="landT"></div><div class="bs"><button type="button" class="b sm" id="addL">+ 필지 추가</button></div><p class="sum" style="margin:14px 0 0"><span>토지 합계</span><span id="sumL"></span></p></div>
     <div class="card"><h2>건물 표</h2><p class="s">단가 = 재조달가격 × (잔존 ÷ 경제적 내용연수)</p><div id="bldT"></div>
       <div class="bs"><button type="button" class="b sm" id="addB">+ 층 추가</button><button type="button" class="b sm" id="addH">+ 호실(전유면적) 추가</button><button type="button" class="b sm" id="mrg">같은 구조 층 합치기</button></div><p class="sum" style="margin:14px 0 0"><span>건물 합계</span><span id="sumB"></span></p></div>
-    <div class="card"><p class="sum" style="margin:0"><span>토지 + 건물</span><span id="sumA"></span></p></div>
+    <div class="card">
+      <p class="sum" style="margin:0"><span id="sumAL">토지 + 건물</span><span id="sumA"></span></p>
+      <p class="sum" id="sumRR" hidden style="margin:8px 0 0"><span>도로지분</span><span id="sumR"></span></p>
+      <p class="sum" id="sumTR" hidden style="margin:8px 0 0;padding-top:8px;border-top:1px dashed var(--k-line-2)"><span>합계 (본 필지 + 도로지분)</span><span id="sumT"></span></p>
+    </div>
     <div class="bs"><button type="button" class="b p" id="to4">보고서 보기</button></div>
   </section>
   <section id="s4" hidden>
@@ -145,7 +170,7 @@ details.card>summary{font-weight:800;font-size:15px}
 <script src="/shared/addr-fix.js?v=20261224n"></script>
 <script src="/shared/kts-parcel.js?v=20261210a"></script>
 <script src="precedents.js?v=20261227a"></script>
-<script src="engine.js?v=20261227b"></script>
+<script src="engine.js?v=20261228a"></script>
 <script>
 (function () {
   'use strict';
@@ -159,7 +184,7 @@ details.card>summary{font-weight:800;font-size:15px}
   function cap(p, ms) { return new Promise(function (ok, no) { var t = setTimeout(function () { no(new Error('timeout')); }, ms || 12000); Promise.resolve(p).then(function (v) { clearTimeout(t); ok(v); }, function (e) { clearTimeout(t); no(e); }); }); }
   function fmt(w) { var a = Math.abs(w), e = Math.floor(a / 1e8), m = Math.round(a % 1e8 / 1e4); if (m === 1e4) { e++; m = 0; } return ([e ? num(e) + '억' : '', m ? num(m) + '만' : ''].filter(Boolean).join(' ') || num(a, 0)) + '원'; }
   var S, seq = 0;
-  function fresh() { return { c: { addr: '', mok: '', pub: '', act: '', uses: '', jiga: '', year: '', road: 'unknown', side: '', slope: '', shape: '' }, auto: {}, miss: [], land: [], bld: [], lawd: '', deals: null, dealErr: '', est: null, feeMode: 'base', feeV: null, ai: '', made: 0, perm: { permit: false, access: false, civilDone: false, civilCost: '', targetMok: '', touch: false, autoTarget: false } }; }
+  function fresh() { return { c: { addr: '', mok: '', pub: '', act: '', uses: '', jiga: '', year: '', road: 'unknown', side: '', slope: '', shape: '' }, auto: {}, miss: [], land: [], bld: [], lawd: '', deals: null, dealErr: '', est: null, feeMode: 'base', feeV: null, ai: '', made: 0, perm: { permit: false, access: false, civilDone: false, civilCost: '', targetMok: '', touch: false, autoTarget: false, roadPct: '', roadArea: '', roadMode: '100', roadPrice: '' } }; }
   S = fresh();
 
   /* ---------- 공공 자료 ---------- */
@@ -317,7 +342,7 @@ details.card>summary{font-weight:800;font-size:15px}
   function usesOf() { return String(S.c.uses || '').split(/[,·\n]+/).map(function (x) { return x.trim(); }).filter(Boolean); }
   function town() { var m = String(S.c.addr || '').match(/(?:(\S+[읍면])\s+)?(\S+[동가리로])\s+(?:산\s*)?\d/) || []; return (m[1] ? m[1] + ' ' : '') + (m[2] || ''); }
   function jibun() { return S.jibun || (String(S.c.addr).match(/(산\s*)?\d+(?:-\d+)?\s*$/) || [''])[0].trim(); }
-  function subj() { var c = S.c, sl = String(c.slope).trim(), p = S.perm || {}; return { town: town(), mok: c.mok, uses: usesOf(), area: A.n(c.act) || A.n(c.pub), jiga: A.n(c.jiga), jigaYear: c.year, road: c.road, side: c.side, slope: sl === '' ? null : A.n(sl), shape: c.shape, permit: !!p.permit, access: !!p.access, civilDone: !!p.civilDone, civilCost: A.n(p.civilCost), targetMok: p.targetMok || '', noTarget: !!(p.touch && !p.targetMok) }; }
+  function subj() { var c = S.c, sl = String(c.slope).trim(), p = S.perm || {}; return { town: town(), mok: c.mok, uses: usesOf(), area: A.n(c.act) || A.n(c.pub), jiga: A.n(c.jiga), jigaYear: c.year, road: c.road, side: c.side, slope: sl === '' ? null : A.n(sl), shape: c.shape, permit: !!p.permit, access: !!p.access, civilDone: !!p.civilDone, civilCost: A.n(p.civilCost), targetMok: p.targetMok || '', noTarget: !!(p.touch && !p.targetMok), roadPct: p.roadPct, roadArea: p.roadArea, roadMode: p.roadMode || '100', roadPrice: p.roadPrice }; }
   function build() {
     var c = S.c, area = A.n(c.act) || A.n(c.pub); if (S.made) return; S.made = 1;
     S.land = [{ jibun: jibun(), mok: c.mok, pub: c.pub, act: c.act || c.pub, price: '', how: 'price', memo: '', auto: 1 }];
@@ -364,36 +389,96 @@ details.card>summary{font-weight:800;font-size:15px}
     calc3();
   }
   function calc3() {
-    var T = A.totals(S.land, S.bld);
+    var T = A.totals(S.land, S.bld), R = A.range(S.land, S.bld, S.est), rs = S.est && S.est.roadShare && S.est.roadShare.on ? S.est.roadShare : null;
     T.L.forEach(function (x, i) { $('#landT [data-a="' + i + '"]').textContent = x.need ? '면적·단가 입력 필요' : won(x.amount); $('#landT [data-m="' + i + '"]').textContent = x.memo; });
     T.B.forEach(function (x, i) { $('#bldT [data-a="' + i + '"]').textContent = x.need ? '입력 필요' : won(x.amount); $('#bldT [data-m="' + i + '"]').textContent = x.memo; var r = S.bld[i]; $('#bldT [data-p="' + i + '"]').textContent = !r.direct && x.price ? num(A.n(r.re), 0) + ' × (' + num(A.n(r.left)) + '/' + r.life + ') = ' + num(x.price, 0) + '원/㎡' : '금액'; });
-    $('#sumL').textContent = won(T.land); $('#sumB').textContent = won(T.bld); $('#sumA').textContent = won(T.all); paintPerm(); return T;
+    $('#sumL').textContent = won(T.land); $('#sumB').textContent = won(T.bld);
+    $('#sumAL').textContent = rs ? '본 필지' : '토지 + 건물';
+    $('#sumA').textContent = won(rs ? R.parcel.mid : T.all);
+    $('#sumRR').hidden = !rs; $('#sumTR').hidden = !rs;
+    if (rs) { $('#sumR').textContent = won(R.road.mid); $('#sumT').textContent = won(R.mid); }
+    paintPerm(); return T;
   }
   /* ---------- 인허가 · 토목공사 반영 (선택) ---------- */
   var MOKS = [['', '현 지목 유지 (변경 안 함)'], ['대', '대 — 대지'], ['잡', '잡 — 잡종지'], ['창', '창 — 창고용지'], ['장', '장 — 공장용지'], ['원', '원 — 유원지'], ['공', '공 — 공원'], ['전', '전 — 밭'], ['답', '답 — 논'], ['과', '과 — 과수원'], ['목', '목 — 목장용지'], ['차', '차 — 주차장'], ['묘', '묘 — 묘지'], ['종', '종 — 종교용지']];
   var PMHINT = '토목·인허가 가산액은 입력하신 투입 비용 기준이며, 정식 감정에서는 기성률·감가·허가 조건에 따라 달라질 수 있습니다.';
+  var RL = { '100': '100% (분양·개발 관행)', '50': '50% (은행·법원 보통)', '33': '1/3 (33%, 보수적)', 'direct': '직접 단가 입력(원/㎡)' };
+  function roadRatioTxt(rs) { return !rs ? '' : rs.mode === 'direct' ? '직접 단가 입력(원/㎡)' : rs.baseKind + ' ' + RL[rs.mode]; }
+  function roadModeNow() { return (S.perm && S.perm.roadMode) || '100'; }
+  function syncRoad() {
+    if (!$('#pmRoadPct')) return;
+    var p = S.perm, m = roadModeNow();
+    $('#pmRoadPct').value = p.roadPct === '' || p.roadPct == null ? '' : String(p.roadPct);
+    $('#pmRoadArea').value = p.roadArea === '' || p.roadArea == null ? '' : String(p.roadArea);
+    $('#pmRoadPrice').value = p.roadPrice === '' || p.roadPrice == null ? '' : num(A.n(p.roadPrice), 0);
+    Array.prototype.forEach.call(document.querySelectorAll('#pmRoadSeg [data-road]'), function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-road') === m ? 'true' : 'false'); });
+    $('#pmRoadPriceWrap').hidden = m !== 'direct';
+    paintRoadHint();
+  }
+  function paintRoadHint() {
+    var el = $('#pmRoadHint'); if (!el) return;
+    var p = S.perm || {}, m = roadModeNow(), area0 = A.n(S.c.act) || A.n(S.c.pub), pct = A.n(p.roadPct), ar = A.n(p.roadArea);
+    var rs = S.est && S.est.roadShare, txt;
+    if (rs && rs.on) {
+      txt = (rs.fromArea ? '' : '본 필지 ' + num(area0, 4) + '㎡의 ' + num(rs.pct, 2) + '% = ') + num(rs.area, 4) + '㎡ × ' + num(rs.unit, 0) + '원/㎡ (' + roadRatioTxt(rs) + ') = ' + won(rs.amount.mid) + (rs.spread ? ' · 하한 ' + won(rs.amount.lo) + ' ~ 상한 ' + won(rs.amount.hi) : '');
+    } else if (ar > 0 || pct > 0) {
+      if (ar <= 0 && area0 <= 0) txt = '본 필지 면적이 비어 있어 도로지분 면적을 계산할 수 없습니다 — 도로지분 면적(㎡)을 직접 넣어 주세요.';
+      else if (m === 'direct' && A.n(p.roadPrice) <= 0) txt = '도로지분 면적 ' + num(ar > 0 ? ar : area0 * pct / 100, 4) + '㎡ — 직접 단가(원/㎡)를 넣어 주세요.';
+      else txt = '기준 단가가 없어 도로지분을 계산하지 못했습니다 — 직접 단가를 넣어 주세요.';
+    } else {
+      txt = '단가 비율: ' + RL[m] + ' — 비율(%)이나 면적(㎡)을 넣으면 도로지분을 계산합니다. 도로지분이 없으면 비워 둡니다.';
+    }
+    el.textContent = txt;
+  }
   function syncPerm() {
     var p = S.perm; if (!$('#pmPermit')) return;
     $('#pmPermit').checked = !!p.permit; $('#pmAccess').checked = !!p.access; $('#pmCivil').checked = !!p.civilDone;
     $('#pmCost').value = p.civilCost === '' || p.civilCost == null ? '' : num(A.n(p.civilCost), 0);
     var sel = $('#pmMok'); if (sel.options.length !== MOKS.length) sel.innerHTML = opt(MOKS, p.targetMok || '');
     sel.value = p.targetMok && MOKS.some(function (x) { return x[0] === p.targetMok; }) ? p.targetMok : '';
+    syncRoad();
     paintPerm();
   }
   function paintPerm() {
     if (!$('#permOut')) return;
     var p = S.perm || {}, e = S.est, cost = A.n(p.civilCost), sum = [];
+    var rs = e && e.roadShare && e.roadShare.on ? e.roadShare : null;
+    var roadEntered = A.n(p.roadPct) > 0 || A.n(p.roadArea) > 0;
     if (p.permit) sum.push('개발행위허가'); if (p.access) sum.push('진입로·사도'); if (p.civilDone) sum.push('토목공사 완료');
     if (cost > 0) sum.push('비용 ' + fmt(cost)); if (p.targetMok) sum.push('지목 → ' + A.moknm(p.targetMok));
+    if (rs) sum.push('도로지분 ' + num(rs.area, 4) + '㎡' + (rs.pct > 0 && !rs.fromArea ? ' (' + num(rs.pct, 2) + '%)' : ''));
+    else if (roadEntered) sum.push('도로지분');
     $('#permSum').textContent = sum.length ? ' · ' + sum.join(' · ') : '';
     $('#pmHint').textContent = (p.permit && p.civilDone && A.moknm(S.c.mok) !== '대지' ? '개발행위허가와 토목공사 완료를 켜면 변경 예정 지목이 대지(대)로 자동 적용되어 인근 대지 선례로 사실적 대지값을 먼저 봅니다. ' : '') + PMHINT;
-    var on = p.permit || p.access || p.civilDone || cost > 0 || !!p.targetMok, box = $('#permOut');
+    var on = p.permit || p.access || p.civilDone || cost > 0 || !!p.targetMok || roadEntered, box = $('#permOut');
+    paintRoadHint();
     if (!on || !e || !(e.notes && e.notes.length)) { box.hidden = true; box.innerHTML = ''; return; }
     function pr(cls, l, v, sub) { return '<div class="pr' + (cls ? ' ' + cls : '') + '"><span>' + esc(l) + '</span><span><b>' + esc(v) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></div>'; }
-    var h = '';
-    if (e.ok && e.mode === 'target' && e.targetAmt) {
-      var tn = e.target.mokName === '대지' && e.civilDone ? '조성 완료 대지 선례 기준 · 토목비 별도 중복 가산 없음' : e.target.mokName + ' 선례 기준 · 토목비 별도 가산 없음';
-      h += pr('hl', '① ' + (e.target.mokName === '대지' ? '대지 기준 비교값 (사실적 대지값)' : '변경 예정 지목(' + e.target.mokName + ') 기준 비교값') + ' — 최종 예상 합계', won(e.targetAmt.mid), tn + ' · 하한 ' + won(e.targetAmt.lo) + ' ~ 상한 ' + won(e.targetAmt.hi));
+    var h = '', R = A.range(S.land, S.bld, e);
+    function rt(o) { return '하한 ' + won(o.lo) + ' ~ 상한 ' + won(o.hi); }
+    function roadLine() { return pr('', '도로지분 — ' + num(rs.area, 4) + '㎡ × ' + num(rs.unit, 0) + '원/㎡', won(rs.amount.mid), rt(rs.amount) + ' · ' + roadRatioTxt(rs) + (rs.mode === 'direct' ? ' · 직접 단가 고정' : '')); }
+    if (rs) {
+      var tn = e.ok && e.targetAmt ? (e.target.mokName === '대지' && e.civilDone ? '조성 완료 대지 선례 기준 · 토목비 별도 중복 가산 없음' : e.target.mokName + ' 선례 기준 · 토목비 별도 가산 없음') : '';
+      h += pr('hl', '합계 (본 필지 + 도로지분)', won(R.mid), rt(R));
+      if (e.ok && e.mode === 'target' && e.targetAmt) {
+        h += pr('', '본 필지 — ① ' + (e.target.mokName === '대지' ? '대지 기준 비교값 (사실적 대지값)' : '변경 예정 지목(' + e.target.mokName + ') 기준 비교값'), won(R.parcel.mid), rt(R.parcel) + ' · ' + tn);
+        h += roadLine();
+        if (e.origAmt) h += pr('', '② 원지(' + e.orig.mokName + ') 추정가', won(e.origAmt.mid), rt(e.origAmt) + ' · ' + whereTxt(e.orig));
+        h += pr('', '토목·인허가 가산액', e.civilCost > 0 ? won(e.civilCost) : '0원 (미입력)', e.civilCost > 0 ? '대지 선례에 이미 포함 — 중복 가산하지 않음' : '토목·인허가 비용 미입력');
+        if (e.origPlus) h += pr('', '② 원지 + 토목·인허가 비용 합산값', won(e.origPlus.mid), rt(e.origPlus) + ' · 비교 참고');
+      } else if (e.ok && e.origAmt) {
+        h += pr('', '본 필지 — 원지(' + e.orig.mokName + ') 추정가' + (e.civilCost > 0 && e.mode !== 'target' ? ' + 토목·인허가 가산액' : ''), won(R.parcel.mid), rt(R.parcel));
+        h += roadLine();
+        h += pr('', '원지(' + e.orig.mokName + ') 추정가', won(e.origAmt.mid), rt(e.origAmt) + ' · ' + whereTxt(e.orig));
+        h += pr('', '토목·인허가 가산액', e.civilCost > 0 ? won(e.civilCost) : '0원 (미입력)', e.civilCost > 0 ? '입력하신 투입 비용 기준' : '토목·인허가 비용 미입력 · 원지 기준');
+        if (e.targetAmt) h += pr('', '참고 — ' + (e.target.mokName === '대지' ? '대지' : e.target.mokName) + ' 기준 비교값', won(e.targetAmt.mid), rt(e.targetAmt) + ' · ' + (e.civilDone ? e.target.mokName + ' 선례 기준 · 토목비 별도 가산 없음' : '토목공사 완료 미체크 — 참고값'));
+      } else {
+        h += pr('', '본 필지', won(R.parcel.mid), rt(R.parcel));
+        h += roadLine();
+      }
+    } else if (e.ok && e.mode === 'target' && e.targetAmt) {
+      var tn2 = e.target.mokName === '대지' && e.civilDone ? '조성 완료 대지 선례 기준 · 토목비 별도 중복 가산 없음' : e.target.mokName + ' 선례 기준 · 토목비 별도 가산 없음';
+      h += pr('hl', '① ' + (e.target.mokName === '대지' ? '대지 기준 비교값 (사실적 대지값)' : '변경 예정 지목(' + e.target.mokName + ') 기준 비교값') + ' — 최종 예상 합계', won(e.targetAmt.mid), tn2 + ' · 하한 ' + won(e.targetAmt.lo) + ' ~ 상한 ' + won(e.targetAmt.hi));
       if (e.origAmt) h += pr('', '② 원지(' + e.orig.mokName + ') 추정가', won(e.origAmt.mid), '하한 ' + won(e.origAmt.lo) + ' ~ 상한 ' + won(e.origAmt.hi) + ' · ' + whereTxt(e.orig));
       h += pr('', '토목·인허가 가산액', e.civilCost > 0 ? won(e.civilCost) : '0원 (미입력)', e.civilCost > 0 ? '대지 선례에 이미 포함 — 중복 가산하지 않음' : '토목·인허가 비용 미입력');
       if (e.origPlus) h += pr('', '② 원지 + 토목·인허가 비용 합산값', won(e.origPlus.mid), '하한 ' + won(e.origPlus.lo) + ' ~ 상한 ' + won(e.origPlus.hi) + ' · 비교 참고');
@@ -410,6 +495,7 @@ details.card>summary{font-weight:800;font-size:15px}
   function permChange() {
     var p = S.perm;
     p.permit = $('#pmPermit').checked; p.access = $('#pmAccess').checked; p.civilDone = $('#pmCivil').checked; p.civilCost = $('#pmCost').value;
+    p.roadPct = $('#pmRoadPct').value; p.roadArea = $('#pmRoadArea').value; p.roadPrice = $('#pmRoadPrice').value;
     if (p.permit && p.civilDone && !p.touch && !p.targetMok && A.moknm(S.c.mok) !== '대지') { p.targetMok = '대'; p.autoTarget = true; }
     if (p.autoTarget && !(p.permit && p.civilDone)) { p.targetMok = ''; p.autoTarget = false; }
     if ($('#pmMok').value !== (p.targetMok || '')) $('#pmMok').value = p.targetMok || '';
@@ -421,26 +507,33 @@ details.card>summary{font-weight:800;font-size:15px}
   var FN = { low: '하한요율', base: '기준요율', high: '상한요율' };
   function whereTxt(e) { return e.src === 'court' ? '법원 경매 감정 선례' : (e.where + (e.isTarget ? ' 변경 예정 지목(' + A.moknm(e.mokUsed) + ')' : ' 같은 지목') + (e.zoneOff ? '' : e.same ? '·같은 용도지역' : '·비슷한 용도지역') + ' 실거래'); }
   function pct(v) { return v == null ? '—' : v ? (v > 0 ? '+' : '−') + Math.abs(v) + '%' : '0%'; }
-  function rule(e) {
+  function rule(e, R) {
     if (e.poor.length) return e.poor.join(' · ') + ' 사유로 추천 용도가 성립하지 않아 시세를 추정하지 않고 공시지가를 참고로 보여 드립니다.';
     if (!e.ok) return '비교할 선례가 모자라 시세를 추정하지 않고 공시지가를 참고로 보여 드립니다.';
     var a = e.rows.filter(function (r) { return r[2]; }).map(function (r) { return r[0] + ' ' + pct(r[2]); });
-    return whereTxt(e) + ' ' + e.n + '건의 중간 단가 ' + num(e.base, 0) + '원/㎡에 ' + (a.length ? a.join(', ') + '를 반영해 ' + num(e.perM, 0) + '원/㎡로 보았습니다.' : '따로 더하거나 뺀 요인 없이 ' + num(e.perM, 0) + '원/㎡로 보았습니다.');
+    var rs = e.roadShare && e.roadShare.on ? e.roadShare : null;
+    return whereTxt(e) + ' ' + e.n + '건의 중간 단가 ' + num(e.base, 0) + '원/㎡에 ' + (a.length ? a.join(', ') + '를 반영해 ' + num(e.perM, 0) + '원/㎡로 보았습니다.' : '따로 더하거나 뺀 요인 없이 ' + num(e.perM, 0) + '원/㎡로 보았습니다.')
+      + (rs && R ? ' 도로지분 ' + num(rs.area, 4) + '㎡ × ' + num(rs.unit, 0) + '원/㎡(' + roadRatioTxt(rs) + ') = ' + num(rs.amount.mid, 0) + '원을 더해 본 필지 ' + num(R.parcel.mid, 0) + '원 + 도로지분 ' + num(R.road.mid, 0) + '원 = 합계 ' + num(R.mid, 0) + '원으로 보았습니다.' : '');
   }
   function model() {   /* 화면 · A4 · PNG 가 같은 내용을 쓴다 */
     var e = S.est, R = A.range(S.land, S.bld, e), T = R.T, c = S.c, B = [], jl = e.jiga && e.area ? '공시지가 ' + num(e.jiga, 0) + '원/㎡ × ' + num(e.area) + '㎡ = ' + num(e.jigaTotal, 0) + '원 (참고용)' : '공시지가 조회 자료 없음';
     var civil = R.civil || 0, tgt = e.mode === 'target' && e.targetAmt;   /* 대지 기준 비교값이 대표면 토목비를 또 더하지 않는다 */
+    var rs = e.roadShare && e.roadShare.on ? e.roadShare : null;
     function p(x, k) { B.push({ t: 'p', x: x, k: k }); } function h(x) { B.push({ t: 'h', x: x }); }
     B.push({ t: 'title', x: '탁상감정 — AI 예상 감정가', s: (c.addr || '소재지 확인 필요') + ' · 작성일 ' + TODAY.replace(/-/g, '.') });
     if (e.poor.length) { B.push({ t: 'big', no: 1, x: '담보가치 희박 · 추정 생략' }); p('사유: ' + e.poor.join(' · ')); p(jl); }
-    else if (!T.all) { B.push({ t: 'big', no: 1, x: '시세 추정 생략 — 공시지가 기준 참고' }); p(jl); }
-    if (T.all) {
-      if (e.poor.length) p('직접 넣은 단가 기준 합계');
+    else if (!T.all && !rs) { B.push({ t: 'big', no: 1, x: '시세 추정 생략 — 공시지가 기준 참고' }); p(jl); }
+    if (T.all || (rs && R.mid)) {
+      if (rs) p('예상 평가액 — 본 필지 + 도로지분' + (R.spread ? ' (하한~상한)' : ''));
+      else if (e.poor.length) p('직접 넣은 단가 기준 합계');
       else if (tgt) p('예상 평가액 — ' + (e.target.mokName === '대지' ? '대지 기준 비교값' : e.target.mokName + ' 기준 비교값') + (R.spread ? ' (하한~상한)' : ''));
       else if (civil > 0) p('최종 예상 합계 — 원지 추정가 + 토목·인허가 가산액' + (R.spread ? ' (하한~상한)' : ''));
       else p('예상 평가액' + (R.spread ? ' (하한~상한)' : ''));
       B.push({ t: 'big', x: R.spread ? fmt(R.lo) + ' ~ ' + fmt(R.hi) : '약 ' + fmt(R.mid) });
-      if (tgt) p((R.spread ? '중간값 기준 ' : '') + (e.target.mokName === '대지' && e.civilDone ? '조성 완료 대지 선례 기준 · 토목비 별도 중복 가산 없음' : e.target.mokName + ' 선례 기준 · 토목비 별도 가산 없음') + ' · ' + won(R.mid));
+      if (rs) {
+        p((R.spread ? '중간값 기준 ' : '') + '본 필지 ' + won(R.parcel.mid) + ' + 도로지분 ' + won(R.road.mid) + ' = 합계 ' + won(R.mid) + ' · 하한 ' + won(R.lo) + ' ~ 상한 ' + won(R.hi));
+        p('도로지분 ' + num(rs.area, 4) + '㎡ × ' + num(rs.unit, 0) + '원/㎡ — ' + roadRatioTxt(rs) + (e.ok && e.mode === 'target' && e.civilDone ? ' · ' + (e.target.mokName === '대지' ? '조성 완료 대지 선례 기준' : e.target.mokName + ' 선례 기준') + ' · 토목비 별도 중복 가산 없음' : ''), 's');
+      } else if (tgt) p((R.spread ? '중간값 기준 ' : '') + (e.target.mokName === '대지' && e.civilDone ? '조성 완료 대지 선례 기준 · 토목비 별도 중복 가산 없음' : e.target.mokName + ' 선례 기준 · 토목비 별도 가산 없음') + ' · ' + won(R.mid));
       else if (civil > 0) p((R.spread ? '중간값 기준 ' : '') + '원지 추정가 ' + won(T.land) + (S.bld.length ? ' + 건물 ' + won(T.bld) : '') + ' + 토목·인허가 가산액 ' + won(civil) + ' = ' + won(R.mid));
       else p((R.spread ? '중간값 기준 ' : '') + (S.bld.length ? '토지 ' + won(T.land) + ' + 건물 ' + won(T.bld) + ' = ' + won(T.all) : '토지 ' + won(T.land)));
     }
@@ -448,7 +541,15 @@ details.card>summary{font-weight:800;font-size:15px}
     if (e.notes && e.notes.length) {
       h('인허가 · 토목공사 반영');
       var cmp = [];
-      if (e.targetAmt) cmp.push(['① ' + (e.target.mokName === '대지' ? '대지 기준 비교값(사실적 대지값)' : '변경 예정 지목(' + e.target.mokName + ') 기준 비교값') + (e.mode === 'target' ? ' — 대표' : ' — 참고'), won(e.targetAmt.mid), '하한 ' + won(e.targetAmt.lo) + ' ~ 상한 ' + won(e.targetAmt.hi) + (e.civilDone ? ' · ' + e.target.mokName + ' 선례 기준 · 토목비 별도 중복 가산 없음' : ' · 토목공사 완료 미체크')]);
+      if (rs) {
+        var pb = e.ok && e.mode === 'target' && e.targetAmt
+          ? '① ' + (e.target.mokName === '대지' ? '대지 기준 비교값(사실적 대지값)' : '변경 예정 지목(' + e.target.mokName + ') 기준 비교값') + ' · ' + (e.civilDone ? (e.target.mokName === '대지' ? '조성 완료 대지 선례 기준' : e.target.mokName + ' 선례 기준') + ' · 토목비 별도 중복 가산 없음' : '토목공사 완료 미체크')
+          : e.ok ? (e.mode === 'origPlusCost' ? '원지(' + (e.orig ? e.orig.mokName : '') + ') 추정가 + 토목·인허가 가산액' : '원지(' + (e.orig ? e.orig.mokName : '') + ') 추정가') : '직접 입력 단가';
+        cmp.push(['본 필지', won(R.parcel.mid), '하한 ' + won(R.parcel.lo) + ' ~ 상한 ' + won(R.parcel.hi) + ' · ' + pb]);
+        cmp.push(['도로지분 ' + num(rs.area, 4) + '㎡ × ' + num(rs.unit, 0) + '원/㎡', won(R.road.mid), '하한 ' + won(R.road.lo) + ' ~ 상한 ' + won(R.road.hi) + ' · ' + roadRatioTxt(rs)]);
+        cmp.push(['합계 (본 필지 + 도로지분)', won(R.mid), '하한 ' + won(R.lo) + ' ~ 상한 ' + won(R.hi)]);
+      }
+      if (e.targetAmt && !(rs && e.mode === 'target')) cmp.push(['① ' + (e.target.mokName === '대지' ? '대지 기준 비교값(사실적 대지값)' : '변경 예정 지목(' + e.target.mokName + ') 기준 비교값') + (e.mode === 'target' ? ' — 대표' : ' — 참고'), won(e.targetAmt.mid), '하한 ' + won(e.targetAmt.lo) + ' ~ 상한 ' + won(e.targetAmt.hi) + (e.civilDone ? ' · ' + e.target.mokName + ' 선례 기준 · 토목비 별도 중복 가산 없음' : ' · 토목공사 완료 미체크')]);
       if (e.origAmt) cmp.push(['② 원지(' + e.orig.mokName + ') 추정가', won(e.origAmt.mid), '하한 ' + won(e.origAmt.lo) + ' ~ 상한 ' + won(e.origAmt.hi) + ' · ' + whereTxt(e.orig)]);
       if (e.civilCost > 0) cmp.push(['토목·인허가 가산액', won(e.civilCost), e.mode === 'target' ? '대지 선례에 포함 — 중복 가산하지 않음' : '입력하신 투입 비용 기준']);
       if (e.origPlus) cmp.push(['② 원지 + 토목·인허가 비용 합산값', won(e.origPlus.mid), '하한 ' + won(e.origPlus.lo) + ' ~ 상한 ' + won(e.origPlus.hi) + (e.mode === 'target' ? ' · 비교 참고' : ' — 대표')]);
@@ -466,7 +567,7 @@ details.card>summary{font-weight:800;font-size:15px}
     h('요인별 보정 근거표');
     B.push({ t: 'tab', cls: 'fac', col: [['요인', 18], ['판정', 25], ['보정', 11, 1], ['근거', 46]], row: e.rows.map(function (r) { return [r[0], r[1], pct(r[2]), r[3]]; }), foot: e.ok ? ['총 보정', '× ' + e.rate.toFixed(3) + ' (0.5~1.5배 안에서만)'] : null });
     if (e.ok) p('기준 단가 ' + num(e.base, 0) + '원/㎡ → 보정 후 ' + num(e.perM, 0) + '원/㎡ · 범위 ' + num(e.lo, 0) + '~' + num(e.hi, 0) + '원/㎡(선례 단가의 25~75% 구간)', 's');
-    p('한 줄 근거: ' + (S.ai || rule(e)), 'ai');
+    p('한 줄 근거: ' + (S.ai || rule(e, R)), 'ai');
     h('비교 선례');
     var C = e.court; p(C.use.length ? '법원 경매 선례 ' + C.use.length + '건(' + C.use.map(function (x) { return x.no; }).join(', ') + ')' + (C.short ? ' — 표본 부족(참고용)' : '') : '법원 경매 선례 0건 — 공시지가 기준 참고');
     if (C.out.length) B.push({ t: 'fold', x: '배제한 선례 ' + C.out.length + '건', li: C.out.map(function (x) { return x.no + ' — ' + x.why.join(' · '); }) });
@@ -504,7 +605,7 @@ details.card>summary{font-weight:800;font-size:15px}
   function askAi() {
     var e = S.est, T = S, my = seq; if (S.ai || S.aiTry === e) return; S.aiTry = e;
     var R = A.range(S.land, S.bld, e), ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, 8000);
-    fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal, body: JSON.stringify({ addr: String(S.c.addr).replace(/\s*(산\s*)?\d+(-\d+)?\s*(번지)?.*$/, ''), jibok: S.c.mok, zone: usesOf().join(', '), road: (ROAD.filter(function (x) { return x[0] === S.c.road; })[0] || [])[1], slopeDeg: String(S.c.slope).trim() === '' ? null : A.n(S.c.slope), area: e.area, jiga: e.jiga, jigaYear: S.c.year, factors: e.rows.filter(function (r) { return r[2]; }).map(function (r) { return { name: r[0], pct: r[2] || 0, why: r[1] + ' — ' + r[3] }; }), precedent: { count: e.n || 0, where: e.ok ? whereTxt(e) : '', ratio: 0 }, estimate: { lo: R.lo, mid: R.mid, hi: R.hi }, permitInfo: (e.notes && e.notes.length) ? { permit: !!e.permit, access: !!e.access, civilDone: !!e.civilDone, civilCost: e.civilCost || 0, targetMok: e.targetMok ? A.moknm(e.targetMok) : '', mode: e.mode || '', released: (e.poorReleased || []).map(function (x) { return x.what; }) } : null }) })
+    fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal, body: JSON.stringify({ addr: String(S.c.addr).replace(/\s*(산\s*)?\d+(-\d+)?\s*(번지)?.*$/, ''), jibok: S.c.mok, zone: usesOf().join(', '), road: (ROAD.filter(function (x) { return x[0] === S.c.road; })[0] || [])[1], slopeDeg: String(S.c.slope).trim() === '' ? null : A.n(S.c.slope), area: e.area, jiga: e.jiga, jigaYear: S.c.year, factors: e.rows.filter(function (r) { return r[2]; }).map(function (r) { return { name: r[0], pct: r[2] || 0, why: r[1] + ' — ' + r[3] }; }), precedent: { count: e.n || 0, where: e.ok ? whereTxt(e) : '', ratio: 0 }, estimate: { lo: R.lo, mid: R.mid, hi: R.hi }, permitInfo: (e.notes && e.notes.length) ? { permit: !!e.permit, access: !!e.access, civilDone: !!e.civilDone, civilCost: e.civilCost || 0, targetMok: e.targetMok ? A.moknm(e.targetMok) : '', mode: e.mode || '', released: (e.poorReleased || []).map(function (x) { return x.what; }), roadShare: (e.roadShare && e.roadShare.on) ? { on: true, area: e.roadShare.area, pct: e.roadShare.pct, mode: e.roadShare.mode, baseKind: e.roadShare.baseKind, baseUnit: e.roadShare.baseUnit, unit: e.roadShare.unit, ratioText: e.roadShare.ratioText, parcel: R.parcel.mid, road: R.road.mid, total: R.mid } : null } : null }) })
       .then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.ok || !j.summary) return; if (T !== S || my !== seq || S.est !== e) return; S.ai = String(j.summary).slice(0, 300); var x = $('#res [data-ai]'); if (x) x.textContent = '한 줄 근거: ' + S.ai; }).catch(function () { }).then(function () { clearTimeout(t); });
   }
 
@@ -599,6 +700,14 @@ details.card>summary{font-weight:800;font-size:15px}
   if ($('#pmCost')) $('#pmCost').addEventListener('input', permChange);
   if ($('#pmCost')) $('#pmCost').addEventListener('change', function () { this.value = this.value.trim() === '' ? '' : num(A.n(this.value), 0); S.perm.civilCost = this.value; });
   if ($('#pmMok')) $('#pmMok').addEventListener('change', function () { S.perm.targetMok = this.value; S.perm.touch = true; S.perm.autoTarget = false; if (S.made) runEst(); else paintPerm(); });
+  var rp = $('#pmRoadPct'), ra = $('#pmRoadArea'), rpr = $('#pmRoadPrice');
+  if (rp) rp.addEventListener('input', function () { if (this.value.trim() !== '') { if (ra) ra.value = ''; S.perm.roadArea = ''; } S.perm.roadPct = this.value; permChange(); });
+  if (ra) ra.addEventListener('input', function () { if (this.value.trim() !== '') { if (rp) rp.value = ''; S.perm.roadPct = ''; } S.perm.roadArea = this.value; permChange(); });
+  if (rpr) rpr.addEventListener('input', function () { S.perm.roadPrice = this.value; permChange(); });
+  if (rpr) rpr.addEventListener('change', function () { this.value = this.value.trim() === '' ? '' : num(A.n(this.value), 0); S.perm.roadPrice = this.value; permChange(); });
+  if (rp) rp.addEventListener('change', function () { this.value = this.value.trim() === '' ? '' : num(A.n(this.value), 2); S.perm.roadPct = this.value; permChange(); });
+  if (ra) ra.addEventListener('change', function () { this.value = this.value.trim() === '' ? '' : num(A.n(this.value), 4); S.perm.roadArea = this.value; permChange(); });
+  if ($('#pmRoadSeg')) $('#pmRoadSeg').addEventListener('click', function (e) { var b = e.target && e.target.closest ? e.target.closest('[data-road]') : null; if (!b) return; S.perm.roadMode = b.getAttribute('data-road'); syncRoad(); permChange(); });
   $('#addL').addEventListener('click', function () { S.land.push({ jibun: '', mok: '', pub: '', act: '', price: '', how: 'price', memo: '' }); paint3(); });
   $('#addB').addEventListener('click', function () { var l = S.bld.filter(function (r) { return !r.direct; }).pop() || {}; S.bld.push({ dong: l.dong || '', floor: '', area: '', use: l.use || '', struct: l.struct || '', life: l.life || '', left: l.left == null ? '' : l.left, re: l.re || '', year: l.year || '', memo: '' }); paint3(); });
   $('#addH').addEventListener('click', function () { S.bld.push({ direct: 1, dong: '', floor: '', area: '', use: '', price: '', memo: '' }); if (S.land[0] && S.land.length === 1 && !A.totals(S.land, []).land) { S.land[0].how = 'condo'; S.land[0].auto = 0; } paint3(); });

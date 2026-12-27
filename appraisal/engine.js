@@ -1,9 +1,11 @@
 /* 559 — 탁상감정 계산 엔진. 화면·통신을 만지지 않는 순수 함수만 둔다.
    토지 선례·보정률은 /shared/use-classify.js 의 KTS_DEAL 한 벌을 그대로 쓴다(1초 진단과 숫자가 갈리지 않게).
-   인허가·토목공사 반영(선택 입력): t.permit · t.access · t.civilDone · t.civilCost · t.targetMok — 모두 꺼져 있으면 예전과 똑같이 돈다. */
+   인허가·토목공사 반영(선택 입력): t.permit · t.access · t.civilDone · t.civilCost · t.targetMok — 모두 꺼져 있으면 예전과 똑같이 돈다.
+   도로지분(선택 입력, 671): t.roadPct(%) 또는 t.roadArea(㎡) · t.roadMode('100'|'50'|'33'|'direct') · t.roadPrice(원/㎡)
+     — 단가 기준: 토목완료로 대(대지) 선례가 선택되면 그 대지 단가, 아니면 본 필지 대표 단가. 모두 비어 있으면 예전과 똑같이 돈다. */
 (function (w) {
   'use strict';
-  function n(v) { v = +String(v == null ? '' : v).replace(/[,\s㎡원]/g, ''); return isFinite(v) ? v : 0; }
+  function n(v) { v = +String(v == null ? '' : v).replace(/[,\s㎡원%]/g, ''); return isFinite(v) ? v : 0; }
   function mul(area, price) { return Math.round(Math.round(n(area) * 1e4) * Math.round(n(price)) / 1e4); }
   function clamp(r) { return Math.max(0.5, Math.min(1.5, r)); }
   function quart(a, q) { a = a.slice().sort(function (x, y) { return x - y; }); if (!a.length) return 0; var i = (a.length - 1) * q, l = Math.floor(i); return a[l] + (a[Math.min(l + 1, a.length - 1)] - a[l]) * (i - l); }
@@ -194,6 +196,26 @@
     o.targetAmt = o.target && o.target.ok ? o.target.amount : null;
     o.origPlus = o.origAmt ? { lo: o.origAmt.lo + civilCost, mid: o.origAmt.mid + civilCost, hi: o.origAmt.hi + civilCost, civil: civilCost } : null;
     o.civilAdded = o.mode === 'target' ? 0 : civilCost;   /* 대지 선례값에는 토목 가치가 녹아 있어 중복 가산하지 않는다 */
+
+    /* ---------- 도로지분(선택) ---------- */
+    /* 면적: 직접 입력(㎡)이 있으면 그것, 없으면 본 필지 면적 × 비율(%). 비어 있으면 미반영(0) */
+    var rsAreaIn = Math.max(0, n(t.roadArea)), rsPct = Math.max(0, n(t.roadPct)), rsMode = String(t.roadMode == null ? '' : t.roadMode).trim() || '100';
+    if (['100', '50', '33', 'direct'].indexOf(rsMode) < 0) rsMode = '100';
+    var rsArea = rsAreaIn > 0 ? rsAreaIn : (rsPct > 0 && area > 0 ? Math.round(area * rsPct * 100) / 10000 : 0);
+    var rsRatio = rsMode === '50' ? 0.5 : rsMode === '33' ? 1 / 3 : 1;
+    /* 기준 단가: 토목완료로 대(대지) 선례가 대표면 그 대지 단가, 아니면 본 필지 대표 단가 */
+    var rsBase = o.ok ? o.perM : 0, rsBaseKind = o.mode === 'target' && D.mok(o.mokUsed) === '대' ? '대지 단가' : '본 필지 단가';
+    var rsUnit = 0, rsLoUnit = 0, rsHiUnit = 0;
+    if (rsMode === 'direct') { rsUnit = Math.round(Math.max(0, n(t.roadPrice))); rsLoUnit = rsHiUnit = rsUnit; }
+    else if (rsBase > 0) { rsUnit = Math.round(rsBase * rsRatio); rsLoUnit = Math.round(o.lo * rsRatio); rsHiUnit = Math.round(o.hi * rsRatio); }
+    var rsOn = rsArea > 0 && rsUnit > 0, rsAmt = rsOn ? { lo: mul(rsArea, rsLoUnit), mid: mul(rsArea, rsUnit), hi: mul(rsArea, rsHiUnit) } : null;
+    o.roadShare = {
+      on: rsOn, area: rsArea, pct: rsPct, fromArea: rsAreaIn > 0, mode: rsMode, ratio: rsRatio,
+      baseKind: rsBaseKind, baseUnit: rsBase, unit: rsUnit, loUnit: rsLoUnit, hiUnit: rsHiUnit,
+      ratioText: rsMode === 'direct' ? '직접 단가' : rsMode === '33' ? '1/3 (33%)' : rsMode + '%',
+      amount: rsAmt, spread: !!(rsOn && rsHiUnit > rsLoUnit), fixed: rsMode === 'direct' || rsHiUnit <= rsLoUnit
+    };
+
     var notes = [];
     PD.released.forEach(function (x) { notes.push('공부상 ' + x.what + ' — ' + x.how + ' 반영으로 추정 해제'); });
     if (accRoad) notes.push('진입로·사도 확보 반영 — 도로(맹지) 보정 0%');
@@ -205,6 +227,14 @@
     if (civilCost > 0) notes.push(o.mode === 'target' ? '토목·인허가 비용 ' + civilCost.toLocaleString('en-US') + '원 — 변경 예정 지목 선례에 포함되어 중복 가산하지 않음' : '토목·인허가 가산액: ' + civilCost.toLocaleString('en-US') + '원');
     if (civilCost === 0 && o.mode !== 'target' && (permit || access || civilDone || hasTarget)) notes.push('토목·인허가 비용 미입력 · 원지 기준');
     if (o.mode === 'target' && civilDone) notes.push((moknm(tm) === '대지' ? '조성 완료 대지 선례 기준' : moknm(tm) + ' 선례 기준') + ' · 토목비 별도 중복 가산 없음');
+    function fa(x) { return String(Math.round(x * 10000) / 10000); }
+    if (rsOn) {
+      notes.push('도로지분 ' + fa(rsArea) + '㎡' + (rsPct > 0 && !rsAreaIn ? ' (본 필지 ' + fa(area) + '㎡의 ' + fa(rsPct) + '%)' : '') + ' × '
+        + rsUnit.toLocaleString('en-US') + '원/㎡ (' + (rsMode === 'direct' ? '직접 단가' : rsBaseKind + ' ' + (rsMode === '33' ? '1/3 (33%)' : rsMode + '%')) + ') = '
+        + rsAmt.mid.toLocaleString('en-US') + '원 — 본 필지와 합산');
+    } else if (rsArea > 0 && !rsUnit) {
+      notes.push('도로지분 ' + fa(rsArea) + '㎡ — 기준 단가가 없어 계산하지 않았습니다. 직접 단가를 넣어 주세요');
+    }
     o.notes = notes;
     return o;
   }
@@ -218,7 +248,12 @@
     });
     var civil = est && est.ok && est.mode !== 'target' ? Math.max(0, Math.round(n(est.civilCost))) : 0;
     var mid = T.all + civil; lo += civil; hi += civil;
-    return { lo: lo, hi: hi, mid: mid, spread: spread, T: T, civil: civil, landOnly: T.land, bldOnly: T.bld, total: mid };
+    /* 본 필지(토지+건물+토목 가산)와 도로지분을 따로 들고, 총액·하한·상한에는 둘을 합쳐 반영한다 */
+    var parcel = { lo: lo, mid: mid, hi: hi, all: T.all, civil: civil, land: T.land, bld: T.bld };
+    var rs = est && est.roadShare && est.roadShare.on ? est.roadShare : null, road = rs ? rs.amount : null;
+    if (rs) { lo += road.lo; hi += road.hi; mid += road.mid; if (rs.spread) spread = true; }
+    return { lo: lo, hi: hi, mid: mid, spread: spread, T: T, civil: civil, landOnly: T.land, bldOnly: T.bld, total: mid,
+      parcel: parcel, road: rs ? { lo: road.lo, mid: road.mid, hi: road.hi, area: rs.area, pct: rs.pct, unit: rs.unit, loUnit: rs.loUnit, hiUnit: rs.hiUnit } : null };
   }
 
   /* ---------- 감정평가 수수료 — 「감정평가법인등의 보수에 관한 기준」 별표(국토교통부공고 제2026-145호) ---------- */
@@ -273,6 +308,36 @@
     var e4 = estimate(Object.assign({}, pt, { permit: true }), DL, db, '2026-12-27');
     eq('허가만 — 맹지임야 차단 해제', !e4.ok ? 'no' : (e4.poor.length ? 'poor' : 'ok'), 'ok'); eq('허가만 — 맹지 감가 유지', e4.rows.filter(function (x) { return x[0] === '도로조건'; })[0][2], -15); eq('허가만 — 단가', e4.perM, 17850);
     eq('해제 근거 표기', e1.rows.filter(function (x) { return x[0] === '공부상 제한'; }).map(function (x) { return x[1]; }).join(' / '), '공부상 맹지 임야 — 개발행위허가 반영으로 추정 해제 / 공부상 보전산지 — 개발행위허가 반영으로 추정 해제 / 공부상 농림지역 — 개발행위허가 반영으로 추정 해제');
+
+    /* ---- 도로지분(선택) 검증 (671) ---- */
+    eq('도로지분 OFF — 미반영', e1.roadShare.on, false);
+    eq('도로지분 OFF — 합계 그대로', R1.mid, 300000000);
+    eq('도로지분 OFF — 도로지분 없음', R1.road, null);
+    function rd(o, x) { return Object.assign({}, o, x); }
+    var er100 = estimate(rd(pt, { permit: true, access: true, civilDone: true, civilCost: 100000000, roadPct: 20, roadMode: '100' }), DL, db, '2026-12-27');
+    eq('도로지분 20% — 면적', er100.roadShare.area, 200); eq('도로지분 100% — 단가', er100.roadShare.unit, 300000);
+    eq('도로지분 100% — 금액', er100.roadShare.amount.mid, 60000000); eq('도로지분 100% — 기준', er100.roadShare.baseKind, '대지 단가');
+    var Rr100 = range([{ pub: 1000, act: 1000, price: er100.perM, auto: 1, how: 'price' }], [], er100);
+    eq('도로지분 100% — 본 필지', Rr100.parcel.mid, 300000000); eq('도로지분 100% — 도로지분 분리', Rr100.road.mid, 60000000);
+    eq('도로지분 100% — 하한', Rr100.lo, 348000000); eq('도로지분 100% — 합계', Rr100.mid, 360000000); eq('도로지분 100% — 상한', Rr100.hi, 372000000);
+    eq('도로지분 100% — 수수료 평가액', fee(Rr100.mid).value, 360000000); eq('도로지분 100% — 수수료 기준요율', fee(Rr100.mid).base, 591000);
+    var er50 = estimate(rd(pt, { permit: true, access: true, civilDone: true, civilCost: 100000000, roadPct: 20, roadMode: '50' }), DL, db, '2026-12-27');
+    eq('도로지분 50% — 단가', er50.roadShare.unit, 150000); eq('도로지분 50% — 금액', er50.roadShare.amount.mid, 30000000);
+    var er33 = estimate(rd(pt, { permit: true, access: true, civilDone: true, civilCost: 100000000, roadPct: 20, roadMode: '33' }), DL, db, '2026-12-27');
+    eq('도로지분 1/3 — 단가', er33.roadShare.unit, 100000); eq('도로지분 1/3 — 금액', er33.roadShare.amount.mid, 20000000);
+    var erDir = estimate(rd(pt, { permit: true, access: true, civilDone: true, civilCost: 100000000, roadArea: 50, roadMode: 'direct', roadPrice: 120000 }), DL, db, '2026-12-27');
+    eq('도로지분 직접 단가 — 단가', erDir.roadShare.unit, 120000); eq('도로지분 직접 단가 — 금액', erDir.roadShare.amount.mid, 6000000);
+    eq('도로지분 직접 단가 — 하한 고정', erDir.roadShare.amount.lo, 6000000); eq('도로지분 직접 단가 — 상한 고정', erDir.roadShare.amount.hi, 6000000);
+    var RrDir = range([{ pub: 1000, act: 1000, price: erDir.perM, auto: 1, how: 'price' }], [], erDir);
+    eq('도로지분 직접 단가 — 합계', RrDir.mid, 306000000); eq('도로지분 직접 단가 — 하한', RrDir.lo, 296000000); eq('도로지분 직접 단가 — 상한', RrDir.hi, 316000000);
+    var erArea = estimate(rd(pt, { area: 467, roadPct: 20, roadMode: 'direct', roadPrice: 100000 }), DL, db, '2026-12-27');
+    eq('도로지분 467㎡ 20% — 자동 면적', erArea.roadShare.area, 93.4); eq('도로지분 467㎡ 20% — 금액', erArea.roadShare.amount.mid, 9340000);
+    var erOrig = estimate(rd(pt, { permit: true, roadPct: 10, roadMode: '100' }), DL, db, '2026-12-27');
+    eq('도로지분 원지 기준 — 단가', erOrig.roadShare.unit, 17850); eq('도로지분 원지 기준 — 기준 종류', erOrig.roadShare.baseKind, '본 필지 단가');
+    eq('도로지분 원지 기준 — 금액', erOrig.roadShare.amount.mid, 1785000);
+    var RrOrig = range([{ pub: 1000, act: 1000, price: erOrig.perM, auto: 1, how: 'price' }], [], erOrig);
+    eq('도로지분 원지 기준 — 합계', RrOrig.mid, 19635000);
+    eq('도로지분 — 반영 내역 표기', er100.notes.filter(function (x) { return /^도로지분/.test(x); }).length, 1);
     return { ok: r.every(function (x) { return x.ok; }), n: r.length, list: r };
   }
   w.KTS_APR = { n: n, mul: mul, landRow: landRow, bldRow: bldRow, depr: depr, mergeFloors: mergeFloors, splitFloors: splitFloors, totals: totals, poor: poor, poorDetail: poorDetail, moknm: moknm, court: court, estimate: estimate, range: range, fee: fee, FEE: FEE, check: check };
