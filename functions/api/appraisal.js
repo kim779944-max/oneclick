@@ -12,7 +12,7 @@ const CORS = {
   'Access-Control-Allow-Headers': 'Content-Type',
   'Access-Control-Max-Age': '86400',
 };
-const MODELS = ['gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-flash-latest'];
+const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-flash-latest'];
 const TOTAL_MS = 7000;
 const SCHEMA = {
   type: 'object',
@@ -82,6 +82,7 @@ export async function onRequestPost({ request, env }) {
 [자료] ${JSON.stringify(input)}`;
   const end = Date.now() + TOTAL_MS;
   const wanted = (env.GEMINI_MODEL || '').trim();
+  let why = 'none';
   for (const model of wanted ? [wanted, ...MODELS.filter((m) => m !== wanted)] : MODELS) {
     const left = end - Date.now();
     if (left < 1200) break;
@@ -89,11 +90,12 @@ export async function onRequestPost({ request, env }) {
       const a = await ask(key, model, prompt, left);
       const summary = String(a.summary || '').trim().slice(0, 300);
       const notes = (Array.isArray(a.notes) ? a.notes : []).map((x) => String(x).trim().slice(0, 120)).filter(Boolean).slice(0, 3);
-      if (!summary || newNumbers(summary, input).length) continue;
+      if (!summary || newNumbers(summary, input).length) { why = summary ? 'new_number' : 'empty'; continue; }
       return json({ ok: true, model, summary, notes: notes.filter((x) => !newNumbers(x, input).length) });
     } catch (e) {
+      why = e.status ? 'http_' + e.status : e.name === 'AbortError' ? 'timeout' : 'parse';
       if (e.status === 400 || e.status === 401 || e.status === 403) break;
     }
   }
-  return json({ ok: false, code: 'ai_fail' });
+  return json({ ok: false, code: 'ai_fail', why });
 }
