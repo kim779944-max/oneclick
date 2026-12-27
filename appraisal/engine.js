@@ -1,5 +1,6 @@
 /* 559 — 탁상감정 계산 엔진. 화면·통신을 만지지 않는 순수 함수만 둔다.
-   토지 선례·보정률은 /shared/use-classify.js 의 KTS_DEAL 한 벌을 그대로 쓴다(1초 진단과 숫자가 갈리지 않게). */
+   토지 선례·보정률은 /shared/use-classify.js 의 KTS_DEAL 한 벌을 그대로 쓴다(1초 진단과 숫자가 갈리지 않게).
+   인허가·토목공사 반영(선택 입력): t.permit · t.access · t.civilDone · t.civilCost · t.targetMok — 모두 꺼져 있으면 예전과 똑같이 돈다. */
 (function (w) {
   'use strict';
   function n(v) { v = +String(v == null ? '' : v).replace(/[,\s㎡원]/g, ''); return isFinite(v) ? v : 0; }
@@ -54,13 +55,25 @@
 
   /* ---------- 담보가치 희박(추정 생략) ---------- */
   var BLOCK = /^(농림|자연환경보전)지역$|(^|[^준])보전산지|임업용산지|공익용산지|개발제한구역/;
-  function poor(t) {
-    var a = [], m = w.KTS_DEAL.mok(t.mok), nm = { '도': '도로(도)', '구': '구거(구)', '천': '하천(천)' };
-    if (nm[m]) a.push(nm[m]);
-    if (m === '임' && t.road === 'suspect') a.push('맹지 임야');
-    (t.uses || []).forEach(function (x) { x = String(x).trim(); if (BLOCK.test(x) && a.indexOf(x) < 0) a.push(x); });
-    return a;
+  var MOKNM = { '대': '대지', '잡': '잡종지', '창': '창고용지', '장': '공장용지', '원': '유원지', '전': '전', '답': '답', '과': '과수원', '목': '목장용지', '차': '주차장', '묘': '묘지', '종': '종교용지', '공': '공원', '임': '임야', '도': '도로', '구': '구거', '천': '하천' };
+  function moknm(v) { var m = w.KTS_DEAL.mok(v); return MOKNM[m] || String(v == null ? '' : v).trim() || m; }
+  /* 인허가(permit)·진입로(access)가 켜지면 그에 해당하는 제한만 풀고, 푼 내역을 released 에 담아 돌려준다 */
+  function poorDetail(t) {
+    var blocked = [], released = [], m = w.KTS_DEAL.mok(t.mok), nm = { '도': '도로(도)', '구': '구거(구)', '천': '하천(천)' };
+    if (nm[m]) blocked.push(nm[m]);
+    if (m === '임' && t.road === 'suspect') {
+      if (t.access || t.permit) released.push({ what: '맹지 임야', how: t.permit ? '개발행위허가' : '진입로·사도 확보', kind: t.permit ? 'permit' : 'access' });
+      else blocked.push('맹지 임야');
+    }
+    (t.uses || []).forEach(function (x) {
+      x = String(x).trim();
+      if (!BLOCK.test(x) || blocked.indexOf(x) >= 0 || released.some(function (r) { return r.what === x; })) return;
+      if (t.permit) released.push({ what: x, how: '개발행위허가', kind: 'permit' });
+      else blocked.push(x);
+    });
+    return { blocked: blocked, released: released };
   }
+  function poor(t) { return poorDetail(t).blocked; }
 
   /* ---------- 법원 경매 감정 선례 ---------- */
   function ym(d) { var m = /(\d{4})-(\d{2})/.exec(String(d || '')); return m ? +m[1] * 12 + +m[2] : 0; }
@@ -99,48 +112,113 @@
     return { total: (deals || []).length, used: used, why: Object.keys(c).map(function (k) { return [k, c[k]]; }).sort(function (a, b) { return b[1] - a[1]; }) };
   }
 
-  /* ---------- 기준 단가 → 요인 보정 → 하한~상한 ---------- */
-  /* t: {town, mok, uses[], area, jiga, jigaYear, road:'yes'|'short'|'suspect'|'unknown', side, slope(null 가능), shape:''|'bad'|'corner'} */
-  function estimate(t, deals, db, today) {
-    var D = w.KTS_DEAL, zs = D.zonesOf(t.uses || []), P = poor(t), C = court(db, t, today), o = { poor: P, court: C, jiga: n(t.jiga), area: n(t.area), jigaTotal: mul(t.area, t.jiga), year: t.jigaYear || '' };
-    var kt = { town: t.town, mok: t.mok, zones: zs, uses: t.uses || [], area: o.area, jiga: o.jiga, road: t.road, side: t.side, slope: t.slope };
-    var v = !P.length && deals && o.area > 0 ? D.landValue(deals, kt) : null, F, same = false, scope = '', vals = [], base = 0, src = '';
-    if (!P.length && C.use.length >= 3 && o.jiga > 0) { src = 'court'; vals = C.use.map(function (x) { return x.ratio * o.jiga; }); base = Math.round(quart(vals, 0.5)); same = true; }
+  /* ---------- 지목 하나에 대한 추정 (원지 / 변경 예정 지목 공용) ---------- */
+  /* h: {permit, access, road:'suspect'면 accRoad로 풀림, uses:[해제분 뺀 용도], accRoad:bool} */
+  function estCore(t, deals, db, today, mokUse, opts) {
+    var D = w.KTS_DEAL, area = n(t.area), jiga = n(t.jiga), h = opts.relaxed, P = opts.P.slice(), hard = P.length > 0, isT = !!opts.isTarget;
+    var zsAll = D.zonesOf(t.uses || []), zs = D.zonesOf(h.uses);
+    /* 변경 예정 지목은 공부 공시지가(원 지목 기준)와 견주지 않는다 — jiga 0 이면 0.3~3배 필터를 걸지 않는다 */
+    var kt = { town: t.town, mok: mokUse, zones: zs, uses: h.uses, area: area, jiga: isT ? 0 : jiga, road: h.road, side: t.side, slope: t.slope };
+    var tt = { town: t.town, mok: mokUse, uses: h.uses, area: area, jiga: jiga, road: h.road, side: t.side, slope: t.slope, shape: t.shape };
+    var C = isT ? { total: 0, use: [], out: [], short: true } : court(db, tt, today);
+    var v = !hard && deals && area > 0 ? D.landValue(deals, kt) : null, holdLimits = null;
+    if (v && v.hold) { holdLimits = v.limits.length ? v.limits.slice() : ['주변 거래 단가가 공시지가의 0.3~3배 밖']; if (!isT) { P = holdLimits.slice(); hard = true; } }
+    var F, same = false, vals = [], base = 0, src = '';
+    if (!hard && C.use.length >= 3 && jiga > 0) { src = 'court'; vals = C.use.map(function (x) { return x.ratio * jiga; }); base = Math.round(quart(vals, 0.5)); same = true; }
     else if (v && v.ok) { src = 'deal'; vals = v.vals; base = v.base; same = v.sameZone; }
-    o.v = v; o.src = src; o.audit = audit(deals, t, v);
-    if (v && v.hold) o.poor = P = v.limits.length ? v.limits.slice() : ['주변 거래 단가가 공시지가의 0.3~3배 밖'];
-    F = D.factors(kt, same, scope);
+    F = D.factors(kt, same, '');
     function clean(x) { return String(x).replace(/미확인/g, '확인 필요'); }
-    var fr = F.list[0], fs = F.list[1], fz = F.list[3], sp = t.shape === 'bad' ? -5 : t.shape === 'corner' ? 3 : 0, rows = [], hard = P.length > 0;
-    var road = src === 'court' ? 0 : fr[1];
-    rows.push(['도로조건', clean(fr[2]), road, src === 'court' ? '같은 도로조건의 선례를 써서 따로 보정하지 않음' : { suspect: '지적도상 접한 도로 없음(맹지)', short: '도로와 접한 길이 2m 미만', yes: (t.side ? '공부상 ' + t.side : '도로 접면 있음') }[t.road] || '도로 접면 자료가 없어 보정하지 않음']);
+    var fr = F.list[0], fs = F.list[1], fz = F.list[3], sp = t.shape === 'bad' ? -5 : t.shape === 'corner' ? 3 : 0, rows = [];
+    var acc = !!h.accRoad, pRoad = !!h.permitRoad, road = src === 'court' || acc ? 0 : pRoad ? -15 : fr[1];
+    if (isT) rows.push(['변경 예정 지목', clean(moknm(opts.origMok)) + ' → ' + moknm(mokUse), null, '변경 예정 지목(' + moknm(mokUse) + ') 실거래 선례로 추정' + (opts.autoTarget ? ' — 개발행위허가·토목공사 완료 반영' : '')]);
+    (opts.released || []).forEach(function (x) {
+      rows.push(['공부상 제한', '공부상 ' + x.what + ' — ' + x.how + ' 반영으로 추정 해제', null, x.kind === 'permit' ? '공부상 제한은 남아 있으나 개발행위허가를 받아 사업 추진이 가능한 것으로 보아 추정에서 제외' : '공부상 맹지 임야이나 진입로·사도 확보를 반영해 추정에서 제외']);
+    });
+    rows.push(['도로조건', acc ? '진입로·사도 확보 반영' : pRoad ? '지적도상 접한 도로 없음(맹지)' : clean(fr[2]), road, src === 'court' ? '같은 도로조건의 선례를 써서 따로 보정하지 않음' : acc ? '공부상 도로 없음(맹지)이지만 진입로·사도 확보를 반영해 맹지 감가를 하지 않음' : pRoad ? '공부상 맹지이나 개발행위허가 반영으로 맹지 임야 차단을 해제 — 도로 보정 −15%는 유지' : { suspect: '지적도상 접한 도로 없음(맹지)', short: '도로와 접한 길이 2m 미만', yes: (t.side ? '공부상 ' + t.side : '도로 접면 있음') }[t.road] || '도로 접면 자료가 없어 보정하지 않음']);
     rows.push(['경사·지세', clean(fs[2]), fs[1], t.slope == null ? '경사 자료가 없어 보정하지 않음' : '평균 경사 ' + (+t.slope).toFixed(1) + '° — ' + (t.slope >= 25 ? '25° 이상' : t.slope >= 15 ? '15° 이상' : '15° 미만')]);
     rows.push(['형상', { bad: '세장·부정형', corner: '각지' }[t.shape] || '판정하지 않음', sp, sp ? '직접 고른 값' : '땅 모양은 자료로 판정하지 않아 보정하지 않음']);
-    rows.push(['용도지역', zs.length ? zs.map(function (z) { return z + '지역'; }).join('·') : '확인 필요', fz[1], !zs.length ? '용도지역 자료가 없어 보정하지 않음' : hard && fz[1] ? '개발 제한이 있어 일반 토지 선례와 견주지 않음' : fz[1] ? '개발 제한이 있고 같은 용도지역 선례가 부족함' : src && same ? '같은 용도지역 선례에 반영됨' : src ? '비슷한 용도지역 선례 — 따로 보정하지 않음' : '선례가 없어 보정하지 않음']);
+    rows.push(['용도지역', zsAll.length ? zsAll.map(function (z) { return z + '지역'; }).join('·') : '확인 필요', fz[1], !zsAll.length ? '용도지역 자료가 없어 보정하지 않음' : hard && fz[1] ? '개발 제한이 있어 일반 토지 선례와 견주지 않음' : fz[1] ? '개발 제한이 있고 같은 용도지역 선례가 부족함' : src && same ? '같은 용도지역 선례에 반영됨' : (opts.released || []).length && !zs.length ? '허가 반영으로 공부상 제한을 빼고 같은 지목 선례로 추정' : src ? '비슷한 용도지역 선례 — 따로 보정하지 않음' : '선례가 없어 보정하지 않음']);
     rows.push(['접근성', '보정하지 않음', 0, '선례와의 거리 차이는 자료가 없어 보정하지 않음']);
-    rows.push(['추천 용도', hard ? '성립 안 함' : zs.length ? '성립' : '확인 필요', 0, hard ? P.join('·') + ' — 추정 생략' : zs.length ? '큰 개발 제한을 찾지 못함' : '용도지역 자료가 없어 판정하지 않음']);
+    rows.push(['추천 용도', hard ? '성립 안 함' : zsAll.length ? '성립' : '확인 필요', 0, hard ? P.join('·') + ' — 추정 생략' : zsAll.length ? '큰 개발 제한을 찾지 못함' : '용도지역 자료가 없어 판정하지 않음']);
     var rate = clamp([road, fs[1], sp, fz[1]].reduce(function (p, x) { return p * (1 + x / 100); }, 1));
-    if (src && !hard) {
-      o.ok = true; o.base = base; o.rate = rate; o.n = vals.length;
-      o.perM = src === 'deal' && !sp ? v.perM : Math.round(base * rate); o.lo = Math.round(quart(vals, 0.25) * rate); o.hi = Math.round(quart(vals, 0.75) * rate);
-      o.lo = Math.min(o.lo, o.perM); o.hi = Math.max(o.hi, o.perM);
-      o.where = src === 'court' ? '법원 경매 감정 선례' : v.where; o.zoneOff = src === 'deal' && v.zoneOff; o.same = same;
+    var ok = !!(src && !hard), perM = 0, lo = 0, hi = 0;
+    if (ok) {
+      perM = src === 'deal' && !sp && !acc && !pRoad ? v.perM : Math.round(base * rate);
+      lo = Math.min(Math.round(quart(vals, 0.25) * rate), perM); hi = Math.max(Math.round(quart(vals, 0.75) * rate), perM);
     }
-    rows.push(['공시지가 대조', o.ok && o.jiga ? '공시지가의 ' + (o.perM / o.jiga).toFixed(1) + '배' : o.jiga ? '㎡당 ' + o.jiga.toLocaleString('en-US') + '원' : '확인 필요', 0, src === 'deal' ? '거래 중간값이 0.3~3배 밖이면 추정하지 않음' : '참고로만 봄']);
-    var cm = C.use.length ? quart(C.use.map(function (x) { return x.ratio; }), 0.5) * o.jiga : 0, df = cm && o.ok ? Math.round((o.perM / cm - 1) * 100) : 0;
-    rows.push(['법원 경매 선례 대비', cm && o.ok ? '선례 중간값 대비 ' + (df > 0 ? '+' : df < 0 ? '−' : '') + Math.abs(df) + '%' : '선례 ' + C.use.length + '건', null, C.use.length ? '유사 선례 ' + C.use.length + '건(' + C.use.slice(0, 4).map(function (x) { return x.no; }).join(', ') + ')' + (C.short ? ' · 표본 부족(참고용)' : '') : '법원 경매 선례 0건 — 공시지가 기준 참고']);
-    if (!o.ok) rows.slice(0, 5).forEach(function (r) { r[2] = null; });   /* 추정하지 않으면 보정도 하지 않은 것 — 숫자를 보이지 않는다 */
-    o.rows = rows;
+    if (isT) rows.push(['공시지가 대조', jiga ? '공부 지목(' + moknm(opts.origMok) + ') 기준 ㎡당 ' + jiga.toLocaleString('en-US') + '원' : '확인 필요', null, jiga ? '공시지가는 원래 공부 지목 기준 — 변경 예정 지목 추정에는 참고로만 봄' : '공시지가 자료가 없어 대조하지 않음']);
+    else rows.push(['공시지가 대조', ok && jiga ? '공시지가의 ' + (perM / jiga).toFixed(1) + '배' : jiga ? '㎡당 ' + jiga.toLocaleString('en-US') + '원' : '확인 필요', 0, src === 'deal' ? '거래 중간값이 0.3~3배 밖이면 추정하지 않음' : '참고로만 봄']);
+    var cm = C.use.length ? quart(C.use.map(function (x) { return x.ratio; }), 0.5) * jiga : 0, df = cm && ok ? Math.round((perM / cm - 1) * 100) : 0;
+    rows.push(['법원 경매 선례 대비', cm && ok ? '선례 중간값 대비 ' + (df > 0 ? '+' : df < 0 ? '−' : '') + Math.abs(df) + '%' : '선례 ' + C.use.length + '건', null, C.use.length ? '유사 선례 ' + C.use.length + '건(' + C.use.slice(0, 4).map(function (x) { return x.no; }).join(', ') + ')' + (C.short ? ' · 표본 부족(참고용)' : '') : isT ? '변경 예정 지목은 실거래 선례로만 추정' : '법원 경매 선례 0건 — 공시지가 기준 참고']);
+    if (!ok) rows.slice(0, 5).forEach(function (r) { r[2] = null; });   /* 추정하지 않으면 보정도 하지 않은 것 — 숫자를 보이지 않는다 */
+    var o = { mokUsed: mokUse, isTarget: isT, court: C, v: v, src: src, audit: audit(deals, tt, v), rows: rows, holdLimits: holdLimits, poor: P, hard: hard };
+    if (ok) { o.ok = true; o.base = base; o.rate = rate; o.n = vals.length; o.perM = perM; o.lo = lo; o.hi = hi; o.where = src === 'court' ? '법원 경매 감정 선례' : v.where; o.zoneOff = src === 'deal' && v.zoneOff; o.same = same; }
     return o;
   }
-  /* 토지 표에서 추정 단가를 그대로 쓴 줄만 하한~상한으로 벌린다. 직접 넣은 단가는 한 값 */
+
+  /* ---------- 기준 단가 → 요인 보정 → 하한~상한 (인허가·토목 반영 포함) ---------- */
+  /* t: {town, mok, uses[], area, jiga, jigaYear, road:'yes'|'short'|'suspect'|'unknown', side, slope(null 가능), shape:''|'bad'|'corner',
+         permit?, access?, civilDone?, civilCost?, targetMok?} */
+  function estimate(t, deals, db, today) {
+    var D = w.KTS_DEAL, area = n(t.area), jiga = n(t.jiga), origMok = String(t.mok == null ? '' : t.mok).trim();
+    var PD = poorDetail(t), P0 = PD.blocked.slice();
+    var permit = !!t.permit, access = !!t.access, civilDone = !!t.civilDone, civilCost = Math.max(0, Math.round(n(t.civilCost)));
+    var tm = String(t.targetMok == null ? '' : t.targetMok).trim(), autoTarget = false;
+    /* 개발행위허가 + 토목공사 완료면 변경 예정 지목을 '대'로 자동 제안 — 사실적 대지값(대지 선례)으로 먼저 본다 */
+    if (!tm && permit && civilDone && !t.noTarget && D.mok(origMok) !== '대') { tm = '대'; autoTarget = true; }
+    var hasTarget = !!tm && D.mok(tm) !== D.mok(origMok), accRoad = !!access && t.road === 'suspect', permitRoad = permit && t.road === 'suspect' && !accRoad;
+    var relaxed = { permit: permit, access: access, road: accRoad ? 'yes' : permitRoad ? 'short' : t.road, accRoad: accRoad, permitRoad: permitRoad, uses: permit ? (t.uses || []).filter(function (x) { return !BLOCK.test(String(x).trim()); }) : (t.uses || []) };
+    var O = estCore(t, deals, db, today, origMok, { P: P0, relaxed: relaxed, origMok: origMok, released: PD.released, isTarget: false, autoTarget: false });
+    /* 원지 추정이 (공시지가 대비 이상 단가 등으로) 생략돼도, 공부상 차단이 풀린 상태라면 변경 예정 지목 선례는 따로 본다 */
+    var Tg = hasTarget && !P0.length ? estCore(t, deals, db, today, tm, { P: [], relaxed: relaxed, origMok: origMok, released: PD.released, isTarget: true, autoTarget: autoTarget }) : null;
+    function amt(E) { return E && E.ok ? { lo: mul(area, E.lo), mid: mul(area, E.perM), hi: mul(area, E.hi) } : null; }
+    function pack(E) {
+      if (!E) return null;
+      return { mok: E.mokUsed, mokName: moknm(E.mokUsed), isTarget: E.isTarget, ok: !!E.ok, perM: E.perM || 0, lo: E.lo || 0, hi: E.hi || 0, n: E.n || 0, where: E.where || '', src: E.src || '', base: E.base || 0, rate: E.rate || 0, zoneOff: E.zoneOff, same: E.same, amount: amt(E), rows: E.rows, poor: E.poor, holdLimits: E.holdLimits };
+    }
+    var o = {
+      poorReleased: PD.released, permit: permit, access: access, civilDone: civilDone, civilCost: civilCost, civil: civilCost,
+      targetMok: tm, autoTarget: autoTarget, hasTarget: hasTarget, origMok: origMok, mokUsed: origMok, jiga: jiga, area: area, jigaTotal: mul(t.area, t.jiga), year: t.jigaYear || '',
+      orig: pack(O), target: pack(Tg)
+    };
+    var O_ok = !!O.ok, T_ok = !!(Tg && Tg.ok), P = P0.slice();
+    if (P.length) o.mode = 'poor';
+    else if (hasTarget && T_ok && (civilDone || !O_ok)) o.mode = 'target';
+    else if (O_ok) o.mode = civilCost > 0 ? 'origPlusCost' : 'orig';
+    else if (hasTarget && T_ok) o.mode = 'target';
+    else { o.mode = O.poor.length ? 'poor' : 'none'; if (O.poor.length) P = O.poor.slice(); }
+    o.poor = P;
+    var prim = o.mode === 'target' ? Tg : O;
+    ['ok', 'base', 'rate', 'n', 'perM', 'lo', 'hi', 'where', 'zoneOff', 'same', 'src', 'v', 'audit', 'rows', 'court', 'mokUsed', 'isTarget', 'holdLimits'].forEach(function (k) { o[k] = prim[k]; });
+    o.origAmt = o.orig && o.orig.ok ? o.orig.amount : null;
+    o.targetAmt = o.target && o.target.ok ? o.target.amount : null;
+    o.origPlus = o.origAmt ? { lo: o.origAmt.lo + civilCost, mid: o.origAmt.mid + civilCost, hi: o.origAmt.hi + civilCost, civil: civilCost } : null;
+    o.civilAdded = o.mode === 'target' ? 0 : civilCost;   /* 대지 선례값에는 토목 가치가 녹아 있어 중복 가산하지 않는다 */
+    var notes = [];
+    PD.released.forEach(function (x) { notes.push('공부상 ' + x.what + ' — ' + x.how + ' 반영으로 추정 해제'); });
+    if (accRoad) notes.push('진입로·사도 확보 반영 — 도로(맹지) 보정 0%');
+    else if (permitRoad) notes.push('개발행위허가 반영 — 맹지 임야 차단만 해제(도로 보정 −15% 유지)');
+    if (hasTarget) notes.push('변경 예정 지목: ' + moknm(origMok) + ' → ' + moknm(tm) + (autoTarget ? ' (개발행위허가·토목공사 완료로 자동 적용)' : ''));
+    if (hasTarget && !T_ok) notes.push('인근 ' + moknm(tm) + ' 선례 부족 — 원지(' + moknm(origMok) + ') + 투입 비용으로 대체');
+    if (hasTarget && T_ok && !O_ok && O.poor.length) notes.push('원지(' + moknm(origMok) + ') 추정 생략 — ' + O.poor.join(' · '));
+    if (civilDone) notes.push('토목공사 완료 반영');
+    if (civilCost > 0) notes.push(o.mode === 'target' ? '토목·인허가 비용 ' + civilCost.toLocaleString('en-US') + '원 — 변경 예정 지목 선례에 포함되어 중복 가산하지 않음' : '토목·인허가 가산액: ' + civilCost.toLocaleString('en-US') + '원');
+    if (civilCost === 0 && o.mode !== 'target' && (permit || access || civilDone || hasTarget)) notes.push('토목·인허가 비용 미입력 · 원지 기준');
+    if (o.mode === 'target' && civilDone) notes.push((moknm(tm) === '대지' ? '조성 완료 대지 선례 기준' : moknm(tm) + ' 선례 기준') + ' · 토목비 별도 중복 가산 없음');
+    o.notes = notes;
+    return o;
+  }
+  /* 토지 표에서 추정 단가를 그대로 쓴 줄만 하한~상한으로 벌린다. 직접 넣은 단가는 한 값.
+     토목·인허가 가산액은 원지 추정가와 따로 더한다(대지 기준으로 뽑았으면 이미 포함이라 더하지 않음). */
   function range(land, bld, est) {
     var T = totals(land, bld), lo = T.bld, hi = T.bld, spread = false;
     land.forEach(function (r, i) {
       var a = T.L[i].amount || 0;
       if (est && est.ok && !T.L[i].zero && r.auto && T.L[i].price === est.perM && est.hi > est.lo) { lo += mul(r.act, est.lo); hi += mul(r.act, est.hi); spread = true; } else { lo += a; hi += a; }
     });
-    return { lo: lo, hi: hi, mid: T.all, spread: spread, T: T };
+    var civil = est && est.ok && est.mode !== 'target' ? Math.max(0, Math.round(n(est.civilCost))) : 0;
+    var mid = T.all + civil; lo += civil; hi += civil;
+    return { lo: lo, hi: hi, mid: mid, spread: spread, T: T, civil: civil, landOnly: T.land, bldOnly: T.bld, total: mid };
   }
 
   /* ---------- 감정평가 수수료 — 「감정평가법인등의 보수에 관한 기준」 별표(국토교통부공고 제2026-145호) ---------- */
@@ -168,8 +246,35 @@
     var m = mergeFloors([2, 3, 4, 5].map(function (x) { return { floor: x + '층', area: 100, re: 1500000, life: 50, left: 40 }; })); T = totals([], m);
     eq('층 합산', T.bld, 480000000); eq('합산 메모', m[3].memo, '2~5층 합산'); eq('합산 나머지', T.B[3].amount, 0);
     var db = w.KTS_APR_PRECEDENTS || { meta: { count: 0 }, rows: [] }; eq('선례 건수', db.meta.count, db.rows.length);
+
+    /* ---- 인허가·토목공사 반영 검증 (기본 꺼짐은 예전 그대로) ---- */
+    function dl(jimok, use, amt, ar) { return { umdNm: '신하리', jimok: jimok, landUse: use, dealArea: ar, dealAmount: amt, cdealType: '', shareDealingType: '' }; }
+    var DL = [
+      dl('임야', '농림지역', 2000, 1000), dl('임야', '농림지역', 2100, 1000), dl('임야', '농림지역', 2200, 1000),
+      dl('대지', '계획관리지역', 28000, 1000), dl('대지', '계획관리지역', 30000, 1000), dl('대지', '계획관리지역', 32000, 1000)
+    ];
+    var pt = { town: '조종면 신하리', mok: '임야', uses: ['보전산지', '농림지역'], area: 1000, jiga: 10000, jigaYear: '2026', road: 'suspect', side: '', slope: 5, shape: '' };
+    eq('인허가 OFF 맹지임야 차단', poor(pt).join(','), '맹지 임야,보전산지,농림지역');
+    var pAcc = poorDetail({ town: pt.town, mok: pt.mok, uses: pt.uses, road: pt.road, access: true });
+    eq('진입로만 — 맹지임야 해제', pAcc.blocked.join(','), '보전산지,농림지역'); eq('진입로 해제 내역', pAcc.released[0].what + '/' + pAcc.released[0].how, '맹지 임야/진입로·사도 확보');
+    var pPerm = poorDetail({ town: pt.town, mok: pt.mok, uses: pt.uses, road: pt.road, permit: true });
+    eq('개발행위허가 — 차단 해제', pPerm.blocked.length, 0); eq('허가 해제 내역', pPerm.released.map(function (x) { return x.what + ':' + x.how; }).join(','), '맹지 임야:개발행위허가,보전산지:개발행위허가,농림지역:개발행위허가');
+    var e0 = estimate(pt, DL, db, '2026-12-27'); eq('인허가 OFF — 추정 생략', !e0.ok && e0.poor.length > 0 && e0.mode === 'poor', true);
+    var e1 = estimate(Object.assign({}, pt, { permit: true, access: true, civilDone: true, civilCost: 100000000 }), DL, db, '2026-12-27');
+    eq('허가·토목 — 자동 예정 지목', e1.targetMok + '/' + e1.autoTarget, '대/true'); eq('허가·토목 — 대지 기준 모드', e1.mode, 'target');
+    eq('사실적 대지값(원/㎡)', e1.perM, 300000); eq('대지 기준 비교값', e1.targetAmt.mid, 300000000); eq('원지 추정가', e1.origAmt.mid, 21000000); eq('원지+투입비', e1.origPlus.mid, 121000000);
+    var R1 = range([{ pub: 1000, act: 1000, price: e1.perM, auto: 1, how: 'price' }], [], e1);
+    eq('대지 선례 — 토목비 중복 가산 없음', R1.civil, 0); eq('대지 기준 합계', R1.mid, 300000000); eq('대지 기준 하한', R1.lo, 290000000); eq('대지 기준 상한', R1.hi, 310000000);
+    var e2 = estimate(Object.assign({}, pt, { permit: true, access: true, targetMok: '대', civilCost: 100000000 }), DL, db, '2026-12-27');
+    eq('허가만 — 원지+가산 모드', e2.mode, 'origPlusCost'); eq('허가만 — 원지 단가', e2.perM, 21000);
+    var R2 = range([{ pub: 1000, act: 1000, price: e2.perM, auto: 1, how: 'price' }], [], e2);
+    eq('가산 분리', R2.civil, 100000000); eq('원지+가산 합계', R2.mid, 121000000); eq('대지 비교값 함께 산출', e2.targetAmt.mid, 300000000);
+    eq('진입로 보정 0%', e1.rows.filter(function (x) { return x[0] === '도로조건'; })[0][2], 0);
+    var e4 = estimate(Object.assign({}, pt, { permit: true }), DL, db, '2026-12-27');
+    eq('허가만 — 맹지임야 차단 해제', !e4.ok ? 'no' : (e4.poor.length ? 'poor' : 'ok'), 'ok'); eq('허가만 — 맹지 감가 유지', e4.rows.filter(function (x) { return x[0] === '도로조건'; })[0][2], -15); eq('허가만 — 단가', e4.perM, 17850);
+    eq('해제 근거 표기', e1.rows.filter(function (x) { return x[0] === '공부상 제한'; }).map(function (x) { return x[1]; }).join(' / '), '공부상 맹지 임야 — 개발행위허가 반영으로 추정 해제 / 공부상 보전산지 — 개발행위허가 반영으로 추정 해제 / 공부상 농림지역 — 개발행위허가 반영으로 추정 해제');
     return { ok: r.every(function (x) { return x.ok; }), n: r.length, list: r };
   }
-  w.KTS_APR = { n: n, mul: mul, landRow: landRow, bldRow: bldRow, depr: depr, mergeFloors: mergeFloors, splitFloors: splitFloors, totals: totals, poor: poor, court: court, estimate: estimate, range: range, fee: fee, FEE: FEE, check: check };
+  w.KTS_APR = { n: n, mul: mul, landRow: landRow, bldRow: bldRow, depr: depr, mergeFloors: mergeFloors, splitFloors: splitFloors, totals: totals, poor: poor, poorDetail: poorDetail, moknm: moknm, court: court, estimate: estimate, range: range, fee: fee, FEE: FEE, check: check };
   w.__APR_CHECK = check;
 })(typeof window !== 'undefined' ? window : globalThis);
