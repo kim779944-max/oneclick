@@ -24,7 +24,15 @@ WORKDIR /app
 COPY --from=src /out/package.json ./package.json
 COPY --from=src /out/server.mjs ./server.mjs
 
-RUN chown -R node:node /app
+# 런타임에 쓰지 않는 npm·npx·corepack 삭제 — node:22-alpine 의 npm 이 들고 있는 취약 패키지
+# (cross-spawn, CVE-2026-137199 Critical) 제거. 서버는 node 내장 모듈만 쓰므로 npm 이 필요 없다.
+RUN rm -rf /usr/local/lib/node_modules \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+           /usr/local/include/node /usr/local/share/man \
+           /root/.npm /home/node/.npm /home/node/.cache \
+    && chown -R node:node /app \
+    && ! find / -xdev -iname '*cross-spawn*' -print -quit 2>/dev/null | grep -q .
+
 USER node
 
 EXPOSE 8000
