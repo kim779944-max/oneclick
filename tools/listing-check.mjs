@@ -20,6 +20,7 @@ const T = [
   ['구월동 상가 60평 6억5천 융자3억', { price: '6억 5천만' }], ['애월읍 과수원 1200평 9억6천 융자3억 승계', { price: '9억 6천만', kind: '과수원' }], ['검단 토지 450평 8억 다른데 돌리지 마세요', { hold: true }],
   ['동홍동 946-1번지 총 1030평 창고 매매금액 7억5천 카톡으로 명함 보내주시면 자료 드립니다', { price: '7억 5천만', area: '1030평' }],
   ['용문면 토지 개발인허가 완료 3억', { price: '3억' }], ['보라동 상가 40평 5억 월세 200 받는중', { price: '5억', deal: '매매' }],
+  ['송산면 임야 3만평 평당 9만', { price: '27억' }], ['고삼면 농지 12,000평 평 6만5천', { price: '7억 8천만' }], ['오포읍 주택 매매 4억7,000', { price: '4억 7천만' }], ['매탄동 다가구 9억 5천 보 2억1천 월 420', { price: '9억 5천만', deal: '매매' }], ['이동읍 토지 매매가 750,000,000원', { price: '7억 5천만' }], ['양노리 과수원 1,870평 5억', { addr: '' }], ['대곶면 공장 대지 800평 매매 25억', { kind: '공장' }], ['남사읍 토지 8,200평 220억 (평당 268만)', { price: '220억' }], ['화성 토지 10억 이내로 찾는 손님 있습니다', { x: '구함' }],
   ['월암리 토지 1,915평 평당15만원 농협1억2천 교환', { price: '2억 8,725만' }], ['부발읍 창고 400평 매매 12억 융자 7억', { price: '12억', area: '400평' }],
 ];
 for (const [t, e] of T) { const g = rd(t); ok(t, Object.entries(e).every(([k, v]) => g[k] === v), g); }
@@ -37,6 +38,15 @@ const data = (kv) => JSON.parse(kv.m.get('l2:snapshot')).data;
   await send(kv, '망포동 상가 구합니다 보증금 5천 월 300 이하'); ok('구합니다 → 찾는 글', data(kv).conf.wants.length === 1);
   const n = data(kv).people.length; await send(kv, '안성시 죽산면 토지 300평 매매 3억', '김아무개 010-0000-1234'); await send(kv, '안성시 죽산면 토지 500평 매매 5억', '김아무개'); ok('이름에 붙은 번호 → 한 사람으로', data(kv).people.length === n + 1 && data(kv).people.at(-1).phone === '010-0000-1234', data(kv).people.slice(n)); }
 { const kv = mk(); const r = await send(kv, '이천시 부발읍 창고 400평 매매 12억\n\n안성시 보개면 토지 850평 매매 7억'); ok('빈 줄로 나뉜 두 물건', r.split === 2 && data(kv).listings.length === 2, r); }
+/* 031 — 막는 식이 세 곳(규칙·매물장·전자명함)에서 같은가 */
+{ const cut = (p, a) => { const t = readFileSync(new URL(p, import.meta.url), 'utf8'); const i = t.indexOf(a) + a.length; return t.slice(i, t.indexOf('\n', i)).replace(/(?:\.test\(t\))?;\s*$/, ''); };
+  const src = readFileSync(new URL('../shared/realty-rules.js', import.meta.url), 'utf8'), k = src.indexOf('function isHold030'), q = src.indexOf('return /', k) + 7, z = src.indexOf('.test(t);', q), base = src.slice(q, z);
+  ok('막는 식이 매물장과 같다', cut('../listing2/v2/index.html', 'const RE_HOLD=') === base); ok('막는 식이 전자명함과 같다', cut('../bizcard/owner.js', 'var RE_HOLD = ') === base);
+  for (const t of ['뿌리지 마세요', '오픈 금지', '광고 올리지 마세요', '비밀 유지', '공유 X', '다른데 돌리지 마세요', '다른 부동산에 주지 마세요', '대외비']) ok('막음: ' + t, R.isHold('안성시 토지 500평 5억 ' + t));
+  for (const t of ['주차 금지 구역 아님', '광고 금지 구역 아님', '전망 좋음', '개발 허가 가능', '공유지분 토지']) ok('안 막음: ' + t, !R.isHold('안성시 토지 500평 5억 ' + t)); }
+/* 031 — 서로 다른 물건은 절대 합치지 않는다 */
+for (const [n, a, b] of [['번지', '사강리 12-3 토지 300평 매매 3억', '사강리 45-6 토지 300평 매매 3억'], ['동', '매탄동 현대아파트 101동 34평 매매 3억', '매탄동 현대아파트 105동 34평 매매 3억'], ['호수', '정왕동 1800-1 상가 201호 매매 3억', '정왕동 1800-1 상가 401호 매매 3억 5천']]) { const kv = mk(); await send(kv, a); await send(kv, b); ok(n + '이 다르면 두 건', data(kv).listings.length === 2, data(kv).listings.map((l) => l.title)); }
+{ const kv = mk(); await send(kv, '안녕하세요\n1. 고삼면 토지 300평 3억\n2. 마장면 공장 500평 12억\n3. 가남읍 창고 200평 5억'); ok('번호 매긴 3건', data(kv).listings.length === 3, data(kv).listings.map((l) => l.title)); }
 /* 실제 자료 */
 if (process.argv[2]) { let d = JSON.parse(readFileSync(process.argv[2], 'utf8')); d = d.data || d; const L = d.listings.filter((l) => l.status !== '숨김' && l.status !== '완료' && l.tier !== '버림'), c = {}, add = (k, l) => (c[k] ||= []).push(l._id.slice(-6));
   for (const l of L) { if (/\d\s*(?:억|천만)/.test(l.addr || '')) add('주소 칸에 금액', l); if (!l.price) add('가격 없음', l); if (/아파트|오피스텔|빌라/.test(l.type || '') && parseFloat(String(l.area).replace(/[^\d.]/g, '')) > 300) add('종류와 면적이 안 맞음', l); if (/보증금|월\s/.test(l.price || '') && l.deal === '매매') add('매매인데 가격이 임대 조건', l); if (!l.from) add('준 사람 없음', l);

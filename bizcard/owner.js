@@ -89,6 +89,9 @@
   function locals() {
     var S = state(), out = {}; keep.concat(get('kts_bc_items', []) || [], (S && S.items) || []).forEach(function (x) { if (x && x.id && !mineId(x.id) && !x.demo) out[x.id] = x; }); return out;
   }
+  /* 031 — 준 사람이 돌리지 말라고 한 물건은 명함에 싣지 않는다. 식은 shared/realty-rules.js isHold030 과 같다 */
+  var RE_HOLD = /(?:돌리|뿌리|흘리|퍼뜨리|퍼트리|유포하|노출하|오픈하|공유하|전달하|배포하|유출하|소문\s*내|내돌리|올리|알리|넘기)지\s*(?:는\s*)?(?:마|말|않|좀\s*마)|돌리마|뿌리마|올리마(?=세|시|십)|(?:공유|유출|전달|배포|유포|오픈|노출|공개|외부\s*유출|재전송|돌리기|뿌리기)\s*(?:은|는|를|을)?\s*(?:절대\s*)?(?:금지|금물|불가|하지\s*(?:마|말)|사절|x(?![a-z])|X(?![A-Za-z])|×|❌|🚫|노노|안\s*(?:됨|돼|됩))|광고\s*(?:금지(?!\s*(?:구역|지역))|하지\s*(?:마|말)|x(?![a-z])|X(?![A-Za-z])|×)|비공개\s*(?:물건|매물|요망|부탁|입니다)|(?:비밀|보안)\s*(?:유지|엄수|부탁|요망|지켜)|혼자만\s*(?:보|아|알)|(?:본인|사장님)만\s*(?:보|아|알)|다른\s*(?:데|곳|분|부동산|사람)(?:에|에게|한테|께)?(?:는|도)?\s*(?:절대\s*)?(?:주지|보내지|말하지|얘기하지|이야기하지)\s*(?:마|말)|대외비/;
+  function held(l) { return l.hold === true || (l.hold == null && RE_HOLD.test(String(l.raw || '').replace(/\s+/g, ' '))); }
   function apply(data, rev, sent) {
     var S = state(); if (!S) return; sent = sent || {};
     var names = (data.people || []).map(function (p) { return p && p.name; }).filter(function (n) { return n && n.length > 1; });
@@ -96,6 +99,7 @@
     var cur = S.items || [], before = JSON.stringify(cur), by = {}, loc = locals(), used = {}, all = [], keptBefore = JSON.stringify(keep), again = false; cur.forEach(function (x) { by[x.id] = x; });
     var S0 = seen; seen = {};
     mine.forEach(function (l) {
+      if (held(l)) { if (l.bc) used[l.bc] = 1; used[PRE + l._id] = 1; return; }   /* 싣지만 않는다 — 명함 매물 표시는 그대로 */
       var id = PRE + l._id, src = l.bc && loc[l.bc], up = sent[l.bc];
       if (up && !by[l.bc]) { seen[id] = !!l.star; used[l.bc] = 1; again = true; return; }   /* 올리는 사이에 지운 물건 */
       var star = up ? !!src.starred : null, x = one(l, names, by[id], src);
@@ -126,8 +130,8 @@
       if (!x.ed) return; var l = L.filter(function (l) { return PRE + l._id === x.id; })[0]; if (!l) return;
       eds.push([x, JSON.stringify(x.ed)]); Object.keys(x.ed).forEach(function (k) { l[k] = x.ed[k]; }); });
     if (!Object.keys(sent).length && !eds.length) return Promise.resolve({ data: d, rev: j.rev, sent: sent });
-    return post({ mode: 'save', baseRev: j.rev, data: d }).then(function (r) {
-      if (r && r.ok) { wrote = { rev: r.rev, at: Date.now() }; eds.forEach(function (e) { if (JSON.stringify(e[0].ed) === e[1]) { var l = L.filter(function (l) { return PRE + l._id === e[0].id; })[0]; delete e[0].ed; e[0].sv = sv(l); } }); return { data: d, rev: r.rev, sent: sent }; }
+    return post({ mode: 'save', baseRev: j.rev, baseTag: j.tag, data: d }).then(function (r) {
+      if (r && r.ok) { wrote = { rev: r.rev, at: Date.now() }; eds.forEach(function (e) { if (JSON.stringify(e[0].ed) === e[1]) { var l = L.filter(function (l) { return PRE + l._id === e[0].id; })[0]; delete e[0].ed; e[0].sv = sv(l); } }); return { data: r.data || d, rev: r.rev, sent: sent }; }
       if (r && r.code === 'stale' && n > 0) return post({ mode: 'load' }).then(function (k) { if (!k || !k.ok) throw k; return upload(k, n - 1); });
       throw r;
     });
@@ -162,7 +166,7 @@
     return post({ mode: 'load' }).then(function (j) {
       if (!j || !j.ok || !j.data) throw j;
       var hit = 0; j.data.listings.forEach(function (l) { var c = ch[PRE + l._id]; if (c) { Object.assign(l, c); hit = 1; } });
-      return hit ? post({ mode: 'save', baseRev: j.rev, data: j.data }) : { ok: true };
+      return hit ? post({ mode: 'save', baseRev: j.rev, baseTag: j.tag, data: j.data }) : { ok: true };
     }).then(function (r) { if (r && r.ok) { if (r.rev) wrote = { rev: r.rev, at: Date.now() }; return; } if (r && r.code === 'stale' && n > 0) return push(ch, n - 1); throw r; });
   }
   function diff() { var S = state(), by = {}; ((S && S.items) || []).forEach(function (x) { by[x.id] = x; }); return Object.keys(seen).some(function (id) { return !by[id] || !!by[id].starred !== seen[id]; }); }

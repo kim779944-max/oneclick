@@ -28,14 +28,16 @@ function limited(ip) {
 /* ── 저장 칸 ── */
 async function read(kv) {
   const v = await kv.get(KEY);
-  if (!v) return { rev: 0, savedAt: 0, data: null };
+  if (!v) return { rev: 0, savedAt: 0, tag: '', data: null };
   const j = JSON.parse(v);   /* 깨졌으면 여기서 던진다 — 빈 값으로 덮어쓰지 않게 */
-  return { rev: +j.rev || 0, savedAt: +j.savedAt || 0, data: j.data || null };
+  return { rev: +j.rev || 0, savedAt: +j.savedAt || 0, tag: j.tag || String(j.savedAt || ''), data: j.data || null };
 }
 async function write(kv, rev, data) {
   const savedAt = Date.now();
-  await kv.put(KEY, JSON.stringify({ rev, savedAt, data }));
-  return { ok: true, rev, savedAt };
+  /* tag — 두 기기가 같은 rev 를 동시에 쓰면 번호는 같아도 내용이 다르다. 도장으로 구별한다 */
+  const tag = savedAt.toString(36) + Math.random().toString(36).slice(2, 8);
+  await kv.put(KEY, JSON.stringify({ rev, savedAt, tag, data }));
+  return { ok: true, rev, savedAt, tag };
 }
 
 /* ── intake(050 · 2026-12-21) — MacroDroid 가 보낸 문자·카톡 1건을 매물장에 바로 넣는다 ──
@@ -148,16 +150,24 @@ async function hbMark(kv, b, added) {
    이제 글마다 자기 칸(l2:in:…)에 먼저 적고, 매물장에 합친 글의 번호를 매물장 자료 안(conf.inDone)에 같이 적는다.
    누가 매물장을 덮어써 물건이 사라지면 번호도 같이 사라지므로, 다음에 합칠 때 다시 들어온다. 칸은 3일 뒤 저절로 지워진다 */
 const INP = 'l2:in:', IN_TTL = 3 * 86400;
+let lastId = 0; const newId = () => { lastId = Math.max(lastId + 1, Date.now()); return lastId + '-' + Math.random().toString(36).slice(2, 8); };
 const num1 = (v) => { const m = String(v || '').replace(/,/g, '').match(/\d+(?:\.\d+)?/); return m ? +m[0] : 0; };
 const lotOf = (l) => { const m = String(l.addr || '').match(/([가-힣0-9]*[가-힣](?:동|리|가|로|길))\s*(산\s*)?(\d+(?:-\d+)?)(?![\d억천만])/); return m ? m[1].replace(/^.*(?:시|군|구|읍|면)(?=[가-힣]{1,6}(?:동|리)$)/, '') + (m[2] ? '산' : '') + m[3] : ''; };
 const cityOf = (l) => (String(l.region || '') + ' ' + String(l.addr || '')).match(/[가-힣]{2,4}(?=시|군)/g) || [];
-/* 같은 번지라도 호수가 다르면 다른 물건이다 — 면적·종류·거래까지 같을 때만 같은 물건으로 본다 */
-function sameThing(l, f, from) {
-  const a = lotOf(l), b = lotOf(f); if (!a || a !== b) return false;
+/* 031 — 같은 물건인가. 번지·동호수·면적이 어긋나면 무조건 다른 물건이다. 모르면 '다른 물건'으로 둔다 — 잘못 합쳐 하나를 잃는 것보다 둘로 남는 것이 낫다 */
+const gram = (v) => { const t = String(v || '').replace(/[^가-힣0-9]/g, ''), o = new Set(); for (let i = 0; i + 1 < t.length; i++) o.add(t.slice(i, i + 2)); return o; };
+const alike = (a, b) => { const x = gram(a), y = gram(b); if (!x.size || !y.size) return 0; let n = 0; for (const g of x) if (y.has(g)) n++; return 2 * n / (x.size + y.size); };
+const rentD = (d) => d === '임대' || d === '월세' || d === '전세';
+function sameThing(l, f, from, text) {
+  const a = lotOf(l), b = lotOf(f); if ((a || b) && a !== b) return false;
   const ca = cityOf(l), cb = cityOf(f); if (ca.length && cb.length && !ca.some((x) => cb.includes(x))) return false;
-  const na = num1(l.area), nb = num1(f.area);
-  if (na && nb) return Math.abs(na - nb) < 0.5 && (!l.type || !f.type || l.type === f.type || f.type === '') && ((l.deal === '임대' || l.deal === '월세' || l.deal === '전세') === (f.deal === '임대' || f.deal === '월세' || f.deal === '전세'));
-  return !na && !nb && !!from && l.from === from && l.type === f.type && l.deal === f.deal;
+  const ua = R.unitOf((l.raw || '') || l.title), ub = R.unitOf(text); if (ua !== ub) return false;
+  const na = num1(l.area), nb = num1(f.area); if (na && nb && Math.abs(na - nb) >= 0.5) return false;
+  if (rentD(l.deal) !== rentD(f.deal)) return false;
+  const near = alike(l.raw, text);
+  if (a) return na && nb ? (!l.type || !f.type || l.type === f.type || near >= 0.6) : (from && l.from === from ? near >= 0.5 : near >= 0.75);
+  /* 번지가 없으면 글이 거의 같을 때만 */
+  return (l.type || '') === (f.type || '') && near >= (from && l.from === from ? 0.8 : 0.9);
 }
 const deadL = (l) => l.status === '숨김' || l.status === '완료' || l.tier === '버림';
 /* 글 1건을 자료(data)에 합친다. 저장은 하지 않는다 */
@@ -170,50 +180,62 @@ async function applyIntake(data, b, now) {
     conf.wants = [{ _id: 'w-' + key, key, text: text.slice(0, 800), from, src: srcLabel, at: now }, ...W].slice(0, 200);
     return { ok: true, added: false, want: true };
   }
-  const l = R.parseOne049(text), f = R.listingFields(l, text), fp = fpOfFields(f, key), isDone = !!R.isDone(text);
+  const ask = async (kind) => {   /* 어느 물건 얘기인지 모르는 소식 — 버리지 않고 사장님께 묻는다 */
+    const A = Array.isArray(conf.asks) ? conf.asks : [], from = await linkPerson(people, b.sender, b.phone, srcLabel, now);
+    if (!A.some((x) => x && x.key === key)) conf.asks = [{ _id: 'a-' + key, key, kind, text: text.slice(0, 400), from, src: srcLabel, at: now }, ...A].slice(0, 100);
+    return { ok: true, skipped: true, reason: kind, asked: true };
+  };
+  const hold = !!R.isHold(text), isDone = !!R.isDone(text), l = R.parseOne049(text), f = l ? R.listingFields(l, text) : {};
+  if (b.ask && !(f.addr || f.area || f.price)) return ask(b.ask);
+  const fp = fpOfFields(f, key);
   f.price = saleOnly(text, f.price);
-  const i = listings.findIndex((x) => x && (x.key === key || (!isDone && x.fp === fp)));
-  if (i >= 0) {   /* 같은 글이 또 왔다 = 아직 살아 있다는 뜻. 확인한 날을 오늘로, 준 사람이 다르면 같이 적는다 */
-    const x = listings[i]; if (deadL(x)) return { ok: true, skipped: true, reason: 'duplicate' };
-    const from = await linkPerson(people, b.sender, b.phone, srcLabel, now), also = Array.isArray(x.also) ? x.also : [], newG = from && from !== x.from && !also.includes(from);
-    /* 단톡방에서 같은 글이 연달아 올 때마다 통째로 저장하지 않는다 */
-    if (!newG && now - (+x.checkedAt || 0) < 6 * 3600e3) return { ok: true, skipped: true, reason: 'duplicate', same: true };
-    listings[i] = { ...x, checkedAt: now, again: (+x.again || 0) + 1, ...(from && !x.from ? { from } : {}), ...(from && x.from && from !== x.from && !also.includes(from) ? { also: [...also, from] } : {}) };
-    return { ok: true, skipped: true, reason: 'duplicate', refreshed: true };
+  const wasHold = (x) => x.hold === true || (x.hold == null && !!R.isHold(x.raw));
+  const from0 = String(b.sender || '') || b.phone ? await linkPerson(people, b.sender, b.phone, srcLabel, now) : '', from = from0, floor = clip(floorsOf(text)[0] || '', 60);
+  if (isDone) {   /* 끝났다는 소식 — 저절로 완료로 바꾸지 않고 묻는다. 번지가 적혀 있으면 번지가 같은 물건에만 붙인다 */
+    const lots = R.lotNums(text), hit = listings.map((x, i) => [x, i]).filter(([x]) => x && !deadL(x)).filter(([x]) => {
+      if (lots.length) { const a = lotOf(x); return a && lots.some((n) => a.endsWith(n) && !/\d$/.test(a.slice(0, a.length - n.length))) && (!lotOf(f) || lotOf(f) === a) && (!R.unitOf(text) || R.unitOf(text) === R.unitOf(x.raw || x.title)); }
+      return f.region && x.region && (x.region.includes(f.region.split(' ').pop()) || f.region.includes(x.region.split(' ').pop())) && num1(f.area) && num1(x.area) === num1(f.area) && (!f.type || !x.type || x.type === f.type); });
+    if (hit.length !== 1) return ask('done');
+    const [x, i] = hit[0]; listings[i] = { ...x, doneAsk: now, doneText: text.slice(0, 200) };
+    return { ok: true, skipped: true, reason: 'done', asked: x.title };
   }
-  const from = await linkPerson(people, b.sender, b.phone, srcLabel, now), floor = floorsOf(text)[0] || '';
-  const j = listings.findIndex((x) => x && !deadL(x) && (sameThing(x, f, from) || (isDone && !lotOf(f) && f.region && x.region === f.region && num1(x.area) && num1(x.area) === num1(f.area) && x.type === f.type)));
-  if (isDone) {   /* 끝났다는 소식 — 저절로 완료로 바꾸지 않고 사장님께 묻는다 */
-    if (j < 0) return { ok: true, skipped: true, reason: 'done' };
-    listings[j] = { ...listings[j], doneAsk: now, doneText: text.slice(0, 200) };
-    return { ok: true, skipped: true, reason: 'done', asked: listings[j].title };
-  }
+  /* 같은 글이거나 같은 물건 */
+  let j = listings.findIndex((x) => x && x.key === key);
+  if (j < 0) j = listings.findIndex((x) => x && !deadL(x) && sameThing(x, f, from, text));
+  if (j < 0) { const d = listings.find((x) => x && deadL(x) && sameThing(x, f, from, text) && R.wonNum(String(x.price || '')) === R.wonNum(String(f.price || ''))); if (d) return { ok: true, skipped: true, reason: 'duplicate' }; }
   if (j >= 0) {
-    const x = listings[j], also = Array.isArray(x.also) ? x.also : [], up = { ...x, checkedAt: now, raw: text.slice(0, 1500), key, fp };
-    if (from && x.from && from !== x.from && !also.includes(from)) up.also = [...also, from];
-    if (floor) up.floor = clip(floor, 60);
-    if (R.isHold(text)) up.hold = true;
+    const x = listings[j]; if (deadL(x)) return { ok: true, skipped: true, reason: 'duplicate' };
+    const also = Array.isArray(x.also) ? x.also : [], up = { ...x, checkedAt: now }, newG = from && x.from && from !== x.from && !also.includes(from);
+    if (newG) up.also = [...also, from]; if (from && !x.from) up.from = from;
+    if (floor && floor !== x.floor) up.floor = floor;
+    for (const k of ['region', 'addr', 'area', 'type', 'deal', 'kind']) if (!x[k] && f[k]) up[k] = clip(f[k], 80);
+    /* 막음은 글이 바뀌어도 이어진다. 풀어 둔 물건도 '돌리지 말라'가 다시 오면 다시 막는다 */
+    if (hold || wasHold(x)) up.hold = true;
     const wn = (v) => R.wonNum(String(v || '').replace(/\s/g, '')) || 0, ch = f.price && wn(f.price) !== wn(x.price);
+    const real = ch || newG || (from && !x.from) || (floor && floor !== x.floor) || (up.hold && x.hold !== true) || ['region', 'addr', 'area', 'type', 'deal', 'kind'].some((k) => up[k] !== x[k]);
+    /* 단톡방에서 같은 글이 연달아 올 때마다 통째로 저장하지 않는다 */
+    if (!real && now - (+x.checkedAt || 0) < 6 * 3600e3) return { ok: true, skipped: true, reason: 'duplicate', same: true };
     if (ch) {
+      up.raw = text.slice(0, 1500); up.key = key; up.fp = fp;
       up.price = clip(f.price, 60); up.priceHist = [...(x.priceHist || []), { p: x.price, at: x.checkedAt || x.createdAt }].slice(-10); up.priceNew = now;
       if (x.price && String(x.title).includes(x.price)) up.title = String(x.title).split(x.price).join(up.price);
       if (x.features && x.price) up.features = up.info = featOf(text, l);
       if (x.tier === '두고') up.tier = '';
       if (Array.isArray(conf.seen)) conf.seen = conf.seen.filter((id) => id !== x._id);
       for (const m of data.matches) if (m && m.lid === x._id && (m.status === '대기' || m.status === '예약')) { m.status = '대기'; m.why = '가격 변동 — 문구 확인'; }
-    }
-    listings.splice(j, 1); listings.unshift(up);
-    return { ok: true, added: false, merged: true, priceChanged: !!ch, title: up.title };
+    } else up.again = (+x.again || 0) + 1;
+    listings[j] = up; if (ch) { listings.splice(j, 1); listings.unshift(up); }
+    return ch ? { ok: true, added: false, merged: true, priceChanged: true, title: up.title } : { ok: true, skipped: true, reason: 'duplicate', refreshed: true };
   }
   const features = featOf(text, l);
   const listing = {
     _id: 'imp-' + fp,
     title: clip(f.title, 120), region: clip(f.region, 60), addr: clip(f.addr, 80),
-    type: clip(f.type, 30), deal: clip(f.deal, 20), price: clip(f.price, 60), floor: clip(floor, 60), area: clip(f.area, 60),
+    type: clip(f.type, 30), deal: clip(f.deal, 20), price: clip(f.price, 60), floor, area: clip(f.area, 60),
     features, url: /^https:\/\//.test(f.url || '') ? clip(f.url, 400) : '', score: 0, reason: '',
     from, also: [], verdict: '', status: '유효', raw: text.slice(0, 1500), createdAt: now, checkedAt: now,
     fp, key, src: srcLabel, kind: clip(f.kind, 30), zone: clip(l.zone, 30), info: features, time: kstTime(now),
-    ...(f.want ? { wantX: clip(f.want, 60) } : {}), ...(f.hold ? { hold: true } : {}), ...(l.warn && l.warn.length ? { warn: l.warn.filter((w) => /확인/.test(w)).slice(0, 3).map((w) => clip(w, 80)) } : {}),
+    ...(f.want ? { wantX: clip(f.want, 60) } : {}), ...(hold ? { hold: true } : {}), ...(l.warn && l.warn.length ? { warn: l.warn.filter((w) => /확인/.test(w)).slice(0, 3).map((w) => clip(w, 80)) } : {}),
   };
   if (listings.some((x) => x && x._id === listing._id)) listing._id += '-' + now.toString(36);
   listings.unshift(listing);
@@ -221,61 +243,95 @@ async function applyIntake(data, b, now) {
 }
 const full = (d) => { d = d || {}; const A = (v) => (Array.isArray(v) ? v.slice() : []); return { listings: A(d.listings), people: A(d.people), links: A(d.links), matches: A(d.matches).map((m) => ({ ...m })), conf: d.conf && typeof d.conf === 'object' ? { ...d.conf } : {} }; };
 /* 따로 적어 둔 글 가운데 아직 매물장에 없는 것을 모두 합친다. own = 방금 적은 글(목록에 늦게 보일 수 있어 직접 넘긴다) */
-async function drain(kv, own) {
-  const names = new Map(); if (own) names.set(own.id, own.b);
-  /* 목록 보기는 하루 횟수가 정해져 있다 — 막혀도 방금 온 글은 합친다. 나머지는 다음에 합쳐진다 */
+async function drain(kv, own, baseTag) {
+  const names = new Map(); for (const o of own || []) names.set(o.id, o.b);
+  /* 목록 보기는 하루 횟수가 정해져 있다 — 막혀도 방금 온 것은 합친다. 나머지는 다음에 합쳐진다 */
   if (typeof kv.list === 'function') try { let c; for (let p = 0; p < 5; p++) { const r = await kv.list({ prefix: INP, ...(c ? { cursor: c } : {}) }); for (const k of r.keys || []) { const id = k.name.slice(INP.length); if (!names.has(id)) names.set(id, null); } if (r.list_complete !== false || !r.cursor) break; c = r.cursor; } } catch (_) {}
-  const cur = await read(kv), data = full(cur.data), had = new Set(Array.isArray(data.conf.inDone) ? data.conf.inDone : []), todo = [...names.keys()].filter((id) => !had.has(id)).sort();
+  const cur = await read(kv), data = full(cur.data), had = new Set(Array.isArray(data.conf.inDone) ? data.conf.inDone : []), old = Date.now() - 4 * 86400e3, tOf = (id) => +id.split('-')[0] || 0;
+  const order = (a, b) => tOf(a) - tOf(b) || (a < b ? -1 : 1), todo = [...names.keys()].filter((id) => !had.has(id)).sort(order);
   if (!todo.length) return { cur, res: {} };
-  const res = {}, ok = [];
-  for (const id of todo) {
+  /* 늦게 발견한 옛 수정이 그 뒤의 수정을 덮지 않게, 그보다 나중 수정(…p)은 차례대로 한 번 더 얹는다 */
+  const run = [...todo, ...[...names.keys()].filter((id) => had.has(id) && id.endsWith('p') && order(id, todo[0]) > 0)].sort(order);
+  const res = {}, ok = []; let ren = false;
+  for (const id of run) {
     let b = names.get(id); if (!b) { try { b = JSON.parse((await kv.get(INP + id)) || 'null'); } catch (_) { b = null; } }
-    if (!b || !b.text) continue;
-    try { res[id] = await applyIntake(data, b, +id.split('-')[0] || Date.now()); } catch (e) { res[id] = { ok: true, skipped: true, reason: 'parse_error', why: String((e && e.message) || e).slice(0, 160) }; }
-    ok.push(id);
+    if (!b || !(b.text || b.patch)) continue;
+    if (b.patch) { if (applyAll(data, b.patch)) ren = true; res[id] = { ok: true }; }
+    else try { res[id] = await applyIntake(data, b, tOf(id) || Date.now()); } catch (e) { res[id] = { ok: true, skipped: true, reason: 'parse_error', why: String((e && e.message) || e).slice(0, 160) }; }
+    if (!had.has(id)) ok.push(id);
   }
   if (!ok.length) return { cur, res };
-  if (own && ok.length === 1 && res[own.id] && res[own.id].same) { try { await kv.delete(INP + own.id); } catch (_) {} return { cur, res }; }
-  data.conf.inDone = [...had, ...ok].slice(-1500);
+  if (own && own.length === 1 && ok.length === 1 && res[own[0].id] && res[own[0].id].same) { try { await kv.delete(INP + own[0].id); } catch (_) {} return { cur, res }; }
+  data.conf.inDone = [...had, ...ok].filter((id) => tOf(id) > old);
   if (new TextEncoder().encode(JSON.stringify(data)).length > MAX) return { cur, res, big: true };
   const w = await write(kv, cur.rev + 1, data);
-  return { cur: { rev: w.rev, savedAt: w.savedAt, data }, res };
+  return { cur: { rev: w.rev, savedAt: w.savedAt, tag: w.tag, data }, res, alone: !ren && run.length === (own || []).length && cur.tag === baseTag };
 }
 async function intake(kv, b) {
   const text = String(b.text == null ? '' : b.text).trim().slice(0, 8000);
   if (!text) return out({ ok: false, code: 'bad_text' }, 400);
   /* 은행 입출금 알림(농협 입금 …원 잔액 …원)은 매물이 아니다 */
   if (/잔액/.test(text) && /(?:입금|출금|지급|이체)\s*[\d,]{4,}\s*원/.test(text) && !/평|㎡|토지|상가|건물|공장|창고|임야|아파트|주택|매매|매도/.test(text)) return out({ ok: true, skipped: true, reason: 'non_listing' });
-  /* 655 — 파서 예외를 non_listing 으로 숨기지 않는다. 비매물이면 저장하지 않고 이유(why)만 돌려준다 */
-  let l = null, perr = null, want = false; try { l = R.parseOne049(text); } catch (e) { perr = e; }
-  if (!l) {
-    if (perr) return out({ ok: true, skipped: true, reason: 'parse_error', why: String((perr && perr.message) || perr).slice(0, 160) });
-    let why = ''; try { why = R.nonListing049(text) || ''; } catch (_) {}
-    /* 「○○ 구합니다」 — 지역이나 물건 종류가 적힌 것만 찾는 글로 모은다 */
-    want = why === '구함' && !!(R.kindOf(text) || R.regionOf(text));
-    if (!want) return out({ ok: true, skipped: true, reason: 'non_listing', why });
-  } else {
-    const f = R.listingFields(l, text);
-    /* 655 — 주소·면적·가격 중 하나도 못 읽은 글은 매물로 넣지 않는다 */
-    if (!f.addr && !f.area && !f.price) return out({ ok: true, skipped: true, reason: 'non_listing', why: '물건단서없음' });
+  const mk = (t, x) => ({ text: t, sender: b.sender == null ? '' : clip(b.sender, 120), phone: clip(b.phone, 40), source: clip(b.source, 20), ...(x || {}) });
+  let many = []; try { many = R.splitMany(text); } catch (_) {}
+  const recs = many.length > 1 ? many.map((t) => mk(t)) : [];
+  if (!recs.length) {
+    /* 655 — 파서 예외를 non_listing 으로 숨기지 않는다. 비매물이면 저장하지 않고 이유(why)만 돌려준다 */
+    let l = null, perr = null; try { l = R.parseOne049(text); } catch (e) { perr = e; }
+    const f = l ? R.listingFields(l, text) : null, thin = !f || (!f.addr && !f.area && !f.price), short = text.length < 200;
+    if (thin && short && R.isHold(text)) recs.push(mk(text, { ask: 'hold' }));
+    else if (thin && short && R.isDone(text)) recs.push(mk(text, { ask: 'done' }));
+    else if (!l) {
+      if (perr) return out({ ok: true, skipped: true, reason: 'parse_error', why: String((perr && perr.message) || perr).slice(0, 160) });
+      let why = ''; try { why = R.nonListing049(text) || ''; } catch (_) {}
+      /* 「○○ 구합니다」 — 지역이나 물건 종류가 적힌 것만 찾는 글로 모은다 */
+      if (!(why === '구함' && (R.kindOf(text) || R.regionOf(text)))) return out({ ok: true, skipped: true, reason: 'non_listing', why });
+      recs.push(mk(text, { want: true }));
+    } else if (thin) return out({ ok: true, skipped: true, reason: 'non_listing', why: '물건단서없음' });   /* 655 — 주소·면적·가격 중 하나도 못 읽은 글 */
+    else recs.push(mk(text));
   }
-  /* 030 — 빈 줄로 나뉜 물건 여러 개. 토막마다 지역과 가격이 다 읽힐 때만 나눈다(하나라도 모자라면 통째로 둔다) */
-  if (!want) {
-    const cut = text.split(/\n\s*\n+/).map((x) => x.trim()).filter((x) => x.length > 7);
-    if (cut.length > 1 && cut.length <= 10) {
-      const each = cut.map((x) => { try { const p = R.parseOne049(x); return p ? R.listingFields(p, x) : null; } catch (_) { return null; } });
-      if (each.every((f) => f && f.price && (f.addr || f.region) && (f.area || f.kind)) && new Set(each.map((f) => f.region + '|' + f.addr + '|' + f.price)).size === cut.length) {
-        const t0 = Date.now(), rs = []; let last = null;
-        for (let k = 0; k < cut.length; k++) { const id2 = (t0 + k) + '-' + Math.random().toString(36).slice(2, 8), rec2 = { text: cut[k], sender: b.sender == null ? '' : clip(b.sender, 120), phone: clip(b.phone, 40), source: clip(b.source, 20) }; await kv.put(INP + id2, JSON.stringify(rec2), { expirationTtl: IN_TTL }); last = await drain(kv, { id: id2, b: rec2 }); rs.push(last.res[id2] || { added: true }); }
-        return out({ ok: true, added: rs.some((x) => x.added), split: cut.length, title: rs.map((x) => x.title).filter(Boolean).join(' / '), rev: last.cur.rev });
-      }
-    }
-  }
-  const now = Date.now(), id = now + '-' + Math.random().toString(36).slice(2, 8), rec = { text, sender: b.sender == null ? '' : clip(b.sender, 120), phone: clip(b.phone, 40), source: clip(b.source, 20), ...(want ? { want: true } : {}) };
-  await kv.put(INP + id, JSON.stringify(rec), { expirationTtl: IN_TTL });
-  const d = await drain(kv, { id, b: rec });
-  if (d.big) return out({ ok: false, code: 'too_long' }, 413);
-  return out({ ...(d.res[id] || { ok: true, added: true }), rev: d.cur.rev });
+  const own = recs.map((rec) => ({ id: newId(), b: rec }));
+  await Promise.all(own.map((o) => kv.put(INP + o.id, JSON.stringify(o.b), { expirationTtl: IN_TTL })));
+  const d = await drain(kv, own); if (d.big) return out({ ok: false, code: 'too_long' }, 413);
+  const rs = own.map((o) => d.res[o.id] || { ok: true, added: true });
+  return out(rs.length > 1 ? { ok: true, added: rs.some((x) => x.added), split: rs.length, title: rs.map((x) => x.title).filter(Boolean).join(' / '), rev: d.cur.rev } : { ...rs[0], rev: d.cur.rev });
+}
+
+/* ══ 031 — 화면에서 고친 것도 '바꾼 칸'만 따로 적어 둔 뒤 합친다 ══
+   전에는 두 기기가 거의 동시에 저장하면 둘 다 '저장됨'이 뜨고 한쪽이 사라졌다. 이제 받은 글과 같은 줄에 고친 내역을 세우고,
+   매물장에 들어간 번호(conf.inDone)로 빠진 것을 찾아 다시 합친다 */
+const J = (v) => JSON.stringify(v), isO = (v) => !!v && typeof v === 'object' && !Array.isArray(v), prim = (v) => Array.isArray(v) && v.every((x) => typeof x !== 'object');
+const byId = (v) => new Map((Array.isArray(v) ? v : []).filter((x) => x && x._id != null).map((x) => [String(x._id), x]));
+const NEST = ['tones'], IDS = ['wants', 'asks'];
+function diffRows(a, b) { const A = byId(a), B = byId(b), p = {}; for (const [id, y] of B) { const x = A.get(id); if (!x) { p[id] = { n: y }; continue; } const s = {}, d = []; for (const k of Object.keys(y)) if (J(x[k]) !== J(y[k])) s[k] = y[k]; for (const k of Object.keys(x)) if (!(k in y)) d.push(k); if (Object.keys(s).length || d.length) p[id] = { ...(Object.keys(s).length ? { s } : {}), ...(d.length ? { d } : {}) }; } for (const id of A.keys()) if (!B.has(id)) p[id] = { x: 1 }; return p; }
+function applyRows(list, p) { const M = byId(list), out1 = []; for (const x of list) { const q = x && p[x._id]; if (!q || q.n) { out1.push(x); continue; } if (q.x) continue; const y = { ...x, ...(q.s || {}) }; for (const k of q.d || []) delete y[k]; out1.push(y); } for (const id of Object.keys(p)) if (p[id].n && !M.has(id)) out1.push(p[id].n); return out1; }
+function diffAll(a, b) {
+  const p = {}; for (const k of COLS) { const r = diffRows(a[k], b[k]); if (Object.keys(r).length) p[k] = r; }
+  const ca = a.conf || {}, cb = b.conf || {}, c = {};
+  for (const k of new Set([...Object.keys(ca), ...Object.keys(cb)])) { if (k === 'inDone' || J(ca[k]) === J(cb[k])) continue;
+    if (IDS.includes(k)) c[k] = { rows: diffRows(ca[k], cb[k]) };
+    else if (NEST.includes(k) && (isO(ca[k]) || isO(cb[k]))) { const m = {}; for (const i of new Set([...Object.keys(ca[k] || {}), ...Object.keys(cb[k] || {})])) if (J((ca[k] || {})[i]) !== J((cb[k] || {})[i])) m[i] = (cb[k] || {})[i] ?? null; c[k] = { map: m }; }
+    else if ((prim(ca[k]) || ca[k] == null) && prim(cb[k])) { const x = new Set(ca[k] || []), y = new Set(cb[k]); c[k] = { add: [...y].filter((i) => !x.has(i)), del: [...x].filter((i) => !y.has(i)) }; }
+    else c[k] = cb[k] === undefined ? { gone: 1 } : { v: cb[k] }; }
+  if (Object.keys(c).length) p.conf = c; return p;
+}
+function applyAll(data, p) {
+  const taken = new Set(data.matches.map((m) => +m.no)); let ren = false;
+  /* 두 기기가 같은 번호로 보낼 글을 만들면 결과가 섞인다 — 나중 것에 새 번호를 준다 */
+  if (p.matches) for (const id of Object.keys(p.matches)) { const n = p.matches[id].n; if (n && !data.matches.some((m) => m._id === id)) { if (taken.has(+n.no)) { p.matches[id] = { n: { ...n, no: Math.max(0, ...taken) + 1 } }; ren = true; } taken.add(+p.matches[id].n.no); } }
+  for (const k of COLS) if (p[k]) data[k] = applyRows(data[k], p[k]);
+  for (const [k, q] of Object.entries(p.conf || {})) { const v = data.conf[k];
+    if (q.rows) data.conf[k] = applyRows(Array.isArray(v) ? v : [], q.rows);
+    else if (q.map) { const m = { ...(isO(v) ? v : {}) }; for (const [i, x] of Object.entries(q.map)) if (x === null) delete m[i]; else m[i] = x; data.conf[k] = m; }
+    else if (q.add) { const del = new Set(q.del); data.conf[k] = [...new Set([...(Array.isArray(v) ? v : []).filter((i) => !del.has(i)), ...q.add])].slice(-2000); }
+    else if (q.gone) delete data.conf[k]; else data.conf[k] = q.v; }
+  return ren;
+}
+/* cur 에서 next 로 바뀐 칸만 적어 두고 합친다 */
+async function commitDiff(kv, cur, next) {
+  const p = diffAll(full(cur.data), next); if (!Object.keys(p).length) return { cur, res: {}, alone: true };
+  const own = { id: newId() + 'p', b: { patch: p } }; await kv.put(INP + own.id, JSON.stringify(own.b), { expirationTtl: IN_TTL });
+  return drain(kv, [own], cur.tag);
 }
 
 /* ── Gemini: buyer-match.js 와 같은 모델 폴백 ── */
@@ -480,7 +536,7 @@ export async function onRequestPost({ request, env }) {
   try {
     if (b.mode === 'intake') { const r = await intake(kv, b); const j = await r.clone().json().catch(() => null); if (j && j.ok) await hbMark(kv, b, !!j.added); return r; }
     if (b.mode === 'ping') { await hbMark(kv, b, false); return out({ ok: true }); }
-    if (b.mode === 'load') { let c; if (b.fresh) { try { c = (await drain(kv)).cur; } catch (_) { c = await read(kv); } } else c = await read(kv); return out({ ok: true, ...c, data: dxMerge(c.data, await dxRead(kv)), hb: await hbRead(kv) }); }
+    if (b.mode === 'load') { let c; if (b.fresh) { try { c = (await drain(kv, [])).cur; } catch (_) { c = await read(kv); } } else c = await read(kv); return out({ ok: true, ...c, data: dxMerge(c.data, await dxRead(kv)), hb: await hbRead(kv) }); }
 
     if (b.mode === 'save') {
       const d = b.data;
@@ -488,14 +544,16 @@ export async function onRequestPost({ request, env }) {
       const data = { listings: d.listings, people: d.people, links: d.links, matches: d.matches, conf: d.conf && typeof d.conf === 'object' ? d.conf : {} };
       if (new TextEncoder().encode(JSON.stringify(data)).length > MAX) return out({ ok: false, code: 'too_long' }, 413);
       const cur = await read(kv);
-      if ((+b.baseRev || 0) !== cur.rev) return out({ ok: false, code: 'stale', ...cur }, 409);
-      return out(await write(kv, cur.rev + 1, data));
+      if ((+b.baseRev || 0) !== cur.rev || (b.baseTag != null && cur.tag && b.baseTag !== cur.tag)) return out({ ok: false, code: 'stale', ...cur }, 409);
+      const q = await commitDiff(kv, cur, data); if (q.big) return out({ ok: false, code: 'too_long' }, 413);
+      /* 저장하는 사이 다른 것이 같이 합쳐졌으면 합친 자료를 돌려준다 — 화면이 그것을 받아 쓴다 */
+      return out({ ok: true, rev: q.cur.rev, savedAt: q.cur.savedAt, tag: q.cur.tag, ...(q.alone ? {} : { data: q.cur.data }) });
     }
 
     /* sent — PC 발송기가 돌려준 결과(번호 배열) */
     const nums = (v) => new Set((Array.isArray(v) ? v : []).map(Number).filter(Boolean));
     const ok = nums(b.sent), bad = nums(b.failed), rep = nums(b.reply);
-    const cur = await read(kv), data = cur.data || empty(), now = Date.now(), M = data.matches || [];
+    const cur = await read(kv), data = full(cur.data), now = Date.now(), M = data.matches;
     let n = 0;
     for (const m of M) {
       const no = +m.no;
@@ -506,8 +564,8 @@ export async function onRequestPost({ request, env }) {
       else if (bad.has(no) && !['보냄', '답장'].includes(m.status)) { Object.assign(m, { status: '대기', why: '발송 실패' }); n++; }
     }
     if (!n) return out({ ok: true, rev: cur.rev, updated: 0 });
-    const w = await write(kv, cur.rev + 1, data);
-    return out({ ok: true, rev: w.rev, updated: n });
+    const w = await commitDiff(kv, cur, data);
+    return out({ ok: true, rev: w.cur.rev, updated: n });
   } catch (_) {
     return out({ ok: false, code: 'kv_fail', msg: '서버 저장에 실패했어요.' });
   }
