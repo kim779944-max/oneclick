@@ -116,7 +116,7 @@ export async function onRequestPost({ request, env }) {
     facts['금액 구분'] = `본 필지 ${rs.parcel.toLocaleString('en-US')}원 + 도로지분 ${rs.road.toLocaleString('en-US')}원 = 합계 ${rs.total.toLocaleString('en-US')}원`;
   }
   const prompt = `아래 자료는 부동산 탁상감정(현장 조사 없는 참고용 1차 진단)의 계산 결과입니다. 은행 담당자가 읽을 근거 문장을 JSON 으로만 쓰세요.
-- summary: 한국어 두 문장 이내(도로지분 반영 자료가 있으면 금액 구분 문장을 더해 세 문장까지). '기준 단가를 가져온 곳'을 기준으로 삼았다는 것과 '보정한 요인'만 자연스러운 존댓말 문장으로 풀어 씁니다(예: ○○의 중간 단가를 기준으로 삼고, ○○을 반영해 −○%를 보정했습니다). 출처를 다른 것으로 바꾸지 말고, 보정한 요인이 없으면 보정하지 않았다고 씁니다.
+- summary: 한국어 두 문장 이내(도로지분 반영 자료가 있으면 금액 구분 문장을 더해 세 문장까지, 전체 350자 안팎으로 간결하게). '기준 단가를 가져온 곳'을 기준으로 삼았다는 것과 '보정한 요인'만 자연스러운 존댓말 문장으로 풀어 씁니다(예: ○○의 중간 단가를 기준으로 삼고, ○○을 반영해 −○%를 보정했습니다). 출처를 다른 것으로 바꾸지 말고, 보정한 요인이 없으면 보정하지 않았다고 씁니다.
 - notes: 현장에서 확인할 점 0~3개, 각 한 줄.
 - 새 숫자 금지: 자료에 있는 숫자만 그대로 씁니다. 계산하거나 반올림하거나 단위를 바꾸지 마세요. 숫자가 필요 없으면 쓰지 않습니다.
 - 자료에 없는 사실, 정식 감정평가라는 표현, 대출 가능 여부는 쓰지 않습니다.
@@ -132,7 +132,7 @@ export async function onRequestPost({ request, env }) {
     if (left < 1200) break;
     try {
       const a = await ask(key, model, prompt, left);
-      const summary = String(a.summary || '').trim().slice(0, 300);
+      const summary = String(a.summary || '').trim().slice(0, 480);
       const notes = (Array.isArray(a.notes) ? a.notes : []).map((x) => String(x).trim().slice(0, 120)).filter(Boolean).slice(0, 3);
       if (!summary || newNumbers(summary, facts).length || (deal && /지가/.test(summary)) || /[_{}○]/.test(summary)) { why = summary ? 'rejected' : 'empty'; continue; }
       return json({ ok: true, model, summary, notes: notes.filter((x) => !newNumbers(x, facts).length) });
