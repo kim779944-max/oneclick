@@ -7,7 +7,7 @@
  * (Pages Functions 는 이 보존 캐시보다 먼저 실행된다. custom domain·*.pages.dev 둘 다 적용.)
  *
  * 막는 것: CLAUDE.md · CLAUDE_RESULT_*.md · 지시서큐/ · ops/reports/ · *.bak* · backup/ 폴더
- *          · .github/ · .claude/ · functions/ (저장소 내부 폴더)
+ *          · .github/ · .claude/ · functions/ · kakao-mcp/ (저장소 내부 폴더)
  */
 const BLOCK = [
   /^\/CLAUDE\.md$/i,
@@ -19,6 +19,7 @@ const BLOCK = [
   /^\/\.github(\/|$)/,
   /^\/\.claude(\/|$)/,
   /^\/functions(\/|$)/,
+  /^\/kakao-mcp(\/|$)/,
 ];
 
 export async function onRequest(context) {

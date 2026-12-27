@@ -6,10 +6,15 @@
  *   GET  /health   헬스체크 (200 · JSON)
  *   GET  /mcp      405 (서버발 SSE 스트림 없음) · DELETE /mcp 405 · OPTIONS 204 (CORS)
  *
- * 기존 Cloudflare Pages Functions `functions/mcp.js`(oneclick-4ex.pages.dev/mcp)와
+ * ※ functions/mcp.js 와 동기화 필요 — 도구 정의(이름·설명·입력 스키마)·응답 문구·
+ *   서비스 목록은 functions/mcp.js 와 같은 내용이다. 한쪽을 고치면 다른 쪽도 함께 고친다.
+ *   (kakao-mcp 쪽은 유료 문구를 제거한 무료·안내 기준만 둔다.)
+ *
+ * 기존 Cloudflare Pages Functions `functions/mcp.js`(Cloudflare 배포라면 /mcp)와
  * 도구 5종·입출력 스키마·응답 형식이 같은 독립 실행형 서버다.
- * Node.js 내장 모듈만 사용한다 — 의존성 0개, 외부 네트워크 호출 0회,
+ * Node.js 내장 모듈만 사용한다 — 의존성 0개, 외부 fetch·네트워크 호출 0회,
  * 데이터베이스·파일 쓰기 없음, 사용자 입력 저장·재전송 없음(완전 읽기 전용 안내 서버).
+ * 요청 본문·주소·인자는 로그에 남기지 않는다(경로·상태·시간만 기록).
  *
  * 환경변수: PORT(컨테이너 포트, 기본 8000) · HOST(기본 0.0.0.0)
  */
@@ -605,11 +610,6 @@ async function handleMcpPost(req, res) {
 
 function handleRequest(req, res) {
   const started = process.hrtime.bigint();
-  res.on('finish', () => {
-    const ms = Number(process.hrtime.bigint() - started) / 1e6;
-    /* 요청 본문·주소·헤더는 기록하지 않는다 (입력 미저장) — 경로·상태·시간만 */
-    process.stdout.write(`[kakao-mcp] ${req.method} ${req.url || ''} -> ${res.statusCode} (${ms.toFixed(1)}ms)\n`);
-  });
 
   const pathname = (() => {
     try {
@@ -618,6 +618,12 @@ function handleRequest(req, res) {
       return '/';
     }
   })();
+
+  res.on('finish', () => {
+    const ms = Number(process.hrtime.bigint() - started) / 1e6;
+    /* 요청 본문·주소·쿼리·헤더는 기록하지 않는다 (입력 미저장) — 경로 이름·상태·시간만 */
+    process.stdout.write(`[kakao-mcp] ${req.method} ${pathname} -> ${res.statusCode} (${ms.toFixed(1)}ms)\n`);
+  });
 
   if (req.method === 'OPTIONS') {
     sendEmpty(res, 204, { 'Content-Length': '0' });

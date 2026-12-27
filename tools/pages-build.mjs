@@ -15,6 +15,7 @@
  *   - 이름에 .bak 이 들어간 파일 (*.bak, *.bak471 …)
  *   - 이름이 backup 인 폴더 (어느 깊이든)
  *   - 프로젝트 내부: .git, .github, .claude, functions, node_modules, dist
+ *   - kakao-mcp/ (카카오 Be My Agent 플랫폼 호스팅용 MCP 서버 소스 — 사이트로 공개하지 않는다)
  *
  * functions/ 는 저장소 루트에 그대로 둔다 — Cloudflare Pages 는 저장소 루트의 functions/ 를
  * 읽어 Functions 로 올린다 (dist 안에 넣으면 정적 파일로만 올라간다).
@@ -27,7 +28,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'dist');
 
 /* 루트 바로 아래에서 통째로 빼는 폴더 */
-const SKIP_ROOT_DIRS = new Set(['.git', '.github', '.claude', 'functions', 'node_modules', 'dist', '지시서큐']);
+const SKIP_ROOT_DIRS = new Set(['.git', '.github', '.claude', 'functions', 'node_modules', 'dist', '지시서큐', 'kakao-mcp']);
 /* 어느 깊이든 빼는 폴더 이름 */
 const SKIP_DIR_NAMES = new Set(['backup']);
 /* 어느 깊이든 빼는 파일 이름 규칙 */
