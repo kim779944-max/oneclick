@@ -94,7 +94,7 @@ export async function onRequestPost({ request, env }) {
     if (pi.access) arr.push('진입로·사도 확보');
     if (pi.civilDone) arr.push('토목공사 완료');
     if (pi.targetMok) arr.push('변경 예정 지목 ' + pi.targetMok);
-    if (pi.civilCost) arr.push('투입 토목·인허가 비용 ' + pi.civilCost + '원');
+    if (pi.civilCost) arr.push('투입 토목·인허가 비용 ' + pi.civilCost.toLocaleString('en-US') + '원');
     if (pi.released.length) arr.push('공부상 제한 해제: ' + pi.released.join(', '));
     if (pi.mode === 'target') arr.push('변경 예정 지목 실거래 선례 기준이며 토목비는 별도로 더하지 않음');
     if (pi.mode === 'origPlusCost') arr.push('원지 추정가에 투입 비용을 더한 합산값');
