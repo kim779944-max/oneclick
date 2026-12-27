@@ -6,12 +6,16 @@
  *   GET  /health   헬스체크 (200 · JSON)
  *   GET  /mcp      405 (서버발 SSE 스트림 없음) · DELETE /mcp 405 · OPTIONS 204 (CORS)
  *
- * ※ functions/mcp.js 와 동기화 필요 — 도구 정의(이름·설명·입력 스키마)·응답 문구·
- *   서비스 목록은 functions/mcp.js 와 같은 내용이다. 한쪽을 고치면 다른 쪽도 함께 고친다.
+ * ※ functions/mcp.js 와 같은 도구 정의·응답 기준을 쓴다. 한쪽을 고치면 다른 쪽도 맞춘다.
  *   (kakao-mcp 쪽은 유료 문구를 제거한 무료·안내 기준만 둔다.)
  *
+ * 674 (v1.3 후보) — 카카오(공개)에서는 대표님 전용으로 돌리는 분석(추정·판정) 도구를 뺀다.
+ *   도구 4종(kts_address_diag · kts_slope_map · kts_gongbu_guide · kts_services_list)만 두고,
+ *   kts_rights_check 와 추정·판정 문구를 제거했다.
+ *   (functions/mcp.js 는 콘솔 심사 중인 v1.2 기준이라 이 후보에서는 건드리지 않는다 — v1.3 반영 때 함께 맞춘다.)
+ *
  * 기존 Cloudflare Pages Functions `functions/mcp.js`(Cloudflare 배포라면 /mcp)와
- * 도구 5종·입출력 스키마·응답 형식이 같은 독립 실행형 서버다.
+ * 입출력 스키마·응답 형식이 같은 독립 실행형 서버다(v1.3 후보는 도구 4종).
  * Node.js 내장 모듈만 사용한다 — 의존성 0개, 외부 fetch·네트워크 호출 0회,
  * 데이터베이스·파일 쓰기 없음, 사용자 입력 저장·재전송 없음(완전 읽기 전용 안내 서버).
  * 요청 본문·주소·인자는 로그에 남기지 않는다(경로·상태·시간만 기록).
@@ -23,7 +27,7 @@ import http from 'node:http';
 
 const SERVER_NAME = 'kts-oneclick-mcp';
 const SERVER_TITLE = 'KTS 원클릭 부동산 도구 안내';
-const SERVER_VERSION = '1.1.0';
+const SERVER_VERSION = '1.3.0';
 const SITE = 'https://autooneclick.com';
 const PROTOCOLS = ['2025-06-18', '2025-03-26'];
 const LATEST_PROTOCOL = PROTOCOLS[0];
@@ -89,10 +93,9 @@ function urlWithQuery(path, address) {
 /* ───────────────────────── 안내 도구 내용 ───────────────────────── */
 
 const SERVICES = [
-  { name: '종합진단', path: '/diag/', group: '부동산', summary: '주소 하나로 공시지가·면적·지목·건축물, 참고 실거래가, 경사도·맹지·사도, 3D 일조권' },
+  { name: '종합진단', path: '/kakao/', group: '부동산', summary: '주소 하나로 공시지가·면적·지목·건축물, 토지이용계획, 경사도, 3D 일조권' },
   { name: '경사도', path: '/slope/', group: '부동산', summary: '지번 한 줄 → 5m 격자 경사(°·%)·화살표 지도, 단면·A4 저장 (중개사 전용 · 평균 경사 숫자만 무료 · 그림 전체/저장/손님용 1장은 별도로 신청·문의해 주세요)' },
   { name: '4대 공부', path: '/gongbu/', group: '부동산', summary: '토지대장·건축물대장·지적도·토지이용계획·개별공시지가 한 화면, A4 가로 PDF·PNG 저장' },
-  { name: '권리분석', path: '/rights/', group: '부동산', summary: '공부·규제·경사·진입로 네 관문 판정(통과/확인 필요/미통과), A4 한 장 저장' },
   { name: '면적 그리기', path: '/area/', group: '부동산', summary: '여러 필지 포함·제외를 골라 면적을 ㎡·평으로 합산' },
   { name: '1호 통합', path: '/land/', group: '부동산', summary: '필지 면적·경사도·4대 공부를 한 화면에, A4 1장 저장' },
   { name: '3D 입체 투어', path: '/tour/', group: '부동산', summary: '사진 1~6장으로 둘러보는 실내 3D 입체 투어' },
@@ -124,7 +127,6 @@ function diagGuide(args) {
   const sun3dUrl = urlWithQuery('/diag/', address) + '&s3d=1';
   const slopeUrl = urlWithQuery('/slope/', address);
   const gongbuUrl = urlWithQuery('/gongbu/', address);
-  const rightsUrl = SITE + '/rights/';
 
   const text = [
     `KTS 원클릭 1초 토지·건물 종합진단 — ${address}`,
@@ -132,20 +134,17 @@ function diagGuide(args) {
     '',
     '한 화면에 보여 주는 것',
     '- 공시지가·면적·지목·건축물 (공개 공부·지적 자료 기반)',
-    '- 참고 실거래가 (최근 6개월 유사 면적 거래)',
-    '- 경사도·맹지·사도 (필지 경사와 도로 접면)',
-    '- 3D 드론뷰와 3D 일조권 (같은 주소로 3D 일조권 열기: ' + sun3dUrl + ')',
-    '- 등기부를 올리면 선순위 채권·대항력·최우선변제·낙찰가 안전선 계산(보증금 지킴이)',
+    '- 토지이용계획 (용도지역·지구·구역, 토지이동 사유)',
+    '- 경사도 (필지 경사)',
+    '- 지도·지적 경계와 3D 드론뷰·3D 일조권 (같은 주소로 3D 일조권 열기: ' + sun3dUrl + ')',
     '',
     '이용 방법',
     "- 주소나 지번만 넣고 '1초 진단'을 누르면 됩니다. 예: 장안동 310-4, 포천시 화현리 산 302-3",
     '- 지금은 무료이며 회원가입이 없습니다.',
-    '- 등기부 내용은 기기를 떠나지 않고 분석 직후 파기됩니다.',
     '',
     '이어서 보기',
-    `- 경사도·맹지 정밀분석: ${slopeUrl}`,
+    `- 경사도 정밀분석: ${slopeUrl}`,
     `- 4대 공부: ${gongbuUrl}`,
-    `- 토지의 권리분석: ${rightsUrl}`,
     '',
     '참고: 공개 지형·지적·공부 자료 기반 1차 참고용이며 측량·법률 판단이 아닙니다.',
   ].join('\n');
@@ -156,8 +155,8 @@ function diagGuide(args) {
     address,
     url,
     sun3dUrl,
-    relatedUrls: { slope: slopeUrl, gongbu: gongbuUrl, rights: rightsUrl },
-    shows: ['공시지가·면적·지목·건축물', '참고 실거래가', '경사도·맹지·사도', '3D 드론뷰·3D 일조권', '등기부 요약(보증금 지킴이)'],
+    relatedUrls: { slope: slopeUrl, gongbu: gongbuUrl },
+    shows: ['공시지가·면적·지목·건축물', '토지이용계획', '경사도', '지도·지적 경계', '3D 드론뷰·3D 일조권'],
     pricing: '지금은 무료 · 회원가입 없음',
     note: '공개 지형·지적·공부 자료 기반 1차 참고용 · 측량·법률 판단 아님',
   });
@@ -234,59 +233,6 @@ function gongbuGuide(args) {
   });
 }
 
-function rightsGuide(args) {
-  const raw = args && typeof args === 'object' ? args.address : undefined;
-  let address = null;
-  if (raw !== undefined) {
-    if (typeof raw !== 'string') {
-      throw rpcErr(-32602, 'Invalid params — address(주소 또는 지번)는 문자열이어야 합니다.', { field: 'address' });
-    }
-    if (raw.trim() !== '') {
-      address = cleanAddress(raw);
-      if (!address) {
-        throw rpcErr(-32602, 'Invalid params — address 는 1~200자의 문자열이어야 합니다.', { field: 'address' });
-      }
-    }
-  }
-  const url = SITE + '/rights/';
-
-  const text = [
-    `KTS 토지의 권리분석${address ? ' — ' + address : ''}`,
-    `바로가기: ${url}  (열어서 주소·지번을 입력칸에 넣으세요)`,
-    '',
-    '네 관문 — 판정은 통과 / 확인 필요 / 미통과, 판정마다 근거·수치·법조문이 붙습니다',
-    '1. 경사도 — 평균 경사 25° 이하, 25° 이상 비율 40% 이하 기준 (산지관리법 시행령 별표4)',
-    '2. 규모 — 용도지역별 개발행위허가 면적 상한 (국토계획법 시행령 제55조 제1항)',
-    '3. 행위제한 — 개발제한구역·보전산지·상수원보호구역 등 제한 구역 해당 여부',
-    '4. 진입도로 — 토지특성 도로접면과 지적도상 맞닿은 도로 필지 (건축법 제44조)',
-    '',
-    '더 보여 주는 것',
-    '- 공부 요약(토지대장·공시지가·이용계획), 경사 실측, 위치·경사도 지도·4대 공부·드론뷰 연결',
-    '- 산지면 산지 관련 항목(산지전용 허가·표고·ha당 입목축적·50년생 이상 활엽수림)이 추가됩니다.',
-    '- 개발할 면적을 일부만 넣거나 관청 확인 체크를 켜면 판정이 다시 계산됩니다.',
-    '- AI 해설은 표의 값만 풀어 씁니다.',
-    '- A4 한 장으로 보고 저장할 수 있습니다.',
-    '',
-    '주의: 참고용 사전검토입니다. 법적 판단은 공부(公簿)와 담당 관청 확인이 기준이며, 공시지가는 시세가 아닙니다.',
-  ].join('\n');
-
-  const structured = {
-    service: 'rights',
-    title: '토지의 권리분석',
-    url,
-    gates: [
-      { id: 'slope', name: '경사도', basis: '산지관리법 시행령 별표4 제2호 다목1)' },
-      { id: 'scale', name: '규모', basis: '국토계획법 시행령 제55조제1항' },
-      { id: 'use', name: '행위제한', basis: '국토계획법 제76조 · 산지관리법 제12조 등' },
-      { id: 'road', name: '진입도로', basis: '건축법 제44조' },
-    ],
-    verdicts: ['통과', '확인 필요', '미통과'],
-    note: '참고용 사전검토 · 법적 판단은 공부와 담당 관청 확인이 기준 · 공시지가는 시세가 아님',
-  };
-  if (address) structured.address = address;
-  return textResult(text, structured);
-}
-
 function servicesList(args) {
   const raw = args && typeof args === 'object' ? args.category : undefined;
   let category = '전체';
@@ -345,7 +291,7 @@ const TOOLS = [
     name: 'kts_address_diag',
     title: '주소 1초 종합진단 안내',
     description:
-      "주소나 지번 하나로 공시지가·면적·지목·건축물, 참고 실거래가, 경사도·맹지·사도, 3D 드론뷰·3D 일조권, 등기부 요약(보증금 지킴이)을 한 화면에 보여 주는 KTS 원클릭 1초 종합진단 페이지(/diag/)의 구성과 이용 안내, 주소별 바로가기 링크를 돌려줍니다. 사이트를 대신 조회하지 않는 읽기 전용 안내 도구입니다.",
+      "주소나 지번 하나로 공시지가·면적·지목·건축물, 토지이용계획, 경사도, 지도·지적 경계, 3D 드론뷰·3D 일조권을 한 화면에 보여 주는 KTS 원클릭 1초 종합진단 페이지(/kakao/)의 구성과 이용 안내, 주소별 바로가기 링크를 돌려줍니다. 사이트를 대신 조회하지 않는 읽기 전용 안내 도구입니다.",
     inputSchema: ADDRESS_SCHEMA,
     annotations: { title: '주소 1초 종합진단 안내', ...READ_ONLY },
     run: diagGuide,
@@ -367,25 +313,6 @@ const TOOLS = [
     inputSchema: ADDRESS_SCHEMA,
     annotations: { title: '4대 공부 가이드', ...READ_ONLY },
     run: gongbuGuide,
-  },
-  {
-    name: 'kts_rights_check',
-    title: '토지 권리분석 안내',
-    description:
-      '지번 하나로 공부·규제·경사·진입로를 모아 네 관문(경사도·규모·행위제한·진입도로)을 통과/확인 필요/미통과로 판정하는 토지의 권리분석 페이지(/rights/)의 관문 구성과 이용 안내를 돌려줍니다. 주소를 주면 안내에 함께 표시합니다(페이지 입력칸에 붙여넣기). 읽기 전용 안내 도구입니다.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        address: {
-          type: 'string',
-          maxLength: 200,
-          description: "선택 — 주소 또는 지번 (예: '포천시 소흘읍 이동교리 산99')",
-        },
-      },
-      additionalProperties: false,
-    },
-    annotations: { title: '토지 권리분석 안내', ...READ_ONLY },
-    run: rightsGuide,
   },
   {
     name: 'kts_services_list',
@@ -427,7 +354,7 @@ function initializeResult(params) {
       websiteUrl: SITE + '/',
     },
     instructions:
-      'KTS 원클릭(autooneclick.com)의 공개 읽기 전용 안내 도구 5개를 제공합니다. 주소·지번을 넣으면 종합진단, 경사도, 4대 공부, 권리분석 페이지의 설명과 바로가기 링크를 돌려주고, 서비스 목록을 볼 수 있습니다. 사이트를 대신 조회하거나 데이터를 저장·전송하지 않습니다.',
+      'KTS 원클릭(autooneclick.com)의 공개 읽기 전용 안내 도구 4개를 제공합니다. 주소·지번을 넣으면 종합진단, 경사도, 4대 공부 페이지의 설명과 바로가기 링크를 돌려주고, 서비스 목록을 볼 수 있습니다. 사이트를 대신 조회하거나 데이터를 저장·전송하지 않습니다.',
   };
 }
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>부동산 1초 진단 — 주소 하나로 23칸</title>
-<meta name="description" content="주소 하나로 공시지가·면적·지목·건축물, 실거래가, 경사도·맹지·사도, 3D 드론뷰를 한 화면에. 등기부를 올리면 선순위 채권·대항력·최우선변제·낙찰가 안전선까지 계산합니다.">
+<meta name="description" content="주소 하나로 공시지가·면적·지목·건축물, 토지이용계획, 경사도, 지도·3D 드론뷰를 한 화면에. 공개 공공자료 기반 1차 참고용입니다.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0b1226">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
@@ -36,7 +36,7 @@ body:has(#kakao[data-step="3"]) header .bar{display:none}
 /* 064 — 폰 결과 화면: 23칸이 스크롤 없이 한 화면에 들어오게 머리 부분만 얇게 */
 @media (max-width:600px){body:has(#kakao[data-step="2"]) header{padding:8px 0 6px}body:has(#kakao[data-step="2"]) .bar{margin-top:6px}body:has(#kakao[data-step="2"]) .prog{height:4px}#kakao[data-step="2"]{padding-top:8px}#kOut .q{margin-bottom:4px;font-size:16px;line-height:1.35}#kOut .q small{font-size:11.5px;margin-top:0}}
 main{max-width:1240px;margin:auto;padding:16px 16px calc(30px + env(safe-area-inset-bottom))}
-#kSv,#kDeed,#kCta,#kToDiag,#kNote,#kmCta,.kOld{max-width:760px;margin-left:auto!important;margin-right:auto!important}section[data-step="3"]{max-width:520px;margin:auto}
+#kSv,#kDeed,#kCta,#kToDiag,#kToAppr,#kNote,#kmCta,.kOld{max-width:760px;margin-left:auto!important;margin-right:auto!important}section[data-step="3"]{max-width:520px;margin:auto}
 /* 062 — 예전 카드는 값·저장용으로 살려 두고 화면에서만 감춘다(hidden 속성이 아니라 CSS — 저장 대상에서 빠지지 않게) */
 .kOld>.card{display:none}.kOld.all>.card,.kOld.o-map>[data-k=map],.kOld.o-price>[data-k=price],.kOld.o-price>[data-k=book]{display:block}.kOld.all>.vd{display:flex}
 section{animation:in .18s}
@@ -308,6 +308,15 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 .sheet .hb-doc .lur{grid-template-columns:52px minmax(0,1fr);gap:14px}
 .sheet .hb-doc h3{margin:0 0 2px;font-size:12.5px;font-weight:800}
 @media (max-width:360px){.grid{grid-template-columns:1fr}.two{grid-template-columns:1fr}.svb{font-size:12.5px}.svb.p{font-size:13.5px}.svb.bk{flex-basis:84px;font-size:12.5px}}
+/* 673·674 — 공개 화면(손님): 등기부·감정가/시세 추정·권리분석·맹지 판정은 대표님(관리자) 로그인에서만 보인다 */
+html[data-kadm="0"] .ka-only{display:none!important}
+html[data-kadm="1"] .ka-pub{display:none!important}
+html[data-kadm="0"] #rooms .grp[data-g="2"],html[data-kadm="0"] #rooms .grp[data-g="5"]{display:none!important}
+html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[data-i="10"],html[data-kadm="0"] #rooms .room[data-i="11"],html[data-kadm="0"] #rooms .room[data-i="12"],html[data-kadm="0"] #rooms .room[data-i="14"],html[data-kadm="0"] #rooms .room[data-i="19"],html[data-kadm="0"] #rooms .room[data-i="20"],html[data-kadm="0"] #rooms .room[data-i="21"],html[data-kadm="0"] #rooms .room[data-i="22"],html[data-kadm="0"] #rooms .room[data-i="23"],html[data-kadm="0"] #rooms .pips [data-p="3"],html[data-kadm="0"] #rooms .pips [data-p="10"],html[data-kadm="0"] #rooms .pips [data-p="11"],html[data-kadm="0"] #rooms .pips [data-p="12"],html[data-kadm="0"] #rooms .pips [data-p="14"],html[data-kadm="0"] #rooms .pips [data-p="19"],html[data-kadm="0"] #rooms .pips [data-p="20"],html[data-kadm="0"] #rooms .pips [data-p="21"],html[data-kadm="0"] #rooms .pips [data-p="22"],html[data-kadm="0"] #rooms .pips [data-p="23"]{display:none!important}
+#kDeedAsk{max-width:760px;margin:8px auto 0!important;text-align:center}
+#kAdmBox{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+#kAdmBox .btn2{margin-top:8px}
+#kAdmPin{width:100%;min-height:52px;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--off);color:var(--ink);font-family:inherit;font-size:16px}
 </style>
 </head>
 <body>
@@ -318,7 +327,13 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     <form id="kForm"><div class="kmw"><input type="text" id="kAddr" inputmode="text" enterkeyhint="search" autocomplete="off" placeholder="지번 · 주소 · 도로명을 넣어 주세요"><button type="button" class="kmclip" id="kAddrClip" aria-label="사진·PDF로 지번 읽기" title="사진·PDF로 지번 읽기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.6 5.6 0 0 1-7.9-7.9l8.9-8.9a3.7 3.7 0 0 1 5.3 5.3l-8.9 8.8a1.9 1.9 0 0 1-2.7-2.6l8.2-8.1"/></svg></button><input type="file" id="kAddrFile" accept="image/*,application/pdf" multiple hidden></div><button type="button" class="go" id="kGo" disabled>1초 진단</button></form>
     <div class="chips" id="kRecent" aria-label="최근 조회" hidden></div>
     <p class="err" id="kErr" role="alert" hidden></p>
-    <p class="hint kgo"><a href="#" id="kDeedOnly">등기부로 보증금 지킴이 →</a><a href="#" id="hbOpen">한방발급 →</a></p>
+    <p class="hint kgo"><a href="#" id="kDeedOnly" class="ka-only">등기부로 보증금 지킴이 →</a><a href="#" id="hbOpen">한방발급 →</a><a href="#" id="kAdmOpen">관리자</a></p>
+    <div id="kAdmBox" hidden>
+      <label class="t" for="kAdmPin">대표님 전용 번호 (관리자 모드)</label>
+      <input type="password" id="kAdmPin" inputmode="numeric" autocomplete="off" placeholder="번호를 넣어 주세요">
+      <button type="button" class="btn2" id="kAdmGo">열기</button>
+      <p class="hint" id="kAdmMsg" role="status"></p>
+    </div>
   </section>
   <div class="bar"><div class="prog" role="progressbar" aria-label="확인한 칸" aria-valuemin="0" aria-valuemax="100"><b id="pb"></b></div></div>
 </div></header>
@@ -338,7 +353,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       </div>
     </div>
 
-    <div class="card deed" id="kDeed">
+    <div class="card deed ka-only" id="kDeed">
       <h2>등기부 · 보증금 지킴이</h2>
       <div class="toolbtns">
         <button type="button" class="btn toolbtn" id="kDeedToggle" aria-expanded="false" aria-controls="kDeedBody">등기부 분석하기</button>
@@ -419,8 +434,10 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       </div>
     </div>
 
-    <a class="btn" id="kCta" href="/slope/" target="_blank" rel="noopener">경사도 · 맹지 정밀분석 →</a>
+    <p class="hint ka-pub" id="kDeedAsk">등기부등본·5대 공부 일괄발급이 필요하시면 별도로 신청·문의해 주세요.</p>
+    <a class="btn" id="kCta" href="/slope/" target="_blank" rel="noopener">경사도 정밀분석 →</a>
     <a class="btn todiag" id="kToDiag" href="/diag/?from=kakao_diag">무료로 계속 — 종합진단·한방발급 →</a>
+    <a class="btn todiag ka-only" id="kToAppr" href="/appraisal/" target="_blank" rel="noopener">AI 예상 감정가 보기 →</a>
     <p class="exlnk" id="kExlnk"><a id="kExArea" href="/area/" target="_blank" rel="noopener">📐 면적 그리기</a><a id="kExSlope" href="/slope/" target="_blank" rel="noopener">⛰ 경사도</a></p>
     <p class="note" id="kNote"></p>
     <div id="kmCta"></div><!-- 036 결과 하단 → 크몽 올인원 (#kNote 바깥 별도 요소) -->
@@ -488,6 +505,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/shared/multi-parcel.js?v=20261227a"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
+<script src="/master.js?v=20261218a"></script><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
 <script>
 (function (g) {
   'use strict';
@@ -500,6 +518,53 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   var VW = ((window.KTS_GOV||{}).vwKey||''), DOM = 'autooneclick.com', n = 0;
   // 등기부 1통당 2,400원(부가세 별도) · 토지+건물 2통은 2배
   var HB_PRICE = { deed: 2400, bldg: 100, land: 100, use: 100 };
+
+  /* ============================================================
+     673·674 — 대표님(관리자) 전용 구분
+     · 판별: /master.js 한 벌(기기 저장 kts_master · PIN 서버 검증 /api/master) → KTS.isMaster()
+     · 손님(비로그인): 등기부·감정가/시세 추정·권리분석·맹지 판정은 화면에서 숨긴다
+     · 대표님 로그인: 기존 그대로 보이고 [AI 예상 감정가 보기 →](/appraisal/?q=주소) 가 붙는다
+     ============================================================ */
+  function isAdm() { try { return !!(g.KTS_MASTER === true || (g.KTS && g.KTS.isMaster && g.KTS.isMaster())); } catch (e) { return false; } }
+  var PUB_HIDE = { deed: 1, meng: 1, road: 1, nbr: 1, develop: 1, sale: 1, level: 1, jeonse: 1, right: 1, case: 1 };
+  function pubRooms(res) {   /* 손님 화면: 숨긴 칸은 값·표·비고를 지우고 점수/개수에서 뺀다(칸 번호는 그대로) */
+    if (!res || isAdm()) return res;
+    res.rooms.forEach(function (x) { if (!PUB_HIDE[x.key]) return; x.s = 'ok'; x.label = '참고'; x.value = ''; x.rows = []; x.note = ''; x.list = null; x.doc = null; x.todo = ''; x.acts = []; x._hid = 1; });
+    var cnt = { ok: 0, info: 0, warn: 0, bad: 0, none: 0 }, lit = 0, bad = [];
+    res.rooms.forEach(function (x) { if (!x.s) return; lit++; if (x._hid) return; if (cnt[x.s] != null) cnt[x.s]++; if (x.s === 'bad') bad.push(x); });
+    res.counts = cnt; res.bad = bad; res.lit = lit;
+    return res;
+  }
+  function pubStrip(h) {   /* 손님 화면: 한장요약 HTML에서 시세·진입 행과 최근 실거래 표를 걷어 낸다 */
+    if (isAdm()) return h;
+    var t = String(h == null ? '' : h); if (!t) return '';
+    t = t.replace(/<div><dt>주변 시세<\/dt><dd>[^<]*<\/dd><\/div>/g, '').replace(/<div><dt>진입<\/dt><dd>[^<]*<\/dd><\/div>/g, '');
+    try {
+      var b = document.createElement('div'); b.innerHTML = t;
+      Array.prototype.forEach.call(b.querySelectorAll('.hxp'), function (x) { var h5 = x.querySelector('h5'); if (h5 && /주변 최근 실거래/.test(h5.textContent || '')) x.parentNode.removeChild(x); });
+      Array.prototype.forEach.call(b.querySelectorAll('section.hx'), function (s) {
+        if (s.querySelector('.hxp')) return;
+        var pv = s.previousElementSibling; if (pv && pv.classList && pv.classList.contains('hxT')) pv.parentNode.removeChild(pv);
+        s.parentNode.removeChild(s);
+      });
+      t = b.innerHTML;
+    } catch (e) { }
+    return t;
+  }
+  function ctaLabel() { var b = $('#kCta'); if (b) b.textContent = isAdm() ? '경사도 · 맹지 정밀분석 →' : '경사도 정밀분석 →'; }
+  function toAppr() {   /* 673 — 현재 조회 중인 주소를 그대로 넘긴다(/appraisal/?q=) */
+    var S = K.state || {}, b = $('#kToAppr'); if (!b) return;
+    var a = String(S.refined || S.addr || '').trim();
+    b.href = '/appraisal/' + (a ? '?q=' + encodeURIComponent(a) : '');
+  }
+  function admPaint() {
+    var on = isAdm();
+    try { document.documentElement.setAttribute('data-kadm', on ? '1' : '0'); } catch (e) { }
+    try { document.title = on ? '부동산 1초 진단 — 주소 하나로 23칸' : '부동산 1초 진단'; } catch (e) { }
+    var b = $('#kAdmOpen'); if (b) b.textContent = on ? '관리자 모드 ON · 잠그기' : '관리자';
+    ctaLabel();
+  }
+  admPaint();
   function err() { D.errs = +D.errs + 1; }
   g.addEventListener('error', function (e) { if (e.message) err(); });
   g.addEventListener('unhandledrejection', err);
@@ -1061,7 +1126,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       bldg: bg, use: S.use ? UI.uses(S.use, { lawIsUQ: lawIsUQ, useName: useName }) : null, useMiss: !S.use && (!!M.use || late), moves: mv,
       pnu: S.pnu || '', lad: S.lad || null, ladMiss: !!S.ladMiss || dead, chars: S.chars || [], expos: S.expos || [], expoMiss: !!S.expoMiss, expoWait: !!S.expoWait, expoPart: !!S.expoPart, at: S.bookAt || 0,
       ho: S.ho || null, expoHo: S.expoHo || [], expoHoMiss: !!S.expoHoMiss, expoHoWait: !!S.expoHoWait, hoCo: S.hoCo || [], hoCoMiss: !!S.hoCoMiss, hoCoWait: !!S.hoCoWait, flrs: S.flrs || [], flrMiss: !!S.flrMiss, flrWait: !!S.flrWait,
-      stores: S.stores || [], storeMiss: !!S.storeMiss, storeWait: !!S.storeWait, storeNote: S.storeNote || '', txList: S.txList || [], txMiss: !!S.txMiss, txWait: !!S.txWait, txWhere: S.txWhere || '', txSub: S.txSub || '',
+      stores: S.stores || [], storeMiss: !!S.storeMiss, storeWait: !!S.storeWait, storeNote: S.storeNote || '', txList: (isAdm() ? (S.txList || []) : []), txMiss: isAdm() ? !!S.txMiss : !(S.txList && S.txList.length), txWait: !!S.txWait && isAdm(), txWhere: isAdm() ? (S.txWhere || '') : '', txSub: isAdm() ? (S.txSub || '') : '',
       rings: S.rings, around: S.around || [], ringArea: S.rings && S.rings.length ? ringArea(S.rings, S.lat) : 0, ll: isFinite(+S.lat) && isFinite(+S.lon) && !!S.lat,
       slope: S.slope, slopeWhy: slopeEnd ? slopeT : '', meng: S.meng === 'suspect' && /개인 사도/.test(S.mengLine || '') ? 'priv' : S.meng || '', touch: S.touch, roadSide: S.roadSide || '',
       price: S.price, hold: S.price ? null : (S.hold || null), saleWhy: /받는 중/.test(why) ? '응답 지연' : why.split(' — ')[0].split('. ')[0], saleMiss: !!M.sale, span: (why.match(/\d{4}\.\d\d~\d{4}\.\d\d/) || [''])[0],
@@ -1091,10 +1156,10 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     }
     var c = ctxS(), hit = S.hoPicked ? null : UI.hoHit(c);
     if (hit && hit.st === 'ok') { S.hoPicked = 1; UI.hoSet(c.pnu, hit.g.key); }   /* 065 — 주소의 호를 02 양식·호별 표의 기본 선택으로 한 번만 */
-    var res = UI.rooms(c), pct = Math.round(res.lit / 23 * 100);
+    var res = pubRooms(UI.rooms(c)), pct = Math.round(res.lit / 23 * 100);
     K.rooms = res; RB.set(res); tuckCards(old, UI.isJip(c));
     $('#pb').style.width = pct + '%'; $('.prog').setAttribute('aria-valuenow', pct);
-    if (!$('#sum').hidden) { var h = UI.paperOne(c, res) + UI.acts('spr'), e = $('#kSumPaper'); if (e._h !== h) {
+    if (!$('#sum').hidden) { var h = pubStrip(UI.paperOne(c, res)) + UI.acts('spr'), e = $('#kSumPaper'); if (e._h !== h) {
         var a = document.activeElement, k = null; if (e.contains(a)) ['data-hsel', 'data-more', 'data-act'].forEach(function (n) { if (a.hasAttribute(n)) k = '[' + n + '="' + a.getAttribute(n) + '"]'; });
         e._h = h; e.innerHTML = h; if (k && (k = e.querySelector(k))) k.focus({ preventScroll: true });
       } }
@@ -1125,7 +1190,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 
   /* ---------- 결과 틀 ---------- */
   function frame(addr) {
-    var e3 = encodeURIComponent(String(addr || ''));
+    var e3 = encodeURIComponent(String(addr || '')), ad = isAdm();
     return '<p class="q">' + esc(addr) + '</p>'
       + '<div class="kOld' + (UI ? '' : ' all') + '" aria-hidden="' + !!UI + '"><div class="card vd" id="kVd"><b>한눈 판정</b><em id="kVdMiss" hidden>일부 미확인</em><span id="kVdT">조회 중…</span></div>'
       + card('book', '공시지가 · 면적 · 지목 · 건축물',
@@ -1137,9 +1202,9 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         + '<div hidden><span>건축물</span><b data-c="bldg">—</b></div></div>'
         + '<p class="s" data-c="booknote">토지대장·건축물대장을 받는 중…</p>'
         + '<p class="s" data-c="usejudge" hidden></p>'
-        + '<div class="row2" id="kAreaRow" hidden><label for="kExcl">전용면적(㎡)</label><input type="text" id="kExcl" inputmode="decimal" autocomplete="off" placeholder="예: 84.99"><span class="s">아파트·오피스텔·빌라는 전용면적을 넣어야 시세가 맞습니다. 등기부를 올리면 자동으로 채웁니다.</span></div>')
+        + (ad ? '<div class="row2" id="kAreaRow" hidden><label for="kExcl">전용면적(㎡)</label><input type="text" id="kExcl" inputmode="decimal" autocomplete="off" placeholder="예: 84.99"><span class="s">아파트·오피스텔·빌라는 전용면적을 넣어야 시세가 맞습니다. 등기부를 올리면 자동으로 채웁니다.</span></div>' : ''))
       + card('use', '토지이용계획', '<p class="s">용도지역·지구·구역과 토지이동 사유를 받는 중…</p>')
-      + card('price', '참고 실거래가',
+      + (ad ? card('price', '참고 실거래가',
         '<div class="big" data-c="sale">시세 확인 중…</div>'
         + '<p class="s" data-c="salewhy">주변 실거래를 받는 중…</p>'
         + '<div class="grid">'
@@ -1151,9 +1216,9 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         + '<p class="s" data-c="gapnote" hidden></p>'
         + '<div class="chips" data-k="kindchips"><i>유형</i>'
         + ['아파트', '오피스텔', '빌라·연립', '단독·다가구', '상가·업무', '토지'].map(function (k) { return '<span class="chip" role="button" tabindex="0" data-kind="' + k + '" aria-pressed="false">' + k + '</span>'; }).join('')
-        + '</div>')
+        + '</div>') : '')
       + card('slope', '경사도', '<p class="s">지형을 받아 경사를 계산하는 중… (1~3초)</p>')
-      + card('meng', '맹지 · 사도 지번', '<p class="s">접한 필지를 확인하는 중…</p>')
+      + (ad ? card('meng', '맹지 · 사도 지번', '<p class="s">접한 필지를 확인하는 중…</p>') : '')
       + card('map', '지도 · 3D',
         '<div class="toolbtns">'
         + '<button type="button" class="btn toolbtn" id="kMapToggle" aria-haspopup="dialog">🗺 지도 · 지적도 열기</button>'
@@ -1199,8 +1264,8 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     $('#kGuard').innerHTML = ''; $('#kDeed').classList.remove('on'); collapseTools();
     $('#kNote').innerHTML = NOTE.land;
     var enc = encodeURIComponent(a);
-    $('#kCta').textContent = '경사도 · 맹지 정밀분석 →'; $('#kCta').style.display = ''; $('#kCta').href = '/slope/?q=' + enc + '&from=kakao_slope';
-    toDiag();
+    ctaLabel(); $('#kCta').style.display = ''; $('#kCta').href = '/slope/?q=' + enc + '&from=kakao_slope';
+    toDiag(); toAppr();
     step(2); history.pushState({ k: 2 }, '');
     K.geo(a).then(function (c) {
       if (my !== seq) return;
@@ -1232,7 +1297,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       S.parcels = [{ pnu: S.pnu, jibun: S.jibun, jiga: S.jiga, area: 0, rings: rings }];   /* 공시지가 합계는 이 목록(필지들)의 합 — 필지가 여러 개로 묶이면 모두 더한다 */
       setCell('jibun', esc(jb.no) + (jb.mok ? '(' + esc(jb.mok) + ')' : ''));
       setCell('jiga', S.jiga ? num(S.jiga, 0) + '원/㎡' + (S.gosi ? ' <small>(' + esc(S.gosi) + ')</small>' : '') : '');
-      vdUpdate(); S.land = [c, my]; toDiag();
+      vdUpdate(); S.land = [c, my]; toDiag(); toAppr();
       if (g.KTSRecentAddr) KTSRecentAddr.add({ q: a2d, lat: c.lat, lon: c.lon });   /* 064 — 조회에 성공한 주소만 최근 목록 맨 앞으로 */
       set3dLinks(c.addr || a2d);
       condWait(slopeCard(rings, my), near(rings, pr, my), useCard(S.pnu, my));
@@ -1351,6 +1416,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   }
 
   function near(rings, pr, my) {
+    if (!isAdm()) return Promise.resolve();   /* 674 — 맹지 판정은 대표님 전용(손님 화면은 조회하지 않는다) */
     var S = K.state, w = 180, s = 90, e = -180, n2 = -90;
     rings.forEach(function (r) { r.forEach(function (v) { w = Math.min(w, v[0]); e = Math.max(e, v[0]); s = Math.min(s, v[1]); n2 = Math.max(n2, v[1]); }); });
     var my2 = 40 / 111132, mx = 40 / (111320 * Math.cos(s * RAD));
@@ -1535,6 +1601,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   }
   function applyKind(kind) {
     var S = K.state, my = seq; S.kind = kind; S.hold = null;
+    if (!isAdm()) { S.price = null; return; }   /* 674 — 공개 화면은 시세 추정(감정가)을 쓰지 않는다 */
     var pl = $('#kOut [data-c="perM"]'); if (pl && pl.previousElementSibling) pl.previousElementSibling.textContent = kind === '토지' ? '㎡당 단가(보정)' : '㎡당 중위';
     var wrap = $('#kOut [data-k="kindchips"]');
     if (wrap) Array.prototype.forEach.call(wrap.querySelectorAll('.chip'), function (c) { var on = c.getAttribute('data-kind') === kind; c.setAttribute('aria-pressed', on); if (on) wrap.scrollLeft = Math.max(0, c.offsetLeft - wrap.offsetLeft - 60); });
@@ -1939,7 +2006,8 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   if (g.KTS_MULTI) KTS_MULTI.nav({ page: 'kakao', root: $('#kakao'), $: $, step: function () { return +D.step; } });   /* 060 — 결과 화면에서만 헤더 ≡ */
 
   $('#kDeedOnly').addEventListener('click', function (e) {
-    e.preventDefault();    K.state = { addr: '', price: null, kind: null };
+    e.preventDefault(); if (!isAdm()) return;   /* 674 — 등기부·권리분석은 대표님 전용 */
+    K.state = { addr: '', price: null, kind: null };
     $('#kOut').innerHTML = '<div class="card"><h2>등기부만으로 진단</h2><p class="s" style="margin:0">아래에 등기부를 올리면 권리·보증금을 계산합니다. 주소를 함께 넣으면 시세·공시지가와 낙찰가까지 계산합니다.</p></div>';
     $('#kGuard').innerHTML = ''; $('#kDeed').classList.add('on');
     $('#kNote').innerHTML = NOTE.deed;
@@ -2527,6 +2595,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       var qEl = $('#kOut .q'); if (qEl) qEl.textContent = addr;
       $('#kAddr').value = addr; ready(); $('#kDeedAddr').value = addr;
       set3dLinks(addr);
+      toAppr();
       setCell('jibun', esc(it.no) + (it.mok ? '(' + esc(it.mok) + ')' : ''));
       setCell('jiga', S.jiga ? num(S.jiga, 0) + '원/㎡' + (S.gosi ? ' <small>(' + esc(S.gosi) + ')</small>' : '') : '');
       S.jimok = it.mok; condClear(); condWait(slopeCard(it.rings, my), near(it.rings, { pnu: it.pnu }, my), useCard(it.pnu, my));
@@ -2546,6 +2615,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     var qEl2 = $('#kOut .q'); if (qEl2) qEl2.textContent = addr2;
     $('#kAddr').value = addr2; ready(); $('#kDeedAddr').value = addr2;
     set3dLinks(prefix + ' ' + parcels[0].jibun);
+    toAppr();
     setCell('jibun', esc(S.jibun)); setCell('jiga', ''); setCell('bldg', ''); setCell('booknote', ''); setCell('area', ''); setCell('jigatot', '');
     Promise.all(parcels.map(function (x) {
       return K.ned('ladfrlList', x.pnu, 'ladfrlVOList', null, true).then(function (a) { x.lad = a[0] || {}; var ar = +x.lad.lndpclAr || 0; if (ar > 0) x.area = ar; }, function () { });
@@ -2708,7 +2778,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       if (hc) h += UI.hoTop(hc) + UI.ext(hc, { stat: 1 });   /* 065 — 호실·건물 값이 먼저 */
       items.forEach(function (it) { var t = itemHTML(it); h += hh && hh.st === 'ok' && it.id === 'book' ? t.replace('</h2>', '</h2><p class="s">토지 전체 기준 — ' + esc(hh.g.ho.replace(/호$/, '')) + '호 전유·공용·대지권은 위 「호실 요약」</p>') : t; });
       h += '<p class="sf">공개 지형·지적·공부 자료 기반 1차 참고용이며 법적 측량·인허가 결과가 아닙니다 · KTS 원클릭 · autooneclick.com</p></div>';
-      return h;
+      return pubStrip(h);
     }
 
     /* ---------- html2canvas ---------- */
@@ -2747,11 +2817,11 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     function chain(list, f) { var out = []; return list.reduce(function (p, x) { return p.then(function () { return f(x); }).then(function (a) { out = out.concat(a); }); }, Promise.resolve()).then(function () { return out; }); }
     function prevMain() {
       if (!mainOn()) return prevItems(pickables(), '한페이지');
-      var c = ctxS(), res = UI.rooms(c); K.preview.open(c, res, { addr: K.state.refined || addrNow(), wait: res.rooms.filter(function (x) { return !x.s; }).length });
+      var c = ctxS(), res = pubRooms(UI.rooms(c)); K.preview.open(c, res, { addr: K.state.refined || addrNow(), wait: res.rooms.filter(function (x) { return !x.s; }).length });
     }
     function prevItems(items, label) {   /* 23칸이 없는 화면(예시·등기부만)과 등기부·문자 판정 카드 */
       if (!items.length) return toast('미리 볼 항목이 없습니다');
-      var c = mainOn() ? ctxS() : null, res = c && UI.rooms(c), addr = (K.state && K.state.refined) || addrNow(), miss = 0;
+      var c = mainOn() ? ctxS() : null, res = c && pubRooms(UI.rooms(c)), addr = (K.state && K.state.refined) || addrNow(), miss = 0;
       if (!c) Array.prototype.forEach.call(document.querySelectorAll('#kOut .card[data-k]'), function (e) { if (isLoading(e)) miss++; }); else items.forEach(function (it) { if (it.room && !it.room.s) miss++; });
       openPrev({ label: label, addr: addr, port: !c, wait: miss, hc: c, hr: res, plan: function (port) {
         if (!c) return (items.some(function (it) { return it.id === 'map'; }) ? mapSnap().then(function (v) { SNAP = v; }) : Promise.resolve()).catch(function () { }).then(function () { return htmlPages(sheetHTML(items, label), port, label === '한페이지' ? '진단 결과' : items[0].title); });
@@ -3062,7 +3132,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       if (!PV) return;
       var c = PV.o.hc, res = PV.o.hr, o = PV.o.ho || PV.o;
       if (!c || !c.addr) { toast('진단 결과가 있을 때만 한글 파일로 저장할 수 있습니다'); return; }
-      if (!res && c.mode !== 'multi' && UI) { try { res = UI.rooms(c); } catch (e) { res = null; } }
+      if (!res && c.mode !== 'multi' && UI) { try { res = pubRooms(UI.rooms(c)); } catch (e) { res = null; } }
       var btn = $('#kPvHwpx'); if (btn) btn.disabled = true;
       var vals = hxValues(c, res, o);
       fetch(HX_TPL + '?v=' + HX_VER).then(function (r) { if (!r.ok) throw new Error('template ' + r.status); return r.arrayBuffer(); }).then(function (buf) {
@@ -3093,7 +3163,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     function pickPan(more) {   /* 23칸 화면 — 고를 항목을 한 곳에 모아 보여 준다(고른 칸마다 1쪽) */
       var h = '', n = 0; function row(it) { pickMap[it.id] = it; n++; return '<div class="pki"><label class="pkc"><input type="checkbox" data-pick="' + it.id + '"><span>' + esc(it.title) + '</span></label><button type="button" class="pkb" data-one="' + it.id + '" aria-label="' + esc(it.title) + ' 미리보기">미리보기</button></div>'; }
       h += '<h3>묶음 서류</h3><div class="pkg">' + row({ id: 'p-sum', title: '5대 요약' }) + row({ id: 'p-law', title: '토지·건축물 대장 확인 조서' }) + '</div>';
-      var jip = UI.isJip(ctxS()), R = K.rooms.rooms; function list(f) { return R.filter(f).map(function (x) { return row({ id: 'r-' + x.key, room: x, title: d2(x.n) + ' ' + x.name }); }).join(''); }
+      var jip = UI.isJip(ctxS()), R = K.rooms.rooms; function list(f) { return R.filter(function (x) { return !x._hid && f(x); }).map(function (x) { return row({ id: 'r-' + x.key, room: x, title: d2(x.n) + ' ' + x.name }); }).join(''); }
       function ex(x) { return jip && UI.XTRA.indexOf(x.key) >= 0; }
       UI.GR.forEach(function (t, i) { var b = list(function (x) { return x.g === i && !ex(x); }); if (b) h += '<h3>' + esc(t) + '</h3><div class="pkg">' + b + '</div>'; });
       if (jip) h += '<details><summary>추가로 확인하고 싶은 것</summary><div class="pkg">' + list(ex) + '</div></details>';
@@ -3549,10 +3619,40 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   $('#kMsgToggle').addEventListener('click', function () { setMsgOpen($('#kMsgBody').hidden); });
   $('#kAlarmToggle').addEventListener('click', function () { setAlarmOpen($('#kAlarmBody').hidden); });
 
+  /* ---------- 673·674 — 관리자(대표님) 번호 열기/잠그기 (master.js 한 벌) ---------- */
+  (function () {
+    var box = $('#kAdmBox'), pin = $('#kAdmPin'), msg = $('#kAdmMsg'), open = $('#kAdmOpen'), go = $('#kAdmGo');
+    function onMaster() {
+      admPaint();
+      if (+D.step === 2 && K.state && K.state.addr) { try { run(K.state.addr); } catch (err) { } }
+    }
+    if (open) open.addEventListener('click', function (e) {
+      e.preventDefault();
+      if (isAdm()) {
+        try { if (g.KTS && KTS.clearMaster) KTS.clearMaster(); else { g.KTS_MASTER = false; onMaster(); } } catch (err) { }
+        return;
+      }
+      if (box) { box.hidden = !box.hidden; if (!box.hidden) { try { pin.focus(); } catch (err) { } } }
+    });
+    if (go) go.addEventListener('click', function () {
+      var v = String(pin.value || '').replace(/\D/g, '');
+      if (!v) { msg.textContent = '번호를 넣어 주세요.'; return; }
+      if (!(g.KTS && KTS.verifyMaster)) { msg.textContent = '관리자 확인 도구를 불러오지 못했습니다 — 새로고침해 주세요.'; return; }
+      msg.textContent = '확인 중…'; go.disabled = true;
+      KTS.verifyMaster(v).then(function (r) {
+        go.disabled = false; pin.value = '';
+        if (r && r.ok) { msg.textContent = ''; if (box) box.hidden = true; }   /* kts:master 이벤트가 화면을 다시 그린다 */
+        else msg.textContent = (r && r.code === 'locked') ? '여러 번 틀려서 잠겼어요. 10분 뒤에 다시 해 주세요.' : '번호가 맞지 않아요.' + (r && r.left ? ' ' + r.left + '번 더 할 수 있어요.' : '');
+      }, function () { go.disabled = false; msg.textContent = '확인하지 못했습니다 — 인터넷을 확인해 주세요.'; });
+    });
+    g.addEventListener('kts:master', onMaster);
+  })();
+
   /* ---------- 시작 ---------- */
   step(1);
   if (P.get('from') === 'kakao_deed' || P.get('svc') === 'deed') setTimeout(function () {
     if (P.get('q') || P.get('addr')) return;
+    if (!isAdm()) return;   /* 674 — 등기부 단독 화면은 대표님 전용 */
     try { g.KTS_DEED.warm(); } catch (e) { }
     var e = $('#kDeedOnly'); if (e) e.click();
   }, 80);
