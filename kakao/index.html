@@ -480,13 +480,13 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
   </section>
 </main>
 <script src="/shared/gov.js?v=20261219a"></script><!--034: 공공 API 공통 접속기(키 한 곳)-->
-<script src="/shared/use-classify.js?v=20261220a"></script><!--041: 실거래 대조·토지 선례·용도 판정-->
+<script src="/shared/use-classify.js?v=20261227a"></script><!--041: 실거래 대조·토지 선례·용도 판정-->
 <script src="/shared/addr-fix.js?v=20261225a"></script><!--037: 읍·면·동 오타 보정 + 백업 주소 조회-->
 <script src="/shared/jibun-bulk.js?v=20261225a"></script>
 <script src="/shared/vision-ocr.js?v=20261225a"></script>
 <script src="/shared/recent-addr.js?v=20261225a"></script><!--064: 최근 조회 주소-->
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
-<script src="/shared/multi-parcel.js?v=20261226e"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261227a"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script>
 (function (g) {
@@ -1064,7 +1064,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       stores: S.stores || [], storeMiss: !!S.storeMiss, storeWait: !!S.storeWait, storeNote: S.storeNote || '', txList: S.txList || [], txMiss: !!S.txMiss, txWait: !!S.txWait, txWhere: S.txWhere || '', txSub: S.txSub || '',
       rings: S.rings, around: S.around || [], ringArea: S.rings && S.rings.length ? ringArea(S.rings, S.lat) : 0, ll: isFinite(+S.lat) && isFinite(+S.lon) && !!S.lat,
       slope: S.slope, slopeWhy: slopeEnd ? slopeT : '', meng: S.meng === 'suspect' && /개인 사도/.test(S.mengLine || '') ? 'priv' : S.meng || '', touch: S.touch, roadSide: S.roadSide || '',
-      price: S.price, saleWhy: /받는 중/.test(why) ? '응답 지연' : why.split(' — ')[0].split('. ')[0], saleMiss: !!M.sale, span: (why.match(/\d{4}\.\d\d~\d{4}\.\d\d/) || [''])[0],
+      price: S.price, hold: S.price ? null : (S.hold || null), saleWhy: /받는 중/.test(why) ? '응답 지연' : why.split(' — ')[0].split('. ')[0], saleMiss: !!M.sale, span: (why.match(/\d{4}\.\d\d~\d{4}\.\d\d/) || [''])[0],
       kind: S.kind || '', unit: /아파트|오피스텔|빌라/.test(S.kind || '') || (!!S.multi && S.kind !== '토지'), deed: R, owner: R && R.owner ? g.KTS_DEED.mask(R.owner) : '', guard: S.guard,
       wait: { parcel: !late && !S.rings, book: bookW, use: !late && !S.use && !M.use, slope: !late && !S.slope && !slopeEnd, meng: !late && !S.meng, sale: !late && (bookW || (!S.price && /받는 중/.test(why))) }
     };
@@ -1505,16 +1505,17 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     }
     return atchCache[key];
   }
+  function zoneTxt(v) { return v.zoneKnown ? '용도지역 다름' : '용도지역 미확인'; }   /* 091 */
   function landPrice(deals, span) {
     var S = K.state, area = S.priceArea, jt = jigaSum(), jiga = area ? jt / area : 0;
     var uses = (S.use || []).filter(function (x) { return /^(포함|저촉)$/.test(String(x.cnflcAtNm || '').trim()); }).map(useName);   /* 저촉도 용도지역·제한으로 본다 */
     var v = KTS_DEAL.landValue(deals, { town: townOf(), mok: S.jimok, zones: KTS_DEAL.zonesOf(uses), uses: uses, area: area, jiga: jiga, road: S.meng, side: S.roadSide, slope: S.slope && isFinite(+S.slope.avg) ? +S.slope.avg : null });
-    S.landBasis = v;
+    S.landBasis = v; S.hold = null;
     if (v.ok) {
       var sale = v.perM * area, adj = v.factors.map(function (f) { return f[0] + ' ' + (f[1] > 0 ? '+' : f[1] < 0 ? '−' : '') + Math.abs(f[1]) + '%(' + esc(f[2]) + ')'; }).join(' · ');
       S.price = { sale: sale, perM: v.perM, n: v.n, where: v.where, kind: '토지', basis: v };
       setCell('sale', fmt(sale) + ' <small>추정</small>');
-      setCell('salewhy', (v.similar ? esc(v.where) + ' 같은 지목·' + (v.sameZone ? '' : '비슷한 ') + '용도지역 선례 ' + v.n + '건 기준' : '유사 선례 부족 — ' + esc(v.where) + ' 토지 혼합 기준 ' + v.n + '건') + ' (' + span + ' · 면적 ±25%)<br>' + perTxt(v.perM) + ' × ' + num(area, 2) + '㎡ = ' + fmt(sale));
+      setCell('salewhy', (v.zoneOff ? esc(v.where) + ' ' + zoneTxt(v) + ' · 같은 지목 선례 ' + v.n + '건 기준' : v.similar ? esc(v.where) + ' 같은 지목·' + (v.sameZone ? '' : '비슷한 ') + '용도지역 선례 ' + v.n + '건 기준' : '유사 선례 부족 — ' + esc(v.where) + ' 토지 혼합 기준 ' + v.n + '건') + ' (' + span + ' · 면적 ±25%)<br>' + perTxt(v.perM) + ' × ' + num(area, 2) + '㎡ = ' + fmt(sale));
       setCell('perM', perTxt(v.perM)); setCell('cnt', v.n + '건'); gemeLine();
       var e = $('#kOut [data-c="gapnote"]'), old = v.similar && e && !e.hidden ? e.innerHTML : '';   /* 혼합 기준일 때는 '저평가 후보'라고 말하지 않는다 */
       setCell('gapnote', '<b>보정</b> 선례 중위 ' + perTxt(v.base) + ' → ' + adj + ' → ' + perTxt(v.perM) + '<br><small>보정률은 당사가 정한 참고 기준이며 감정평가가 아닙니다.</small>' + (old ? '<br>' + old : ''));
@@ -1522,17 +1523,18 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     }
     S.price = null; setCell('perM', ''); setCell('cnt', '');
     if (v.hold) {
-      setCell('sale', '시세 추정 보류 <small>공시지가 기준</small>');
-      setCell('salewhy', '공시지가 ' + perTxt(jiga) + ' × ' + num(area, 2) + '㎡ = ' + fmt(jt) + ' (참고용)');
+      S.hold = { limits: v.limits || [], reason: v.reason, jiga: jiga, jigaTotal: jt, area: area };   /* 091 — 추정을 안 하는 이유를 화면에 남긴다 */
+      setCell('sale', '추정 생략 <small>담보가치 희박</small>');
+      setCell('salewhy', '담보가치 희박 — ' + (v.limits.length ? v.limits.map(esc).join(' · ') : '주변 거래와 공시지가가 크게 차이') + '<br>' + (jt ? '공시지가 ' + perTxt(jiga) + ' × ' + num(area, 2) + '㎡ = ' + fmt(jt) + ' (참고용)' : '공시지가 자료 없음'));
       gemeLine();
-      setCell('gapnote', v.limits.length ? '개발 제한(' + v.limits.map(esc).join(' · ') + ')으로 주변 일반 토지 실거래를 선례로 쓰지 않았습니다 — 공시지가 기준으로 보세요.' : '주변 거래 단가가 공시지가와 크게 벌어져(3배 초과 또는 0.3배 미만) 선례로 쓰지 않았습니다 — 공시지가 기준으로 보세요.');
+      setCell('gapnote', v.limits.length ? '추천 용도가 성립하지 않아 시세 추정을 생략했습니다 — 공시지가 기준으로 보세요.' : '주변 거래 단가가 공시지가와 크게 벌어져(3배 초과 또는 0.3배 미만) 선례로 쓰지 않았습니다 — 공시지가 기준으로 보세요.');
       return;
     }
     setCell('sale', ''); setCell('salewhy', '최근 6개월에 비슷한 면적(±25%) 거래가 3건이 안 됩니다 — 시세를 직접 넣어 주세요.');
     setCell('cnt', v.found ? v.found + '건' : ''); gemeLine();
   }
   function applyKind(kind) {
-    var S = K.state, my = seq; S.kind = kind;
+    var S = K.state, my = seq; S.kind = kind; S.hold = null;
     var pl = $('#kOut [data-c="perM"]'); if (pl && pl.previousElementSibling) pl.previousElementSibling.textContent = kind === '토지' ? '㎡당 단가(보정)' : '㎡당 중위';
     var wrap = $('#kOut [data-k="kindchips"]');
     if (wrap) Array.prototype.forEach.call(wrap.querySelectorAll('.chip'), function (c) { var on = c.getAttribute('data-kind') === kind; c.setAttribute('aria-pressed', on); if (on) wrap.scrollLeft = Math.max(0, c.offsetLeft - wrap.offsetLeft - 60); });

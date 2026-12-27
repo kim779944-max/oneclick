@@ -766,10 +766,11 @@
       var hq = hoHit(c), hqq = hq && hq.st === 'ok' ? quota(c, hq.g) : null;
       var hoJ = p && p.ho && hqq && hqq.st === 'ok' && hqq.m2 && c.jiga > 0 ? Math.round(hqq.n * c.jiga) : 0;
       var unitL = c.unit || !!(p && p.ho && !hoJ), jtL = hoJ || jt, r0 = p && p.sale && jtL ? jtL / p.sale * 100 : 0;
-      add('sale', M ? 'none' : W.sale ? '' : p ? 'info' : 'none', M ? NQ : p ? p.where + ' ' + p.n + '건 · ㎡당 ' + per(p.perM) : '자료 없음 — ' + (c.saleWhy || '시세를 받지 못했습니다'), null,
-        p && p.ho ? '최근 6개월 같은 동 집합상가 매매 중 이 호 전유면적 ±25% 안의 거래로 ㎡당 중위를 내어 × 이 호 전유면적 기준입니다. 감정평가가 아닙니다.' : '최근 6개월 같은 시·군·구 실거래(면적 ±25%) 기준입니다. 보정률은 당사 참고 기준이며 감정평가가 아닙니다.', { acts: M || W.sale ? [] : (c.saleMiss ? ['re:sale'] : []).concat(c.kind ? ['price'] : []) });
+      var sh = !M && !p && c.hold ? c.hold : null, shw = sh ? (sh.limits && sh.limits.length ? sh.limits.join(' · ') : '') : '';   /* 091 — 추정 생략은 '자료 없음'이 아니라 주의 */
+      add('sale', M ? 'none' : W.sale ? '' : p ? 'info' : sh ? 'warn' : 'none', M ? NQ : sh ? '담보가치 희박 · 추정 생략 — ' + (shw || '공시지가 기준 참고') : p ? p.where + ' ' + p.n + '건 · ㎡당 ' + per(p.perM) : '자료 없음 — ' + (c.saleWhy || '시세를 받지 못했습니다'), sh ? [['공시지가', c.jiga ? '㎡당 ' + num(c.jiga) + '원' : '확인 필요'], ['공시지가 총액', c.jigaTotal ? won(c.jigaTotal) : '확인 필요'], ['생략 사유', shw || '주변 거래와 공시지가가 크게 차이'], ['안내', '공시지가 기준 참고 — 시세 추정 생략']] : null,
+        sh ? '추천 용도가 성립하지 않는 임야·맹지·도로는 시세를 추정하지 않고 공시지가를 참고로 보여 드립니다.' : p && p.ho ? '최근 6개월 같은 동 집합상가 매매 중 이 호 전유면적 ±25% 안의 거래로 ㎡당 중위를 내어 × 이 호 전유면적 기준입니다. 감정평가가 아닙니다.' : '최근 6개월 같은 시·군·구 실거래(면적 ±25%) 기준입니다. 보정률은 당사 참고 기준이며 감정평가가 아닙니다.', { acts: M || W.sale ? [] : (c.saleMiss && !sh ? ['re:sale'] : []).concat(c.kind ? ['price'] : []) });
       add('level', M ? 'none' : W.sale ? '' : unitL ? 'none' : r0 ? (r0 >= 100 ? 'warn' : 'info') : 'none',
-        M ? NQ : unitL ? (c.unit ? '해당 없음 — 공시지가는 단지·건물 전체 기준' : '해당 없음 — 호의 대지권 공시지가 미확인') : r0 ? (hoJ ? '대지권 공시지가가 시세의 ' + num(r0, r0 < 10 ? 1 : 0) + '%' : '공시지가가 시세의 ' + num(r0) + '%') : '자료 없음 — 시세 미확인',
+        M ? NQ : sh ? '해당 없음 — 시세 추정 생략' : unitL ? (c.unit ? '해당 없음 — 공시지가는 단지·건물 전체 기준' : '해당 없음 — 호의 대지권 공시지가 미확인') : r0 ? (hoJ ? '대지권 공시지가가 시세의 ' + num(r0, r0 < 10 ? 1 : 0) + '%' : '공시지가가 시세의 ' + num(r0) + '%') : '자료 없음 — 시세 미확인',
         [[hoJ ? '대지권 공시지가' : '공시지가 합계', hoJ ? won(hoJ) : jt ? won(jt) : M ? '미조회' : '미확인'], ['추정 시세', p ? won(p.sale) : M ? '미조회' : '미확인'], ['비율', r0 && !unitL ? num(r0, r0 < 10 ? 1 : 0) + '%' : '계산하지 않음'], ['판단', unitL ? '집합·단지는 한 세대 시세와 비교하지 않음' : r0 >= 100 ? '추정 시세가 공시지가보다 낮음 — 거래 조건 확인' : r0 ? '추정 시세가 공시지가보다 높음' : '비교할 시세 없음']],
         (hoJ ? '대지권 공시지가는 이 호의 대지권 면적 × ㎡당 공시지가로 환산한 값입니다. ' : '') + '시세는 실거래 보정 추정입니다. 감정평가가 아닙니다.', { todo: r0 >= 100 ? '시세가 공시지가보다 낮은 이유 확인' : '' });
       var isLand = M ? !!b && !b.miss && !b.raw && !bn : c.kind === '토지' && !(b && b.miss), q = c.guard;

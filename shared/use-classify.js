@@ -88,7 +88,8 @@
   }
   var NEIGH = [['보전관리', '생산관리'], ['농림', '자연환경보전'], ['보전녹지', '생산녹지', '자연녹지'], ['제1종일반주거', '제2종일반주거'], ['제2종일반주거', '제3종일반주거']];
   function nearZone(a, b) { return NEIGH.some(function (g) { return g.indexOf(a) >= 0 && g.indexOf(b) >= 0; }); }
-  var HARD = /보전산지|임업용산지|공익용산지|개발제한구역/;
+  var HARD = /(^|[^준])보전산지|임업용산지|공익용산지|개발제한구역|개발행위허가제한지역|자연보전권역/;
+  var NOUSE = { '도': '도로(도)', '구': '구거(구)', '천': '하천(천)' };   /* 091 — 지목만으로 추천 용도가 성립하지 않는 땅 */
   function limits(t) {   /* 개발 제한 사유 — 하나라도 있으면 일반 토지 거래와 섞지 않는다 */
     var a = [], z = t.zones || [];
     if (t.road === 'suspect') a.push('맹지 의심');
@@ -106,7 +107,8 @@
     var r = f.reduce(function (p, x) { return p * (1 + x[1] / 100); }, 1);
     return { list: f, rate: Math.max(0.5, Math.min(1.5, r)) };
   }
-  /* t: {town, mok, zones[], uses[], area, jiga, road, side, slope} → {ok, perM, …} | {hold:true, …} | {none:true} */
+  /* t: {town, mok, zones[], uses[], area, jiga, road, side, slope} → {ok, perM, …} | {hold:true, reason, …} | {none:true}
+     091 — 지목을 알면 같은 지목 선례만 쓴다(다른 지목이 섞이면 임야가 대지값으로 튄다). zoneOff: 용도지역을 맞추지 못한 선례 */
   function landValue(deals, t) {
     var L = (deals || []).filter(function (x) { return s(x.cdealType) !== 'O' && !s(x.shareDealingType); }).map(function (x) {
       var ar = n(x.dealArea), amt = n(x.dealAmount) * 1e4;
@@ -118,22 +120,23 @@
     function zSame(x) { return zs.indexOf(x.zone) >= 0; }
     function zNear(x) { return zSame(x) || zs.some(function (z) { return nearZone(z, x.zone); }); }
     function far(v) { return t.jiga > 0 && (v > t.jiga * 3 || v < t.jiga * 0.3); }
-    var sim = me && zs.length ? L.filter(function (x) { return x.mok === me; }) : [], dropped = 0, pick = null;
-    function take(a, scope, where, sameZone, similar) {
+    if (NOUSE[me]) return { hold: true, limits: [NOUSE[me]], dropped: 0, found: L.length, reason: '담보가치 희박' };
+    var sim = me ? L.filter(function (x) { return x.mok === me; }) : [], dropped = 0, pick = null;
+    function take(a, scope, where, sameZone, similar, zoneOff) {
       if (a.length < 3) return false;
       var m = med(a.map(function (x) { return x.v; })); if (far(m)) { dropped = Math.max(dropped, a.length); return false; }
-      pick = { a: a, base: m, scope: scope, where: where, sameZone: sameZone, similar: similar }; return true;
+      pick = { a: a, base: m, scope: scope, where: where, sameZone: sameZone, similar: similar, zoneOff: !!zoneOff }; return true;
     }
     take(sim.filter(function (x) { return town(x) && zSame(x); }), 'town', s(t.town), true, true) ||
       take(sim.filter(function (x) { return eupOk(x) && zSame(x); }), 'eup', eup, true, true) ||
       take(sim.filter(zSame), 'sgg', '같은 시·군·구', true, true) ||
       take(sim.filter(zNear), 'sgg', '같은 시·군·구', false, true) ||
+      (!(zs.length && lim.length) && take(sim, 'sgg', '같은 시·군·구', false, true, true)) ||   /* 제한된 땅에 다른 용도지역 거래를 붙이지 않는다 */
       lim.length > 0 ||
-      take(L.filter(town), 'town', s(t.town), false, false) ||
-      take(L, 'sgg', '같은 시·군·구', false, false);
-    if (!pick) return (lim.length || dropped) && t.jiga > 0 ? { hold: true, limits: lim, dropped: dropped, found: sim.length } : { none: true, limits: lim, found: L.length };
+      (!me && (take(L.filter(town), 'town', s(t.town), false, false) || take(L, 'sgg', '같은 시·군·구', false, false)));
+    if (!pick) return (lim.length || dropped) && t.jiga > 0 ? { hold: true, limits: lim, dropped: dropped, found: sim.length, reason: '담보가치 희박' } : { none: true, limits: lim, found: L.length };
     var f = factors(t, pick.sameZone, pick.scope);
-    return { ok: true, perM: Math.round(pick.base * f.rate), base: Math.round(pick.base), n: pick.a.length, where: pick.where, similar: pick.similar, sameZone: pick.sameZone, factors: f.list, rate: f.rate, limits: lim, dropped: dropped };
+    return { ok: true, perM: Math.round(pick.base * f.rate), base: Math.round(pick.base), n: pick.a.length, where: pick.where, similar: pick.similar, sameZone: pick.sameZone, zoneOff: pick.zoneOff, zoneKnown: zs.length > 0, factors: f.list, rate: f.rate, limits: lim, dropped: dropped };
   }
 
   /* ---------- 3. 건물 용도 — 전세·대출 전 확인 ---------- */
