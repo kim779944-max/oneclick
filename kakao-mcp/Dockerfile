@@ -1,7 +1,19 @@
 # KTS 원클릭 — 카카오 Be My Agent 플랫폼 호스팅용 MCP 서버 (Streamable HTTP)
 # Node 내장 모듈만 사용(의존성 0개 · npm install 없음) · 외부 API 0 · 사용자 입력 저장 0 · 읽기 전용 안내
 #
-# Dockerfile 경로: kakao-mcp/Dockerfile — 빌드 컨텍스트는 저장소 루트 기준(COPY kakao-mcp/...)
+# Dockerfile 경로: kakao-mcp/Dockerfile
+# 빌드 컨텍스트가 저장소 루트(kakao-mcp/... 가 보임)든 Dockerfile 폴더(kakao-mcp/ 자체)든
+# 둘 다 빌드되도록 소스를 찾아 /out 으로 모은다(1단계에서만 읽고 최종 이미지에는 2파일만 복사).
+FROM node:22-alpine AS src
+
+COPY . /ctx
+RUN set -eu; \
+    if [ -f /ctx/kakao-mcp/server.mjs ]; then SRC=/ctx/kakao-mcp; \
+    elif [ -f /ctx/server.mjs ]; then SRC=/ctx; \
+    else echo "server.mjs not found in build context"; exit 1; fi; \
+    mkdir -p /out; \
+    cp "$SRC/server.mjs" "$SRC/package.json" /out/
+
 FROM node:22-alpine
 
 ENV NODE_ENV=production \
@@ -9,8 +21,8 @@ ENV NODE_ENV=production \
 
 WORKDIR /app
 
-COPY kakao-mcp/package.json ./package.json
-COPY kakao-mcp/server.mjs ./server.mjs
+COPY --from=src /out/package.json ./package.json
+COPY --from=src /out/server.mjs ./server.mjs
 
 RUN chown -R node:node /app
 USER node
