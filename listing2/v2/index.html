@@ -104,7 +104,7 @@ body.sheet :is(input,textarea,select,pre){background:#fff;color:#111}body.sheet 
   <button id="lamps" type="button" aria-label="문자·카톡·인터넷 수신 상태"></button>
   <span id="act0"></span>
   <button class="btn" id="menuBtn" aria-label="메뉴" aria-expanded="false">☰</button>
-  <div id="menu" hidden><div id="acts"><button id="aSave">저장</button><button id="aPrint">인쇄</button><button id="aExit">나가기</button><button id="aHelp" aria-label="단추 설명 보기">?</button></div><button data-go="sent">보낸 물건</button><button data-go="todo">보낼 것</button><button data-go="list">내 매물 전체</button><button id="mDiag" data-go="diag">1초 진단</button><button data-go="dxall">물건 전체 진단</button><button data-go="reread">받은 글 다시 읽기</button><button data-go="mycard">내 전자명함</button><button data-go="add">직접 넣기</button><button data-go="people">사람</button><button data-go="rel">아는 사이</button><button data-go="log">보낸 기록</button><button data-go="set">설정</button><button data-go="care">인맥관리</button></div>
+  <div id="menu" hidden><div id="acts"><button id="aSave">저장</button><button id="aPrint">인쇄</button><button id="aExit">나가기</button><button id="aHelp" aria-label="단추 설명 보기">?</button></div><button data-go="sent">보낸 물건</button><button data-go="todo">보낼 것</button><button data-go="list">내 매물 전체</button><button data-go="fix">정리할 것</button><button id="mDiag" data-go="diag">1초 진단</button><button data-go="dxall">물건 전체 진단</button><button data-go="reread">받은 글 다시 읽기</button><button data-go="mycard">내 전자명함</button><button data-go="add">직접 넣기</button><button data-go="people">사람</button><button data-go="rel">아는 사이</button><button data-go="log">보낸 기록</button><button data-go="set">설정</button><button data-go="care">인맥관리</button></div>
 </header>
 <p id="note" hidden></p>
 <p id="stopNote" hidden>발송을 멈춰 두었어요. <button class="btn" data-go="set">설정에서 풀기</button></p>
@@ -120,6 +120,7 @@ body.sheet :is(input,textarea,select,pre){background:#fff;color:#111}body.sheet 
 <section id="s-new" class="scr">
   <div id="callBox"></div>
   <button id="pull" class="btn pri wide">불러오기</button>
+  <div class="sw" id="oldBox" hidden><input type="checkbox" id="oldToo"><label for="oldToo">2주 지난 것까지 정리하기 <span class="meta" id="oldN"></span></label></div>
   <p id="pullMsg" class="meta" role="status" style="font-size:16px"></p>
   <div id="newBox"></div>
 </section>
@@ -136,7 +137,7 @@ body.sheet :is(input,textarea,select,pre){background:#fff;color:#111}body.sheet 
   <div id="logBox" style="margin-top:12px"></div>
 </section>
 <section id="s-list" class="scr" hidden>
-  <input id="lq" type="search" placeholder="지역·종류로 찾기" aria-label="매물 찾기">
+  <input id="lq" type="search" placeholder="지역·종류·준 사람·가격으로 찾기" aria-label="매물 찾기">
   <div id="lTier" class="tabs"></div><div id="listBox" style="margin-top:12px"></div>
 </section>
 <section id="s-item" class="scr" hidden><div id="itemBox"></div></section>
@@ -145,9 +146,10 @@ body.sheet :is(input,textarea,select,pre){background:#fff;color:#111}body.sheet 
 <section id="s-dxall" class="scr" hidden>
   <p class="meta">매물장 물건을 하나씩 1초 진단에 넣어 보고, 안 되는 것과 이유를 모아요.</p>
   <div class="row"><button class="btn f o" id="dxGo">전부 진단하기</button><button class="btn f" id="dxBad">안 된 것만 다시</button></div><p id="dxMsg" class="meta" role="status"></p><div id="dxBox"></div></section>
+<section id="s-fix" class="scr" hidden><p class="meta" style="font-size:16px">누르기 전에는 아무것도 안 바뀌어요. 바꾼 뒤에도 [되돌리기]가 나와요.</p><div id="fixBox"></div></section>
 <section id="s-reread" class="scr" hidden>
   <p class="meta">받은 글을 새 규칙으로 다시 읽어, 지금 적힌 것과 다른 물건만 보여요. 누르기 전에는 아무것도 안 바뀌어요.</p>
-  <div class="row"><button class="btn f o" id="rrGo" hidden>고른 것 바꾸기</button><button class="btn f" id="rrUndo" hidden>되돌리기</button></div><p id="rrMsg" class="meta" role="status"></p><div id="rrBox"></div></section>
+  <div class="row"><button class="btn f o" id="rrGo" hidden>고른 것 바꾸기</button><button class="btn f" id="rrUndo" hidden>되돌리기</button></div><div class="sw"><input type="checkbox" id="rrTidy"><label for="rrTidy">AI가 정리한 물건도 비교하기 <span class="meta">체크는 안 된 채로 나와요</span></label></div><p id="rrMsg" class="meta" role="status"></p><div id="rrBox"></div></section>
 <section id="s-mycard" class="scr" hidden><iframe id="mcF" title="내 전자명함"></iframe></section>
 <section id="s-send" class="scr" hidden>
   <div id="sendHead"></div>
@@ -192,8 +194,8 @@ body.sheet :is(input,textarea,select,pre){background:#fff;color:#111}body.sheet 
   <p><button id="stopBtn" class="btn warn wide">긴급 멈춤</button></p><p id="stopMsg" class="meta"></p>
   <details class="fold" data-k="src"><summary>문자·카톡 골라 보기</summary><div id="srcBox"></div></details>
   <details class="fold" data-k="me"><summary>내 이름·말투</summary>
-    <label for="cAg">중개법인 이름</label><input id="cAg">
-    <label for="cPh">법인 대표 번호 (착신 전환)</label><input id="cPh" inputmode="tel">
+    <label for="cAg">글 끝에 넣을 이름</label><input id="cAg" placeholder="김○○">
+    <label for="cPh">글 끝에 넣을 번호</label><input id="cPh" inputmode="tel">
     <div class="row"><button id="cSave" class="btn pri f">저장</button><span id="cMsg" class="meta"></span></div>
     <h2>내 말투</h2>
     <p class="meta">평소 보낸 카톡·문자를 10~20개 붙여넣으면 그 말투로 글을 써요. 이름·전화번호는 지우고 넣으세요.</p>
@@ -257,14 +259,23 @@ const snap=()=>({listings:L,people:P,links:R,matches:M,conf});
 const sortAll=()=>{L.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));P.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));M.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))};
 const applySnapshot=d=>{d=d||{};L=d.listings||[];P=d.people||[];R=d.links||[];M=d.matches||[];conf=d.conf||{};for(const i of conf.seen||[])seenS.add(i);sortAll();ready=true;setTimeout(bcMerge,300);
   if(!document.activeElement?.closest('#s-set'))fill();later()};
+/* 030 — 마지막으로 서버와 같았던 모습(BASE). 다른 기기나 새 매물이 먼저 저장됐으면, 여기서 내가 바꾼 칸만 골라 최신 자료 위에 다시 얹는다 */
+let BASE='';const setBase=d=>{try{BASE=JSON.stringify(d)}catch{BASE=''}};
+const rebase=(theirs)=>{const b=BASE?JSON.parse(BASE):null;if(!b)return null;const t=theirs||{},me=snap(),out={},S=v=>JSON.stringify(v);
+  for(const k of ['listings','people','links','matches']){const B=new Map((b[k]||[]).map(x=>[x._id,x])),mine=me[k]||[],have=new Set(mine.map(x=>x._id)),got=new Map((t[k]||[]).map(x=>[x._id,x]));
+    for(const x of mine){const o=B.get(x._id),y=got.get(x._id);if(!o){if(!y)got.set(x._id,x);continue}if(!y)continue;const c={};for(const f of new Set([...Object.keys(x),...Object.keys(o)]))if(S(x[f])!==S(o[f]))c[f]=x[f];if(Object.keys(c).length)got.set(x._id,{...y,...c})}
+    for(const id of B.keys())if(!have.has(id))got.delete(id);out[k]=[...got.values()]}
+  const o=b.conf||{},c={...(t.conf||{})};for(const f of new Set([...Object.keys(me.conf||{}),...Object.keys(o)]))if(f!=='inDone'&&S((me.conf||{})[f])!==S(o[f])){if(f==='wants'){const w=new Map(((t.conf||{}).wants||[]).map(x=>[x._id,x])),mw=new Set(((me.conf||{}).wants||[]).map(x=>x._id));for(const x of o.wants||[])if(!mw.has(x._id))w.delete(x._id);c.wants=[...w.values()]}else c[f]=me.conf[f]}
+  out.conf=c;return out};
 const saved=()=>sync(`저장됨 · rev ${REV} · ${hm(Date.now())}`);
 const saveLocal=()=>{dirty=false;try{localStorage.setItem(LS,JSON.stringify(snap()));sync('이 기기에만 저장됨 · '+hm(Date.now()))}catch{sync('저장 공간이 가득 찼어요 — 설정에서 내보내기를 눌러 주세요')}};
 const goLocal=t=>{LOCAL=true;note(t)};
 const scheduleSave=()=>{dirty=true;sortAll();later();if(STALE)return;sync('저장 중…');clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,LOCAL?100:1200)};
-const saveNow=async()=>{clearTimeout(saveTimer);saveTimer=0;if(!dirty||STALE)return;if(LOCAL)return saveLocal();if(saving)return;
-  saving=true;dirty=false;let j=null;try{j=await post({mode:'save',baseRev:REV,data:snap()})}catch{}saving=false;
-  if(j&&j.ok){REV=j.rev;retried=false;if(dirty)scheduleSave();else saved();return}
+let rebN=0;const saveNow=async()=>{clearTimeout(saveTimer);saveTimer=0;if(!dirty||STALE)return;if(LOCAL)return saveLocal();if(saving)return;
+  saving=true;dirty=false;const sent=JSON.stringify(snap());let j=null;try{j=await post({mode:'save',baseRev:REV,data:JSON.parse(sent)})}catch{}saving=false;
+  if(j&&j.ok){REV=j.rev;BASE=sent;rebN=0;retried=false;if(dirty)scheduleSave();else saved();return}
   dirty=true;const c=j&&j.code;
+  if(c==='stale'&&rebN<4){const d=rebase(j.data);if(d){rebN++;REV=j.rev;setBase(j.data);applySnapshot(d);dirty=true;sync('새로 온 것과 합치는 중…');saveTimer=setTimeout(saveNow,300);return}}
   if(c==='stale'){STALE=j;sync('저장 안 됨');$('#note').hidden=false;$('#note').innerHTML='다른 기기에서 먼저 바뀌었어요. 최신 자료를 불러온 뒤, 방금 이 기기에서 고친 것은 다시 넣어 주세요. <button class="btn" id="getNew">최신 불러오기</button>';return}
   if(c==='bad_token')return reLogin();
   if(c==='kv_missing'||c==='no_pin'){goLocal(c==='no_pin'?NOPIN:NOKV);return saveLocal()}
@@ -272,11 +283,12 @@ const saveNow=async()=>{clearTimeout(saveTimer);saveTimer=0;if(!dirty||STALE)ret
   if(retried){retried=false;sync('저장 실패 — 인터넷을 확인하고 다시 고쳐 주세요');note('아직 서버에 저장되지 않은 내용이 있어요. 창을 닫기 전에 설정에서 내보내기를 눌러 두세요.');return}
   retried=true;sync('저장 실패 — 다시 시도합니다');saveTimer=setTimeout(saveNow,5000)};
 const NOPIN='서버 로그인이 아직 준비되지 않았어요 — 이 기기에만 저장됩니다',NOKV='서버 저장이 연결되지 않았어요 — 이 기기에만 저장됩니다';
-$('#note').addEventListener('click',e=>{if(e.target.id!=='getNew'||!STALE)return;const s=STALE;STALE=null;dirty=false;REV=s.rev;note('');applySnapshot(s.data);saved()});
+$('#note').addEventListener('click',e=>{if(e.target.id!=='getNew'||!STALE)return;const s=STALE;STALE=null;dirty=false;REV=s.rev;note('');applySnapshot(s.data);setBase(s.data);saved()});
 const localData=()=>{try{return JSON.parse(lsGet(LS)||'null')}catch{return null}};
-const load=async()=>{if(LOCAL||STALE)return;lastLoad=Date.now();let j=null;try{j=await post({mode:'load'})}catch{}
+let freshAt=0;/* fresh = 따로 적어 둔 글까지 합쳐 달라는 표시. 처음 열 때·불러오기·5분마다 */
+const load=async()=>{if(LOCAL||STALE)return;lastLoad=Date.now();let j=null;try{j=await post({mode:'load',...(!ready||tidying||Date.now()-freshAt>3e5?{fresh:true}:{})})}catch{}if(j&&j.ok)freshAt=!ready||tidying||Date.now()-freshAt>3e5?Date.now():freshAt;
   if(j&&j.ok&&j.hb){hb=j.hb;lamps()}if(j&&j.ok){if(ready&&(dirty||saving||saveTimer))return;   /* 고치는 중이면 덮지 않는다 — 저장할 때 rev 로 가려진다 */
-    if(!ready||j.rev!==REV){REV=j.rev;const mine=!j.rev&&!j.data&&localData();applySnapshot(mine||j.data);if(mine)return scheduleSave()}saved();return}
+    if(!ready||j.rev!==REV){REV=j.rev;const mine=!j.rev&&!j.data&&localData();applySnapshot(mine||j.data);setBase(mine?{}:snap());if(mine)return scheduleSave()}saved();return}
   const c=j&&j.code;if(c==='bad_token')return reLogin();
   if(c==='kv_missing'||c==='no_pin'){goLocal(c==='no_pin'?NOPIN:NOKV);applySnapshot(localData());sync('이 기기에만 저장');return}
   if(!ready){sync('자료를 불러오지 못했어요');note('자료를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.')}};
@@ -298,8 +310,12 @@ const PT=[['친한','친한 사람'],['거래','거래하는 사람'],['지켜',
 const tName=(T,k)=>(T.find(x=>x[0]===k)||[])[1]||'';
 const canSend=p=>!!p&&(p.tier==='친한'||p.tier==='거래');
 const pRank=p=>({친한:0,거래:1,지켜:3,버림:4})[p&&p.tier]??2,lRank=l=>({꼭:0,보낼:1,두고:3,버림:4})[l.tier]??2;
+/* 030 — 준 사람이 '다른 데 돌리지 말라'고 한 물건. 풀기 전에는 어디로도 안 나간다 */
+const RE_HOLD=/돌리[지마]\s*(?:마|말|않)|돌리마|(?:공유|유출|전달|배포|광고)\s*(?:금지|하지\s*(?:마|말))|비공개\s*(?:물건|매물)|보안\s*(?:유지|부탁)|혼자만\s*(?:보|아)/;
+const isHold=l=>!!l&&(l.hold===true||l.hold==null&&RE_HOLD.test(l.raw||''));
 const badFrom=l=>pOf(l.from)?.tier==='버림';
 const tierBox=(T,v)=>`<div class="tiers">${T.map(([k,t])=>`<button class="btn" data-tier="${k}" aria-pressed="${k===(v||'')}">${k===v?'✓ ':''}${t}</button>`).join('')}</div>`;
+const badAddr=l=>/\d\s*(?:억|천만|만\s*원)/.test(l.addr||'')&&!/(?:동|리|가|로|길)\s*(?:산\s*)?\d/.test(l.addr||'');
 const pOf=id=>P.find(p=>p._id===id);const lOf=id=>L.find(l=>l._id===id);
 const hon=p=>p?(p.hon||((p.name||'')+' 사장님')):'';
 /* 616 — 숫자 점수 대신 좋다·보통·별로. 새 판단이 없으면 옛 점수로 환산하고, 둘 다 없으면(문자로 바로 들어온 것) 빈칸 */
@@ -334,7 +350,7 @@ const fresh=l=>(l.status||'유효')==='유효'&&(Date.now()-(l.checkedAt||l.crea
 /* 받는 사람 사이 간격: 이미 잡힌 예약과 최소 10분 띄움 */
 const spaced=t=>{let x=t;const taken=M.filter(m=>['예약','대기'].includes(m.status)).map(m=>m.at||0).sort((a,b)=>a-b);
   for(const y of taken)if(Math.abs(y-x)<10*60000)x=y+(10+Math.random()*8)*60000;return x};
-const makeMatch=async(l,pid,from,now,k)=>{const p=pOf(pid);if(!canSend(p)||l.tier==='버림'||already(l._id,pid))return 0;
+const makeMatch=async(l,pid,from,now,k)=>{const p=pOf(pid);if(!canSend(p)||l.tier==='버림'||isHold(l)||already(l._id,pid))return 0;
   const g=grade(from,pid);if(g==='C'&&M.some(m=>m.lid===l._id&&m.pid===pid&&m.status==='막힘'))return 0;const hotStop=M.some(m=>m.pid===pid&&m.status==='답장'&&now-(m.replyAt||0)<3*864e5);
   const st=g==='C'?'막힘':(!p.ok||conf.review!==false||hotStop?'대기':(g==='A'&&autoFor(p)?'예약':'대기'));
   const why=g==='C'?(from===pid?'물건 준 사람 본인':'직접 소통 사이'):!p.ok?'동의 전':hotStop?'답장 온 손님 — 직접 응대':(conf.review!==false?'내 확인 대기':g==='B'?'B 주의':'');
@@ -359,7 +375,7 @@ $('#inGo').addEventListener('click',async()=>{
     step='저장';
     for(const o of items){if(!o||typeof o!=='object')continue;
       const nw={floor:str(o.입금가,60).trim(),title:noFloor(str(o.title,120)),region:str(o.region,60),addr:str(o.addr,80),type:str(o.type,30),deal:str(o.deal,20),price:str(o.price,60),area:str(o.area,60),features:noFloor(str(o.features,200)),url:/^https:\/\//.test(o.url||'')?str(o.url,400):'',score:Math.max(0,Math.min(100,Math.round(+o.score||0))),reason:str(o.reason,80),grade:str(o.판단||o.judge||'',10).trim()};
-      if(nw.floor&&numK(nw.floor)===numK(nw.price))nw.price='';
+      nw.wantX=str(o.원함,60);if(RE_HOLD.test(t)&&items.length===1)nw.hold=true;if(nw.floor&&numK(nw.floor)===numK(nw.price))nw.price='';
       let l;
       if(o.same&&lids.has(o.same)){const old=lOf(o.same);const pat={checkedAt:now,raw:t.slice(0,1500),also:[...new Set([...(old.also||[]),from].filter(Boolean))]};
         if(o.status==='완료')pat.status='완료';if(nw.addr&&!old.addr)pat.addr=nw.addr;if(nw.floor)pat.floor=nw.floor;
@@ -417,7 +433,7 @@ $('#xCmd').addEventListener('click',async()=>{const el=$('#xMsg');if(!ok(el))ret
   const now=Date.now(),k=dayKey(now);const today=M.filter(m=>(m.sentAt&&dayKey(m.sentAt)===k)||(m.status==='전달'&&dayKey(m.handAt||0)===k));
   const cap=Math.max(0,(+conf.cap||20)-today.length);const gotToday=new Set(today.map(m=>m.pid));
   const due=[];for(const m of M.filter(m=>m.status==='예약'&&(m.at||0)<=now).sort((a,b)=>heat(b.pid)-heat(a.pid)||a.at-b.at)){
-    if(due.length>=cap)break;if(gotToday.has(m.pid))continue;const l=lOf(m.lid);if(!l||!fresh(l)||!canSend(pOf(m.pid)))continue;gotToday.add(m.pid);due.push(m)}
+    if(due.length>=cap)break;if(gotToday.has(m.pid))continue;const l=lOf(m.lid);if(!l||isHold(l)||!fresh(l)||!canSend(pOf(m.pid)))continue;gotToday.add(m.pid);due.push(m)}
   if(!due.length){el.textContent=cap?'지금 보낼 예약 건이 없어요.':'오늘 전체 한도를 다 썼어요.';return}
   const t=`[자동매물장 발송 — 지인 1:1]
 업무폰 파라오의 문자 앱과 PC 카카오톡(발송기)으로 아래 메시지를 보내 줘. 광고 표기나 수신거부 번호는 넣지 마 — 다 아는 지인·기존 손님에게 1:1로 보내는 것이다.
@@ -473,9 +489,9 @@ $('#tGo').addEventListener('click',async()=>{const el=$('#tMsg'),t=$('#tSamp').v
 
 /* ══ 여기부터 간단 화면 ══ */
 const go=h=>{enter(h);location.hash=h};
-const SCR=['new','care','sent','todo','log','list','add','people','rel','set','diag','mycard','dxall','reread'];
+const SCR=['fix','new','care','sent','todo','log','list','add','people','rel','set','diag','mycard','dxall','reread'];
 const scr=()=>{const h=location.hash.slice(1),m=/^(item|send|person|whom|goods|card|diag)-(.+)$/.exec(h);return m?{s:m[1],id:decodeURIComponent(m[2])}:{s:SCR.includes(h)?h:h==='graph'?'rel':'new'}};
-const TITLE={new:'자동매물장',care:'인맥관리',sent:'보낸 물건',whom:'이 물건이 간 사람',goods:'이 사람이 받은 물건',todo:'보낼 것',list:'내 매물 전체',log:'보낸 기록',item:'물건',card:'물건표',diag:'1초 진단',mycard:'내 전자명함',dxall:'물건 전체 진단',reread:'받은 글 다시 읽기',send:'누구에게 보낼까요',add:'매물 넣기',people:'사람',person:'사람',rel:'아는 사이',set:'설정'};
+const TITLE={fix:'정리할 것',new:'자동매물장',care:'인맥관리',sent:'보낸 물건',whom:'이 물건이 간 사람',goods:'이 사람이 받은 물건',todo:'보낼 것',list:'내 매물 전체',log:'보낸 기록',item:'물건',card:'물건표',diag:'1초 진단',mycard:'내 전자명함',dxall:'물건 전체 진단',reread:'받은 글 다시 읽기',send:'누구에게 보낼까요',add:'매물 넣기',people:'사람',person:'사람',rel:'아는 사이',set:'설정'};
 /* 615 — 뒤로 1번 = 정해진 윗화면 1칸. 지나온 기록은 되짚지 않는다.
    hn = 이 화면이 방문 기록의 몇 번째인지(새로 연 화면은 state 가 비어 있다). 폰 뒤로가기로 더 작은 번호에 닿으면 그 칸을 윗화면으로 바꿔 그린다 */
 /* 물건·사람은 눌러 들어온 화면으로 돌아간다 */
@@ -484,7 +500,7 @@ const parentOf=c=>['send','card','diag'].includes(c.s)&&c.id?'item-'+encodeURICo
 const enter=h=>{const t=/^(item|person|whom|goods)-/.exec(h);if(!t)return;const c=scr(),me=c.id?c.s+'-'+encodeURIComponent(c.id):c.s,ar=['whom','goods'].includes(c.s);
   if(t[1]==='item'){if(['new','list','todo','sent','log'].includes(c.s)||ar)came.item=me}else if(t[1]==='person'){if(c.s!=='person')came.person=me}else if(!ar)came.sent=me};
 let here=scr(),hn=Number.isInteger(history.state?.n)?history.state.n:0;history.replaceState({n:hn},'');
-const moved=()=>{if(here.s==='mycard'&&scr().s!=='mycard')load();here=scr();pick.clear();mapSel=null;$('#cq').value='';$('#mkMsg').textContent='';render();scrollTo(0,0)};
+const moved=()=>{sel=null;if(here.s==='mycard'&&scr().s!=='mycard')load();here=scr();pick.clear();mapSel=null;$('#cq').value='';$('#mkMsg').textContent='';render();scrollTo(0,0)};
 const swap=h=>history.replaceState({n:hn},'','#'+h);
 addEventListener('popstate',()=>{const n=history.state?.n;
   if(!Number.isInteger(n)){hn++;history.replaceState({n:hn},'')}
@@ -504,7 +520,7 @@ let tt=0;const toast=(t,undo)=>{const b=$('#toast');b.querySelector('span').text
 let did=new Set();try{did=new Set(JSON.parse(sessionStorage.getItem('kts_l2_did')||'[]'))}catch{}
 const didAdd=id=>{did.add(id);try{sessionStorage.setItem('kts_l2_did',JSON.stringify([...did].slice(-200)))}catch{}};
 const put=(id,p)=>db.doc('matches/'+id).update(p);
-const wait=()=>M.filter(m=>['대기','예약','전달'].includes(m.status)&&m.grade!=='C'&&canSend(pOf(m.pid)));
+const wait=()=>M.filter(m=>['대기','예약','전달'].includes(m.status)&&m.grade!=='C'&&canSend(pOf(m.pid))&&!isHold(lOf(m.lid)));
 const word={대기:'확인 기다림',예약:'보낼 순서 잡힘',전달:'PC에 넘김'};
 const digits=p=>String(p?.phone||'').replace(/\D/g,'');
 
@@ -515,17 +531,18 @@ const SK='kts_l2n_seen',SRCK='kts_l2n_src';let seenS;try{seenS=new Set(JSON.pars
 let seenT=0;const seenKeep=()=>{const v=[...seenS].slice(-2000);try{localStorage.setItem(SK,JSON.stringify(v))}catch{}return v.filter(i=>{const l=lOf(i);return l&&Date.now()-(l.createdAt||0)<30*864e5}).slice(-600)};
 const pushSeen=async()=>{if(LOCAL||STALE||!TOKEN||!ready)return;if(tidying||dirty||saving||saveTimer){seenT=setTimeout(pushSeen,3000);return}
   for(let i=0;i<2;i++){conf={...conf,seen:seenKeep()};saving=true;let j=null;try{j=await post({mode:'save',baseRev:REV,data:snap()})}catch{}saving=false;
-    if(j&&j.ok){REV=j.rev;break}if(j&&j.code==='stale'&&!dirty){REV=j.rev;applySnapshot(j.data);continue}break}
+    if(j&&j.ok){REV=j.rev;if(!dirty)setBase(snap());break}if(j&&j.code==='stale'&&!dirty){REV=j.rev;applySnapshot(j.data);setBase(j.data);continue}break}
   if(dirty)scheduleSave()};
 const seen=id=>{if(seenS.has(id)||!ready)return;seenS.add(id);conf={...conf,seen:seenKeep()};clearTimeout(seenT);seenT=setTimeout(pushSeen,4000)};
 let srcOff=new Set((lsGet(SRCK)||'').split(',').filter(Boolean));
 const srcOk=l=>!srcOff.has(l.src||'');
 /* 폰에서 저절로 들어와 아직 AI가 안 본 것 */
-const raws=()=>L.filter(l=>l.raw&&!l.tidyAt&&!gradeOf(l)&&!l.verdict&&!l.tier&&!badFrom(l)&&fresh(l)&&srcOk(l));
+const rawAll=()=>L.filter(l=>l.raw&&(l.status||'유효')==='유효'&&!l.tidyAt&&!gradeOf(l)&&!l.verdict&&!l.tier&&!badFrom(l)&&srcOk(l)),raws=()=>rawAll().filter(l=>oldToo||fresh(l));
+let oldToo=false;$('#oldToo').addEventListener('change',e=>{oldToo=e.target.checked;renderNew();renderBar()});
 const isNew=l=>(l.status||'유효')==='유효'&&!seenS.has(l._id)&&!l.tier&&srcOk(l)&&fresh(l)&&!M.some(m=>m.lid===l._id&&AR[m.status]);   /* 아직 안 열어 보고 안 보낸, 2주 안의 매물 */
 const gdChip=l=>{const g=gradeOf(l);if(l.tier)return `<span class="gd ${l.tier==='꼭'?'a':l.tier==='보낼'?'b':''}">${tName(LT,l.tier).replace(' 물건','')}</span>`;return g?`<span class="gd ${g==='좋다'?'a':g==='보통'?'b':''}">${g}</span>`:l.raw&&!l.tidyAt?'<span class="gd">정리 전</span>':''};
 const sentN=l=>M.filter(m=>m.lid===l._id&&['보냄','답장','전달'].includes(m.status)).length;
-const newCard=l=>{const n=sentN(l),s=l.status||'유효';return `<button class="card" data-go="item-${esc(l._id)}">${gdChip(l)}<b class="t">${esc(l.title)}</b><span class="meta">${esc([l.price||'가격 모름',l.area].filter(Boolean).join(' · '))}${l.floor?`<span class="own"> · 입금가 ${esc(l.floor)}</span>`:''}</span><br class="own"><span class="meta own">${esc([l.src,pOf(l.from)?.name,hm(l.createdAt)].filter(Boolean).join(' · '))}</span>${s!=='유효'?`<span class="chip">${esc(s)}</span>`:fresh(l)?'':'<span class="chip r">오래됨</span>'}${l.dup?'<span class="chip">같은 물건 있음</span>':''}${n?`<span class="chip o">→ ${n}명 보냄</span>`:''}</button>`};
+const newCard=l=>{const n=sentN(l),s=l.status||'유효';return `<button class="card" data-go="item-${esc(l._id)}">${gdChip(l)}<b class="t">${esc(l.title)}</b><span class="meta">${esc([l.price||'가격 모름',l.area].filter(Boolean).join(' · '))}${l.priceNew&&Date.now()-l.priceNew<3*864e5&&(l.priceHist||[]).length?` <span class="chip o">${esc(l.priceHist[l.priceHist.length-1].p||'')}에서 바뀜</span>`:''}${l.floor?`<span class="own"> · 입금가 ${esc(l.floor)}</span>`:''}</span><br class="own"><span class="meta own">${esc([l.src,pOf(l.from)?.name,hm(l.createdAt)].filter(Boolean).join(' · '))}</span>${isHold(l)?'<span class="chip r">돌리지 말 것</span>':''}${l.doneAsk?'<span class="chip r">끝났다는 글 옴</span>':''}${badAddr(l)?'<span class="chip r">주소 확인</span>':''}${s!=='유효'?`<span class="chip">${esc(s)}</span>`:fresh(l)?'':'<span class="chip r">오래됨</span>'}${l.dup?'<span class="chip">같은 물건 있음</span>':''}${n?`<span class="chip o">→ ${n}명 보냄</span>`:''}</button>`};
 /* 보낸 물건 — 화살표 */
 const AR={보냄:['#ff6b00','보냄'],답장:['#7fe0b8','문의 왔어요'],전달:['#ffa347','PC에 넘김'],대기:['#7d90b3','아직 안 보냄'],예약:['#7d90b3','보낼 예정']};
 const flows=()=>M.filter(m=>AR[m.status]&&m.grade!=='C'&&lOf(m.lid)&&pOf(m.pid));
@@ -555,11 +572,14 @@ const drawPc=()=>{const box=$('#pc');if(!box||getComputedStyle(box).display==='n
 $('#pcMap').addEventListener('click',e=>{const g=e.target.closest('[data-to]');go(g?g.dataset.to:'sent')});addEventListener('resize',()=>drawPc());
 let newMore=30;
 const renderAsk=()=>{$('#callBox').innerHTML=asked().map(p=>`<div class="askc"><button class="card" data-go="person-${esc(p._id)}"><b class="t">${esc(hon(p))}<span class="chip o">문의 왔어요</span></b><span class="meta">${esc(lOf(askM(p._id)?.lid)?.title||'')}</span></button><button class="x" data-down="${esc(p._id)}" aria-label="${esc(hon(p))} 내리기">✕</button></div>`).join('');};
-const renderNew=()=>{if(ready)renderAsk();const box=$('#newBox');$('#pull').disabled=tidying||!ready;
+const renderNew=()=>{if(ready)renderAsk();const box=$('#newBox');$('#pull').disabled=tidying||!ready;const nOld=ready?rawAll().filter(l=>!fresh(l)).length:0;$('#oldBox').hidden=!nOld;$('#oldN').textContent=`${nOld}건 · 약 ${Math.max(1,Math.ceil(nOld*GAPMS/6e4))}분 걸려요`;
   if(!ready){box.innerHTML='<p class="empty">불러오는 중…</p>';return}
   const o={좋다:0,보통:1,'':2,별로:3},v=L.filter(isNew).sort((a,b)=>o[gradeOf(a)]-o[gradeOf(b)]||(b.createdAt||0)-(a.createdAt||0)),bad=v.filter(l=>gradeOf(l)==='별로'||badFrom(l)),all=v.filter(l=>!bad.includes(l)),/* 오늘(이 기기 날짜) 온 것은 판단과 상관없이 맨 위에, 늦게 온 것부터 */d0=new Date().setHours(0,0,0,0),tdy=all.filter(l=>(l.createdAt||0)>=d0).sort((a,b)=>b.createdAt-a.createdAt),good=all.filter(l=>!tdy.includes(l)),w=wait().length,top=L.filter(l=>l.tier==='꼭'&&(l.status||'유효')==='유효');
-  box.innerHTML=(top.length?`<h2>꼭 잡을 물건 ${top.length}건</h2>`+top.slice(0,10).map(newCard).join(''):'')+(tdy.length?`<h2>오늘 온 매물 ${tdy.length}건</h2>`+tdy.map(newCard).join(''):'')+(good.length?`<h2>${tdy.length?'그 전에 온':'새'} 매물 ${good.length}건</h2>`+good.slice(0,newMore).map(newCard).join('')+(good.length>newMore?`<button class="btn wide" id="newMore">더 보기 (${good.length-newMore})</button>`:''):tdy.length?'':'<p class="empty">새 매물이 없어요.</p>')
+  const dn=L.filter(l=>l.doneAsk&&(l.status||'유효')==='유효'&&l.tier!=='버림'),wt=conf.wants||[],fixN=fixCount();
+  box.innerHTML=(dn.length?`<h2>끝났다는 글이 온 물건 ${dn.length}건</h2>`+dn.map(newCard).join(''):'')+(top.length?`<h2>꼭 잡을 물건 ${top.length}건</h2>`+top.slice(0,10).map(newCard).join(''):'')+(tdy.length?`<h2>오늘 온 매물 ${tdy.length}건</h2>`+tdy.map(newCard).join(''):'')+(good.length?`<h2>${tdy.length?'그 전에 온':'새'} 매물 ${good.length}건</h2>`+good.slice(0,newMore).map(newCard).join('')+(good.length>newMore?`<button class="btn wide" id="newMore">더 보기 (${good.length-newMore})</button>`:''):tdy.length?'':'<p class="empty">새 매물이 없어요.</p>')
    +(bad.length?`<details class="fold" ${op('bad')}><summary>뒤로 뺀 것 ${bad.length}건 (별로·버린 사람)</summary>${bad.map(newCard).join('')}</details>`:'')
+   +(wt.length?`<details class="fold" ${op('wants')}><summary>찾는 글 ${wt.length}건 (구해 달라는 글)</summary>${wt.map(x=>`<div class="card"><span class="meta">${esc([x.src,pOf(x.from)?.name,hm(x.at)].filter(Boolean).join(' · '))}</span><p style="margin:4px 0 8px;white-space:pre-wrap">${esc(x.text)}</p><div class="row">${x.from&&pOf(x.from)?`<button class="btn f" data-go="person-${esc(x.from)}">이분 보기</button>`:''}<button class="btn f" data-wdel="${esc(x._id)}">지우기</button></div></div>`).join('')}</details>`:'')
+   +(fixN?`<div class="links"><button class="ln" data-go="fix"><b>정리할 것 ${fixN}</b><span>겹친 물건, 매물 아닌 글, 같은 분</span></button></div>`:'')
    +(w||flows().length?`<div class="links">${w?`<button class="ln" data-go="todo"><b>보낼 것 ${w}</b><span>글이 써져 있어요</span></button>`:''}${flows().length?'<button class="ln" data-go="sent"><b>보낸 물건</b><span>누구에게 뭘 보냈나</span></button>':''}</div>`:'');};
 $('#callBox').addEventListener('click',async e=>{const b=e.target.closest('[data-down]');if(!b||!ready)return;const p=pOf(b.dataset.down);if(!p)return;const was=p.touchAt||0,up=t=>db.doc('people/'+p._id).update({touchAt:t});await up(Date.now());render();toast(hon(p)+' — 사람으로 옮겼어요',()=>{up(was);render()})});
 /* 문의(답장) 온 사람: 3일 안, 아직 연락 안 한 사람만 */
@@ -570,13 +590,13 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-touch]');i
   if(a.dataset.k==='kakao'){navigator.clipboard?.writeText(p.name||'').then(()=>toast(`"${p.name}" 이름을 복사했어요. 카톡 검색에 붙여넣으세요`)).catch(()=>{})}
   if(+p.care)db.doc('people/'+p._id).update({careAt:Date.now()});});
 const renderSrc=()=>{const last=k=>{const t=Math.max(0,...L.filter(l=>l.src===k).map(l=>l.createdAt||0));return t?hm(t):'아직 없음'};$('#srcBox').innerHTML=['문자','카톡'].map(k=>`<div class="sw"><input type="checkbox" id="src${k}" data-src="${k}" ${srcOff.has(k)?'':'checked'}><label for="src${k}">${k} <span class="meta">마지막 ${esc(last(k))}</span></label></div>`).join('')+'<p class="meta">끄면 새 매물에서 안 보이고 AI 정리도 안 해요. 들어오는 것 자체는 계속 쌓여요. 카페·밴드는 준비 전이에요.</p>'};
-$('#newBox').addEventListener('click',e=>{if(e.target.id==='newMore'){newMore+=30;renderNew()}});
+$('#newBox').addEventListener('click',e=>{const wd=e.target.dataset.wdel;if(wd&&ready){const was=conf.wants;saveConf({wants:(conf.wants||[]).filter(x=>x._id!==wd)});render();toast('지웠어요',()=>{saveConf({wants:was});render()});return}if(e.target.id==='newMore'){newMore+=30;renderNew()}});
 $('#srcBox').addEventListener('change',e=>{const k=e.target.dataset.src;if(!k)return;e.target.checked?srcOff.delete(k):srcOff.add(k);try{localStorage.setItem(SRCK,[...srcOff].join(','))}catch{}});
 
 const zz=ms=>new Promise(r=>setTimeout(r,ms)),GAPMS=+(window.__gap||3200);
 /* AI가 적은 숫자가 받은 글에 있는 숫자일 때만 받는다 (5천만 → 5000만 같은 바꿔 쓰기는 허용) */
 const inRaw=(v,raw)=>{const n=String(raw).replace(/(\d),(?=\d{3})/g,'$1').match(/\d+/g)||[],z=x=>x.replace(/0+$/,'')||'0',S=new Set([...n,...n.map(z)]);return (String(v).replace(/(\d),(?=\d{3})/g,'$1').match(/\d+/g)||[]).every(x=>S.has(x)||S.has(z(x)))};
-const clean1=(o,raw)=>{const g=str(o.판단||o.judge,10).trim(),x={floor:str(o.입금가,60).trim(),title:noFloor(str(o.title,120)),region:str(o.region,60).trim(),addr:str(o.addr,80).trim(),type:str(o.type,30).trim(),deal:str(o.deal,20).trim(),price:str(o.price,60).trim(),area:str(o.area,60).trim(),features:noFloor(str(o.features,200)),reason:str(o.reason,80).trim(),grade:GR.includes(g)?g:'',score:{좋다:80,보통:55,별로:25}[g]||0};
+const clean1=(o,raw)=>{const g=str(o.판단||o.judge,10).trim(),x={floor:str(o.입금가,60).trim(),title:noFloor(str(o.title,120)),region:str(o.region,60).trim(),addr:str(o.addr,80).trim(),type:str(o.type,30).trim(),deal:str(o.deal,20).trim(),price:str(o.price,60).trim(),area:str(o.area,60).trim(),features:noFloor(str(o.features,200)),reason:str(o.reason,80).trim(),wantX:str(o.원함,60).trim(),grade:GR.includes(g)?g:'',score:{좋다:80,보통:55,별로:25}[g]||0};
   for(const k of ['title','addr','price','area','floor'])if(x[k]&&!inRaw(x[k],raw))x[k]='';if(x.floor&&numK(x.floor)===numK(x.price))x.price='';return x};
 /* 한 건 정리 → 고칠 내용만 돌려준다(저장은 commit 에서) */
 const tidy1=async l=>{const near=str(l.region,60).split(' ')[0],ids=new Set(P.map(p=>p._id)),at=Date.now();
@@ -585,7 +605,9 @@ const tidy1=async l=>{const near=str(l.region,60).split(' ')[0],ids=new Set(P.ma
   if(!its.length)return {id:l._id,set:{tidyAt:at},add:[]};
   const one=o=>{const x=clean1(o,l.raw),fit=(Array.isArray(o.match)?o.match:[]).filter(i=>ids.has(i)),dup=o.same&&o.same!==l._id&&lOf(o.same)?o.same:'';return {...x,fit,dup}};
   const a=one(its[0]),set={tidyAt:at,fit:a.fit,dup:a.dup,reason:a.reason,grade:a.grade,score:a.score,was:{title:l.title,region:l.region,type:l.type,kind:l.kind||'',deal:l.deal,price:l.price,area:l.area,features:l.features}};
-  for(const k of ['title','region','type','deal','price','area','features','floor'])if(a[k])set[k]=a[k];
+  for(const k of ['title','region','type','deal','price','area','features','floor','wantX'])if(a[k])set[k]=a[k];
+  /* 링크뿐인 글은 AI가 지어낼 수 있다 — 정리했다는 표시만 하고 내용은 안 바꾼다 */
+  if(/^\s*https?:\/\/\S+\s*$/.test(l.raw||''))return {id:l._id,set:{tidyAt:at},add:[]};
   if(a.type)set.kind=a.type;if(a.addr&&!l.addr)set.addr=a.addr;if(its[0].status==='완료')set.status='완료';
   if(r.fromRule){delete set.grade;delete set.score}
   const add=its.slice(1).filter(o=>o.status!=='완료').map(o=>{const x=one(o);return {...x,kind:x.type,title:x.title||[x.region,x.type,x.area].filter(Boolean).join(' ')||'제목 없음',url:'',_id:uid(),from:l.from,also:[],verdict:'',status:'유효',raw:l.raw,src:l.src,split:l._id,createdAt:l.createdAt,checkedAt:l.checkedAt||l.createdAt,tidyAt:at}});
@@ -596,7 +618,7 @@ const putIn=ps=>{for(const p of ps){const i=L.findIndex(x=>x._id===p.id);if(i<0)
 const idle=async()=>{for(let i=0;i<60&&saving;i++)await zz(200)};
 /* 저장하는 사이 폰에서 새 매물이 들어왔으면 최신 것을 받아 그 위에 다시 얹는다 */
 const commit=async ps=>{if(!ps.length)return true;await idle();if(dirty)await saveNow();if(STALE||dirty)return false;await load();putIn(ps);
-  for(let i=0;i<3;i++){await idle();await saveNow();if(LOCAL||(!STALE&&!dirty)){later();return true}if(!STALE)return false;const s=STALE;STALE=null;REV=s.rev;note('');applySnapshot(s.data);putIn(ps)}return false};
+  for(let i=0;i<6;i++){await idle();await saveNow();if(LOCAL||(!STALE&&!dirty)){later();return true}if(!STALE){if(rebN){await zz(200);continue}return false}const s=STALE;STALE=null;REV=s.rev;note('');applySnapshot(s.data);setBase(s.data);putIn(ps)}return false};
 let tidying=false,halt=false,lastPs=[];
 const pullMsg=(t,b='')=>{$('#pullMsg').innerHTML=esc(t)+b};
 $('#pullMsg').addEventListener('click',async e=>{const a=e.target.dataset.p;if(a==='stop'){halt=true;e.target.disabled=true}
@@ -627,7 +649,7 @@ const isBan=p=>((conf.tones||{})[p._id]||{}).form==='반말';
 const hiList=p=>{const d=new Date(),h=d.getHours(),w=d.getDay(),m=d.getMonth()+1,T=HI[isBan(p)?'반':'존'];return [...T[h<11&&h>=5?'아침':h<17&&h>=11?'낮':'저녁'],...(m===12||m<3?T.겨울:m>6&&m<9?T.여름:[]),...(w===0||w===6?T.주말:w===1?T.월:w===5?T.금:[])]};
 const careX={};   /* 화면에서 고친 글·고른 덧붙이기(보낼 때까지만) */
 const cx=p=>careX[p._id]||(careX[p._id]={n:[...p._id].reduce((a,c)=>a+c.charCodeAt(0),dayN(Date.now())),ask:!!p.cAsk,rec:!!p.cRec&&!!p.ok});
-const recL=p=>L.filter(l=>((l.fit||[]).includes(p._id)||isDealer(p)&&bargain(l))&&fresh(l)&&l.from!==p._id&&!(l.also||[]).includes(p._id)&&grade(l.from,p._id)!=='C'&&!already(l._id,p._id)&&gradeOf(l)!=='별로'&&!['버림','두고'].includes(l.tier)).sort((a,b)=>((b.fit||[]).includes(p._id)?1:0)-((a.fit||[]).includes(p._id)?1:0)||lRank(a)-lRank(b)||(gradeOf(a)==='좋다'?0:1)-(gradeOf(b)==='좋다'?0:1)||(b.createdAt||0)-(a.createdAt||0))[0];
+const recL=p=>L.filter(l=>((l.fit||[]).includes(p._id)||isDealer(p)&&bargain(l))&&fresh(l)&&!isHold(l)&&l.from!==p._id&&!(l.also||[]).includes(p._id)&&grade(l.from,p._id)!=='C'&&!already(l._id,p._id)&&gradeOf(l)!=='별로'&&!['버림','두고'].includes(l.tier)).sort((a,b)=>((b.fit||[]).includes(p._id)?1:0)-((a.fit||[]).includes(p._id)?1:0)||lRank(a)-lRank(b)||(gradeOf(a)==='좋다'?0:1)-(gradeOf(b)==='좋다'?0:1)||(b.createdAt||0)-(a.createdAt||0))[0];
 const careText=p=>{const x=cx(p);if(x.text!=null)return x.text;const b=isBan(p),hs=hiList(p),l=x.rec&&recL(p),out=[(b?(p.hon||p.name||''):hon(p))+(b?', ':', ')+hs[x.n%hs.length]];
   if(x.ask)out.push(b?'혹시 좋은 물건 나온 거 있으면 나도 좀 보내줘.':'혹시 좋은 물건 나온 것 있으시면 저한테도 보내 주세요.');
   if(l)out.push((b?'참, ':'참, ')+[noFloor(l.title),l.price&&!l.title.includes(l.price)?l.price:''].filter(Boolean).join(' ')+(b?' 나온 게 있는데 생각나서. 볼 만하면 말해줘.':' 나온 게 있는데 생각나서요. 볼 만하시면 말씀 주세요.'));return out.join('\n')};
@@ -682,7 +704,7 @@ const mainBtn=(m,p)=>{const b=(a,t,c='pri')=>`<button class="btn ${c} wide" data
   if(did.has(m._id)||m.status==='전달')return b('sent','✓ 보냈어요');
   if(m.ch==='문자')return digits(p)?`<a class="btn pri wide" data-a="sms" href="sms:${digits(p)}?body=${encodeURIComponent(m.text||'')}">문자 보내기</a>`:b('who','전화번호부터 넣기');
   return b('copy','카톡 글 복사')};
-const todoCard=m=>{const p=pOf(m.pid),l=lOf(m.lid);return `<article class="card" data-mid="${esc(m._id)}"><span class="who">${esc(hon(p)||'(지운 사람)')}</span><span class="chip">${esc(m.ch)}</span>${m.grade==='B'?'<span class="chip o">한 다리 건너 주의</span>':''}
+const todoCard=m=>{const p=pOf(m.pid),l=lOf(m.lid);return `${conf.agency||conf.phone?'':'<p class="q">글 끝에 내 이름과 번호가 없어요. <button class="btn" data-go="set">설정에서 넣기</button></p>'}<article class="card" data-mid="${esc(m._id)}"><span class="who">${esc(hon(p)||'(지운 사람)')}</span><span class="chip">${esc(m.ch)}</span>${m.grade==='B'?'<span class="chip o">한 다리 건너 주의</span>':''}
   <p class="meta" style="font-size:16px">${esc(l?.title||'(지운 물건)')}${l&&!fresh(l)?'<span class="chip r">오래됨 · 가격 확인</span>':''}</p>
   <textarea class="keep" data-f="text" rows="3" aria-label="보낼 글" style="field-sizing:content;min-height:76px;max-height:340px">${esc(m.text)}</textarea>${mainBtn(m,p)}
   <details ${op('m'+m._id)}><summary>더 보기</summary><p class="meta">${esc(m.no)}번 · <span class="g g${esc(m.grade)}">${esc(m.grade)}</span> · ${esc(word[m.status]||m.status)} · ${esc(hm(m.at))}${m.why?' · '+esc(m.why):''}</p>
@@ -702,33 +724,60 @@ $('#sf').addEventListener('change',renderLog);
 let more=40,lt='',pg='';
 const tabs=(T,A,v)=>[['','전체',A.filter(x=>x.tier!=='버림').length],...T.map(([k,t])=>[k,t.replace(/ (물건|사람)$/,''),A.filter(x=>x.tier===k).length]),['안','안 정함',A.filter(x=>!x.tier).length]].map(([k,t,n])=>`<button class="btn" data-tab="${k}" aria-pressed="${k===v}">${t} ${n}</button>`).join('');
 $('#lTier').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){lt=b.dataset.tab;more=40;renderList()}});$('#pTier').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){pg=b.dataset.tab;renderPeople()}});
-const renderList=()=>{const q=$('#lq').value.trim(),v=L.filter(l=>q?[l.title,l.region,l.type,l.kind,l.addr].join(' ').includes(q):l.status!=='숨김'&&(lt?(lt==='안'?!l.tier:l.tier===lt):l.tier!=='버림')).sort((a,b)=>lRank(a)-lRank(b)||(b.createdAt||0)-(a.createdAt||0));$('#lTier').innerHTML=tabs(LT,L.filter(l=>l.status!=='숨김'),lt)
-  $('#listBox').innerHTML=!ready?'<p class="empty">불러오는 중…</p>':v.length?v.slice(0,more).map(newCard).join('')+(v.length>more?`<button class="btn wide" id="moreBtn">더 보기 (${v.length-more})</button>`:''):`<p class="empty">${q?'맞는 매물이 없어요.':'아직 매물이 없어요.'}</p>`};
-$('#lq').addEventListener('input',()=>{more=40;renderList()});
+/* 030 — 띄어쓰기를 무시하고, 낱말마다 다 맞는 것을 찾는다. 준 사람·가격·특징도 본다. '토지'로 찾으면 대지·임야·전·답도 나온다 */
+const SYN=[['토지','땅','대지','임야','전','답','과수원','농지','나대지','잡종지'],['상가','상가건물','상가주택','빌딩','건물','사무실','근생'],['주택','단독주택','전원주택','단독·전원주택','타운하우스'],['빌라','다세대','연립','원룸','다가구'],['공장','창고','공장·창고'],['숙박','모텔','펜션','풀빌라']];
+const SYNW={토지:0,땅:0,상가:1,주택:2,빌라:3,공장:4,창고:4,숙박:5},ns0=v=>String(v||'').replace(/\s+/g,'').toLowerCase();
+const hitL=(l,ws)=>{const k=[l.kind,l.type].filter(Boolean),h=ns0([l.title,l.region,l.addr,l.type,l.kind,l.price,l.deal,l.features,pOf(l.from)?.name,...(l.also||[]).map(i=>pOf(i)?.name),l.wantX].join('|'));return ws.every(w=>h.includes(w)||(SYNW[w]!=null&&k.some(x=>SYN[SYNW[w]].includes(x))))};
+/* '인천상가'처럼 붙여 쓴 것은 지역과 종류로 나눠서도 찾는다 */
+const KTAIL=/^(.{2,})(토지|임야|대지|상가주택|상가|아파트|오피스텔|빌라|주택|원룸|공장|창고|펜션|모텔|건물|빌딩)$/;
+const words=q=>q.trim().toLowerCase().split(/\s+/).filter(Boolean).flatMap(w=>{const m=KTAIL.exec(w);return m&&!/^(?:단독|전원|상가|공장|생활)$/.test(m[1])?[m[1],m[2]]:[w]});
+let qDead=false,sel=null;
+const renderList=()=>{const q=$('#lq').value.trim(),ws=words(q),dead=l=>l.status==='숨김'||l.tier==='버림',hit=l=>hitL(l,ws);
+  let v=L.filter(l=>q?hit(l)&&(qDead||lt==='버림'||!dead(l)):l.status!=='숨김'&&(lt?(lt==='안'?!l.tier:l.tier===lt):l.tier!=='버림')).sort((a,b)=>lRank(a)-lRank(b)||(b.createdAt||0)-(a.createdAt||0));$('#lTier').innerHTML=tabs(LT,L.filter(l=>l.status!=='숨김'),lt);
+  const nd=q&&!qDead&&lt!=='버림'?L.filter(l=>dead(l)&&hit(l)).length:0,shown=v.slice(0,more);
+  const bar=!ready?'':sel?`<div class="row"><button class="btn f" data-m="all">보이는 것 다 고르기</button><button class="btn f" data-m="end">그만 고르기</button></div><div class="row"><button class="btn f warn" data-m="drop"${sel.size?'':' disabled'}>고른 ${sel.size}건 버리기</button><button class="btn f" data-m="chk"${sel.size?'':' disabled'}>오늘 확인함</button></div>`:v.length?'<div class="row"><button class="btn f" data-m="start">여러 개 골라 정리</button></div>':'';
+  $('#listBox').innerHTML=!ready?'<p class="empty">불러오는 중…</p>':bar+(q?`<p class="meta">${v.length}건 찾았어요${nd?` · 버린 것에 ${nd}건 <button class="btn" data-m="dead">같이 보기</button>`:''}</p>`:'')+(v.length?shown.map(l=>sel?`<label class="pick"><input type="checkbox" data-sel="${esc(l._id)}"${sel.has(l._id)?' checked':''}><span><b>${esc(l.title||'제목 없음')}</b><br><span class="meta">${esc([l.price||'가격 모름',l.area,pOf(l.from)?.name,hm(l.createdAt)].filter(Boolean).join(' · '))}</span></span></label>`:newCard(l)).join('')+(v.length>more?`<button class="btn wide" id="moreBtn">더 보기 (${v.length-more})</button>`:''):`<p class="empty">${q?'맞는 매물이 없어요.':'아직 매물이 없어요.'}</p>`)};
+/* 여러 건을 한꺼번에 고치고, 되돌리기까지 */
+const bulk=(ids,p,t)=>{const was=[];for(const id of ids){const i=L.findIndex(l=>l._id===id);if(i<0)continue;const o={};for(const k in p)o[k]=L[i][k]===undefined?'':L[i][k];was.push([id,o]);L[i]={...L[i],...p}}scheduleSave();toast(t,()=>{for(const[id,o]of was){const i=L.findIndex(l=>l._id===id);if(i>=0)L[i]={...L[i],...o}}scheduleSave()});return was.length};
+$('#listBox').addEventListener('click',e=>{const m=e.target.dataset.m;if(!m||!ready)return;
+  if(m==='start')sel=new Set();if(m==='end')sel=null;if(m==='dead')qDead=true;
+  if(m==='all')document.querySelectorAll('#listBox [data-sel]').forEach(x=>sel.add(x.dataset.sel));
+  if(m==='drop'){const n=sel.size;bulk(sel,{tier:'버림',verdict:'별로'},n+'건을 버릴 물건으로 옮겼어요');sel=new Set()}
+  if(m==='chk'){const n=sel.size;bulk(sel,{checkedAt:Date.now()},n+'건을 오늘 확인한 것으로 적었어요');sel=new Set()}
+  renderList()});
+$('#listBox').addEventListener('change',e=>{const i=e.target.dataset.sel;if(!i||!sel)return;e.target.checked?sel.add(i):sel.delete(i);const y=scrollY;renderList();scrollTo(0,y)});
+$('#lq').addEventListener('input',()=>{more=40;qDead=false;renderList()});
 $('#listBox').addEventListener('click',e=>{if(e.target.id==='moreBtn'){more+=60;renderList()}});
 const link=(l,base,t,a)=>l.addr?`<a class="btn f" href="https://autooneclick.com/${base}/?addr=${encodeURIComponent(dxAddr(l))}" target="_blank" rel="noopener">${t}</a>`:`<button class="btn f" data-a="${a}">${t}</button>`;
 const renderItem=id=>{const l=lOf(id);if(l)seen(id);if(!l){$('#itemBox').innerHTML='<p class="empty">없는 물건이에요.</p>';return}
   const OWN=['입금가','준 사람','판단'],kv=(k,v)=>v?(o=>`<dt${o}>${k}</dt><dd${o}>${v}</dd>`)(OWN.includes(k)?' class="own"':''):'',also=(l.also||[]).map(i=>pOf(i)?.name||'').filter(Boolean).join(', '),hist=(l.priceHist||[]).map(h=>h.p).join(' → ');
-  $('#itemBox').innerHTML=`<p class="big">${esc(l.title)}</p>${tierBox(LT,l.tier)}${fresh(l)?'':'<p><span class="chip r" style="margin:0">손님 추천에서 빠져 있어요 — 확인한 지 오래됐거나 끝난 물건</span></p>'}
-  <dl class="kv">${kv('가격',esc(l.price||'모름')+(hist?` <span class="meta">(이전 ${esc(hist)})</span>`:''))}${kv('입금가',l.floor?esc(l.floor)+' <span class="meta">나만 보여요. 보내는 글에는 안 들어가요</span>':'')}${kv('면적',esc(l.area))}${kv('종류',esc([l.kind||l.type,l.zone,l.deal].filter(Boolean).join(' · ')))}${kv('지역',esc(l.region))}${kv('특징',esc(l.features||l.info))}${kv('준 사람',esc(pOf(l.from)?.name||'모름')+(also?' 외 '+esc(also):''))}${kv('판단',esc([gradeOf(l),l.reason].filter(Boolean).join(' · ')))}</dl>
+  $('#itemBox').innerHTML=`<p class="big">${esc(l.title)}</p>${isHold(l)?'<div class="q"><b>돌리지 말라고 한 물건이에요.</b> 보내기와 추천을 막아 두었어요.<div class="row"><button class="btn f" data-a="unhold">돌려도 된다고 하셨어요</button></div></div>':''}${l.doneAsk?`<div class="q"><b>끝났다는 글이 왔어요.</b><br>${esc(l.doneText||'')}<div class="row"><button class="btn pri f" data-a="doneYes">완료로 바꾸기</button><button class="btn f" data-a="doneNo">아직 있어요</button></div></div>`:''}${badAddr(l)?'<p><span class="chip r" style="margin:0">주소 칸에 금액이 들어 있어요 — 아래 더 보기에서 지번을 고쳐 주세요</span></p>':''}${tierBox(LT,l.tier)}${fresh(l)?'':'<p><span class="chip r" style="margin:0">손님 추천에서 빠져 있어요 — 확인한 지 오래됐거나 끝난 물건</span></p>'}
+  <dl class="kv">${kv('가격',esc(l.price||'모름')+(hist?` <span class="meta">(이전 ${esc(hist)})</span>`:''))}${kv('입금가',l.floor?esc(l.floor)+' <span class="meta">나만 보여요. 보내는 글에는 안 들어가요</span>':'')}${kv('면적',esc(l.area))}${kv('종류',esc([l.kind||l.type,l.zone,l.deal].filter(Boolean).join(' · ')))}${kv('원하는 것',esc(l.wantX||''))}${kv('지역',esc(l.region))}${kv('특징',esc(l.features||l.info))}${kv('준 사람',esc(pOf(l.from)?.name||'모름')+(also?' 외 '+esc(also):''))}${kv('판단',esc([gradeOf(l),l.reason].filter(Boolean).join(' · ')))}</dl>
   ${l.dup&&lOf(l.dup)?`<p><button class="btn" data-go="item-${esc(l.dup)}">같은 물건으로 보이는 매물 보기</button></p>`:''}
-  ${l.addr?`<div class="row"><button class="btn f" data-go="card-${esc(encodeURIComponent(id))}">물건표</button><button class="btn f" data-go="diag-${esc(encodeURIComponent(id))}">1초 진단</button>${link(l,'deep','심화편 보고서','needAddr')}<button class="btn f" data-a="hwpx" style="flex:1 0 100%;white-space:nowrap">한글(.hwpx) 저장</button></div>`:`<div class="row"><button class="btn f" data-go="card-${esc(encodeURIComponent(id))}">물건표</button><button class="btn f" data-a="hwpx" style="flex:1 0 100%;white-space:nowrap">한글(.hwpx) 저장</button></div><label for="iAddr">지번을 넣으면 1초 진단을 볼 수 있어요</label><input id="iAddr" class="keep" maxlength="60" placeholder="장안동 310-4">`}<p id="iMsg" class="meta" role="status"></p>
+  ${l.addr?`<div class="row"><button class="btn f" data-go="card-${esc(encodeURIComponent(id))}">물건표</button><button class="btn f" data-go="diag-${esc(encodeURIComponent(id))}">1초 진단</button>${link(l,'deep','심화편 보고서','needAddr')}<button class="btn f" data-a="hwpx" style="white-space:nowrap">한글 저장</button><button class="btn f" data-a="hwpxLot" style="white-space:nowrap">한글 저장 (번지 넣기)</button></div>`:`<div class="row"><button class="btn f" data-go="card-${esc(encodeURIComponent(id))}">물건표</button><button class="btn f" data-a="hwpx" style="flex:1 0 100%;white-space:nowrap">한글(.hwpx) 저장</button></div><label for="iAddr">지번을 넣으면 1초 진단을 볼 수 있어요</label><input id="iAddr" class="keep" maxlength="60" placeholder="장안동 310-4">`}<p id="iMsg" class="meta" role="status"></p>
   ${l.raw?`<details class="fold" ${op('w'+id)}><summary>받은 글 그대로</summary><pre>${esc(l.raw)}</pre></details>`:''}
   <details class="fold" ${op('i'+id)}><summary>더 보기</summary>
   ${l.addr?`<label for="iAddr">지번</label><input id="iAddr" class="keep" value="${esc(l.addr)}" maxlength="60">`:''}
   <label for="iSt">상태</label><select id="iSt" class="keep">${['유효','거래중','완료','숨김'].map(x=>`<option${x===(l.status||'유효')?' selected':''}>${x}</option>`).join('')}</select><p class="meta">확인한 날 ${esc(hm(l.checkedAt||l.createdAt))}</p>
   <h2>틀린 내용 고치기</h2>${[['title','제목'],['price','매매가'],['floor','입금가'],['area','면적'],['region','지역'],['kind','종류']].map(([k,t])=>`<label for="fx_${k}">${t}</label><input id="fx_${k}" class="keep" data-fx="${k}" maxlength="120" value="${esc(k==='kind'?l.kind||l.type:l[k])}">`).join('')}
+  <label for="fx_deal">거래</label><select id="fx_deal" class="keep" data-fx="deal">${['','매매','교환','임대','월세','전세','분양'].concat(['','매매','교환','임대','월세','전세','분양'].includes(l.deal||'')?[]:[l.deal]).map(x=>`<option value="${esc(x)}"${x===(l.deal||'')?' selected':''}>${esc(x||'정하지 않음')}</option>`).join('')}</select>
+  <label for="fx_wantX">교환으로 받고 싶은 것</label><input id="fx_wantX" class="keep" data-fx="wantX" maxlength="60" value="${esc(l.wantX||'')}">
+  <label for="fx_features">특징 (보내는 글에 쓰여요)</label><textarea id="fx_features" class="keep" data-fx="features" rows="3" maxlength="200">${esc(l.features||l.info||'')}</textarea>
+  <label for="fx_from">준 사람 (이분께는 다시 안 보내요)</label><select id="fx_from" class="keep" data-fx="from"><option value="">모름</option>${[...P].sort((a,b)=>String(a.name).localeCompare(String(b.name),'ko')).map(p=>`<option value="${esc(p._id)}"${p._id===l.from?' selected':''}>${esc(p.name)}</option>`).join('')}</select>
 <div class="row"><button class="btn" data-a="checked">오늘 가격 확인했어요</button><button class="btn" data-a="contact">${l.contact?'✓ 내 명함 매물 (빼기)':'내 명함 매물로'}</button><button class="btn" data-a="home">${l.onHome?'✓ 홈페이지 표시 (빼기)':'홈페이지 표시'}</button>${l.url?`<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">원문 링크</a>`:''}</div><button class="btn warn" data-a="del">지우기</button></details>
   ${(ms=>ms.length?`<h2 class="own">누구에게 보냈나</h2><div class="flow own">${ms.map(toP).join('')}</div>`:'')(flows().filter(m=>m.lid===id).sort(byTime))}`};
 $('#itemBox').addEventListener('click',async e=>{const b=e.target.closest('[data-tier]'),id=scr().id,l=lOf(id);if(!b||!l||!ready)return;const t=b.dataset.tier===l.tier?'':b.dataset.tier,was={tier:l.tier||'',verdict:l.verdict||''};
   await db.doc('listings/'+id).update({tier:t,verdict:t==='꼭'||t==='보낼'?'좋다':t==='버림'?'별로':''});toast(t?tName(LT,t)+'으로 정했어요':'안 정함으로 돌렸어요',()=>db.doc('listings/'+id).update(was))});
 $('#itemBox').addEventListener('change',async e=>{const id=scr().id;if(!ready)return;
-  if(e.target.dataset.fx){const k=e.target.dataset.fx,v=e.target.value.trim(),l=lOf(id);if(!l)return;e.target.blur();await db.doc('listings/'+id).update({[k]:v,...(k==='kind'?{type:v}:{}),tidyAt:l.tidyAt||Date.now()});toast('고쳤어요');return}
+  if(e.target.dataset.fx){const k=e.target.dataset.fx,v=e.target.value.trim(),l=lOf(id);if(!l)return;e.target.blur();await db.doc('listings/'+id).update({[k]:v,...(k==='kind'?{type:v}:k==='features'?{info:v}:{}),tidyAt:l.tidyAt||Date.now()});toast('고쳤어요');return}
   if(e.target.id==='iAddr')await db.doc('listings/'+id).update({addr:e.target.value.trim()});if(e.target.id==='iAddr')e.target.blur();
   if(e.target.id==='iSt'){const v=e.target.value;e.target.blur();await db.doc('listings/'+id).update({status:v,checkedAt:Date.now()});
     if(v!=='유효')for(const m of M.filter(m=>m.lid===id&&['대기','예약'].includes(m.status)))await put(m._id,{status:'취소',why:'물건 '+v})}});
 $('#itemBox').addEventListener('click',async e=>{const b=e.target.closest('[data-a]'),a=b&&b.dataset.a,id=scr().id,l=lOf(id);if(!a||!l||!ready)return;const up=p=>db.doc('listings/'+id).update(p);
-  if(a==='hwpx'){hxSaveListing(l,b);return}
+  if(a==='hwpx'||a==='hwpxLot'){if(isHold(l)){toast('돌리지 말라고 한 물건이에요');return}hxSaveListing(l,b,a==='hwpxLot');return}
+  if(a==='unhold'){await up({hold:false});toast('막은 것을 풀었어요',()=>up({hold:true}));return}
+  if(a==='doneYes'){await up({status:'완료',doneAsk:0});for(const m of M.filter(m=>m.lid===id&&['대기','예약'].includes(m.status)))await put(m._id,{status:'취소',why:'거래 완료'});toast('완료로 바꿨어요',()=>up({status:'유효'}));return}
+  if(a==='doneNo'){await up({doneAsk:0,checkedAt:Date.now()});toast('아직 있는 것으로 적었어요');return}
   if(a==='needAddr'){$('#iMsg').textContent='지번을 먼저 넣어 주세요.';$('#iAddr').focus();return}
   if(a==='checked'){await up({checkedAt:Date.now()});toast('오늘 확인한 것으로 적었어요')}
   if(a==='home')await up({onHome:!l.onHome});
@@ -773,7 +822,7 @@ const HX_TPL='/shared/tpl/listing_sheet.hwpx',HX_VER='20261226a';
 const hxYmd=t=>{const d=t?new Date(t):new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const hxTxt=(v,n)=>String(v==null?'':v).replace(/[\t ]+/g,' ').trim().slice(0,n||200);
 const hxPick=(t,re)=>{const m=String(t||'').match(re);return m?hxTxt(m[0],40):''};
-const hxListingValues=l=>{
+const hxListingValues=(l,lot)=>{const hide=v=>lot?v:noJibun(v);
   const t=[noFloor(l.title||''),noFloor(l.features||''),noFloor(l.info||''),noFloor(l.raw||'')].filter(Boolean).join('\n'),f=noFloor(String(l.features||l.info||'').trim());
   const loanM=hxPick(t,/(?:무\s*융자|융자\s*없음|융자\s*[:：]?\s*[^\n·,]{1,18}|근저당\s*[:：]?\s*[^\n·,]{1,16}|대출\s*[:：]?\s*[^\n·,]{1,16})/);
   const loan=loanM?(/(없|무$|무융자)/.test(loanM)?'없음':loanM):'-';
@@ -788,17 +837,17 @@ const hxListingValues=l=>{
   const z0=hxTxt(l.zone||'',20);
   const zone=(z0&&/지역/.test(z0)?z0:hxPick(t,/(?:제\d종\S*주거지역|준주거지역|중심상업지역|일반상업지역|근린상업지역|유통상업지역|전용공업지역|일반공업지역|준공업지역|보전녹지지역|생산녹지지역|자연녹지지역|보전관리지역|생산관리지역|계획관리지역|농림지역|자연환경보전지역)/))||'-';
   const tel=[conf.agency,conf.agencyPhone||conf.phone].filter(Boolean).join(' · ')||'-';
-  return {'물건제목':hxTxt(noFloor(l.title)||'',60)||'-','등록일':hxYmd(l.createdAt),'매물종류':hxTxt(l.kind||l.type||'',30)||'-','소재지':hxTxt(l.addr||l.region||'',80)||'-','거래유형':hxTxt(l.deal||'',20)||'-','매매가':hxTxt(l.price||'',40)||'-','보증금월세':rent,'융자':loan,'면적':hxTxt(l.area||'',40)||'-','용도지역':zone,'건축물정보':bld,'교환희망':exch,'수익정보':profit,'핵심메모':f?hxTxt(f,300):'-','접수경로':hxTxt(l.src||'',20)||'-','연락처':tel};
+  return {'물건제목':hxTxt(hide(noFloor(l.title)||''),60)||'-','등록일':hxYmd(l.createdAt),'매물종류':hxTxt(l.kind||l.type||'',30)||'-','소재지':hxTxt(lot?dxAddr(l):noLot(l.addr)?(l.region||''):noJibun(dxAddr(l)).replace(/\s*(?:산\s*)?\d[\d\-,\s외필지호층]*$/,''),80)||'-','거래유형':hxTxt(l.deal||'',20)||'-','매매가':hxTxt(l.price||'',40)||'-','보증금월세':rent,'융자':loan,'면적':hxTxt(l.area||'',40)||'-','용도지역':zone,'건축물정보':bld,'교환희망':exch,'수익정보':profit,'핵심메모':f?hxTxt(hide(f),300):'-','접수경로':hxTxt(l.src||'',20)||'-','연락처':tel};
 };
-const hxSaveListing=async(l,btn)=>{
+const hxSaveListing=async(l,btn,lot)=>{
   const K2=window.KTSKordocForm;
   if(!K2||typeof K2.fillHwpx!=='function'){toast('한글 저장 도구를 불러오지 못했어요 — 새로고침해 주세요');return}
   if(btn)btn.disabled=true;
   try{
     const r=await fetch(HX_TPL+'?v='+HX_VER);if(!r.ok)throw new Error('http '+r.status);
-    const res=await K2.fillHwpx(await r.arrayBuffer(),hxListingValues(l));
+    const res=await K2.fillHwpx(await r.arrayBuffer(),hxListingValues(l,lot));
     if(!res.ok)throw new Error(res.error||'fill');
-    const nm=(String(l.addr||l.title||'매물').replace(/[\\/:*?"<>|\s]+/g,'_').replace(/^_+|_+$/g,'').slice(0,44).replace(/_+$/g,'')||'매물')+'_물건표.hwpx';
+    const nm=(String((lot?l.addr:l.region)||l.title||'매물').replace(/[\\/:*?"<>|\s]+/g,'_').replace(/^_+|_+$/g,'').slice(0,44).replace(/_+$/g,'')||'매물')+'_물건표.hwpx';
     saveBlob(new Blob([res.buffer],{type:'application/hwp+zip'}),nm);
     toast('한글 파일(.hwpx)로 저장했어요 · '+res.filled.length+'칸');
   }catch(e){toast('한글 파일을 만들지 못했어요 — 다시 시도해 주세요')}
@@ -841,19 +890,21 @@ $('#dxGo').addEventListener('click',()=>dxStart(false));$('#dxBad').addEventList
 $('#dxBox').addEventListener('click',async e=>{if(e.target.id!=='dxCopy')return;try{await navigator.clipboard.writeText(dxText());toast('결과를 복사했어요')}catch{toast('복사가 안 됐어요')}});
 /* 055 — 받은 글 다시 읽기. 규칙이 좋아져도 이미 들어온 물건은 옛 값 그대로라, 다시 읽어 전 → 후를 보여 주고 고른 것만 바꾼다.
    AI가 정리했거나 손으로 고친 물건(tidyAt)과 한 글에서 나눈 물건은 건드리지 않는다. 새로 읽은 값이 빈칸이면 옛 값을 둔다 */
-const RRF=[['price','가격'],['floor','입금가'],['area','면적'],['region','지역'],['addr','번지'],['kind','종류'],['deal','거래'],['features','설명']];
-let rrLib=null,rrV=null,rrRev=-1,rrOff=new Set(),rrBusy=false;
+const RRF=[['price','가격'],['floor','입금가'],['area','면적'],['region','지역'],['addr','번지'],['kind','종류'],['deal','거래'],['wantX','원하는 것'],['features','설명']];
+let rrTidy=false,rrLib=null,rrV=null,rrRev=-1,rrOff=new Set(),rrBusy=false;
 const rrLoad=()=>rrLib||(rrLib=new Promise((ok,no)=>{const f=document.createElement('iframe');f.hidden=true;f.title='글 읽는 규칙';document.body.append(f);const d=f.contentDocument,add=u=>new Promise((y,n)=>{const e=d.createElement('script');e.src=u;e.onload=y;e.onerror=n;d.head.append(e)});
-  add('/shared/addr.js?v=20261224n').then(()=>add('/shared/realty-rules.js?v=20261226a')).then(()=>{const R=f.contentWindow.KTS_REALTY;R&&R.parseOne049?ok(R):no()}).catch(()=>{rrLib=null;f.remove();no()})}));
+  add('/shared/addr.js?v=20261224n').then(()=>add('/shared/realty-rules.js?v=20261228a')).then(()=>{const R=f.contentWindow.KTS_REALTY;R&&R.parseOne049?ok(R):no()}).catch(()=>{rrLib=null;f.remove();no()})}));
 const rrN=(k,v)=>{v=String(v||'').replace(/\s+/g,'');if(k==='price'||k==='floor')return v.replace(/,/g,'').replace(/(\d+)천만/g,'$1000만').replace(/(\d+)백만/g,'$100만').replace(/원$/,'');return k==='area'?v.replace(/,/g,'').replace(/^(?:연면적|대지|전용|약)/,''):v};
 /* 설명은 손님께 나가는 글에 쓰인다 — 번지를 지우고 동·리까지만 남긴다 */
 const noJibun=v=>String(v||'').replace(/((?!(?:진입|접도|통행|인접)?도?로\s)(?:[가-힣0-9]+(?:동|리|로|길)|[가-힣]*\d가))\s*(?:산\s*)?\d+(?:-\d+)?(?:\s*번*지?외?)?(?=[\s,.]|$)(?!\s*(?:m|M|미터|차선|평|㎡|억|만|천))/g,'$1').replace(/\s{2,}/g,' ').trim();
 const rrOne=(R,l)=>{const raw=String(l.raw||''),fl=[...raw.matchAll(RE_FLOOR)].map(m=>m[1].replace(/\s+/g,' ').trim())[0]||'',txt=fl?noFloor(raw):raw;let p=null,q=null;try{p=R.parseOne049(raw);q=fl?R.parseOne049(txt):p}catch{}
-  if(!p)return null;const a=R.listingFields(p,raw),b=q?R.listingFields(q,txt):a,desc=str(noJibun(noFloor((q||p).summaryText||(q||p).summary||'')),200),n={title:str(a.title,120),price:str(b.price,60),floor:str(fl,60),area:str(a.area,60),region:str(a.region,60),addr:str(a.addr,80),kind:str(a.kind,30),type:str(a.type,30),deal:str(a.deal,20),features:desc,info:desc};
-  const ch=RRF.filter(([k])=>n[k]&&rrN(k,n[k])!==rrN(k,k==='features'?l.features||l.info:k==='kind'?l.kind||l.type:l[k]));return{l,n,ch,warn:(p.warn||[]).filter(w=>/확인/.test(w))}};
-const rrScan=async()=>{const R=await rrLoad(),live=L.filter(l=>l.status!=='숨김'&&l.status!=='완료'&&String(l.raw||'').trim()),keep=live.filter(l=>l.tidyAt||l.split||l.rr),v=live.filter(l=>!keep.includes(l)).map(l=>rrOne(R,l)||{l,bad:1});
+  if(!p)return null;const a=R.listingFields(p,raw),b=q?R.listingFields(q,txt):a,desc=str(noJibun(noFloor((q||p).summaryText||(q||p).summary||'')),200),n={title:str(a.title,120),price:str(b.price,60),floor:str(fl,60),area:str(a.area,60),region:str(a.region,60),addr:str(a.addr,80),kind:str(a.kind,30),type:str(a.type,30),deal:str(a.deal,20),features:desc,info:desc,wantX:str(a.want,60)};
+  /* 종류를 원하는 물건으로 잘못 적어 둔 것은 빈칸으로라도 되돌린다 */
+  const badK=n.wantX&&l.kind&&!n.kind&&n.wantX.includes(String(l.kind));
+  const ch=RRF.filter(([k])=>k==='kind'&&badK||n[k]&&rrN(k,n[k])!==rrN(k,k==='features'?l.features||l.info:k==='kind'?l.kind||l.type:l[k]));return{l,n,ch,warn:(p.warn||[]).filter(w=>/확인/.test(w))}};
+const rrScan=async()=>{const R=await rrLoad(),live=L.filter(l=>l.status!=='숨김'&&l.status!=='완료'&&String(l.raw||'').trim()),keep=live.filter(l=>l.split||l.rr||l.src==='전자명함'||(l.tidyAt&&!rrTidy)),v=live.filter(l=>!keep.includes(l)).map(l=>rrOne(R,l)||{l,bad:1});
   const bad=v.filter(x=>x.bad),d=v.filter(x=>!x.bad&&x.ch.length),old=(x,k)=>k==='kind'?x.l.kind||x.l.type:x.l[k],main=x=>x.ch.filter(([k])=>k!=='features');
-  const over=d.filter(x=>main(x).some(([k])=>old(x,k))),fill=d.filter(x=>main(x).length&&!over.includes(x)),desc=d.filter(x=>!main(x).length);rrRev=REV;rrOff=new Set(over.map(x=>x.l._id));
+  const over=d.filter(x=>main(x).some(([k])=>old(x,k))),fill=d.filter(x=>main(x).length&&!over.includes(x)),desc=d.filter(x=>!main(x).length);rrRev=REV;rrOff=new Set([...over,...d.filter(x=>x.l.tidyAt)].map(x=>x.l._id));
   rrV={n:live.length,keep:keep.length,bad,same:v.length-bad.length-d.length,over,fill,desc,all:d}};
 const rrBtn=()=>{const n=rrV?rrV.all.filter(x=>!rrOff.has(x.l._id)).length:0,u=L.filter(l=>l.rr).length;$('#rrGo').hidden=!rrV||!rrV.all.length;$('#rrGo').disabled=rrBusy||!n;$('#rrGo').textContent=`고른 ${n}건 바꾸기`;$('#rrUndo').hidden=!u;$('#rrUndo').disabled=rrBusy;$('#rrUndo').textContent=`바꾼 ${u}건 되돌리기`};
 const renderRr=async()=>{rrBtn();if(!ready||rrBusy)return;if(!rrV||rrRev!==REV){$('#rrMsg').textContent='받은 글을 다시 읽는 중…';try{await rrScan()}catch{$('#rrMsg').textContent='글 읽는 규칙을 못 불러왔어요. 새로고침하고 다시 열어 주세요.';return}$('#rrMsg').textContent=''}
@@ -862,11 +913,57 @@ const renderRr=async()=>{rrBtn();if(!ready||rrBusy)return;if(!rrV||rrRev!==REV){
   const fold=(t,h,a,o)=>a.length?`<details class="fold" ${o?'open':''}><summary>${t} ${a.length}건</summary><p class="meta">${h}</p>${a.map(row).join('')}</details>`:'';
   $('#rrBox').innerHTML=`<dl class="kv"><dt>받은 글이 있는 물건</dt><dd>${s.n}건</dd><dt>그대로</dt><dd>${s.same}건</dd><dt>달라짐</dt><dd>${s.all.length}건</dd><dt>안 건드림</dt><dd>${s.keep}건 <span class="meta">AI가 정리했거나 손으로 고쳤거나 이미 바꾼 것</span></dd>${s.bad.length?`<dt>못 읽음</dt><dd>${s.bad.length}건 <span class="meta">그대로 둬요</span></dd>`:''}</dl>`+
    fold('값이 바뀌는 것','받은 글과 맞는지 보고 맞는 것만 체크하세요.',s.over,1)+fold('빈칸이 채워지는 것','비어 있던 칸에 새로 읽은 값이 들어가요.',s.fill,1)+fold('설명만 바뀌는 것','가격과 면적은 그대로예요.',s.desc,0)+(s.all.length?'':'<p class="empty">달라지는 물건이 없어요.</p>');rrBtn()};
+$('#rrTidy').addEventListener('change',e=>{rrTidy=e.target.checked;rrV=null;renderRr()});
 $('#rrBox').addEventListener('change',e=>{const i=e.target.dataset.rr;if(!i)return;e.target.checked?rrOff.delete(i):rrOff.add(i);rrBtn()});
 const rrSave=async(ps,t)=>{rrBusy=true;rrBtn();$('#rrMsg').textContent='저장하는 중…';let ok=false;try{ok=await commit(ps)}catch{}rrBusy=false;rrV=null;if(scr().s==='reread')await renderRr();$('#rrMsg').textContent=ok?t:'저장하지 못했어요. 새로고침하고 다시 해 주세요.'};
-$('#rrGo').addEventListener('click',()=>{if(rrBusy||!rrV)return;const at=Date.now(),ps=rrV.all.filter(x=>!rrOff.has(x.l._id)).map(x=>{const set={};for(const[k]of x.ch)set[k]=x.n[k];if(set.kind&&x.n.type)set.type=x.n.type;if(set.features)set.info=set.features;if(x.ch.some(([k])=>k!=='features'&&k!=='floor')&&x.n.title)set.title=x.n.title;
+$('#rrGo').addEventListener('click',()=>{if(rrBusy||!rrV)return;const at=Date.now(),ps=rrV.all.filter(x=>!rrOff.has(x.l._id)).map(x=>{const set={};for(const[k]of x.ch)set[k]=x.n[k];if('kind' in set)set.type=x.n.type||'';if(set.features)set.info=set.features;if(x.ch.some(([k])=>k!=='features'&&k!=='floor')&&x.n.title)set.title=x.n.title;
   const was={};for(const k of Object.keys(set))was[k]=x.l[k]??'';return{id:x.l._id,set:{...set,rr:{at,was,now:{...set}}},add:[]}});if(ps.length)rrSave(ps,`${ps.length}건을 바꿨어요. 틀렸으면 [되돌리기]를 누르세요.`)});
 $('#rrUndo').addEventListener('click',()=>{if(rrBusy)return;const ps=L.filter(l=>l.rr).map(l=>{const set={rr:null};for(const k in l.rr.was)if(l[k]===l.rr.now[k])set[k]=l.rr.was[k];return{id:l._id,set,add:[]}});if(ps.length)rrSave(ps,`${ps.length}건을 바꾸기 전으로 돌렸어요.`)});
+/* ══ 030 정리할 것 — 겹친 물건 · 매물이 아닌 글 · 이미 팔린 것 · 주소 이상 · 같은 분 둘 · 이름 칸의 번호 ══ */
+const lotK=l=>{const m=String(l.addr||'').match(/([가-힣0-9]*[가-힣](?:동|리|가|로|길))\s*(산\s*)?(\d+(?:-\d+)?)(?![\d억천만])/);return m&&!badAddr(l)?m[1].replace(/^.*(?:시|군|구|읍|면)(?=[가-힣]{1,6}(?:동|리)$)/,'')+(m[2]?'산':'')+m[3]:''};
+const n1=v=>{const m=String(v||'').replace(/,/g,'').match(/\d+(?:\.\d+)?/);return m?+m[0]:0},aliveL=l=>l.status!=='숨김'&&l.status!=='완료'&&l.tier!=='버림';
+const richL=l=>(l.contact?4:0)+(l.star?2:0)+(l.from?2:0)+['price','area','features','kind','addr'].filter(k=>l[k]).length+(M.some(m=>m.lid===l._id)?8:0)+({꼭:20,보낼:10}[l.tier]||0);
+const notDup=()=>new Set(conf.notDup||[]);
+const dupG=()=>{const g=new Map(),no=notDup();for(const l of L.filter(aliveL)){const k=lotK(l)||(l.title&&l.price?'t:'+ns0(l.title)+ns0(l.price)+n1(l.area):'');if(k&&!no.has(k)){g.has(k)?g.get(k).push(l):g.set(k,[l])}}return [...g].filter(x=>x[1].length>1).map(([k,v])=>({k,v:v.sort((a,b)=>richL(b)-richL(a)||(b.createdAt||0)-(a.createdAt||0))})).sort((a,b)=>b.v.length-a.v.length)};
+const soldL=l=>{const k=lotK(l);if(!k)return false;const r=String(l.raw||'').replace(/\s+/g,'');for(const m of r.matchAll(/(?:매매|거래|계약)완료[.:]?([^.]{2,30})/g))if(m[1].includes(k))return !r.replace(m[0],'').includes(k);return false};
+let RX=null,rxBusy=false;const junkW={부고:'부고',앱알림:'앱 알림',대출광고:'대출 광고',자금계획:'자금계획 글',경매:'경매·공매',링크만:'링크만 있는 글',카드알림:'카드 알림',물건단서없음:'물건 내용이 없음',광고:'광고',월세독촉:'월세 독촉',은행알림:'은행 알림',인사:'인사 글'};
+const junkL=()=>{const ok=new Set(conf.notJunk||[]);return L.filter(l=>aliveL(l)&&l.raw&&['문자','카톡'].includes(l.src)&&!ok.has(l._id)).map(l=>{if(soldL(l))return{l,w:'이미 팔린 물건'};if(!RX)return null;const w=RX.nonListing049(l.raw);if(junkW[w])return{l,w:junkW[w]};return !l.addr&&!l.area&&!l.price&&!l.kind&&!l.type?{l,w:'읽을 내용이 없음'}:null}).filter(Boolean)};
+const nameK=n=>String(n||'').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g,'').replace(/01\d[-.\s]?\d{3,4}[-.\s]?\d{4}/g,'').replace(/\s+/g,'');
+const namePh=n=>{const m=String(n||'').match(/01\d[-.\s]?\d{3,4}[-.\s]?\d{4}/);return m?m[0].replace(/\D/g,''):''},phF=d=>d.length===11?d.slice(0,3)+'-'+d.slice(3,7)+'-'+d.slice(7):d.length===10?d.slice(0,3)+'-'+d.slice(3,6)+'-'+d.slice(6):d;
+const sameP=()=>{const g=new Map(),no=notDup();for(const p of P){const k=nameK(p.name);if(k.length<2||/^\d+$/.test(k))continue;g.has(k)?g.get(k).push(p):g.set(k,[p])}return [...g].filter(([k,v])=>v.length>1&&!no.has('p:'+k)).map(([k,v])=>({k,v:v.sort((a,b)=>(digits(b)?1:0)-(digits(a)?1:0)||gave(b._id)-gave(a._id)),diff:new Set(v.map(p=>digits(p)||namePh(p.name)).filter(Boolean)).size>1}))};
+const phIn=()=>P.filter(p=>!digits(p)&&namePh(p.name)),spamP=()=>P.filter(p=>p.tier!=='버림'&&(/^1[5-9]\d\d[-\s]?\d{4}$/.test(String(p.name).trim())||/카드$|^(?:토스|직방|다방|쿠팡|네이버|카카오페이)$/.test(nameK(p.name))));
+const fixCount=()=>{if(!ready)return 0;return dupG().length+junkL().length+L.filter(l=>aliveL(l)&&badAddr(l)).length+sameP().length+(phIn().length?1:0)+(spamP().length?1:0)};
+/* 여러 자료를 한 번에 바꾸고, 바꾸기 전으로 되돌릴 수 있게 */
+const txn=(t,fn)=>{const w=JSON.stringify({L,P,R,M}),pick0=JSON.parse(w),ids={L:new Set(),P:new Set()},tn=conf.tones,wa=conf.wants;fn();const S=JSON.stringify,back={};for(const[k,now]of [['L',L],['P',P],['R',R],['M',M]]){const nm=new Map(now.map(x=>[x._id,S(x)]));back[k]=pick0[k].filter(x=>nm.get(x._id)!==S(x))}
+  scheduleSave();render();toast(t,()=>{const put1=(A,v)=>{for(const x of v){const i=A.findIndex(y=>y._id===x._id);i<0?A.push(x):A[i]=x}};put1(L,back.L);put1(P,back.P);put1(R,back.R);put1(M,back.M);conf={...conf,tones:tn,wants:wa};scheduleSave();render()})};
+const mergeP=(keep,rest)=>{const ids=new Set(rest),sw=i=>ids.has(i)?keep:i,k=pOf(keep),olds=rest.map(pOf).filter(Boolean),n={...k,aka:[...new Set([...(k.aka||[]),...olds.flatMap(p=>[p.name,...(p.aka||[])])])].filter(x=>x!==k.name)};
+  for(const p of olds){for(const f of ['phone','hon','want','memo','tier'])if(!n[f]&&p[f])n[f]=p[f];if(!digits(n)&&namePh(p.name))n.phone=phF(namePh(p.name));if(p.ok&&!n.ok){n.ok=true;n.okAt=p.okAt}if(p.role&&!String(n.role||'').includes(p.role)&&['손님','업자'].includes(p.role)&&['손님','업자'].includes(n.role))n.role='손님·업자'}
+  if(!digits(n)&&namePh(n.name))n.phone=phF(namePh(n.name));
+  L=L.map(l=>ids.has(l.from)||(l.also||[]).some(i=>ids.has(i))?{...l,from:sw(l.from),also:[...new Set((l.also||[]).map(sw))].filter(i=>i!==sw(l.from))}:l);M=M.map(m=>ids.has(m.pid)?{...m,pid:keep}:m);
+  R=R.map(x=>ids.has(x.a)||ids.has(x.b)?{...x,a:sw(x.a),b:sw(x.b)}:x).filter((x,i,A)=>x.a!==x.b&&A.findIndex(y=>(y.a===x.a&&y.b===x.b)||(y.a===x.b&&y.b===x.a))===i);
+  if(conf.tones||conf.wants){const t={...(conf.tones||{})};for(const i of ids)if(t[i]){t[keep]=t[keep]||t[i];delete t[i]}conf={...conf,tones:t,wants:(conf.wants||[]).map(w=>ids.has(w.from)?{...w,from:keep}:w)}}
+  P=P.filter(p=>!ids.has(p._id)).map(p=>p._id===keep?n:p)};
+const renderFix=()=>{const box=$('#fixBox');if(!ready){box.innerHTML='<p class="empty">불러오는 중…</p>';return}
+  if(!RX&&!rxBusy){rxBusy=true;rrLoad().then(R=>{RX=R;rxBusy=false;if(scr().s==='fix')renderFix()}).catch(()=>{rxBusy=false})}
+  const d=dupG(),j=junkL(),ba=L.filter(l=>aliveL(l)&&badAddr(l)),sp=sameP(),ph=phIn(),sm=spamP();
+  const row=(l,extra='')=>`<span><b>${esc(l.title||'제목 없음')}</b><br><span class="meta">${esc([l.price||'가격 모름',l.area,l.src,pOf(l.from)?.name,hm(l.createdAt)].filter(Boolean).join(' · '))}${extra}</span></span>`;
+  box.innerHTML=[
+   j.length?`<h2>매물이 아니거나 팔린 것 ${j.length}건</h2><p class="meta">맞는지 보고 체크를 푼 뒤 누르세요. 버릴 물건으로만 옮겨요.</p>${j.map(x=>`<label class="pick"><input type="checkbox" data-jk="${esc(x.l._id)}" checked>${row(x.l,`<br><b>${esc(x.w)}</b> · ${esc(String(x.l.raw).replace(/\s+/g,' ').slice(0,70))}…`)}</label>`).join('')}<div class="row"><button class="btn pri f" data-x="junk">고른 것 버리기</button><button class="btn f" data-x="junkNo">고른 것은 매물이 맞아요</button></div>`:'',
+   d.length?`<h2>겹친 물건 ${d.length}묶음</h2><p class="meta">남길 것 하나를 고르세요. 나머지는 버릴 물건으로 옮겨요. 호수가 다르면 [다른 물건이에요]를 누르세요.</p>${d.slice(0,20).map((g,i)=>`<div class="card" data-g="${esc(g.k)}"><b>${esc(g.k.startsWith('t:')?g.v[0].title:g.k)} · ${g.v.length}건</b>${new Set(g.v.map(l=>n1(l.area)).filter(Boolean)).size>1?' <span class="chip r">면적이 달라요 — 다른 물건일 수 있어요</span>':''}${g.v.map((l,n)=>`<label class="pick"><input type="radio" name="dg${i}" value="${esc(l._id)}"${n?'':' checked'}>${row(l)}</label>`).join('')}<div class="row"><button class="btn pri f" data-x="dup">이것만 남기기</button><button class="btn f" data-x="dupNo">다른 물건이에요</button></div></div>`).join('')}`:'',
+   ba.length?`<h2>주소를 고쳐야 하는 물건 ${ba.length}건</h2>${ba.map(newCard).join('')}`:'',
+   sp.length?`<h2>같은 분으로 보이는 이름 ${sp.length}쌍</h2>${sp.map(g=>`<div class="card" data-p="${esc(g.k)}"><b>${esc(g.k)}</b>${g.diff?' <span class="chip r">번호가 달라요 — 다른 분일 수 있어요</span>':g.v.filter(p=>digits(p)||namePh(p.name)).length>1?' <span class="chip o">번호도 같아요</span>':''}${g.v.map(p=>`<p class="meta" style="margin:4px 0">${esc(p.name)} · ${esc(p.role||'')} · ${digits(p)?'번호 있음':'번호 없음'} · 준 물건 ${gave(p._id)}건</p>`).join('')}<div class="row"><button class="btn pri f" data-x="mp">같은 분이에요 (합치기)</button><button class="btn f" data-x="mpNo">다른 분이에요</button></div></div>`).join('')}`:'',
+   ph.length?`<h2>이름 칸에 번호가 들어간 분 ${ph.length}명</h2><p class="meta">${esc(ph.map(p=>nameK(p.name)||p.name).join(', '))} — 번호를 연락처 칸으로 옮기면 전화·문자 단추가 나와요.</p><div class="row"><button class="btn pri f" data-x="ph">연락처 칸으로 옮기기</button></div>`:'',
+   sm.length?`<h2>사람이 아닌 곳 ${sm.length}곳</h2><p class="meta">${esc(sm.map(p=>p.name).join(', '))}</p><div class="row"><button class="btn pri f" data-x="sm">버릴 사람으로 옮기기</button></div>`:''].join('')||`<p class="empty">${RX?'정리할 것이 없어요.':'살펴보는 중…'}</p>`};
+$('#fixBox').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b||!ready)return;const x=b.dataset.x,jk=()=>[...document.querySelectorAll('#fixBox [data-jk]:checked')].map(i=>i.dataset.jk);
+  if(x==='junk'||x==='junkNo'){const v=new Set(jk());if(!v.size){toast('고른 것이 없어요');return}
+    if(x==='junkNo'){saveConf({notJunk:[...(conf.notJunk||[]),...v].slice(-500)});render();return}
+    txn(`${v.size}건을 버릴 물건으로 옮겼어요`,()=>{L=L.map(l=>v.has(l._id)?{...l,tier:'버림',verdict:'별로'}:l);M=M.map(m=>v.has(m.lid)&&['대기','예약'].includes(m.status)?{...m,status:'취소',why:'버린 물건'}:m)})}
+  if(x==='dup'||x==='dupNo'){const c=b.closest('[data-g]'),k=c.dataset.g;if(x==='dupNo'){saveConf({notDup:[...(conf.notDup||[]),k].slice(-500)});render();return}
+    const g=dupG().find(y=>y.k===k),keep=c.querySelector('input:checked')?.value;if(!g||!keep)return;const rest=g.v.filter(l=>l._id!==keep),ids=new Set(rest.map(l=>l._id));
+    txn(`${rest.length}건을 버릴 물건으로 옮겼어요`,()=>{const al=[...new Set(rest.flatMap(l=>[l.from,...(l.also||[])]).filter(Boolean))];L=L.map(l=>ids.has(l._id)?{...l,tier:'버림',verdict:'',dup:keep}:l._id===keep?{...l,from:l.from||al[0]||'',also:[...new Set([...(l.also||[]),...al])].filter(i=>i!==(l.from||al[0]))}:l);M=M.map(m=>ids.has(m.lid)?{...m,lid:keep}:m)})}
+  if(x==='mp'||x==='mpNo'){const k=b.closest('[data-p]').dataset.p;if(x==='mpNo'){saveConf({notDup:[...(conf.notDup||[]),'p:'+k].slice(-500)});render();return}const g=sameP().find(y=>y.k===k);if(g)txn(k+' 님을 하나로 합쳤어요',()=>mergeP(g.v[0]._id,g.v.slice(1).map(p=>p._id)))}
+  if(x==='ph')txn('연락처 칸으로 옮겼어요',()=>{P=P.map(p=>!digits(p)&&namePh(p.name)?{...p,phone:phF(namePh(p.name)),aka:[...new Set([...(p.aka||[]),p.name])],name:String(p.name).replace(/01\d[-.\s]?\d{3,4}[-.\s]?\d{4}/,'').replace(/\s+/g,' ').trim()||p.name}:p)});
+  if(x==='sm'){const v=new Set(spamP().map(p=>p._id));txn(v.size+'곳을 버릴 사람으로 옮겼어요',()=>{P=P.map(p=>v.has(p._id)?{...p,tier:'버림',autoOk:false}:p)})}});
 /* 내 전자명함 — 원래 앱을 그대로 안에서 연다. 손님에게 보낸 주소와 명함 자료는 바뀌지 않는다 */
 const renderMy=()=>{const f=$('#mcF');if(f.dataset.u)return;f.dataset.u=1;f.contentWindow.location.replace('/bizcard/')};
 $('#mcF').addEventListener('load',()=>{try{const d=$('#mcF').contentDocument,s=d.createElement('style');s.textContent='.kts-bb{display:none!important}';d.head.appendChild(s)}catch{}});
@@ -876,6 +973,7 @@ const inDiag=i=>{if(scr().s==='mycard'){menu(false);try{const w=$('#mcF').conten
 /* 3) 받을 사람 고르기 → 글은 AI 가 쓰고 "보낼 것"에 쌓인다 */
 const pick=new Set();
 const renderSend=id=>{const l=lOf(id);$('#sendHead').innerHTML=l?`<p class="big">${esc(l.title)}</p>${fresh(l)?'':'<p><span class="chip r" style="margin:0">확인한 지 오래됐거나 끝난 물건이에요. 가격부터 확인하세요</span></p>'}`:'';if(!l){$('#sendBox').innerHTML='<p class="empty">없는 물건이에요.</p>';return}
+  if(isHold(l)){$('#sendBox').innerHTML='<p class="empty">준 분이 다른 데 돌리지 말라고 한 물건이라 보낼 수 없어요. 돌려도 된다고 하셨으면 물건 화면에서 풀어 주세요.</p>';return}
   const q=$('#cq').value.trim(),ns=P.filter(p=>!canSend(p)&&p.tier!=='버림'),all=P.filter(canSend).map(p=>({p,g:(l.also||[]).includes(p._id)?'C':grade(l.from,p._id),rec:(l.fit||[]).includes(p._id),deal:isDealer(p)&&bargain(l),m:M.find(m=>m.lid===id&&m.pid===p._id&&LIVE.includes(m.status))}));
   const open=all.filter(c=>c.g!=='C'&&!c.m&&(!q||[c.p.name,c.p.hon,c.p.want].join(' ').includes(q))).sort((a,b)=>(b.rec||b.deal?1:0)-(a.rec||a.deal?1:0)||pRank(a.p)-pRank(b.p)||(b.p.ok?1:0)-(a.p.ok?1:0)||(/손님/.test(b.p.role)?1:0)-(/손님/.test(a.p.role)?1:0)||a.g.localeCompare(b.g)||heat(b.p._id)-heat(a.p._id));
   const blk=all.filter(c=>c.g==='C'),done=all.filter(c=>c.m);
@@ -900,8 +998,8 @@ const gave=id=>L.filter(l=>l.from===id).length,nSent=id=>M.filter(m=>m.pid===id&
 const kindChip=p=>kindOf(p).map(k=>`<span class="chip${k==='손님'?' o':''}">${k}</span>`).join('');
 let pt='손님';$('#pTabs').addEventListener('click',e=>{const b=e.target.closest('[data-pt]');if(b){pt=b.dataset.pt;renderPeople()}});
 let ptSet=false;const renderPeople=()=>{const PG=P.filter(p=>pg?(pg==='안'?!p.tier:p.tier===pg):p.tier!=='버림');$('#pTier').innerHTML=tabs(PT,P,pg);if(ready&&!ptSet&&P.length){ptSet=true;pt=['손님','업자','기타'].find(k=>P.some(p=>kindOf(p).includes(k)))||pt}$('#pTabs').innerHTML=['손님','업자','기타'].map(k=>`<button data-pt="${k}" aria-pressed="${k===pt}">${k} ${PG.filter(p=>kindOf(p).includes(k)).length}</button>`).join('');
-  const q=$('#pq').value.trim(),v=PG.filter(p=>kindOf(p).includes(pt)&&(!q||[p.name,p.hon,p.want,p.phone].join(' ').includes(q))).sort((a,b)=>pRank(a)-pRank(b)||heat(b._id)-heat(a._id)||lastOf(b._id)-lastOf(a._id)||(/손님/.test(b.role)?1:0)-(/손님/.test(a.role)?1:0));
-  $('#pList').innerHTML=v.length?v.slice(0,200).map(p=>`<button class="card" data-go="person-${esc(p._id)}"><b class="t">${esc(hon(p))}${p.tier?`<span class="chip${canSend(p)?' o':''}">${tName(PT,p.tier).replace(' 사람','')}</span>`:''}${kindChip(p)}${autoOn(p)?'<span class="chip o">자동발송</span>':''}</b>${p.want?`<span class="meta">${esc(p.want)}</span>`:''}${heat(p._id)===3?'<span class="chip o">문의 옴</span>':''}${p.ok?'':'<span class="chip r">동의 전</span>'}</button>`).join(''):`<p class="empty">${q?'여기에는 맞는 사람이 없어요.':!P.length?'아직 사람이 없어요.':pt+(pt==='손님'?'으로':'로')+' 표시된 사람이 없어요 — 사람 상세의 [구분]에서 바꿀 수 있어요.'}</p>`};
+  const q=$('#pq').value.trim(),v=PG.filter(p=>kindOf(p).includes(pt)&&(!q||[p.name,p.hon,p.want,p.phone].join(' ').includes(q))).sort((a,b)=>pRank(a)-pRank(b)||heat(b._id)-heat(a._id)||gave(b._id)-gave(a._id)||lastOf(b._id)-lastOf(a._id)||(/손님/.test(b.role)?1:0)-(/손님/.test(a.role)?1:0));
+  $('#pList').innerHTML=v.length?v.slice(0,200).map(p=>`<button class="card" data-go="person-${esc(p._id)}"><b class="t">${esc(hon(p))}${p.tier?`<span class="chip${canSend(p)?' o':''}">${tName(PT,p.tier).replace(' 사람','')}</span>`:''}${kindChip(p)}${autoOn(p)?'<span class="chip o">자동발송</span>':''}</b>${gave(p._id)?`<span class="meta">준 물건 ${gave(p._id)}건 </span>`:''}${p.want?`<span class="meta">${esc(p.want)}</span>`:''}${heat(p._id)===3?'<span class="chip o">문의 옴</span>':''}${p.ok?'':'<span class="chip r">동의 전</span>'}</button>`).join(''):`<p class="empty">${q?'여기에는 맞는 사람이 없어요.':!P.length?'아직 사람이 없어요.':pt+(pt==='손님'?'으로':'로')+' 표시된 사람이 없어요 — 사람 상세의 [구분]에서 바꿀 수 있어요.'}</p>`};
 $('#pq').addEventListener('input',renderPeople);
 let toning='';
 const setTone=(pid,p)=>{const all={...(conf.tones||{})};if(p)all[pid]={form:'',prof:'',sample:'',...all[pid],...p,at:Date.now()};else delete all[pid];return saveConf({tones:all})};
@@ -964,7 +1062,7 @@ document.querySelector('main').addEventListener('click',async e=>{const b=e.targ
 const PK='kts_l2n_pul',done=new Set((lsGet(PK)||'').split(',')),pul=k=>done.has(k)?'':' pul',used=k=>{if(!done.has(k)){done.add(k);try{localStorage.setItem(PK,[...done].join(','))}catch{}}};
 const okPick=()=>[...pick].filter(id=>pOf(id)?.ok&&canSend(pOf(id)));
 const renderBar=()=>{const c=scr(),l=c.id&&lOf(c.id),n=okPick().length;
-  $('#act0').innerHTML=c.s==='item'&&l?`<button class="btn pri${pul('send')}" id="act" data-go="send-${esc(encodeURIComponent(c.id))}">보내기</button>`:c.s==='send'&&l&&(n||making)?`<button class="btn pri${pul('mk')}" id="act" data-k="mk"${making?' disabled':''}>${making?'글 쓰는 중…':n+'명 글 만들기'}</button>`:c.s==='people'?'<button class="btn" id="act" data-k="padd">+ 추가</button>':'';
+  $('#act0').innerHTML=c.s==='item'&&l&&!isHold(l)?`<button class="btn pri${pul('send')}" id="act" data-go="send-${esc(encodeURIComponent(c.id))}">보내기</button>`:c.s==='send'&&l&&(n||making)?`<button class="btn pri${pul('mk')}" id="act" data-k="mk"${making?' disabled':''}>${making?'글 쓰는 중…':n+'명 글 만들기'}</button>`:c.s==='people'?'<button class="btn" id="act" data-k="padd">+ 추가</button>':'';
   const nx=ready&&!tidying&&L.some(isNew)&&!raws().length;$('#pull').className='btn wide'+(nx?'':' pri'+pul('pull'))};
 $('#act0').addEventListener('click',e=>{const b=e.target.closest('#act');if(!b)return;if(b.dataset.go)used('send');if(b.dataset.k==='mk'){used('mk');make()}if(b.dataset.k==='padd'){$('#pForm').hidden=false;$('#pForm').open=true;scrollTo(0,0);$('#pName').focus()}});
 
@@ -1001,7 +1099,7 @@ const TIPS=[
 ['a[href*="/deep/"],[data-a="needAddr"]','심화편 보고서','더 깊이 볼 때','심화편 보고서를 새 창으로 열어요.','번지가 있어야 해요.'],
 ['[data-k2="send"]','보내기','물건표를 바로 보낼 때','폰에서 카톡이나 문자를 골라 그림을 보내요.','받을 사람은 직접 고르세요. 지정한 사람만 막는 장치가 여기엔 없어요.'],
 ['[data-k2="link"]','링크 복사','주소로 보내고 싶을 때','손님이 눌러서 볼 수 있는 물건표 주소를 복사해요.','링크를 받은 사람은 누구나 볼 수 있어요. 사진은 안 들어가요.'],
-['[data-k2="img"]','그림 저장','사진첩에 두고 싶을 때','물건표를 그림으로 저장해요.',''],['[data-k2="pdf"]','PDF 저장','인쇄하거나 메일로 보낼 때','물건표를 PDF로 저장해요.',''],['[data-a="hwpx"]','한글(.hwpx) 저장','한글에서 고쳐 쓰거나 인쇄할 때','물건표를 한글 문서(.hwpx) 서식으로 저장해요.',''],
+['[data-k2="img"]','그림 저장','사진첩에 두고 싶을 때','물건표를 그림으로 저장해요.',''],['[data-k2="pdf"]','PDF 저장','인쇄하거나 메일로 보낼 때','물건표를 PDF로 저장해요.',''],['[data-a="hwpx"]','한글(.hwpx) 저장','한글에서 고쳐 쓰거나 인쇄할 때','물건표를 한글 문서(.hwpx) 서식으로 저장해요. 번지는 빠져요.',''],['[data-a="hwpxLot"]','한글 저장 (번지 넣기)','번지까지 필요한 분께 줄 때','번지를 넣은 물건표를 한글 문서로 저장해요.','번지가 그대로 나가요. 받을 분을 확인하세요.'],['[data-go="fix"]','정리할 것','겹치거나 잘못 들어온 것이 있을 때','겹친 물건, 매물이 아닌 글, 같은 분을 모아 보여 줘요.','누르기 전에는 안 바뀌어요.'],
 ['[data-k2="photo"]','사진 넣기','현장 사진이 있을 때','사진을 골라 물건표에 넣어요. 여섯 장까지 돼요.','이 기기에만 남아요.'],
 ['[data-a="checked"]','오늘 가격 확인','물건이 아직 있는지 물어봤을 때','확인한 날을 오늘로 적어요.','14일 넘게 확인 안 하면 추천에서 빠져요.'],
 ['[data-a="contact"]','내 명함 매물','손님에게 보여도 되는 물건일 때','내 전자명함 매물장에 같이 보여요.','번지와 준 사람은 안 나가요.'],
@@ -1044,7 +1142,7 @@ const HK='kts_l2n_help';let shut={};try{shut=JSON.parse(lsGet(HK)||'{}')||{}}cat
 const renderHelp=s=>{const h=$('#help');h.hidden=!HELP[s];if(!HELP[s]||h.dataset.s===s)return;h.dataset.s=s;h.querySelector('div').innerHTML='<ol>'+HELP[s].map(t=>'<li>'+t+'</li>').join('')+'</ol>';h.open=!shut[s]};
 $('#help summary').addEventListener('click',()=>{const h=$('#help');shut[h.dataset.s]=h.open?1:0;try{localStorage.setItem(HK,JSON.stringify(shut))}catch{}});
 const render=()=>{const c=scr();renderHelp(c.s);document.querySelectorAll('.scr').forEach(x=>x.hidden=x.id!=='s-'+c.s);const root=c.s==='new';$('#backBtn').hidden=root;document.querySelectorAll('.top').forEach(x=>x.hidden=!root);$('#ttl').innerHTML=(root?'<i></i>':'')+esc(TITLE[c.s]);$('#stopNote').hidden=!conf.paused||c.s==='set'||document.querySelector('main').hidden;
-  document.body.classList.toggle('wide',['diag','mycard'].includes(c.s));$('#top').classList.toggle('root',root);lamps();({reread:renderRr,dxall:renderDx,mycard:renderMy,card:renderCard,diag:renderDiag,new:renderNew,care:renderCare,sent:renderSent,whom:renderWhom,goods:renderGoods,todo:renderTodo,log:renderLog,list:renderList,item:renderItem,send:renderSend,add:fillPick,people:renderPeople,person:renderPerson,rel:renderR,set:()=>{stopUI();renderSrc()}})[c.s](c.id);renderBar();drawPc()};
+  document.body.classList.toggle('wide',['diag','mycard'].includes(c.s));$('#top').classList.toggle('root',root);lamps();({fix:renderFix,reread:renderRr,dxall:renderDx,mycard:renderMy,card:renderCard,diag:renderDiag,new:renderNew,care:renderCare,sent:renderSent,whom:renderWhom,goods:renderGoods,todo:renderTodo,log:renderLog,list:renderList,item:renderItem,send:renderSend,add:fillPick,people:renderPeople,person:renderPerson,rel:renderR,set:()=>{stopUI();renderSrc()}})[c.s](c.id);renderBar();drawPc()};
 const renderAll=render,fromHash=render;
 /* 글을 고치는 중이거나 단추를 누르고 있는 중에는 다시 그리지 않는다(누른 단추가 사라지지 않게) */
 let held=false;addEventListener('pointerdown',()=>{held=true},true);for(const t of ['pointerup','pointercancel'])addEventListener(t,()=>setTimeout(()=>{held=false},30),true);

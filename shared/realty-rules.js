@@ -1050,7 +1050,7 @@
     '(\\d{1,5}(?:\\s*-\\s*\\d{1,5})?)' +
     '(?:\\s*(번지|번))?'
   , 'g');
-  var FORBID_AFTER049 = /^\s*(?:필지|필(?![가-힣])|세대|가구|개(?![가-힣])|대(?![가-힣])|명(?![가-힣])|분(?![가-힣])|층|호|평|㎡|m2|m²|제곱미터|%|년(?![가-힣])|월(?![가-힣])|일(?![가-힣])|원(?![가-힣])|억|천(?![가-힣])|배(?![가-힣])|차(?![가-힣])|회(?![가-힣])|칸|실(?![가-힣])|룸|번째|프로|퍼센트|~|∼)/;
+  var FORBID_AFTER049 = /^(?:\.\d+)?\s*(?:억|천만|만원?(?![가-힣])|필지|필(?![가-힣])|세대|가구|개(?![가-힣])|대(?![가-힣])|명(?![가-힣])|분(?![가-힣])|층|호|평|㎡|m2|m²|제곱미터|%|년(?![가-힣])|월(?![가-힣])|일(?![가-힣])|원(?![가-힣])|억|천(?![가-힣])|배(?![가-힣])|차(?![가-힣])|회(?![가-힣])|칸|실(?![가-힣])|룸|번째|프로|퍼센트|~|∼)/;
   var DONE_BEFORE049 = /(?:매매|거래|계약)\s*완료[.:]?\s*$/;
 
   function collectAddr049(s){
@@ -1316,6 +1316,8 @@
     var b = String(before || ''), a = String(after || '').slice(0, 16);
     /* 055 — 「평당 85만 급매」의 85만은 평당가다. 총액(매매가)으로 읽지 않는다 */
     if(/(?:평\s*당|평당가)\s*[:：=~]?\s*(?:약\s*)?$/.test(b)) return 'PYEONG';
+    /* 030 — 「융자 30억 교환 가능」의 30억은 융자다. 바로 앞 이름표가 뒷말보다 먼저다 */
+    if(/(?:융자금?|대출금?|근저당|보증금|권리금|전세금?)\s*[:：;.]?\s*(?:약\s*)?$/.test(b)) return 'DEBT';
     /* ① 금액 뒤에 붙는 확실한 표기: 「18억원 (급매) 매매 금액」 「12억 교환」 */
     if(/^\s*(?:원)?\s*[(\[]?\s*급매\s*[)\]]?\s*(?:매매|매가)/.test(a)) return 'SALE';
     if(/^\s*(?:원|에)?\s*(?:교환|매매|매도|호가)\s*(?:확인|가능|원함|문의|합니다|입니다|희망|하려|예정|함|임|중|$|[^가-힣\d])/.test(a)) return 'SALE';
@@ -1323,13 +1325,15 @@
     /* ② 「… 매 1억6000」처럼 한 글자 '매' 라벨 */
     if(/(?:^|\s)매\s*[:：=~\/]?\s*$/.test(b)) return 'SALE';
     /* ③ 금액 앞: 가장 가까운(마지막) 라벨 낱말 */
+    /* 030 — 구월동·애월읍·보정동의 '월·보'는 월세·보증금이 아니라 동네 이름이다 */
+    b = b.replace(/[가-힣]{0,3}[월보][가-힣]{0,3}(?:동|읍|면|리|역|구|시|군)(?![가-힣])/g, function(x){ return new Array(x.length + 1).join(' '); });
     var seg = b.slice(-18), mm, last = null, re = new RegExp(KW_RE049.source, 'g');
     while((mm = re.exec(seg))){
       if(!last || mm.index > last.index || (mm.index === last.index && mm[1].length > last.kw.length)) last = { index: mm.index, kw: mm[1] };
     }
     if(last && kwCat049(last.kw)) return kwCat049(last.kw);
     /* ④ 금액 뒤 표기: 「7억5000 매입」 */
-    if(/^\s*(?:원)?\s*(?:매입|신고|시세|감정)(?![\s:：=~\/;,\-]*\d)/.test(a)) return 'REF';
+    if(/^\s*(?:원)?\s*(?:매입|신고|시세|감정)(?!가?[\s:：=~\/;,\-]*\d)/.test(a)) return 'REF';
     if(/^\s*(?:원)?\s*(?:분양가|분양)\s*(?![\s:：=~\/;,]*\d)(?![가-힣])/.test(a)) return 'BUNYANG';
     return '';
   }
@@ -1357,7 +1361,7 @@
       if(dval && dval >= 1e5){
         if(out.deposit == null) out.deposit = dval;
         var tail = s.slice(m.index + m[0].length, m.index + m[0].length + 14);
-        var mm = tail.match(/^\s*[-–\/]\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(만원|만)?/);
+        var mm = tail.match(/^\s*(?:만\s*원?\s*)?(?:[-–\/]|에)\s*(?:월\s*(?:세)?\s*)?([0-9][0-9,]*(?:\.[0-9]+)?)\s*(만원|만)?/);
         if(mm && out.monthly == null && !/^[,.]/.test(tail)){
           var rn = parseFloat(mm[1].replace(/,/g, ''));
           if(isFinite(rn) && rn > 0) out.monthly = Math.round(mm[2] ? rn * 1e4 : (rn >= 100000 ? rn : rn * 1e4));
@@ -1374,7 +1378,8 @@
         var after = s.charAt(m.index + m[0].length);
         if(/^[일월년호층세대]/.test(after)) continue;
         if(/^\s*[%％]/.test(s.slice(m.index + m[0].length, m.index + m[0].length + 2))) continue;
-        var mval = toWon(m[1], false);
+        /* 030 — 「보3000 월350」: 보증금이 있는 글의 단위 없는 월세는 만 원 */
+        var mval = toWon(m[1], out.deposit != null && /^\d{2,5}$/.test(m[1].replace(/,/g, '').trim()) && !/^\s*(?:일|월|년|호|층|세대|평|개)/.test(s.slice(m.index + m[0].length, m.index + m[0].length + 4)));
         if(mval && mval >= 1e4){ out.monthly = mval; break; }
       }
     }
@@ -1458,10 +1463,12 @@
     for(i = 0; i < list.length; i++){ if(list[i].cat === 'SALE'){ pick = list[i]; break; } }
     if(!pick){ for(i = 0; i < list.length; i++){ if(list[i].cat === 'BUNYANG'){ pick = list[i]; break; } } }
     if(!pick){
-      for(i = 0; i < list.length; i++){
+      var bare030 = list.filter(function(x){ return !x.cat && x.val >= 1e7 && !/(?:현금|수익|차익|최대|최소|필요|투자|예산|전세|월세|임대)\s*[:：]?\s*$/.test(x.before) && /^\s*(?:원)?\s*[,(\/]?\s*(?:신고|$)/.test(x.after); });
+      if(bare030.length === 1 && !/전세|임대|월세|구합|구해|찾습/.test(seg)){ pick = { idx: bare030[0].idx, val: bare030[0].val, cat: 'SALE' }; res.guess = true; }
+      for(i = 0; !pick && i < list.length; i++){
         if(list[i].cat !== 'REF') continue;
         var preRef = seg.slice(Math.max(0, list[i].idx - 10), list[i].idx);
-        if(/(?:매매\s*시세|신고가|신고금|신고)\s*[:：;,]?\s*$/.test(preRef)){ pick = list[i]; break; }
+        if(/(?:매매\s*시세|신고가|신고금|신고)\s*[:：;,]?\s*$/.test(preRef)){ pick = list[i]; res.ref030 = true; break; }
       }
     }
     if(!pick && l && l.dealSide === '매수'){
@@ -1470,16 +1477,19 @@
     }
     if(pick) pick = finalPrice049(list, seg, pick);
     /* 055 — 「전 800평 7억5천 대출 1억8천」처럼 이름표 없는 억 단위 금액이 딱 하나면 매매가로 본다(확인 표시를 남긴다) */
-    if(!pick && !(l && (l.monthly || l.type === '임대' || l.type === '월세' || l.type === '전세')) && !/전세|임대|월세|구합|구해|찾습|찾는|예산|교환/.test(seg)){
-      var bare = list.filter(function(x){ return !x.cat && x.val >= 1e8 && !/(?:현금|수익|차익|입금\s*가?|최대|최소|필요|투자)\s*[:：]?\s*$/.test(x.before) && !/^\s*(?:원)?\s*(?:이상|이하|이내|미만|대\s|현금|필요|수익|투자|가능|대출|융자|[-~])(?!\s*[\d])/.test(x.after); });
+    if(!pick && !(l && (l.monthly || l.type === '임대' || l.type === '월세' || l.type === '전세')) && !/전세|임대|월세|구합|구해|찾습|찾는|예산/.test(seg)){
+      var bare = list.filter(function(x){ return !x.cat && x.val >= 1e8 && !/(?:현금|수익|차익|입금\s*가?|최대|최소|필요|투자)\s*[:：]?\s*$/.test(x.before) && !/^\s*(?:원)?\s*(?:이상|이하|이내|미만|대\s|현금|필요|수익(?!\s*률)|투자|가능|대출|융자|[-~])(?!\s*[\d])/.test(x.after); });
       if(bare.length === 1){ pick = { idx: bare[0].idx, val: bare[0].val, cat: 'SALE' }; res.guess = true; }
     }
     if(pick){
+      if(res.ref030 && pick.cat === 'REF') pick = { idx: pick.idx, val: pick.val, cat: 'SALE' };   /* 030 — 신고금만 적힌 분양상가·매매 글. 임대로 뒤집히지 않게 */
       res.cat = pick.cat; res.value = pick.val; res.price = wonText049(pick.val);
       if(pick.cat === 'SALE'){ res.sale = pick.val; res.salePrice = pick.val; }
       else if(pick.cat === 'BUNYANG'){ res.bunyang = pick.val; }
       return res;
     }
+    var js030 = seg.match(/전세(?:금|가)?\s*[:：]?\s*((?:[\d,]+(?:\.\d+)?\s*(?:억|천만|만|천)\s*)+)|((?:[\d,]+(?:\.\d+)?\s*(?:억|천만|만|천)\s*)+)\s*(?:원\s*)?전세(?![\d가-힣])/);
+    if(js030 && !(l && l.monthly) && !/매매|매가|교환|세\s*안고|끼고/.test(seg)){ var jv030 = evalMoney049(js030[1] || js030[2]); if(jv030 >= 5e6){ res.cat = 'LEASE'; res.price = '전세 ' + wonText049(jv030); return res; } }
     if(l && (l.deposit || l.monthly)){
       res.cat = 'LEASE';
       res.price = (l.deposit != null ? '보 ' + wonText049(l.deposit) : '') + (l.monthly != null ? (l.deposit != null ? ' / ' : '') + '월 ' + wonText049(l.monthly) : '');
@@ -1571,15 +1581,17 @@
     return '';
   }
   function listingTitle049(l, f){
-    return [f.region || '', f.kind || f.type || '', f.area || '', f.dealTitle || ''].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+    var a030 = String(f.area || '').replace(/^대지 (.+?), 건물 (.+)$/, /토지|대지|임야|^전$|^답$/.test(f.kind || '') ? '$1' : '건평 $2');   /* 제목에는 물건에 맞는 면적 하나만 */
+    return [f.region || '', f.kind || f.type || '', a030, f.dealTitle || ''].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().slice(0, 120);
   }
-  function listingFields049(l, raw){
+  function listingFields049(l, raw0){
+    var raw = l && l.text030 != null ? l.text030 : raw0;   /* 030 — parseOne049 가 손질한 글과 같은 글을 본다 */
     var t = clean(raw);
     var kind = l.kind || '';
     var cat = l.priceCat049 || (l.leasePrice049 ? 'LEASE' : '');
     var deal = l.deal049v || deal049(l, cat, t);
     var f = { region: l.region || '', addr: l.addr || '', kind: kind, type: type049(kind), deal: deal,
-      price: l.price || '', area: area049(raw, t), url: url049(raw), dealTitle: dealTitle049(deal, cat) };
+      price: l.price || '', area: l.area030 || area049(raw, t), url: url049(raw), dealTitle: dealTitle049(deal, cat), want: l.want030 || '', hold: !!l.hold030 };
     f.title = listingTitle049(l, f);
     return f;
   }
@@ -1651,6 +1663,8 @@
     if(rq && !(hSell && concrete)) return '구함';
     if(hSell && concrete) return '';
     if(exCh && concrete) return '';
+    /* 030 — 번지·면적·매매 금액이 다 적힌 글은 「명함 보내주시면」 같은 말이 있어도 매물이다 */
+    if(sSell && hasAddr && hasArea && hasPrice) return '';
     if(iq) return '문의';
     /* 655 (2026-12-26) — 물건 단서(주소·지역·종류·면적·호수·링크) 없이 '급매' 같은 말만 있는 짧은 조각은 매물로 보지 않는다.
        ('급매 정보 좀 주세요' 가 제목 '매매' 뿐인 빈 매물로 들어오던 것) 단서가 있거나 30자 이상이면 지금처럼 매물로 남긴다 */
@@ -1663,10 +1677,83 @@
     return '';
   }
 
+  /* ══ 030 (2026-12-28) — 읽기 전에 글을 한 번 손질한다. 원문(raw)은 건드리지 않고 읽는 쪽 글만 바꾼다 ══
+     ① 「매매완료.○○동 1-2」처럼 이미 팔린 물건의 번지를 걷어 낸다
+     ② 업자 줄임말: 매12 · 융5 · 보1.5 · 월420 · 보3000 월350 · 평당 120 · 매가 4.950
+     ③ 「○○와 교환」「교환: ○○」의 ○○는 받고 싶은 물건이라 want 로 따로 뺀다 */
+  var KW030 = '(?:오피스텔|아파트|빌라|상가(?:주택|건물)?|원룸|다가구|단독\\s*주택|전원\\s*주택|생활\\s*주택|주택|토지|땅|임야|농지|대지|농막|공장|창고|모텔|펜션|건물|빌딩|수익형(?:\\s*(?:건물|부동산))?)';
+  var LIST030 = KW030 + '(?:\\s*(?:부지|등|들|몇\\s*채|한\\s*채))*(?:\\s*(?:[,.\\/·+]|이?나|및|또는|와|과|\\s)\\s*' + KW030 + '(?:\\s*(?:부지|등|들))*)*';
+  function tidy030(raw){
+    var s = String(raw == null ? '' : raw), want = '';
+    s = s.replace(/(?:매매|거래|계약)\s*완료\s*[.:]\s*[^\n.]{2,40}/g, ' ');
+    var J = /[가-힣\d]/;
+    s = s.replace(/(^|[\s,\/.;])(매|융|보|월)\s?(\d+(?:\.\d+)?)(?=\s|$|[,\/;])/g, function(m, p, k, n, off, all){
+      var v = parseFloat(n), ctx = all.slice(Math.max(0, off - 40), off + 60);
+      /* 짝이 되는 줄임말이 둘 이상일 때만 줄임말로 본다 — 「월 3」「보 2」 하나로는 모른다 */
+      var kinds = {}, mm, re = /(?:^|[\s,\/.;])(매|융|보|월)\s?\d+(?:\.\d+)?(?=\s|$|[,\/;])/g;
+      while((mm = re.exec(ctx))) kinds[mm[1]] = 1;
+      if(Object.keys(kinds).length < 2 || !(v > 0)) return m;
+      if(k === '월') return v >= 10 ? p + '월세 ' + n + '만' : m;
+      if(v >= 100 && k !== '매') return p + (k === '보' ? '보증금 ' : '융자 ') + n + '만';
+      return p + (k === '매' ? '매매가 ' : k === '융' ? '융자 ' : '보증금 ') + n + '억';
+    });
+    s = s.replace(/평\s*당\s*[:：]?\s*(\d{1,3}(?:,\d{3})?)(?=\s|$|[.\/)])(?!\s*(?:만|억|천|백|원|평))/g, function(m, n){ return parseFloat(n.replace(/,/g, '')) >= 5 ? '평당 ' + n + '만' : m; });
+    s = s.replace(/((?:급?매가|매매가|급매가)\s*[:：]?\s*)(\d{1,2})[.,](\d{3})(?!\s*(?:만|억|천|원|평|\d))/g, '$1$2,$3만');
+    s = s.replace(/((?:^|[\s,.])대(?:지)?\s?)(\d{2,5})(\s*[,.\/]?\s*(?:건평|건물|건)\s?)(\d{2,5})(?=\s|$|[,.])(?!\s*(?:평|㎡|만|억|천|호|층))/g, '$1$2평$3$4평');
+    var W1 = new RegExp('(?:\\d+\\s*채?\\s*)?(' + LIST030 + ')\\s*(?:와|과|하고|로|으로|랑)\\s*(?:도\\s*)?(?:맞)?교환', 'g');
+    var W3 = new RegExp('(' + LIST030 + ')\\s*등\\s*(?:과|으로|과의)?\\s*(?:맞)?교환|\\/\\s*((?:[가-힣]{2,3}\\s?)?' + KW030 + ')\\s*(?:맞)?교환', 'g');
+    var W2 = new RegExp('((?:맞)?교환\\s*(?:가능|대상|원함|희망|물건)?\\s*[:：.(]\\s*)(' + LIST030 + ')', 'g');
+    var W4 = new RegExp('(교환\\s*)((?:[가-힣]{2,4}\\s)?' + LIST030 + ')\\s*(?:원함|희망|구함|원합니다|찾음)', 'g');
+    s = s.replace(W4, function(m, h, w){ want = want || w; return h; });
+    s = s.replace(W1, function(m, w){ want = want || w; return ' 교환'; });
+    s = s.replace(W3, function(m, w, w2){ want = want || w || w2; return ' 교환'; });
+    s = s.replace(W2, function(m, h, w){ want = want || w; return '교환가능 '; });
+    /* 「의정부 오피스텔 교환 가능합니까」 — 앞에 번지가 따로 있으면 그 뒤 물건은 바꾸고 싶은 것 */
+    if(!want) s = s.replace(new RegExp('((?:동|리|가)\\s*(?:산\\s*)?\\d+(?:-\\d+)?\\s*(?:번지)?\\s*(?:교환가?\\s*[\\d억천만가-하\\s]{0,20})?(?:융자\\s*[가-힣\\d]{1,8}\\s*)?)((?:서울|인천|부천|의정부|용인|천안|수원|안산|일산|분당|대전|청주)\\s*' + KW030 + ')(?=\\s*(?:확인|교환|몇))', 'g'), function(m, h, w){ want = w; return h + ' '; });
+    return { text: s, want: String(want).replace(/\s+/g, ' ').trim() };
+  }
+  /* 땅 면적과 건물 면적을 따로 — 「대지218평 건평28평」「토지면적 = 1,424평 공장 = 150평」 */
+  function areas030(t){
+    var s = ' ' + String(t || '') + ' ', N = '\\s*(?:면적)?\\s*[:：=;]?\\s*(?:약\\s*)?([\\d,]+(?:\\.\\d+)?)\\s*(평|㎡|m2|m²|제곱미터)', o = {}, m, b, first, rest, U = function(u){ return u === '평' ? '평' : '㎡'; };
+    m = s.match(new RegExp('[\\s,.(](?:대지|토지|대|땅|임야|임|전|답)' + N)); if(!m) return o;
+    /* 글의 첫 면적이 땅이고, 건물 면적이 바로 이어질 때만 한 물건으로 본다. 한 글에 물건이 여럿이면 다른 물건 것을 붙이면 안 된다 */
+    first = s.match(RE_AREA); if(!first || first.index < m.index || first.index > m.index + m[0].length) return o;
+    rest = s.slice(m.index + m[0].length, m.index + m[0].length + 60);
+    b = rest.match(new RegExp('[\\s,.(](?:건평|연면적|연건평|건물|건|공장|창고|주택)' + N)); if(!b || /문의|매매가|매가|급매가/.test(rest.slice(0, b.index))) return o;
+    o.land = m[1] + U(m[2]); o.build = b[1] + U(b[2]);
+    return o;
+  }
+  /* 「1305평 … 평당 65만」 — 평당가 바로 앞 면적과 셈한다. 시세·매입가 평당은 빼고, 뒤에 매매가가 붙어 있으면 그것을 쓴다 */
+  function pyeong030(t){
+    var s = String(t || ''), m = s.match(/평\s*당\s*[:：]?\s*([\d,.]+)\s*(만|억)/); if(!m) return 0;
+    var bef = s.slice(Math.max(0, m.index - 90), m.index), aft = s.slice(m.index + m[0].length, m.index + m[0].length + 40);
+    if(/(?:시세|주변|입금|매입|공시지가|분양|신규|월세|임대)[^\d]{0,8}$/.test(bef) || /^\s*원?\s*(?:에\s*)?(?:매입|시세|정도\s*시세)/.test(aft) || /(?:매매가|매가|급매가?|매매금?|총)\s*[:：]?\s*\d/.test(aft)) return 0;
+    var a = bef.match(/([\d,]+(?:\.\d+)?)\s*평(?!\s*당)/g); if(!a || a.length !== 1 || moneyList049(s.slice(0, m.index)).some(function(x){ return x.cat === 'SALE'; })) return 0;
+    var p = parseFloat(a[0].replace(/[^\d.]/g, '')), v = parseFloat(m[1].replace(/,/g, '')) * (m[2] === '억' ? 1e8 : 1e4);
+    return p > 0 && v > 0 ? Math.round(p * v) : 0;
+  }
+  /* 매물이 아닌 글을 더 거른다. 파는 글을 잘못 버리지 않게, 물건 단서와 함께 볼 때만 뺀다 */
+  function nonListing030(raw){
+    var s = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+    if(/부고|訃告|故\s*[가-힣]{2,4}|빈소|발인|장례식장/.test(s) && !/매매|매가|급매|[\d.]\s*평/.test(s)) return '부고';
+    if(/^\[?\s*(?:Web발신\]?\s*)?\[?(?:토스|카카오페이|네이버페이|삼성페이|쿠팡|배달의민족|당근)\]?/.test(s) && !/매매|매가|급매|임대|교환|[\d.]\s*평/.test(s)) return '앱알림';
+    if(/(?:\d+\s*억|\d+\s*천만?|\d+\s*만)\s*당\s*(?:월|두\s*달|한\s*달|\d+\s*달|하루|일)|급전|잔고\s*(?:증명|안내)|일수\s*(?:대출|가능)|지방세\.?\s*미납도/.test(s) && !/[\d.]\s*평|㎡|번지/.test(s)) return '대출광고';
+    if([/자금\s*계획/, /대출\s*한도/, /채무/, /매도인\s*설득/, /리스크/, /인수자|현금화/].filter(function(x){ return x.test(s); }).length >= 3 && !/팝니다|급매|매물\s*(?:번호|안내)/.test(s)) return '자금계획';
+    if(/경매|공매/.test(s) && /최저가|유찰|사건\s*번호|타경|입찰|낙찰|경매\s*물건|공매\s*물건|온비드/.test(s) && !/경매\s*(?:아님|취하|전)|낙찰\s*받(?:은|아)/.test(s)) return '경매';
+    if(/^https?:\/\/\S+$/.test(s) && /youtu|instagram|threads|tiktok|facebook|blog\.naver|obituary/.test(s)) return '링크만';
+    return '';
+  }
+  /* 「계약완료 ○○동 토지」처럼 글 첫머리가 완료면 새 물건이 아니라 끝났다는 소식이다 */
+  function isDone030(raw){ return /^\s*(?:제목\s*)?[\[(【★●■♦️\s]*(?:계약|거래|매매|교환|임대)\s*완료(?!\s*(?:시|후|되면|전))/.test(String(raw || '').slice(0, 40))
+    || (String(raw || '').length < 160 && /(?:계약|거래|매매|교환|임대)\s*(?:완료|성사)?\s*(?:되었|됐|했|하였)(?:습니다|어요|음|네요|다)?\s*[.!~]*\s*$/.test(String(raw || '').trim())); }
+  /* 「다른 데 돌리지 마세요」 — 준 사람이 돌리지 말라고 한 글 */
+  function isHold030(raw){ return /돌리[지마]\s*(?:마|말|않)|돌리마|(?:공유|유출|전달|배포|광고)\s*(?:금지|하지\s*(?:마|말))|비공개\s*(?:물건|매물)|보안\s*(?:유지|부탁)|혼자만\s*(?:보|아)/.test(String(raw || '')); }
+
   var parseOne049base = parseOne;
   /* 049 — listing2 재처리 전용. 기존 parseOne(/realty·/listing·/api/intake)은 그대로 둔다(455 회귀 보존). */
-  function parseOne049(text, src, from, when){
-    if(nonListing049(text)) return null;   /* 049c — 비매물(입금 알림·독촉·광고·구함·문의·인사…)은 매물장에 넣지 않는다 */
+  function parseOne049(text0, src, from, when){
+    var td030 = tidy030(text0), text = td030.text;
+    if(nonListing030(text0) || nonListing049(text)) return null;   /* 049c — 비매물(입금 알림·독촉·광고·구함·문의·인사…)은 매물장에 넣지 않는다 */
     var l = parseOne049base(text, src, from, when);
     var raw = String(text || ''), t = clean(raw);
     /* 주소·지역 */
@@ -1703,8 +1790,10 @@
       var pys = (t.match(/[\d,]+(?:\.\d+)?\s*평(?!\s*당|형)/g) || []).map(function(x){ return parseFloat(x.replace(/[^\d.]/g, '')); }).filter(function(x, i, v){ return x > 0 && v.indexOf(x) === i; });
       if(pys.length === 1) fromPy = Math.round(l.pyeongPrice * pys[0]);
     }
+    var py030 = pyeong030(t), forcePy030 = false; if(py030){ fromPy = py030; forcePy030 = true; }
     var pr = price049(raw, t, l);
-    if(fromPy && (!pr.cat || pr.guess)) pr = { price: wonText049(fromPy), sale: fromPy, salePrice: fromPy, bunyang: null, cat: 'SALE', value: fromPy };
+    if(fromPy && (!pr.cat || pr.guess || forcePy030)) pr = { price: wonText049(fromPy), sale: fromPy, salePrice: fromPy, bunyang: null, cat: 'SALE', value: fromPy };
+    else if(pr.ref030) (l.warn = l.warn || []).push('신고가를 매매가로 봄 — 확인 필요');
     else if(pr.guess) (l.warn = l.warn || []).push('이름표 없는 금액을 매매가로 봄 — 확인 필요');
     l.priceCat049 = pr.cat;
     if(pr.cat === 'SALE'){
@@ -1728,6 +1817,21 @@
     /* 요약·제목 다시 계산 */
     if(typeof finish042 === 'function') finish042(l);
     l.title = titleOf(l);
+    /* 030 — 바꾸고 싶은 물건 · 땅/건물 면적 · 돌리지 말라는 글 */
+    if(!l.kind){ var kx030 = (t.match(/과수원|나대지|잡종지|(?:^|\s)땅(?=\s|\d|$)/) || [])[0]; if(kx030) l.kind = /땅/.test(kx030) ? '토지' : kx030 === '나대지' ? '대지' : kx030; }
+    if(!l.region){ var is030 = t.match(/(?:^|\s)((?:대부|영종|강화|영흥|안면|거제|완|진|울릉|제주|선유|무의|석모|교동)도)(?=\s|$)/); if(is030) l.region = is030[1]; }
+    if(/^(?:대지|토지|건물|)$/.test(l.kind || '')){
+      var k030 = (t.match(/생활형\s*숙박|단란주점|노래방/) || [])[0];
+      if(k030) l.kind = /숙박/.test(k030) ? '숙박' : '상가';
+      else if(l.kind === '건물' && /주택/.test(t.replace(/공동\s*주택|주택\s*(?:가능|부지)/g, ''))) l.kind = '주택';
+      else if(/^(?:대지|토지)$/.test(l.kind || '') && areas030(t).build){ var kb030 = (t.match(/공장|창고|단독주택|전원주택|주택|상가|빌딩|건물/) || [])[0]; if(kb030) l.kind = kb030; }
+    }
+    if(/^(?:토지|대지)$/.test(l.kind || '') && /생활형\s*숙박/.test(t)) l.kind = '숙박';
+    if(l.kind === '창고' && /매장|음식점|체인점/.test(t)) l.kind = '상가';
+    l.want030 = td030.want; l.text030 = text;
+    var ar030 = areas030(t);
+    if(ar030.land && ar030.build){ l.area = '대지 ' + ar030.land + ', 건물 ' + ar030.build; l.area030 = l.area; }
+    l.hold030 = isHold030(text0);
     return l;
   }
 
@@ -1740,6 +1844,6 @@
     normPhone: normPhone, maskPhone: maskPhone, decodeMime: decodeMime, verdict: verdict,
     titleOf: titleOf, leasesOf: leasesOf, leaseTotals: leaseTotals,
     finish: finish042, story: story042, gate: gate042, sumCheck: sumCheck042, fromListing: fromListing042, won: won42,
-    listingFields: listingFields049, area049: area049, url049: url049, kind049: kind049, deal049: deal049, scanNorm: scanNorm049, addrDebug: function(raw){ return { s: scanNorm049(raw), cands: collectAddr049(scanNorm049(raw)), regionOnly: regionOnly049(scanNorm049(raw)), loose: regionLoose049(scanNorm049(raw)) }; }, leaseDebug: lease049, moneyDebug: moneyList049, nonListing049: nonListing049, version: '20261225a'
+    listingFields: listingFields049, area049: area049, url049: url049, kind049: kind049, deal049: deal049, scanNorm: scanNorm049, addrDebug: function(raw){ return { s: scanNorm049(raw), cands: collectAddr049(scanNorm049(raw)), regionOnly: regionOnly049(scanNorm049(raw)), loose: regionLoose049(scanNorm049(raw)) }; }, leaseDebug: lease049, moneyDebug: moneyList049, nonListing049: function(raw){ return nonListing030(raw) || nonListing049(tidy030(raw).text); }, isDone: isDone030, isHold: isHold030, tidy030: tidy030, version: '20261228a'
   };
 })(typeof window !== "undefined" ? window : globalThis);
