@@ -1434,7 +1434,7 @@
       var before = seg.slice(Math.max(prevEnd, m.index - 22), m.index);
       var after = seg.slice(m.index + cluster.length, m.index + cluster.length + 16);
       prevEnd = m.index + cluster.length;
-      if(/^\s*(?:\([^)]*\)\s*)?(?:매매|거래|계약)?\s*완료/.test(after) || /완료[.:]?\s*$/.test(seg.slice(Math.max(0, m.index - 6), m.index))) continue;   /* 이미 팔린 물건의 값 */
+      if(/^\s*(?:\([^)]*\)\s*)?(?:매매|거래|계약)?\s*완료/.test(after) || /(?:^|매매|거래|계약|교환|임대)\s*완료[.:]?\s*$/.test(seg.slice(Math.max(0, m.index - 10), m.index))) continue;   /* 이미 팔린 물건의 값 */
       var cat = classifyMoney049(before, after, cluster);
       list.push({ idx: m.index, raw: cluster, val: val, cat: cat, before: before.slice(-14), after: after.slice(0, 12), end: m.index + cluster.length });
     }
@@ -1489,6 +1489,9 @@
       return res;
     }
     var js030 = seg.match(/전세(?:금|가)?\s*[:：]?\s*((?:[\d,]+(?:\.\d+)?\s*(?:억|천만|만|천)\s*)+)|((?:[\d,]+(?:\.\d+)?\s*(?:억|천만|만|천)\s*)+)\s*(?:원\s*)?전세(?![\d가-힣])/);
+    /* 「상가 40평 5억 월세 200 받는중」 — 세를 받고 있는 물건을 파는 글 */
+    var rent030 = /(?:월세|월)\s*[\d,]+\s*만?\s*원?\s*(?:받는|받고|나옴|나와|나오|수입|들어)|임대\s*중/.test(seg) ? list.filter(function(x){ return !x.cat && x.val >= 1e8; }) : [];
+    if(rent030.length === 1 && !/구합|구해|찾습/.test(seg)){ res.guess = true; res.cat = 'SALE'; res.value = res.sale = res.salePrice = rent030[0].val; res.price = wonText049(rent030[0].val); return res; }
     if(js030 && !(l && l.monthly) && !/매매|매가|교환|세\s*안고|끼고/.test(seg)){ var jv030 = evalMoney049(js030[1] || js030[2]); if(jv030 >= 5e6){ res.cat = 'LEASE'; res.price = '전세 ' + wonText049(jv030); return res; } }
     if(l && (l.deposit || l.monthly)){
       res.cat = 'LEASE';
@@ -1735,7 +1738,7 @@
   /* 매물이 아닌 글을 더 거른다. 파는 글을 잘못 버리지 않게, 물건 단서와 함께 볼 때만 뺀다 */
   function nonListing030(raw){
     var s = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
-    if(/부고|訃告|故\s*[가-힣]{2,4}|빈소|발인|장례식장/.test(s) && !/매매|매가|급매|[\d.]\s*평/.test(s)) return '부고';
+    if(/(?:^|[^가-힣])부고(?:장|를|입|\s|$)|\[[^\]]*부고\]|訃告|故\s*[가-힣]{2,4}|빈소\s*[:：안는]|(?:^|[^가-힣])발인\s*[:：일은]|장례식장/.test(s) && !/매매|매가|급매|임대|교환|토지|상가|공장|창고|아파트|주택|[\d.]\s*평/.test(s)) return '부고';
     if(/^\[?\s*(?:Web발신\]?\s*)?\[?(?:토스|카카오페이|네이버페이|삼성페이|쿠팡|배달의민족|당근)\]?/.test(s) && !/매매|매가|급매|임대|교환|[\d.]\s*평/.test(s)) return '앱알림';
     if(/(?:\d+\s*억|\d+\s*천만?|\d+\s*만)\s*당\s*(?:월|두\s*달|한\s*달|\d+\s*달|하루|일)|급전|잔고\s*(?:증명|안내)|일수\s*(?:대출|가능)|지방세\.?\s*미납도/.test(s) && !/[\d.]\s*평|㎡|번지/.test(s)) return '대출광고';
     if([/자금\s*계획/, /대출\s*한도/, /채무/, /매도인\s*설득/, /리스크/, /인수자|현금화/].filter(function(x){ return x.test(s); }).length >= 3 && !/팝니다|급매|매물\s*(?:번호|안내)/.test(s)) return '자금계획';
@@ -1747,7 +1750,7 @@
   function isDone030(raw){ return /^\s*(?:제목\s*)?[\[(【★●■♦️\s]*(?:계약|거래|매매|교환|임대)\s*완료(?!\s*(?:시|후|되면|전))/.test(String(raw || '').slice(0, 40))
     || (String(raw || '').length < 160 && /(?:계약|거래|매매|교환|임대)\s*(?:완료|성사)?\s*(?:되었|됐|했|하였)(?:습니다|어요|음|네요|다)?\s*[.!~]*\s*$/.test(String(raw || '').trim())); }
   /* 「다른 데 돌리지 마세요」 — 준 사람이 돌리지 말라고 한 글 */
-  function isHold030(raw){ return /돌리[지마]\s*(?:마|말|않)|돌리마|(?:공유|유출|전달|배포|광고)\s*(?:금지|하지\s*(?:마|말))|비공개\s*(?:물건|매물)|보안\s*(?:유지|부탁)|혼자만\s*(?:보|아)/.test(String(raw || '')); }
+  function isHold030(raw){ return /돌리[지마]\s*(?:마|말|않)|돌리마|(?:공유|유출|전달|배포)\s*(?:금지|하지\s*(?:마|말))|비공개\s*(?:물건|매물)|보안\s*(?:유지|부탁)|혼자만\s*(?:보|아)/.test(String(raw || '')); }
 
   var parseOne049base = parseOne;
   /* 049 — listing2 재처리 전용. 기존 parseOne(/realty·/listing·/api/intake)은 그대로 둔다(455 회귀 보존). */

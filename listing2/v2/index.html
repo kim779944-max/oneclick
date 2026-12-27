@@ -265,7 +265,7 @@ const rebase=(theirs)=>{const b=BASE?JSON.parse(BASE):null;if(!b)return null;con
   for(const k of ['listings','people','links','matches']){const B=new Map((b[k]||[]).map(x=>[x._id,x])),mine=me[k]||[],have=new Set(mine.map(x=>x._id)),got=new Map((t[k]||[]).map(x=>[x._id,x]));
     for(const x of mine){const o=B.get(x._id),y=got.get(x._id);if(!o){if(!y)got.set(x._id,x);continue}if(!y)continue;const c={};for(const f of new Set([...Object.keys(x),...Object.keys(o)]))if(S(x[f])!==S(o[f]))c[f]=x[f];if(Object.keys(c).length)got.set(x._id,{...y,...c})}
     for(const id of B.keys())if(!have.has(id))got.delete(id);out[k]=[...got.values()]}
-  const o=b.conf||{},c={...(t.conf||{})};for(const f of new Set([...Object.keys(me.conf||{}),...Object.keys(o)]))if(f!=='inDone'&&S((me.conf||{})[f])!==S(o[f])){if(f==='wants'){const w=new Map(((t.conf||{}).wants||[]).map(x=>[x._id,x])),mw=new Set(((me.conf||{}).wants||[]).map(x=>x._id));for(const x of o.wants||[])if(!mw.has(x._id))w.delete(x._id);c.wants=[...w.values()]}else c[f]=me.conf[f]}
+  const o=b.conf||{},c={...(t.conf||{})};for(const f of new Set([...Object.keys(me.conf||{}),...Object.keys(o)]))if(f!=='inDone'&&S((me.conf||{})[f])!==S(o[f])){if(f==='seen'){c.seen=[...new Set([...((t.conf||{}).seen||[]),...(me.conf.seen||[])])].slice(-600)}else if(f==='wants'){const w=new Map(((t.conf||{}).wants||[]).map(x=>[x._id,x])),mw=new Set(((me.conf||{}).wants||[]).map(x=>x._id));for(const x of o.wants||[])if(!mw.has(x._id))w.delete(x._id);c.wants=[...w.values()]}else c[f]=me.conf[f]}
   out.conf=c;return out};
 const saved=()=>sync(`저장됨 · rev ${REV} · ${hm(Date.now())}`);
 const saveLocal=()=>{dirty=false;try{localStorage.setItem(LS,JSON.stringify(snap()));sync('이 기기에만 저장됨 · '+hm(Date.now()))}catch{sync('저장 공간이 가득 찼어요 — 설정에서 내보내기를 눌러 주세요')}};
@@ -311,7 +311,7 @@ const tName=(T,k)=>(T.find(x=>x[0]===k)||[])[1]||'';
 const canSend=p=>!!p&&(p.tier==='친한'||p.tier==='거래');
 const pRank=p=>({친한:0,거래:1,지켜:3,버림:4})[p&&p.tier]??2,lRank=l=>({꼭:0,보낼:1,두고:3,버림:4})[l.tier]??2;
 /* 030 — 준 사람이 '다른 데 돌리지 말라'고 한 물건. 풀기 전에는 어디로도 안 나간다 */
-const RE_HOLD=/돌리[지마]\s*(?:마|말|않)|돌리마|(?:공유|유출|전달|배포|광고)\s*(?:금지|하지\s*(?:마|말))|비공개\s*(?:물건|매물)|보안\s*(?:유지|부탁)|혼자만\s*(?:보|아)/;
+const RE_HOLD=/돌리[지마]\s*(?:마|말|않)|돌리마|(?:공유|유출|전달|배포)\s*(?:금지|하지\s*(?:마|말))|비공개\s*(?:물건|매물)|보안\s*(?:유지|부탁)|혼자만\s*(?:보|아)/;
 const isHold=l=>!!l&&(l.hold===true||l.hold==null&&RE_HOLD.test(l.raw||''));
 const badFrom=l=>pOf(l.from)?.tier==='버림';
 const tierBox=(T,v)=>`<div class="tiers">${T.map(([k,t])=>`<button class="btn" data-tier="${k}" aria-pressed="${k===(v||'')}">${k===v?'✓ ':''}${t}</button>`).join('')}</div>`;
@@ -617,7 +617,7 @@ const putIn=ps=>{for(const p of ps){const i=L.findIndex(x=>x._id===p.id);if(i<0)
     for(const n of p.add)if(!L.some(x=>x._id===n._id))L.push(n)}sortAll();dirty=true};
 const idle=async()=>{for(let i=0;i<60&&saving;i++)await zz(200)};
 /* 저장하는 사이 폰에서 새 매물이 들어왔으면 최신 것을 받아 그 위에 다시 얹는다 */
-const commit=async ps=>{if(!ps.length)return true;await idle();if(dirty)await saveNow();if(STALE||dirty)return false;await load();putIn(ps);
+const commit=async ps=>{if(!ps.length)return true;for(let i=0;i<8;i++){await idle();if(!dirty)break;await saveNow();if(STALE)return false;if(dirty)await zz(150)}if(STALE||dirty)return false;await load();putIn(ps);
   for(let i=0;i<6;i++){await idle();await saveNow();if(LOCAL||(!STALE&&!dirty)){later();return true}if(!STALE){if(rebN){await zz(200);continue}return false}const s=STALE;STALE=null;REV=s.rev;note('');applySnapshot(s.data);setBase(s.data);putIn(ps)}return false};
 let tidying=false,halt=false,lastPs=[];
 const pullMsg=(t,b='')=>{$('#pullMsg').innerHTML=esc(t)+b};

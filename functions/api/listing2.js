@@ -175,7 +175,9 @@ async function applyIntake(data, b, now) {
   const i = listings.findIndex((x) => x && (x.key === key || (!isDone && x.fp === fp)));
   if (i >= 0) {   /* 같은 글이 또 왔다 = 아직 살아 있다는 뜻. 확인한 날을 오늘로, 준 사람이 다르면 같이 적는다 */
     const x = listings[i]; if (deadL(x)) return { ok: true, skipped: true, reason: 'duplicate' };
-    const from = await linkPerson(people, b.sender, b.phone, srcLabel, now), also = Array.isArray(x.also) ? x.also : [];
+    const from = await linkPerson(people, b.sender, b.phone, srcLabel, now), also = Array.isArray(x.also) ? x.also : [], newG = from && from !== x.from && !also.includes(from);
+    /* 단톡방에서 같은 글이 연달아 올 때마다 통째로 저장하지 않는다 */
+    if (!newG && now - (+x.checkedAt || 0) < 6 * 3600e3) return { ok: true, skipped: true, reason: 'duplicate', same: true };
     listings[i] = { ...x, checkedAt: now, again: (+x.again || 0) + 1, ...(from && !x.from ? { from } : {}), ...(from && x.from && from !== x.from && !also.includes(from) ? { also: [...also, from] } : {}) };
     return { ok: true, skipped: true, reason: 'duplicate', refreshed: true };
   }
@@ -221,7 +223,8 @@ const full = (d) => { d = d || {}; const A = (v) => (Array.isArray(v) ? v.slice(
 /* 따로 적어 둔 글 가운데 아직 매물장에 없는 것을 모두 합친다. own = 방금 적은 글(목록에 늦게 보일 수 있어 직접 넘긴다) */
 async function drain(kv, own) {
   const names = new Map(); if (own) names.set(own.id, own.b);
-  if (typeof kv.list === 'function') { let c; for (let p = 0; p < 5; p++) { const r = await kv.list({ prefix: INP, ...(c ? { cursor: c } : {}) }); for (const k of r.keys || []) { const id = k.name.slice(INP.length); if (!names.has(id)) names.set(id, null); } if (r.list_complete !== false || !r.cursor) break; c = r.cursor; } }
+  /* 목록 보기는 하루 횟수가 정해져 있다 — 막혀도 방금 온 글은 합친다. 나머지는 다음에 합쳐진다 */
+  if (typeof kv.list === 'function') try { let c; for (let p = 0; p < 5; p++) { const r = await kv.list({ prefix: INP, ...(c ? { cursor: c } : {}) }); for (const k of r.keys || []) { const id = k.name.slice(INP.length); if (!names.has(id)) names.set(id, null); } if (r.list_complete !== false || !r.cursor) break; c = r.cursor; } } catch (_) {}
   const cur = await read(kv), data = full(cur.data), had = new Set(Array.isArray(data.conf.inDone) ? data.conf.inDone : []), todo = [...names.keys()].filter((id) => !had.has(id)).sort();
   if (!todo.length) return { cur, res: {} };
   const res = {}, ok = [];
@@ -232,6 +235,7 @@ async function drain(kv, own) {
     ok.push(id);
   }
   if (!ok.length) return { cur, res };
+  if (own && ok.length === 1 && res[own.id] && res[own.id].same) { try { await kv.delete(INP + own.id); } catch (_) {} return { cur, res }; }
   data.conf.inDone = [...had, ...ok].slice(-1500);
   if (new TextEncoder().encode(JSON.stringify(data)).length > MAX) return { cur, res, big: true };
   const w = await write(kv, cur.rev + 1, data);
