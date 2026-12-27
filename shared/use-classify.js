@@ -89,13 +89,14 @@
   var NEIGH = [['보전관리', '생산관리'], ['농림', '자연환경보전'], ['보전녹지', '생산녹지', '자연녹지'], ['제1종일반주거', '제2종일반주거'], ['제2종일반주거', '제3종일반주거']];
   function nearZone(a, b) { return NEIGH.some(function (g) { return g.indexOf(a) >= 0 && g.indexOf(b) >= 0; }); }
   var HARD = /(^|[^준])보전산지|임업용산지|공익용산지|개발제한구역|개발행위허가제한지역|자연보전권역/;
+  var WIDE = /자연보전권역/;   /* 시·군 전체에 걸리는 권역 — 이것만으로는 같은 지목 선례를 버리지 않는다 */
   var NOUSE = { '도': '도로(도)', '구': '구거(구)', '천': '하천(천)' };   /* 091 — 지목만으로 추천 용도가 성립하지 않는 땅 */
   function limits(t) {   /* 개발 제한 사유 — 하나라도 있으면 일반 토지 거래와 섞지 않는다 */
     var a = [], z = t.zones || [];
     if (t.road === 'suspect') a.push('맹지 의심');
     if (t.slope >= 25) a.push('평균 경사 ' + t.slope.toFixed(1) + '°');
     z.forEach(function (x) { if (x === '농림' || x === '자연환경보전') a.push(x + '지역'); });
-    var h = (t.uses || []).filter(function (x) { return HARD.test(x); })[0]; if (h) a.push(h);
+    var hs = (t.uses || []).filter(function (x) { return HARD.test(x); }), h = hs.filter(function (x) { return !WIDE.test(x); })[0] || hs[0]; if (h) a.push(h);   /* 필지 제한을 권역보다 먼저 적는다 */
     return a;
   }
   function factors(t, sameZone, scope) {   /* 보정률은 상·하한을 정해 둔 당사 기준 — 확인 안 된 항목은 0% */
@@ -131,12 +132,12 @@
       take(sim.filter(function (x) { return eupOk(x) && zSame(x); }), 'eup', eup, true, true) ||
       take(sim.filter(zSame), 'sgg', '같은 시·군·구', true, true) ||
       take(sim.filter(zNear), 'sgg', '같은 시·군·구', false, true) ||
-      (!(zs.length && lim.length) && take(sim, 'sgg', '같은 시·군·구', false, true, true)) ||   /* 제한된 땅에 다른 용도지역 거래를 붙이지 않는다 */
+      (!(zs.length && lim.some(function (x) { return !WIDE.test(x); })) && take(sim, 'sgg', '같은 시·군·구', false, true, true)) ||   /* 제한된 땅에 다른 용도지역 거래를 붙이지 않는다 */
       lim.length > 0 ||
       (!me && (take(L.filter(town), 'town', s(t.town), false, false) || take(L, 'sgg', '같은 시·군·구', false, false)));
     if (!pick) return (lim.length || dropped) && t.jiga > 0 ? { hold: true, limits: lim, dropped: dropped, found: sim.length, reason: '담보가치 희박' } : { none: true, limits: lim, found: L.length };
     var f = factors(t, pick.sameZone, pick.scope);
-    return { ok: true, perM: Math.round(pick.base * f.rate), base: Math.round(pick.base), n: pick.a.length, where: pick.where, similar: pick.similar, sameZone: pick.sameZone, zoneOff: pick.zoneOff, zoneKnown: zs.length > 0, factors: f.list, rate: f.rate, limits: lim, dropped: dropped };
+    return { ok: true, perM: Math.round(pick.base * f.rate), base: Math.round(pick.base), n: pick.a.length, where: pick.where, similar: pick.similar, sameZone: pick.sameZone, zoneOff: pick.zoneOff, zoneKnown: zs.length > 0, vals: pick.a.map(function (x) { return x.v; }), factors: f.list, rate: f.rate, limits: lim, dropped: dropped };
   }
 
   /* ---------- 3. 건물 용도 — 전세·대출 전 확인 ---------- */

@@ -1069,11 +1069,12 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     return (S.parcels || []).length > 1 ? '공시지가 합계 ' + S.parcels.length + '필지 = ' + fmt(jt) : '공시지가 ' + num(S.jiga, 0) + '원/㎡ × ' + num(S.landArea, 1) + '㎡ = ' + fmt(jt);
   }
   function skipWhy(o) { return o.far ? '주변 거래 단가가 공시지가와 크게 벌어져(3배 초과 또는 0.3배 미만) 시세를 추정하지 않습니다' : '맹지·개발제한 임야는 일반 토지 선례가 성립하지 않아 시세를 추정하지 않습니다'; }
+  function aprLink() { var S = K.state; return '<p><a href="/appraisal/?q=' + encodeURIComponent(S.refined || S.addr || '') + '" style="display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:700">요인별 보정 근거표 · 수수료 계산기 →</a></p>'; }   /* 091 · 559 */
   function valueHtml(o) {
     var S = K.state, foot = '<p class="s">' + NOTE1 + '</p><p class="s">' + NOTE2 + '</p>', rows = [];
     if (o.st === 'busy') return '<p class="s">선례와 보정값을 모으는 중…</p>';
     if (o.st === 'na') return '<div class="big na">확인 불가 — ' + esc(o.why) + '</div>' + foot;
-    if (o.st === 'skip') return '<div class="big">담보가치 희박 · 추정 생략 — 공시지가 기준 참고</div><p>' + esc(jigaCalc()) + '</p><p>' + skipWhy(o) + '</p>' + (o.far ? '' : '<p class="s">해당 사유: ' + esc(o.why.join(' · ')) + '</p>') + foot;
+    if (o.st === 'skip') return '<div class="big">담보가치 희박 · 추정 생략 — 공시지가 기준 참고</div><p>' + esc(jigaCalc()) + '</p><p>' + skipWhy(o) + '</p>' + (o.far ? '' : '<p class="s">해당 사유: ' + esc(o.why.join(' · ')) + '</p>') + foot + aprLink();
     function pc(n) { return n ? (n > 0 ? '+' : '−') + Math.abs(n) + '%' : '0%'; }
     var side = S.roadSide ? '공부상 ' + S.roadSide : '';
     if (o.v) o.v.factors.forEach(function (f) {
@@ -1089,7 +1090,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
     return '<p class="s">예상 감정가 1차</p><div class="big">' + valRange(o) + '</div>'
       + '<p>㎡당 ' + (o.hi > 0 && perTxt(o.q1) !== perTxt(o.q3) ? perTxt(o.q1) + ' ~ ' + perTxt(o.q3) : perTxt(o.p.perM)) + ' · 비교 선례 ' + o.p.n + '건(최근 6개월 · ' + basis + ')</p>'
       + '<table class="tbl vt"><tr><th>요인</th><th>판정</th><th>보정</th><th>근거</th></tr>' + rows.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td class="n">' + r[2] + '</td><td>' + esc(r[3]) + '</td></tr>'; }).join('') + '</table>'
-      + '<p class="s">' + (o.hi > 0 ? '범위는 선례 단가의 가운데 절반(25~75% 구간)입니다. ' : '') + '형상(땅 모양)은 자료로 판정하지 않아 보정에 넣지 않았습니다.</p>' + foot;
+      + '<p class="s">' + (o.hi > 0 ? '범위는 선례 단가의 가운데 절반(25~75% 구간)입니다. ' : '') + '형상(땅 모양)은 자료로 판정하지 않아 보정에 넣지 않았습니다.</p>' + foot + aprLink();
   }
 
   /* ---------- 매수자 한방 ---------- */
