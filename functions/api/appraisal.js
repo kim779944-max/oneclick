@@ -54,7 +54,7 @@ async function ask(key, model, prompt, ms) {
       signal: ac.signal,
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.1, maxOutputTokens: 2048 },
+        generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.1, maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'low' } },
       }),
     });
     if (!r.ok) { const e = new Error('upstream'); e.status = r.status; throw e; }
