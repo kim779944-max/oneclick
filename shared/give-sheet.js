@@ -23,7 +23,7 @@
       { id: 'slope', name: '경사도',           desc: '지번 하나로 그 자리 필지 경사도가 그림으로', url: '/slope/' }
     ]},
     { id: 'docs5', no: '②', name: '5대 서류 한방발급', items: [
-      { id: 'hanbang', name: '5대 서류 한방발급', desc: '등기부와 4대 공부(토지·건축물·지적·이용계획)를 한 번에', url: '/hanbang/', pending: true }
+      { id: 'hanbang', name: '5대 서류 한방발급', desc: '주소 하나로 등기부·4대 공부 등 5대 서류를 한 번에 발급', url: '/hanbang/' }
     ]},
     { id: 'maponly', no: '③', name: '지도만', items: [
       { id: 'landreport', name: '토지 사전검토', desc: '경사·구적·입지 토지 사전검토 리포트', url: '/land-report/' }
