@@ -47,6 +47,45 @@ const data = (kv) => JSON.parse(kv.m.get('l2:snapshot')).data;
 /* 031 — 서로 다른 물건은 절대 합치지 않는다 */
 for (const [n, a, b] of [['번지', '사강리 12-3 토지 300평 매매 3억', '사강리 45-6 토지 300평 매매 3억'], ['동', '매탄동 현대아파트 101동 34평 매매 3억', '매탄동 현대아파트 105동 34평 매매 3억'], ['호수', '정왕동 1800-1 상가 201호 매매 3억', '정왕동 1800-1 상가 401호 매매 3억 5천']]) { const kv = mk(); await send(kv, a); await send(kv, b); ok(n + '이 다르면 두 건', data(kv).listings.length === 2, data(kv).listings.map((l) => l.title)); }
 { const kv = mk(); await send(kv, '안녕하세요\n1. 고삼면 토지 300평 3억\n2. 마장면 공장 500평 12억\n3. 가남읍 창고 200평 5억'); ok('번호 매긴 3건', data(kv).listings.length === 3, data(kv).listings.map((l) => l.title)); }
+/* 675 — 실전 글 모양(번지·금액은 지어낸 것) */
+{ const T675 = [
+  ['고양시 일산서구 일산동 700-1 (시험아파트) 1층.112호 전용.16평 장사부.1000/120 융자.1억6천 매가.7억5천(신고동)시험면시험리토지확인바랍니다', { price: '7억 5천만', deal: '매매', kind: '아파트', area: '16평', addr: '일산동 700-1', region: '고양시 일산서구 일산동' }],
+  ['고양시 일산서구 일산동 700-1 (시험아파트) 1층.112호 전용.16평 장사부.1000/120 융자.1억6천 매가.7억5천(신고동)', { price: '7억 5천만', deal: '매매' }],
+  ['고양시 일산서구 일산동 700-1 (시험아파트) 1층.112호 전용.16평 장사부.1000/120 융자.1억6천 매가 7억5천(신고동)시험면시험리토지확인바랍니다', { price: '7억 5천만', deal: '매매', kind: '아파트', area: '16평' }],
+  ['일산동 700-1 아파트 16평 매매 가능한가요?', { x: '문의' }], ['일산동 700-1 아파트 16평 토지확인바랍니다', { x: '문의' }],
+  ['급/매 서울 광진구 시험로12 시험빌딩/대지110평/건평263평/지하1-지상4층/매가100억/오피스텔 신축시 대박예정부지', { kind: '빌딩', price: '100억', area: '대지 110평, 건물 263평', deal: '매매' }],
+  ['시행물건 전달~ 서울 동작구 대방동 900-1외 대지 약 3,900평 ●토지대금1,400억원 ●토지작업비50억원 아파트 시행', { price: '1,400억', kind: '토지', deal: '', area: '3,900평' }],
+  ['수원시 인계동 오피스텔 12평 매매 1억5천', { kind: '오피스텔', price: '1억 5천만' }], ['대지 300평 토지작업비 50억', { price: '' }]];
+  for (const [t, e] of T675) { const g = rd(t); ok('675 ' + t.slice(0, 40), Object.entries(e).every(([k, v]) => g[k] === v), g); } }
+/* 675 — 화면 저장이 동시에 와도 하나도 잃지 않는다. 진짜 저장소처럼: 0~50ms 무작위 지연 · 같은 칸 1초 안 연속 쓰기 거부(429) · 목록은 늦게 보임 */
+{ const { makeToken } = await import('../functions/api/_master-token.js'), tok = (await makeToken('p', 'all')).token;
+  const { onRequestPost: POST } = process.env.L2_SERVER ? await import(process.env.L2_SERVER) : { onRequestPost };
+  const kvR = (strict) => { const m = new Map(), last = new Map(), born = new Map(), z = () => new Promise((r) => setTimeout(r, Math.random() * 50));
+    return { m, get: async (k) => { await z(); const v = m.get(k) ?? null; await z(); return v; }, put: async (k, v) => { await z(); if (strict && Date.now() - (last.get(k) || 0) < 1000) throw new Error('KV PUT failed: 429 Too Many Requests'); last.set(k, Date.now()); if (!m.has(k)) born.set(k, Date.now()); m.set(k, v); await z(); }, delete: async (k) => { m.delete(k); },
+      list: async ({ prefix }) => { await z(); return { keys: [...m.keys()].filter((k) => k.startsWith(prefix) && Date.now() - (born.get(k) || 0) > 200).map((name) => ({ name })), list_complete: true }; } }; };
+  const call = (kv, b) => POST({ request: new Request('http://x/', { method: 'POST', headers: { 'x-kts-master': tok }, body: JSON.stringify(b) }), env: { MASTER_PIN: 'p', LISTING2: kv } }).then(async (r) => ({ st: r.status, ...(await r.json()) }));
+  const seed = async (kv) => { const li = (i) => ({ _id: 'test-l' + i, title: '시험 ' + i, price: '평당 85만', features: '계획관리', area: '1200평', createdAt: i }); const d = { listings: [1, 2, 3, 4, 5].map(li), people: [], links: [], matches: [], conf: {} }; kv.m.set('l2:snapshot', JSON.stringify({ rev: 109, savedAt: 1, tag: 't0', data: d })); };
+  /* 화면이 하는 대로: 409 면 받은 최신 위에 내가 고친 칸만 얹어 다시 저장 */
+  const edit = async (kv, base, fn) => { let b = base, log = []; for (let i = 0; i < 6; i++) { const data = JSON.parse(JSON.stringify(b.data)); fn(data); const r = await call(kv, { mode: 'save', baseRev: b.rev, baseTag: b.tag, data }); log.push(r); if (r.ok) return { ok: true, log }; if (r.code !== 'stale') return { ok: false, log }; b = r; } return { ok: false, log }; };
+  const at = (d, id) => d.listings.find((x) => x._id === id) || {};
+  const N = +process.env.L2_N || 100, only = process.env.L2_ONLY, run = async (name, one) => { if (only && !name.includes(only)) return; const rs = []; for (let i = 0; i < N; i += 25) rs.push(...await Promise.all([...Array(Math.min(25, N - i))].map(() => one()))); const badN = rs.filter((x) => x !== true); ok(`675 ${name} ${N}회 유실 0`, !badN.length, { 유실: badN.length, 예: badN[0] }); };
+  for (const strict of [false, true]) { const tg = strict ? ' (1초 한도)' : '';
+    await run('동시 저장 가격+메모' + tg, async () => { const kv = kvR(strict); await seed(kv); const b = await call(kv, { mode: 'load' });
+      const [p, q] = await Promise.all([edit(kv, b, (d) => { at(d, 'test-l1').price = '평당 90만'; }), edit(kv, b, (d) => { at(d, 'test-l1').features = '메모 고침'; })]);
+      const f = at(data(kv), 'test-l1'), a = p.log.at(-1), c = q.log.at(-1); if (!(p.ok && q.ok && f.price === '평당 90만' && f.features === '메모 고침')) return { p: p.ok, q: q.ok, f };
+      return a.rev === c.rev && a.tag !== c.tag ? { 같은번호_다른내용: a.rev } : true; }); }
+  await run('동시 5건 저장', async () => { const kv = kvR(true); await seed(kv); const b = await call(kv, { mode: 'load' }); const rs = await Promise.all([1, 2, 3, 4, 5].map((i) => edit(kv, b, (d) => { at(d, 'test-l' + i).price = i + '억'; }))); const d = data(kv); const lost = [1, 2, 3, 4, 5].filter((i) => rs[i - 1].ok && at(d, 'test-l' + i).price !== i + '억'); return lost.length || rs.some((r) => !r.ok) ? { lost, ok: rs.map((r) => r.ok) } : true; });
+  await run('저장+받은 글 동시', async () => { const kv = kvR(true); await seed(kv); const b = await call(kv, { mode: 'load' }); const [p, r] = await Promise.all([edit(kv, b, (d) => { at(d, 'test-l1').price = '평당 90만'; }), send(kv, '이천시 부발읍 창고 400평 매매 12억')]); const d = data(kv); return p.ok && r.ok && at(d, 'test-l1').price === '평당 90만' && d.listings.length === 6 ? true : { p: p.ok, r, n: d.listings.length }; });
+  /* 같은 칸: 마지막 값은 하나, '저장됨'을 받은 쪽 가운데 하나이고, 진 쪽은 409 나 최신 자료를 받는다 */
+  await run('같은 칸 동시 저장', async () => { const kv = kvR(true); await seed(kv); const b = await call(kv, { mode: 'load' }); const one = (v) => call(kv, { mode: 'save', baseRev: b.rev, baseTag: b.tag, data: { ...b.data, listings: b.data.listings.map((x) => (x._id === 'test-l1' ? { ...x, price: v } : x)) } }); const rs = await Promise.all([one('1억'), one('2억')]), f = at(data(kv), 'test-l1').price, w = f === '1억' ? 0 : f === '2억' ? 1 : -1; if (w < 0 || !rs[w].ok) return { f, st: rs.map((x) => x.st) }; const l = rs[1 - w]; return (l.st === 409 && at(l.data, 'test-l1').price === f) ? true : (l.ok ? { 진쪽이_저장됨: true, f } : { st: l.st }); });
+  /* 같은 수정 기록을 두 번 합쳐도 같다 · 응답 모양 · 막음 */
+  { const kv = kvR(false); await seed(kv); const b = await call(kv, { mode: 'load' }); ok('675 load 응답 모양', ['ok', 'rev', 'savedAt', 'tag', 'data', 'hb'].every((k) => k in b), Object.keys(b));
+    const r = await edit(kv, b, (d) => { at(d, 'test-l1').price = '3억'; d.listings.push({ _id: 'test-l9', title: '새것', raw: '토지 5억 돌리지 마세요', hold: true }); d.conf.seen = ['test-l1']; }); const s = r.log[0]; ok('675 save 응답 모양', s.ok && ['rev', 'savedAt', 'tag'].every((k) => k in s) && s.st === 200, s);
+    const before = data(kv), snap = JSON.parse(kv.m.get('l2:snapshot')); snap.data.conf.inDone = []; kv.m.set('l2:snapshot', JSON.stringify(snap)); await new Promise((z) => setTimeout(z, 250)); await call(kv, { mode: 'load', fresh: true }); const after = data(kv); delete before.conf.inDone; delete after.conf.inDone; ok('675 같은 기록 두 번 합쳐도 같다', JSON.stringify(before) === JSON.stringify(after), after); ok('675 막음 유지', at(after, 'test-l9').hold === true);
+    const old = await call(kv, { mode: 'save', baseRev: 1, data: before }); ok('675 409 응답 모양', old.st === 409 && old.code === 'stale' && old.ok === false && ['rev', 'savedAt', 'tag', 'data'].every((k) => k in old), Object.keys(old)); }
+  /* 저장이 계속 막히면 '저장됨'이라고 하지 않는다 */
+  { const kv = kvR(false); await seed(kv); const b = await call(kv, { mode: 'load' }), put = kv.put; kv.put = async (k, v) => { if (k === 'l2:snapshot') throw new Error('429'); return put(k, v); }; const r = await call(kv, { mode: 'save', baseRev: b.rev, baseTag: b.tag, data: { ...b.data, conf: { x: 1 } } }); ok('675 못 썼으면 저장됨이라 하지 않음', r.ok === false && r.st === 409, r); }
+}
 /* 실제 자료 */
 if (process.argv[2]) { let d = JSON.parse(readFileSync(process.argv[2], 'utf8')); d = d.data || d; const L = d.listings.filter((l) => l.status !== '숨김' && l.status !== '완료' && l.tier !== '버림'), c = {}, add = (k, l) => (c[k] ||= []).push(l._id.slice(-6));
   for (const l of L) { if (/\d\s*(?:억|천만)/.test(l.addr || '')) add('주소 칸에 금액', l); if (!l.price) add('가격 없음', l); if (/아파트|오피스텔|빌라/.test(l.type || '') && parseFloat(String(l.area).replace(/[^\d.]/g, '')) > 300) add('종류와 면적이 안 맞음', l); if (/보증금|월\s/.test(l.price || '') && l.deal === '매매') add('매매인데 가격이 임대 조건', l); if (!l.from) add('준 사람 없음', l);

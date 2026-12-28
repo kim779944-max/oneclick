@@ -242,30 +242,61 @@ async function applyIntake(data, b, now) {
   return { ok: true, added: true, title: listing.title };
 }
 const full = (d) => { d = d || {}; const A = (v) => (Array.isArray(v) ? v.slice() : []); return { listings: A(d.listings), people: A(d.people), links: A(d.links), matches: A(d.matches).map((m) => ({ ...m })), conf: d.conf && typeof d.conf === 'object' ? { ...d.conf } : {} }; };
-/* 따로 적어 둔 글 가운데 아직 매물장에 없는 것을 모두 합친다. own = 방금 적은 글(목록에 늦게 보일 수 있어 직접 넘긴다) */
-async function drain(kv, own, baseTag) {
-  const names = new Map(); for (const o of own || []) names.set(o.id, o.b);
-  /* 목록 보기는 하루 횟수가 정해져 있다 — 막혀도 방금 온 것은 합친다. 나머지는 다음에 합쳐진다 */
-  if (typeof kv.list === 'function') try { let c; for (let p = 0; p < 5; p++) { const r = await kv.list({ prefix: INP, ...(c ? { cursor: c } : {}) }); for (const k of r.keys || []) { const id = k.name.slice(INP.length); if (!names.has(id)) names.set(id, null); } if (r.list_complete !== false || !r.cursor) break; c = r.cursor; } } catch (_) {}
-  const cur = await read(kv), data = full(cur.data), had = new Set(Array.isArray(data.conf.inDone) ? data.conf.inDone : []), old = Date.now() - 4 * 86400e3, tOf = (id) => +id.split('-')[0] || 0;
-  const order = (a, b) => tOf(a) - tOf(b) || (a < b ? -1 : 1), todo = [...names.keys()].filter((id) => !had.has(id)).sort(order);
-  if (!todo.length) return { cur, res: {} };
+/* 675 — 저장소(KV)에는 '내가 읽은 뒤 안 바뀌었을 때만 쓰기'가 없다. 그래서
+   ① 쓰기 직전에 다시 읽어 그 위에 합치고 ② 쓴 뒤 잠깐 기다렸다 다시 읽어 내 것이 들어 있는지 확인하고 ③ 없으면 최신 위에 다시 합친다.
+   같은 칸 쓰기는 1초에 한 번(공식 한도)이라 막히면 1초 넘게 쉰다. 끝내 확인하지 못하면 '저장됨'이라고 하지 않는다 */
+const TRY = 5, zz = (ms) => new Promise((r) => setTimeout(r, ms)), jit = (a, b) => a + Math.random() * (b - a);
+const doneOf = (d) => (d && d.conf && Array.isArray(d.conf.inDone) ? d.conf.inDone : []);
+const tOf = (id) => +id.split('-')[0] || 0, order = (a, b) => tOf(a) - tOf(b) || (a < b ? -1 : 1);
+/* 적어 둔 글 names(번호 → 내용, 모르면 null)를 cur 에 합친 새 자료를 만든다. 저장은 하지 않는다. 같은 것을 두 번 합쳐도 결과가 같다 */
+async function merge(kv, cur, names, own, once) {
+  const data = full(cur.data), had = new Set(doneOf(data)), old = Date.now() - 4 * 86400e3;
+  const todo = [...names.keys()].filter((id) => !had.has(id) && tOf(id) > old).sort(order);
+  if (!todo.length) return { none: true, res: {} };
   /* 늦게 발견한 옛 수정이 그 뒤의 수정을 덮지 않게, 그보다 나중 수정(…p)은 차례대로 한 번 더 얹는다 */
   const run = [...todo, ...[...names.keys()].filter((id) => had.has(id) && id.endsWith('p') && order(id, todo[0]) > 0)].sort(order);
+  await Promise.all(run.filter((id) => !names.get(id)).map(async (id) => { try { const v = JSON.parse((await kv.get(INP + id)) || 'null'); if (v) names.set(id, v); } catch (_) {} }));
   const res = {}, ok = []; let ren = false;
   for (const id of run) {
-    let b = names.get(id); if (!b) { try { b = JSON.parse((await kv.get(INP + id)) || 'null'); } catch (_) { b = null; } }
-    if (!b || !(b.text || b.patch)) continue;
-    if (b.patch) { if (applyAll(data, b.patch)) ren = true; res[id] = { ok: true }; }
+    const b = names.get(id); if (!b || !(b.text || b.patch)) continue;
+    if (b.patch) { if (applyAll(data, JSON.parse(JSON.stringify(b.patch)), once.has(id))) ren = true; res[id] = { ok: true }; }
     else try { res[id] = await applyIntake(data, b, tOf(id) || Date.now()); } catch (e) { res[id] = { ok: true, skipped: true, reason: 'parse_error', why: String((e && e.message) || e).slice(0, 160) }; }
     if (!had.has(id)) ok.push(id);
   }
-  if (!ok.length) return { cur, res };
-  if (own && own.length === 1 && ok.length === 1 && res[own[0].id] && res[own[0].id].same) { try { await kv.delete(INP + own[0].id); } catch (_) {} return { cur, res }; }
+  if (!ok.length) return { none: true, res };
+  if (own.length === 1 && ok.length === 1 && res[own[0].id] && res[own[0].id].same) return { none: true, res, same: true };
   data.conf.inDone = [...had, ...ok].filter((id) => tOf(id) > old);
-  if (new TextEncoder().encode(JSON.stringify(data)).length > MAX) return { cur, res, big: true };
-  const w = await write(kv, cur.rev + 1, data);
-  return { cur: { rev: w.rev, savedAt: w.savedAt, tag: w.tag, data }, res, alone: !ren && run.length === (own || []).length && cur.tag === baseTag };
+  return { data, res, only: !ren && run.length === own.length };
+}
+/* 따로 적어 둔 글 가운데 아직 매물장에 없는 것을 모두 합친다. own = 방금 적은 글(목록에 늦게 보일 수 있어 직접 넘긴다).
+   own 이 있으면 저장된 자료에 정말 들어갔는지 확인하고, 확인하지 못하면 lost 를 붙여 돌려준다 */
+async function drain(kv, own, baseTag) {
+  own = own || []; const names = new Map(); for (const o of own) names.set(o.id, o.b);
+  /* 목록 보기는 하루 횟수가 정해져 있다 — 막혀도 방금 온 것은 합친다. 나머지는 다음에 합쳐진다 */
+  if (typeof kv.list === 'function') try { let c; for (let p = 0; p < 5; p++) { const r = await kv.list({ prefix: INP, ...(c ? { cursor: c } : {}) }); for (const k of r.keys || []) { const id = k.name.slice(INP.length); if (!names.has(id)) names.set(id, null); } if (r.list_complete !== false || !r.cursor) break; c = r.cursor; } } catch (_) {}
+  /* 읽을 때마다 '이미 합쳐졌던 번호'를 모은다 — 누가 옛 자료로 덮어도 빠진 것을 번호로 찾아 되살린다. 번호(rev)는 뒤로 가지 않는다 */
+  /* once = 전에 한 번 합쳐졌던 번호. 되살릴 때는 차례대로 그대로 얹는다 */
+  let top = 0, res = {}; const once = new Set();
+  const look = async () => { const c = await read(kv); top = Math.max(top, c.rev); for (const id of doneOf(c.data)) { once.add(id); if (!names.has(id)) names.set(id, null); } return c; };
+  let cur = await look();
+  for (let n = 0; n < (own.length ? TRY : 1); n++) {
+    let m = null;
+    for (let i = 0; i < 4; i++) { m = await merge(kv, cur, names, own, once); if (m.none) break; const c = await look(); if (c.tag === cur.tag) break; cur = c; m = null; }
+    if (!m) m = await merge(kv, cur, names, own, once);
+    res = { ...res, ...m.res };
+    if (m.none) { if (m.same) try { await kv.delete(INP + own[0].id); } catch (_) {} return { cur, res }; }
+    if (new TextEncoder().encode(JSON.stringify(m.data)).length > MAX) return { cur, res, big: true };
+    let w = null; try { w = await write(kv, top + 1, m.data); } catch (e) { if (!own.length) throw e; }
+    if (!w) { await zz(jit(1100, 1700)); cur = await look(); continue; }
+    top = Math.max(top, w.rev);
+    if (!own.length) return { cur: { rev: w.rev, savedAt: w.savedAt, tag: w.tag, data: m.data }, res };
+    const before = cur.tag; await zz(jit(350, 600)); cur = await look();
+    const has = new Set(doneOf(cur.data));
+    if (own.every((o) => has.has(o.id))) return { cur, res, alone: m.only && cur.tag === w.tag && before === baseTag };
+    await zz(jit(700, 1300)); cur = await look();   /* 다른 저장이 덮었다 — 최신 위에 다시 합친다 */
+  }
+  const has = new Set(doneOf(cur.data));
+  return { cur, res, lost: !own.every((o) => has.has(o.id)) };
 }
 async function intake(kv, b) {
   const text = String(b.text == null ? '' : b.text).trim().slice(0, 8000);
@@ -303,10 +334,11 @@ async function intake(kv, b) {
 const J = (v) => JSON.stringify(v), isO = (v) => !!v && typeof v === 'object' && !Array.isArray(v), prim = (v) => Array.isArray(v) && v.every((x) => typeof x !== 'object');
 const byId = (v) => new Map((Array.isArray(v) ? v : []).filter((x) => x && x._id != null).map((x) => [String(x._id), x]));
 const NEST = ['tones'], IDS = ['wants', 'asks'];
-function diffRows(a, b) { const A = byId(a), B = byId(b), p = {}; for (const [id, y] of B) { const x = A.get(id); if (!x) { p[id] = { n: y }; continue; } const s = {}, d = []; for (const k of Object.keys(y)) if (J(x[k]) !== J(y[k])) s[k] = y[k]; for (const k of Object.keys(x)) if (!(k in y)) d.push(k); if (Object.keys(s).length || d.length) p[id] = { ...(Object.keys(s).length ? { s } : {}), ...(d.length ? { d } : {}) }; } for (const id of A.keys()) if (!B.has(id)) p[id] = { x: 1 }; return p; }
-function applyRows(list, p) { const M = byId(list), out1 = []; for (const x of list) { const q = x && p[x._id]; if (!q || q.n) { out1.push(x); continue; } if (q.x) continue; const y = { ...x, ...(q.s || {}) }; for (const k of q.d || []) delete y[k]; out1.push(y); } for (const id of Object.keys(p)) if (p[id].n && !M.has(id)) out1.push(p[id].n); return out1; }
-function diffAll(a, b) {
-  const p = {}; for (const k of COLS) { const r = diffRows(a[k], b[k]); if (Object.keys(r).length) p[k] = r; }
+/* w = 고치기 전 값. 그사이 다른 기기가 그 칸을 바꿨으면 말없이 덮지 않는다(675) */
+function diffRows(a, b, was) { const A = byId(a), B = byId(b), p = {}; for (const [id, y] of B) { const x = A.get(id); if (!x) { p[id] = { n: y }; continue; } const s = {}, d = [], w = {}; for (const k of Object.keys(y)) if (J(x[k]) !== J(y[k])) { s[k] = y[k]; w[k] = x[k] === undefined ? null : x[k]; } for (const k of Object.keys(x)) if (!(k in y)) d.push(k); if (Object.keys(s).length || d.length) p[id] = { ...(Object.keys(s).length ? { s, ...(was ? { w } : {}) } : {}), ...(d.length ? { d } : {}) }; } for (const id of A.keys()) if (!B.has(id)) p[id] = { x: 1 }; return p; }
+function applyRows(list, p, force) { const M = byId(list), out1 = []; for (const x of list) { const q = x && p[x._id]; if (!q || q.n) { out1.push(x); continue; } if (q.x) continue; const y = { ...x }; for (const k of Object.keys(q.s || {})) if (force || !q.w || J(x[k] === undefined ? null : x[k]) === J(q.w[k])) y[k] = q.s[k]; for (const k of q.d || []) delete y[k]; out1.push(y); } for (const id of Object.keys(p)) if (p[id].n && !M.has(id)) out1.push(p[id].n); return out1; }
+function diffAll(a, b, was) {
+  const p = {}; for (const k of COLS) { const r = diffRows(a[k], b[k], was); if (Object.keys(r).length) p[k] = r; }
   const ca = a.conf || {}, cb = b.conf || {}, c = {};
   for (const k of new Set([...Object.keys(ca), ...Object.keys(cb)])) { if (k === 'inDone' || J(ca[k]) === J(cb[k])) continue;
     if (IDS.includes(k)) c[k] = { rows: diffRows(ca[k], cb[k]) };
@@ -315,11 +347,11 @@ function diffAll(a, b) {
     else c[k] = cb[k] === undefined ? { gone: 1 } : { v: cb[k] }; }
   if (Object.keys(c).length) p.conf = c; return p;
 }
-function applyAll(data, p) {
+function applyAll(data, p, force) {
   const taken = new Set(data.matches.map((m) => +m.no)); let ren = false;
   /* 두 기기가 같은 번호로 보낼 글을 만들면 결과가 섞인다 — 나중 것에 새 번호를 준다 */
   if (p.matches) for (const id of Object.keys(p.matches)) { const n = p.matches[id].n; if (n && !data.matches.some((m) => m._id === id)) { if (taken.has(+n.no)) { p.matches[id] = { n: { ...n, no: Math.max(0, ...taken) + 1 } }; ren = true; } taken.add(+p.matches[id].n.no); } }
-  for (const k of COLS) if (p[k]) data[k] = applyRows(data[k], p[k]);
+  for (const k of COLS) if (p[k]) data[k] = applyRows(data[k], p[k], force);
   for (const [k, q] of Object.entries(p.conf || {})) { const v = data.conf[k];
     if (q.rows) data.conf[k] = applyRows(Array.isArray(v) ? v : [], q.rows);
     else if (q.map) { const m = { ...(isO(v) ? v : {}) }; for (const [i, x] of Object.entries(q.map)) if (x === null) delete m[i]; else m[i] = x; data.conf[k] = m; }
@@ -327,11 +359,22 @@ function applyAll(data, p) {
     else if (q.gone) delete data.conf[k]; else data.conf[k] = q.v; }
   return ren;
 }
+/* 675 — 내가 바꾼 칸이 저장된 자료에 그대로 있나. 같은 칸을 다른 기기가 동시에 고쳐 그쪽 값이 남았으면 false */
+function holds(data, p) {
+  const rows = (list, q) => { const M = byId(list); return Object.keys(q).every((id) => { const x = M.get(id), o = q[id]; if (o.x) return !x; if (!x) return false; return o.n ? true : Object.keys(o.s || {}).every((k) => J(x[k]) === J(o.s[k])) && (o.d || []).every((k) => !(k in x)); }); };
+  if (!COLS.every((k) => !p[k] || rows(data[k], p[k]))) return false;
+  return Object.entries(p.conf || {}).every(([k, q]) => { const v = (data.conf || {})[k];
+    if (q.rows) return rows(v, q.rows);
+    if (q.map) return Object.entries(q.map).every(([i, x]) => (x === null ? !(isO(v) && i in v) : isO(v) && J(v[i]) === J(x)));
+    if (q.add) return true;   /* 목록에 더하고 빼는 것은 서로 부딪치지 않는다 */
+    return q.gone ? v === undefined : J(v) === J(q.v); });
+}
 /* cur 에서 next 로 바뀐 칸만 적어 두고 합친다 */
-async function commitDiff(kv, cur, next) {
-  const p = diffAll(full(cur.data), next); if (!Object.keys(p).length) return { cur, res: {}, alone: true };
+async function commitDiff(kv, cur, next, was) {
+  const p = diffAll(full(cur.data), next, was); if (!Object.keys(p).length) return { cur, res: {}, alone: true };
   const own = { id: newId() + 'p', b: { patch: p } }; await kv.put(INP + own.id, JSON.stringify(own.b), { expirationTtl: IN_TTL });
-  return drain(kv, [own], cur.tag);
+  const d = await drain(kv, [own], cur.tag); if (!d.big && !d.lost && !holds(d.cur.data, p)) d.clash = true;
+  return d;
 }
 
 /* ── Gemini: buyer-match.js 와 같은 모델 폴백 ── */
@@ -545,7 +588,9 @@ export async function onRequestPost({ request, env }) {
       if (new TextEncoder().encode(JSON.stringify(data)).length > MAX) return out({ ok: false, code: 'too_long' }, 413);
       const cur = await read(kv);
       if ((+b.baseRev || 0) !== cur.rev || (b.baseTag != null && cur.tag && b.baseTag !== cur.tag)) return out({ ok: false, code: 'stale', ...cur }, 409);
-      const q = await commitDiff(kv, cur, data); if (q.big) return out({ ok: false, code: 'too_long' }, 413);
+      const q = await commitDiff(kv, cur, data, true); if (q.big) return out({ ok: false, code: 'too_long' }, 413);
+      /* 675 — 확인하지 못했거나 같은 칸에서 졌으면 '저장됨'이라고 하지 않고 최신 자료를 돌려준다. 화면이 그 위에 다시 얹는다 */
+      if (q.lost || q.clash) return out({ ok: false, code: 'stale', ...q.cur }, 409);
       /* 저장하는 사이 다른 것이 같이 합쳐졌으면 합친 자료를 돌려준다 — 화면이 그것을 받아 쓴다 */
       return out({ ok: true, rev: q.cur.rev, savedAt: q.cur.savedAt, tag: q.cur.tag, ...(q.alone ? {} : { data: q.cur.data }) });
     }
@@ -564,7 +609,7 @@ export async function onRequestPost({ request, env }) {
       else if (bad.has(no) && !['보냄', '답장'].includes(m.status)) { Object.assign(m, { status: '대기', why: '발송 실패' }); n++; }
     }
     if (!n) return out({ ok: true, rev: cur.rev, updated: 0 });
-    const w = await commitDiff(kv, cur, data);
+    const w = await commitDiff(kv, cur, data); if (w.lost) return out({ ok: false, code: 'stale', rev: w.cur.rev }, 409);
     return out({ ok: true, rev: w.cur.rev, updated: n });
   } catch (_) {
     return out({ ok: false, code: 'kv_fail', msg: '서버 저장에 실패했어요.' });

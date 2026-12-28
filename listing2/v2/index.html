@@ -261,7 +261,10 @@ const applySnapshot=d=>{d=d||{};L=d.listings||[];P=d.people||[];R=d.links||[];M=
   if(!document.activeElement?.closest('#s-set'))fill();later()};
 /* 030 — 마지막으로 서버와 같았던 모습(BASE). 다른 기기나 새 매물이 먼저 저장됐으면, 여기서 내가 바꾼 칸만 골라 최신 자료 위에 다시 얹는다 */
 let BASE='';const setBase=d=>{try{BASE=JSON.stringify(d)}catch{BASE=''}};
-const rebase=(theirs)=>{const b=BASE?JSON.parse(BASE):null,clash=[],FN={price:'가격',floor:'입금가',area:'면적',region:'지역',addr:'지번',title:'제목',deal:'거래',status:'상태',tier:'등급',phone:'연락처',want:'찾는 조건',name:'이름',memo:'기억할 것'};if(!b)return null;const t=theirs||{},me=snap(),out={},S=v=>JSON.stringify(v);
+const FN={price:'가격',floor:'입금가',area:'면적',region:'지역',addr:'지번',title:'제목',deal:'거래',status:'상태',tier:'등급',phone:'연락처',want:'찾는 조건',name:'이름',memo:'기억할 것',features:'특징'};
+/* 675 — 방금 '저장됨'이 뜬 칸을 같은 때에 다른 기기가 바꿨으면, 말없이 바뀌지 않게 알린다 */
+let myP=null;const undone=t=>{const p=myP;if(!p||!t||Date.now()-p.at>2e4)return;myP=null;const S=v=>JSON.stringify(v),b=JSON.parse(p.b||'{}'),s=JSON.parse(p.s),o1=[];for(const k of ['listings','people']){const B=new Map((b[k]||[]).map(x=>[x._id,x])),T=new Map((t[k]||[]).map(x=>[x._id,x]));for(const x of s[k]||[]){const o=B.get(x._id),y=T.get(x._id);if(o&&y)for(const f in FN)if(S(x[f])!==S(o[f])&&S(y[f])!==S(x[f]))o1.push(`${x.title||x.name}의 ${FN[f]} — 다른 기기에서 "${str(y[f],30)||'빈칸'}"로 바꿨어요`)}}if(o1.length)setTimeout(()=>toast(o1[0]+(o1.length>1?` 외 ${o1.length-1}곳`:'')),50)};
+const rebase=(theirs)=>{const b=BASE?JSON.parse(BASE):null,clash=[];if(!b)return null;const t=theirs||{},me=snap(),out={},S=v=>JSON.stringify(v);
   for(const k of ['listings','people','links','matches']){const B=new Map((b[k]||[]).map(x=>[x._id,x])),mine=me[k]||[],have=new Set(mine.map(x=>x._id)),got=new Map((t[k]||[]).map(x=>[x._id,x]));
     for(const x of mine){const o=B.get(x._id),y=got.get(x._id);if(!o){if(!y)got.set(x._id,x);continue}if(!y){if(S(x)!==S(o)&&(k==='listings'||k==='people'))clash.push(`${x.title||x.name||'자료'} — 다른 기기에서 지웠어요`);continue}const c={};for(const f of new Set([...Object.keys(x),...Object.keys(o)]))if(S(x[f])!==S(o[f])){c[f]=x[f];if(FN[f]&&S(y[f])!==S(o[f])&&S(y[f])!==S(x[f]))clash.push(`${x.title||x.name}의 ${FN[f]} — 다른 기기에서 "${str(y[f],30)||'빈칸'}"로 바꿨는데 이 기기 것으로 적었어요`)}if(Object.keys(c).length)got.set(x._id,{...y,...c})}
     for(const id of B.keys())if(!have.has(id))got.delete(id);out[k]=[...got.values()]}
@@ -277,7 +280,7 @@ const goLocal=t=>{LOCAL=true;note(t)};
 const scheduleSave=()=>{dirty=true;sortAll();later();if(STALE)return;sync('저장 중…');clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,LOCAL?100:1200)};
 let rebN=0;const saveNow=async()=>{clearTimeout(saveTimer);saveTimer=0;if(!dirty||STALE)return;if(LOCAL)return saveLocal();if(saving)return;
   saving=true;dirty=false;const sent=JSON.stringify(snap());let j=null;try{j=await post({mode:'save',baseRev:REV,baseTag:TAG,data:JSON.parse(sent)})}catch{}saving=false;
-  if(j&&j.ok){REV=j.rev;TAG=j.tag??null;BASE=sent;rebN=0;retried=false;
+  if(j&&j.ok){REV=j.rev;TAG=j.tag??null;myP={b:BASE,s:sent,at:Date.now()};BASE=sent;rebN=0;retried=false;
     /* 저장하는 사이 다른 기기나 새 매물이 같이 합쳐졌으면, 합친 자료 위에 그 뒤로 내가 고친 것만 얹는다 */
     if(j.data){const more=dirty,d=rebase(j.data);if(d){applySnapshot(d);setBase(j.data);dirty=more}}
     /* 몇 초 뒤 한 번 더 받아 본다 — 같은 때에 저장된 다른 기기의 것이 있으면 이때 합쳐진다 */
@@ -296,7 +299,8 @@ const localData=()=>{try{return JSON.parse(lsGet(LS)||'null')}catch{return null}
 let freshAt=0;/* fresh = 따로 적어 둔 글까지 합쳐 달라는 표시. 처음 열 때·불러오기·5분마다 */
 const load=async()=>{if(LOCAL||STALE)return;lastLoad=Date.now();let j=null;try{j=await post({mode:'load',...(!ready||tidying||Date.now()-freshAt>3e5?{fresh:true}:{})})}catch{}if(j&&j.ok)freshAt=!ready||tidying||Date.now()-freshAt>3e5?Date.now():freshAt;
   if(j&&j.ok&&j.hb){hb=j.hb;lamps()}if(j&&j.ok){if(ready&&(dirty||saving||saveTimer))return;   /* 고치는 중이면 덮지 않는다 — 저장할 때 rev 로 가려진다 */
-    if(!ready||j.rev!==REV||(j.tag&&j.tag!==TAG)){REV=j.rev;TAG=j.tag??null;const mine=!j.rev&&!j.data&&localData();applySnapshot(mine||j.data);setBase(mine?{}:snap());if(mine)return scheduleSave()}saved();return}
+    if(ready&&myP&&j.rev<REV&&Date.now()-myP.at<6e4)return saved();   /* 675 — 저장소가 아직 옛 판을 돌려준 것. 방금 저장한 것을 옛 값으로 되돌리지 않는다 */
+    if(!ready||j.rev!==REV||(j.tag&&j.tag!==TAG)){if(ready)undone(j.data);REV=j.rev;TAG=j.tag??null;const mine=!j.rev&&!j.data&&localData();applySnapshot(mine||j.data);setBase(mine?{}:snap());if(mine)return scheduleSave()}saved();return}
   const c=j&&j.code;if(c==='bad_token')return reLogin();
   if(c==='kv_missing'||c==='no_pin'){goLocal(c==='no_pin'?NOPIN:NOKV);applySnapshot(localData());sync('이 기기에만 저장');return}
   if(!ready){sync('자료를 불러오지 못했어요');note('자료를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.')}};
@@ -909,7 +913,7 @@ $('#dxBox').addEventListener('click',async e=>{if(e.target.id!=='dxCopy')return;
 const RRF=[['price','가격'],['floor','입금가'],['area','면적'],['region','지역'],['addr','번지'],['kind','종류'],['deal','거래'],['wantX','원하는 것'],['features','설명']];
 let rrTidy=false,rrLib=null,rrV=null,rrRev=-1,rrOff=new Set(),rrBusy=false;
 const rrLoad=()=>rrLib||(rrLib=new Promise((ok,no)=>{const f=document.createElement('iframe');f.hidden=true;f.title='글 읽는 규칙';document.body.append(f);const d=f.contentDocument,add=u=>new Promise((y,n)=>{const e=d.createElement('script');e.src=u;e.onload=y;e.onerror=n;d.head.append(e)});
-  add('/shared/addr.js?v=20261224n').then(()=>add('/shared/realty-rules.js?v=20261228b')).then(()=>{const R=f.contentWindow.KTS_REALTY;R&&R.parseOne049?ok(R):no()}).catch(()=>{rrLib=null;f.remove();no()})}));
+  add('/shared/addr.js?v=20261224n').then(()=>add('/shared/realty-rules.js?v=20261228c')).then(()=>{const R=f.contentWindow.KTS_REALTY;R&&R.parseOne049?ok(R):no()}).catch(()=>{rrLib=null;f.remove();no()})}));
 const rrN=(k,v)=>{v=String(v||'').replace(/\s+/g,'');if(k==='price'||k==='floor')return v.replace(/,/g,'').replace(/(\d+)천만/g,'$1000만').replace(/(\d+)백만/g,'$100만').replace(/원$/,'');return k==='area'?v.replace(/,/g,'').replace(/^(?:연면적|대지|전용|약)/,''):v};
 /* 설명은 손님께 나가는 글에 쓰인다 — 번지를 지우고 동·리까지만 남긴다 */
 const noJibun=v=>String(v||'').replace(/((?!(?:진입|접도|통행|인접)?도?로\s)(?:[가-힣0-9]+(?:동|리|로|길)|[가-힣]*\d가))\s*(?:산\s*)?\d+(?:-\d+)?(?:\s*번*지?외?)?(?=[\s,.]|$)(?!\s*(?:m|M|미터|차선|평|㎡|억|만|천))/g,'$1').replace(/\s{2,}/g,' ').trim();
