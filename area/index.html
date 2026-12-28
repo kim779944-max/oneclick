@@ -138,7 +138,7 @@ main{padding:10px 12px 0}
 .mode button.on{background:rgba(226,58,46,.18);border-color:var(--red);color:#fff}
 .mode button.on.out{background:rgba(127,178,255,.16);border-color:#5C86C8}
 .mode button em{font-style:normal;font-size:10.5px;color:var(--ink2);margin-left:3px}
-.edgebtn{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;min-height:34px;margin:-2px 0 8px;border:1px dashed var(--line2);
+.edgebtn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin:-2px 0 8px;border:1px solid var(--amber);
  border-radius:9px;background:#0B1729;color:var(--ink2);font-size:11.5px;font-weight:900;cursor:pointer;letter-spacing:-.3px}
 .edgebtn em{font-style:normal;font-size:10.5px;font-weight:800;color:#8FA3BF}
 .edgebtn.on{border:1px solid var(--amber);background:rgba(255,107,0,.16);color:#fff}
@@ -296,7 +296,7 @@ body:not(.has-items) .need-items{display:none!important}
       <button type="button" data-m="out" class="out">빼기<em>점선</em></button>
     </div>
     <div class="gchips" id="gchips" role="group" aria-label="소유자 그룹 담기·빼기" hidden></div>
-    <button type="button" id="edgeBtn" class="edgebtn" aria-pressed="false">테두리만<em>안쪽 채우기 없이 굵은 선</em></button>
+    <button type="button" id="edgeBtn" class="edgebtn" aria-pressed="false">안쪽 선 없애기<em>바깥 테두리만 남김</em></button>
     <div class="mapwrap">
       <canvas id="map" width="760" height="700" aria-label="필지 지도"></canvas>
       <div class="mapmode" id="mapMode">
@@ -889,10 +889,8 @@ function paint(g,W,H,sc,my){
       var isIn=it.state==='in';
       path(it.rings);
       if(S.edge){
-        if(isIn){
-          g.fillStyle=dark?'rgba(255,255,255,.16)':'rgba(255,255,255,.34)'; g.fill();
-          g.strokeStyle=dark?'rgba(255,255,255,.85)':'rgba(30,42,66,.55)'; g.lineWidth=1.2*k; g.stroke();
-        }else{
+        /* 689 — 담은 필지는 안쪽 경계선을 긋지 않는다. 바깥 테두리는 아래 3-1)에서 한 번에 얹는다 */
+        if(!isIn){
           g.strokeStyle='rgba(255,255,255,.9)'; g.lineWidth=7*k; g.stroke();
           g.strokeStyle='#E23A2E'; g.lineWidth=4*k; g.setLineDash([9*k,6*k]); g.stroke(); g.setLineDash([]);
           var xb=it.bb||bboxOf(it.rings);
@@ -2159,7 +2157,8 @@ $('#edgeBtn').addEventListener('click',function(){
   if(lg) lg.textContent=S.edge?'담은 필지(바깥 빨간 선)':'담은 필지(빨강)';
   if(sw){ sw.classList.toggle('edge',S.edge); sw.classList.toggle('in',!S.edge) }
   render();
-  toast(S.edge?'테두리만: 담은 필지 전체의 바깥 빨간 선만 그립니다':'면을 채워 그립니다');
+  this.firstChild.nodeValue=S.edge?'안쪽 선 다시 보기':'안쪽 선 없애기'; this.querySelector('em').textContent=S.edge?'지금 바깥 테두리만':'바깥 테두리만 남김';
+  toast(S.edge?'필지 사이 선을 없애고 바깥 테두리만 그립니다':'필지마다 선을 그립니다');
 });
 Array.prototype.forEach.call($('#mapMode').querySelectorAll('button[data-v]'),function(b){
   b.addEventListener('click',function(){
