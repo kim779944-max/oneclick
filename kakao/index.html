@@ -3693,10 +3693,27 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
       U.forEach(function (u) { if (u.area) area += u.area; if (u.area && u.jiga) jiga += u.area * u.jiga; (u.use || []).forEach(function (x) { if (x.law === '국토법' && (x.cn === '포함' || x.cn === '저촉')) zs[x.nm] = (zs[x.nm] || 0) + 1; }); });
       var zk = Object.keys(zs).sort(function (a, b) { return zs[b] - zs[a]; });
       var verdict = '총 ' + U.length + '필지' + (area ? ' · 합계 ' + num(area, 1) + '㎡ (' + num(area / 3.305785, 1) + '평)' : '') + (jiga ? ' · 공시지가 합계 ' + num(Math.round(jiga)) + '원' : '') + (zk.length ? '   ·   ' + zk.slice(0, 2).join(' · ') : '');
-      var q = { sum: true, land: F.indexOf('land') >= 0, bldg: F.indexOf('bldg') >= 0, useplan: F.indexOf('use') >= 0, jijeok: F.indexOf('map') >= 0, jiga: true, deed: false };   /* jiga 는 1쪽 요약의 공시지가 표·합계에만 — 낱장 쪽은 byDoc 에서 land·bldg·useplan 만 */
+      var q = { sum: true, land: F.indexOf('land') >= 0, bldg: F.indexOf('bldg') >= 0, useplan: F.indexOf('use') >= 0, jijeok: F.indexOf('map') >= 0, jiga: true, deed: false };
       var addrT = U[0].addr + (HB.list.length > 1 ? ' 외 ' + (HB.list.length - 1) + '필지' : '');
       var res = { counts: { ok: 0, info: 0, warn: 0, bad: 0, none: 0 }, rooms: [], bad: [], lit: UI.DEF.length };
-      return Promise.resolve(UI.pagesOf(c, res, false, paintSheetMap, { sel: q, byDoc: ['land', 'bldg', 'useplan'], addr: addrT, verdict: verdict }));   /* 697 — 지도(jijeok)는 1쪽 요약에만, 낱장 쪽은 토지·임야대장→건축물대장→토지이용계획확인원 */
+      /* 698 — 1쪽은 지금 그대로(5대 요약 sumBook·지도 포함) — 2~6쪽은 확인 조서(lawBook) 대신 064 실물 양식(흑백 공문서)을 쓴다 */
+      var sum = UI.pagesOf(c, res, false, paintSheetMap, { sel: q, law: false, addr: addrT, verdict: verdict });
+      c.around = U;   /* 698 — 확인도면에 같은 묶음의 다른 필지 경계도 함께 */
+      var keys = ['land', 'bldg', 'useplan'].filter(function (k, i) { return [q.land, q.bldg, q.useplan][i]; });
+      return hbDocPages(c, keys).then(function (d) { return sum.concat(d); });
+    }
+    /* 698 — 2~6쪽: 064 실물 양식(01 토지·임야대장 → 02 건축물대장 → 04 토지이용계획확인서) · 자료 없는 서류는 쪽을 만들지 않는다(건축물 없는 필지는 자동 생략) */
+    function hbDocPages(c, keys) {
+      var NAMES = { land: '토지·임야대장', bldg: '건축물대장', useplan: '토지이용계획확인서' };
+      return keys.reduce(function (p, k) {
+        return p.then(function (out) {
+          var h = UI.docHTML(c, k, 'land'); if (!h) return out;
+          var b = document.createElement('div'); b.innerHTML = h;
+          Array.prototype.slice.call(b.querySelectorAll('.knone')).forEach(function (e) { if (e.parentNode) e.parentNode.removeChild(e); });
+          if (!b.querySelector('.kdoc')) return out;
+          return htmlPages(b.innerHTML, false, NAMES[k]).then(function (a) { return out.concat(a); });
+        });
+      }, Promise.resolve([]));
     }
     function hbPrevOpen() {
       if (!HB.list.length) return;
