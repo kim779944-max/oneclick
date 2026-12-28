@@ -2259,9 +2259,12 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
     own.forEach(function (p) { path(p.rings); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 6; g.stroke(); g.strokeStyle = o.sel && o.sel[p.pnu] ? '#ff5b3d' : '#FF6B00'; g.lineWidth = 3.4; g.stroke(); });
     /* 자리 먼저 : 번호표 → 배지 → N → 축척 → 참고용 → 남의 지번 */
     g.textBaseline = 'middle'; g.font = '900 ' + 13 * u + 'px ' + F;
-    var tags = own.map(function (p) {
+    var placed = [], tags = own.map(function (p) {
       var b = bbOf(p.rings), t = String(p.no || p.jibun || '').trim() + (p.mok ? ' · ' + String(p.mok).trim().replace(/^(임)야$/, '$1') : ''), w = g.measureText(t).width + 10 * u, h = 18 * u; if (!t || b.x > W || b.y > H || b.x + b.w < 0 || b.y + b.h < 0) return null;
-      var x = Math.max(4, Math.min(W - w - 4, b.x + b.w / 2 - w / 2)), y = Math.max(4, Math.min(H - h - 4, b.y + b.h / 2 - h / 2)); box.push([x, y, w, h]); return { x: x, y: y, w: w, h: h, t: t };
+      var x = Math.max(4, Math.min(W - w - 4, b.x + b.w / 2 - w / 2)), y = Math.max(4, Math.min(H - h - 4, b.y + b.h / 2 - h / 2));
+      function clash(yy) { return placed.some(function (q) { return x < q.x + q.w && q.x < x + w && yy < q.y + q.h && q.y < yy + h; }); }   /* 697 — 붙어 있는 여러 필지의 라벨이 겹치면 위·아래로 비켜 그린다 */
+      if (clash(y)) { var dd = [-(h + 3 * u), h + 3 * u, -(2 * h + 6 * u), 2 * h + 6 * u]; for (var k = 0; k < dd.length; k++) { var yy = Math.max(4, Math.min(H - h - 4, y + dd[k])); if (!clash(yy)) { y = yy; break; } } }
+      placed.push({ x: x, y: y, w: w, h: h }); box.push([x, y, w, h]); return { x: x, y: y, w: w, h: h, t: t };
     }).filter(Boolean);
     var m = o.mm || 5.2 * u, bt = line ? '지적도' : '위성', bf = '900 ' + 2.6 * m + 'px "Noto Sans KR","Malgun Gothic",sans-serif'; g.font = bf;   /* m: 1mm = 몇 px (조서 지도 칸 기준) */
     var bw = g.measureText(bt).width + 4 * m, bh = 5.2 * m, bx = 1.6 * m; box.push([bx, bx, bw, bh]);
@@ -3678,9 +3681,9 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
       var flrs = [];
       var U = HB.list.map(function (it) {
         (it.flrs || []).forEach(function (x) { flrs.push(x); });
-        return { mode: 'multi', no: it.no, addr: it.addr || ((it.pre ? it.pre + ' ' : '') + it.no), mok: it.mok, area: it.area || 0, jiga: it.jiga || 0, gosi: it.gosi || '',
+        return { no: it.no, addr: it.addr || ((it.pre ? it.pre + ' ' : '') + it.no), mok: it.mok, area: it.area || 0, jiga: it.jiga || 0, gosi: it.gosi || '',
           use: it.useAll || [], useMiss: !!it.useMiss, lad: it.lad || null, ladMiss: !!it.ladMiss, chars: it.chars || [], moves: it.moves || [], at: Date.now(),
-          expos: [], bldg: { list: it.bldgList || [], miss: !!it.bldgMiss, raw: false }, rings: it.rings, pnu: it.pnu };
+          expos: [], bldg: { list: it.bldgList || [], miss: !!it.bldgMiss, raw: false }, rings: it.rings, pnu: it.pnu };   /* mode 는 일부러 두지 않는다 — 한 필지씩 낱장 양식(층별현황 포함)이 그려지게 */
       });
       HB.flrs = flrs; return U;
     }
@@ -3690,7 +3693,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
       U.forEach(function (u) { if (u.area) area += u.area; if (u.area && u.jiga) jiga += u.area * u.jiga; (u.use || []).forEach(function (x) { if (x.law === '국토법' && (x.cn === '포함' || x.cn === '저촉')) zs[x.nm] = (zs[x.nm] || 0) + 1; }); });
       var zk = Object.keys(zs).sort(function (a, b) { return zs[b] - zs[a]; });
       var verdict = '총 ' + U.length + '필지' + (area ? ' · 합계 ' + num(area, 1) + '㎡ (' + num(area / 3.305785, 1) + '평)' : '') + (jiga ? ' · 공시지가 합계 ' + num(Math.round(jiga)) + '원' : '') + (zk.length ? '   ·   ' + zk.slice(0, 2).join(' · ') : '');
-      var q = { sum: true, land: F.indexOf('land') >= 0, bldg: F.indexOf('bldg') >= 0, useplan: F.indexOf('use') >= 0, jijeok: F.indexOf('map') >= 0, jiga: false, deed: false };
+      var q = { sum: true, land: F.indexOf('land') >= 0, bldg: F.indexOf('bldg') >= 0, useplan: F.indexOf('use') >= 0, jijeok: F.indexOf('map') >= 0, jiga: true, deed: false };   /* jiga 는 1쪽 요약의 공시지가 표·합계에만 — 낱장 쪽은 byDoc 에서 land·bldg·useplan 만 */
       var addrT = U[0].addr + (HB.list.length > 1 ? ' 외 ' + (HB.list.length - 1) + '필지' : '');
       var res = { counts: { ok: 0, info: 0, warn: 0, bad: 0, none: 0 }, rooms: [], bad: [], lit: UI.DEF.length };
       return Promise.resolve(UI.pagesOf(c, res, false, paintSheetMap, { sel: q, byDoc: ['land', 'bldg', 'useplan'], addr: addrT, verdict: verdict }));   /* 697 — 지도(jijeok)는 1쪽 요약에만, 낱장 쪽은 토지·임야대장→건축물대장→토지이용계획확인원 */
