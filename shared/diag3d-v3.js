@@ -212,10 +212,13 @@
     HALF = HALF0;      /* 576 — 앞서 넓게본 반경이 남지 않게 매번 기본 250m에서 시작 */
     var lat = +o.lat, lon = +o.lon, mx = 111320 * Math.cos(lat * RAD), box = [0, 0, 0, 0];
     function setBox(h) { var dA = h / 111132, dO = h / mx; box[0] = lon - dO; box[1] = lat - dA; box[2] = lon + dO; box[3] = lat + dA; }
+    /* 686 — 다필지 묶음: 담은 땅이 500m 네모를 넘으면 전부 들어오게 최대 1.2km까지 넓힌다(한 필지·작은 묶음은 그대로 250m) */
+    (function () { var m = 0; if (!o.multi) return; (o.rings || []).forEach(function (r) { r.forEach(function (p) { m = Math.max(m, Math.abs(p[0] - lon) * mx, Math.abs(p[1] - lat) * 111132); }); }); if (m > 215) HALF = Math.min(600, Math.ceil((m + 35) / 50) * 50); })();
+    var ZK = HALF / HALF0;
     setBox(HALF);
     var dead = false, ov = document.body.style.overflow, back = document.activeElement, sy = g.scrollY, kakao = /^\/kakao\//.test(location.pathname), added = '';
     var Y = today().slice(0, 4), PRE = [['동지', Y + '-12-21'], ['춘분', Y + '-03-20'], ['하지', Y + '-06-21'], ['오늘', today()]];
-    var V = { az: 215, el: 45, dist: 420, d: today(), t: 840, play: true }, load = { all: 0, done: 0 }, S = null, why = {}, playT = 0, playNow = 0;
+    var V = { az: 215, el: 45, dist: 420 * ZK, d: today(), t: 840, play: true }, load = { all: 0, done: 0 }, S = null, why = {}, playT = 0, playNow = 0;
     var WIDE = false, PRIDE = false, AUTO = { on: true }, TALL = [], GMAX = 0, urlDist = false;   /* 576 — WIDE: 높이 100m 초과 자동 넓게보기, AUTO: 사용자가 직접 당기기 전까지 그림자 끝에 맞춰 거리 자동 조절 */
     function alive() { return !dead; }
 
@@ -408,17 +411,17 @@
       var R = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), el = R.domElement, mob = Math.min(g.innerWidth, g.innerHeight) < 768, raf = 0, texs = [];
       R.setPixelRatio(Math.min(g.devicePixelRatio || 1, 2)); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
       el.tabIndex = 0; el.setAttribute('aria-label', '3D 화면 — 끌어서 돌리고 두 손가락으로 확대합니다. 톡 누르면 설명이 잠깐 보입니다'); stage.insertBefore(el, stage.firstChild);
-      var sc = new T.Scene(), cam = new T.PerspectiveCamera(47, 1, 1, 5000), FOG = new T.Fog(0xd6ebfb, 700, 2200); sc.fog = FOG;
+      var sc = new T.Scene(), cam = new T.PerspectiveCamera(47, 1, 1, 5000), FOG = new T.Fog(0xd6ebfb, 700 * ZK, 2200 * ZK); sc.fog = FOG;
       var CTR = new T.Vector3(0, 0, 0);
       var hemi = new T.HemisphereLight(0xdcebff, 0x6b7280, 1.25), light = new T.DirectionalLight(0xffffff, 3), moon = new T.DirectionalLight(0x9db8ff, 0);
       moon.position.set(-280, 520, 260); sc.add(hemi, light, light.target, moon, moon.target);
       light.castShadow = true; light.shadow.mapSize.set(WIDE ? (mob ? 2048 : 4096) : (mob ? 1024 : 2048), WIDE ? (mob ? 2048 : 4096) : (mob ? 1024 : 2048));
       var lc = light.shadow.camera; lc.left = lc.bottom = -360; lc.right = lc.top = 360; lc.near = 10; lc.far = 1600; light.shadow.bias = -0.0006; light.shadow.normalBias = 0.5;   /* 대각선(354m)까지 덮는다 */
-      var LSC = 800, MAXD = 900;   /* 576 — LSC: 해 빛 거리, MAXD: 최대 줌 거리(넓게보기에서 늘어남) */
+      var LSC = 800, MAXD = 900 * ZK;   /* 576 — LSC: 해 빛 거리, MAXD: 최대 줌 거리(넓게보기에서 늘어남) */
       function shadowSet() {
-        var Rr = WIDE ? Math.ceil(HALF * 1.45 + 200) : 360;
-        lc.left = lc.bottom = -Rr; lc.right = lc.top = Rr; lc.near = 10; lc.far = WIDE ? Math.ceil(Rr * 2 + 1600) : 1600; lc.updateProjectionMatrix();
-        LSC = WIDE ? Math.max(800, Math.ceil(Rr * 1.25)) : 800;
+        var Rr = WIDE ? Math.ceil(HALF * 1.45 + 200) : 360 * ZK;
+        lc.left = lc.bottom = -Rr; lc.right = lc.top = Rr; lc.near = 10; lc.far = WIDE ? Math.ceil(Rr * 2 + 1600) : 1600 * ZK; lc.updateProjectionMatrix();
+        LSC = WIDE ? Math.max(800, Math.ceil(Rr * 1.25)) : 800 * ZK;
         R.shadowMap.needsUpdate = true;
       }
       shadowSet();

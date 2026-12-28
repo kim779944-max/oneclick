@@ -161,5 +161,11 @@ function bParse(text,base){
   }
   return {items:out,cut:false};
 }
-w.KTS_JIBUN={parse:bParse,sub:bSub,norm:bNorm,tok:bTok,level:bLevel,upper:bUpper,JIBOK:BULK_JIBOK,MAX:BULK_MAX,owner:function(){ return BULK.owner }};
+/* 685 — 번호순: 동·리 → 일반 번지 → 산 번지 → 본번 → 부번(숫자 크기). 원본 목록은 그대로 두고 새 목록을 준다 */
+function bSort(list){
+  function key(x){ var q=String((x&&x.q)||'').trim(), m=q.match(/^(.*?)\s*(산\s*)?(\d+)(?:-(\d+))?(?:번지)?$/); return m?[m[1],m[2]?1:0,+m[3],+(m[4]||0)]:[q,2,0,0] }
+  return (list||[]).map(function(x,i){ return {x:x,i:i,k:key(x)} }).sort(function(a,b){
+    return a.k[0].localeCompare(b.k[0],'ko')||a.k[1]-b.k[1]||a.k[2]-b.k[2]||a.k[3]-b.k[3]||a.i-b.i }).map(function(o){ return o.x });
+}
+w.KTS_JIBUN={parse:bParse,sort:bSort,sub:bSub,norm:bNorm,tok:bTok,level:bLevel,upper:bUpper,JIBOK:BULK_JIBOK,MAX:BULK_MAX,owner:function(){ return BULK.owner }};
 })(window);

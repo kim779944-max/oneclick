@@ -365,7 +365,7 @@ body:not(.has-items) .need-items{display:none!important}
   <p class="pvhint">두 손가락으로 확대해 확인한 뒤 저장하세요 · Esc 닫기</p>
 </div>
 <script src="../v/ktspdf.js?v=20261125a"></script>
-<script src="/shared/jibun-bulk.js?v=20261228x"></script><!-- 059 지번 묶음 파서 -->
+<script src="/shared/jibun-bulk.js?v=20261228y"></script><!-- 059 지번 묶음 파서 -->
 <script src="./turf-lite.min.js?v=20261226a"></script><!-- 090 Turf.js 7.5.1 측지면적·둘레 (MIT · TURF-LICENSE.txt) -->
 <script>
 (function(){
@@ -1032,11 +1032,12 @@ function syncRange(force){
     }).catch(function(){ S.F.busy=false; $('#mapSt').textContent='필지 자료를 받지 못했습니다'; });
   },force?0:420);
 }
-/* ---------- 선택 ---------- */
+/* ---------- 선택 ----------
+   685 — S.order 는 늘 번호순: 필지 고유번호(동·리 10 + 일반1/산2 + 본번4 + 부번4)가 그대로 정렬 열쇠다 */
 function selAdd(item,state,group){
   if(!item) return;
   var pnu=item.pnu;
-  if(!S.sel[pnu]){ S.order.push(pnu) } else if(!group) group=S.sel[pnu].group;
+  if(!S.sel[pnu]){ S.order.push(pnu); S.order.sort() } else if(!group) group=S.sel[pnu].group;
   S.sel[pnu]={pnu:pnu,jibun:item.jibun,jm:item.jm,jmokHint:item.jmokHint||'',addr:item.addr,rings:item.rings,area:item.area,bb:item.bb,state:state||'in',group:group||''};
   paintList(); render();
   landInfo(pnu).then(function(o){

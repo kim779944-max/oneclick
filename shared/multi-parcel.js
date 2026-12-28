@@ -239,7 +239,7 @@
       }).join('') + '</tbody></table></div><div class="kmr"><button type="button" class="' + o.main + '" data-x="go"></button><button type="button" class="' + o.btn + '" data-x="clr">목록 비우기</button></div>'; count();
     }
     function count() { var n = rows.filter(function (x) { return x.on; }).length, b = box.querySelector('[data-x=go]'); if (b) { b.textContent = n + '필지 조회'; b.disabled = !n; } }
-    function put(a, t) { rows = a.map(function (x) { return { q: x.q, pre: x.pre || '', un: !!x.un, on: !x.un && !clash(x) }; }); say('<b>' + rows.length + '필지 인식</b>' + (rows.length > MULTI_MAX ? ' — 앞 ' + MULTI_MAX + '필지부터 조회하고 나머지는 이어서 조회합니다' : '') + (t ? '<br>' + escH(t) : '')); draw(); }
+    function put(a, t) { rows = J.sort(a).map(function (x) { return { q: x.q, pre: x.pre || '', un: !!x.un, on: !x.un && !clash(x) }; }); say('<b>' + rows.length + '필지 인식</b>' + (rows.length > MULTI_MAX ? ' — 앞 ' + MULTI_MAX + '필지부터 조회하고 나머지는 이어서 조회합니다' : '') + (t ? '<br>' + escH(t) : '')); draw(); }
     function typed() { var v = ta.value.trim(), a = v ? read(v) : []; if (!v) { rows = []; say(''); draw(); return; } if (!a.length) { rows = []; say('지번을 찾지 못했습니다 — 「동·리 + 번지」로 넣어 주세요'); draw(); return; } put(a, ''); }
     ta.addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(typed, 250); });
     h.addEventListener('change', function (e) {
@@ -265,7 +265,7 @@
 
   /* 한 필지씩 조회 줄 — o: { ask(it, signal) → 결과, paint(), done() }. 오류 message 'down' 은 서버 끊김, 'why' 는 e.why 문구 */
   function queue(list, o) {
-    css2(); var id = 0;
+    css2(); var id = 0; list = J.sort(list);   /* 685 — 번호순 */
     function mk(x) { return { id: ++id, q: x.q, pre: x.pre || '', on: true, st: 'wait', r: null, why: '', tries: 0 }; }
     var Q = { items: list.slice(0, MULTI_MAX).map(mk), more: list.slice(MULTI_MAX), total: list.length, run: null, dn: 0, downs: 0, stopped: 0, paused: 0, gap: MULTI_GAP_MS, tk: 0, t: 0, t0: Date.now(), ms: 0, dead: 0 };
     function n(st) { return Q.items.filter(function (x) { return x.st === st; }).length; }
@@ -335,7 +335,7 @@
     + '.kmbd dt,.kmbd dd{margin:0;padding:7px 0;border-top:1px solid var(--km-l)}.kmbd dt{color:var(--km-s);font-size:12.5px}.kmbd dd{font-weight:700}.kmbd dd small{font-weight:400;color:var(--km-s)}'
     + '.kmgo{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;color:inherit;font:700 13px inherit;font-family:inherit;text-decoration:underline;cursor:pointer}'
     + '.kmsum .wide{grid-column:1/-1}'
-    + '.kmtop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px}.kmtop a{display:flex;align-items:center;justify-content:center;min-height:48px;margin:0;padding:6px 8px;font-size:14.5px}.kmtop .go{grid-column:1/-1;border-radius:12px;background:var(--km-a);color:#fff;font-weight:800;font-size:16px;text-decoration:none}.kmtop p{grid-column:1/-1;margin:0;color:var(--km-s);font-size:12px;line-height:1.5}.kmact.two{grid-template-columns:repeat(2,minmax(0,1fr))}';
+    + '.kmtop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px}.kmtop a{display:flex;align-items:center;justify-content:center;min-height:48px;margin:0;padding:6px 8px;font-size:14.5px}.kmtop .go{grid-column:1/-1;border-radius:12px;background:var(--km-a);color:#fff;font-weight:800;font-size:16px;text-decoration:none}.kmtop .km3d{grid-column:1/-1;min-height:48px;margin:0;font-size:14.5px}.kmtop p{grid-column:1/-1;margin:0;color:var(--km-s);font-size:12px;line-height:1.5}.kmact.two{grid-template-columns:repeat(2,minmax(0,1fr))}';
 
   var USE_ZONES = ('도시지역 제1종전용주거지역 제2종전용주거지역 제1종일반주거지역 제2종일반주거지역 제3종일반주거지역 준주거지역 중심상업지역 일반상업지역 근린상업지역 유통상업지역'
     + ' 전용공업지역 일반공업지역 준공업지역 보전녹지지역 생산녹지지역 자연녹지지역 보전관리지역 생산관리지역 계획관리지역 농림지역 자연환경보전지역').split(' ');
@@ -1731,7 +1731,7 @@
         var first = s.ok[0].r.addr, rest = s.n - 1;
         act = '<div class="kmact' + (NEW ? ' two' : '') + '">' + (NEW ? '' : '<a class="btn2" id="kmArea" href="' + esc(areaUrl(s.ok.map(function (x) { return x.r.addr; }))) + '" target="_blank" rel="noopener">면적그리기</a>')
           + '<button type="button" class="btn2" id="kmHb" data-m="hb">한방발급</button>'
-          + '<a class="btn2" id="kmDoc" href="/contract/?addr=' + encodeURIComponent(first) + '&amp;from=' + A.page + '_multi" target="_blank" rel="noopener">계약서</a>' + (!NEW && K.multiAppr() ? '<a class="btn2" id="kmAppr" href="' + esc(K.multiAppr()) + '" target="_blank" rel="noopener">AI 예상 감정가</a>' : '') + '</div>'
+          + '<a class="btn2" id="kmDoc" href="/contract/?addr=' + encodeURIComponent(first) + '&amp;from=' + A.page + '_multi" target="_blank" rel="noopener">계약서</a>' + (!NEW && K.multiAppr() ? '<a class="btn2" id="kmAppr" href="' + esc(K.multiAppr()) + '" target="_blank" rel="noopener">AI 예상 감정가</a>' : '') + (NEW ? '' : sunHtml(L)) + '</div>'
           + '<p class="kmh">계약서에는 첫 필지가 채워집니다' + (rest > 0 ? ' · 나머지 ' + rest + '필지는 계약서 화면의 필지 추가에서' : '') + '</p>';
       }
       put($('#kmAct'), act);
@@ -1766,7 +1766,7 @@
       var seen = {}, a = L.filter(function (x) { return x.st !== 'fail' && !x.dup; }).map(function (x) { return x.r ? x.r.addr : x.q; }).filter(function (q) { if (seen[q]) return false; seen[q] = 1; return true; });
       if (!a.length) return '';
       var cur = L.filter(function (x) { return x.id === KM.pick && x.st !== 'fail'; })[0], one = cur ? (cur.r ? cur.r.addr : cur.q) : a[0], u = esc(areaUrl(a)), n = Math.min(a.length, MULTI_MAX), t = ' target="_blank" rel="noopener"';
-      return '<a class="go" id="kmMap" href="' + u + '&amp;from=kakao_map"' + t + '>🗺 지도 · 지적도 열기 (' + n + '필지)</a><a class="btn2" id="kmArea" href="' + u + '&amp;from=kakao_area"' + t + '>📐 면적 그리기</a><a class="btn2" id="kmSlope" href="/slope/?q=' + encodeURIComponent(one) + '&amp;from=kakao_slope"' + t + '>⛰ 경사도</a>'
+      return '<a class="go" id="kmMap" href="' + u + '&amp;from=kakao_map"' + t + '>🗺 지도 · 지적도 열기 (' + n + '필지)</a><a class="btn2" id="kmArea" href="' + u + '&amp;from=kakao_area"' + t + '>📐 면적 그리기</a><a class="btn2" id="kmSlope" href="/slope/?q=' + encodeURIComponent(one) + '&amp;from=kakao_slope"' + t + '>⛰ 경사도</a>' + sunHtml(L)
         + '<p>지도에서 위성 ↔ 지적도를 바꿔 볼 수 있습니다' + (a.length > 1 ? ' · 경사도는 한 필지씩 — 지금은 ' + esc(short(one)) : '') + '</p>';
     }
     function paintNew(s, L) {
@@ -1800,6 +1800,20 @@
             + '<td>' + (r ? (it.dup ? '중복 — 합계 제외' : '성공') + (r.src === '지적도 계산' ? ' · 지적도 계산' : '') : it.st === 'fail' ? '조회 실패(' + esc(plain(it.why)) + ') · 합계 제외' : '조회 중…') + '</td></tr>';
         }).join('') + '</tbody><tfoot><tr><td>합계</td><td>총 ' + s.n + '필지</td><td></td><td class="r">' + (s.area ? num(s.area, 1) : W) + '</td><td class="r">' + (s.area ? num(s.area / PY, 1) : W) + '</td><td></td><td class="r">' + (s.jiga ? num(Math.round(s.jiga)) + '원' : W) + '</td><td>성공 ' + s.ok.length + ' · 실패 ' + s.fail + '</td></tr></tfoot></table></div>'
         + '<h3>확인할 것</h3>' + (ck.length ? UI.sum2(ck.map(function (x) { return [x[1], tail(x[0]) + ' · ' + x[1].name]; })) : s.wait ? '<p class="rest">조회가 끝나면 표시합니다.</p>' : '<p class="rest">자동 조회에서 문제·주의로 표시된 항목은 없습니다 — 다만 경사도·맹지·등기부·실거래는 묶음 조회에서 조회하지 않아 「자료 없음」입니다. 필지 칩에서 그 필지 23칸을 보거나 [이 필지 전체 진단]으로 확인하세요.</p>');
+    }
+    /* 686 — 3D 일조·지형: 고른 필지가 있으면 그 필지, 없으면 묶음 전체. 1.2km 안에 다 못 들어오면 첫 필지 둘레만 담고 알린다 */
+    function sunHtml(L) {
+      var a = L.filter(function (x) { return x.st === 'ok' && !x.dup && x.r.rings && x.r.rings.length; }), p = a.filter(function (x) { return x.id === KM.pick; })[0];
+      return K.sun3d && a.length ? '<button type="button" class="btn2 km3d" data-m="sun">☀️ 3D 일조·지형 보기 (' + (p ? esc(short(p.r.addr)) : a.length + '필지') + ')</button>' : '';
+    }
+    function sun() {
+      var a = sums().ok.filter(function (x) { return x.r.rings && x.r.rings.length; }), p = a.filter(function (x) { return x.id === KM.pick; })[0]; if (p) a = [p]; if (!a.length) return;
+      function bb(L) { return A.bbox([].concat.apply([], L.map(function (x) { return x.r.rings; }))); }
+      function far(b, c) { var k = 111320 * Math.cos(c[1] * Math.PI / 180); return Math.max(Math.abs(b.minx - c[0]) * k, Math.abs(b.maxx - c[0]) * k, Math.abs(b.miny - c[1]) * 111132, Math.abs(b.maxy - c[1]) * 111132); }
+      function mid(b) { return [(b.minx + b.maxx) / 2, (b.miny + b.maxy) / 2]; }
+      var b = bb(a), c = mid(b), n = a.length;
+      if (n > 1 && far(b, c) > 560) { c = mid(bb([a[0]])); a = a.filter(function (x, i) { return !i || far(bb([x]), c) <= 560; }); }
+      K.sun3d({ addr: a[0].r.addr + (a.length > 1 ? ' 외 ' + (a.length - 1) + '필지' : '') + (a.length < n ? ' (멀리 있는 ' + (n - a.length) + '필지는 따로 골라 보세요)' : ''), lat: c[1], lon: c[0], pnu: a.length === 1 ? a[0].r.pnu : '', rings: [].concat.apply([], a.map(function (x) { return x.r.rings; })), multi: 1 });
     }
     function one(it) { var q = it.q; $('#kAddr').value = q; if (A.push) w.history.pushState({ k: 2 }, ''); A.run(q); }
     function wireNew() {
@@ -1841,6 +1855,7 @@
     }
     function make(x) { return { id: ++uid, q: x.q, pre: x.pre || '', un: !!x.un, on: !x.un, src: KM.src, st: 'wait', r: null, why: '' }; }
     function start(list, src, raw, say) {
+      list = J.sort(list);   /* 685 — 화면·표·인쇄 모두 번호순 */
       if (KM) halt(KM);
       KM = { id: Date.now(), src: src, raw: raw || '', my: A.next(), items: [], open: {}, run: null, pick: 0, dn: 0, say: say || '', more: list.slice(MULTI_MAX), total: list.length, tk: 0, t: 0, gap: MULTI_GAP_MS, downs: 0, stopped: 0, paused: 0, gone: 0 };
       KM.items = list.slice(0, MULTI_MAX).map(make);
@@ -1877,7 +1892,7 @@
     }
     box.addEventListener('click', function (e) {
       var t = e.target.closest && e.target.closest('[data-m]'); if (!t || !KM || !$('#kmBox')) return;
-      var m = t.getAttribute('data-m'), it = m === 'back' || m === 'prev' || m === 'hb' || m === 'again' || m === 'pick' || m === 'stop' || m === 'go' || m === 'more' ? null : byEl(t);
+      var m = t.getAttribute('data-m'), it = m === 'back' || m === 'prev' || m === 'hb' || m === 'again' || m === 'pick' || m === 'stop' || m === 'go' || m === 'more' || m === 'sun' ? null : byEl(t);
       if (m === 'back') back(); else if (m === 'prev') prevM();
       else if (m === 'pick') { var pk = t.getAttribute('data-p'); KM.pick = +pk; paint(); var pb = $('#kmPick [data-p="' + pk + '"]'); if (pb) pb.focus({ preventScroll: true }); }
       else if (m === 'tog') { KM.open[it.id] = !KM.open[it.id]; paint(); }
@@ -1887,7 +1902,8 @@
       else if (m === 'stop') { halt(KM); KM.stopped = 1; KM.paused = 0; paint(); }
       else if (m === 'go') { KM.stopped = KM.paused = 0; KM.dn = 0; KM.gap = MULTI_GAP_MS; pump(); }
       else if (m === 'more') { KM.items = KM.items.concat(KM.more.splice(0, MULTI_MAX).map(make)); KM.stopped = KM.paused = 0; pump(); }
-      else if (m === 'one') one(it);
+      else if (m === 'one') { it = it || KM.items.filter(function (x) { return x.id === KM.pick; })[0]; if (it) one(it); }   /* 686 — 고른 필지 단추는 카드 밖에 있어 번호를 KM.pick 에서 읽는다 */
+      else if (m === 'sun') sun();
       else if (m === 'hb') K.hb.addItems(sums().ok.map(function (x) { var r = x.r; return { pnu: r.pnu, no: r.no, mok: r.mok, jiga: r.jiga, gosi: r.gosi, rings: r.rings, bb: A.bbox(r.rings), area: r.area, addr: r.addr, lon: r.lon, lat: r.lat }; }));
     });
     box.addEventListener('change', function (e) {

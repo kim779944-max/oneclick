@@ -512,6 +512,7 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
       <div class="hb-grp">
         <b>무료 · 열람/브리핑용</b>
         <small>공공자료 열람용 · 공식 직인 문서 아님 · 0원 즉시</small>
+        <label class="hb-ck" for="hbF-map"><input type="checkbox" id="hbF-map" checked><span>지도 (위성·지적도)</span><em>0원</em></label>
         <label class="hb-ck" for="hbF-land"><input type="checkbox" id="hbF-land" checked><span>토지·임야대장</span><em>0원</em></label>
         <label class="hb-ck" for="hbF-bldg"><input type="checkbox" id="hbF-bldg" checked><span>건축물대장</span><em>0원</em></label>
         <label class="hb-ck" for="hbF-use"><input type="checkbox" id="hbF-use" checked><span>토지이용계획</span><em>0원</em></label>
@@ -540,15 +541,16 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
   </section>
 </main>
 <script src="/shared/gov.js?v=20261219a"></script><!--034: 공공 API 공통 접속기(키 한 곳)-->
+<script src="/shared/hb-map.js?v=20261228a"></script><!--684: 한방발급 합본 지도-->
 <script src="/shared/use-classify.js?v=20261227b"></script><!--041: 실거래 대조·토지 선례·용도 판정-->
 <script src="/shared/addr-fix.js?v=20261225a"></script><!--037: 읍·면·동 오타 보정 + 백업 주소 조회-->
-<script src="/shared/jibun-bulk.js?v=20261228x"></script>
+<script src="/shared/jibun-bulk.js?v=20261228y"></script>
 <script src="/shared/vision-ocr.js?v=20261225a"></script>
 <script src="/shared/recent-addr.js?v=20261225a"></script><!--064: 최근 조회 주소-->
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20261228a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/shared/multi-parcel.js?v=20261228x"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261228z"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
 <script>
@@ -2173,14 +2175,15 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
     var t = document.getElementById('kToast'); if (!t) { t = document.createElement('div'); t.id = 'kToast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
     t.textContent = m; t.classList.add('on'); clearTimeout(k3dSay.t); k3dSay.t = setTimeout(function () { t.classList.remove('on'); }, ms || 2800);
   }
-  function openSun3d() {
-    var S = K.state || {};
+  K.sun3d = function (o) { return openSun3d(o); };   /* 686 — 다필지 묶음이 전체 필지를 넘겨 연다 */
+  function openSun3d(m) {
+    var S = m && m.rings ? m : K.state || {};
     if (!(+S.lat > 30 && +S.lon > 120)) return k3dSay('주소 위치를 확인하지 못해 3D를 열 수 없습니다 — 잠시 뒤 다시 조회해 주세요');
     if (!k3dP) k3dP = new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = '/shared/diag3d.js?v=20261226a';
+      var s = document.createElement('script'); s.src = '/shared/diag3d.js?v=20261228a';
       s.onload = function () { window.KTSDiag3D ? ok(window.KTSDiag3D) : no(); }; s.onerror = no; document.head.appendChild(s);
     });
-    k3dP.then(function (M) { return M.open({ addr: S.addr || S.refined || '', lat: +S.lat, lon: +S.lon, pnu: S.pnu || '', rings: S.rings || [], bldg: S.bldgRaw || null }); })
+    k3dP.then(function (M) { return M.open({ addr: S.addr || S.refined || '', lat: +S.lat, lon: +S.lon, pnu: S.pnu || '', rings: S.rings || [], bldg: S.bldgRaw || null, multi: !!S.multi }); })
       .catch(function () { k3dP = null; k3dSay('3D 자료를 불러오지 못했습니다 — 잠시 뒤 다시 눌러 주세요'); });
   }
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#kSun3d')) openSun3d(); });
@@ -3383,11 +3386,11 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
        · 조회는 기존 ned()·title() 경로(K.vw 한 줄 큐)만 쓴다. 서버·브라우저 저장 0.
        ============================================================ */
     var HB = { list: [], from: 1, map: null, seq: 0, lseq: 0, run: false, cv: null, html: '', st: 'idle' };
-    var HB_FREE = { land: '토지·임야대장', bldg: '건축물대장', use: '토지이용계획' };
+    var HB_FREE = { map: '지도', land: '토지·임야대장', bldg: '건축물대장', use: '토지이용계획' };
     var HB_PAID = { deed: '등기부등본', bldg: '건축물대장(세움터)', land: '토지·임야대장', use: '토지이용계획확인원(정부24)' };
     function hbEl(id) { return document.getElementById(id); }
     function hbChecked(pre, keys) { return keys.filter(function (k) { var e = hbEl(pre + k); return !!(e && e.checked); }); }
-    function hbFree() { return hbChecked('hbF-', ['land', 'bldg', 'use']); }
+    function hbFree() { return hbChecked('hbF-', ['map', 'land', 'bldg', 'use']); }
     function hbPaid() { return hbChecked('hbP-', ['deed', 'bldg', 'land', 'use']); }
     function hbTotal() { var n2 = HB.list.length; return hbPaid().reduce(function (t, k) { return t + n2 * HB_PRICE[k]; }, 0); }
     function hbPre(a) { return String(a || '').replace(/\s*(?:산\s*)?\d+(?:-\d+)?\s*$/, '').trim(); }
@@ -3485,7 +3488,8 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
       if (HB.list.some(function (x) { return x.pnu === src.pnu; })) return null;
       var it = { pnu: src.pnu, no: src.no, mok: src.mok, jiga: src.jiga || 0, gosi: src.gosi || '', rings: src.rings, bb: src.bb, pre: pre || '', area: 0 };
       it.area = src.area > 0 ? src.area : ringArea(it.rings, (it.bb.miny + it.bb.maxy) / 2);
-      HB.list.push(it); hbRefine(it);
+      HB.list.push(it); HB.list.sort(function (a, b) { return a.pnu < b.pnu ? -1 : a.pnu > b.pnu ? 1 : 0; });   /* 685 — 고유번호 순 = 동·리 → 일반 → 산 → 본번 → 부번 */
+      hbRefine(it);
       return it;
     }
     function hbToggle(src, pre) {
@@ -3603,7 +3607,10 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
       if (!F.length || !L.length) { toast(!L.length ? '필지를 먼저 담아 주세요' : '무료 서류를 체크해 주세요'); return; }
       HB.run = true; hbSync(true);
       var prog = hbEl('hbProg'), total = F.length * L.length, done = 0, res = L.map(function () { return {}; });
-      var FN = { land: hbLand, bldg: hbBldg, use: hbUse }, jobs = [];
+      var maps = {};
+      function hbShot(k, own) { return g.KTS_HBMAP.make({ own: own, feat: K.feat, tile: kTile, items: mapItems }).then(function (m) { maps[k] = m; }, function () { }); }   /* 684 — 합본에 지도 */
+      function hbMapDoc(it) { var k = L.indexOf(it); return hbShot(k, [it]).then(function () { return g.KTS_HBMAP.slot(k); }); }
+      var FN = { map: hbMapDoc, land: hbLand, bldg: hbBldg, use: hbUse }, jobs = [];
       L.forEach(function (it, i) { F.forEach(function (k) { jobs.push([i, k]); }); });
       return jobs.reduce(function (p, j) {
         return p.then(function () {
@@ -3611,9 +3618,9 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
           prog.textContent = '조회 중 ' + (done + 1) + '/' + total + ' — ' + hbShort(it) + ' ' + HB_FREE[j[1]];
           return FN[j[1]](it).then(function (h) { res[j[0]][j[1]] = h; }, function () { res[j[0]][j[1]] = NA; }).then(function () { done++; });
         });
-      }, Promise.resolve()).then(function () {
+      }, F.indexOf('map') >= 0 && L.length > 1 ? hbShot('all', L) : Promise.resolve()).then(function () {
         prog.textContent = total + '건 조회 완료';
-        HB.html = hbSheetHTML(L, F, res);
+        HB.html = hbSheetHTML(L, F, res, maps);
         HB.run = false; HB.st = 'free-ok'; hbSync(true);
         hbPrevOpen();
       }).catch(function () {
@@ -3623,10 +3630,11 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
     }
 
     /* ---------- 합본 시트(코드번호·'미확인' 제거) ---------- */
-    function hbSheetHTML(L, F, res) {
+    function hbSheetHTML(L, F, res, maps) {
       var brand = String(((document.getElementById('ttl') || {}).textContent) || '1초 진단').trim();
       var h = '<div class="sheet"><div class="sh"><div class="shr"><b>' + esc(brand) + ' · 한방발급 · 열람용</b><span>' + ymdDot() + '</span></div>'
         + '<div class="sha">' + L.length + '필지 · ' + F.length + '서류</div><div class="shs">autooneclick.com/' + esc(root.id) + '</div></div>';
+      if (maps.all) h += '<div class="card hb-all"><h2>담은 필지 전체 위치 · ' + L.length + '필지</h2>' + g.KTS_HBMAP.slot('all') + '</div>';
       L.forEach(function (it, i) {
         h += '<div class="card"><h2>' + (i + 1) + '. ' + esc(hbFull(it)) + (it.mok ? ' (' + esc(it.mok) + ')' : '') + ' · ' + num(it.area || 0, 1) + '㎡</h2>';
         F.forEach(function (k) { h += '<div class="hb-doc"><h3>' + HB_FREE[k] + '</h3>' + (res[i][k] || NA) + '</div>'; });
@@ -3634,6 +3642,7 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
       });
       h += '<p class="sf">공개 공공자료 기반 열람·브리핑용이며 공식 직인 문서가 아닙니다 · KTS 원클릭 · autooneclick.com</p></div>';
       var box = document.createElement('div'); box.innerHTML = scrubCodes(h); scrub(box);
+      g.KTS_HBMAP.fill(box, maps);   /* 코드번호 지우개를 지난 뒤에 — 먼저 넣으면 그림이 깨진다 */
       return box.innerHTML;
     }
 
