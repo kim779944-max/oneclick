@@ -320,8 +320,11 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   }
   /* 명소를 연달아 옮기면 지나온 동네의 건물 조각이 처리 줄 앞을 막아 새 건물이 안 서고, 그 줄을 매 장면 훑느라 화면도 무거워진다. 지금 안 보는 조각은 줄에서 버린다(다시 보면 다시 받는다) */
   var TS = null, TT = 0, TP = 0;
+  /* 688: 하늘에 떠다니는 지도 글씨(지명·경계·도로 이름)를 끈다. 브이월드가 늦게 다시 켜므로 그릴 때마다 본다 */
+  function poi(q) { return /\/poi\//i.test(q._url || q.resource && q.resource.url || ''); }
+  function hush() { if (top) for (var i = s.primitives.length - 1; i >= 0; i--) { var q = s.primitives.get(i); if (q instanceof C.Cesium3DTileset && q.show && poi(q)) q.show = false; } }
   function tiles() {
-    if (!TS || TS.isDestroyed()) { TS = null; for (var i = 0; i < s.primitives.length; i++) { var q = s.primitives.get(i); if (q instanceof C.Cesium3DTileset) { TS = q; break; } } if (!TS) return; }
+    if (!TS || TS.isDestroyed()) { TS = null; for (var i = 0; i < s.primitives.length; i++) { var q = s.primitives.get(i); if (q instanceof C.Cesium3DTileset && !poi(q)) { TS = q; break; } } if (!TS) return; }
     var cap = mob ? 360 : 1500, n = Date.now(); if (TS.maximumMemoryUsage < cap) TS.maximumMemoryUsage = cap; if (TS.owner && TS.owner.maximumMemoryUsage !== cap) try { TS.owner.maximumMemoryUsage = cap; } catch (e) { }
     if (n - TT > 2500 && TS.totalMemoryUsageInBytes > cap * .8e6) { TT = n; TS.trimLoadedTiles(); }
     if (n - TP > 400) { TP = n; purge(); }
@@ -333,7 +336,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   function drawn() { return TS && TS.statistics ? TS.statistics.selected : 0; }
   /* 브이월드는 카메라가 움직인 장면에서만 건물을 새로 부른다. 멈춰 있어도 불러오게 눈에 안 보이는 만큼(10만분의 1도 아래)만 번갈아 튼다 */
   var tw = 1e-7;
-  function depth() { ambient(); tiles(); if (now && !tou && Date.now() > flyT) { tw = -tw; v.camera.look(v.camera.up, tw); }
+  function depth() { ambient(); hush(); tiles(); if (now && !tou && Date.now() > flyT) { tw = -tw; v.camera.look(v.camera.up, tw); }
     var ar = area(); if (!FAR0) FAR0 = v.camera.frustum.far;
     if (ar) v.camera.frustum.far = ar.d + ROUT + 60; else if (!mob && v.camera.frustum.far < 19000) v.camera.frustum.far = FAR0;
     if (mob && !ar) v.camera.frustum.far = Math.max(4000, v.camera.positionCartographic.height * 6);
@@ -532,8 +535,6 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     v.shadowMap.size = mob ? 1024 : 2048; v.shadowMap.maximumDistance = 2500; v.shadowMap.darkness = .35;
     try { var bl = new vw.Map().getLayerElement('facility_build'); if (bl && bl._tileset) { bl._tileset.cullRequestsWhileMoving = false; bl._tileset.maximumScreenSpaceError = mob ? 17 : 14; } } catch (e) { }
     if (mob) try { v.resolutionScale = Math.min(1.3, Math.max(1, devicePixelRatio || 1)); } catch (e) { }
-    /* 682: 노을·야경 하늘에 떠다니는 지도 글씨(지명·경계·도로 이름)를 끈다. 늦게 붙는 층이 있어 몇 번 더 본다 */
-    if (top) { var nl = 0, nt = setInterval(function () { ['poi_base', 'poi_bound', 'poi_road'].forEach(function (k) { try { var l = new vw.Map().getLayerElement(k); if (l) l.hide(); } catch (e) { } }); s.requestRender(); if (++nl > 20) clearInterval(nt); }, 1000); }
     fit(); window.KTSLight = { set: set, stage: function () { return NS; } };
     if (top && GO[Q.get('go')]) { var g1 = GO[Q.get('go')]; now = { g: g1, h: g1[4], t: Infinity }; }
     origin(LAT, LON);
