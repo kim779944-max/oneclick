@@ -113,7 +113,7 @@ vec3 lift(vec3 q){float a=dot(q,vec3(.3,.59,.11)),b=pow(a,mix(1.,.62,lf));return
 float low(){vec3 o=(toL*vec4(0.,0.,0.,1.)).xyz;return max(o.z,0.)/length(vec2(o.z,length(o.xy-ctr.xy)+ctr.w*.86));}
 vec3 mist(vec3 r,float cl){float y=max(r.z+low(),0.);vec3 q=normalize(vec3(r.xy,y));return mix(mix(vec3(.80,.89,.92),vec3(.36,.58,.79),smoothstep(0.,.42,y)),sn.w>.5?(cl>.5&&kk.x>.001?skc(q):skb(q)):sky(y),kk.x);}
 float far(vec3 p){float d=length(p.xy-ctr.xy),f=clamp((d+max(p.z-45.,0.)*1.5*smoothstep(ctr.z-150.,ctr.z+250.,d)-ctr.z)/(ctr.w-ctr.z),0.,1.);f=1.-f*f*(3.-2.*f);return 1.-f*f;}
-vec3 haze(vec3 q,float z,vec3 p,vec3 e){if(ctr.w<1e5)return mix(q,mist(mat3(toL)*normalize(e),0.),far(p));if(cam.w>19000.)return q;return mix(q,mix(vec3(.80,.89,.92),sky(0.),kk.x),smoothstep(.45,.96,z/cam.w));}
+vec3 haze(vec3 q,float z,vec3 p,vec3 e){if(ctr.w<1e5){float fa=far(p);return fa<.004?q:mix(q,mist(mat3(toL)*normalize(e),1.),fa);}if(cam.w>19000.)return q;return mix(q,mix(vec3(.80,.89,.92),sky(0.),kk.x),smoothstep(.45,.96,z/cam.w));}
 /* 낮·노을의 63빌딩: 거뭇한 사진 색을 하늘이 비치는 금빛 유리로. 땅과 지붕은 건드리지 않는다 */
 vec3 day(vec3 c,vec3 p){vec3 o=lift(c);float au=step(distance(p.xy,gold.xy),gold.z)*step(kk.z+6.,p.z);if(au<.5)return o;
 vec2 uv=v_textureCoordinates;vec3 e=eye(uv),r=eye(uv+vec2(px.x,0.)),q=eye(uv-vec2(px.x,0.)),t=eye(uv+vec2(0.,px.y)),b=eye(uv-vec2(0.,px.y));
