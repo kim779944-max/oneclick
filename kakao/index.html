@@ -550,7 +550,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20261228a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/shared/multi-parcel.js?v=20261229c"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261229d"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
 <script>
@@ -2306,7 +2306,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
     }
     var dA = H / 2 * 156543.03392 * Math.cos(cy * RAD) / Math.pow(2, z) / 111132, dO = W / 2 * 156543.03392 / Math.pow(2, z) / 111320, key = [cx, cy, z, W, H].join('|'), C = K.state, near = (C._sm = C._sm || {});
     near[key] = near[key] || cap(K.feat('LP_PA_CBND_BUBUN', 'BOX(' + [cx - dO, cy - dA, cx + dO, cy + dA].join(',') + ')', 300), 20000).then(mapItems).catch(function () { delete near[key]; return (C.around || []).map(function (a) { return { pnu: a.pnu, no: split(a.no).no, rings: a.rings }; }); });
-    return Promise.all([near[key], want === 'line' ? false : tiles('vworld').then(function (ok) { return ok || tiles('esri'); })]).then(function (r) {
+    return Promise.all([near[key], want === 'line' ? false : want === 'esri' ? tiles('esri') : tiles('vworld').then(function (ok) { return ok || tiles('esri'); })]).then(function (r) {
       var mode = r[1] ? 'sat' : 'line'; if (!r[1]) { g.fillStyle = '#F7F3EA'; g.fillRect(0, 0, W, H); }
       mapInk(g, { W: W, H: H, z: z, px: px, view: mode, items: r[0], own: own, lat: cy, mm: m });
       return { cv: cv, mode: mode };
@@ -2974,7 +2974,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
     function htmlPages(h, port, name, full) {
       var cw = port ? 703 : 1055, ch = port ? 1030 : 718, box = document.createElement('div'), out = [];
       box.className = 'ppshot pvm'; box.innerHTML = finalize(h, full); document.body.appendChild(box);
-      function push(el, w0, h0) { out.push({ name: name, w: port ? 1587 : 2245, h: port ? 2245 : 1587, draw: function () { return shoot(el, w0, h0, port); } }); }
+      function push(el, w0, h0, p) { var pp = p == null ? port : p; out.push({ name: name, w: pp ? 1587 : 2245, h: pp ? 2245 : 1587, draw: function () { return shoot(el, w0, h0, pp); } }); }
       function flow(root) {
         root.style.cssText = 'width:' + cw + 'px;min-width:0;max-width:none;box-sizing:border-box;margin:0' + (root.classList.contains('sheet') ? ';padding:0' : '');
         var W = Math.max(cw, Math.min(1500, root.scrollWidth)), H = Math.floor(ch * W / cw); root.style.width = W + 'px';
@@ -2991,10 +2991,10 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
         }
         push(pg, W, Math.max(H, pg.scrollHeight)); pg.remove();
       }
-      return fonts().then(function () {
+      return Promise.all([fonts()].concat(Array.prototype.map.call(box.querySelectorAll('img'), function (im) { return im.decode ? im.decode().catch(function () { }) : Promise.resolve(); }))).then(function () {
         var none = null;
         Array.prototype.slice.call(box.children).forEach(function (e) {
-          if (e.matches('.kdoc')) { push(e, 0, 0); none = null; }
+          if (e.matches('.kdoc')) { push(e, 0, 0, e.classList.contains('port')); none = null; }   /* 698 정정 — 세로 양식(.kdoc.port)은 부르는 쪽 방향과 상관없이 세로 A4 쪽으로 뽑는다 */
           else if (e.matches('.knone')) { if (!none) { none = document.createElement('div'); none.className = 'pp'; none.style.cssText = 'width:' + cw + 'px'; push(none, cw, ch); } none.appendChild(e); }
           else flow(e);
         });
@@ -3705,9 +3705,16 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
     /* 698 — 2~6쪽: 064 실물 양식(01 토지·임야대장 → 02 건축물대장 → 04 토지이용계획확인서) · 자료 없는 서류는 쪽을 만들지 않는다(건축물 없는 필지는 자동 생략) */
     /* 698 — 04 확인도면: 1쪽 요약과 같은 paintSheetMap(실제 타일 + 주변 필지·지번 + 해당 필지 오렌지 경계)을 필지마다 그려 양식에 넣는다. 실패하면 기존 경계 도면으로 떨어진다 */
     function hbPlanImgs(c) {
+      function one(u, want) {
+        return paintSheetMap({ u: u, all: [u] }, 132, 79.5, want).then(function (r) {
+          if (!r || !r.cv) return false;
+          try { u.planImg = r.cv.toDataURL('image/png'); return true; } catch (e) { return false; }   /* 타일 CORS로 캔버스가 오염되면 dataURL이 막힌다 */
+        }).catch(function () { return false; });
+      }
       return Promise.all((c.group || []).map(function (u) {
         if (u.planImg || !u.rings || !u.rings.length) return null;
-        return paintSheetMap({ u: u, all: [u] }, 132, 79.5).then(function (r) { if (r && r.cv) try { u.planImg = r.cv.toDataURL('image/png'); } catch (e) { } }).catch(function () { });
+        /* 698 정정 — 브이월드 타일로 변환이 막히면 CORS 열린 대체 타일, 그래도 안 되면 경계·지번 도면으로 다시 그린다 */
+        return one(u).then(function (ok) { return ok || one(u, 'esri'); }).then(function (ok) { return ok || one(u, 'line'); });
       }));
     }
     function hbDocPages(c, keys) {
