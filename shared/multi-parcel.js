@@ -1314,7 +1314,8 @@
     var TXH = [B9('거래일'), B9('지목·층'), B9('면적(㎡)', { a: 'right' }), B9('거래금액', { a: 'right' }), B9('㎡당 단가(원)', { a: 'right' }), B9('평당 단가(만원)', { a: 'right' })], TXF = [.15, .13, .15, .2, .185, .185];
 
     /* ---------- 토지·건축물 대장 확인 조서 ---------- */
-    function lawBook(c, u, i, port) {
+    function noDeed(c, o) { return !!o && o.adm === false && !c.deed; }   /* 094 — 손님 화면: 등기부가 없으면 자리표시 표도 그리지 않는다 */
+    function lawBook(c, u, i, port, o) {
       var bk = sheetBook(port), F = facts5(c, u), x0 = mm(12), a = bk.cur(x0, port ? bk.W - mm(24) : mm(158)), r = port ? a : bk.cur(mm(176), mm(109)), G = mm(2.6), one = u.mode !== 'multi' && !(c.parcels && c.parcels.length > 1);
       bk.name = '토지·건축물 대장 확인 조서'; bk.addr = addrOf(c, u, F);
       bk.head = function (g, k, n) {
@@ -1341,12 +1342,12 @@
       /* 오른쪽 ⑤ 지도 · ⑥ · ⑦ · ⑤-2 */
       if (port && a.y > bk.top) a.y += G;
       bk.map(r, port ? mm(92) : mm(66), { c: c, u: u, i: i }, '⑤ '); r.y += mm(port ? 2.6 : 3);
-      var U = useRows(c, u), D = deedRows(c, i), h7 = mm(6) + mm(5.2) * 4, h5 = mm(6) + mm(5.2) * D.length, G2 = mm(2.4), rh = mm(5.2), UH = [B9('구분', { a: 'center' }), B9('지역·지구·구역')], rest = [];
+      var U = useRows(c, u), D = deedRows(c, i), h7 = mm(6) + mm(5.2) * 4, h5 = noDeed(c, o) ? 0 : mm(6) + mm(5.2) * D.length, G2 = mm(2.4), rh = mm(5.2), UH = [B9('구분', { a: 'center' }), B9('지역·지구·구역')], rest = [];
       var fit = port ? 11 : Math.max(2, Math.floor((bk.LIM - h7 - h5 - G2 * 2 - r.y - mm(6) - rh) / rh)), U1 = cutRows(U, Math.min(11, fit), 2);
       if (U1.length < U.length || U.length > 11) rest = U.slice(U1.length - 1);
       bk.table(r, { title: '⑥ 토지이용계획', fr: [.26, .74], rh: rh, head: UH, rows: U1 });
       bk.table(r, { title: '⑦ 개별공시지가', fr: [.24, .34, .18, .24], rh: rh, gap: G2, keep: 3, head: HD4, rows: [[B9('기준연도'), V7(F.yr), B9('공시일'), V7(F.day)], [B9('㎡당 단가'), V7(F.unit ? num(F.unit) + '원' : '-', { bold: 1 }), B9('총액(참고)'), V7(F.tot)], [B9('토지이용상황'), V7(F.situ, { span: 3 })]] });
-      bk.table(r, { title: '⑤-2 등기부 요약', fr: [.24, .26, .2, .3], rh: rh, gap: G2, rows: D });
+      if (!noDeed(c, o)) bk.table(r, { title: '⑤-2 등기부 요약', fr: [.24, .26, .2, .3], rh: rh, gap: G2, rows: D });
       /* 왼쪽 나머지 ⑧ · 실거래 · ⑨ */
       if (F.lim) bk.block(a, mm(21), function (g, y) {
         sect(g, a.x, y + mm(4), '⑧ 용도지역 기준 (참고)'); y += mm(6); g.strokeStyle = '#111'; g.lineWidth = 1; g.strokeRect(a.x + .5, y + .5, a.w - 1, mm(8) - 1);
@@ -1381,7 +1382,7 @@
         T('② 건축물대장', cutRows(L.map(function (x) { var b = x.bldg && !x.bldg.miss && x.bldg.list || [], m = b[0]; return S0(x, 4) || (m ? [V7(jibunOf(x, c), { bold: 1 }), V7(purp(m) + (b.length > 1 ? ' 외 ' + (b.length - 1) + '동' : '')), V7(flT(m)), V7(m.area ? sq(m.area) : '-', { a: 'right' })] : [V7(jibunOf(x, c), { bold: 1 }), V7(x.bldg && !x.bldg.miss && !x.bldg.raw ? '건축물대장 없음' : noBldg(c, x), { span: 3 })]); }), cap, 4), [.16, .38, .22, .24], [B9('지번'), B9('주용도'), B9('층수'), B9('연면적', { a: 'right' })]);
         T('③ 토지이용계획', cutRows(L.map(function (x) { var f = facts5(c, x), z = dedupeUses(x.use); return S0(x, 3) || [V7(f.jb, { bold: 1 }), V7(z.length ? uniq(z.map(function (q) { return q.nm; })).slice(0, 2).join(' · ') + (z.length > 2 ? ' 외 ' + (z.length - 2) + '건' : '') : x.useMiss ? '미조회 (토지이음 원본 확인)' : '자료 없음'), V7(f.lim ? f.lim.b + '% · ' + f.lim.v + '% 이하' : '-')]; }), cap, 3), [.16, .56, .28], [B9('지번'), B9('지역·지구·구역'), B9('건폐율·용적률 한도')]);
         T('④ 개별공시지가', cutRows(L.map(function (x) { var f = facts5(c, x); return S0(x, 4) || [V7(f.jb, { bold: 1 }), V7(f.yr), V7(f.unit ? num(f.unit) + '원/㎡' : '-', { a: 'right' }), V7(f.tot, { a: 'right' })]; }), Math.min(3, L.length), 4).concat([[B9('합계'), V7('총 ' + t.n + '필지'), V7(t.yr ? t.yr + '년' : '-', { a: 'right' }), V7(t.jiga ? won(t.jiga) : '-', { a: 'right', bold: 1 })]]), [.16, .2, .3, .34]);
-        T('⑤ 등기부', [[V7(c.deed ? '등기부는 필지마다 따로 확인하세요' : NODEED, { span: 4 })]]);
+        if (!noDeed(c, o)) T('⑤ 등기부', [[V7(c.deed ? '등기부는 필지마다 따로 확인하세요' : NODEED, { span: 4 })]]);
       } else {
         T('① 토지대장', [[B9('지번'), V7(F.jb, { bold: 1 }), B9('지목'), V7(F.mok)], [B9('면적'), V7(F.areaT, { bold: 1 }), B9('소유구분'), V7(F.own)], [B9('공시지가'), V7(F.jigaT), B9('공시 총액'), V7(F.tot)], [B9('용도지역'), V7(F.zone), B9('지형·도로'), V7(F.road)]]);
         var bl = c.bldg && !c.bldg.miss && c.bldg.list || [], b0 = bl[0], ho = hoLine(c), B = [];
@@ -1395,7 +1396,7 @@
         C.push([B9('건폐·용적 한도'), V7(F.lim ? '건폐율 ' + F.lim.b + '% 이하 · 용적률 ' + F.lim.v + '% 이하 (시행령 기준 · 조례 확인)' : '-', { span: 3 })]);
         T('③ 토지이용계획', C);
         T('④ 개별공시지가', [[B9('기준연도'), V7(F.yr), B9('공시일'), V7(F.day)], [B9('㎡당 단가'), V7(F.unit ? num(F.unit) + '원' : '-', { bold: 1 }), B9('공시 총액'), V7(F.tot)]]);
-        T('⑤ 등기부', deedRows(c, 0));
+        if (!noDeed(c, o)) T('⑤ 등기부', deedRows(c, 0));
       }
       /* 지도 · 확인할 것 */
       var hB = mm(15.5), bot = bk.LIM - hB, ck = res.rooms.filter(function (x) { return (x.s === 'bad' || x.s === 'warn') && !(jip && XTRA.indexOf(x.key) >= 0); }).sort(function (p, q) { return (p.s === 'bad' ? 0 : 1) - (q.s === 'bad' ? 0 : 1); });
@@ -1419,7 +1420,7 @@
       o = o || {}; var out = [], books = [], many = c.parcels && c.parcels.length > 1 || c.mode === 'multi', L = many ? units(c) : [c];
       function add(bk) { books.push({ bk: bk, at: out.length }); bk.pages.forEach(function (_, i) { out.push({ name: bk.name + (many && bk.addr ? ' (' + (bk.addr.match(/(산 )?[^ ]+$/) || [bk.addr])[0] + ')' : ''), w: bk.W, h: bk.H, draw: function () { return render(bk, i, drawMap); } }); }); }
       if (o.sum !== false) add(sumBook(c, res, port, o));
-      if (o.law !== false) L.forEach(function (u, i) { if (u.st !== 'fail') add(lawBook(c, u, i, port)); });
+      if (o.law !== false) L.forEach(function (u, i) { if (u.st !== 'fail') add(lawBook(c, u, i, port, o)); });
       books.forEach(function (x) { x.bk.pgAll = out.length; x.bk.pgOff = x.at; });   /* D3 — 머리 쪽수 = 미리보기 전체 쪽 기준 */
       return out;
     }

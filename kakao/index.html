@@ -317,6 +317,11 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
 #kAdmBox{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 #kAdmBox .btn2{margin-top:8px}
 #kAdmPin{width:100%;min-height:52px;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--off);color:var(--ink);font-family:inherit;font-size:16px}
+#kRegi{max-width:760px;margin-left:auto;margin-right:auto}
+#kRegi select{width:100%;min-height:52px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font-family:inherit;font-size:16px}
+#kRegi .btn2:disabled{color:var(--mute);cursor:default}
+#kRegiModal{position:fixed;inset:0;z-index:9985;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,14,30,.82)}
+#kRegiModal .card{width:100%;max-width:420px;margin:0;max-height:90vh;overflow:auto}#kRegiYes{background:var(--acc);border-color:var(--acc)}
 </style>
 </head>
 <body>
@@ -434,6 +439,31 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
       </div>
     </div>
 
+    <!-- 094 — 등기고 등기부 열람·발급 (관리자 전용 · 서버 /api/registry 가 한 번 더 막는다) -->
+    <div class="card ka-only" id="kRegi">
+      <h2>등기부 열람 · 발급 (등기고)</h2>
+      <p class="s">관리자 전용 — 대표님 확인 뒤에만 요청됩니다. 1건 열람 1,190원 · 발급 1,490원(등기소 수수료 포함)</p>
+      <label class="t" for="kRegiAddr">주소</label>
+      <input type="text" id="kRegiAddr" autocomplete="off" maxlength="120" placeholder="지번 · 동·호수까지 정확히">
+      <label class="t" for="kRegiKind">부동산 구분</label>
+      <select id="kRegiKind"><option value="">골라 주세요</option><option value="2">토지</option><option value="3">건물</option><option value="1">집합건물</option></select>
+      <button type="button" class="btn2" id="kRegiBal">잔액 확인</button>
+      <p class="s" id="kRegiBalTxt" role="status"></p>
+      <button type="button" class="btn" id="kRegiRead" disabled>등기부 열람 요청 (1,190원)</button>
+      <button type="button" class="btn2" id="kRegiIssue" disabled>발급 요청 (1,490원)</button>
+      <div id="kRegiSt" role="status"></div>
+      <button type="button" class="btn2" id="kRegiRe" hidden>상태 새로고침</button>
+      <button type="button" class="btn2" id="kRegiShow" aria-expanded="false" aria-controls="kRegiSum" hidden>요약 미리보기</button>
+      <div class="sum" id="kRegiSum" hidden></div>
+      <button type="button" class="btn2" id="kRegiPdf" hidden>PDF 내려받기</button>
+      <div id="kRegiModal" role="dialog" aria-modal="true" aria-labelledby="kRegiMT" hidden><div class="card">
+        <h2 id="kRegiMT">이대로 요청할까요?</h2>
+        <div id="kRegiMB"></div>
+        <p class="s">요청하면 이 금액이 차감되고 실패·취소 시 자동 환불됩니다.</p>
+        <div class="two"><button type="button" class="btn2" id="kRegiNo">취소</button><button type="button" class="btn2" id="kRegiYes">요청</button></div>
+      </div></div>
+    </div>
+
     <p class="hint ka-pub" id="kDeedAsk">등기부등본·5대 공부 일괄발급이 필요하시면 별도로 신청·문의해 주세요.</p>
     <a class="btn" id="kCta" href="/slope/" target="_blank" rel="noopener">경사도 정밀분석 →</a>
     <a class="btn todiag" id="kToDiag" href="/diag/?from=kakao_diag">무료로 계속 — 종합진단·한방발급 →</a>
@@ -503,7 +533,7 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
 <script src="/shared/vision-ocr.js?v=20261225a"></script>
 <script src="/shared/recent-addr.js?v=20261225a"></script><!--064: 최근 조회 주소-->
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
-<script src="/shared/multi-parcel.js?v=20261228a"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261228b"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
 <script>
@@ -2811,7 +2841,7 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
        쪽(A4)을 먼저 나눠 총 N쪽을 정하고, 쪽마다 그림 한 장을 만들어 화면·저장(PNG)·인쇄가 같은 그림을 쓴다. */
     function mainOn() { return !!(UI && RB && K.rooms && K.state && K.state.pnu && !$('#kOut .sample') && !$('#kmBox')); }
     K.preview = {
-      open: function (c, res, o) { openPrev({ label: o.label, addr: o.addr, wait: o.wait, hc: c, hr: res, ho: o, plan: function (port) { return UI.pagesOf(c, res, port, paintSheetMap, o); } }); },
+      open: function (c, res, o) { o = Object.assign({ adm: isAdm() }, o); openPrev({ label: o.label, addr: o.addr, wait: o.wait, hc: c, hr: res, ho: o, plan: function (port) { return UI.pagesOf(c, res, port, paintSheetMap, o); } }); },
       rooms: function (list, addr, c, label, o) {
         o = o || {}; openPrev({ label: label, addr: addr, port: o.port, full: o.full, hc: c, plan: function (port, full) { return chain(list, function (x) { return htmlPages(UI.onePage(x, 0, port ? 'port' : 'land', addr, c), port, x.name, full); }); } });
       }
@@ -2828,7 +2858,7 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
       openPrev({ label: label, addr: addr, port: !c, wait: miss, hc: c, hr: res, plan: function (port) {
         if (!c) return (items.some(function (it) { return it.id === 'map'; }) ? mapSnap().then(function (v) { SNAP = v; }) : Promise.resolve()).catch(function () { }).then(function () { return htmlPages(sheetHTML(items, label), port, label === '한페이지' ? '진단 결과' : items[0].title); });
         return chain(items, function (it) {
-          if (it.id === 'p-sum' || it.id === 'p-law') return UI.pagesOf(c, res, port, paintSheetMap, { sum: it.id === 'p-sum', law: it.id === 'p-law', addr: addr });
+          if (it.id === 'p-sum' || it.id === 'p-law') return UI.pagesOf(c, res, port, paintSheetMap, { sum: it.id === 'p-sum', law: it.id === 'p-law', addr: addr, adm: isAdm() });
           return it.room ? htmlPages(UI.onePage(it.room, 0, port ? 'port' : 'land', addr, c), port, it.title) : htmlPages(sheetHTML([it], it.title), port, it.title);
         });
       } });
@@ -2896,7 +2926,7 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
         + '<div class="pvinf"><p id="kPvInfo" role="status">쪽수 계산 중…</p><div class="pvz" role="group" aria-label="크기"><button type="button" data-z="-1" aria-label="작게">−</button><button type="button" data-z="0">맞춤</button><button type="button" data-z="1" aria-label="크게">+</button></div></div></div>'
         + (o.wait ? '<p class="pvwarn">계산 중인 항목 ' + o.wait + '개는 빼고 담았습니다 — 잠시 뒤 다시 열면 들어갑니다</p>' : '') + (o.full ? '<p class="pvwarn">「주민번호 전부 표시」는 [인쇄] 한 번에만 적용됩니다 — 이 화면과 저장 그림은 가린 채로 둡니다</p>' : '')
         + '<div class="pvshot" id="kPvShot" tabindex="0" aria-label="쪽 미리보기"></div>'
-        + '<div class="pvft"><p class="pvtip">저장은 쪽마다 그림(PNG) 1장 · 한글(.hwpx) 버튼 · PDF는 [인쇄]에서 「PDF로 저장」</p><button type="button" class="svb" id="kPvHwpx" style="flex:1 0 100%">한글(.hwpx) 저장</button><button type="button" class="svb bk" id="kPvBack">← 뒤로가기</button>'
+        + '<div class="pvft"><p class="pvtip">저장은 쪽마다 그림(PNG) 1장 · PDF는 [인쇄]에서 「PDF로 저장」</p><button type="button" class="svb bk" id="kPvBack">← 뒤로가기</button>'
         + '<button type="button" class="svb p" id="kPvSave" disabled>저장</button>'
         + '<button type="button" class="svb" id="kPvPdf" disabled>인쇄</button></div></div>';
       document.body.appendChild(p);
@@ -2905,7 +2935,6 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
       $('#kPvBack').addEventListener('click', closePrev);   /* 033 — 미리보기 닫기 = 결과로 복귀(1단계 이탈 금지) */
       $('#kPvSave').addEventListener('click', savePng);
       $('#kPvPdf').addEventListener('click', doPrint);
-      $('#kPvHwpx').addEventListener('click', hxSave);   /* 106 — 한글(.hwpx) 저장: 5대 공부 확인 조서 */
       $('#kPvOrient').addEventListener('click', function (e) { var b = e.target.closest('button'), v = b && b.getAttribute('data-o') === 'port'; if (b && v !== PV.port) { PV.port = v; build(); } });
       p.querySelector('.pvz').addEventListener('click', function (e) { var b = e.target.closest('button'), v = b && +b.getAttribute('data-z'); if (!b) return; PV.z = v ? Math.max(1, Math.min(5, PV.z + v * .5)) : 1; $('#kPvShot').style.setProperty('--z', PV.z); });
       p.addEventListener('keydown', function (e) {
@@ -3648,6 +3677,165 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
       }, function () { go.disabled = false; msg.textContent = '확인하지 못했습니다 — 인터넷을 확인해 주세요.'; });
     });
     document.addEventListener('kts:master', onMaster);   /* master.js 는 document 에 이벤트를 보낸다(bubbles:false) */
+  })();
+
+  /* ---------- 094 — 등기고 등기부 열람·발급 (관리자 전용). 돈이 나가는 요청은 확인 창의 [요청] 한 곳뿐 ---------- */
+  /*regiToDeed:시작*/
+  function regiToDeed(pd) {   /* 등기고 parsedData → KTS_DEED.parse 와 같은 모양. 읽을 것이 없으면 null */
+    if (!pd || !['section_a', 'section_b', 'summary_ownership'].some(function (k) { return Array.isArray(pd[k]); })) return null;
+    function live(L) {   /* 말소된 순위와 '○번 ○○ 말소' 줄 자체를 뺀다 */
+      var dead = {}, a = (Array.isArray(L) ? L : []).filter(function (x) { return x && x.cancelled !== true; }).map(function (x) { return { no: String(x.rank_no || '').trim(), what: String(x.purpose || '').replace(/\s+/g, ''), txt: String(x.rights_notes || ''), cause: String(x.cause || '') }; });
+      a.forEach(function (x) { if (/말소/.test(x.what)) (x.what.match(/\d{1,3}(?:-\d{1,3})?(?=번)/g) || []).forEach(function (n) { dead[n] = 1; }); });
+      return a.filter(function (x) { return !/말소/.test(x.what) && !dead[x.no] && !dead[x.no.split('-')[0]]; });
+    }
+    function won(s, rx) { var m = s.match(rx); return m ? +m[1].replace(/,/g, '') || 0 : 0; }
+    var MAXC = /채권최고액\s*금?\s*([\d,]+)/, A = live(pd.section_a), B = live(pd.section_b), by = {}, m;
+    var R = { ok: true, owner: '', cause: '', ownDate: 0, causeDate: 0, value: 0, mort: [], mortSum: 0, mortNa: !Array.isArray(pd.section_b), lease: [], seize: [], auction: '', other: [], live: '등기고 요약', trust: 0, tax: 0, none: false };
+    var own = A.filter(function (x) { return /소유권(이전|보존)/.test(x.what) && !/청구권|가등기/.test(x.what); }).pop(), s0 = Array.isArray(pd.summary_ownership) && pd.summary_ownership[0];
+    if (s0 && s0.name) R.owner = String(s0.name).trim(); else if (own && (m = own.txt.match(/(?:소유자|공유자)\s+(\S+)/))) R.owner = m[1];
+    if (own) R.cause = own.cause.replace(/\d{4}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일/g, '').trim() || (/보존/.test(own.what) ? '소유권보존' : '');
+    B.forEach(function (x) {
+      var w = won(x.txt, MAXC);
+      if (/근저당권설정/.test(x.what)) { m = x.txt.match(/근?저당권자\s+(.+)/); by[x.no.split('-')[0]] = m = { won: w, who: m ? m[1].trim() : '', date: 0, hist: w ? [w] : [] }; R.mort.push(m); }
+      else if (/근저당권변경/.test(x.what) && w) { var t = by[(x.what.match(/^(\d{1,3})번/) || [])[1] || x.no.split('-')[0]]; if (t) { t.won = w; t.hist.push(w); } else R.mortNa = true; }   /* 증액·감액은 더하지 않고 바꾼다 */
+    });
+    if (R.mort.some(function (x) { return !x.won; })) R.mortNa = true;
+    R.mortSum = R.mort.reduce(function (a, x) { return a + x.won; }, 0);
+    A.concat(B).forEach(function (x) {
+      if (/가압류/.test(x.what)) R.seize.push('가압류'); else if (/압류/.test(x.what)) R.seize.push('압류'); else if (/가처분/.test(x.what)) R.seize.push('가처분');
+      if (/경매개시결정/.test(x.what)) R.auction = (/강제/.test(x.what) ? '강제' : '임의') + '경매개시결정';
+      if (/임차권/.test(x.what)) R.lease.push({ kind: /주택/.test(x.what) ? '주택임차권등기' : /상가/.test(x.what) ? '상가건물임차권등기' : '임차권등기', won: won(x.txt, /(?:임차보증금|보증금|전세금|채권최고액)\s*금?\s*([\d,]+)/), date: 0 });
+      ['예고등기', '가등기', '신탁', '지상권', '지역권', '전세권', '임차권'].forEach(function (k) { if (x.what.indexOf(k) >= 0) R.other.push(k); });
+    });
+    R.trust = R.other.filter(function (x) { return x === '신탁'; }).length;
+    R.none = !A.length && !B.length && /기록사항\s*없음/.test(JSON.stringify(pd));
+    return R;
+  }
+  /*regiToDeed:끝*/
+  (function () {
+    var API = (/pages\.dev$/.test(location.hostname) ? '' : 'https://oneclick-4ex.pages.dev') + '/api/registry', KEEP = 'kts_regi_id';
+    var AD = $('#kRegiAddr'), KD = $('#kRegiKind'), ST = $('#kRegiSt'), BT = $('#kRegiBalTxt'), MO = $('#kRegiModal'), SUM = $('#kRegiSum'), NM = { 1: '집합건물', 2: '토지', 3: '건물' }, WON = { 1: 1190, 0: 1490 };
+    var open = false, busy = false, job = null, timer = 0, cnt = 0, base = null, tA = false, tK = false, back = null, want = '';
+    if (!AD) return;
+    var SAY = { bad_token: '다시 로그인해 주세요', forbidden: '다시 로그인해 주세요', no_key: '대표님이 Cloudflare 에 등기고 키를 등록하면 열립니다', daily_cap: '오늘 상한 도달', credit_short: '잔액 부족 · 충전 필요', SEARCH_AMBIGUOUS: '주소가 여러 건입니다 — 지번·동·호수를 정확히', SEARCH_NO_RESULT: '주소를 찾지 못했습니다 — 지번·동·호수를 정확히', duplicate: '같은 등기부를 이미 처리하고 있습니다', pdf_not_found: 'PDF 없음', upstream_auth: '등기고 키가 맞지 않습니다 — Cloudflare 에 등록한 키를 확인해 주세요' };
+    function say(j) { return (j && (SAY[j.code] || j.error)) || '미확인 · 다시 시도해 주세요'; }
+    function api(q, body) {   /* 언제나 {ok, …} 로 끝난다 */
+      var tok = ''; try { tok = localStorage.getItem('kts_master_tok') || ''; } catch (e) { }
+      var h = { 'x-kts-master': tok }; if (body) h['Content-Type'] = 'application/json';
+      return fetch(API + (q ? '?' + q : ''), { method: body ? 'POST' : 'GET', headers: h, cache: 'no-store', body: body ? JSON.stringify(body) : undefined }).then(function (r) { return r.json(); }).then(function (j) { return j || { ok: false }; }).catch(function () { return { ok: false, net: 1 }; });
+    }
+    function line(t, bad) { ST.innerHTML = t ? '<p class="' + (bad ? 'err' : 's') + '">' + t + '</p>' : ''; }
+    function paint() { var off = !open || busy; $('#kRegiRead').disabled = $('#kRegiIssue').disabled = off; }
+    function balance() {
+      BT.className = 's'; BT.textContent = '확인 중…';
+      return api('action=balance').then(function (j) { BT.className = j.ok && j.balance >= 2000 ? 's' : 's warn'; BT.style.color = j.ok && j.balance >= 2000 ? '' : 'var(--warnt)'; BT.textContent = j.ok ? '잔액 ' + num(j.balance) + '원' + (j.warn ? ' · ' + j.warn : '') : say(j); return j; });
+    }
+    function boot(bal) {
+      if (!isAdm()) return;
+      api('action=ready').then(function (j) {
+        open = !!(j.ok && j.ready); paint();
+        if (!open) { BT.style.color = 'var(--warnt)'; BT.textContent = j.ok ? SAY.no_key : say(j); } else if (bal) balance();
+      });
+      fill();
+    }
+    /* 조회 중인 주소를 따라간다. 손으로 고치면 다음 조회 전까지 건드리지 않는다 */
+    function fill() {
+      var S = K.state || {}; if (S !== base) { base = S; tA = tK = false; KD.value = ''; }
+      if (!tA) AD.value = String(S.refined || S.addr || '').trim();
+      if (!tK && !KD.value && /^(나대지|임야|전|답|대)$/.test(String(S.jimok || '').trim()) && S.titles && !S.titles.length) KD.value = '2';   /* 건물이 있으면 토지인지 건물인지 직접 고르게 비워 둔다 */
+    }
+    AD.addEventListener('input', function () { tA = true; }); KD.addEventListener('change', function () { tK = true; });
+    var ft = 0; new MutationObserver(function () { if (!isAdm()) return; clearTimeout(ft); ft = setTimeout(fill, 300); }).observe($('#kOut'), { childList: true, subtree: true });
+
+    /* 확인 창 */
+    function ask(type) {
+      var a = AD.value.trim(), k = KD.value; if (!open || busy) return;
+      if (a.length < 2) { line('주소를 넣어 주세요', 1); AD.focus(); return; }
+      if (!NM[k]) { line('토지·건물·집합건물 중 하나를 골라 주세요', 1); KD.focus(); return; }
+      line(''); want = { type: type, addr: a, kind: k }; back = document.activeElement;
+      $('#kRegiMB').innerHTML = '<ul><li><b>주소</b><span>' + esc(a) + '</span></li><li><b>구분</b><span>' + NM[k] + '</span></li><li><b>금액</b><span><b>' + (type === '1' ? '열람' : '발급') + ' ' + num(WON[type]) + '원</b></span></li><li><b>현재 잔액</b><span id="kRegiMBal">확인 중…</span></li></ul>';
+      MO.hidden = false; $('#kRegiNo').focus();
+      balance().then(function (j) { var e = $('#kRegiMBal'); if (e) e.textContent = j.ok ? num(j.balance) + '원' : '미확인 — ' + say(j); });
+    }
+    function shut() { if (MO.hidden) return; MO.hidden = true; want = ''; if (back) back.focus(); }
+    $('#kRegiRead').addEventListener('click', function () { ask('1'); }); $('#kRegiIssue').addEventListener('click', function () { ask('0'); });
+    $('#kRegiBal').addEventListener('click', balance); $('#kRegiNo').addEventListener('click', shut);
+    MO.addEventListener('click', function (e) { if (e.target === MO) shut(); });
+    MO.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); shut(); }
+      if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === $('#kRegiNo') ? $('#kRegiYes') : $('#kRegiNo')).focus(); }
+    });
+    $('#kRegiYes').addEventListener('click', function () {
+      var w = want; if (!w || busy) return; busy = true; paint(); shut(); reset(); line('요청 보내는 중…');
+      var S = K.state;
+      api('', { action: 'request', confirm: true, issueType: w.type, searchDiv: '2', address: w.addr, kindCls: w.kind, display: '1', smryYn: 'Y', cache: false }).then(function (j) {
+        if (!isAdm()) return;
+        if (!j.ok) { busy = false; paint(); line(j.net ? '응답이 끊겨 접수 여부를 모릅니다 — 다시 누르기 전에 잔액을 먼저 확인해 주세요' : esc(say(j)), 1); return; }
+        job = { id: j.id, S: S, addr: w.addr, q: j.inquiry || {} }; if (job.q.cost == null) job.q.cost = j.cost;
+        try { sessionStorage.setItem(KEEP, j.id); } catch (e) { }
+        show(); poll();
+      });
+    });
+
+    /* 상태 — 3초마다 최대 40번 */
+    function reset() { clearTimeout(timer); timer = 0; job = null; SUM.hidden = true; SUM.innerHTML = ''; $('#kRegiShow').setAttribute('aria-expanded', 'false'); ['#kRegiShow', '#kRegiPdf', '#kRegiRe'].forEach(function (s) { $(s).hidden = true; }); }
+    var KO = { pending: '접수됨', processing: '처리 중', completed: '완료', failed: '실패', cancelled: '취소' };
+    function show(tail) {
+      var q = job.q, end = q.status === 'failed' || q.status === 'cancelled';
+      line('접수 번호 ' + esc(job.id) + '<br><b>' + esc(KO[q.status] || q.status || '상태 확인 중') + '</b> · ' + (q.cost == null ? '금액 응답에 없음' : num(q.cost) + '원') + (end ? ' · 환불됨' + (q.errorMessage ? '<br>' + esc(q.errorMessage) : '') : '') + (tail ? '<br>' + tail : ''), end);
+    }
+    function poll() { cnt = 0; $('#kRegiRe').hidden = true; clearTimeout(timer); timer = setTimeout(tick, 3000); }
+    function rest(t) { clearTimeout(timer); timer = 0; busy = false; paint(); $('#kRegiRe').hidden = false; show(t); }
+    function tick() {
+      var me = job; if (!me) return;
+      if (!isAdm() || +D.step !== 2) return rest('확인을 멈췄습니다 — [상태 새로고침]을 눌러 주세요');
+      cnt++;
+      api('action=status&id=' + encodeURIComponent(me.id)).then(function (j) {
+        if (job !== me) return;
+        if (j.ok) { me.q = Object.assign({}, me.q, j.inquiry); if (/^(completed|failed|cancelled)$/.test(me.q.status)) return done(); show(); }
+        else if (/^(bad_token|forbidden|no_key|upstream_auth|not_found|bad_id)$/.test(j.code)) return rest(esc(say(j)));
+        if (cnt >= 40) return rest('아직 처리 중 — 잠시 뒤 [상태 새로고침]'); timer = setTimeout(tick, 3000);
+      });
+    }
+    $('#kRegiRe').addEventListener('click', function () { if (!job) return; busy = true; paint(); $('#kRegiRe').hidden = true; show(); cnt = 0; tick(); });
+    g.addEventListener('pagehide', function () { clearTimeout(timer); });
+
+    function done() {
+      timer = 0; busy = false; paint(); balance();
+      if (job.q.status !== 'completed') return show();
+      var R = regiToDeed(job.q.parsedData), S = K.state, same = !!S && S === job.S && !$('#kmBox') && !!job.addr && (job.addr === String(S.refined || '').trim() || job.addr === String(S.addr || '').trim());
+      if (R && same && isAdm()) { S.deed = { R: R, F: {} }; K.roomsSoon(); }   /* 이것 하나로 23칸과 5대 요약 ⑤ 등기부가 채워진다 */
+      show(!R ? '요약이 응답에 없습니다 — PDF로 확인해 주세요' : same ? '5대 요약 ⑤ 등기부에 넣었습니다' : '지금 조회 중인 주소와 달라 5대 요약에는 넣지 않았습니다');
+      SUM.innerHTML = summary(R, job.q.parsedData || {}); $('#kRegiShow').hidden = !R; $('#kRegiPdf').hidden = false;
+    }
+    function summary(R, pd) {
+      if (!R) return '';
+      var NO = '응답에 없음', own = (Array.isArray(pd.summary_ownership) ? pd.summary_ownership : []).filter(function (x) { return x && x.name; }).map(function (x) { return KTS_DEED.mask(x.name) + (x.share ? ' (' + x.share + ')' : ''); }).join(', ') || (R.owner ? KTS_DEED.mask(R.owner) : NO);
+      var a = (Array.isArray(pd.section_a) ? pd.section_a : []).filter(function (x) { return x && x.cancelled !== true && /소유권\s*(이전|보존)/.test(x.purpose) && !/청구권|가등기|말소/.test(x.purpose); }).pop();
+      function n(k) { return R.seize.concat(R.other).filter(function (x) { return x === k; }).length; }
+      var L = [['소유자', own], ['최근 소유권', a ? [a.purpose, a.cause, a.received_date].filter(Boolean).join(' · ') : NO], ['근저당', Array.isArray(pd.section_b) ? (R.mortNa ? '채권최고액 미확인 · ' : '채권최고액 ' + num(R.mortSum) + '원 · ') + R.mort.length + '건' : NO],
+        ['그 밖', ['압류', '가압류', '가처분', '임차권', '전세권', '지상권', '신탁', '가등기'].map(function (k) { return k + ' ' + n(k) + '건'; }).join(' · ') + (R.auction ? ' · ' + R.auction : '')]];
+      return '<ul>' + L.map(function (x) { return '<li><b>' + x[0] + '</b><span>' + esc(x[1]) + '</span></li>'; }).join('') + '</ul><p class="s">말소된 권리는 뺐습니다. 정확한 내용은 PDF 원문으로 확인하세요.</p>';
+    }
+    $('#kRegiShow').addEventListener('click', function () { SUM.hidden = !SUM.hidden; this.setAttribute('aria-expanded', String(!SUM.hidden)); this.textContent = SUM.hidden ? '요약 미리보기' : '요약 닫기'; });
+    $('#kRegiPdf').addEventListener('click', function () {
+      var b = this, me = job, tok = ''; if (!me) return; try { tok = localStorage.getItem('kts_master_tok') || ''; } catch (e) { }
+      b.disabled = true; b.textContent = '받는 중…';
+      fetch(API + '?action=pdf&id=' + encodeURIComponent(me.id), { headers: { 'x-kts-master': tok }, cache: 'no-store' }).then(function (r) {
+        if (!r.ok) return r.json().then(function (j) { throw j; }); return r.blob();
+      }).then(function (f) {
+        var d = new Date(), no = (String(me.addr || '').match(/(?:산\s*)?\d+(?:-\d+)?(?=\D*$)/) || [''])[0].replace(/\s+/g, ''), a = document.createElement('a');
+        a.href = URL.createObjectURL(f); a.download = '등기부_' + (no ? no + '_' : '') + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + '.pdf';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 8000);
+      }).catch(function (j) { if (job === me) show(esc(say(j && j.code ? j : null))); }).then(function () { b.disabled = false; b.textContent = 'PDF 내려받기'; });
+    });
+
+    document.addEventListener('kts:master', function () {
+      if (isAdm()) return boot(true);
+      reset(); shut(); busy = open = false; paint(); line(''); BT.textContent = ''; AD.value = ''; try { sessionStorage.removeItem(KEEP); } catch (e) { }   /* 잠그면 등기 내용도 화면에서 지운다 */
+    });
+    try { var old = sessionStorage.getItem(KEEP); if (old && isAdm()) { job = { id: old, S: null, addr: '', q: {} }; $('#kRegiRe').hidden = false; show('앞서 요청한 건입니다 — [상태 새로고침]으로 이어서 확인하세요'); } } catch (e) { }   /* 새로고침해도 돈 낸 건을 잃지 않게 */
+    boot(false);
   })();
 
   /* ---------- 시작 ---------- */

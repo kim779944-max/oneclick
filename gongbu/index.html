@@ -440,7 +440,7 @@ body.has-p .empty-hint{display:none!important}
 <script src="/rights/deed-parse.js?v=20261228a"></script><!-- 676 — PDF 글자 읽기(기기 안) -->
 <script src="/shared/jibun-bulk.js?v=20261225a"></script>
 <script src="/shared/vision-ocr.js?v=20261225a"></script>
-<script src="/shared/multi-parcel.js?v=20261228a"></script><!-- 676 — 다필지: 지번 읽기·담기 칸·조회 줄 한 벌 -->
+<script src="/shared/multi-parcel.js?v=20261228b"></script><!-- 676 — 다필지: 지번 읽기·담기 칸·조회 줄 한 벌 -->
 <script>
 (function(){
 'use strict';
@@ -714,9 +714,16 @@ function nedChar(pnu){                 /* 토지특성 — 기준연도 넣어 �
   return step();
 }
 function nedPrice(pnu){                /* 개별공시지가 — 최신 연도 1건 */
-  return jsonp(NED+'/getIndvdLandPriceAttr?key='+encodeURIComponent(S.key)+'&domain='+DOMAIN+'&format=json&pnu='+pnu+'&numOfRows=40&pageNo=1')
-    .then(function(r){
-      var f=arr(r&&r.indvdLandPrices&&r.indvdLandPrices.field);
+  /* 094 — 이 자료는 옛 연도부터 준다. 40행이 넘는 필지는 올해 값이 2쪽에 있어 전체 건수(totalCount)까지 넘겨 받는다 */
+  function page(n,got){
+    return jsonp(NED+'/getIndvdLandPriceAttr?key='+encodeURIComponent(S.key)+'&domain='+DOMAIN+'&format=json&pnu='+pnu+'&numOfRows=40&pageNo='+n)
+      .then(function(r){
+        var v=r&&r.indvdLandPrices, a=arr(v&&v.field), all=got.concat(a);
+        return a.length&&all.length<+(v.totalCount||0)&&n<10?page(n+1,all):all;
+      },function(){ return got });
+  }
+  return page(1,[])
+    .then(function(f){
       if(!f.length) return null;
       f.sort(function(a,b){
         var da=String(b.stdrYear||''), db=String(a.stdrYear||'');
@@ -727,6 +734,12 @@ function nedPrice(pnu){                /* 개별공시지가 — 최신 연도 1
       for(var i=1;i<f.length;i++){ if(String(f[i].stdrYear)!==String(top.stdrYear)){ prev=f[i]; break } }
       top._prev=prev; return top;
     }).catch(function(){return null});
+}
+/* 094 — 공시지가(p)와 토지특성(c) 중 기준연도가 최신인 쪽. 연도·공시일·직전 연도도 고른 쪽을 따른다 */
+function jigaOf(p,c){
+  p=p||{}; c=c||{};
+  var pu=+(p.pblntfPclnd||0), cu=+(c.pblntfPclnd||0), useC=cu>0&&(!pu||+(c.stdrYear||0)>+(p.stdrYear||0)), a=useC?c:p, b=useC?(pu?p:null):p._prev;
+  return {unit:useC?cu:pu, yr:a.stdrYear||'', day:a.pblntfDe||'', std:a.stdLandAt, prevYr:b?b.stdrYear:'', prevUnit:b?+(b.pblntfPclnd||0):0};
 }
 /* ---------- 용도지역 — 본 용도지역 우선 ---------- */
 var YD_MAIN=['제1종전용주거지역','제2종전용주거지역','제1종일반주거지역','제2종일반주거지역','제3종일반주거지역','준주거지역',
@@ -989,7 +1002,7 @@ function setQ(t){ $('#qSt').textContent=t }
 function sumRows(){
   /* 469 — 기본정보: 소재지·PNU·좌표·지목·면적·용도지역·대장·산 여부·공시지가·건축물 유무·지적도 구분 */
   var t=S.toji||{}, c=S.ch||{}, p=S.price||{}, it0=(S.bld&&S.bld.items&&S.bld.items[0])||{};
-  var unit=+(p.pblntfPclnd||c.pblntfPclnd||0), ar=+(t.lndpclAr||S.area||0), NA='자료 없음';
+  var unit=jigaOf(p,c).unit, ar=+(t.lndpclAr||S.area||0), NA='자료 없음';
   var bldTxt=!S.bld?'조회 중…':S.bld.st==='OK'?('있음 · 표제부 '+(S.bld.items||[]).length+'건'):S.bld.st==='EMPTY'?'없음(건물 미등재)':'받지 못함';
   var rows=[
     ['소재지(지번)', S.addr||''],
@@ -1012,7 +1025,7 @@ function gbPushLater(ms){ clearTimeout(GB_PUSH_T); GB_PUSH_T=setTimeout(gbPushSe
 function gbPushSet1(){
   if(GBM) return;                          /* 676 — 묶음은 1필지 넘김(통합 리포트)을 덮어쓰지 않는다 */
   if(!window.KtsSet1||!S.pnu) return;      /* 007 — 지적도(rings)가 실패해도 넘긴다 */
-  var p=S.price||{}, c=S.ch||{}, unit=+(p.pblntfPclnd||c.pblntfPclnd||0);
+  var p=S.price||{}, c=S.ch||{}, unit=jigaOf(p,c).unit;
   var all=sumRows(), by={}; all.forEach(function(r){ by[r[0]]=r[1] });
   var order=['지목','면적','용도지역','공시지가','대장종류','건축물','소재지(도로명)','산 여부'], rows=[];
   order.forEach(function(k){ var v=by[k]; if(v&&v!=='자료 없음'&&v!=='조회 중…') rows.push([k,v]) });
@@ -1257,19 +1270,19 @@ function paintPrice(){
   var el=$('#priceBody'), p=S.price||{}, c=S.ch||{}, t=S.toji||{};
   if(!S.pnu){ el.innerHTML=state('err','주소를 넣으면 개별공시지가가 표시됩니다.'); return }
   if(!p&&!c){ el.innerHTML=state('err','개별공시지가를 받지 못했습니다 · 잠시 뒤 다시 조회해 주세요.'); return }
-  var unit=+(p.pblntfPclnd||c.pblntfPclnd||0), ar=+(t.lndpclAr||S.area||0);
+  var J=jigaOf(p,c), unit=J.unit, ar=+(t.lndpclAr||S.area||0);
   var yd=ydPick(S.use||[]);
   var h=['<div class="pbig" style="margin-bottom:4px"><b>'+num(unit)+'원/㎡</b><span>'
-    +(p.stdrYear?(p.stdrYear+'년 기준'):'기준연도 미확인')+'</span></div>'];
+    +(J.yr?(J.yr+'년 기준'):'기준연도 미확인')+'</span></div>'];
   h.push('<table class="dt"><tbody>');
   function r(k,v){ return '<tr><th>'+esc(k)+'</th><td class="l" colspan="3">'+esc(v==null||v===''?'—':v)+'</td></tr>' }
-  var pv=p._prev||null, pu=pv?+(pv.pblntfPclnd||0):0;
-  h.push(r('기준연도', p.stdrYear?(p.stdrYear+'년'):'자료 없음'));
+  var pu=J.prevUnit;
+  h.push(r('기준연도', J.yr?(J.yr+'년'):'자료 없음'));
   h.push(r('공시지가(㎡당)', unit?num(unit)+'원':'—'));
-  h.push(r('공시 기준일', p.pblntfDe||'자료 없음'));
-  h.push(r('표준지 여부', p.stdLandAt==null||p.stdLandAt===''?'자료 없음':(/^(Y|1|true)$/i.test(String(p.stdLandAt))?'표준지':'표준지 아님')));
-  h.push(r('직전 연도', pv?(pv.stdrYear+'년 '+num(pu)+'원/㎡'):'자료 없음'));
-  h.push(r('증감률', (pv&&pu&&unit)?(((unit-pu)/pu*100>=0?'+':'')+num((unit-pu)/pu*100,2)+'% (전년 대비)'):'자료 없음'));
+  h.push(r('공시 기준일', J.day||'자료 없음'));
+  h.push(r('표준지 여부', J.std==null||J.std===''?'자료 없음':(/^(Y|1|true)$/i.test(String(J.std))?'표준지':'표준지 아님')));
+  h.push(r('직전 연도', J.prevYr?(J.prevYr+'년 '+num(pu)+'원/㎡'):'자료 없음'));
+  h.push(r('증감률', (pu&&unit)?(((unit-pu)/pu*100>=0?'+':'')+num((unit-pu)/pu*100,2)+'% (전년 대비)'):'자료 없음'));
   h.push(r('면적', ar?(num(ar,0)+'㎡ ('+num(pyeong(ar))+'평)'):'—'));
   h.push(r('공시지가 총액(참고)', (unit&&ar)?(num(Math.round(unit*ar))+'원'):'—'));
   h.push(r('지목', (t.lndcgrCodeNm||c.lndcgrCodeNm||'—')));
@@ -1647,7 +1660,7 @@ function buildLawSheet(){
   g.strokeStyle='#111'; g.lineWidth=2; g.strokeRect(mm(8),mm(8),W-mm(16),H-mm(16));
   var it=(S.bld&&S.bld.items&&S.bld.items[0])||{};
   var t=S.toji||{}, c=S.ch||{}, p=S.price||{};
-  var unit=+(p.pblntfPclnd||c.pblntfPclnd||0), ar=+(t.lndpclAr||S.area||0);
+  var J=jigaOf(p,c), unit=J.unit, ar=+(t.lndpclAr||S.area||0);
   var yd=ydPick(S.use||[]);
   /* 머리 */
   g.textBaseline='alphabetic'; g.textAlign='left';
@@ -1677,7 +1690,7 @@ function buildLawSheet(){
     [{t:'소재지',bold:1},{t:t.ldCodeNm||a0||'—',span:3}],
     [{t:'면적',bold:1},{t:ar?(num(ar,0)+'㎡ ('+num(pyeong(ar))+'평)'):'—',bold:1},{t:'대장',bold:1},{t:p2(t.regstrSeCodeNm,t.ladFrtlScNm?'축척 '+t.ladFrtlScNm:'')}],
     [{t:'소유구분',bold:1},{t:(t.posesnSeCodeNm||'—')+(t.cnrsPsnCo?(' · 공유 '+t.cnrsPsnCo+'명'):'')},{t:'지형·도로',bold:1},{t:[c.tpgrphHgCodeNm,c.tpgrphFrmCodeNm,c.roadSideCodeNm?('도로 '+c.roadSideCodeNm):''].filter(Boolean).join(' · ')||'—'}],
-    [{t:'공시지가',bold:1},{t:unit?(num(unit)+'원/㎡'+(p._prev&&+p._prev.pblntfPclnd?(' ('+((unit-p._prev.pblntfPclnd)/p._prev.pblntfPclnd*100>=0?'+':'')+num((unit-p._prev.pblntfPclnd)/p._prev.pblntfPclnd*100,1)+'%)'):'')):'—'},{t:'공시 총액',bold:1},{t:(unit&&ar)?(num(Math.round(unit*ar))+'원'):'—'}],
+    [{t:'공시지가',bold:1},{t:unit?(num(unit)+'원/㎡'+(J.prevUnit?(' ('+((unit-J.prevUnit)/J.prevUnit*100>=0?'+':'')+num((unit-J.prevUnit)/J.prevUnit*100,1)+'%)'):'')):'—'},{t:'공시 총액',bold:1},{t:(unit&&ar)?(num(Math.round(unit*ar))+'원'):'—'}],
     [{t:'용도지역',bold:1},{t:yd||'—'},{t:'갱신',bold:1},{t:t.lastUpdtDt||'—'}],
     [{t:'지번 고유번호',bold:1},{t:S.pnu||'—',span:3}]
   ];
@@ -1879,8 +1892,8 @@ function gbFetchOne(q,sig){   /* 필지 하나 → 화면 상태 S 와 같은 �
   }).then(function(){ go(); if(!N.toji&&!N.ch) throw new Error('down'); return N }).then(function(v){ SIG=null; return v },function(e){ SIG=null; throw e });
 }
 function valOf(r){   /* 1필지 화면과 같은 규칙으로 뽑은 값 */
-  var t=r.toji||{}, c=r.ch||{}, p=r.price||{}, a=+(t.lndpclAr||0), unit=+(p.pblntfPclnd||c.pblntfPclnd||0), calc=!a&&r.area>0; if(calc) a=+(+r.area).toFixed(1);
-  return {no:((r.jm==='산'?'산 ':'')+(r.jibun||'')).trim(),mok:t.lndcgrCodeNm||c.lndcgrCodeNm||'',area:a,calc:calc,unit:unit,yr:p.stdrYear||c.stdrYear||'',tot:a&&unit?Math.round(a*unit):0,zone:ydPick(r.use||[])};
+  var t=r.toji||{}, c=r.ch||{}, p=r.price||{}, a=+(t.lndpclAr||0), J=jigaOf(p,c), unit=J.unit, calc=!a&&r.area>0; if(calc) a=+(+r.area).toFixed(1);
+  return {no:((r.jm==='산'?'산 ':'')+(r.jibun||'')).trim(),mok:t.lndcgrCodeNm||c.lndcgrCodeNm||'',area:a,calc:calc,unit:unit,yr:J.yr,tot:a&&unit?Math.round(a*unit):0,zone:ydPick(r.use||[])};
 }
 function riOf(q){ var m=String(q).match(/(\S+[동리가])\s*(?:산\s*)?\d/); return m?m[1]:'' }
 function mName(it){ var a=it.r?it.r.addr:it.q, n=it.r?valOf(it.r).no:'', ri=riOf(a); return n?((GBM.ri1?'':ri+' ')+n).trim():MPK.short(it.q) }
