@@ -178,7 +178,7 @@ gl_FragColor=vec4(haze(mix(day(c0,p),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0
   }
   function dusk() { var k = new Date(Date.now() + 324e5), y = k.getUTCFullYear(), m = k.getUTCMonth() + 1, d = k.getUTCDate(), t = 900; while (t < 1260 && sun(y, m, d, t).alt > 2) t++; return DT = sky681(y, m, d, t); }
   /* 노을은 해를 마주 보는 자리에서 본다 */
-  function spot(k) { var g = GO[k]; if (mode !== 'dusk' || !g) return g; var z = (DT || dusk()).az; return [g[0], g[1], g[2], Math.max(900, Math.min(1500, g[3] * 1.5)), z - (mob ? 4 : 8), -3.5, g[6]]; }
+  function spot(k) { var g = GO[k]; if (mode !== 'dusk' || !g) return g; var z = (DT || dusk()).az; return mob ? [g[0], g[1], g[2], g[3], z - 5, Math.max(g[5], -10), g[6]] : [g[0], g[1], g[2], Math.max(900, Math.min(1500, g[3] * 1.5)), z - 8, -3.5, g[6]]; }
   function time() {
     var m = Math.floor(T), y = new Date(Date.now() + 324e5).getUTCFullYear(), a = sun(y, md[0], md[1], m).alt, p = function (x) { return (x < 10 ? '0' : '') + x; };
     $('lb').textContent = p(Math.floor(m / 60)) + ':' + p(m % 60);
