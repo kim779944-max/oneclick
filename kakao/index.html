@@ -2355,14 +2355,19 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
         own.forEach(function (p) { pp(p.rings); g.strokeStyle = '#fff'; g.lineWidth = 6; g.stroke(); g.strokeStyle = '#ff6b00'; g.lineWidth = 3.6; g.stroke(); });
         g.textAlign = 'center'; g.textBaseline = 'middle';
         var placed2 = [];
+        own.forEach(function (p) { var bo = bboxOfRings(p.rings), ao = px(bo.minx, bo.maxy), co = px(bo.maxx, bo.miny); placed2.push([(ao[0] + co[0]) / 2, (ao[1] + co[1]) / 2, Math.max(70, co[0] - ao[0])]); });   /* 해당 필지 자리 먼저 예약 */
         (r[0] || []).slice().sort(function (a, b) { var ba = bboxOfRings(a.rings), bb = bboxOfRings(b.rings); return (bb.maxx - bb.minx) * (bb.maxy - bb.miny) - (ba.maxx - ba.minx) * (ba.maxy - ba.miny); }).forEach(function (it) {
           if (mine2[it.pnu] || !it.no) return;
           var b2 = bboxOfRings(it.rings), a2 = px(b2.minx, b2.maxy), c2 = px(b2.maxx, b2.miny);
-          if (c2[0] - a2[0] < 24 || a2[1] - c2[1] < 11) return;
-          var t2 = it.no + (it.mok || ''), tx2 = Math.max(26, Math.min(W - 26, (a2[0] + c2[0]) / 2)), ty2 = Math.max(12, Math.min(H - 12, (a2[1] + c2[1]) / 2));
-          g.font = '700 15px "Noto Sans KR","Malgun Gothic",sans-serif';
+          /* 698 정정5 — a2는 위쪽(y 작음)·c2는 아래쪽(y 큼)이라 높이는 c2[1]-a2[1]이다.
+             부호가 뒤집혀 있어(a2[1]-c2[1]은 늘 음수) 주변 지번이 전부 건너뛰어졌다. */
+          if (c2[0] - a2[0] < 16 || c2[1] - a2[1] < 10) return;
+          var t2 = it.no + (it.mok || ''), tx2 = (a2[0] + c2[0]) / 2, ty2 = (a2[1] + c2[1]) / 2;
+          if (tx2 < 18 || tx2 > W - 18 || ty2 < 10 || ty2 > H - 10) return;   /* 중심이 도면 밖인 필지는 엉뚱한 자리에 찍지 않는다 */
+          var fs2 = c2[0] - a2[0] >= 54 ? 15 : 13;
+          g.font = '700 ' + fs2 + 'px "Noto Sans KR","Malgun Gothic",sans-serif';
           var w2 = g.measureText(t2).width + 6;
-          if (placed2.some(function (q) { return Math.abs(q[0] - tx2) < (q[2] + w2) / 2 && Math.abs(q[1] - ty2) < 17; })) return;
+          if (placed2.some(function (q) { return Math.abs(q[0] - tx2) < (q[2] + w2) / 2 && Math.abs(q[1] - ty2) < 16; })) return;
           placed2.push([tx2, ty2, w2]);
           g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.9)'; g.strokeText(t2, tx2, ty2); g.fillStyle = '#111'; g.fillText(t2, tx2, ty2);
         });
