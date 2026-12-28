@@ -550,7 +550,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20261228a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/shared/multi-parcel.js?v=20261229b"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261229c"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
 <script>
@@ -3703,15 +3703,26 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
       return hbDocPages(c, keys).then(function (d) { return sum.concat(d); });
     }
     /* 698 — 2~6쪽: 064 실물 양식(01 토지·임야대장 → 02 건축물대장 → 04 토지이용계획확인서) · 자료 없는 서류는 쪽을 만들지 않는다(건축물 없는 필지는 자동 생략) */
+    /* 698 — 04 확인도면: 1쪽 요약과 같은 paintSheetMap(실제 타일 + 주변 필지·지번 + 해당 필지 오렌지 경계)을 필지마다 그려 양식에 넣는다. 실패하면 기존 경계 도면으로 떨어진다 */
+    function hbPlanImgs(c) {
+      return Promise.all((c.group || []).map(function (u) {
+        if (u.planImg || !u.rings || !u.rings.length) return null;
+        return paintSheetMap({ u: u, all: [u] }, 132, 79.5).then(function (r) { if (r && r.cv) try { u.planImg = r.cv.toDataURL('image/png'); } catch (e) { } }).catch(function () { });
+      }));
+    }
     function hbDocPages(c, keys) {
       var NAMES = { land: '토지·임야대장', bldg: '건축물대장', useplan: '토지이용계획확인서' };
       return keys.reduce(function (p, k) {
         return p.then(function (out) {
-          var h = UI.docHTML(c, k, 'land'); if (!h) return out;
-          var b = document.createElement('div'); b.innerHTML = h;
-          Array.prototype.slice.call(b.querySelectorAll('.knone')).forEach(function (e) { if (e.parentNode) e.parentNode.removeChild(e); });
-          if (!b.querySelector('.kdoc')) return out;
-          return htmlPages(b.innerHTML, false, NAMES[k]).then(function (a) { return out.concat(a); });
+          /* 698 — 04는 세로 원틀 그대로 세로 A4 한 쪽으로 뽑는다(합본 PDF·미리보기는 쪽별 가로/세로 혼합 지원). 나머지 서류는 가로 그대로 */
+          var port = k === 'useplan';
+          return (port ? hbPlanImgs(c) : Promise.resolve()).then(function () {
+            var h = UI.docHTML(c, k, port ? 'port' : 'land'); if (!h) return out;
+            var b = document.createElement('div'); b.innerHTML = h;
+            Array.prototype.slice.call(b.querySelectorAll('.knone')).forEach(function (e) { if (e.parentNode) e.parentNode.removeChild(e); });
+            if (!b.querySelector('.kdoc')) return out;
+            return htmlPages(b.innerHTML, port, NAMES[k]).then(function (a) { return out.concat(a); });
+          });
         });
       }, Promise.resolve([]));
     }

@@ -569,7 +569,7 @@
         if (!L.length) return { none: (u.useMiss ? NA : '자료 없음') + ' — 토지이음(eum.go.kr)에서 확인하세요.' };
         var z = [[], [], []];
         L.forEach(function (x) { if (x.law === '국토법') z[isZone(x.nm) ? 0 : /지구$/.test(clean(x.nm)) ? 1 : 2].push(clean(x.nm) + (x.cn === '포함' ? '' : ' (' + x.cn + ')')); });
-        return { u: u, title: '토지이용계획확인서', rings: u.rings || (c.mode !== 'multi' && !i ? c.rings : null), around: c.around || [], uses: L, no: jibunOf(u, c), site: siteOf(u, c), z: z, etc: L.filter(function (x) { return x.law !== '국토법'; }) };   /* 698 — 묶음 확인도면에도 같은 묶음 다른 필지 경계를 함께 */
+        return { u: u, title: '토지이용계획확인서', rings: u.rings || (c.mode !== 'multi' && !i ? c.rings : null), around: c.around || [], mapImg: /^data:image\//.test(u.planImg || '') ? u.planImg : '', uses: L, no: jibunOf(u, c), site: siteOf(u, c), z: z, etc: L.filter(function (x) { return x.law !== '국토법'; }) };   /* 698 — 묶음 확인도면에도 같은 묶음 다른 필지 경계를 함께 */
       }
     };
     function docOf(key, c) {   /* 시트를 열 때만 계산한다 */
@@ -645,7 +645,7 @@
         }
         if (!me && inside && seen.some(function (b) { return box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]; })) inside = false;   /* 당긴 글자가 다른 지번을 덮으면 그리지 않는다 */
         if (inside && no) seen.push(box);
-        return q.map(function (r) { return '<polygon points="' + r.map(function (v) { return v.join(','); }).join(' ') + '" fill="none" stroke="#000" stroke-width="' + (me ? 3 : 1.2) + '" stroke-linejoin="round"/>'; }).join('')
+        return q.map(function (r) { return '<polygon points="' + r.map(function (v) { return v.join(','); }).join(' ') + '" fill="none" stroke="' + (me ? '#ff6b00' : '#000') + '" stroke-width="' + (me ? 4 : 1.2) + '" stroke-linejoin="round"/>'; }).join('')
           + (inside && no ? '<text x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="middle" font-size="' + (me ? 20 : 14) + '" fill="#000" paint-order="stroke" stroke="#fff" stroke-width="' + (me ? 5 : 3.2) + '" stroke-linejoin="round">' + cell(no) + '</text>' : '') + (me ? '<circle cx="' + m[0].toFixed(1) + '" cy="' + m[1].toFixed(1) + '" r="48" fill="none" stroke="#000" stroke-width="1.6"/>' : '');
       }
       var seen = [], main = draw1(R, f.no + clean(f.u.mok).charAt(0), true);
@@ -661,7 +661,7 @@
         + table('', [7.6, 47.4, 17.3, 9.7, 18], tr([td('신청토지', { rs: 2 }), td('소재지'), td('지번'), td('지목'), td('면적(㎡)')]) + tr([f.site, f.no, u.mok || '미확인', u.area ? num(u.area, 1) : '미확인'].map(function (x) { return td(x, { c: 'val' }); })))
         + table('', [7.6, 13.5, 78.9], tr([td('지역·\n지구등\n지정여부', { rs: 3 }), td('「국토의 계획 및 이용에 관한 법률」에 따른 지역·지구등'), box(mine.length ? N(mine) + '\n[이하 공란]' : '[해당없음]')]) + tr([td('다른 법령 등에 따른 지역·지구등'), box(f.etc.length ? N(f.etc) + '\n[이하 공란]' : '[해당없음]')]) + tr([td('시행령 부칙 제3조에 따른 추가기재 확인내용'), box(NQE)]))
         + table('', [21.1, 78.9], tr([td('「토지이용규제 기본법 시행령」 제9조제4항 각 호에 해당되는 사항'), box(NQE)]))
-        + '<table class="kpm"><colgroup><col style="width:7.6%"><col style="width:72.5%"><col style="width:19.9%"></colgroup><tbody><tr><td>확인도면</td><td class="pm">' + planMap(f) + '</td><td class="pl"><b>범례</b>' + leg.map(function (x) { return '<span>□ ' + cell(x) + '</span>'; }).join('') + '<em>축척 없음<br>(지적도 경계 참고도)</em></td></tr></tbody></table>'
+        + '<table class="kpm"><colgroup><col style="width:7.6%"><col style="width:72.5%"><col style="width:19.9%"></colgroup><tbody><tr><td>확인도면</td><td class="pm">' + (f.mapImg ? '<img alt="확인도면 — 실제 지적도 타일과 해당 필지 경계" src="' + f.mapImg + '">' : planMap(f)) + '</td><td class="pl"><b>범례</b>' + leg.map(function (x) { return '<span>□ ' + cell(x) + '</span>'; }).join('') + '<em>축척 없음<br>(지적도 경계 참고도)</em></td></tr></tbody></table>'
         + '<div class="klf"><p class="kdoc-foot">' + FOOT + '</p></div></div>';
     }
     var DRAW = {
@@ -1513,7 +1513,7 @@
       + '.kdoc .kl .klf{flex:1 1 auto;min-height:5.5em;display:flex;flex-direction:column;justify-content:center;border:2px solid #000;border-top:0;padding:.6em}.kdoc .kl .klf p{margin:.2em 0;text-align:center;font-size:1em;color:#111}.kdoc .kl .klf .kdoc-foot,#kPrint .kdoc .kl .klf .kdoc-foot{margin:.4em 0 0;padding:0;font-size:1.25em}'
       + '.kdoc .kl.im th,.kdoc .kl.im td,#kPrint .kdoc .kl.im th,#kPrint .kdoc .kl.im td{border-color:#222}.kdoc .kl.im td{font-family:inherit}'
       + '.kpt{display:flex;justify-content:space-between;margin:0 .2em .5em}.kp{border:1px solid #000}.kdoc-useplan .kp table+table{margin-top:0}.kdoc .kp th,.kdoc .kp td,#kPrint .kdoc .kp th,#kPrint .kdoc .kp td{box-sizing:border-box;height:2.3em;padding:.25em .35em;border:solid #000;border-width:0 1px 1px 0;white-space:pre-line;line-height:1.6}.kdoc .kp tr>:last-child,#kPrint .kdoc .kp tr>:last-child{border-right-width:0}.kdoc .kp h4{font-size:2.3em;letter-spacing:.06em}.kdoc .kp .val{font-size:1.15em}'
-      + '.kdoc .kp .big,#kPrint .kdoc .kp .big{height:10em;text-align:left;vertical-align:top;padding:.6em 1em;font-size:1.08em}.kdoc .kp .pm,#kPrint .kdoc .kp .pm{padding:0;line-height:0}.kp .pm p{line-height:1.5}.kp .pm svg{display:block;width:100%;height:auto}.kdoc .kp .pl,#kPrint .kdoc .kp .pl{vertical-align:top;text-align:left;padding:.5em;position:relative}.kp .pl b{display:block;text-align:center;font-weight:400;border-bottom:1px solid #000;margin:-.1em -.5em .5em;padding-bottom:.3em}.kp .pl span{display:block;font-size:.92em;line-height:1.5}.kp .pl em{position:absolute;left:0;right:0;bottom:.8em;text-align:center;font-style:normal;font-size:.92em;line-height:1.5}'
+      + '.kdoc .kp .big,#kPrint .kdoc .kp .big{height:10em;text-align:left;vertical-align:top;padding:.6em 1em;font-size:1.08em}.kdoc .kp .pm,#kPrint .kdoc .kp .pm{padding:0;line-height:0}.kp .pm p{line-height:1.5}.kp .pm svg,.kp .pm img{display:block;width:100%;height:auto}.kdoc .kp .pl,#kPrint .kdoc .kp .pl{vertical-align:top;text-align:left;padding:.5em;position:relative}.kp .pl b{display:block;text-align:center;font-weight:400;border-bottom:1px solid #000;margin:-.1em -.5em .5em;padding-bottom:.3em}.kp .pl span{display:block;font-size:.92em;line-height:1.5}.kp .pl em{position:absolute;left:0;right:0;bottom:.8em;text-align:center;font-style:normal;font-size:.92em;line-height:1.5}'
       + '@media(max-width:600px){#kSheet .kdoc-useplan{font-size:clamp(6.4px,1.75vw,9.5px)}#kSheet .kdoc .kp td:not(.big):not(.pm):not(.pl){padding:.25em 0;letter-spacing:-.08em}}.kp .klf{min-height:7em;display:flex;align-items:center;justify-content:center}.kdoc .kp .klf .kdoc-foot,#kPrint .kdoc .kp .klf .kdoc-foot{margin:0;padding:0;font-size:1.25em}'
       + '.ppshot .kdoc{width:1080px;max-width:none;margin:0 0 20px;font-size:11.5px}.ppshot .kdoc.port{width:760px}.ppshot .kdoc-cap{display:none}.ppshot .knone{color:#111;font-size:14px}'
       /* 한 장 요약(밝은 종이) */
