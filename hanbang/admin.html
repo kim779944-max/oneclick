@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KTS 한방발급 관리자 — 발급 내역 · 잔액 · 기본값</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1526">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="/hanbang/icon-192.png" sizes="192x192">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<style>
+/* 690 — KTS 한방발급 관리자 · 딥네이비(#0b1526) · 오렌지(#ff6b00) 틀 고정 */
+:root{color-scheme:dark;--navy:#0b1526;--navy2:#0f1c30;--line:#22324e;--line2:#31456b;--ink:#e9effb;--ink2:#b9c7db;--mute:#8494b3;--org:#ff6b00;--org2:#ffa347;--gold:#e0b25a;--ok:#22c55e;--warn:#ffc21a;--bad:#ff6b63}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{min-height:100vh;background:var(--navy);color:var(--ink);font:15px/1.6 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",Roboto,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%;word-break:keep-all;overflow-wrap:anywhere}
+button{font-family:inherit}
+a{color:var(--org2)}
+.wrap{max-width:880px;margin:0 auto;padding:0 16px}
+.hd{position:sticky;top:0;z-index:60;background:rgba(8,14,30,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.hd .wrap{display:flex;align-items:center;gap:10px;min-height:56px}
+.brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:#fff;font-weight:900;font-size:16px;letter-spacing:-.3px}
+.brand i{flex:none;width:11px;height:11px;border-radius:50%;background:var(--org);box-shadow:0 0 10px var(--org)}
+.brand span{display:flex;flex-direction:column;line-height:1.15}
+.brand small{font-size:11px;font-weight:600;color:var(--ink2);letter-spacing:0}
+.hd .toK{margin-left:auto;display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 12px;border:1px solid var(--line2);border-radius:10px;color:var(--ink);text-decoration:none;font-size:13px;font-weight:800;white-space:nowrap}
+main{padding:16px 0 40px}
+h1{font-size:23px;line-height:1.32;letter-spacing:-.5px;font-weight:900;margin:4px 0 8px}
+@media (min-width:760px){h1{font-size:28px}}
+.lead{margin:0 0 14px;color:var(--ink2);font-size:14px;line-height:1.6}
+.card{background:linear-gradient(180deg,var(--navy2),#0d182c);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px}
+.card h2{margin:0 0 8px;font-size:16px;font-weight:900;letter-spacing:-.3px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card h2 small{font-weight:600;font-size:11.5px;color:var(--mute)}
+input[type=password],input[type=number],input[type=text]{width:100%;min-height:52px;padding:12px 14px;border:1px solid var(--line2);border-radius:12px;background:#0a1424;color:var(--ink);font-family:inherit;font-size:16px;line-height:1.5}
+:focus-visible{outline:2px solid var(--org2);outline-offset:2px}
+.go{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin-top:10px;padding:0 18px;border:0;border-radius:13px;background:linear-gradient(135deg,#ff6b00,#ffa347);color:#161616;font-size:16px;font-weight:900;cursor:pointer}
+.go:disabled{background:#26324a;color:#9fb0cc;cursor:default}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 14px;border:0;border-radius:11px;background:linear-gradient(135deg,#ff6b00,#ffa347);color:#161616;font-size:13.5px;font-weight:900;cursor:pointer}
+.btn.ghost{background:var(--navy2);border:1px solid var(--line2);color:var(--ink)}
+.btn:disabled{opacity:.55;cursor:default}
+.s{margin:8px 0 0;font-size:12.5px;line-height:1.55;color:var(--ink2)}
+.s.warn{color:var(--warn);font-weight:800}
+.s.bad{color:var(--bad);font-weight:800}
+.s.ok{color:#7ee2a0;font-weight:800}
+.kv{display:flex;flex-direction:column;gap:6px;margin:6px 0 0;padding:0;list-style:none}
+.kv li{display:flex;gap:10px;align-items:center;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:#0b1628;font-size:13px}
+.kv b{flex:none;width:110px;font-weight:800;color:var(--ink2)}
+.kv span{flex:1;font-weight:800}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.docs{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.doc{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:#0b1628;cursor:pointer}
+.doc input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--org)}
+.doc .dn{flex:1;min-width:0}
+.doc .dn b{display:block;font-size:14.5px;font-weight:800;line-height:1.35}
+.doc .dn small{display:block;font-size:11.5px;color:var(--mute);line-height:1.4}
+.doc em{font-style:normal;flex:none;font-size:11px;font-weight:900;padding:3px 7px;border-radius:6px}
+.doc em.pay{background:rgba(255,107,0,.2);color:var(--org2)}
+.doc em.free{background:rgba(34,197,94,.16);color:#7ee2a0}
+.doc:not(.on){opacity:.55}
+.log{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.log li{padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#0b1628}
+.log li.empty{border-style:dashed;color:var(--mute);font-size:12.5px;text-align:center}
+.log .lh{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+.log .lh b{font-size:12.5px;color:var(--gold);font-weight:800}
+.log .lh span{font-size:13px;font-weight:800}
+.log .lsub{font-size:11.5px;color:var(--mute);margin-top:2px}
+.topbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+.topbar b{font-size:14px;font-weight:900;color:var(--org2)}
+.topbar .btn{margin-left:auto}
+.num{max-width:120px}
+.foot{margin-top:26px;padding:16px 0 0;border-top:1px solid var(--line);font-size:12px;color:var(--mute);line-height:1.7}
+.foot .lnks a{color:var(--ink2);text-decoration:none;font-weight:700;margin-right:6px}
+</style>
+</head>
+<body>
+<header class="hd"><div class="wrap">
+  <a class="brand" href="/hanbang/admin.html"><i></i><span>KTS 한방발급 <small>관리자 — 발급 내역 · 잔액 · 기본값</small></span></a>
+  <a class="toK" href="/hanbang/">← 손님 화면</a>
+</div></header>
+
+<main class="wrap">
+
+  <!-- PIN 문 -->
+  <section id="hbGate">
+    <h1>관리자 열기</h1>
+    <p class="lead">대표님 전용 번호(PIN)를 넣어 주세요. 확인되면 이 기기에만 관리자 표를 저장해요.</p>
+    <div class="card">
+      <input type="password" id="hbPin" inputmode="numeric" autocomplete="off" placeholder="관리자 번호" aria-label="관리자 번호">
+      <button type="button" class="go" id="hbPinGo">열기</button>
+      <p class="s" id="hbPinMsg" role="status"></p>
+      <p class="s">번호는 저장소에 없고 서버에서 확인해요 — 여러 번 틀리면 잠깁니다.</p>
+    </div>
+  </section>
+
+  <!-- 관리자 콘솔 -->
+  <section id="hbCon" hidden>
+    <h1>한방발급 관리자</h1>
+    <div class="topbar"><b>관리자로 열렸어요</b><button type="button" class="btn ghost" id="lockBtn">잠그기</button></div>
+
+    <div class="card">
+      <h2>서버 연결 상태 <small>0원 확인만</small></h2>
+      <ul class="kv">
+        <li><b>결제(PG)</b><span id="srvPg">확인 중…</span></li>
+        <li><b>등기고 키</b><span id="srvRegi">확인 중…</span></li>
+      </ul>
+      <div class="row"><button type="button" class="btn ghost" id="srvRe">다시 확인</button></div>
+      <p class="s">비밀값·키 값은 화면에 표시하지 않아요. 준비 상태만 봐요.</p>
+    </div>
+
+    <div class="card">
+      <h2>등기고 잔액 <small>0원 조회</small></h2>
+      <div class="row"><button type="button" class="btn" id="balGo">잔액 확인</button></div>
+      <p class="s" id="balMsg" role="status">아직 확인하지 않았어요.</p>
+      <p class="s">잔액 조회는 0원이에요. 과금 요청(열람·발급)은 이 화면에서 보내지 않아요.</p>
+    </div>
+
+    <div class="card">
+      <h2>발급 내역 <small>이 기기에서 만든 발급 목록표</small></h2>
+      <ul class="log" id="logList"></ul>
+      <p class="s">서버 발급 내역(요청·성공·환불)은 발급 연동이 열리면 이 자리에 붙어요 — 지금은 이 기기에서 만든 목록표만 보여요.</p>
+    </div>
+
+    <div class="card">
+      <h2>제외 기본값 <small>손님 화면의 처음 선택</small></h2>
+      <p class="s" style="margin-top:0">체크를 풀면 손님 화면에서 그 서류가 처음부터 빠져 있어요. 건드리지 않으면 전체(기본)예요.</p>
+      <div class="docs" id="defDocs"></div>
+      <div class="row">
+        <button type="button" class="btn" id="defSave">기본값 저장</button>
+        <button type="button" class="btn ghost" id="defReset">전체로 되돌리기</button>
+      </div>
+      <p class="s" id="defMsg" role="status"></p>
+      <p class="s">이 설정은 이 브라우저(localStorage)에만 저장돼요 — 손님 화면과 같은 브라우저에서 함께 적용돼요.</p>
+    </div>
+
+    <div class="card">
+      <h2>과다 경고 임계치 <small>기본 30곳</small></h2>
+      <label class="s" for="warnAt" style="display:block;margin:0 0 6px;font-weight:800">이 필지 수 이상이면 손님 화면에 경고 배너</label>
+      <div class="row">
+        <input type="number" class="num" id="warnAt" min="1" max="300" step="1" inputmode="numeric">
+        <button type="button" class="btn" id="cfgSave">저장</button>
+      </div>
+      <p class="s" id="cfgMsg" role="status"></p>
+      <p class="s">1~300 사이 숫자 · 기본 30곳. 경고가 떠도 발급 목록표는 만들 수 있어요.</p>
+    </div>
+
+    <div class="card">
+      <h2>바로가기</h2>
+      <div class="row">
+        <a class="btn ghost" href="/hanbang/">손님 화면 /hanbang/</a>
+        <a class="btn ghost" href="/kakao/">1초 진단 /kakao/</a>
+        <a class="btn ghost" href="/gongbu/">4대 공부 /gongbu/</a>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <p class="lnks"><a href="/hanbang/">손님 화면</a> · <a href="/kakao/">1초 진단</a> · <a href="/terms.html">이용약관</a> · <a href="/privacy.html">개인정보</a></p>
+    <p>KTS 한방발급 관리자 · 관리자 화면은 검색에 노출하지 않아요.</p>
+  </footer>
+</main>
+
+<script src="/master.js?v=20261228a"></script>
+<script src="/hanbang/common.js?v=20261228a"></script>
+<script>
+(function (g, d) {
+  'use strict';
+  /* 690 — KTS 한방발급 관리자. PIN 뒤에서만 열리고, 여기서는 0원 확인만 한다.
+     · 서버 주소는 pages.dev 에서만 상대경로(autooneclick.com 은 GitHub Pages 정적） */
+  var $ = function (s) { return d.querySelector(s); };
+  var $$ = function (s) { return Array.prototype.slice.call(d.querySelectorAll(s)); };
+  var HB = g.KTS_HB;
+  var API = /pages\.dev$/.test(location.hostname) ? '' : 'https://oneclick-4ex.pages.dev';
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var num = function (n) { return Number(n || 0).toLocaleString('ko-KR'); };
+  var p2 = function (n) { return ('0' + n).slice(-2); };
+  var busy = false;
+
+  function tok() { try { return localStorage.getItem('kts_master_tok') || ''; } catch (e) { return ''; } }
+  function apiGet(path, withTok) {
+    var h = {}; if (withTok) h['x-kts-master'] = tok();
+    return fetch(API + path, { headers: h, cache: 'no-store' })
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (j) { return j || { ok: false }; })
+      .catch(function () { return { ok: false, net: 1 }; });
+  }
+  var SAY = { bad_token: '다시 로그인해 주세요', forbidden: '이 표로는 등기부를 다룰 수 없어요', no_key: '등기고 키(Cloudflare Secret)가 등록되지 않았어요', upstream_auth: '등기고 키가 맞지 않아요', kv_fail: '서버 저장 칸을 읽지 못했어요', daily_cap: '오늘 상한에 도달했어요' };
+  function say(j) { return (j && (SAY[j.code] || j.error)) || '미확인 · 다시 시도해 주세요'; }
+  function isAdm() { try { return !!(g.KTS_MASTER === true || (g.KTS && g.KTS.isMaster && g.KTS.isMaster())); } catch (e) { return false; } }
+
+  function showGate() { $('#hbGate').hidden = false; $('#hbCon').hidden = true; var p = $('#hbPin'); if (p) p.value = ''; }
+  function showCon() { $('#hbGate').hidden = true; $('#hbCon').hidden = false; loadSrv(); paintDef(); paintCfg(); paintLog(); }
+
+  /* ---------- 서버 연결 상태 (0원 GET) ---------- */
+  function loadSrv() {
+    $('#srvPg').textContent = '확인 중…'; $('#srvRegi').textContent = '확인 중…';
+    apiGet('/api/credits?action=config').then(function (j) {
+      var e = $('#srvPg');
+      if (j.net) { e.textContent = '연결 못 함 — 인터넷을 확인해 주세요'; return; }
+      e.textContent = j.ok ? (j.ready ? '연결됨 · ' + (j.mode === 'live' ? '실결제' : '테스트') + ' · 최소 충전 ' + num(j.minCharge) + '원' : '준비 중 — 결제 키 미등록 (mode: ' + (j.mode || 'off') + ')') : '미확인';
+    });
+    apiGet('/api/registry?action=ready').then(function (j) {
+      var e = $('#srvRegi');
+      if (j.net) { e.textContent = '연결 못 함 — 인터넷을 확인해 주세요'; return; }
+      e.textContent = j.ok ? (j.ready ? '등록됨' : '미등록 — Cloudflare Secret 등록 필요') : '미확인';
+    });
+  }
+  $('#srvRe').addEventListener('click', loadSrv);
+
+  /* ---------- 등기고 잔액 (0원 조회 · 눌렀을 때만) ---------- */
+  $('#balGo').addEventListener('click', function () {
+    if (busy) return; busy = true; var b = this; b.disabled = true;
+    var m = $('#balMsg'); m.className = 's'; m.textContent = '잔액을 확인하는 중…';
+    apiGet('/api/registry?action=balance', true).then(function (j) {
+      busy = false; b.disabled = false;
+      if (j.net) { m.className = 's bad'; m.textContent = '연결하지 못했어요 — 인터넷을 확인해 주세요'; return; }
+      if (j.ok) { m.className = 's ' + (j.balance < 2000 ? 'warn' : 'ok'); m.textContent = '등기고 잔액 ' + num(j.balance) + '원' + (j.warn ? ' · ' + j.warn : ''); }
+      else { m.className = 's bad'; m.textContent = say(j); }
+    });
+  });
+
+  /* ---------- 제외 기본값 ---------- */
+  function paintDef() {
+    var sel = HB.loadDef();
+    $('#defDocs').innerHTML = HB.DOCS.map(function (x) {
+      var on = sel[x.key] !== false;
+      return '<label class="doc' + (on ? ' on' : '') + '"><input type="checkbox" data-doc="' + x.key + '"' + (on ? ' checked' : '') + '>'
+        + '<span class="dn"><b>' + esc(x.name) + '</b><small>' + esc(x.note) + '</small></span>'
+        + '<em class="' + (x.paid ? 'pay' : 'free') + '">' + (x.paid ? '유료' : '무료') + '</em></label>';
+    }).join('');
+  }
+  $('#defDocs').addEventListener('change', function (e) {
+    var lab = e.target.closest ? e.target.closest('label') : null;
+    if (lab) lab.classList.toggle('on', e.target.checked);
+  });
+  $('#defSave').addEventListener('click', function () {
+    var sel = {}; $$('#defDocs input').forEach(function (i) { sel[i.getAttribute('data-doc')] = i.checked; });
+    if (!HB.DOCS.some(function (x) { return sel[x.key]; })) { $('#defMsg').className = 's bad'; $('#defMsg').textContent = '최소 한 가지 서류는 남겨야 해요.'; return; }
+    HB.saveDef(sel); paintDef();
+    $('#defMsg').className = 's ok'; $('#defMsg').textContent = '저장했어요 — 손님 화면의 처음 선택이 이 값이 돼요.';
+  });
+  $('#defReset').addEventListener('click', function () {
+    HB.saveDef(HB.allOn()); paintDef();
+    $('#defMsg').className = 's ok'; $('#defMsg').textContent = '전체(기본)로 되돌렸어요.';
+  });
+
+  /* ---------- 과다 경고 임계치 ---------- */
+  function paintCfg() { $('#warnAt').value = HB.loadCfg().warnAt; }
+  $('#cfgSave').addEventListener('click', function () {
+    var n = Number($('#warnAt').value);
+    if (!Number.isFinite(n) || n < HB.WARN_MIN || n > HB.WARN_MAX) { $('#cfgMsg').className = 's bad'; $('#cfgMsg').textContent = HB.WARN_MIN + '~' + HB.WARN_MAX + ' 사이 숫자를 넣어 주세요.'; return; }
+    var c = HB.saveCfg({ warnAt: n }); $('#warnAt').value = c.warnAt;
+    $('#cfgMsg').className = 's ok'; $('#cfgMsg').textContent = '저장했어요 — ' + c.warnAt + '곳부터 경고 배너가 떠요.';
+  });
+
+  /* ---------- 발급 내역 (이 기기) ---------- */
+  function paintLog() {
+    var L = HB.loadLog(), box = $('#logList');
+    if (!L.length) { box.innerHTML = '<li class="empty">아직 이 기기에서 만든 발급 목록표가 없어요.</li>'; return; }
+    box.innerHTML = L.slice(0, 20).map(function (e) {
+      var t = new Date(e.t || 0), ds = t.getFullYear() + '.' + p2(t.getMonth() + 1) + '.' + p2(t.getDate()) + ' ' + p2(t.getHours()) + ':' + p2(t.getMinutes());
+      var names = (e.docKeys || []).map(function (k) { var f = HB.DOCS.filter(function (x) { return x.key === k; })[0]; return f ? f.short : k; }).join('·');
+      return '<li><div class="lh"><b>' + ds + '</b><span>' + esc(e.addr || '') + (e.n > 1 ? ' 외 ' + (e.n - 1) + '곳' : '') + '</span></div><div class="lsub">필지 ' + e.n + '곳 · 서류 ' + e.m + '종 (' + esc(names) + ')</div></li>';
+    }).join('');
+  }
+
+  /* ---------- PIN 문 ---------- */
+  function tryPin() {
+    var v = $('#hbPin').value.replace(/\D/g, ''), msg = $('#hbPinMsg'), b = $('#hbPinGo');
+    if (!v) { msg.className = 's bad'; msg.textContent = '번호를 넣어 주세요.'; return; }
+    if (!(g.KTS && g.KTS.verifyMaster)) { msg.className = 's bad'; msg.textContent = '관리자 확인 도구를 불러오지 못했어요 — 새로고침해 주세요.'; return; }
+    msg.className = 's'; msg.textContent = '확인 중…'; b.disabled = true;
+    g.KTS.verifyMaster(v).then(function (r) {
+      b.disabled = false; $('#hbPin').value = '';
+      if (r && r.ok) { msg.textContent = ''; showCon(); }
+      else { msg.className = 's bad'; msg.textContent = (r && r.code === 'locked') ? '여러 번 틀려서 잠겼어요. 10분 뒤에 다시 해 주세요.' : '번호가 맞지 않아요.' + (r && r.left ? ' ' + r.left + '번 더 할 수 있어요.' : ''); }
+    }, function () { b.disabled = false; msg.className = 's bad'; msg.textContent = '확인하지 못했어요 — 인터넷을 확인해 주세요.'; });
+  }
+  $('#hbPinGo').addEventListener('click', tryPin);
+  $('#hbPin').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); tryPin(); } });
+  $('#lockBtn').addEventListener('click', function () { try { g.KTS.clearMaster(); } catch (e) { } showGate(); });
+  d.addEventListener('kts:master', function () { if (isAdm()) showCon(); else showGate(); });
+
+  if (isAdm()) showCon(); else showGate();
+
+  g.__KTS_HBA = { api: API };
+})(window, document);
+</script>
+</body>
+</html>
