@@ -64,6 +64,11 @@
     return counted(b.length >= 2 && b.length > a.length ? b : a);
   }
   /* 676 — ?q=주소1|주소2|… : 이미 확정된 주소라 토막 그대로 쓴다. 토막마다 번지가 있을 때만 목록으로 본다 */
+  /* 한 줄 입력칸은 줄바꿈을 지워 글이 붙는다(광적면효촌리) → 여러 필지면 쉼표로 잇는다. 다음 줄에 홀로 선 번지는 앞 본번을 물려받지 않게 세미콜론으로(682) */
+  function oneLine(t) {
+    t = String(t || '').trim(); if (!/[\r\n]/.test(t) || read(t).length < 2) return t;
+    return t.replace(/[ \t]*,?[ \t]*[\r\n]+\s*(?=\d{1,4}(?![\d-]))/g, '; ').replace(/[ \t]*,?[ \t]*[\r\n]+\s*/g, ', ');
+  }
   function fromQuery(q) {
     var a = String(q || '').split('|').map(function (x) { return x.replace(/\s+/g, ' ').trim(); }).filter(Boolean), seen = {};
     if (a.length < 2 || !a.every(function (x) { return /[가-힣]\s*(산\s*)?\d+(?:-\d+)?$/.test(x); })) return null;
@@ -1947,13 +1952,13 @@
     wrap.addEventListener('drop', function (e) { wrap.classList.remove('drag'); if (hasFile(e)) { e.preventDefault(); files(e.dataTransfer.files); } });
     /* 한 줄 입력칸은 붙여넣은 줄바꿈을 지워 번지가 붙어 버린다(75-7075-232) → 여러 필지일 때만 쉼표로 바꿔 넣는다 */
     ad.addEventListener('paste', function (e) {
-      var t = e.clipboardData && e.clipboardData.getData('text'); if (!t || !/\S\s*\n\s*\S/.test(t) || read(t).length < 2) return;
-      e.preventDefault(); ad.setRangeText(t.trim().replace(/[ \t]*,?[ \t]*[\r\n]+\s*(?=\d{1,4}(?![\d-]))/g, '; ')/* 682 — 다음 줄에 홀로 선 번지는 쉼표로 이으면 앞 본번을 물려받는다 */.replace(/[ \t]*,?[ \t]*[\r\n]+\s*/g, ', '), ad.selectionStart, ad.selectionEnd, 'end'); A.ready();
+      var t = e.clipboardData && e.clipboardData.getData('text'); if (!t || oneLine(t) === t.trim()) return;
+      e.preventDefault(); ad.setRangeText(oneLine(t), ad.selectionStart, ad.selectionEnd, 'end'); A.ready();
     });
 
     /* 676 — 두 화면은 100자를 넘는 ?q= 를 말없이 무시한다(필지가 많으면 통째로 사라짐) → 2필지 이상이면 여기서 이어받는다 */
     setTimeout(function () {
-      var P = new URLSearchParams(location.search), v = String((A.page === 'diag' ? P.get('addr') || P.get('q') : P.get('q') || P.get('addr')) || '').trim(), a;
+      var P = new URLSearchParams(location.search), v = oneLine((A.page === 'diag' ? P.get('addr') || P.get('q') : P.get('q') || P.get('addr'))), a;
       if (v.length <= 100 || KM || ad.value.trim()) return; a = fromQuery(v) || read(v);
       if (a.length > 1) { v = a.map(function (x) { return x.q; }).join(', '); ad.value = v; A.ready(); start(a, 'text', v); }
     }, 0);
@@ -2026,5 +2031,5 @@
     sync();
   }
 
-  w.KTS_MULTI = { picker: picker, queue: queue, readFiles: readFiles, short: shortQ, attach: attach, nav: nav, ui: UI, clean: UI.clean, maskRRN: UI.maskRRN, rooms: UI.rooms, read: read, fromQuery: fromQuery, lastCut: lastCut, SAFE: SAFE, GAP: MULTI_GAP_MS, RETRY: RETRY_MS, DOWN_STOP: DOWN_STOP, readPdf: readPdf, rowsToItems: rowsToItems, areaUrl: areaUrl, MAX: MULTI_MAX };
+  w.KTS_MULTI = { picker: picker, queue: queue, readFiles: readFiles, short: shortQ, attach: attach, nav: nav, ui: UI, clean: UI.clean, maskRRN: UI.maskRRN, rooms: UI.rooms, read: read, oneLine: oneLine, fromQuery: fromQuery, lastCut: lastCut, SAFE: SAFE, GAP: MULTI_GAP_MS, RETRY: RETRY_MS, DOWN_STOP: DOWN_STOP, readPdf: readPdf, rowsToItems: rowsToItems, areaUrl: areaUrl, MAX: MULTI_MAX };
 })(window);
