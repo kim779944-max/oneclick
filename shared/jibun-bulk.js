@@ -82,8 +82,32 @@ function bTok(tk){
   if(pre&&(!/(리|동|가|읍|면|군|구|시|도)$/.test(pre)||bNotArea(pre))) return null;
   return {pre:pre,jm:m[2]?'산':'',no:m[3]};
 }
+/* 682 — 본번 이어받기: '510-1,2' · '510-1, 2, 3' · '산12-1,2' · '510-1·2·3' → 510-1, 510-2 …
+   앞에 '-' 가 있는 지번 바로 뒤의 짧은 숫자만. 앞에 '-' 가 없는 '162, 163' · 새 동·리 · '산' · 큰 번호는 그대로 본번이다.
+   줄은 넘지 않고, 면적·금액·층·호 앞 숫자는 건드리지 않는다. 두 번 돌려도 결과가 같다 */
+var SUB_NO=/^[ \t]*(?:평|㎡|m2|m²|원|만|억|층|호|동|번(?!지)|필|세|가|%)(?![가-힣]*(?:시|군|구|도|읍|면|리)(?:\s|$))|^(?:[대천차개종년월일명인분면]|제곱|미터|[mMxX×*~+:\-]|\.\d)|^[ \t]*[-–—]\s*\d/;
+var SUB_LIST=/^(?:[,·]\d{1,4})+(?:층|호|동|세)(?![가-힣]*(?:시|군|구|도|읍|면|리)(?:\s|$))/, SUB_MONEY=/^(?:,\d{3})+[ \t]*(?:평|㎡|m2|원|만|억)/;
+function bSub(text){
+  var s=String(text==null?'':text), out='', at=0, m, head=/(^|[^\d\-–—.])(산[ \t]*)?([1-9]\d{0,4})[ \t]*[-–—][ \t]*(\d{1,4})(?!\d|[ \t]*[-–—]\s*\d|\.\d)/g;
+  while((m=head.exec(s))){
+    var pos=head.lastIndex, prev=+m[4], len=m[4].length, slash=null, add='', x, sep=/(?:[ \t]*번지)?[ \t]*([,，、·•ㆍ\/])[ \t]*(\d{1,4})(?!\d)/y;
+    for(;;){
+      sep.lastIndex=pos; x=sep.exec(s); if(!x) break;
+      var sl=x[1]==='/', v=+x[2], rest=s.slice(sep.lastIndex,sep.lastIndex+40);
+      if((slash!==null&&slash!==sl)||(!sl&&/^\/\d/.test(rest))) break;                 /* '…, 50/5'(보증금/월세) */
+      if(!v||x[2].charAt(0)==='0'||SUB_NO.test(rest)||SUB_LIST.test(rest)||SUB_MONEY.test(rest)) break;
+      if(!/^(?:$|번지|[ \t\r\n,，、·•ㆍ\/;|()\[\].])/.test(rest)) break;
+      if(!(v===prev+1||v<=9||(v<=+m[3]&&x[2].length<=Math.max(2,len)))) break;          /* 큰 번호 = 새 본번 */
+      add+=', '+(m[2]?'산':'')+m[3]+'-'+v; slash=sl; prev=v; len=x[2].length; pos=sep.lastIndex;
+    }
+    if(!add) continue;
+    out+=s.slice(at,head.lastIndex)+add; at=pos; head.lastIndex=pos;
+    if((x=/^(?:[ \t]*번지)?(?:[ \t]*[,，、·•ㆍ\/][ \t]*|(?=[ \t\r\n]|$))/.exec(s.slice(pos)))){ at=pos+x[0].length; if(/[,，、·•ㆍ\/]/.test(x[0])) out+=', '; head.lastIndex=Math.max(pos,at-1) }   /* '2,123' 이 천 단위로 붙지 않게 띄운다 */
+  }
+  return out+s.slice(at);
+}
 function bParse(text,base){
-  var lines=bNorm(text).split(/\r?\n/);
+  var lines=bNorm(bSub(text)).split(/\r?\n/);
   var out=[],seen={},zh=[],ctx=base?String(base).replace(/\s+/g,' ').trim():'';
   var head={i:-1,n:0}, adj=false;
   BULK.owner={};
@@ -137,5 +161,5 @@ function bParse(text,base){
   }
   return {items:out,cut:false};
 }
-w.KTS_JIBUN={parse:bParse,norm:bNorm,tok:bTok,level:bLevel,upper:bUpper,JIBOK:BULK_JIBOK,MAX:BULK_MAX,owner:function(){ return BULK.owner }};
+w.KTS_JIBUN={parse:bParse,sub:bSub,norm:bNorm,tok:bTok,level:bLevel,upper:bUpper,JIBOK:BULK_JIBOK,MAX:BULK_MAX,owner:function(){ return BULK.owner }};
 })(window);

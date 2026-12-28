@@ -542,13 +542,13 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
 <script src="/shared/gov.js?v=20261219a"></script><!--034: 공공 API 공통 접속기(키 한 곳)-->
 <script src="/shared/use-classify.js?v=20261227b"></script><!--041: 실거래 대조·토지 선례·용도 판정-->
 <script src="/shared/addr-fix.js?v=20261225a"></script><!--037: 읍·면·동 오타 보정 + 백업 주소 조회-->
-<script src="/shared/jibun-bulk.js?v=20261225a"></script>
+<script src="/shared/jibun-bulk.js?v=20261228v"></script>
 <script src="/shared/vision-ocr.js?v=20261225a"></script>
 <script src="/shared/recent-addr.js?v=20261225a"></script><!--064: 최근 조회 주소-->
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20261228a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/shared/multi-parcel.js?v=20261228c"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261228v"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
 <script>
@@ -2284,7 +2284,7 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
     g.restore();
   }
   /* 089 — 조서·5대 요약 지도 : 정본 비율(109×66mm = 폭 760)로 필지가 62% 를 채우게, 2배 해상도로. 위성이 비면 대체 위성 → 그래도 없으면 지적도라고 적고 지적도로 */
-  function paintSheetMap(ref, wmm, hmm) {
+  function paintSheetMap(ref, wmm, hmm, want) {   /* 683 — want 'line' 이면 위성을 받지 않고 지적도로 */
     var u = ref.u || ref.c, own = (ref.all || [u]).filter(function (x) { return x.rings && x.rings.length; }).map(function (x) { return { pnu: x.pnu, no: String(x.no || '').match(/(산\s*)?\d+(-\d+)?$/) ? String(x.no).match(/(산\s*)?\d+(-\d+)?$/)[0].replace(/^산\s*/, '산 ') : x.no, mok: String(x.mok || '').replace(/^임야$/, '임'), rings: x.rings }; });
     if (!own.length) return Promise.resolve(null);
     var m = 760 / 109, W = Math.round(wmm * m), H = Math.round(hmm * m), b = bboxOfRings([].concat.apply([], own.map(function (x) { return x.rings; }))), cx = (b.minx + b.maxx) / 2, cy = (b.miny + b.maxy) / 2, z = 21.5;
@@ -2300,7 +2300,7 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
     }
     var dA = H / 2 * 156543.03392 * Math.cos(cy * RAD) / Math.pow(2, z) / 111132, dO = W / 2 * 156543.03392 / Math.pow(2, z) / 111320, key = [cx, cy, z, W, H].join('|'), C = K.state, near = (C._sm = C._sm || {});
     near[key] = near[key] || cap(K.feat('LP_PA_CBND_BUBUN', 'BOX(' + [cx - dO, cy - dA, cx + dO, cy + dA].join(',') + ')', 300), 20000).then(mapItems).catch(function () { delete near[key]; return (C.around || []).map(function (a) { return { pnu: a.pnu, no: split(a.no).no, rings: a.rings }; }); });
-    return Promise.all([near[key], tiles('vworld').then(function (ok) { return ok || tiles('esri'); })]).then(function (r) {
+    return Promise.all([near[key], want === 'line' ? false : tiles('vworld').then(function (ok) { return ok || tiles('esri'); })]).then(function (r) {
       var mode = r[1] ? 'sat' : 'line'; if (!r[1]) { g.fillStyle = '#F7F3EA'; g.fillRect(0, 0, W, H); }
       mapInk(g, { W: W, H: H, z: z, px: px, view: mode, items: r[0], own: own, lat: cy, mm: m });
       return { cv: cv, mode: mode };
@@ -2910,10 +2910,11 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
     K.preview = {
       open: function (c, res, o) {
         o = Object.assign({ adm: isAdm() }, o); var S = K.state || {}, buf = isAdm() && c.mode !== 'multi' && c.pnu === S.pnu && S.deedPdf;
-        openPrev({ label: o.label, addr: o.addr, wait: o.wait, hc: c, hr: res, ho: o, avail: UI.docAvail(c, { deedPdf: buf }), single: !(c.mode === 'multi' || (c.parcels || []).length > 1), plan: function (port, full, sel) {
+        openPrev({ label: o.label, addr: o.addr, port: o.port, wait: o.wait, hc: c, hr: res, ho: o, avail: UI.docAvail(c, { deedPdf: buf }), single: !(c.mode === 'multi' || (c.parcels || []).length > 1), plan: function (port, full, sel) {
           return deedDoc(sel && sel.deed && buf).then(function (D) { return UI.pagesOf(c, res, port, paintSheetMap, Object.assign({}, o, { sel: sel, deedPdf: D })); });
         } });
       },
+      hold: holdPrev,
       rooms: function (list, addr, c, label, o) {
         o = o || {}; openPrev({ label: label, addr: addr, port: o.port, full: o.full, hc: c, plan: function (port, full) { return chain(list, function (x) { return htmlPages(UI.onePage(x, 0, port ? 'port' : 'land', addr, c), port, x.name, full); }); } });
       }
@@ -2932,9 +2933,23 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
       }).catch(function () { toast('등기부 원문 PDF를 열지 못했습니다 — [PDF 내려받기]로 확인해 주세요'); return null; });
     }
     function chain(list, f) { var out = []; return list.reduce(function (p, x) { return p.then(function () { return f(x); }).then(function (a) { out = out.concat(a); }); }, Promise.resolve()).then(function () { return out; }); }
-    function prevMain() {
+    /* 683 — 조회가 끝나기 전에 누르면 지도·5대 서류가 빠진 옛 양식으로 떨어졌다. 다 받을 때까지 미리보기 안에서 기다렸다가 채운다 */
+    function holdPrev(o) {   /* o: { label, left() → 기다리는 말('' 이면 끝), open(세로?), max(ms) } */
+      openPrev({ label: o.label, addr: o.addr || addrNow(), hold: 1 }); var me = PV, t0 = Date.now();
+      (function tick() {
+        if (PV !== me) return; var m = !me.skip && Date.now() - t0 < (o.max || 9e8) ? o.left() : ''; if (m) { if ($('#kPvInfo').textContent !== m) $('#kPvInfo').textContent = m; setTimeout(tick, 300); return; }
+        var port = me.port; closePrev(); o.open(port);
+      })();
+    }
+    function mainLeft() {   /* 한 필지: 필지 경계·대장·이용계획이 아직이면 기다린다. 실패·예시·등기부만 화면은 기다리지 않는다 */
+      var S = K.state || {}; if (!UI || !S.addr || (S.miss && S.miss.parcel) || $('#kOut .err') || $('#kOut .sample') || $('#kVwDown') || $('#kmBox')) return '';
+      var T = '조회 중 — 끝나면 지도와 서류를 모두 담습니다'; if (!mainOn()) return T; var w = ctxS().wait; return w.parcel || w.book || w.use ? T : '';
+    }
+    function prevMain(now, port) {
+      if ($('#kmBox') && K.prevMulti) return K.prevMulti();   /* 683 — 묶음은 옛 양식으로 떨어지지 않고 늘 5대 서류로 */
+      if (now !== true && mainLeft()) return holdPrev({ label: '', max: 30000, left: mainLeft, open: function (p) { prevMain(true, p); } });
       if (!mainOn()) return prevItems(pickables(), '한페이지');
-      var c = ctxS(), res = pubRooms(UI.rooms(c)); K.preview.open(c, res, { addr: K.state.refined || addrNow(), wait: res.rooms.filter(function (x) { return !x.s; }).length });
+      var c = ctxS(), res = pubRooms(UI.rooms(c)); K.preview.open(c, res, { port: port, addr: K.state.refined || addrNow(), wait: res.rooms.filter(function (x) { return !x.s; }).length });
     }
     function prevItems(items, label) {   /* 23칸이 없는 화면(예시·등기부만)과 등기부·문자 판정 카드 */
       if (!items.length) return toast('미리 볼 항목이 없습니다');
@@ -3040,7 +3055,11 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
       function live() { return PV === me && me.run === run; }
       function lock(v) { pr.forEach(function (b) { b.disabled = v; }); }
       dropUrls(); me.shots = []; me.pages = []; lock(true); sv.textContent = '그림 만드는 중…'; rg.hidden = true; info.textContent = '쪽수 계산 중…'; shot.innerHTML = '';
+      if (me.o.hold) {   /* 683 — 조회가 끝나기를 기다리는 중 */
+        sv.textContent = '조회 중…'; info.textContent = '조회 중…'; shot.innerHTML = '<p class="pvwarn">지도와 토지·임야대장, 지적도, 토지이용계획을 받는 중입니다 <button type="button" class="pkb">받은 것만 먼저 보기</button></p>'; shot.querySelector('button').addEventListener('click', function () { me.skip = 1; });
+      }
       Array.prototype.forEach.call(document.querySelectorAll('#kPvOrient button'), function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-o') === 'port') === me.port)); });
+      if (me.o.hold) return;
       fonts().then(function () { return me.o.plan(me.port, false, sel); }).then(function (P) {
         if (!live()) return; me.pages = P; if (me.pan) me.pan.info(P.length); var n = P.length;
         if (!n) { info.textContent = '담을 내용이 없습니다'; sv.textContent = '이미지(PNG) 저장'; return; }
@@ -3334,7 +3353,7 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
     try {
       $('#kSvBack').addEventListener('click', function () { K.back1(); });
       $('#kSvBack2').addEventListener('click', function () { K.back1(); });
-      $('#kSvOne').addEventListener('click', prevMain);
+      $('#kSvOne').addEventListener('click', function () { prevMain(); });
       $('#kSvPick').addEventListener('click', function () { pickOn ? exitPick() : enterPick(); });
       $('#kSvEnd').addEventListener('click', exitPick);
       $('#kSvSel').addEventListener('click', function () {
@@ -3353,7 +3372,7 @@ html[data-kadm="0"] #rooms .room[data-i="3"],html[data-kadm="0"] #rooms .room[da
         if (on) { var it = pickMap[on.getAttribute('data-one')]; if (it) prevItems([it], it.title); }
       });
     } catch (e) { }
-    K.saveReset = function () { if (pickOn) exitPick(); if ($('#kPrev')) closePrev(); };
+    K.saveReset = function () { SNAP = null; if (pickOn) exitPick(); if ($('#kPrev')) closePrev(); };
     K.saveInfo = function () { return { items: pickables().map(function (x) { return x.id; }), pick: pickOn, pages: PV ? PV.pages.map(function (x) { return x.name; }) : [], ready: PV ? PV.shots.length : 0 }; };
     K.saveSheet = function (label) { try { var h = sheetHTML(pickables(), label || '한페이지'); return { ok: true, len: h.length, imgs: (h.match(/data:image/g) || []).length }; } catch (e) { return { ok: false, err: String((e && e.stack) || e).slice(0, 300) }; } };
 
