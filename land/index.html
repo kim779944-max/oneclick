@@ -311,7 +311,7 @@ body:not(.has-items) .need-items{display:none!important}
     <div class="opts" id="opts" role="group" aria-label="지도 옵션">
       <button type="button" data-v="line" class="on">지적도</button>
       <button type="button" data-v="sat">위성</button>
-      <button type="button" id="edgeBtn" aria-pressed="false">테두리만</button>
+      <button type="button" id="edgeBtn" aria-pressed="false">안쪽 선 없애기</button>
       <button type="button" id="numBtn" aria-pressed="false">지번숨김</button>
       <button type="button" id="fsBtn" aria-pressed="false">⛶ 전체화면</button>
     </div>
@@ -847,10 +847,8 @@ function paint(g,W,H,sc,my){
       var isIn=it.state==='in';
       path(it.rings);
       if(S.edge){
-        if(isIn){
-          g.fillStyle=dark?'rgba(255,255,255,.16)':'rgba(255,255,255,.34)'; g.fill();
-          g.strokeStyle=dark?'rgba(255,255,255,.85)':'rgba(30,42,66,.55)'; g.lineWidth=1.2*k; g.stroke();
-        }else{
+        /* 690 — 담은 필지는 안쪽 경계선을 긋지 않는다(/area/ 689 와 같다) */
+        if(!isIn){
           g.strokeStyle='rgba(255,255,255,.9)'; g.lineWidth=7*k; g.stroke();
           g.strokeStyle='#E23A2E'; g.lineWidth=4*k; g.setLineDash([9*k,6*k]); g.stroke(); g.setLineDash([]);
           var xb=it.bb||bboxOf(it.rings);
@@ -994,7 +992,7 @@ function syncRange(force){
 function selAdd(item,state){
   if(!item) return;
   var pnu=item.pnu;
-  if(!S.sel[pnu]){ S.order.push(pnu) }
+  if(!S.sel[pnu]){ S.order.push(pnu); S.order.sort() }   /* 690 — 늘 지번 번호순(고유번호 순 = 동·리 → 일반 → 산 → 본번 → 부번), /area/ 와 같다 */
   S.sel[pnu]={pnu:pnu,jibun:item.jibun,jm:item.jm,jmokHint:item.jmokHint||'',addr:item.addr,rings:item.rings,area:item.area,bb:item.bb,state:state||'in'};
   paintList(); render();
   if(SL.on) scheduleSlope();
@@ -2191,7 +2189,8 @@ $('#edgeBtn').addEventListener('click',function(){
   if(lt) lt.style.display=S.edge?'inline':'none';
   if(sw){ sw.style.display=S.edge?'none':'inline-block' }
   render();
-  toast(S.edge?'테두리만: 담은 필지 전체의 바깥 빨간 선만 그립니다':'면을 채워 그립니다');
+  this.textContent=S.edge?'안쪽 선 다시 보기':'안쪽 선 없애기';
+  toast(S.edge?'필지 사이 선을 없애고 바깥 테두리만 그립니다':'필지마다 선을 그립니다');
 });
 $('#list').addEventListener('click',function(e){
   var b=e.target.closest?e.target.closest('button[data-p]'):null;
