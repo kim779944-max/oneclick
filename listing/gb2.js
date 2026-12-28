@@ -78,7 +78,74 @@
     return o;
   }
 
+  /* 680 — 집합건물 한 호실의 전유부. 동·호를 조건으로 걸어 그 호실만 받는다(건물 전체를 받지 않는다).
+     · 호 표기가 대장마다 「1202호」「1202」「제1202호」로 달라 차례로 물어본다
+     · 같은 호가 여러 동에 있는데 동을 모르면 어느 집인지 알 수 없다 → 값을 만들지 않는다(AMBIG) */
+  function unitArea(pnu, dong, hos) {
+    var V = g.KTS_GOV || {}, k = V.dgKey || '', G2 = g.KTS_GB || {};
+    try { k = localStorage.getItem('kts_bc_dg') || k; } catch (e) { }
+    if (!pnu || !hos || !hos.length) return Promise.resolve({ st: 'NOHO' });
+    var url0 = 'https://apis.data.go.kr/1613000/BldRgstHubService/getBrExposPubuseAreaInfo?serviceKey=' + (k.indexOf('%') >= 0 ? k : encodeURIComponent(k))
+      + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu.charAt(10) === '2' ? '1' : '0')
+      + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&_type=json&numOfRows=100&pageNo=';
+    var dkey = function (t) { return String(t || '').replace(/\s+/g, '').replace(/^제/, '').replace(/동$/, ''); };
+    function page(ho, no, dn, again) {
+      var u = url0 + no + '&hoNm=' + encodeURIComponent(ho) + (dn ? '&dongNm=' + encodeURIComponent(dn) : '');
+      return fetch(V.dg ? V.dg(u) : u, { headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (j) {
+        var b = j && j.response && j.response.body; if (!b || b.totalCount == null) throw new Error('expos');      /* 오류 답을 「다 받았다」로 보지 않는다 */
+        return { all: +b.totalCount || 0, it: [].concat((b.items && b.items.item) || []) };
+      }).catch(function (e) { if (again) throw e; return page(ho, no, dn, 1); });
+    }
+    /* 한 번에 100줄 — 대단지는 같은 호수가 동마다 있어 100줄을 넘는다. 동을 알면 그 동만, 모르면 6쪽까지 끝까지 받는다.
+       다 못 받으면 합계가 틀리므로 쓰지 않는다 */
+    function rows(ho) {
+      function rest(no, all, got) {
+        if (got.length >= all) return got;
+        return no > 6 ? [] : page(ho, no).then(function (r) { return r.it.length ? rest(no + 1, all, got.concat(r.it)) : []; });
+      }
+      return page(ho, 1).then(function (r) {
+        if (r.it.length >= r.all) return r.it;
+        var d = dkey(dong), i = 0, names = d ? [d, d + '동'] : [];
+        function step() { return i >= names.length ? rest(2, r.all, r.it) : page(ho, 1, names[i++]).then(function (x) { return x.it.length && x.it.length >= x.all ? x.it : step(); }); }
+        return step();
+      }).catch(function () { return []; });
+    }
+    function one(ho) {
+      var n = String(ho).replace(/[^\dA-Za-z\-]/g, ''), names = [n + '호', n, '제' + n + '호'], i = 0;
+      function step() { return i >= names.length ? Promise.resolve([]) : rows(names[i++]).then(function (r) { return r.length ? r : step(); }); }
+      return step().then(function (r) {
+        var by = {}, ks;
+        r.forEach(function (x) {
+          var d = dkey(x.dongNm), o = by[d] || (by[d] = { ho: n + '호', juneon: 0, gongyong: 0, purps: '' });
+          if (/전유/.test(x.exposPubuseGbCdNm || '')) { o.juneon += +x.area || 0; o.purps = o.purps || x.mainPurpsCdNm || ''; } else o.gongyong += +x.area || 0;
+        });
+        ks = Object.keys(by);
+        if (dong && ks.length && !(ks.length === 1 && !ks[0])) return by[dkey(dong)] || { st: 'EMPTY' };
+        return !ks.length ? { st: 'EMPTY' } : ks.length > 1 ? { st: 'AMBIG' } : by[ks[0]];
+      });
+    }
+    return Promise.all(hos.slice(0, 6).map(one)).then(function (a) {
+      var bad = a.filter(function (x) { return x.st || !(x.juneon > 0); })[0];
+      if (bad || hos.length > 6) return { st: (bad && bad.st) || 'EMPTY' };      /* 하나라도 못 찾으면 합계를 만들지 않는다 */
+      var sum = function (k) { return Math.round(a.reduce(function (s, x) { return s + x[k]; }, 0) * 100) / 100; };
+      return { st: 'OK', pick: a, juneon: sum('juneon'), gongyong: sum('gongyong') };
+    });
+  }
+
+  /* opts.unit = {dong, hos:['1202호']} 를 주면 그 호실 전유부(expos·exposM2·gongyuM2)까지 받는다 */
   function lookup(addr, cached, opts) {
+    var u = opts && opts.unit;
+    return lookupLot(addr, cached, opts).then(function (o) {
+      if (!u || !o || !o.pnu || o.exposM2) return o;
+      return dead(unitArea(o.pnu, u.dong, u.hos), 9000, { st: 'ERR' }).then(function (ex) {
+        o = Object.assign({}, o, { expos: ex });
+        if (ex.st === 'OK') { o.exposM2 = ex.juneon; o.gongyuM2 = ex.gongyong; }
+        return o;
+      });
+    });
+  }
+
+  function lookupLot(addr, cached, opts) {
     opts = opts || {};
     var key = String(addr || '').replace(/\s+/g, ' ').trim();
     var store = LSR();

@@ -118,10 +118,104 @@
     var m = String(s || '').match(/((?:[\d,]+(?:\.\d+)?\s*(?:억|천만|백만|만|천)\s*)+)/);
     if (!m) { m = String(s || '').match(/^\s*([\d,]{1,9})/); if (!m) return null; }
     var v = parseMoney(m[1]);
+    /* 680 — 「2천5백만」은 2,500만이다(앞의 「2천」을 2천 원으로 세던 것) */
+    if (/^\s*[\d.,]+\s*천\s*\d\s*백\s*만/.test(m[1])) v = wonOf(m[1].match(/^\s*[\d.,]+\s*천\s*\d\s*백\s*만/)[0]);
     /* 349번 — 「보증금5천」처럼 「만」자를 빼고 적은 것은 5천만 원으로 읽는다 */
     if (v && v < 1e6 && /^\s*[\d.,]+\s*천\s*$/.test(m[1])) v = v * 1e4;
     return v;
   }
+  /* ---------- 융자 (680번 · 2026-12-28) ----------------------------------------
+     「융자 9억3천」 「융자/3억」 「융자금: 300,000,000원」 「은행대출 3억5」 「융자승계 3억」
+     「3억 융자」 「융자 70%」 「채권최고액 3억6천」 「무융자」 를 한 곳에서 읽는다.
+     · 「대출 5억 가능」·「대출 70%까지 가능」은 앞으로 받을 수 있는 돈이지 지금 있는 융자가 아니다 → 뺀다
+     · 「융자승계」처럼 금액이 없으면 값을 만들지 않는다(미확인)
+     → {won, pct, max(채권최고액으로 읽음), free(없다고 적힘), at, end} */
+  var W_N = '\\d[\\d,]*(?:\\.\\d+)?';
+  var W_END = '(?![\\d,.]*\\d|\\s*(?:[/\\-~]\\s*\\d|호|층|평|㎡|m|동|번|필|년|월|일|개|세대|가구|%|프로|퍼|억|천|백))';
+  var W_AMT = '(?:' + W_N + '\\s*억(?:\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*천(?:\\s*\\d\\s*백)?(?:\\s*만)?(?!\\s*/\\s*\\d)|\\s*\\d[\\d,]*\\s*(?:백\\s*만|만)|\\d{1,4}' + W_END + '|\\s*(?:\\d,\\d{3}|\\d{4})' + W_END + ')?'
+    + '|' + W_N + '\\s*천(?:\\s*\\d\\s*백)?(?:\\s*만)?|' + W_N + '\\s*백\\s*만|' + W_N + '\\s*만|\\d{1,3}(?:,\\d{3}){2,}|\\d{7,}|(?:\\d{1,3},\\d{3}|\\d{4,6})' + W_END + ')';
+  /* 금액 한 토막 → 원. 「3억5」=3억5천만 · 「3억 5,000」=3억5천만 · 「2천5백」=2,500만 · 「5000」=5,000만 */
+  function wonOf(tok) {
+    var t = String(tok || '').replace(/[\s,]/g, '').replace(/원$/, ''), v = 0, m = t.match(/^([\d.]+)억/);
+    if (m) { v = parseFloat(m[1]) * 1e8; t = t.slice(m[0].length); }
+    var eok = !!m;
+    if (!t) return v ? Math.round(v) : null;
+    if (/^\d+$/.test(t)) {
+      var n = parseInt(t, 10);
+      if (eok) return Math.round(v + (t.length === 1 ? n * 1e7 : n * 1e4));
+      return n >= 1e7 ? n : n * 1e4;
+    }
+    m = t.match(/^(?:([\d.]+)천)?(?:([\d.]+)백)?(?:([\d.]+))?만?$/);
+    if (!m) return null;
+    v += ((parseFloat(m[1]) || 0) * 1000 + (parseFloat(m[2]) || 0) * 100 + (parseFloat(m[3]) || 0)) * 1e4;
+    return v > 0 ? Math.round(v) : null;
+  }
+  var LOAN_BANK = '(?:[가-힣]{0,6}(?:은행|농협|신협|수협|축협|새마을금고|금고|캐피탈)|제?\\s*[12]\\s*금융권?)';
+  var LOAN_FILL = '(?:\\s|[-–—:：·,/()\\[\\]=~]|승계|인수|금액|금|액|잔액|원금|총액|총|합계|현재|기존|설정액|설정|비율|있음|있고|약|은|는|이|가|' + LOAN_BANK + '){0,8}?';
+  var LOAN_KEY = '(?:융자|근저당권?|저당권?|대출|담보|채무)';
+  /* 금액 뒤가 이러면 융자가 아니다 — 받을 수 있는 한도 */
+  var LOAN_NOT = /^\s*원?\s*(?:까지|정도|이상|내외|선|한도)?\s*(?:추가|신규)?\s*(?:대출|융자)?\s*(?:이|도)?\s*(?:가능|나옴|나옵|나와|됩니다|예상|받을\s*수)/;
+  var LOAN_SALE = /^\s*원?\s*(?:에\s*)?(?:매매|매도|급매|매각|전세)(?!\s*가?\s*[:：]?\s*\d)/;   /* 「융자 있음 / 3억 매매」의 3억은 매매가 */
+  var NOLOAN = /(?:융자|대출|근저당|채무|담보)\s*(?:금|액)?\s*[:：\-(]?\s*(?:전혀\s*|일절\s*)?(?:없|無|무(?![가-힣]|\s*이자|\s*조건)|무(?=입니다|임|이며)|0\s*(?:원|만)?(?![\d.,억천만%])|x(?![a-z]))|무\s*(?:융자|대출|담보|근저당)/i;
+  function loanOf(text) {
+    var s = ' ' + String(text || '').replace(/\u00a0/g, ' ').replace(/[＼／]/g, '/').replace(/％/g, '%').replace(/\r/g, ''), r = { won: null, pct: null, max: false, free: false, at: 0, end: 0 };
+    function scan(src, ok) {
+      var re = new RegExp(src, 'g'), m;
+      while ((m = re.exec(s))) {
+        var end = m.index + m[0].length, pre = s.slice(Math.max(0, m.index - 6), m.index + (m[0].length - m[0].replace(/^[\s/,·\n]+/, '').length));
+        if (!/무\s*$/.test(pre) && !LOAN_NOT.test(s.slice(end, end + 24)) && !(/[\n/,]|있|승계/.test(m[0].slice(1)) && LOAN_SALE.test(s.slice(end, end + 24))) && (!ok || ok(m, pre, s.slice(end, end + 6)))) return { v: m[1], at: Math.max(0, m.index - 1), end: end - 1 };
+        re.lastIndex = m.index + 1;
+      }
+      return null;
+    }
+    function won(h, max) { var v = h && wonOf(h.v); if (!v) return false; r.won = v; r.max = !!max; r.at = h.at; r.end = h.end; return true; }
+    var pc = function (m) { var v = parseFloat(m[1]); return v >= 10 && v <= 100; };        /* 10% 아래는 금리다 */
+    if (!won(scan(LOAN_KEY + LOAN_FILL + '(' + W_AMT + ')'))
+      && !won(scan('융\\s*(' + W_N + '\\s*(?:억|천)(?:\\s*' + W_N + '\\s*천)?(?:\\s*만)?)'))
+      && !won(scan('(?:^|[\\s/,·])(' + W_AMT + ')\\s*원?\\s*(?:융자|대출)(?=\\s*(?:승계|있|안고|끼고|포함|인수|$|[/,\\n·.)]))', function (m, pre) { return !/(?:매|매가|매매|매매가|급매|보증금|보|가격|분양가)\s*[:：]?\s*$/.test(pre); }))) {
+      var h = scan(LOAN_KEY + LOAN_FILL + '(\\d{1,3}(?:\\.\\d+)?)\\s*(?:%|프로|퍼센트)', pc);
+      if (h) { r.pct = parseFloat(h.v); r.at = h.at; r.end = h.end; }
+      else if (!won(scan('채권\\s*최고\\s*액?' + LOAN_FILL + '(' + W_AMT + ')'), true))
+        won(scan(LOAN_BANK + '\\s*[:：]?\\s*(' + W_AMT + ')', function (m, pre, next) { return !/층\s*$|\d\s*호\s*$/.test(pre) && !/^\s*(?:원\s*)?\//.test(next) && !/금융/.test(m[0]); }));
+    }
+    r.free = !r.won && !r.pct && NOLOAN.test(s);
+    return r;
+  }
+
+  /* ---------- 호실(집합건물) 면적 (680번) — 전용·공급·계약·대지권을 라벨로만 가른다 ---------- */
+  function unitAreas(text) {
+    var s = ' ' + String(text || '').replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' '), o = { excl: null, supply: null, contract: null, land: null, any: null, multi: false }, exs = [];
+    var U = '\\s*(㎡|m2|m²|제곱미터|평방미터|평방|평(?!당|수|균|방))', V = '([\\d,]+(?:\\.\\d+)?)' + U, SEP = '\\s*[:：=\\-]?\\s*(?:약\\s*)?';
+    var EX = '(?:전용|전유|실평수|실면적|실사용)', SU = '(?:공급|총\\s*분양|분양)', LAB = '\\s*(?:면적|평수|부분)?';
+    function m2(n, u) { var v = parseFloat(String(n).replace(/,/g, '')); return !(v > 0) ? null : Math.round((/^평(?!방)/.test(u || '') ? v * UNIT_FROM_PY : v) * 100) / 100; }
+    function key(w) { return /전|실/.test(w) ? 'excl' : /계약/.test(w) ? 'contract' : 'supply'; }
+    function take(k, re, fn) {
+      s = s.replace(new RegExp(re, 'gi'), function () { var a = arguments, v = fn ? fn(a) : m2(a[1], a[2]); if (v && k && o[k] == null) o[k] = v; if (v && k === 'excl') exs.push(v); return ' ; '; });
+    }
+    /* 「공급/전용 112/84㎡」 */
+    take('', '(' + SU + '|' + EX + '|계약)' + LAB + '\\s*[/·]\\s*(' + EX + '|' + SU + '|계약)' + LAB + SEP + '([\\d,.]+)' + U + '?\\s*[/·]\\s*' + V, function (a) {
+      var u = a[4] || a[6]; [[a[1], a[3], u], [a[2], a[5], a[6]]].forEach(function (x) { var k = key(x[0]); if (o[k] == null) o[k] = m2(x[1], x[2]); }); return null;
+    });
+    /* 대지권 — 「1234.5분의 23.4」 「23.4/1234.5」 「대지지분 12평」 */
+    var LD = '(?:대지권|대지\\s*지분|토지\\s*지분)\\s*(?:면적|비율)?' + SEP;
+    take('land', LD + '[\\d,.]+\\s*(?:㎡|m2|m²)?\\s*분의\\s*([\\d,]+(?:\\.\\d+)?)\\s*(㎡|m2|m²)?', function (a) { return m2(a[1], '㎡'); });
+    take('land', LD + '([\\d,]+(?:\\.\\d+)?)\\s*(?:㎡|m2|m²)?\\s*/\\s*[\\d,]+(?:\\.\\d+)?\\s*(?:㎡|m2|m²)?', function (a) { return m2(a[1], '㎡'); });
+    take('land', LD + V);
+    /* 「84.9㎡(전용)」 */
+    take('', V + '\\s*\\(\\s*(전용|전유|공급|분양|계약)\\s*(?:면적)?\\s*\\)', function (a) { var k = key(a[3]); if (o[k] == null) o[k] = m2(a[1], a[2]); return null; });
+    take('excl', '[^가-힣]' + EX + LAB + SEP + '\\(?' + V);
+    take('supply', SU + LAB + SEP + '\\(?' + V);
+    take('contract', '계약' + LAB + SEP + '\\(?' + V);
+    take('', '(?:공용|공유)' + LAB + SEP + '\\(?' + V, function () { return null; });
+    /* 단위를 빼고 쓴 「전용84」「전용 59.97」 — 국민주택 규모·소수 두 자리만 ㎡로 본다 */
+    take('excl', '[^가-힣]전용' + LAB + SEP + '(\\d{2,3}\\.\\d{1,2}|49|59|74|84|101|114)(?![\\d.,]|\\s*(?:평|%|억|만|천|세대|호|대))', function (a) { return m2(a[1], '㎡'); });
+    /* 라벨 없는 면적 하나 — 대지·토지·건평이 붙은 것은 뺀다 */
+    s = s.replace(new RegExp('(?:대지|토지|건평|연면적|부지)' + LAB + SEP + V, 'gi'), ' ');
+    var m = s.match(new RegExp(V, 'i')); if (m) o.any = m2(m[1], m[2]);
+    o.multi = exs.some(function (v) { return Math.abs(v - exs[0]) > exs[0] * 0.03; });      /* 전용면적이 서로 다른 호실 여럿 */
+    return o;
+  }
+
   function areaChunk(num, unit) {
     var v = parseFloat(cleanNum(num));
     if (!isFinite(v) || v <= 0) return null;
@@ -152,9 +246,9 @@
     /* 층수 — 「(5층)」·「지상 5층」 — 20층을 넘는 숫자는 연도·금액으로 본다 */
     m = s.match(/(?:지상|지층)?\s*\(?\s*(\d{1,2})\s*층/);
     if (m) { var fl = parseInt(m[1], 10); if (fl > 0 && fl < 100) out.floor = fl; }
-    /* 융자 — 「융자9억3천」·「융자 9억 3천만」 */
-    m = s.match(/(?:융자금|융자|근저당|저당|대출)\s*(?:승계|금액|잔액)?\s*[-–—:：·]?\s*((?:[\d,]+(?:\.\d+)?\s*(?:억|천만|백만|만|천)\s*)+)/);
-    if (m) { var ln = moneyChunk(m[1]); if (ln) out.loan = ln; }
+    /* 융자 — 680번에서 loanOf() 로 옮겼다(변형 표기·비율·채권최고액·없음) */
+    var ln = loanOf(text);
+    if (ln.won) out.loan = ln.won;
     /* 보증금 — 「/보)1억2천」·「보증금 3,000만」 */
     m = s.match(/(?:보증금|보증|보)\s*[)\]）]?\s*[-–—:：·]?\s*((?:[\d,]+(?:\.\d+)?\s*(?:억|천만|백만|만|천)\s*)+)/);
     if (m) { var dp = moneyChunk(m[1]); if (dp) out.deposit = dp; }
@@ -628,7 +722,9 @@
     var flat = text.replace(/([\d,.]+)\s*평방/g, '$1㎡');
     var noHo = flat.replace(/(\d{1,4})\s*호\s*([\d,.]+)\s*(?:㎡|m2|m²|제곱미터|평)/g, ' ')
       .replace(/호실별[^\n]*/g, ' ');
-    var mk = marked(flat);
+    var mk = marked(flat), LN = loanOf(text), UA = unitAreas(text);
+    /* 680 — 매매가를 고를 때 융자 금액이 섞이지 않게 융자 토막을 뺀 글을 본다(「급매 7억5천 융자 1억8천」→ 7.5억) */
+    var noLn = LN.won ? text.slice(0, LN.at) + ' ' + text.slice(LN.end) : text;
 
     var addrRaw = addrFromTokens(text);
     var addr = normAddr(addrRaw);
@@ -675,13 +771,17 @@
     var price = null;
     if (mk.sale) price = mk.sale;
     if (deal === '매매' && !price) {
-      var cand = lines.filter(function (l) { return /매매|매가|급매|분양|가격|매도/.test(l); });
-      if (!cand.length) cand = lines.filter(function (l) { return /억|만원|천만/.test(l) && !/㎡|평/.test(l); });
-      if (!cand.length) cand = [noArea];
+      var lines2 = noLn.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
+      var cand = lines2.filter(function (l) { return /매매|매가|급매|분양|가격|매도/.test(l); });
+      if (!cand.length) cand = lines2.filter(function (l) { return /억|만원|천만/.test(l) && !/㎡|평/.test(l); });
+      if (!cand.length) cand = [LN.won ? noLn : noArea];
       for (var i = 0; i < cand.length && !price; i++) price = parseMoney(cand[i].replace(/[\d,]+(?:\.\d+)?\s*(?:㎡|m2|m²|평)/gi, ' '));
-      if (!price) price = parseMoney(noArea);
+      if (!price) price = parseMoney(LN.won ? noLn.replace(/[\d,]+(?:\.\d+)?\s*(?:㎡|m2|m²|제곱미터|평)/gi, ' ') : noArea);
+      /* 「융자승계 ⏎ 3억5천」처럼 줄이 바뀐 금액 하나뿐이면 그것은 매매가다 */
+      if (!price && LN.won && /\n/.test(text.slice(LN.at, LN.end))) { price = LN.won; LN = { won: null, pct: null, max: false, free: false }; }
     }
     if (deal !== '매매' && dep != null) price = dep;
+    var loan = LN.won || (LN.pct && price && deal === '매매' ? Math.round(price * LN.pct / 100) : null);
 
     /* 357 — 층별 임대차 표 + 합계 */
     var lease = leaseOf(text);
@@ -734,7 +834,8 @@
     return {
       kind: kind, addr: addr, addrRaw: addrRaw, areaM2: area.m2, areaP: area.p,
       price: price, dealType: deal, deposit: dep, monthly: mon,
-      landM2: mk.landM2 || null, buildM2: mk.buildM2 || null, floor: mk.floor || null, loan: mk.loan || null,
+      landM2: mk.landM2 || null, buildM2: mk.buildM2 || null, floor: mk.floor || null, loan: loan,
+      loanFree: LN.free, loanPct: LN.pct, loanMax: LN.max, unitArea: UA,
       tags: tags, phone: phone, title: title, region: region,
       lease: lease.rows.length ? lease.rows : null, interest: mk.interest || null,
       zone: zoneOfText(text), sender: senderOf(text),
@@ -746,6 +847,7 @@
 
   /* 397 — 임대차 표준 파서도 함께 내보낸다. listing/gold.js · poster.js 가 이 한 벌을 쓴다(파서 통일) */
   g.KTS_PARSE = { parse: parse, parseMoney: parseMoney, parseArea: parseArea, normAddr: normAddr, normUrl: normUrl,
+    loanOf: loanOf, wonOf: wonOf, unitAreas: unitAreas,
     cleanToken: cleanToken, hosil: hoSil, invest: investOf,
     lease: leaseTable, leaseLines: leaseLines, leaseAmt: leaseAmt, leaseOf: leaseOf };
 })(window);

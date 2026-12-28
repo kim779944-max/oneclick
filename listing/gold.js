@@ -285,7 +285,7 @@
      · 매매가나 융자가 비어 있으면 없는 값을 만들지 않고 「확인 필요」로 남긴다. */
   var RATE = 0.045;
   /* 2026-12-23 대표님: 대출을 모르면 0원으로 치지 않는다 → 「미확인」. 글에 「융자 없음」이라고 적혔거나 직접 넣었을 때만 없는 것으로 본다 */
-  var NOLOAN = /(?:융자|대출|근저당|채무|담보)\s*(?:금|액)?\s*[:：]?\s*(?:없|無|0\s*원?(?![\d.,억천만])|x(?![a-z]))|무\s*융자|무\s*대출|무\s*담보/i;
+  var NOLOAN = /(?:융자|대출|근저당|채무|담보)\s*(?:금|액)?\s*[:：\-(]?\s*(?:전혀\s*|일절\s*)?(?:없|無|무(?![가-힣]|\s*이자|\s*조건)|무(?=입니다|임|이며)|0\s*(?:원|만)?(?![\d.,억천만%])|x(?![a-z]))|무\s*(?:융자|대출|담보|근저당)/i;
   function noLoanOf(it) { return !!(it.noLoan || it.loan === 0 || NOLOAN.test(String(it.raw || ''))); }
   function rightsOf(it, sale, loan, L) {
     var none = !loan && noLoanOf(it), unk = !loan && !none;
@@ -360,6 +360,33 @@
     b.tagline = '교환급매물.com · KTS 원클릭';
     return b;
   }
+  /* ---------------- 집합건물 호실 (680) ----------------
+     it.unit = {excl, supply, contract, land, any(구분 없는 면적) — 모두 ㎡, text(직접 적은 면적), src:'대장'|'글', dong} */
+  function m2py(v) { return num(v, 2) + '㎡ (' + num(Math.round(v / 3.305785)) + '평)'; }
+  function unitBld(items, U, kind) {
+    items = (items || []).filter(Boolean);
+    if (items.length < 2) return items[0] || null;
+    var key = function (t) { return String(t || '').replace(/^제/, '').replace(/동$/, '').trim(); }, d = key(U.dong);
+    var hit = d && items.filter(function (x) { return key(x.dongNm) === d; })[0];
+    if (hit) return hit;
+    /* 동을 모르면 종류가 맞는 동을 고르고, 동마다 층수가 다르면 층수는 비운다 */
+    var home = /아파트|빌라|다세대|연립/.test(kind || ''), same = items.filter(function (x) { return !home || /공동주택|다세대|연립|아파트/.test([x.mainPurpsCdNm, x.etcPurps].join(' ')); });
+    if (!same.length) return null;
+    var o = Object.assign({}, same[0]);
+    ['grndFlrCnt', 'ugrndFlrCnt', 'useAprDay', 'strctCdNm', 'mainPurpsCdNm'].forEach(function (k) { if (same.some(function (x) { return x[k] !== o[k]; })) o[k] = ''; });
+    return o;
+  }
+  function unitSpecs(U, sale) {
+    var list = [['전유면적', U.excl, '전유 평당 '], ['공급면적', U.supply, '공급 평당 '], ['계약면적', U.contract, '계약 평당 ']].filter(function (x) { return x[1]; });
+    var from = U.src === '대장' ? '건축물대장 전유부 기준' : '받은 글 기준', main, rest = list.slice(1), base = list[0];
+    if (U.text) { main = { ic: 'land', lab: '면적', val: U.text, note: '호실 기준' }; rest = list; base = null; }
+    else if (base) main = { ic: 'land', lab: base[0], val: m2py(base[1]), note: base[0] === '전유면적' ? from : '받은 글 기준' };
+    else if (U.any) { main = { ic: 'land', lab: '면적', val: m2py(U.any), note: '전용·공급 구분 확인' }; base = ['', U.any, '평당 ']; }
+    else main = { ic: 'land', lab: '전유면적', val: '—', note: '전유면적 확인 필요' };
+    if (U.land) rest = rest.concat([['대지권', U.land]]);
+    var sub = rest[0] ? { ic: 'area', lab: rest[0][0], val: m2py(rest[0][1]), note: rest[1] ? rest[1][0] + ' ' + num(rest[1][1], 2) + '㎡' : (U.src === '대장' && rest[0][0] === '계약면적' ? '전유+공용(대장)' : '') } : { ic: 'area', lab: '공급면적', val: '—', note: '' };
+    return { main: main, sub: sub, py: base && sale ? base[2] + won(Math.round(sale / (base[1] / 3.305785))) : '' };
+  }
   function model(it, me) {
     it = it || {};
     me = me || {};
@@ -368,9 +395,13 @@
     var b0 = (b.items && b.items[0]) || {};
     var zone = zoneOf(gb) || it.zone || '';
     /* 392 — 브이월드가 멈춰도 건축물대장의 대지면적(platArea)으로 면적 칸을 채운다 */
-    var areaM2 = +(it.areaM2 || (it.landM2 || 0) || ch.lndpclAr || b0.platArea || 0) || null;
+    /* 680 — 집합건물 한 호실(it.unit)이면 건물 전체의 대지면적·연면적·공시지가 총액을 이 물건의 값으로 쓰지 않는다.
+       건물 표제부에서는 사용승인일·주용도·구조·층수만 가져온다 */
+    var U = it.unit || null;
+    if (U) b0 = unitBld(b.items, U, it.kind) || {};
+    var areaM2 = U ? null : +(it.areaM2 || (it.landM2 || 0) || ch.lndpclAr || b0.platArea || 0) || null;
     var vwDown = (it.gbSt === 'PARTIAL') || (gb.st === 'PARTIAL');
-    var gross = +(it.buildM2 || b0.totArea || 0) || null;
+    var gross = U ? null : +(it.buildM2 || b0.totArea || 0) || null;
     var jiga = jigaOf(gb) || (+it.jiga || null);
     var jimok = ch.lndcgrCodeNm || '';
     var L = leasesOf(it);
@@ -397,8 +428,17 @@
       { ic: 'grid', lab: '구성', val: L.rows.length ? '총 ' + L.rows.length + '실' : (it.hosil && it.hosil.length ? '총 ' + it.hosil.length + '실' : ((L.sumDep || L.sumRent) ? '임대 중' : '—')), note: [L.sumDep ? '보증금 ' + eok(L.sumDep * 1e4) : '', L.sumRent ? '월 ' + eok(L.sumRent * 1e4) : ''].filter(Boolean).join(' · ') || '임대차 표 참고' }
     ];
 
+    var UM = U ? unitSpecs(U, sale) : null;
+    if (UM) {
+      specs[0] = UM.main;
+      specs[3] = UM.sub; specs[3].note = [UM.sub.note, builtY ? builtY + '년' : ''].filter(Boolean).join(' · ') || (UM.sub.val === '—' ? '받은 글에 없음' : '호실 기준');
+      if (jiga) specs[4].note = '㎡당 토지 단가';
+      if (!L.rows.length) specs[5].val = (it.hosil && it.hosil.length > 1 ? it.hosil.length : 1) + '개 호실';
+      if (!L.sumDep && !L.sumRent) specs[5].note = '집합건물 호실 기준';
+    }
+
     var metrics = [
-      { ic: 'bank', lab: '대출', val: loan ? won(loan) : (RIGHTS.unk ? '미확인' : '없음'), note: loan && sale ? '매매가 대비 ' + Math.round(loan / sale * 100) + '%' : (RIGHTS.unk ? '등기부 확인 필요' : '융자 없음 표기') },
+      { ic: 'bank', lab: '대출', val: loan ? won(loan) : (RIGHTS.unk ? '미확인' : '없음'), note: loan && it.loanMax ? '채권최고액 기준' + (sale ? ' · ' + Math.round(loan / sale * 100) + '%' : '') : loan && sale ? '매매가 대비 ' + Math.round(loan / sale * 100) + '%' : (RIGHTS.unk ? '등기부 확인 필요' : '융자 없음 표기') },
       { ic: 'wallet', lab: '보증금 합계', val: dep ? won(dep) : '—', note: L.rows.length ? L.rows.length + '실 합계' : '임대차 합계' },
       { ic: 'cal', lab: '월세 합계', val: rent ? '월 ' + won(rent) : '—', note: rent ? '연 ' + won(rent * 12) : '월세 없음' },
       { ic: 'bal', lab: '실투자금', val: (LU && it.realInvest == null) ? '미확인' : (realInvest ? won(realInvest) : '—'), note: (LU && it.realInvest == null) ? '대출 확인 뒤 계산' : (realInvest && rent) ? '단순 수익률 연 약 ' + (Math.round(rent * 12 / realInvest * 1000) / 10) + '%' : '보증금·대출 제외' }
@@ -408,6 +448,7 @@
     var mkt = [
       py ? '대지 평당 ' + won(py) : '',
       pyB ? '연면적 평당 ' + won(pyB) : '',
+      UM ? UM.py : '',
       builtY ? builtY + '년 준공' : '',
       it.mktNote || ''
     ].filter(Boolean).slice(0, 3);

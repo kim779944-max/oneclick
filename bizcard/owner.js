@@ -189,5 +189,5 @@
     take: function (list) { var S = state(), have = {}; ((S && S.items) || []).forEach(function (x) { have[x.id] = 1; if (x.bc) have[x.bc] = 1; }); var add = (list || []).filter(function (x) { return x && x.id && !mineId(x.id) && !have[x.id]; }); return stash(add); }
   };
   ((state() || {}).items || []).forEach(function (x) { if (mineId(x.id) && !x.ed) base[x.id] = fields(x); });
-  var s = document.createElement('script'); s.src = '/listing2/v2/card.js?v=20261224n'; s.onload = function () { sync(true); }; document.head.appendChild(s);
+  var s = document.createElement('script'); s.src = '/listing2/v2/card.js?v=20261228u'; s.onload = function () { sync(true); }; document.head.appendChild(s);
 })(window);
