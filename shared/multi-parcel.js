@@ -9,22 +9,66 @@
 (function (w) {
   'use strict';
   if (w.KTS_MULTI) return;
-  var MULTI_MAX = 10, IMG_MAX = 5, PY = 3.305785;
+  var MULTI_MAX = 300, MULTI_GAP_MS = 200, RETRY_MS = 800, DOWN_STOP = 5, IMG_MAX = 5, PY = 3.305785;
   var J = w.KTS_JIBUN, V = w.KTS_VISION;
   var SAFE = '사진·스캔 PDF는 글자 인식을 위해 AI 서버로 보내며, 서버는 저장·기록하지 않고 읽은 결과만 돌려줍니다.<br>글자 레이어가 있는 PDF는 이 기기 안에서만 읽습니다.';
 
   /* ---------- 글 → 지번 목록 ---------- */
   /* 주소창에 자주 쓰는 꼴만 더 받아 준다: '신하리 162, 163'(본번만) · '75-70,175-232'(띄어쓰기 없음) · '75-70번지' · 끝 마침표.
      파서(640)는 그대로 두고, 앞 동·리를 번지마다 붙여 다시 물을 뿐이다. 면적·금액·층·호 앞 숫자는 건드리지 않는다. */
-  var CHAIN = /([가-힣]+\d{0,2}(?:리|동|가))\s*((?:산\s*)?\d{1,5}(?:-\d{1,5})?(?:\s*[,·\/;\n]\s*(?:산\s*)?\d{1,5}(?:-\d{1,5})?)+)(?!\d|,\d{3}|\.\d|\s*(?:평|㎡|m2|원|만|억|층|호|동|번|필|세|가|%))/g;
+  var CHAIN = /([가-힣]+\d{0,2}(?:리|동|가))\s*((?:산\s*)?\d{1,5}(?:-\d{1,5})?(?:\s*[,·\/;\n]\s*(?:산\s*)?\d{1,5}(?:-\d{1,5})?)+)(?!\d|,\d{3}|\.\d|[ \t]*(?:평|㎡|m2|원|만|억|층|호|동|번|필|세|가|%)(?![가-힣]*(?:시|군|구|도)(?:\s|$)))/g;   /* 676 — 다음 줄·다음 낱말이 '가평군·원주시'로 시작해도 끝 번지를 버리지 않는다 */
   function loose(v) {
     return String(v).replace(/(\d)\s*번지(?=[\s,.]|$)/g, '$1').replace(/(\d)\.(?=\s|$)/g, '$1').replace(CHAIN, function (_, d, list) {
       return list.split(/\s*[,·\/;\n]\s*/).map(function (x) { return d + x.replace(/\s+/g, ''); }).join(', ');
     });
   }
+  /* 676 — '…동·리 162' 처럼 본번만 띄어 쓴 줄. 줄 전체가 행정구역 이름 + 번지일 때만 붙인다(호수·층·금액 줄은 건드리지 않는다) */
+  function glueLine(v) {
+    /* 한 줄에 이어 붙은 '…리 산106 강원특별자치도 … 리 100'(PDF 글자)은 다음 주소 앞에서 줄을 나눈다 */
+    v = String(v).replace(/(\d)[ \t\u00a0]+(?=(?:(?:[가-힣]+(?:도|시|군|구|읍|면)|서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)[ \t\u00a0]+)+[가-힣]+\d{0,2}(?:리|동|가)[ \t\u00a0]*(?:산\s*)?\d)/g, '$1\n');
+    var L = v.split(/([\n,;])/), RX = /^(\s*(?:[가-힣]+\d{0,2}\s+)*)([가-힣]+\d{0,2}(?:리|동|가))\s+(산\s*)?(\d{1,5}(?:-\d{1,5})?)\s*[,.;]?\s*$/, seen = {};
+    L.forEach(function (ln) { var m = ln.match(RX); if (m && m[1].trim()) seen[m[2]] = 1; });   /* 앞에 읍·면·시·군이 붙어 나온 적 있는 동·리만 — '관리동 101' 같은 건물 이름은 뺀다 */
+    return L.map(function (ln) {
+      var m = ln.match(RX);
+      if (!m || !seen[m[2]] || J.level(m[2]) !== 5 || !m[1].split(/\s+/).filter(Boolean).every(function (x) { return J.level(x) || SIDO.test(x); })) return ln;
+      return m[1] + m[2] + (m[3] ? '산' : '') + m[4];
+    }).join('');
+  }
+  var SIDO = /^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)$/;
+  /* 676 — 공용 파서는 60필지에서 끊는다. 끊기면 줄·토막 단위로 나눠 이어 읽고, 앞 동·리는 다음 덩어리로 넘긴다 */
+  function parseAll(v, base) {
+    var r = J.parse(v, base); if (!r.cut) return r.items;
+    var A = [], out = [], seen = {}, s = 0, ctx = base || '';
+    String(v).split(/\r?\n/).forEach(function (ln) {
+      if (!J.parse(ln, 'x').cut) { A.push(ln); return; }
+      var t = ln.split(/([,;|])/), c = '', n = 0;   /* 한 줄에 60개가 넘는 줄만 토막낸다 */
+      t.forEach(function (x, i) { c += x; if (/^[,;|]$/.test(x) && ++n % 30 === 0) { A.push(c); c = ''; } }); if (c) A.push(c);
+    });
+    function part(e) { return J.parse(A.slice(s, e).join('\n'), ctx); }
+    while (s < A.length) {
+      var lo = s + 1, hi = Math.min(A.length, s + 400), e;
+      while (lo < hi) { var mid = Math.ceil((lo + hi) / 2); if (part(mid).cut) hi = mid - 1; else lo = mid; }
+      e = lo; if (e < A.length) while (e > s + 1 && !/\d/.test(A[e - 1])) e--;   /* 뒤에 남은 동·리 이름 줄은 다음 덩어리 머리로 */
+      var a = part(e).items;
+      a.forEach(function (x) { if (!seen[x.q]) { seen[x.q] = 1; out.push(x); } });
+      if (a.length) ctx = a[a.length - 1].pre; s = e;
+    }
+    return out;
+  }
+  var lastCut = { cut: false, total: 0, max: MULTI_MAX };
+  function counted(a) { lastCut = { cut: a.length > MULTI_MAX, total: a.length, max: MULTI_MAX }; if (w.KTS_MULTI) w.KTS_MULTI.lastCut = lastCut; return a; }   /* 배열은 자르지 않고 돌려준다 — 300 넘는 몫은 화면이 '이어서 조회'로 받는다 */
   function read(v) {
-    var a = J.parse(v, '').items, b = J.parse(loose(v), '').items;
-    return b.length >= 2 && b.length > a.length ? b : a;
+    v = String(v == null ? '' : v);
+    var a = parseAll(v, ''), b = parseAll(loose(glueLine(v)), '');
+    return counted(b.length >= 2 && b.length > a.length ? b : a);
+  }
+  /* 676 — ?q=주소1|주소2|… : 이미 확정된 주소라 토막 그대로 쓴다. 토막마다 번지가 있을 때만 목록으로 본다 */
+  function fromQuery(q) {
+    var a = String(q || '').split('|').map(function (x) { return x.replace(/\s+/g, ' ').trim(); }).filter(Boolean), seen = {};
+    if (a.length < 2 || !a.every(function (x) { return /[가-힣]\s*(산\s*)?\d+(?:-\d+)?$/.test(x); })) return null;
+    return counted(a.filter(function (x) { if (seen[x]) return false; seen[x] = 1; return true; }).map(function (x) {
+      var m = x.match(/^(.*?)\s*(산\s*)?(\d+(?:-\d+)?)$/); return { q: x, jb: (m[2] ? '산 ' : '') + m[3], pre: m[1], no: m[3], jm: m[2] ? '산' : '' };
+    }));
   }
   /* 글 속 첫 행정구역 줄(… 동·리까지) */
   function zoneOf(t) {
@@ -77,7 +121,7 @@
       if (out.length) return out;
     }
     var c = noNames(text, base);
-    out = J.parse(c.text, base).items;
+    out = parseAll(c.text, base); var alt = parseAll(loose(glueLine(c.text)), base); if (alt.length >= 2 && alt.length > out.length) out = alt;
     if (c.unsure) out.forEach(function (x) { x.un = true; });
     return out;
   }
@@ -99,7 +143,7 @@
   /* /area/?q= 목록 — 같은 동·리가 이어지면 번지만 적어 주소를 짧게 한다(/area/ 가 앞머리를 이어받는다) */
   function areaUrl(list) {
     var last = '', out = [];
-    list.slice(0, 60).forEach(function (q) {
+    list.slice(0, MULTI_MAX).forEach(function (q) {
       var m = String(q).trim().match(/^(.*?)\s*(산\s*)?(\d+(?:-\d+)?)$/);
       if (!m) { out.push(q); last = ''; return; }
       var no = (m[2] ? '산' : '') + m[3];
@@ -108,7 +152,158 @@
     return '/area/?q=' + encodeURIComponent(out.join(', '));
   }
 
-  var CSS = '#kakao,header{--km-l:#2a3b62;--km-b:#131c35;--km-f:#0f1730;--km-s:#9aa8c4;--km-a:#ff6b00;--km-w:#33290a;--km-wt:#ffd24d}'
+  function pdfPages(f, room, say) {   /* 스캔 PDF — 앞쪽만 그림으로 */
+    return f.arrayBuffer().then(function (buf) {
+      return w.pdfjsLib.getDocument({ data: buf, isEvalSupported: false, cMapUrl: '/rights/vendor/cmaps/', cMapPacked: true }).promise;
+    }).then(function (d) {
+      var n = Math.min(d.numPages, room);
+      say('스캔 PDF라 앞 ' + n + '쪽만 그림으로 바꿔 읽습니다… (20~30초쯤 걸립니다)');
+      return V.fit(function (max, q) {
+        var out = [], p = Promise.resolve();
+        for (var i = 1; i <= n; i++) (function (i) {
+          p = p.then(function () { return d.getPage(i); }).then(function (pg) {
+            var v = pg.getViewport({ scale: 1 }); v = pg.getViewport({ scale: max / Math.max(v.width, v.height) });
+            var cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = Math.round(v.width); cv.height = Math.round(v.height);
+            g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+            return pg.render({ canvasContext: g, viewport: v }).promise.then(function () { out.push(cv.toDataURL('image/jpeg', q)); cv.width = cv.height = 0; });
+          });
+        })(i);
+        return p.then(function () { return out; });
+      }).then(function (a) { try { d.destroy(); } catch (e) { } return a; });
+    });
+  }
+
+  /* =====================================================================
+     676 — /gongbu/·/appraisal/ 가 같이 쓰는 한 벌: 파일 읽기 · 여러 필지 담기 칸 · 한 필지씩 조회 줄
+     ===================================================================== */
+  function escH(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function shortQ(q) { var a = String(q).split(' '), i = a.length - (a[a.length - 2] === '산' ? 3 : 2); return a.slice(Math.max(0, i)).join(' '); }
+  function kindOf(f) {
+    var n = String(f.name || '').toLowerCase();
+    return f.type === 'application/pdf' || (!f.type && /\.pdf$/.test(n)) ? 'pdf' : /^image\/(jpeg|png|webp)$/.test(f.type) || (!f.type && /\.(jpe?g|png|webp)$/.test(n)) ? 'img' : '';
+  }
+  function readFiles(list, h, say) {   /* 사진·PDF → { list, say, err } */
+    var fs = Array.prototype.slice.call(list || []), imgs = fs.filter(function (f) { return kindOf(f) === 'img'; }), pdfs = fs.filter(function (f) { return kindOf(f) === 'pdf'; });
+    if (!imgs.length && !pdfs.length) return Promise.resolve({ list: [], say: '', err: '사진(JPG·PNG·WEBP) 또는 PDF만 올릴 수 있습니다' });
+    var found = [], shots = [], bad = '', msg = '', b0 = '';
+    if (imgs.length > IMG_MAX) { msg = '사진은 한 번에 ' + IMG_MAX + '장까지입니다 — 앞 ' + IMG_MAX + '장만 읽었습니다'; imgs = imgs.slice(0, IMG_MAX); }
+    else if (imgs.length + pdfs.length < fs.length) msg = '사진(JPG·PNG·WEBP)·PDF 가 아닌 파일은 빼고 읽었습니다';
+    var p = imgs.length ? V.pack(imgs).then(function (a) { shots = a; }, function () { bad = 'img'; }) : Promise.resolve();
+    pdfs.forEach(function (f) {
+      p = p.then(function () { say('PDF 글자를 이 기기 안에서 읽는 중…'); return w.KTS_DEED.pdfText(f); }).then(function (t) {
+        t = clean(t); var z = h || zoneOf(t.split('\n')[0]), a = t.replace(/\s/g, '').length < 30 ? [] : readPdf(t, z);
+        if (a.length) { found = found.concat(a); return; }
+        b0 = b0 || z; var room = IMG_MAX - shots.length; if (room < 1) { msg = '사진·스캔 쪽은 합쳐서 ' + IMG_MAX + '장까지만 읽습니다'; return; }
+        return pdfPages(f, room, say).then(function (s) { shots = shots.concat(s); });
+      }).catch(function () { bad = bad || 'pdf'; });
+    });
+    return p.then(function () {
+      if (!shots.length) return;
+      say('사진 ' + shots.length + '장에서 지번을 읽는 중… (20~30초쯤 걸립니다)');
+      return V.run(shots, h || b0).then(function (j) { found = found.concat(rowsToItems(j, h || b0)); }, function (e) { bad = e.message; });
+    }).then(function () {
+      var seen = {}, m = bad === 'pdf' ? 'PDF를 열지 못했습니다 — 암호가 걸렸는지 확인하거나 지번을 직접 붙여넣어 주세요' : bad ? V.say(bad) : '';
+      found = found.filter(function (x) { if (seen[x.q]) return false; seen[x.q] = 1; return true; });
+      return { list: found, say: [msg, found.length && m && '일부 파일은 읽지 못했습니다: ' + m].filter(Boolean).join(' · '), err: found.length ? '' : m || '파일에서 지번을 찾지 못했습니다 — 지번을 직접 붙여넣어 주세요' };
+    });
+  }
+
+  /* 여러 필지 담기 칸 — o: { host, btn(단추 클래스), main(강조 단추 클래스), go(list) } */
+  var PK_CSS = '.kmpk textarea{display:block;width:100%;min-height:88px;padding:10px 11px;border:1px solid var(--km-l);border-radius:8px;background:var(--km-b);color:inherit;font:inherit;font-size:16px;line-height:1.5;resize:vertical}'
+    + '.kmpk .kmr{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.kmpk .kmr>*{flex:1 1 140px}.kmpk p{margin:8px 0 0;font-size:13px;line-height:1.55;color:var(--km-s)}.kmpk .w{padding:8px 10px;border-radius:8px;background:var(--km-w);color:var(--km-wt)}'
+    + '.kmpk .kmtb{max-height:320px;overflow:auto;margin-top:8px;border:1px solid var(--km-l);border-radius:8px}.kmpk table{width:100%;border-collapse:collapse;font-size:13px;margin:0}.kmpk th,.kmpk td{padding:4px 8px;border:0;border-bottom:1px solid var(--km-l);text-align:left;vertical-align:middle;background:none;color:inherit}.kmpk td:first-child{width:1%;white-space:nowrap}.kmpk .kmck{display:flex;align-items:center;gap:7px;min-height:44px;font-weight:700}'
+    + '.kmpk input[type=checkbox]{flex:none;width:22px;height:22px;margin:0;accent-color:var(--km-a)}.kmpk td input[type=text]{width:100%;min-width:0;min-height:44px;margin:0;padding:0 8px;border:1px solid var(--km-l);border-radius:6px;background:var(--km-b);color:inherit;font:inherit;font-size:16px}'
+    + '.kmpk tr.un td{color:var(--km-wt)}.kmpk,.kmqb{--km-l:#22324e;--km-b:#0b1526;--km-s:#b9c7db;--km-a:#ff6b00;--km-w:#33290a;--km-wt:#ffd24d}'
+    + '.kmqb .kmbar{height:6px;border-radius:3px;background:var(--km-l);overflow:hidden;margin:6px 0}.kmqb .kmbar i{display:block;height:100%;background:var(--km-a)}.kmqb p{margin:6px 0;font-size:13.5px;line-height:1.55}.kmqb .w{padding:8px 10px;border-radius:8px;background:var(--km-w);color:var(--km-wt)}.kmqb .w a{color:inherit}'
+    + '.kmqb .kmr{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.kmqb .kmr>*{flex:1 1 130px}.kmqb ul{margin:4px 0;padding-left:18px;max-height:200px;overflow:auto;font-size:13px;line-height:1.55}';
+  function css2() { if (css2.on) return; css2.on = 1; var st = document.createElement('style'); st.textContent = PK_CSS; document.head.appendChild(st); }
+  function picker(o) {
+    css2(); var h = o.host, rows = [], busy = false, tm = 0; h.classList.add('kmpk');
+    h.innerHTML = '<label>지번 목록 붙여넣기<textarea placeholder="예: 가평군 조종면 신하리 162, 163&#10;원주시 부론면 정산리 산106, 산106-5" autocomplete="off"></textarea></label>'
+      + '<div class="kmr"><button type="button" class="' + o.btn + '" data-x="img">사진으로 담기</button><button type="button" class="' + o.btn + '" data-x="pdf">PDF로 담기</button></div>'
+      + '<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-f="img"><input type="file" accept="application/pdf,.pdf" multiple hidden data-f="pdf">'
+      + '<p>' + SAFE + '</p><p role="status" data-s></p><div data-t></div>';
+    var ta = h.querySelector('textarea'), st = h.querySelector('[data-s]'), box = h.querySelector('[data-t]');
+    function say(t) { st.innerHTML = t; }
+    function clash(x) { return !x.pre && /^(산\s*)?\d+(-\d+)?$/.test(x.q); }
+    function draw() {
+      if (!rows.length) { box.innerHTML = ''; return; }
+      box.innerHTML = '<div class="kmtb"><table><thead><tr><th>담기</th><th>주소 (틀리면 눌러서 고치기)</th></tr></thead><tbody>' + rows.map(function (x, i) {
+        return '<tr class="' + (x.un || clash(x) ? 'un' : '') + '"><td><label class="kmck"><input type="checkbox" data-i="' + i + '"' + (x.on ? ' checked' : '') + ' aria-label="' + escH(x.q) + ' 담기">' + escH(shortQ(x.q)) + '</label></td><td><input type="text" data-i="' + i + '" value="' + escH(x.q) + '" aria-label="지번 고치기">' + (clash(x) ? '동·리 이름을 넣어 주세요' : x.un ? '읽기 어려움 — 확인 후 체크' : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div><div class="kmr"><button type="button" class="' + o.main + '" data-x="go"></button><button type="button" class="' + o.btn + '" data-x="clr">목록 비우기</button></div>'; count();
+    }
+    function count() { var n = rows.filter(function (x) { return x.on; }).length, b = box.querySelector('[data-x=go]'); if (b) { b.textContent = n + '필지 조회'; b.disabled = !n; } }
+    function put(a, t) { rows = a.map(function (x) { return { q: x.q, pre: x.pre || '', un: !!x.un, on: !x.un && !clash(x) }; }); say('<b>' + rows.length + '필지 인식</b>' + (rows.length > MULTI_MAX ? ' — 앞 ' + MULTI_MAX + '필지부터 조회하고 나머지는 이어서 조회합니다' : '') + (t ? '<br>' + escH(t) : '')); draw(); }
+    function typed() { var v = ta.value.trim(), a = v ? read(v) : []; if (!v) { rows = []; say(''); draw(); return; } if (!a.length) { rows = []; say('지번을 찾지 못했습니다 — 「동·리 + 번지」로 넣어 주세요'); draw(); return; } put(a, ''); }
+    ta.addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(typed, 250); });
+    h.addEventListener('change', function (e) {
+      var f = e.target.getAttribute('data-f'), i = e.target.getAttribute('data-i');
+      if (f) {
+        var a = Array.prototype.slice.call(e.target.files || []); e.target.value = ''; if (!a.length || busy) return; busy = true;
+        var z = J.norm(ta.value).replace(/\s+/g, ' ').trim(); z = z && !/\d/.test(z) && J.level(z.split(' ').pop()) >= 4 ? z : '';
+        say('파일을 여는 중…'); readFiles(a, z, say).then(function (r) { busy = false; if (r.err) { say(escH(r.err)); return; } put(r.list, r.say); }, function () { busy = false; say('파일을 읽지 못했습니다 — 지번을 직접 붙여넣어 주세요'); });
+        return;
+      }
+      if (i == null) return; var x = rows[i];
+      if (e.target.type === 'checkbox') { x.on = e.target.checked; count(); return; }
+      var v = e.target.value.replace(/\s+/g, ' ').trim(), p = v && J.parse(glue(v), x.pre).items[0]; if (!v) { x.on = false; } else { x.q = p ? p.q : v; x.pre = p ? p.pre : v.replace(/\s*(산\s*)?\d+(-\d+)?$/, ''); x.un = false; x.on = !clash(x); } draw();
+    });
+    h.addEventListener('click', function (e) {
+      var k = e.target.getAttribute && e.target.getAttribute('data-x'); if (!k) return;
+      if (k === 'img' || k === 'pdf') h.querySelector('[data-f=' + k + ']').click();
+      else if (k === 'clr') { rows = []; ta.value = ''; say(''); draw(); }
+      else { var a = rows.filter(function (x) { return x.on; }); if (a.length) o.go(a); }
+    });
+    return { put: put };
+  }
+
+  /* 한 필지씩 조회 줄 — o: { ask(it, signal) → 결과, paint(), done() }. 오류 message 'down' 은 서버 끊김, 'why' 는 e.why 문구 */
+  function queue(list, o) {
+    css2(); var id = 0;
+    function mk(x) { return { id: ++id, q: x.q, pre: x.pre || '', on: true, st: 'wait', r: null, why: '', tries: 0 }; }
+    var Q = { items: list.slice(0, MULTI_MAX).map(mk), more: list.slice(MULTI_MAX), total: list.length, run: null, dn: 0, downs: 0, stopped: 0, paused: 0, gap: MULTI_GAP_MS, tk: 0, t: 0, t0: Date.now(), ms: 0, dead: 0 };
+    function n(st) { return Q.items.filter(function (x) { return x.st === st; }).length; }
+    Q.count = function () { return { n: Q.items.length, ok: n('ok'), fail: n('fail'), wait: n('wait') + n('busy') }; };
+    function halt() { clearTimeout(Q.t); Q.t = 0; Q.tk++; if (Q.ctl) try { Q.ctl.abort(); } catch (e) { } Q.ctl = null; if (Q.run) { Q.run.st = 'wait'; Q.run = null; } }
+    function pump() {
+      if (Q.dead) return; if (Q.run || Q.t) { o.paint(); return; }
+      var it = Q.items.filter(function (x) { return x.st === 'wait'; })[0];
+      if (!it) { Q.stopped = Q.paused = 0; Q.ms = Date.now() - Q.t0; o.paint(); if (o.done) o.done(); return; }
+      if (Q.stopped || Q.paused) { o.paint(); return; }
+      it.st = 'busy'; Q.run = it; var tk = Q.tk; Q.ctl = w.AbortController ? new AbortController() : null; o.paint();
+      Promise.resolve().then(function () { return o.ask(it, Q.ctl && Q.ctl.signal); }).then(function (r) { return { r: r }; }, function (e) { return { e: e || {} }; }).then(function (x) {
+        if (Q.tk !== tk || Q.dead) return; Q.run = null; Q.ctl = null; var g = 0;
+        if (x.r) { it.st = 'ok'; it.r = x.r; it.why = ''; Q.dn = 0; Q.gap = MULTI_GAP_MS; if (o.got) o.got(it); }
+        else {
+          var d = x.e.message !== 'why'; it.why = d ? '지도 서버 응답 없음' : x.e.why;
+          if (d) { Q.downs++; Q.gap = Math.min(3200, Q.gap * 2); }
+          if (d && !it.tries) { it.tries = 1; it.st = 'wait'; g = RETRY_MS; }
+          else { it.st = 'fail'; Q.dn = d ? Q.dn + 1 : 0; if (Q.dn >= DOWN_STOP && Q.count().wait) { Q.paused = 1; Q.dn = 0; } }
+        }
+        Q.t = setTimeout(function () { Q.t = 0; pump(); }, Math.max(g, Q.gap)); o.paint();
+      });
+    }
+    Q.go = function () { Q.stopped = Q.paused = 0; Q.dn = 0; Q.gap = MULTI_GAP_MS; pump(); };
+    Q.stop = function () { halt(); Q.stopped = 1; Q.paused = 0; o.paint(); };
+    Q.again = function () { Q.items.forEach(function (x) { if (x.st === 'fail') { x.st = 'wait'; x.why = ''; x.tries = 0; } }); Q.go(); };
+    Q.addMore = function () { Q.items = Q.items.concat(Q.more.splice(0, MULTI_MAX).map(mk)); Q.go(); };
+    Q.kill = function () { halt(); Q.dead = 1; };
+    Q.click = function (e) { var b = e.target.closest && e.target.closest('[data-q]'), k = b && b.getAttribute('data-q'); if (!k || Q.dead) return false; ({ stop: Q.stop, go: Q.go, again: Q.again, more: Q.addMore }[k] || function () { })(); return true; };
+    Q.html = function (btn) {   /* 진행률·중지·실패 목록 — 두 화면이 같은 문구 */
+      var c = Q.count(), k = c.n - c.wait, B = function (d, t) { return '<button type="button" class="' + btn + '" data-q="' + d + '">' + t + '</button>'; }, h = '';
+      if (Q.more.length) h += '<p class="w">입력 ' + Q.total + '필지 중 ' + (Q.total - Q.more.length) + '필지부터 조회합니다 — 남은 ' + Q.more.length + '필지는 이어서 조회하거나 <a href="' + escH(areaUrl(Q.more.map(function (x) { return x.q; }))) + '" target="_blank" rel="noopener">/area/ 면적그리기</a>에서 담아 보세요</p><div class="kmr">' + B('more', '이어서 조회') + '</div>';
+      if (c.wait) h += '<div class="kmbar" role="progressbar" aria-valuemin="0" aria-valuemax="' + c.n + '" aria-valuenow="' + k + '"><i style="width:' + Math.round(k / c.n * 100) + '%"></i></div>';
+      if (Q.paused) h += '<p class="w"><b>지도 서버 응답 없음</b> — 연달아 ' + DOWN_STOP + '필지를 받지 못해 멈췄습니다. 남은 ' + c.wait + '필지는 그대로 있습니다</p><div class="kmr">' + B('go', '계속') + B('stop', '중지') + '</div>';
+      else if (Q.stopped && c.wait) h += '<p>중지했습니다 — ' + k + '/' + c.n + ' 끝남 · 남은 ' + c.wait + '필지 대기</p><div class="kmr">' + B('go', '이어서 조회') + '</div>';
+      else if (c.wait) { var it = Q.run || Q.items.filter(function (x) { return x.st === 'wait'; })[0]; h += '<p role="status">조회 중 ' + (k + 1) + '/' + c.n + ' — ' + escH(it.q) + '</p><div class="kmr">' + B('stop', '중지') + '</div>'; }
+      if (c.fail) h += '<p class="w">실패 ' + c.fail + '필지 — 합계에서 빠져 있습니다</p><ul>' + Q.items.filter(function (x) { return x.st === 'fail'; }).map(function (x) { return '<li><b>' + escH(shortQ(x.q)) + '</b> — ' + escH(x.why) + '</li>'; }).join('') + '</ul><div class="kmr">' + B('again', '실패 필지만 다시 조회 (' + c.fail + ')') + '</div>';
+      return h;
+    };
+    Q.start = pump; return Q;
+  }
+
+  var CSS = '.kmbar{height:6px;border-radius:3px;background:var(--km-l);overflow:hidden;margin:4px 0 8px}.kmbar i{display:block;height:100%;background:var(--km-a)}.kmq{display:flex;gap:8px;margin:0 0 10px}.kmq .btn2{flex:1;margin:0}.kmfail{margin:4px 0 8px;padding-left:18px;font-size:13px;line-height:1.55;max-height:220px;overflow:auto}'
+    + '#kakao,header{--km-l:#2a3b62;--km-b:#131c35;--km-f:#0f1730;--km-s:#9aa8c4;--km-a:#ff6b00;--km-w:#33290a;--km-wt:#ffd24d}'
     + '#diag{--km-l:#22324e;--km-b:#0f1c30;--km-f:#14233b;--km-s:#b9c7db;--km-a:#ff6b00;--km-w:#33290a;--km-wt:#ffd24d}'
     + '.kmon #kDeed,.kmon #kSv,.kmon #kCta,.kmon #kToDiag{display:none!important}'
     + '.kmw{position:relative}.kmw #kAddr{padding-right:52px}.kmw.drag #kAddr{border-color:var(--km-a)}'
@@ -1327,15 +1522,15 @@
       var up = +t.grndFlrCnt || +q.grnd_flr || 0, dn = +t.ugrndFlrCnt || +q.ugrnd_flr || 0, ht = +t.heit || +q.height || 0, s = function (x) { return String(x || '').trim(); };
       return [esc(s(t.bldNm)), esc(s(t.mainPurpsCdNm)), esc(s(t.strctCdNm)), up ? (dn ? '지하' + dn + '/' : '') + '지상' + up : '', ht ? '높이 ' + num(ht, 1) + 'm' : up ? '높이 ' + num(up * 3.3, 1) + 'm <small>추정</small>' : ''].filter(Boolean).join(' · ') || '있음(세부 미확인)';
     }
-    function ask(it) {
-      var c;
+    function ask(it, M) {   /* M.stop 이 바뀌면 남은 요청을 더 보내지 않는다(676 중지) */
+      var c, tk = M.tk; function go() { if (M.tk !== tk) throw new Error('stop'); }
       return K.cap(K.geo(it.q), 15000).catch(function (e) {
         throw e && e.message === 'addr' ? why('주소를 찾지 못했습니다 — 시·군·동을 함께 넣어 주세요') : down();
       }).then(function (r) {
-        c = r;
+        c = r; go();
         return K.cap(K.feat('LP_PA_CBND_BUBUN', 'POINT(' + c.lon + ' ' + c.lat + ')', 1), 15000).catch(function () { throw down(); });
       }).then(function (f) {
-        if (!f || !f.length) throw why('이 지점의 지적 자료를 받지 못했습니다 — 지번을 확인해 주세요');
+        go(); if (!f || !f.length) throw why('이 지점의 지적 자료를 받지 못했습니다 — 지번을 확인해 주세요');
         var pr = f[0].properties, rings = [].concat.apply([], A.polys(f[0].geometry)), jb = K.split(pr.jibun), bad = {};
         function got(k, p) { return K.cap(p, 15000).catch(function () { bad[k] = 1; return []; }); }
         var mvP = NEW ? got('move', K.ned('getLandMoveAttr', pr.pnu, 'landMoves', { numOfRows: 60 }, true)) : [];   /* 064 — 01·04 양식의 토지이동 사유(/kakao/ 만) */
@@ -1372,24 +1567,32 @@
       r.expoWait = true;
       K.cap(K.expo(r.pnu), 30000).then(function (e) { r.expos = e.items; r.expoPart = !e.complete; }, function () { r.expoMiss = true; }).then(function () { r.expoWait = false; if (KM) paint(); });
     }
-    /* ---------- 줄 세워 한 필지씩 ---------- */
+    /* ---------- 줄 세워 한 필지씩 ----------
+       676 — 필지 사이 200ms 쉬고(서버가 끊기면 2배씩), 끊김만 한 번 더 묻고, 연달아 5번 끊기면 멈춰서 묻는다. 중지하면 남은 필지는 '대기'로 둔다 */
     function live() { return KM.items.filter(function (x) { return x.on; }); }
+    function halt(M) { clearTimeout(M.t); M.t = 0; M.tk++; if (M.run) { if (M.run.st === 'busy') M.run.st = 'wait'; M.run = null; } }
     function pump() {
-      var M = KM, my = M.my; if (M.run) return;
+      var M = KM, my = M.my; if (M.run || M.t) { paint(); return; }
       var it = live().filter(function (x) { return x.st === 'wait'; })[0];
-      paint(); if (!it) return;
+      if (!it || M.stopped || M.paused) { if (!it) M.stopped = M.paused = 0; paint(); return; }
       if (!it.pre && it.src === 'file' && /^(산\s*)?\d+(-\d+)?$/.test(it.q)) { it.st = 'fail'; it.why = '동·리 이름이 없습니다 — 위 칩을 눌러 넣어 주세요'; pump(); return; }
-      if (M.dn >= 3) { it.st = 'fail'; it.dn = 1; it.why = down().html; pump(); return; }   /* 지도 서버가 연달아 3번 끊기면 남은 필지는 기다리게 하지 않는다 */
       it.st = 'busy'; M.run = it; paint();
-      var q = it.q;
-      ask(it).then(function (r) { return { r: r }; }, function (e) { return { e: e }; }).then(function (o) {
+      var q = it.q, tk = M.tk;
+      ask(it, M).then(function (r) { return { r: r }; }, function (e) { return { e: e }; }).then(function (o) {
+        if (M.tk !== tk) return;                              /* 중지·다시 열기 뒤에 늦게 온 답은 버린다 */
         M.run = null;
         if (M !== KM || my !== A.cur()) { if (it.st === 'busy') it.st = 'wait'; return; }
+        var gap = 0;
         if (it.q !== q) it.st = 'wait';                       /* 조회 중에 칩을 고쳤다 */
-        else if (o.r) { it.st = 'ok'; it.r = o.r; M.dn = 0; if (NEW && o.r.hub) units02(o.r); }
-        else { it.st = 'fail'; it.dn = o.e.message === 'down'; it.why = o.e.html || esc('조회하지 못했습니다'); M.dn = it.dn ? M.dn + 1 : 0; }
+        else if (o.r) { it.st = 'ok'; it.r = o.r; M.dn = 0; M.gap = MULTI_GAP_MS; if (NEW && o.r.hub) units02(o.r); }
+        else {
+          it.dn = o.e.message === 'down'; it.why = o.e.html || esc('조회하지 못했습니다');
+          if (it.dn) { M.downs++; M.gap = Math.min(3200, M.gap * 2); }
+          if (it.dn && !it.tries) { it.tries = 1; it.st = 'wait'; gap = RETRY_MS; }
+          else { it.st = 'fail'; M.dn = it.dn ? M.dn + 1 : 0; if (M.dn >= DOWN_STOP && M.items.some(function (x) { return x.on && x.st === 'wait'; })) { M.paused = 1; M.dn = 0; } }
+        }
         if (NEW && !live().some(function (x) { return x.st === 'wait'; })) recent();
-        pump();
+        M.t = setTimeout(function () { M.t = 0; if (M === KM && my === A.cur()) pump(); }, Math.max(gap, M.gap)); paint();
       });
     }
     function recent() {   /* 064 — 묶음도 최근 조회에 남긴다: 주소만, 화면에 보일 4필지까지, 첫 필지가 맨 앞 */
@@ -1414,7 +1617,12 @@
       });
       return s;
     }
-    K.multiSum = function () { if (!KM) return null; var s = sums(); return { n: s.n, ok: s.ok.length, fail: s.fail, dup: s.dup, wait: s.wait, area: +s.area.toFixed(2), jiga: Math.round(s.jiga), use: s.use, items: KM.items.map(function (x) { return { q: x.q, st: x.st, on: x.on }; }) }; };
+    K.multiSum = function () { if (!KM || KM.gone) return null; var s = sums(); return { n: s.n, ok: s.ok.length, fail: s.fail, dup: s.dup, wait: s.wait, area: +s.area.toFixed(2), jiga: Math.round(s.jiga), use: s.use, items: KM.items.map(function (x) { return { q: x.q, st: x.st, on: x.on, addr: x.r ? x.r.addr : '', pnu: x.r ? x.r.pnu : '' }; }), more: KM.more.length, stopped: !!KM.stopped, paused: !!KM.paused, downs: KM.downs, gap: KM.gap }; };
+    /* 676 — AI 예상 감정가로 넘길 주소: 성공한 필지가 2개 이상일 때만 ?q=a|b|… (주소창으로만 넘기고 기기에 남기지 않는다) */
+    K.multiAppr = function () {
+      var m = K.multiSum(), seen = {}, a = m ? m.items.filter(function (x) { if (!x.on || x.st !== 'ok' || !x.addr || seen[x.pnu]) return false; seen[x.pnu] = 1; return true; }).map(function (x) { return x.addr; }) : [];
+      return a.length > 1 ? '/appraisal/?q=' + encodeURIComponent(a.join('|')) : '';
+    };
     function pyArea(a) { return num(a, 1) + '㎡ (' + num(a / PY, 1) + '평)'; }
     function cell(t, v, sub, wide) { return '<div' + (wide ? ' class="wide"' : '') + '><span>' + t + '</span><b>' + v + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>'; }
     /* 060 — 법정 용도지역 이름과 똑같을 때만 '용도지역', 나머지는 '허가·관리구역'(화면 표시용) */
@@ -1426,8 +1634,12 @@
         return cell(t, a.length ? a.slice(0, 4).map(function (x) { return esc(x) + ' ' + s.use[x]; }).join(' · ') + (a.length > 4 ? ' · 외 ' + (a.length - 4) : '') : none, u.length && s.noUse ? t + ' 미확인 ' + s.noUse + '필지' : '', 1);
       }
       var W = s.wait ? '조회 중…' : '미확인', hold = KM.items.length - s.n;
-      var busy = KM.run, k = busy ? live().indexOf(busy) + 1 : 0;
-      return '<h2>묶음 요약</h2>' + (busy ? '<p class="s">조회 중 ' + k + '/' + s.n + ' — ' + esc(busy.q) + '</p>' : '')
+      var busy = KM.run || (KM.t && s.wait ? live().filter(function (x) { return x.st === 'wait'; })[0] : null), k = s.n - s.wait, out = s.fail + s.noJiga;
+      var fl = live().filter(function (x) { return x.st === 'fail'; });
+      return '<h2>묶음 요약</h2>' + (s.wait ? '<div class="kmbar" role="progressbar" aria-valuemin="0" aria-valuemax="' + s.n + '" aria-valuenow="' + k + '"><i style="width:' + Math.round(k / Math.max(1, s.n) * 100) + '%"></i></div>' : '')
+        + (KM.paused ? '<p class="kmwarn"><b>지도 서버 응답 없음</b> — 연달아 ' + DOWN_STOP + '필지를 받지 못해 멈췄습니다. 남은 ' + s.wait + '필지는 그대로 있습니다</p><div class="kmq"><button type="button" class="btn2" data-m="go">계속</button><button type="button" class="btn2" data-m="stop">중지</button></div>'
+          : KM.stopped && s.wait ? '<p class="s">중지했습니다 — ' + k + '/' + s.n + ' 끝남 · 남은 ' + s.wait + '필지 대기</p><div class="kmq"><button type="button" class="btn2" data-m="go">이어서 조회</button></div>'
+          : busy ? '<p class="s">조회 중 ' + (k + 1) + '/' + s.n + ' — ' + esc(busy.q) + '</p><div class="kmq"><button type="button" class="btn2" data-m="stop">중지</button></div>' : '')
         + '<div class="grid kmsum">'
         + cell('필지 수', '총 ' + s.n + '필지', '성공 ' + s.ok.length + ' · 실패 ' + s.fail + (s.dup ? ' · 중복 ' + s.dup : '') + (hold ? ' · 확인 대기 ' + hold + '(미포함)' : ''))
         + cell('합계 면적', s.area ? '합계 ' + pyArea(s.area) : W, [s.calc ? '지적도 계산 ' + s.calc + '필지' : '', s.noArea ? '면적 미확인 ' + s.noArea + '필지 제외' : ''].filter(Boolean).join(' · '))
@@ -1435,9 +1647,10 @@
         + zoneCell('용도지역', u.filter(isUseZone), W)
         + zoneCell('허가·관리구역', u.filter(notUseZone), s.wait || !u.length ? W : '없음')
         + '</div>'
-        + (s.fail ? '<p class="bad">실패 ' + s.fail + '필지는 합계에서 빠져 있습니다</p>' : '')
+        + (out ? '<p class="bad">합계에서 빠진 필지 ' + out + '개' + ' (' + [s.fail ? '실패 ' + s.fail : '', s.noArea ? '면적 미확인 ' + s.noArea : '', s.noJiga - s.noArea > 0 ? '공시지가만 미확인 ' + (s.noJiga - s.noArea) : ''].filter(Boolean).join(' · ') + ')</p>' : '')
+        + (fl.length ? '<ul class="kmfail">' + fl.map(function (x) { return '<li><b>' + esc(short(x.q)) + '</b> — ' + esc(plain(x.why)) + '</li>'; }).join('') + '</ul>' : '')
         + (s.dup ? '<p class="s">같은 필지로 찾힌 ' + s.dup + '건은 한 번만 더했습니다</p>' : '')
-        + (!s.wait && live().some(function (x) { return x.dn; }) ? '<button type="button" class="btn2" data-m="again">실패 필지 다시 조회</button>' : '')
+        + (s.fail ? '<button type="button" class="btn2" data-m="again">실패 필지만 다시 조회 (' + s.fail + ')</button>' : '')
         + '<p class="s">합계는 1차 참고용 · 공부 자료 기준</p>';
     }
 
@@ -1476,7 +1689,7 @@
       if (!$('#kmBox')) return;
       var s = sums(), L = live(), w1 = '';
       if (KM.src === 'file' && !$('#kmChips input[type=text]')) put($('#kmChips'), chipsHtml());
-      if (KM.over) w1 += '<p class="kmwarn">' + MULTI_MAX + '필지까지만 조회했습니다(입력 ' + KM.over.length + '필지) — 나머지 ' + (KM.over.length - MULTI_MAX) + '필지는 <a href="' + esc(areaUrl(KM.over)) + '" target="_blank" rel="noopener">/area/ 면적그리기에서 한꺼번에 담아 보세요</a></p>';
+      if (KM.more.length) w1 += '<p class="kmwarn">입력 ' + KM.total + '필지 중 ' + (KM.total - KM.more.length) + '필지부터 조회합니다 — 남은 ' + KM.more.length + '필지는 아래 버튼으로 이어 붙이거나 <a href="' + esc(areaUrl(KM.more.map(function (x) { return x.q; }))) + '" target="_blank" rel="noopener">/area/ 면적그리기</a>에서 담아 보세요' + (KM.more.length > MULTI_MAX ? '(링크에는 ' + MULTI_MAX + '필지까지)' : '') + '<br><button type="button" class="btn2" data-m="more">이어서 조회</button></p>';
       if (KM.say) w1 += '<p class="kmwarn">' + esc(KM.say) + '</p>';
       if (Object.keys(s.sgg).length > 1) w1 += '<p class="kmwarn"><b>서로 다른 지역 주소로 찾혔습니다 — 주소를 확인해 주세요</b><br>' + s.ok.map(function (x) { return esc(x.r.addr); }).join('<br>') + '</p>';
       put($('#kmWarn'), w1); put($('#kmSum'), sumHtml(s));
@@ -1485,10 +1698,11 @@
         var first = s.ok[0].r.addr, rest = s.n - 1;
         act = '<div class="kmact"><a class="btn2" id="kmArea" href="' + esc(areaUrl(s.ok.map(function (x) { return x.r.addr; }))) + '" target="_blank" rel="noopener">면적그리기</a>'
           + '<button type="button" class="btn2" id="kmHb" data-m="hb">한방발급</button>'
-          + '<a class="btn2" id="kmDoc" href="/contract/?addr=' + encodeURIComponent(first) + '&amp;from=' + A.page + '_multi" target="_blank" rel="noopener">계약서</a></div>'
+          + '<a class="btn2" id="kmDoc" href="/contract/?addr=' + encodeURIComponent(first) + '&amp;from=' + A.page + '_multi" target="_blank" rel="noopener">계약서</a>' + (!NEW && K.multiAppr() ? '<a class="btn2" id="kmAppr" href="' + esc(K.multiAppr()) + '" target="_blank" rel="noopener">AI 예상 감정가</a>' : '') + '</div>'
           + '<p class="kmh">계약서에는 첫 필지가 채워집니다' + (rest > 0 ? ' · 나머지 ' + rest + '필지는 계약서 화면의 필지 추가에서' : '') + '</p>';
       }
       put($('#kmAct'), act);
+      var ap = NEW && $('#kToAppr'); if (ap) ap.href = K.multiAppr() || '/appraisal/';   /* 관리자 전용 버튼 — 보이고 숨는 규칙은 화면(674) 그대로 */
       var list = $('#kmList');
       Array.prototype.slice.call(list.children).forEach(function (e) { if (!L.some(function (x) { return String(x.id) === e.getAttribute('data-id'); })) e.remove(); });
       L.forEach(function (it, i) {
@@ -1582,14 +1796,15 @@
     }
     function make(x) { return { id: ++uid, q: x.q, pre: x.pre || '', un: !!x.un, on: !x.un, src: KM.src, st: 'wait', r: null, why: '' }; }
     function start(list, src, raw, say) {
-      KM = { id: Date.now(), src: src, raw: raw || '', my: A.next(), items: [], open: {}, run: null, pick: 0, dn: 0, say: say || '', over: list.length > MULTI_MAX ? list.map(function (x) { return x.q; }) : null };
+      if (KM) halt(KM);
+      KM = { id: Date.now(), src: src, raw: raw || '', my: A.next(), items: [], open: {}, run: null, pick: 0, dn: 0, say: say || '', more: list.slice(MULTI_MAX), total: list.length, tk: 0, t: 0, gap: MULTI_GAP_MS, downs: 0, stopped: 0, paused: 0, gone: 0 };
       KM.items = list.slice(0, MULTI_MAX).map(make);
       if (KM.items[0]) KM.open[KM.items[0].id] = 1;
       if (K.saveReset) K.saveReset();
       show(); A.step(2); w.history.pushState({ k: 2, km: KM.id }, ''); pump();
     }
     function restore() {   /* 필지 상세에서 뒤로 → 보던 묶음 그대로 */
-      KM.my = A.next(); KM.run = null;
+      KM.my = A.next(); halt(KM); KM.gone = 0;
       KM.items.forEach(function (x) { if (x.st === 'busy') x.st = 'wait'; });
       if (KM.src === 'text') $('#kAddr').value = KM.raw;
       show(); A.step(2); pump();
@@ -1602,7 +1817,7 @@
       if (KM.src === 'file') { $('#kAddr').value = KM.items.map(function (x) { return x.q; }).join(', '); }
       K.back1(); A.ready();
     }
-    function again(it) { it.st = 'wait'; it.r = null; it.why = ''; it.dn = 0; KM.dn = 0; }
+    function again(it) { it.st = 'wait'; it.r = null; it.why = ''; it.dn = 0; it.tries = 0; KM.dn = 0; }
     function edit(it, chip) {
       var ip = document.createElement('input'), done = false; ip.type = 'text'; ip.value = it.q; ip.setAttribute('aria-label', '지번 고치기'); ip.setAttribute('enterkeyhint', 'done');
       chip.innerHTML = ''; chip.appendChild(ip); ip.focus(); ip.select();
@@ -1617,13 +1832,16 @@
     }
     box.addEventListener('click', function (e) {
       var t = e.target.closest && e.target.closest('[data-m]'); if (!t || !KM || !$('#kmBox')) return;
-      var m = t.getAttribute('data-m'), it = m === 'back' || m === 'prev' || m === 'hb' || m === 'again' || m === 'pick' ? null : byEl(t);
+      var m = t.getAttribute('data-m'), it = m === 'back' || m === 'prev' || m === 'hb' || m === 'again' || m === 'pick' || m === 'stop' || m === 'go' || m === 'more' ? null : byEl(t);
       if (m === 'back') back(); else if (m === 'prev') prevM();
       else if (m === 'pick') { var pk = t.getAttribute('data-p'); KM.pick = +pk; paint(); var pb = $('#kmPick [data-p="' + pk + '"]'); if (pb) pb.focus({ preventScroll: true }); }
       else if (m === 'tog') { KM.open[it.id] = !KM.open[it.id]; paint(); }
-      else if (m === 'rm') { KM.items = KM.items.filter(function (x) { return x !== it; }); if (!KM.items.length) { $('#kAddr').value = ''; K.back1(); return; } pump(); }
+      else if (m === 'rm') { KM.items = KM.items.filter(function (x) { return x !== it; }); if (KM.run === it) halt(KM); if (!KM.items.length) { $('#kAddr').value = ''; K.back1(); return; } pump(); }
       else if (m === 'ed') edit(it, t.closest('.kmchip'));
-      else if (m === 'again') { KM.items.forEach(function (x) { if (x.st === 'fail') again(x); }); pump(); }
+      else if (m === 'again') { KM.stopped = KM.paused = 0; KM.items.forEach(function (x) { if (x.st === 'fail') again(x); }); pump(); }
+      else if (m === 'stop') { halt(KM); KM.stopped = 1; KM.paused = 0; paint(); }
+      else if (m === 'go') { KM.stopped = KM.paused = 0; KM.dn = 0; KM.gap = MULTI_GAP_MS; pump(); }
+      else if (m === 'more') { KM.items = KM.items.concat(KM.more.splice(0, MULTI_MAX).map(make)); KM.stopped = KM.paused = 0; pump(); }
       else if (m === 'one') one(it);
       else if (m === 'hb') K.hb.addItems(sums().ok.map(function (x) { var r = x.r; return { pnu: r.pnu, no: r.no, mok: r.mok, jiga: r.jiga, gosi: r.gosi, rings: r.rings, bb: A.bbox(r.rings), area: r.area, addr: r.addr, lon: r.lon, lat: r.lat }; }));
     });
@@ -1646,26 +1864,6 @@
       var n = String(f.name || '').toLowerCase();
       return f.type === 'application/pdf' || (!f.type && /\.pdf$/.test(n)) ? 'pdf' : /^image\/(jpeg|png|webp)$/.test(f.type) || (!f.type && /\.(jpe?g|png|webp)$/.test(n)) ? 'img' : '';
     }
-    function pdfPages(f, room) {   /* 스캔 PDF — 앞쪽만 그림으로 */
-      return f.arrayBuffer().then(function (buf) {
-        return w.pdfjsLib.getDocument({ data: buf, isEvalSupported: false, cMapUrl: '/rights/vendor/cmaps/', cMapPacked: true }).promise;
-      }).then(function (d) {
-        var n = Math.min(d.numPages, room);
-        stEl('스캔 PDF라 앞 ' + n + '쪽만 그림으로 바꿔 읽습니다… (20~30초쯤 걸립니다)');
-        return V.fit(function (max, q) {
-          var out = [], p = Promise.resolve();
-          for (var i = 1; i <= n; i++) (function (i) {
-            p = p.then(function () { return d.getPage(i); }).then(function (pg) {
-              var v = pg.getViewport({ scale: 1 }); v = pg.getViewport({ scale: max / Math.max(v.width, v.height) });
-              var cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = Math.round(v.width); cv.height = Math.round(v.height);
-              g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
-              return pg.render({ canvasContext: g, viewport: v }).promise.then(function () { out.push(cv.toDataURL('image/jpeg', q)); cv.width = cv.height = 0; });
-            });
-          })(i);
-          return p.then(function () { return out; });
-        }).then(function (a) { try { d.destroy(); } catch (e) { } return a; });
-      });
-    }
     function files(list) {
       list = Array.prototype.slice.call(list || []); if (!list.length || reading) return;
       var imgs = list.filter(function (f) { return kindOf(f) === 'img'; }), pdfs = list.filter(function (f) { return kindOf(f) === 'pdf'; });
@@ -1682,7 +1880,7 @@
           if (a.length) { found = found.concat(a); return; }
           b0 = b0 || z;
           var room = IMG_MAX - shots.length; if (room < 1) { say = '사진·스캔 쪽은 합쳐서 5장까지만 읽습니다'; return; }
-          return pdfPages(f, room).then(function (s) { shots = shots.concat(s); });
+          return pdfPages(f, room, stEl).then(function (s) { shots = shots.concat(s); });
         }).catch(function () { bad = bad || 'pdf'; });
       });
       p.then(function () {
@@ -1713,8 +1911,15 @@
       e.preventDefault(); ad.setRangeText(t.trim().replace(/[ \t]*,?[ \t]*[\r\n]+\s*/g, ', '), ad.selectionStart, ad.selectionEnd, 'end'); A.ready();
     });
 
+    /* 676 — 두 화면은 100자를 넘는 ?q= 를 말없이 무시한다(필지가 많으면 통째로 사라짐) → 2필지 이상이면 여기서 이어받는다 */
+    setTimeout(function () {
+      var P = new URLSearchParams(location.search), v = String((A.page === 'diag' ? P.get('addr') || P.get('q') : P.get('q') || P.get('addr')) || '').trim(), a;
+      if (v.length <= 100 || KM || ad.value.trim()) return; a = fromQuery(v) || read(v);
+      if (a.length > 1) { v = a.map(function (x) { return x.q; }).join(', '); ad.value = v; A.ready(); start(a, 'text', v); }
+    }, 0);
+
     return {
-      text: function (v) { var a = read(v); if (a.length < 2) return false; start(a, 'text', v); return true; },
+      text: function (v) { var a = fromQuery(v) || read(v); if (a.length < 2) { if (KM) KM.gone = 1; return false; } start(a, 'text', v); return true; },
       files: files
     };
   }
@@ -1781,5 +1986,5 @@
     sync();
   }
 
-  w.KTS_MULTI = { attach: attach, nav: nav, ui: UI, clean: UI.clean, maskRRN: UI.maskRRN, rooms: UI.rooms, read: read, readPdf: readPdf, rowsToItems: rowsToItems, areaUrl: areaUrl, MAX: MULTI_MAX };
+  w.KTS_MULTI = { picker: picker, queue: queue, readFiles: readFiles, short: shortQ, attach: attach, nav: nav, ui: UI, clean: UI.clean, maskRRN: UI.maskRRN, rooms: UI.rooms, read: read, fromQuery: fromQuery, lastCut: lastCut, SAFE: SAFE, GAP: MULTI_GAP_MS, RETRY: RETRY_MS, DOWN_STOP: DOWN_STOP, readPdf: readPdf, rowsToItems: rowsToItems, areaUrl: areaUrl, MAX: MULTI_MAX };
 })(window);
