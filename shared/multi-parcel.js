@@ -341,7 +341,7 @@
     + ' 전용공업지역 일반공업지역 준공업지역 보전녹지지역 생산녹지지역 자연녹지지역 보전관리지역 생산관리지역 계획관리지역 농림지역 자연환경보전지역').split(' ');
 
   /* =====================================================================
-     062 — /kakao/ 전용: 6그룹 23칸 신호등 · 상세 시트 · 격자 표(가로형/세로형) · 한 장 요약
+     062 — /kakao/ 전용: 6그룹 24칸 신호등 · 상세 시트 · 격자 표(가로형/세로형) · 한 장 요약
      · 칸은 이미 받은 조회 값(ctx)만으로 켠다. 여기서 새로 묻는 것은 없다(네트워크 0).
      · 못 받았거나 확인 수단이 없는 칸은 none(자료 없음) — 초록(ok)으로 바꾸지 않는다.
      ===================================================================== */
@@ -349,13 +349,13 @@
     var ST = { ok: '정상', info: '참고', warn: '주의', bad: '문제', none: '자료 없음' }, SY = { ok: '○', info: '□', warn: '△', bad: '✕', none: '–' };
     var GR = ['4대 공부', '지도·보기', '도로·접근', '규제·용도', '가격·시세', '권리·위험'];
     var DEF = [['land', 0, '토지대장'], ['bldg', 0, '건축물대장'], ['deed', 0, '등기부등본'], ['useplan', 0, '토지이용계획', '토지이용계획확인원'],
-      ['jijeok', 1, '지적도'], ['air', 1, '항공지도'], ['view3d', 1, '3D뷰'], ['drone', 1, '드론뷰 50°'], ['slope', 1, '경사도'],
+      ['jijeok', 1, '지적도'], ['air', 1, '항공지도'], ['view3d', 1, '3D뷰'], ['drone', 1, '드론뷰 50°'], ['sun', 1, '3D 일조권'], ['slope', 1, '경사도'],
       ['meng', 2, '맹지 여부'], ['road', 2, '도로 전면'], ['nbr', 2, '인접지 소유'],
       ['usezone', 3, '용도지역'], ['develop', 3, '개발행위 가능성'], ['forest', 3, '산지·농지 구분'], ['herit', 3, '문화재·군사'], ['water', 3, '상수원·하천'],
       ['jiga', 4, '공시지가'], ['sale', 4, '주변 실거래가'], ['level', 4, '시세 수준'], ['jeonse', 4, '전세가율'],
       ['right', 5, '선순위 권리'], ['case', 5, '사건 접수 여부']];
     /* 한 장 요약 「할 일」 — 자료 없음 칸의 실제 다음 행동 */
-    var TODO = { land: '토지대장 원본에서 확인', bldg: '정부24 건축물대장에서 확인', deed: '등기부를 올리면 확인', useplan: '토지이음(eum.go.kr)에서 확인', jijeok: '지번 확인 후 다시 조회', air: '지번 확인 후 다시 조회', view3d: '주소 확인 후 다시 조회', drone: '주소 확인 후 다시 조회',
+    var TODO = { land: '토지대장 원본에서 확인', bldg: '정부24 건축물대장에서 확인', deed: '등기부를 올리면 확인', useplan: '토지이음(eum.go.kr)에서 확인', jijeok: '지번 확인 후 다시 조회', air: '지번 확인 후 다시 조회', view3d: '주소 확인 후 다시 조회', drone: '주소 확인 후 다시 조회', sun: '주소 확인 후 다시 조회',
       slope: '경사도 정밀분석에서 확인', meng: '지적도·현장에서 도로 확인', road: '현장·지적도에서 도로 폭 확인', nbr: '접한 필지 토지대장·등기부로 소유자 확인', usezone: '토지이음(eum.go.kr)에서 확인', develop: '지자체 인허가 부서에 확인', forest: '토지이음·산지관리시스템에서 확인', herit: '토지이음(eum.go.kr)에서 확인', water: '토지이음(eum.go.kr)에서 확인',
       jiga: '부동산공시가격알리미에서 확인', sale: '국토부 실거래가 공개시스템에서 확인', level: '시세를 확인하면 비교', jeonse: '등기부·보증금·시세를 넣으면 계산', right: '등기부를 올리면 확인', 'case': '법원경매정보에서 확인' };
 
@@ -877,7 +877,7 @@
       return true;
     }
 
-    /* ---------- 23칸 판정 ---------- */
+    /* ---------- 24칸 판정 ---------- */
     function rooms(c) {
       var W = c.wait || {}, M = c.mode === 'multi', out = [], NQ = '미조회 — 전체 진단에서', U = c.use && dedupeUses(c.use), R = c.deed;
       /* s 가 '' 이면 아직 조회 중(불 꺼짐) */
@@ -920,6 +920,9 @@
       s = c.ll ? 'info' : W.parcel ? '' : 'none';
       add('view3d', s, c.ll ? '도심 3D · 이 건물 보기' : '미확인', [['도심 3D', '이 건물 입체로 보기'], ['3D 일조·지형', '태양·경사 입체 보기']], '보기 도구입니다 — 저장하는 판정 값이 아닙니다.', { acts: c.ll && !M ? ['city', 'sun'] : [] });
       add('drone', s, c.ll ? '드론뷰 50° 보기' : '미확인', [['시점', '항공 사진을 50° 기울여 보기'], ['지적 경계', '겹쳐 보기 가능']], '현장에 가지 않아도 필지 모양과 앞쪽 조망을 봅니다.', { acts: c.ll && !M ? ['drone'] : [] });
+      /* 687 — 3D 일조권: 3D뷰 칸 안에만 있던 것을 따로 한 칸으로. 경사도는 집합건물에서 접힌 코너로 옮겨지므로 반드시 그룹의 맨 뒤 */
+      t = M ? !!(c.rings && c.rings.length) : c.ll;
+      add('sun', t ? 'info' : W.parcel ? '' : 'none', t ? '3D 일조·그림자 보기' : '미확인', [['시간', '하루 24시간 그림자 움직임'], ['계절', '동지·춘분·하지·오늘 바로 고르기'], ['주변', '주변 건물·지형을 입체로 세워 보기']], '참고용 그림자 시뮬레이션입니다 — 법적 일조권 판정이 아닙니다.', { acts: t ? ['sun'] : [] });
       /* 09 */
       var o = c.slope, f1 = function (x, u) { return x == null || !isFinite(+x) ? '미확인' : num(+x, 1) + u; };
       add('slope', M ? 'none' : W.slope ? '' : !o ? 'none' : o.avg < 10 ? 'ok' : o.avg < 20 ? 'info' : 'warn', M ? NQ : o ? '평균 ' + f1(o.avg, '°') + ' · 15° 이상 ' + f1(o.p15, '%') : '미확인',
@@ -1013,7 +1016,7 @@
 
     /* ---------- 상세 시트(한 개를 같이 쓴다) ---------- */
     var K = null, SH = { b: null, i: -1, back: null, lay: null, h: '' };
-    var AL = { map: '위성·지적도 지도 열기', city: '도심 3D 열기', sun: '3D 일조·지형', drone: '드론뷰 열기', deed: '등기부 올리기', price: '유형·전용면적 바꾸기', one: '이 필지 전체 진단 →' };
+    var AL = { map: '위성·지적도 지도 열기', city: '도심 3D 열기', sun: '☀️ 3D 일조권 열기', drone: '드론뷰 열기', deed: '등기부 올리기', price: '유형·전용면적 바꾸기', one: '이 필지 전체 진단 →' };
     function ori() { return K.roomOrient === 'port' ? 'port' : 'land'; }
     function lay() {
       if (SH.lay) return SH.lay;
@@ -1035,7 +1038,7 @@
       document.addEventListener('keydown', function (e) {
         if (SH.i < 0 || document.getElementById('kPrev')) return;
         if (e.key === 'Escape') { e.preventDefault(); close(); }
-        else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !(e.target.closest && e.target.closest('.ktblwrap'))) { var n = SH.i + (e.key === 'ArrowLeft' ? -1 : 1); if (n >= 0 && n < 23) { e.preventDefault(); SH.i = n; draw(true); } }
+        else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !(e.target.closest && e.target.closest('.ktblwrap'))) { var n = SH.i + (e.key === 'ArrowLeft' ? -1 : 1); if (n >= 0 && n < DEF.length) { e.preventDefault(); SH.i = n; draw(true); } }
         else if (e.key === 'Tab') {   /* 시트 안에서만 돈다 */
           var f = SH.lay.querySelectorAll('button:not(:disabled),input,select,[tabindex="0"]'), a = f[0], z = f[f.length - 1];
           if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
@@ -1081,15 +1084,15 @@
         + detail(x, o) + (x.key === 'sale' ? ext(c, { only: 'sale', stat: 1 }) : '') + '<p class="ppn">' + cell(x.note) + '</p><p class="ppn">공개 지형·지적·공부 자료 기반 1차 참고용이며 법적 측량·인허가 결과가 아닙니다 · autooneclick.com</p></div>';
     }
 
-    /* ---------- 23칸 판 ---------- */
+    /* ---------- 24칸 판 ---------- */
     var MEAN = { ok: '문제 없음', info: '알아 둘 정보', warn: '확인 필요', bad: '해결해야 함', none: '못 받음' };   /* 폰에서는 범례 줄을 점수 칸 안으로 접는다 */
     function boardHtml() {
       return '<div class="legend"><span class="ok">정상 · 문제 없음</span><span class="info">참고 · 알아 둘 정보</span><span class="warn">주의 · 확인 필요</span><span class="bad">문제 · 해결해야 함</span><span class="none">자료 없음 · 못 받았거나 확인 수단 없음</span></div>'
         + '<div class="score">' + Object.keys(ST).map(function (k) { return '<div class="' + k + '"><b data-s="' + k + '">0</b><small>' + ST[k] + '<i>' + MEAN[k] + '</i></small></div>'; }).join('') + '</div><div id="groups">'
         + GR.map(function (g, i) {
           var a = DEF.map(function (d, k) { return [d, k + 1]; }).filter(function (d) { return d[0][1] === i; });
-          return '<details class="grp" data-g="' + i + '" open><summary><h2>' + g + '</h2><span class="pips" aria-hidden="true">' + a.map(function (d) { return '<i class="pip" data-p="' + d[1] + '"></i>'; }).join('') + '</span></summary><div class="rgrid">'
-            + a.map(function (d) { return '<button type="button" class="room" data-i="' + d[1] + '"><span class="dot"></span><span class="n">' + two(d[1]) + '</span><span class="t">' + d[0][2] + '</span><span class="v"></span></button>'; }).join('') + '</div></details>';
+          return '<details class="grp" data-g="' + i + '" open><summary><h2>' + g + '</h2><span class="pips" aria-hidden="true">' + a.map(function (d) { return '<i class="pip" data-p="' + d[1] + '" data-r="' + d[0][0] + '"></i>'; }).join('') + '</span></summary><div class="rgrid">'
+            + a.map(function (d) { return '<button type="button" class="room" data-i="' + d[1] + '" data-r="' + d[0][0] + '"><span class="dot"></span><span class="n">' + two(d[1]) + '</span><span class="t">' + d[0][2] + '</span><span class="v"></span></button>'; }).join('') + '</div></details>';
         }).join('') + '<details class="grp xtra" hidden><summary><h2>추가로 확인하고 싶은 것</h2><span class="pips" aria-hidden="true"></span></summary><div class="rgrid"></div></details></div>';
     }
     function tuck(host, on) {   /* 658 — 집합건물이면 경사도·맹지·도로·인접지 4칸을 맨 아래 접힌 코너로. 판정·점수·칸 수는 그대로 */
@@ -1142,7 +1145,7 @@
     function facts(a) { return '<dl class="facts">' + a.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>'; }
     var SYM = '<p class="sym">○ 정상 · □ 참고 · △ 주의 · ✕ 문제 · – 자료 없음</p>';
     function paperOne(c, res) {
-      var R = {}, n = res.counts, left = 23 - res.lit, hh = hoHit(c), all = hh && hh.st === 'ok' ? ' (토지 전체 기준)' : ''; res.rooms.forEach(function (x) { R[x.key] = x; });
+      var R = {}, n = res.counts, left = DEF.length - res.lit, hh = hoHit(c), all = hh && hh.st === 'ok' ? ' (토지 전체 기준)' : ''; res.rooms.forEach(function (x) { R[x.key] = x; });
       var jip = isJip(c), L = ['bad', 'warn', 'none'].reduce(function (a, s) { return a.concat(res.rooms.filter(function (x) { return x.s === s && !(jip && XTRA.indexOf(x.key) >= 0); })); }, []);
       var v = (n.bad ? res.bad.map(function (x) { return x.name; }).join(', ') + '부터 해결해야 합니다' : n.warn ? '문제 항목은 없고 주의 ' + n.warn + '건을 확인하세요' : left ? '' : '문제·주의 항목이 없습니다');
       return '<h2>1초 진단 한 장 요약</h2><p class="addr">' + esc(c.addr) + ' · 발급 ' + ymd() + ' · 1차 참고용</p>' + hoTop(c)
@@ -1440,7 +1443,7 @@
       bk.pg(0); bk.pages.length = 1;   /* 요약은 언제나 한 장 — 줄 수를 줄여 맞춘다 */
       bk.pages[0].ops.push(function (g) {
         sect(g, x0, bot + mm(4), '문제 · 주의'); g.strokeStyle = '#111'; g.lineWidth = 1; g.strokeRect(x0 + .5, bot + mm(6) + .5, bk.W - mm(24) - 1, mm(8) - 1);
-        var left = 23 - res.lit, bad = res.bad.filter(function (x) { return !(jip && XTRA.indexOf(x.key) >= 0); });
+        var left = DEF.length - res.lit, bad = res.bad.filter(function (x) { return !(jip && XTRA.indexOf(x.key) >= 0); });
         ptxt(g, o.verdict || ('문제 ' + n.bad + ' · 주의 ' + n.warn + ' — ' + (bad.length ? bad.map(function (x) { return x.name; }).join(', ') + '부터 해결해야 합니다' : n.warn ? '문제 항목은 없고 주의 ' + n.warn + '건을 확인하세요' : left ? '조회가 끝나면 다시 확인하세요' : '문제·주의 항목이 없습니다') + '   ·   자료 없음 ' + n.none + '칸' + (left ? '   ·   조회 중 ' + left + '칸' : '')), x0, bot + mm(6), bk.W - mm(24), mm(8), 20, 1);
       });
       return bk;
@@ -1747,7 +1750,7 @@
       if (NEW) paintNew(s, L);
     }
 
-    /* ---------- 062 — 필지 칩 · 필지 23칸 · 다필지 한 장 요약 (/kakao/ 만) ---------- */
+    /* ---------- 062 — 필지 칩 · 필지 24칸 · 다필지 한 장 요약 (/kakao/ 만) ---------- */
     var BD = null;
     function tail(it) { var m = String(it.r ? it.r.addr : it.q).match(/(산\s*)?\d+(?:-\d+)?$/); return m ? m[0].replace(/^산\s*/, '산 ') : short(it.q); }
     function plain(h) { return String(h || '').replace(/<br>\s*<small>[\s\S]*$/, '').replace(/<[^>]*>/g, ' ').replace(/&#(\d+);/g, function (_, n) { return String.fromCharCode(n); }).replace(/\s+/g, ' ').trim(); }
@@ -1799,7 +1802,7 @@
           return '<tr><td>' + (i + 1) + '</td><td>' + esc(r ? r.addr : it.q) + '</td><td>' + esc(r ? r.mok || '미확인' : '—') + '</td>' + (r ? '<td class="r">' + (r.area ? num(r.area, 1) : '미확인') + '</td><td class="r">' + (r.area ? num(r.area / PY, 1) : '미확인') + '</td><td class="r">' + (r.jiga ? num(r.jiga) : '미확인') + '</td><td class="r">' + (r.jiga && r.area ? num(Math.round(r.jiga * r.area)) : '미확인') + '</td>' : n + n + n + n)
             + '<td>' + (r ? (it.dup ? '중복 — 합계 제외' : '성공') + (r.src === '지적도 계산' ? ' · 지적도 계산' : '') : it.st === 'fail' ? '조회 실패(' + esc(plain(it.why)) + ') · 합계 제외' : '조회 중…') + '</td></tr>';
         }).join('') + '</tbody><tfoot><tr><td>합계</td><td>총 ' + s.n + '필지</td><td></td><td class="r">' + (s.area ? num(s.area, 1) : W) + '</td><td class="r">' + (s.area ? num(s.area / PY, 1) : W) + '</td><td></td><td class="r">' + (s.jiga ? num(Math.round(s.jiga)) + '원' : W) + '</td><td>성공 ' + s.ok.length + ' · 실패 ' + s.fail + '</td></tr></tfoot></table></div>'
-        + '<h3>확인할 것</h3>' + (ck.length ? UI.sum2(ck.map(function (x) { return [x[1], tail(x[0]) + ' · ' + x[1].name]; })) : s.wait ? '<p class="rest">조회가 끝나면 표시합니다.</p>' : '<p class="rest">자동 조회에서 문제·주의로 표시된 항목은 없습니다 — 다만 경사도·맹지·등기부·실거래는 묶음 조회에서 조회하지 않아 「자료 없음」입니다. 필지 칩에서 그 필지 23칸을 보거나 [이 필지 전체 진단]으로 확인하세요.</p>');
+        + '<h3>확인할 것</h3>' + (ck.length ? UI.sum2(ck.map(function (x) { return [x[1], tail(x[0]) + ' · ' + x[1].name]; })) : s.wait ? '<p class="rest">조회가 끝나면 표시합니다.</p>' : '<p class="rest">자동 조회에서 문제·주의로 표시된 항목은 없습니다 — 다만 경사도·맹지·등기부·실거래는 묶음 조회에서 조회하지 않아 「자료 없음」입니다. 필지 칩에서 그 필지 24칸을 보거나 [이 필지 전체 진단]으로 확인하세요.</p>');
     }
     /* 686 — 3D 일조·지형: 고른 필지가 있으면 그 필지, 없으면 묶음 전체. 1.2km 안에 다 못 들어오면 첫 필지 둘레만 담고 알린다 */
     function sunHtml(L) {
@@ -1818,7 +1821,7 @@
     function one(it) { var q = it.q; $('#kAddr').value = q; if (A.push) w.history.pushState({ k: 2 }, ''); A.run(q); }
     function wireNew() {
       BD = UI.board({ host: $('#kmPR'), addr: function () { return $('#kmPT') ? $('#kmPT').textContent : ''; },
-        act: function (a) { var it = KM.items.filter(function (x) { return x.id === KM.pick; })[0]; if (a === 'one' && it) one(it); } });
+        act: function (a) { var it = KM.items.filter(function (x) { return x.id === KM.pick; })[0]; if (a === 'one' && it) one(it); else if (a === 'sun') sun(); } });
       UI.tabWire($('#kmTRooms'), $('#kmTSum'), $('#kmRoomsPanel'), $('#kmSumPanel'), function () { paint(); });
       $('#kmSumPanel').addEventListener('click', function (e) {
         if (e.target.closest('#sprM')) prevM();
@@ -1832,7 +1835,7 @@
       L.forEach(function (it, i) { if (it.st !== 'ok' || it.dup) return; var R = UI.rooms(U[i]); Object.keys(all).forEach(function (k) { all[k] += R.counts[k]; }); R.rooms.forEach(function (x) { if ((x.s === 'bad' || x.s === 'warn') && !(UI.XTRA.indexOf(x.key) >= 0 && UI.isJip(U[i]))) ck.push({ s: x.s, label: x.label, name: tail(it) + ' ' + x.name, todo: x.todo }); }); });
       ck.sort(function (a, b) { return (a.s === 'bad' ? 0 : 1) - (b.s === 'bad' ? 0 : 1); });
       var ad = (L[0].r ? L[0].r.addr : L[0].q) + (L.length > 1 ? ' 외 ' + (L.length - 1) + '필지' : '');
-      K.preview.open(c, { counts: all, rooms: [], bad: [], lit: 23 }, { addr: ad, label: '묶음', port: port, wait: s.wait, checks: ck,
+      K.preview.open(c, { counts: all, rooms: [], bad: [], lit: UI.DEF.length }, { addr: ad, label: '묶음', port: port, wait: s.wait, checks: ck,
         verdict: '총 ' + s.n + '필지 · 성공 ' + s.ok.length + ' · 실패 ' + s.fail + (s.dup ? ' · 중복 ' + s.dup + ' (합계 제외)' : '') + '   ·   문제 ' + all.bad + ' · 주의 ' + all.warn + '   ·   경사·도로·등기부·실거래는 필지별 전체 진단에서 확인' });
     }
     if (NEW) K.prevMulti = prevM;
@@ -2000,7 +2003,7 @@
     multi: [['묶음 요약', '#kmSum'], ['후속 도구', '#kmAct', '#kmAct > *'], ['필지별 상세', '#kmList', '#kmList .card.kmc']],
     /* 062 — /kakao/ 새 구조. 지금 보이는 것만 나온다(탭·칩에 따라) */
     sig: [['4대 공부', '.grp[data-g="0"]'], ['지도·보기', '.grp[data-g="1"]'], ['도로·접근', '.grp[data-g="2"]'], ['규제·용도', '.grp[data-g="3"]'], ['가격·시세', '.grp[data-g="4"]'], ['권리·위험', '.grp[data-g="5"]'], ['한 장 요약', '#kSumPaper']],
-    sigM: [['한 장 요약', '#kmSumPaper'], ['묶음 요약', '#kmSum'], ['필지 23칸', '#kmPRooms'], ['후속 도구', '#kmAct', '#kmAct > *'], ['필지별 상세', '#kmList', '#kmList .card.kmc']],
+    sigM: [['한 장 요약', '#kmSumPaper'], ['묶음 요약', '#kmSum'], ['필지 24칸', '#kmPRooms'], ['후속 도구', '#kmAct', '#kmAct > *'], ['필지별 상세', '#kmList', '#kmList .card.kmc']],
     kakao: [['한눈 판정', '#kVd'], ['공시지가·면적', '.card[data-k="book"]'], ['토지이용계획', '.card[data-k="use"]'], ['참고 실거래가', '.card[data-k="price"]'], ['경사도', '.card[data-k="slope"]'], ['맹지·사도', '.card[data-k="meng"]'], ['지도·3D', '.card[data-k="map"]']],
     diag: [['한눈 판정', '#kVd'], ['권리분석', '.blk[data-blk="right"]'], ['위험도', '.blk[data-blk="risk"]'], ['가치분석', '.blk[data-blk="value"]']]
   };
@@ -2010,7 +2013,7 @@
     var st = document.createElement('style'); st.textContent = NAV_CSS + (o.page === 'diag' ? NAV_DIAG : NAV_KAKAO); document.head.appendChild(st);
     function seen(e) { return !!e && !e.hidden && e.getClientRects().length > 0; }
     function sections() {
-      var mb = box.querySelector('#kmBox'), sig = box.querySelector('#kSig');   /* 저장된 조회값 화면(예시)에서는 23칸이 없어 카드 목록으로 */
+      var mb = box.querySelector('#kmBox'), sig = box.querySelector('#kSig');   /* 저장된 조회값 화면(예시)에서는 24칸이 없어 카드 목록으로 */
       return NAV[mb ? (o.page === 'kakao' ? 'sigM' : 'multi') : sig && !sig.hidden ? 'sig' : o.page].map(function (x) { return { t: x[0], el: box.querySelector(x[1]), has: !x[2] || !!box.querySelector(x[2]) }; })
         .filter(function (x) { return x.has && seen(x.el); });
     }
