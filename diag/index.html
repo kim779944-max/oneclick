@@ -152,7 +152,9 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 .pvx{width:38px;height:38px;border:0;border-radius:10px;background:#14233b;color:#dbe5f3;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer}
 .pvshot{padding:10px;min-height:120px}
 .pvshot img{display:block;width:100%;height:auto;border-radius:8px}
-.pvft{position:sticky;bottom:0;display:flex;gap:6px;padding:9px 11px calc(9px + env(safe-area-inset-bottom));background:#0f1c30;border-top:1px solid #22324e}
+.a4pg{margin:0 0 12px}.a4pg figcaption{margin:0 0 4px;font-size:12px;font-weight:800;color:#b9c7db}.a4pg img{border-radius:0!important}
+.pvft{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:6px;padding:9px 11px calc(9px + env(safe-area-inset-bottom));background:#0f1c30;border-top:1px solid #22324e}
+@media(max-width:480px){.pvft .svb{flex:1 1 auto;padding:4px 7px;font-size:13px;white-space:nowrap}}
 .pvwarn{margin:0 0 8px;padding:9px 11px;border-radius:10px;background:#33290a;color:#ffd24d;font-size:11.5px;line-height:1.55}
 /* ── 저장 한 장(시트) ── */
 .sheet{width:520px;max-width:100%;background:#fff;color:#191919;padding:14px;font:13.5px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
@@ -482,7 +484,9 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 <script src="/shared/addr-fix.js?v=20261224n"></script><!--037: 읍·면·동 오타 보정 + 백업 주소 조회-->
 <script src="/shared/jibun-bulk.js?v=20261225a"></script>
 <script src="/shared/vision-ocr.js?v=20261225a"></script>
-<script src="/shared/multi-parcel.js?v=20261228a"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
+<script src="/shared/print-kit.js?v=20261228a"></script><!--677: PDF·PNG·인쇄-->
+<script src="/shared/multi-parcel.js?v=20261228c"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script>
 (function (g) {
   'use strict';
@@ -2358,9 +2362,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
      저장 — 한페이지 · 낱장 · 체크 (PNG · PDF/인쇄) · 뒤로가기
      ============================================================ */
   (function () {
-    var H2C = '/v/lib/html2canvas.min.js';
-    var H2C2 = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
-    var libP = null, pvCanvas = null, pvHTML = '', pvLabel = '', pickOn = false, pickMap = {}, SNAP = null;
+    var pvPages = null, pvHTML = '', pvLabel = '', pickOn = false, pickMap = {}, SNAP = null;
 
     function toast(m) {
       var t = $('#kToast');
@@ -2496,30 +2498,11 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       return h;
     }
 
-    /* ---------- html2canvas ---------- */
-    function lib() {
-      if (g.html2canvas) return Promise.resolve(g.html2canvas);
-      if (libP) return libP;
-      function one(u) {
-        return new Promise(function (ok, no) {
-          var s = document.createElement('script'); s.src = u; s.async = true;
-          s.onload = function () { g.html2canvas ? ok(g.html2canvas) : no(new Error('lib')); };
-          s.onerror = function () { no(new Error('lib')); };
-          document.head.appendChild(s);
-        });
-      }
-      libP = one(H2C).catch(function () { return one(H2C2); }).catch(function () { libP = null; throw new Error('lib'); });
-      return libP;
-    }
-    function fonts() {
-      try { return document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve(); } catch (e) { return Promise.resolve(); }
-    }
-
     /* ---------- 미리보기 패널 ---------- */
     function closePrev() {
-      var p = $('#kPrev'); if (p && p.parentNode) p.parentNode.removeChild(p);
+      var p = $('#kPrev'); dropPages(p); if (p && p.parentNode) p.parentNode.removeChild(p);
       document.body.style.overflow = '';
-      pvCanvas = null; pvHTML = '';
+      pvPages = null; pvHTML = '';
     }
     /* 043 — 예시 값이거나 공부를 하나도 못 받은 결과는 저장하지 않는다 */
     function noSave(items) {
@@ -2547,26 +2530,25 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         + '<button type="button" class="pvx" id="kPvX" aria-label="닫기">✕</button></div>'
         + '<div class="pvshot" id="kPvShot"><p class="pvwarn" id="kPvWait">지도·지적도 그림도 함께 담고 있습니다… (1~2초)</p></div>'
         + '<div class="pvft"><button type="button" class="svb bk" id="kPvBack">← 뒤로가기</button>'
-        + '<button type="button" class="svb p" id="kPvSave" disabled>저장하기(PNG)</button>'
-        + '<button type="button" class="svb sm" id="kPvPdf">PDF·인쇄</button></div></div>';
+        + '<button type="button" class="svb p" id="kPvPdf" disabled>PDF 저장</button>'
+        + '<button type="button" class="svb" id="kPvSave" disabled>이미지(PNG) 저장</button>'
+        + '<button type="button" class="svb" id="kPvPrint" disabled>인쇄</button>' + KTS_PRINT.hint() + '</div></div>';
       document.body.appendChild(p);
       document.body.style.overflow = 'hidden';
       p.scrollTop = 0;
       $('#kPvX').addEventListener('click', closePrev);
       $('#kPvBack').addEventListener('click', function () { closePrev(); });   /* 033 — 미리보기 닫기 = 결과로 복귀(1단계 이탈 금지) */
       $('#kPvSave').addEventListener('click', savePng);
-      $('#kPvPdf').addEventListener('click', doPrint);
-      var shot = $('#kPvShot'), btn = $('#kPvSave');
-      btn.disabled = true; btn.textContent = '그림 만드는 중…';
-      var sheetEl = null;
+      $('#kPvPdf').addEventListener('click', savePdf);
+      $('#kPvPrint').addEventListener('click', doPrint);
+      var shot = $('#kPvShot');
       /* 534 — 지도 카드를 접어 두었어도 위성·지적도 그림을 먼저 떠서 저장본에 담는다 */
       var needMap = items.some(function (it) { return it.id === 'map'; });
       SNAP = null;
       (needMap ? mapSnap().then(function (s) { SNAP = s; }) : Promise.resolve()).catch(function () { }).then(function () {
-        if (!$('#kPrev')) return;
+        if ($('#kPrev') !== p) return;
         pvHTML = sheetHTML(items, label);
         var w0 = $('#kPvWait'); if (w0) w0.parentNode.removeChild(w0);
-        shot.innerHTML = pvHTML;                 /* 시트를 화면에 올린 뒤 그림으로 뜬다(안 올리면 높이 0) */
         var miss = 0;
         Array.prototype.forEach.call(document.querySelectorAll('#kOut .card[data-k]'), function (c) { if (isLoading(c)) miss++; });
         if (miss) {
@@ -2574,25 +2556,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
           wo.textContent = '계산 중인 항목 ' + miss + '개는 빼고 담았습니다 — 잠시 뒤 다시 저장하면 들어갑니다';
           shot.insertBefore(wo, shot.firstChild);
         }
-        fonts().then(function () { return lib(); }).then(function (h2c) {
-          var box = sheetEl = shot.querySelector('.sheet') || shot.firstChild;
-          return h2c(box, {
-            scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
-            width: box.offsetWidth, height: box.scrollHeight,
-            windowWidth: box.offsetWidth + 40, windowHeight: box.scrollHeight + 40
-          });
-        }).then(function (cv) {
-          pvCanvas = cv;
-          var img = '<img alt="저장 미리보기" src="' + cv.toDataURL('image/png') + '">';
-          if (sheetEl) sheetEl.outerHTML = img; else shot.innerHTML = img;
-          btn.disabled = false; btn.textContent = '저장하기(PNG)';
-        }).catch(function () {
-          pvCanvas = null;
-          btn.textContent = '저장하기(PNG)';
-          var w = document.createElement('p'); w.className = 'pvwarn';
-          w.textContent = '그림 도구를 불러오지 못했습니다 — [PDF·인쇄]로 저장해 주세요';
-          shot.insertBefore(w, shot.firstChild);
-        });
+        pageView(shot, pvHTML, '저장 미리보기', ['#kPvPdf', '#kPvSave', '#kPvPrint'], function () { return $('#kPrev') === p; }).then(function (a) { if (a) pvPages = a; });
       }).catch(function (e) {
         var w = $('#kPvWait');
         if (w) w.textContent = '시트를 만들지 못했습니다 — ' + String((e && e.message) || e).slice(0, 120);
@@ -2605,26 +2569,33 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
       var a = addrNow().replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 26), d = new Date();
       return '1초진단' + (a ? '_' + a : '') + '_' + (pvLabel ? pvLabel.replace(/\s/g, '') + '_' : '') + d.getFullYear() + d2(d.getMonth() + 1) + d2(d.getDate()) + '.' + ext;
     }
-    function savePng() {
-      if (!pvCanvas) { toast('그림이 아직 준비되지 않았습니다 — 잠시 뒤 다시 누르거나 PDF로 저장하세요'); return; }
-      try {
-        pvCanvas.toBlob(function (b) {
-          if (!b) { toast('이미지를 만지 못했습니다 — PDF로 저장해 주세요'); return; }
-          var u = URL.createObjectURL(b), a = document.createElement('a');
-          a.href = u; a.download = fname('png');
-          document.body.appendChild(a); a.click(); a.remove();
-          setTimeout(function () { URL.revokeObjectURL(u); }, 5000);
-          toast('이미지를 저장했습니다 · 다운로드 폴더를 보세요');
-        }, 'image/png');
-      } catch (e) { toast('저장가 막혔습니다 — PDF로 저장해 주세요'); }
+    /* 677 — 시트를 A4 쪽으로 나눠 그림으로 보여 주고, PDF·PNG·인쇄는 그 그림을 그대로 쓴다 */
+    function pageView(host, html, alt, btns, live) {
+      function lock(v) { btns.forEach(function (b) { $(b).disabled = v; }); }
+      var tip = document.createElement('p'), blobs = []; tip.className = 'pvwarn'; tip.textContent = '쪽 나누는 중…'; host.appendChild(tip); lock(true);
+      return KTS_PRINT.htmlPages(html, { port: true, name: alt }).then(function (P) {
+        if (!live()) return null; if (!P.length) throw new Error('empty');
+        return P.reduce(function (q, x, i) { return q.then(function () {
+          if (!live()) return; tip.textContent = '그림 만드는 중… ' + (i + 1) + '/' + P.length + '쪽';
+          return x.draw().then(function (cv) { return new Promise(function (ok, no) { cv.toBlob(function (b) { b ? ok(b) : no(new Error('png')); }, 'image/png'); }); }).then(function (b) {
+            if (!live()) return; blobs.push(b); var f = document.createElement('figure'), u = URL.createObjectURL(b), im = new Image(); f.className = 'a4pg'; im.alt = alt + ' ' + (i + 1) + '쪽'; im.src = u;
+            f.innerHTML = '<figcaption>' + (i + 1) + '쪽 / 총 ' + P.length + '쪽 · A4 세로</figcaption>'; f.appendChild(im); host.appendChild(f);
+          });
+        }); }, Promise.resolve()).then(function () {
+          if (!live()) return null; tip.remove(); lock(false);
+          return P.map(function (x, i) { return { name: x.name, w: x.w, h: x.h, draw: function () { return createImageBitmap(blobs[i]).then(function (m) { var c = document.createElement('canvas'); c.width = m.width; c.height = m.height; c.getContext('2d').drawImage(m, 0, 0); return c; }); } }; });
+        });
+      }).catch(function () { if (live()) tip.textContent = '그림을 만들지 못했습니다 — 닫고 잠시 뒤 다시 열어 주세요'; return null; });
     }
-    function doPrint() {
-      if (!pvHTML) return;
-      var p = $('#kPrint');
-      if (!p) { p = document.createElement('div'); p.id = 'kPrint'; p.setAttribute('aria-hidden', 'true'); document.body.appendChild(p); }
-      p.innerHTML = pvHTML;
-      setTimeout(function () { try { g.print(); } catch (e) { } }, 80);
+    function dropPages(p) { if (p) Array.prototype.forEach.call(p.querySelectorAll('.a4pg img'), function (im) { URL.revokeObjectURL(im.src); }); }
+    function outRun(f, pages, name, live) {
+      if (!pages) { toast('그림이 아직 준비되지 않았습니다 — 잠시 뒤 다시 눌러 주세요'); return; }
+      KTS_PRINT[f](pages, name, { say: toast, targetId: 'kPrint', step: function () { if (!live()) throw new Error('closed'); } });
     }
+    function pvOn() { return !!$('#kPrev'); }
+    function savePng() { outRun('savePng', pvPages, fname('png'), pvOn); }
+    function savePdf() { outRun('savePdf', pvPages, fname('pdf'), pvOn); }
+    function doPrint() { outRun('print', pvPages, fname('pdf'), pvOn); }
 
     /* ---------- 낱장·체크 고르기 ---------- */
     function countPick() { var n = document.querySelectorAll('.pk input:checked').length; var e = $('#kSvN'); if (e) e.textContent = n; return n; }
@@ -2685,7 +2656,7 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         if (on) { var it = pickMap[on.getAttribute('data-one')]; if (it) openPrev([it], '낱장'); }
       });
     } catch (e) { }
-    K.saveReset = function () { if (pickOn) exitPick(); if ($('#kPrev')) closePrev(); };    K.saveInfo = function () { return { items: pickables().map(function (x) { return x.id; }), pick: pickOn, png: pvCanvas ? { w: pvCanvas.width, h: pvCanvas.height } : null }; };
+    K.saveReset = function () { if (pickOn) exitPick(); if ($('#kPrev')) closePrev(); };    K.saveInfo = function () { return { items: pickables().map(function (x) { return x.id; }), pick: pickOn, png: pvPages ? { w: pvPages[0].w, h: pvPages[0].h, n: pvPages.length } : null }; };
     K.saveSheet = function (label) { try { var h = sheetHTML(pickables(), label || '한페이지'); return { ok: true, len: h.length, imgs: (h.match(/data:image/g) || []).length }; } catch (e) { return { ok: false, err: String((e && e.stack) || e).slice(0, 300) }; } };
 
     /* ============================================================
@@ -2961,12 +2932,12 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 
     /* ---------- 합본 미리보기 [뒤로가기 · 저장하기 · PDF·인쇄] ---------- */
     function hbPrevClose() {
-      var p = hbEl('hbPrev'); if (p && p.parentNode) p.parentNode.removeChild(p);
-      document.body.style.overflow = ''; HB.cv = null;
+      var p = hbEl('hbPrev'); dropPages(p); if (p && p.parentNode) p.parentNode.removeChild(p);
+      document.body.style.overflow = ''; HB.pages = null;
     }
-    function hbFname() {
+    function hbFname(ext) {
       var d = new Date(), a = HB.list[0] ? String(HB.list[0].no).replace(/[\\/:*?"<>|\s]+/g, '') : '';
-      return '한방발급' + (a ? '_' + a : '') + '_' + d.getFullYear() + d2(d.getMonth() + 1) + d2(d.getDate()) + '.png';
+      return '한방발급' + (a ? '_' + a : '') + '_' + d.getFullYear() + d2(d.getMonth() + 1) + d2(d.getDate()) + '.' + ext;
     }
     function hbPrevOpen() {
       if (!HB.html) return;
@@ -2977,57 +2948,18 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
         + '<button type="button" class="pvx" id="hbPvX" aria-label="닫기">✕</button></div>'
         + '<div class="pvshot" id="hbPvShot"></div>'
         + '<div class="pvft"><button type="button" class="svb bk" id="hbPvBack">← 뒤로가기</button>'
-        + '<button type="button" class="svb p" id="hbPvSave" disabled>저장하기</button>'
-        + '<button type="button" class="svb sm" id="hbPvPdf">PDF·인쇄</button></div></div>';
+        + '<button type="button" class="svb p" id="hbPvPdf" disabled>PDF 저장</button>'
+        + '<button type="button" class="svb" id="hbPvSave" disabled>이미지(PNG) 저장</button>'
+        + '<button type="button" class="svb" id="hbPvPrint" disabled>인쇄</button>' + KTS_PRINT.hint() + '</div></div>';
       document.body.appendChild(p);
       document.body.style.overflow = 'hidden'; p.scrollTop = 0;
       hbEl('hbPvX').addEventListener('click', hbPrevClose);
       hbEl('hbPvBack').addEventListener('click', hbPrevClose);
-      hbEl('hbPvSave').addEventListener('click', hbSavePng);
-      hbEl('hbPvPdf').addEventListener('click', hbPrint);
-      var shot = hbEl('hbPvShot'), btn = hbEl('hbPvSave');
-      btn.textContent = '그림 만드는 중…';
-      shot.innerHTML = HB.html;                 /* 시트를 화면에 올린 뒤 그림으로 뜬다(안 올리면 높이 0) */
-      var sheetEl = shot.querySelector('.sheet');
-      fonts().then(function () { return lib(); }).then(function (h2c) {
-        if (!hbEl('hbPrev') || !sheetEl) throw new Error('closed');
-        return h2c(sheetEl, {
-          scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
-          width: sheetEl.offsetWidth, height: sheetEl.scrollHeight,
-          windowWidth: sheetEl.offsetWidth + 40, windowHeight: sheetEl.scrollHeight + 40
-        });
-      }).then(function (cv) {
-        if (!hbEl('hbPrev')) return;
-        HB.cv = cv;
-        sheetEl.outerHTML = '<img alt="한방발급 합본 미리보기" src="' + cv.toDataURL('image/png') + '">';
-        btn.disabled = false; btn.textContent = '저장하기(PNG)';
-      }).catch(function (e) {
-        if (!hbEl('hbPrev') || (e && e.message === 'closed')) return;
-        HB.cv = null; btn.textContent = '저장하기(PNG)';
-        var w = document.createElement('p'); w.className = 'pvwarn';
-        w.textContent = '그림 도구를 불러오지 못했습니다 — [PDF·인쇄]로 저장해 주세요';
-        shot.insertBefore(w, shot.firstChild);
-      });
-    }
-    function hbSavePng() {
-      if (!HB.cv) { toast('그림이 아직 준비되지 않았습니다 — 잠시 뒤 다시 누르거나 PDF로 저장하세요'); return; }
-      try {
-        HB.cv.toBlob(function (b) {
-          if (!b) { toast('이미지를 만들지 못했습니다 — PDF로 저장해 주세요'); return; }
-          var u = URL.createObjectURL(b), a = document.createElement('a');
-          a.href = u; a.download = hbFname();
-          document.body.appendChild(a); a.click(); a.remove();
-          setTimeout(function () { URL.revokeObjectURL(u); }, 5000);
-          toast('이미지를 저장했습니다 · 다운로드 폴더를 보세요');
-        }, 'image/png');
-      } catch (e) { toast('저장이 막혔습니다 — PDF로 저장해 주세요'); }
-    }
-    function hbPrint() {
-      if (!HB.html) return;
-      var p = $('#kPrint');
-      if (!p) { p = document.createElement('div'); p.id = 'kPrint'; p.setAttribute('aria-hidden', 'true'); document.body.appendChild(p); }
-      p.innerHTML = HB.html;
-      setTimeout(function () { try { g.print(); } catch (e) { } }, 80);
+      hbEl('hbPvSave').addEventListener('click', function () { outRun('savePng', HB.pages, hbFname('png'), hbOn); });
+      hbEl('hbPvPdf').addEventListener('click', function () { outRun('savePdf', HB.pages, hbFname('pdf'), hbOn); });
+      hbEl('hbPvPrint').addEventListener('click', function () { outRun('print', HB.pages, hbFname('pdf'), hbOn); });
+      function hbOn() { return hbEl('hbPrev') === p; }
+      pageView(hbEl('hbPvShot'), HB.html, '한방발급 합본 미리보기', ['#hbPvPdf', '#hbPvSave', '#hbPvPrint'], hbOn).then(function (a) { if (a) HB.pages = a; });
     }
 
     /* ---------- 연결 ---------- */

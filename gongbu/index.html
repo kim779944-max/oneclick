@@ -221,6 +221,7 @@ body.has-p .empty-hint{display:none!important}
 .pvt em{font-style:normal;font-size:10.5px;font-weight:800;color:#8FA3BF}
 .pvx{margin-left:auto;width:44px;height:38px;border-radius:10px;border:1px solid #2E4370;background:#0F1B33;color:#fff;font-size:15px;font-weight:900;cursor:pointer}
 .pvs{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px;background:#5A6780}
+#pvHintP{background:#0A1128;padding:4px 12px}
 #pvImg{display:block;width:100%;height:auto;margin:0 auto;background:#fff;box-shadow:0 6px 24px rgba(0,0,0,.45)}
 .pvb{display:flex;gap:6px;padding:9px 12px 4px;background:#0A1128;border-top:1px solid #26375F;flex-wrap:wrap}
 .pvz{flex:0 0 48px;min-height:46px;border-radius:11px;border:1px solid #2E4370;background:#0F1B33;color:#fff;font-size:18px;font-weight:900;cursor:pointer}
@@ -423,15 +424,17 @@ body.has-p .empty-hint{display:none!important}
 <div class="pv" id="pv" role="dialog" aria-modal="true" aria-label="A4 가로 1장 확대 미리보기">
   <div class="pvt"><span class="pvtl">A4 가로 미리보기</span><em id="pvInfo">확대해서 확인</em><button class="pvx" id="pvX" type="button" aria-label="닫기">✕</button></div>
   <div class="pvs" id="pvS"><img id="pvImg" alt="A4 가로 조서 미리보기"></div>
+  <div id="pvDoc"></div>
   <div class="pvb">
     <div class="pvpg hide" id="pvPg"><button class="pvz" id="pvPrev" type="button" aria-label="이전 쪽">‹</button><b id="pvNo" role="status"></b><button class="pvz" id="pvNext" type="button" aria-label="다음 쪽">›</button></div>
     <button class="pvz" id="pvOut" type="button" aria-label="축소">−</button>
     <button class="pvz" id="pvIn" type="button" aria-label="확대">+</button>
     <button class="pvbtn main" id="pvPdf" type="button">PDF 저장</button>
-    <button class="pvbtn" id="pvPng" type="button">이미지(PNG)</button>
+    <button class="pvbtn" id="pvPng" type="button">이미지(PNG) 저장</button>
     <button class="pvbtn hide" id="pvPngAll" type="button">전체 PNG</button>
     <button class="pvbtn" id="pvPrint" type="button">인쇄</button>
   </div>
+  <div id="pvHintP"></div>
   <p class="pvhint">297×210mm A4 가로 · 두 손가락으로 확대 · Esc 닫기</p>
 </div>
 <script src="/shared/addr.js?v=20261208c"></script>
@@ -440,7 +443,8 @@ body.has-p .empty-hint{display:none!important}
 <script src="/rights/deed-parse.js?v=20261228a"></script><!-- 676 — PDF 글자 읽기(기기 안) -->
 <script src="/shared/jibun-bulk.js?v=20261225a"></script>
 <script src="/shared/vision-ocr.js?v=20261225a"></script>
-<script src="/shared/multi-parcel.js?v=20261228b"></script><!-- 676 — 다필지: 지번 읽기·담기 칸·조회 줄 한 벌 -->
+<script src="/shared/print-kit.js?v=20261228a"></script><!-- 677 — PDF·PNG·인쇄 + 문서 고르기 -->
+<script src="/shared/multi-parcel.js?v=20261228c"></script><!-- 676 — 다필지: 지번 읽기·담기 칸·조회 줄 한 벌 -->
 <script>
 (function(){
 'use strict';
@@ -1032,7 +1036,7 @@ function gbPushSet1(){
   var base={ q:S.addr, pnu:S.pnu, jibun:((S.jm==='산'?'산 ':'')+(S.jibun||'')).trim(), jm:S.jm||'',
     sum:(ydPick(S.use||[])||'용도지역 자료 없음')+(unit?' · '+num(unit)+'원/㎡':''), rows:rows.slice(0,8),
     tab:S.tab||'basic', useCount:(S.use||[]).length, bldDong:(S.bld&&S.bld.items||[]).length };   /* 007 — 보던 탭·이용계획/표제부 건수 */
-  buildLawSheet().then(function(cv){
+  buildLawSheet({land:true,bldg:true,useplan:true,jijeok:true,jiga:true}).then(function(cv){
     base.page=cv?{ w:1754, h:Math.round(cv.height*1754/cv.width), img:KtsSet1.img(cv,1754,0.86) }:null;
     KtsSet1.put('gongbu',base);
   }).catch(function(){ KtsSet1.put('gongbu',base) });
@@ -1525,55 +1529,8 @@ function drawMap(cv,MW,MH){
   });
 }
 
-/* ---------- PNG 저장 ---------- */
-function saveCanvas(cv,name){
-  function dl(url,revoke){
-    try{
-      var a=document.createElement('a'); a.href=url; a.download=name; a.rel='noopener';
-      document.body.appendChild(a); a.click(); a.remove();
-      if(revoke) setTimeout(function(){ try{URL.revokeObjectURL(url)}catch(e){} },5000);
-      toast('PNG 저장 · 다운로드 폴더를 보세요');
-    }catch(e){ toast('그림 저장이 막혔습니다 · 화면을 캡처해 주세요') }
-  }
-  function dataUrl(){
-    try{ dl(cv.toDataURL('image/png'),false) }catch(e){ toast('그림 저장이 막혔습니다 · 화면을 캡처해 주세요') }
-  }
-  /* 폰 크롬은 blob 쪽이 큰 그림(1MB 넘음)에서 더 안전하다 — 안 되면 data URL 로 */
-  if(cv.toBlob){
-    try{ cv.toBlob(function(b){ if(b){ try{ dl(URL.createObjectURL(b),true) }catch(e){ dataUrl() } } else dataUrl() },'image/png') }
-    catch(e){ dataUrl() }
-  } else dataUrl();
-}
 function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2) }
 function fileName(base,ext){ return 'KTS_'+base+'_'+String(S.jibun||'필지').replace(/[^\w가-힣-]+/g,'')+'_'+todayStr().replace(/-/g,'')+'.'+(ext||'png') }
-
-/* ---------- PDF 저장 (234번) — 그림을 A4 종이 한 장에 담은 .pdf 를 기기 안에서 만든다 ---------- */
-function canvasJpeg(cv,q){
-  return new Promise(function(res,rej){
-    if(!cv.toBlob){ rej(new Error('noblob')); return }
-    cv.toBlob(function(b){
-      if(!b){ rej(new Error('noblob')); return }
-      b.arrayBuffer().then(function(ab){ res(new Uint8Array(ab)) },function(){ rej(new Error('nobuf')) });
-    },'image/jpeg',q||0.94);
-  });
-}
-function saveCanvasPdf(cv,base,land){
-  var name=fileName(base,'pdf');
-  if(!window.KTS_PDF){ toast('PDF 도구를 불러오지 못해 PNG로 저장합니다'); saveCanvas(cv,fileName(base,'png')); return }
-  toast('PDF로 만드는 중…');
-  canvasJpeg(cv,0.95).then(function(bytes){
-    var pg={bytes:bytes,w:cv.width,h:cv.height};
-    if(land){ pg.ptW=KTS_PDF.A4H; pg.ptH=KTS_PDF.A4W; }
-    var blob=KTS_PDF.build([pg],{});
-    try{
-      var url=URL.createObjectURL(blob), a=document.createElement('a');
-      a.href=url; a.download=name; a.rel='noopener';
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function(){ try{URL.revokeObjectURL(url)}catch(e){} },6000);
-      toast('PDF 저장 · 다운로드 폴더를 보세요');
-    }catch(e){ toast('PDF 저장이 막혔습니다 · PNG로 저장해 주세요') }
-  }).catch(function(){ toast('PDF 저장이 막혔습니다 · PNG로 저장해 주세요') });
-}
 
 /* =====================================================================
    272 — 저장·인쇄는 A4 가로(297×210mm) 법정 서식표
@@ -1651,7 +1608,19 @@ function lawMap(cv){
     return {ok:true,mode:want,fell:false};
   }).catch(function(){ return lineFallback() });
 }
-function buildLawSheet(){
+/* 677 — 자료가 있는 문서만, 그중 고른 문서만. 없는 표는 그리지 않고 아래 표를 위로 당긴다 */
+function gbHas(r){
+  var t=r.toji||{}, c=r.ch||{}, J=jigaOf(r.price||{},c);
+  return {land:!!(t.lndpclAr||t.mnnmSlno||t.lndcgrCodeNm||c.lndcgrCodeNm||r.area), bldg:!!(r.bld&&r.bld.st==='OK'&&r.bld.items&&r.bld.items.length), useplan:!!(r.use&&r.use.length), jijeok:!!(r.rings&&r.rings.length), jiga:!!(J.unit||(r.price&&r.price.stdrYear))};
+}
+function gbOn(r,sel){ var h=gbHas(r), o={}; Object.keys(h).forEach(function(k){ o[k]=h[k]&&(!sel||sel[k]===true) }); o.any=Object.keys(o).some(function(k){ return o[k] }); return o }
+function gbAvail(){
+  var a={sum:!!GBM}, L=GBM?GBM.items.filter(function(x){ return x.st==='ok'&&!x.dup }).map(function(x){ return x.r }):[S];
+  L.forEach(function(r){ var h=gbHas(r); Object.keys(h).forEach(function(k){ a[k]=a[k]||h[k] }) }); return a;
+}
+function gbSel(){ return KTS_PRINT.pick(KTS_PRINT.load(),gbAvail()) }
+function buildLawSheet(sel){
+  var on=gbOn(S,sel||gbSel());
   var PX=2*96/25.4, W=Math.round(297*PX), H=Math.round(210*PX);
   function mm(v){ return Math.round(v*PX) }
   var cv=document.createElement('canvas'); cv.width=W; cv.height=H;
@@ -1694,13 +1663,13 @@ function buildLawSheet(){
     [{t:'용도지역',bold:1},{t:yd||'—'},{t:'갱신',bold:1},{t:t.lastUpdtDt||'—'}],
     [{t:'지번 고유번호',bold:1},{t:S.pnu||'—',span:3}]
   ];
-  var y=tableSec(g,LX,mm(38),LW,mm,[0.24,0.34,0.18,0.24],'① 토지대장',trows,mm(5.4),LIM,
-    [{t:'항목',bold:1},{t:'내용',bold:1},{t:'항목',bold:1},{t:'내용',bold:1}]);
-  y+=mm(2.6);
+  var y=mm(38);
+  if(on.land) y=tableSec(g,LX,mm(38),LW,mm,[0.24,0.34,0.18,0.24],'① 토지대장',trows,mm(5.4),LIM,
+    [{t:'항목',bold:1},{t:'내용',bold:1},{t:'항목',bold:1},{t:'내용',bold:1}])+mm(2.6);
 
   /* ② 건축물대장(표제부) — 592: 총괄표제부·동별 표제부·관련 지번까지 */
   var brows, bits=bldItemsSorted(), brc=S.recap, brel=bldAtchList();
-  if(S.bld&&S.bld.st==='OK'&&S.bld.items&&S.bld.items.length){
+  if(on.bldg){
     var bi0=bits[0]||{};
     brows=[
       [{t:'건물',bold:1},{t:bits.length>1?('표제부 '+bits.length+'동 ('+bits.map(function(x,i){return bldDongName(x,i)}).join(' · ')+')'):(btrim(bi0.bldNm)||btrim(bi0.platPlc)||'—'),bold:bits.length>1},{t:'대장',bold:1},{t:p2(bi0.regstrGbCdNm,bi0.regstrKindCdNm)}]
@@ -1717,12 +1686,9 @@ function buildLawSheet(){
       brows.push([{t:'구조',bold:1},{t:p2(x.strctCdNm,x.roofCdNm)},{t:'건폐율·용적률',bold:1},{t:pcText(x.bcRat)+' · '+pcText(x.vlRat)}]);
     });
     if(brel.length) brows.push([{t:'관련 지번',bold:1},{t:brel.join(', ')+' (부속지번)',span:3}]);
-  }else{
-    brows=[[{t:'건축물대장',bold:1},{t:(S.bld&&S.bld.st==='EMPTY')?'이 필지에 건축물대장이 없습니다(나대지·임야 등)':'건축물대장을 받지 못했습니다 — 담당 관청 원본 확인',span:3}]];
   }
-  y=tableSec(g,LX,y,LW,mm,[0.20,0.34,0.18,0.28],'② 건축물대장 (표제부)',brows,mm(5.4),LIM,
-    [{t:'항목',bold:1},{t:'내용',bold:1},{t:'항목',bold:1},{t:'내용',bold:1}]);
-  y+=mm(2.6);
+  if(on.bldg) y=tableSec(g,LX,y,LW,mm,[0.20,0.34,0.18,0.28],'② 건축물대장 (표제부)',brows,mm(5.4),LIM,
+    [{t:'항목',bold:1},{t:'내용',bold:1},{t:'항목',bold:1},{t:'내용',bold:1}])+mm(2.6);
 
   /* ③ 층별현황 */
   var fl=(S.flr||[]).slice().sort(function(a,b){
@@ -1733,8 +1699,7 @@ function buildLawSheet(){
   var frows=fl.map(function(x){
     return [{t:x.flrNoNm||x.flrNo||'—',a:'center'},{t:x.strctCdNm||'—'},{t:(x.mainPurpsCdNm||'—')+(x.etcPurps&&String(x.etcPurps).trim()?'·'+String(x.etcPurps).trim():'')},{t:num(x.area,2),a:'right'}];
   });
-  if(!frows.length) frows=[[{t:'층별 개요 자료가 없습니다',span:4,a:'center',color:'#666'}]];
-  y=tableSec(g,LX,y,LW,mm,[0.20,0.28,0.34,0.18],'③ 층별 현황',frows,(frows.length>7?mm(4.8):mm(5.2)),mm(193),
+  if(on.bldg&&frows.length) y=tableSec(g,LX,y,LW,mm,[0.20,0.28,0.34,0.18],'③ 층별 현황',frows,(frows.length>7?mm(4.8):mm(5.2)),mm(193),
     [{t:'층',bold:1,a:'center'},{t:'구조',bold:1},{t:'용도',bold:1},{t:'면적(㎡)',bold:1,a:'right'}]);
   /* ⑧ 용도지역 기준 (참고) — 남는 자리에 채운다 */
   var YL={'제1종전용주거':[50,100],'제2종전용주거':[50,100],'제1종일반주거':[60,150],'제2종일반주거':[60,250],'제3종일반주거':[50,300],'준주거':[70,500],
@@ -1742,7 +1707,7 @@ function buildLawSheet(){
     '보전녹지':[20,80],'생산녹지':[20,100],'자연녹지':[20,100],'계획관리':[40,100],'생산관리':[20,80],'보전관리':[20,80],'농림':[20,100],'자연환경보전':[20,80]};
   var yk=String(yd).replace(/\s+/g,''), ylim=null;
   Object.keys(YL).forEach(function(k){ if(yk.indexOf(k)===0) ylim=YL[k] });
-  if(ylim&&y+mm(24)<LIM){
+  if(ylim&&(on.land||on.useplan)&&y+mm(24)<LIM){
     y+=mm(3);
     sect(g,LX,y+mm(4),'⑧ 용도지역 기준 (참고)',mm);
     y+=mm(6);
@@ -1766,25 +1731,24 @@ function buildLawSheet(){
   /* ⑤ 지도 — 화면에서 고른 모드(위성·일반지도·지적도)를 그대로 */
   var MY=mm(38), MW=RW, MH=mm(66);
   var mapTitle = S.mode==='base' ? '⑤ 일반지도' : (S.mode==='line' ? '⑤ 지적도' : '⑤ 위성 지도');
-  sect(g,RX,MY+mm(4),mapTitle,mm);
+  if(on.jijeok) sect(g,RX,MY+mm(4),mapTitle,mm);
   var mcv=document.createElement('canvas'); mcv.width=760; mcv.height=Math.round(760*MH/MW);
   var mx=RX, my=MY+mm(6);
-  g.strokeStyle='#111'; g.lineWidth=1; g.strokeRect(mx+.5,my+.5,MW-1,MH-1);
-  g.fillStyle='#F4F1EA'; g.fillRect(mx+1,my+1,MW-2,MH-2);
+  if(on.jijeok){ g.strokeStyle='#111'; g.lineWidth=1; g.strokeRect(mx+.5,my+.5,MW-1,MH-1);
+  g.fillStyle='#F4F1EA'; g.fillRect(mx+1,my+1,MW-2,MH-2) }
   /* ⑥ 토지이용계획 */
   var urows=(S.use||[]).slice(0,10).map(function(x){
     return [{t:x.cnflc||'—',a:'center',bold:1},{t:String(x.nm||'—')+(x.n>1?(' ×'+x.n):'')}];
   });
-  if(!urows.length) urows=[[{t:'자료',bold:1},{t:'토지이용계획 자료 없음'}]];
 
   var cap={cv:cv,g:g,mm:mm,W:W,H:H,it:it,t:t,c:c,p:p,unit:unit,ar:ar,yd:yd,
            LX:LX,LW:LW,RX:RX,RW:RW,LIM:LIM,MY:MY,MW:MW,MH:MH,mcv:mcv,mx:mx,my:my};
   return new Promise(function(res){
-    lawMap(mcv).then(function(mr){
-      try{ g.drawImage(mcv,mx+1,my+1,MW-2,MH-2) }catch(e){}
+    (on.jijeok?lawMap(mcv):Promise.resolve(null)).then(function(mr){
+      if(on.jijeok) try{ g.drawImage(mcv,mx+1,my+1,MW-2,MH-2) }catch(e){}
       /* 어느 지도로 나왔는지 지도 칸 안에 적는다 — 위성이 실패해 지적도로 떨어져도 숨기지 않는다 */
       var mapTx = (mr && mr.mode==='base') ? '일반지도' : ((mr && mr.mode==='line') ? '지적도' : '위성');
-      try{
+      if(on.jijeok) try{
         g.save(); g.font='900 '+mm(2.6)+'px '+SHEETF; g.textAlign='left'; g.textBaseline='middle';
         var tw2=g.measureText(mapTx).width;
         g.fillStyle='rgba(10,17,40,.80)'; g.fillRect(mx+mm(1.6),my+mm(1.6),tw2+mm(4),mm(5.2));
@@ -1792,20 +1756,20 @@ function buildLawSheet(){
         g.restore();
       }catch(e){}
       /* ⑥⑦④ — 오른쪽 아래 */
-      var ry=MY+mm(6)+MH+mm(3);
+      var ry=on.jijeok?MY+mm(6)+MH+mm(3):MY;
       /* ⑥⑦ 은 하단 각주(mm 198.6) 위에서 끝나야 한다 — ⑥ 표가 길어도 ⑦ 표가 각주와 겹치지 않게
          ⑦ 자리(제목 6 + 머리·3행 4×5.2 = 20.8mm)를 먼저 떼어 두고 ⑥ 을 그만큼에서 끊는다 */
-      var RBOT=mm(193), h7=mm(6)+mm(5.2)*4, hMore=mm(5.2);
-      ry=tableSec(g,RX,ry,RW,mm,[0.26,0.74],'⑥ 토지이용계획',urows,mm(5.2),RBOT-h7-mm(2.4)-hMore,[      {t:'구분',bold:1,a:'center'},{t:'지역·지구·구역',bold:1}]);
-      ry+=mm(2.4);
+      var RBOT=mm(193), h7=on.jiga?mm(6)+mm(5.2)*4:0, hMore=mm(5.2);
+      if(on.useplan) ry=mm(2.4)+tableSec(g,RX,ry,RW,mm,[0.26,0.74],'⑥ 토지이용계획',urows,mm(5.2),RBOT-h7-mm(2.4)-hMore,[      {t:'구분',bold:1,a:'center'},{t:'지역·지구·구역',bold:1}]);
       var prows=[
         [{t:'기준연도',bold:1},{t:p.stdrYear||'—'},{t:'공시일',bold:1},{t:p.pblntfDe||'—'}],
         [{t:'㎡당 단가',bold:1},{t:unit?(num(unit)+'원'):'—',bold:1},{t:'총액(참고)',bold:1},{t:(unit&&ar)?num(Math.round(unit*ar))+'원':'—'}],
         [{t:'토지이용상황',bold:1},{t:c.ladUseSittnNm||'—',span:3}]
       ];
-      var y2=tableSec(g,RX,ry,RW,mm,[0.24,0.34,0.18,0.24],'⑦ 개별공시지가',prows,mm(5.2),RBOT,
+      var y2=ry;
+      if(on.jiga) y2=tableSec(g,RX,ry,RW,mm,[0.24,0.34,0.18,0.24],'⑦ 개별공시지가',prows,mm(5.2),RBOT,
         [{t:'항목',bold:1},{t:'내용',bold:1},{t:'항목',bold:1},{t:'내용',bold:1}]);
-      var su=selUnit();
+      var su=on.bldg&&selUnit();
       if(su){
         var w2=unitWrap(su);
         var name=(su.dong?su.dong+'동 ':'')+(su.ho||'전체');
@@ -1830,35 +1794,37 @@ function buildLawSheet(){
 function openLawSheet(){
   if(GBM){ openMulti(); return }
   if(!S.rings){ toast('먼저 주소로 필지를 찾아 주세요'); return }
-  toast('A4 가로 조서 만드는 중…');
+  toast('A4 가로 조서 만드는 중…'); gbPanel(openLawSheet); PVL.cv=null;
+  var turn=PVL.turn=(PVL.turn||0)+1;
   buildLawSheet().then(function(cv){
-    PVL.cv=cv; PVL.z=1;
+    if(turn!==PVL.turn) return;
+    PVL.cv=cv; PVP&&PVP.info(1); PVL.z=1;
     $('#pvImg').src=cv.toDataURL('image/png');
     $('#pvImg').style.width='100%';
-    $('#pvInfo').textContent='297×210mm · A4 가로 1장 · 지도 '+(S.mode==='base'?'일반':(S.mode==='line'?'지적도':'위성'));
+    $('#pvInfo').textContent='297×210mm · A4 가로 1장'+(gbSel().jijeok?' · 지도 '+(S.mode==='base'?'일반':(S.mode==='line'?'지적도':'위성')):'');
     $('#pv').classList.add('on'); document.body.style.overflow='hidden';
     $('#pvS').scrollTop=0;
   }).catch(function(){ toast('조서를 만들지 못했습니다 — 잠시 뒤 다시') });
 }
 function closePv(){ PVM=null; $('#pvPg').classList.add('hide'); $('#pvPngAll').classList.add('hide'); $('#pv').classList.remove('on'); document.body.style.overflow='' }
 function pvZoom(d){ PVL.z=Math.max(0.6,Math.min(4,PVL.z+d)); $('#pvImg').style.width=(PVL.z*100)+'%' }
-function saveSheetPng(){
-  if(PVM){ if(PVL.cv) saveCanvas(PVL.cv,multiName('png',PVM.i+1)); return }
-  if(!PVL.cv){ toast('먼저 미리보기를 열어 주세요'); return }
-  saveCanvas(PVL.cv,fileName('4대공부','png'));
+/* 677 — 문서 고르기 한 줄 + PDF·PNG·인쇄는 선택한 쪽 전체를 KTS_PRINT 한 벌로 */
+var PVP=null;
+function gbPanel(redo){
+  var h=$('#pvDoc'), was=h.querySelector('details'), op=was&&was.open; PVP=KTS_PRINT.panel({sel:KTS_PRINT.load(),avail:gbAvail(),say:toast,change:redo});
+  PVP.el.open=!!op&&$('#pv').classList.contains('on'); h.innerHTML=''; h.appendChild(PVP.el); if(!$('#pvHintP').innerHTML) $('#pvHintP').innerHTML=KTS_PRINT.hint();
 }
-function saveSheetPdf(){
-  if(PVM){ multiPdf(); return }
-  if(!PVL.cv){ toast('먼저 미리보기를 열어 주세요'); return }
-  saveCanvasPdf(PVL.cv,'4대공부',true);
+function outPages(){
+  if(PVM){ var M=PVM; return M.pages.map(function(p){ return {name:pvLabel(p),w:2245,h:1587,doc:p.it?'law':'sum',draw:function(){ return drawSafe(p) }} }) }
+  return PVL.cv?[{name:'조서',w:PVL.cv.width,h:PVL.cv.height,doc:'law',draw:function(){ var c=document.createElement('canvas'); c.width=PVL.cv.width; c.height=PVL.cv.height; c.getContext('2d').drawImage(PVL.cv,0,0); return Promise.resolve(c) }}]:null;
 }
-function printSheet(){
-  if(PVM){ multiPrint(); return }
-  Array.prototype.forEach.call(document.querySelectorAll('#printSheet img:not(#printImg)'),function(x){ x.remove() });
-  if(!PVL.cv){ toast('먼저 미리보기를 열어 주세요'); return }
-  $('#printImg').src=PVL.cv.toDataURL('image/png');
-  setTimeout(function(){ try{ window.print() }catch(e){ toast('인쇄 창을 열지 못했습니다') } },160);
+function outRun(what,f){
+  var P=outPages(), M=PVM; if(!P){ toast('먼저 미리보기를 열어 주세요'); return } if(M&&M.busy){ toast('지금 만드는 중입니다 — 잠시만 기다려 주세요'); return } if(M) M.busy=1;
+  f(P,{say:toast,step:function(i,n){ if(PVM!==M) throw new Error('closed'); if(M) $('#pvInfo').textContent=what+' 만드는 중… '+(i+1)+'/'+n+'쪽' }}).then(function(){ if(M){ M.busy=0; if(PVM===M) $('#pvInfo').textContent='297×210mm · A4 가로 '+M.pages.length+'쪽' } });
 }
+function saveSheetPng(){ outRun('PNG',function(P,o){ return KTS_PRINT.savePng(P,function(i){ return PVM?multiName('png',P.length>1?i+1:0):fileName('4대공부','png') },o) }) }
+function saveSheetPdf(){ outRun('PDF',function(P,o){ return KTS_PRINT.savePdf(P,PVM?multiName('pdf'):fileName('4대공부','pdf'),o) }) }
+function printSheet(){ outRun('인쇄판',function(P,o){ return KTS_PRINT.print(P,PVM?multiName('pdf'):fileName('4대공부','pdf'),Object.assign({targetId:'printSheet',plain:1},o)) }) }
 
 /* =====================================================================
    676 — 묶음(2필지 이상) : 한 필지씩 조회 → 합계·칩·전 필지 지적도 → 여러 쪽 PDF·PNG
@@ -1975,7 +1941,7 @@ function drawAll(cv,W,H,none){
 /* ---- 묶음 조사서 : 1쪽 요약(표가 길면 이어지는 쪽) + 필지마다 기존 조서 1장 ---- */
 var SROW1=25, SROW2=28;
 function sumPagesN(n){ return n<=SROW1?1:1+Math.ceil((n-SROW1)/SROW2) }
-function planM(){ var o=mSum(), k=sumPagesN(GBM.items.length), P=[], i; for(i=0;i<k;i++) P.push({sum:i,of:k}); GBM.items.forEach(function(x){ if(x.st==='ok'&&!x.dup) P.push({it:x}) }); return P }
+function planM(){ var sel=gbSel(), k=sumPagesN(GBM.items.length), P=[], i; for(i=0;i<k;i++) P.push({sum:i,of:k}); if(!sel.sum) P=[]; GBM.items.forEach(function(x){ if(x.st==='ok'&&!x.dup&&gbOn(x.r,sel).any) P.push({it:x}) }); return P }
 function buildSum(pi,pk){
   var PX=2*96/25.4, Wd=Math.round(297*PX), Hd=Math.round(210*PX), cv=document.createElement('canvas'), g, o=mSum(), all=GBM.items; function mm(v){ return Math.round(v*PX) }
   cv.width=Wd; cv.height=Hd; g=cv.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,Wd,Hd); g.strokeStyle='#111'; g.lineWidth=2; g.strokeRect(mm(8),mm(8),Wd-mm(16),Hd-mm(16));
@@ -1992,10 +1958,10 @@ function buildSum(pi,pk){
   tableSec(g,mm(12),mm(36),LW,mm,pi?[.06,.24,.12,.15,.15,.16,.12]:[.07,.25,.11,.15,.14,.17,.11],'필지별 표'+(pk>1?' ('+(pi+1)+'/'+pk+')':''),body,rh,mm(195),[C('번호',{bold:1,a:'center'}),C('지번',{bold:1}),C('지목',{bold:1}),C('면적(㎡)',{bold:1,a:'right'}),C('공시지가(원/㎡)',{bold:1,a:'right'}),C('단가 합계(원)',{bold:1,a:'right'}),C('상태',{bold:1})]);
   tx('자료 · 토지대장 요약·토지특성·개별공시지가·토지이용계획·지적도·건축물대장'+(pk>1&&!last?' · 표는 다음 쪽에 이어집니다':''),mm(12),mm(197.6),2.6,700,'#666'); tx('참고용 · 공적 효력 없음 · autooneclick.com/gongbu/',mm(12),mm(200.6),2.6,700,'#666');
   if(pi) return Promise.resolve(cv);
-  var RX=mm(182), RW=mm(103), MH=mm(92), my=mm(42), m=document.createElement('canvas'); m.width=824; m.height=Math.round(824*MH/RW);
-  return drawAll(m,m.width,m.height).then(function(r){
-    sect(g,RX,mm(40),'전 필지 '+(r&&r.mode==='sat'?'위성 지도':r&&r.mode==='base'?'일반지도':'지적도')+(GBM.sel?' (굵은 선 = 고른 필지)':''),mm); if(r) g.drawImage(m,RX,my,RW,MH); g.strokeStyle='#111'; g.lineWidth=1; g.strokeRect(RX+.5,my+.5,RW-1,MH-1);
-    var ks=Object.keys(o.zone).sort(function(a,b){ return o.zone[b]-o.zone[a] }), y=tableSec(g,RX,my+MH+mm(3),RW,mm,[.7,.3],'용도지역별 필지 수',ks.map(function(k){ return [C(k),C(o.zone[k]+'필지',{a:'right'})] }),rh,mm(o.fail?168:193),[C('용도지역',{bold:1}),C('필지 수',{bold:1,a:'right'})]);
+  var sl=gbSel(), RX=mm(182), RW=mm(103), MH=mm(92), my=mm(42), m=document.createElement('canvas'); m.width=824; m.height=Math.round(824*MH/RW);
+  return (sl.jijeok?drawAll(m,m.width,m.height):Promise.resolve(null)).then(function(r){
+    if(sl.jijeok) sect(g,RX,mm(40),'전 필지 '+(r&&r.mode==='sat'?'위성 지도':r&&r.mode==='base'?'일반지도':'지적도')+(GBM.sel?' (굵은 선 = 고른 필지)':''),mm); if(r) g.drawImage(m,RX,my,RW,MH); if(sl.jijeok){ g.strokeStyle='#111'; g.lineWidth=1; g.strokeRect(RX+.5,my+.5,RW-1,MH-1) }
+    var ks=Object.keys(o.zone).sort(function(a,b){ return o.zone[b]-o.zone[a] }), y=sl.jijeok?my+MH+mm(3):mm(36); if(sl.useplan) y=tableSec(g,RX,y,RW,mm,[.7,.3],'용도지역별 필지 수',ks.map(function(k){ return [C(k),C(o.zone[k]+'필지',{a:'right'})] }),rh,mm(o.fail?168:193),[C('용도지역',{bold:1}),C('필지 수',{bold:1,a:'right'})]);
     if(o.fail) tableSec(g,RX,y+mm(2.4),RW,mm,[.36,.64],'실패 '+o.fail+'필지 — 합계 제외',all.filter(function(x){ return x.st==='fail' }).map(function(x){ return [C(mName(x)),C(x.why)] }),rh,mm(195),[C('지번',{bold:1}),C('까닭',{bold:1})]);
     return cv;
   });
@@ -2009,7 +1975,7 @@ function drawSafe(p){ var q=DRAWQ.then(function(){ if(!GBM) throw new Error('end
 function openMulti(){
   if(!GBM||!mSum().ok){ toast('먼저 필지를 조회해 주세요'); return }
   if(GBM.count().wait) toast('아직 조회하지 않은 필지는 빼고 담습니다');
-  PVM={pages:planM(),i:0}; PVL.z=1; $('#pvImg').style.width='100%'; $('#pvPg').classList.remove('hide'); $('#pvPngAll').classList.remove('hide'); $('#pv').classList.add('on'); document.body.style.overflow='hidden'; showPage(0);
+  gbPanel(function(){ if(PVM) openMulti() }); PVM={pages:planM(),i:0}; PVP.info(PVM.pages.length); PVL.z=1; $('#pvImg').style.width='100%'; $('#pvPg').classList.remove('hide'); $('#pv').classList.add('on'); document.body.style.overflow='hidden'; showPage(0);
 }
 function pvLabel(p){ return p.it?mName(p.it):'묶음 요약'+(p.of>1?' '+(p.sum+1)+'/'+p.of:'') }
 function showPage(i){
@@ -2017,27 +1983,6 @@ function showPage(i){
   drawSafe(M.pages[i]).then(function(cv){ if(PVM!==M||M.i!==i) return; PVL.cv=cv; $('#pvImg').src=cv.toDataURL('image/png'); $('#pvS').scrollTop=0; if(!M.busy) $('#pvInfo').textContent='297×210mm · A4 가로 '+M.pages.length+'쪽' }).catch(function(){ if(PVM===M) $('#pvInfo').textContent='이 쪽을 만들지 못했습니다 — 다시 넘겨 보세요' });
 }
 function multiName(ext,pg){ var f=GBM.items.filter(function(x){ return x.st==='ok' })[0], n=f?(riOf(f.r.addr)+'_'+valOf(f.r).no.replace(/\s+/g,'')):'필지'; return '4대공부_묶음_'+n.replace(/[^\w가-힣-]+/g,'')+'_외'+(GBM.items.length-1)+'필지'+(pg?'_'+('00'+pg).slice(-3)+'쪽':'')+'_'+todayStr().replace(/-/g,'')+'.'+ext }
-function eachPage(what,f){   /* 한 쪽씩 만들어 바로 넘긴다 — 여러 장을 한꺼번에 쥐지 않는다. 한 쪽이라도 실패하면 저장하지 않고 알린다 */
-  var M=PVM; if(!M||M.busy) return Promise.reject(new Error('busy')); M.busy=1; var i=0;
-  function step(){ if(PVM!==M) throw new Error('closed'); if(i>=M.pages.length) return; $('#pvInfo').textContent=what+' 만드는 중… '+(i+1)+'/'+M.pages.length+'쪽'; return drawSafe(M.pages[i]).then(function(cv){ return f(cv,i++) }).then(step) }
-  function end(){ M.busy=0; if(PVM===M) $('#pvInfo').textContent='297×210mm · A4 가로 '+M.pages.length+'쪽' }
-  return Promise.resolve().then(step).then(function(){ end(); return M.pages.length },function(e){ end(); throw e });
-}
-function dlBlob(b,name){ var u=URL.createObjectURL(b), a=document.createElement('a'); a.href=u; a.download=name; a.rel='noopener'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(u) },20000) }
-function failT(t){ return function(e){ if(e&&/busy|closed/.test(e.message)){ if(e.message==='busy') toast('지금 만드는 중입니다 — 잠시만 기다려 주세요'); return } toast(t) } }
-function multiPdf(){
-  if(!window.KTS_PDF){ toast('PDF 도구를 불러오지 못했습니다 — 전체 PNG로 저장해 주세요'); return } var out=[], q=PVM.pages.length>40?0.85:0.95;
-  eachPage('PDF',function(cv){ return canvasJpeg(cv,q).then(function(b){ out.push({bytes:b,w:cv.width,h:cv.height,ptW:KTS_PDF.A4H,ptH:KTS_PDF.A4W}); cv.width=cv.height=0 }) }).then(function(n){ dlBlob(KTS_PDF.build(out,{}),multiName('pdf')); toast('PDF '+n+'쪽 저장 · 다운로드 폴더를 보세요') }).catch(failT('PDF를 만들지 못했습니다 — 전체 PNG로 저장해 주세요'));
-}
-function multiPngAll(){
-  eachPage('PNG',function(cv,i){ return new Promise(function(ok,no){ cv.toBlob(function(b){ if(!b){ no(new Error('png')); return } dlBlob(b,multiName('png',i+1)); setTimeout(ok,400) },'image/png') }) }).then(function(n){ toast('PNG '+n+'장 저장 · 다운로드 폴더를 보세요(여러 파일 받기를 물으면 허용)') }).catch(failT('PNG를 만들지 못했습니다 — PDF로 저장해 주세요'));
-}
-function multiPrint(){
-  var box=$('#printSheet'), u=[]; eachPage('인쇄판',function(cv){ return canvasJpeg(cv,0.92).then(function(b){ u.push(URL.createObjectURL(new Blob([b],{type:'image/jpeg'}))) }) }).then(function(){
-    Array.prototype.forEach.call(box.querySelectorAll('img:not(#printImg)'),function(x){ x.remove() }); $('#printImg').src=u[0]; u.slice(1).forEach(function(x){ var im=document.createElement('img'); im.alt=''; im.src=x; box.appendChild(im) });
-    return Promise.all(Array.prototype.map.call(box.querySelectorAll('img'),function(im){ return im.decode?im.decode().catch(function(){}):0 }));
-  }).then(function(){ window.print(); setTimeout(function(){ u.forEach(function(x){ URL.revokeObjectURL(x) }) },60000) }).catch(failT('인쇄판을 만들지 못했습니다 — PDF로 저장해 주세요'));
-}
 window.__KTS_GBM=function(){ if(!GBM) return null; var o=mSum(); return {n:o.n,ok:o.ok,fail:o.fail,wait:o.wait,dup:o.dup,items:GBM.items.map(function(x){ var v=x.r?valOf(x.r):{}; return {q:x.q,st:x.st,pnu:x.r?x.r.pnu:'',area:v.area||0,jiga:v.unit||0,why:x.why} }),sumArea:o.area,sumJiga:o.jiga,pages:planM().length,more:GBM.more.length,ms:GBM.ms,downs:GBM.downs,gap:GBM.gap,sel:GBM.sel||0} };
 
 /* ---------- 실행 흐름 ---------- */
@@ -2437,7 +2382,7 @@ $('#bPrint').addEventListener('click',function(){
 $('#pvX').addEventListener('click',closePv);
 $('#pvPrev').addEventListener('click',function(){ if(PVM) showPage(PVM.i-1) });
 $('#pvNext').addEventListener('click',function(){ if(PVM) showPage(PVM.i+1) });
-$('#pvPngAll').addEventListener('click',multiPngAll);
+$('#pvPngAll').addEventListener('click',saveSheetPng);
 $('#gbMSave').addEventListener('click',openMulti);
 $('#gbMQ').addEventListener('click',function(e){ if(GBM) GBM.click(e) });
 ['#gbMC','#gbML'].forEach(function(k){ $(k).addEventListener('click',function(e){ var b=e.target.closest('[data-id]'); if(b) pickM(+b.getAttribute('data-id')) }) });
