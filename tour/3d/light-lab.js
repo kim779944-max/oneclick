@@ -532,6 +532,8 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     v.shadowMap.size = mob ? 1024 : 2048; v.shadowMap.maximumDistance = 2500; v.shadowMap.darkness = .35;
     try { var bl = new vw.Map().getLayerElement('facility_build'); if (bl && bl._tileset) { bl._tileset.cullRequestsWhileMoving = false; bl._tileset.maximumScreenSpaceError = mob ? 17 : 14; } } catch (e) { }
     if (mob) try { v.resolutionScale = Math.min(1.3, Math.max(1, devicePixelRatio || 1)); } catch (e) { }
+    /* 682: 노을·야경 하늘에 떠다니는 지도 글씨(지명·경계·도로 이름)를 끈다. 늦게 붙는 층이 있어 몇 번 더 본다 */
+    if (top) { var nl = 0, nt = setInterval(function () { ['poi_base', 'poi_bound', 'poi_road'].forEach(function (k) { try { var l = new vw.Map().getLayerElement(k); if (l) l.hide(); } catch (e) { } }); s.requestRender(); if (++nl > 20) clearInterval(nt); }, 1000); }
     fit(); window.KTSLight = { set: set, stage: function () { return NS; } };
     if (top && GO[Q.get('go')]) { var g1 = GO[Q.get('go')]; now = { g: g1, h: g1[4], t: Infinity }; }
     origin(LAT, LON);
