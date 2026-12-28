@@ -1346,9 +1346,10 @@
     var TXH = [B9('거래일'), B9('지목·층'), B9('면적(㎡)', { a: 'right' }), B9('거래금액', { a: 'right' }), B9('㎡당 단가(원)', { a: 'right' }), B9('평당 단가(만원)', { a: 'right' })], TXF = [.15, .13, .15, .2, .185, .185];
 
     /* ---------- 토지·건축물 대장 확인 조서 ---------- */
+    var ONLY_T = { land: '', bldg: '건축물대장', useplan: '토지이용계획확인원', jijeok: '지적도', jiga: '개별공시지가' };
     function lawBook(c, u, i, port, o) {
-      var bk = sheetBook(port), F = facts5(c, u), x0 = mm(12), a = bk.cur(x0, port ? bk.W - mm(24) : mm(158)), r = port ? a : bk.cur(mm(176), mm(109)), G = mm(2.6), one = u.mode !== 'multi' && !(c.parcels && c.parcels.length > 1), on = onDoc(o, hasDoc(c, u, i));
-      bk.name = '토지·건축물 대장 확인 조서'; bk.addr = addrOf(c, u, F);
+      var ON = o && o.only, bk = sheetBook(port), F = facts5(c, u), x0 = mm(12), a = bk.cur(x0, port ? bk.W - mm(24) : mm(158)), r = port ? a : bk.cur(mm(176), mm(109)), G = mm(2.6), one = u.mode !== 'multi' && !(c.parcels && c.parcels.length > 1), on = onDoc(o, hasDoc(c, u, i));
+      bk.name = ON ? (ON === 'land' ? ladT(c, [u]) : ONLY_T[ON] || '토지·건축물 대장 확인 조서') : '토지·건축물 대장 확인 조서'; bk.addr = addrOf(c, u, F);
       bk.head = function (g, k, n) {
         say(g, bk.name, x0, mm(19.5), 6.2, 900, '#0B1526');
         var tot = bk.pgAll || n;   /* D3 — 조서만 세지 않고 미리보기 전체(5대 요약 포함) 쪽수로 센다 */
@@ -1454,7 +1455,19 @@
       o = o || {}; var out = [], books = [], many = c.parcels && c.parcels.length > 1 || c.mode === 'multi', L = many ? units(c) : [c], S = o.sel;
       function add(bk, doc) { trim(bk); books.push({ bk: bk, at: out.length }); bk.pages.forEach(function (_, i) { out.push({ name: bk.name + (many && bk.addr ? ' (' + (bk.addr.match(/(산 )?[^ ]+$/) || [bk.addr])[0] + ')' : ''), w: bk.W, h: bk.H, doc: doc, draw: function () { return render(bk, i, drawMap); } }); }); }
       if (o.sum !== false && (!S || S.sum === true)) add(sumBook(c, res, port, o), 'sum');
-      if (o.law !== false) L.forEach(function (u, i) { if (u.st !== 'fail') add(lawBook(c, u, i, port, o), 'law'); });
+      if (o.law !== false) {
+        if (o.byDoc) {   /* 697 — 서류 종류 먼저(토지·임야대장 → 건축물대장(건물 있는 필지만) → 토지이용계획확인원 …), 그 안에서 필지 순서 */
+          var keys = o.byDoc === true ? ['land', 'bldg', 'useplan', 'jijeok', 'jiga'] : o.byDoc;
+          keys.forEach(function (k) {
+            L.forEach(function (u, i) {
+              if (u.st === 'fail') return;
+              var h = hasDoc(c, u, i); if (!h[k] || (o.sel && o.sel[k] !== true)) return;
+              var one = Object.assign({}, o, { only: k, sel: { land: k === 'land', bldg: k === 'bldg', useplan: k === 'useplan', jijeok: k === 'jijeok', jiga: k === 'jiga', deed: false, sum: false } });
+              add(lawBook(c, u, i, port, one), k);
+            });
+          });
+        } else L.forEach(function (u, i) { if (u.st !== 'fail') add(lawBook(c, u, i, port, o), 'law'); });
+      }
       if (o.deedPdf && (!S || S.deed === true)) for (var k = 0; k < o.deedPdf.n; k++) (function (k) { out.push({ name: '⑤ 등기부 원문', w: 1587, h: 2245, doc: 'deed', draw: function () { return o.deedPdf.draw(k); } }); })(k);
       books.forEach(function (x) { x.bk.pgAll = out.length; x.bk.pgOff = x.at; });   /* D3 — 머리 쪽수 = 미리보기 전체 쪽 기준 */
       return out;

@@ -90,15 +90,17 @@ var SUB_LIST=/^(?:[,·]\d{1,4})+(?:층|호|동|세)(?![가-힣]*(?:시|군|구|�
 function bSub(text){
   var s=String(text==null?'':text).replace(/(\d)[ \t]*의[ \t]*(?=\d)/g,'$1-'), out='', at=0, m, head=/(^|[^\d\-–—.])(산[ \t]*)?([1-9]\d{0,4})[ \t]*[-–—][ \t]*(\d{1,4})(?!\d|[ \t]*[-–—]\s*\d|\.\d)/g;
   while((m=head.exec(s))){
-    var pos=head.lastIndex, prev=+m[4], len=m[4].length, slash=null, add='', x, sep=/(?:[ \t]*번지)?[ \t]*([,，、·•ㆍ\/])[ \t]*(\d{1,4})(?!\d)/y;
+    var pos=head.lastIndex, prev=+m[4], len=m[4].length, slash=null, add='', x, sep=/(?:[ \t]*번지)?[ \t]*([,，、·•ㆍ\/])[ \t]*(-?)[ \t]*(\d{1,4})(?!\d)/y;
     for(;;){
       sep.lastIndex=pos; x=sep.exec(s); if(!x) break;
-      var sl=x[1]==='/', v=+x[2], rest=s.slice(sep.lastIndex,sep.lastIndex+40);
+      var sl=x[1]==='/', dash=x[2]==='-', v=+x[3], rest=s.slice(sep.lastIndex,sep.lastIndex+40);
       if((slash!==null&&slash!==sl)||(!sl&&/^\/\d/.test(rest))) break;                 /* '…, 50/5'(보증금/월세) */
-      if(!v||x[2].charAt(0)==='0'||SUB_NO.test(rest)||SUB_LIST.test(rest)||SUB_MONEY.test(rest)) break;
+      if(!v||x[3].charAt(0)==='0'||SUB_NO.test(rest)||SUB_LIST.test(rest)||SUB_MONEY.test(rest)) break;
       if(!/^(?:$|번지|[ \t\r\n,，、·•ㆍ\/;|()\[\].])/.test(rest)) break;
-      if(!(Math.abs(v-prev)===1||v<=9||(v<=+m[3]&&x[2].length<=Math.max(2,len)))) break;          /* 큰 번호 = 새 본번 */
-      add+=', '+(m[2]?'산':'')+m[3]+'-'+v; slash=sl; prev=v; len=x[2].length; pos=sep.lastIndex;
+      if(dash&&/^[ \t]*[-–—]\s*\d/.test(rest)) break;                                /* '-232-233' 꼴은 읽지 않는다 */
+      if(!dash&&!(Math.abs(v-prev)===1||v<=9||(v<=+m[3]&&x[3].length<=Math.max(2,len)))) break;          /* 큰 번호 = 새 본번 */
+      /* 697 — '75-70,-232' : 쉼표 뒤 '-번호'는 본번을 이어받은 부번이다 → 75-232 (같은 본번의 다른 부번) */
+      add+=', '+(m[2]?'산':'')+m[3]+'-'+v; slash=sl; prev=v; len=x[3].length; pos=sep.lastIndex;
     }
     if(!add) continue;
     out+=s.slice(at,head.lastIndex)+add; at=pos; head.lastIndex=pos;
