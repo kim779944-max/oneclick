@@ -26,7 +26,7 @@ function bNorm(s){
 var BULK_NOT_AREA={};
 ('공시 도면 면적 전면 도로 시세 용도 매도 인도 별도 지도 속도 정도 선도 제도 한도 원도 구도 시도 지적도 임야도 평면도 배치도 위치도 안내도 조감도 전경도 시공도 공시가격 '
  +'특별시 광역시 자치구 행정구 매매시 계약시 잔금시 입주시 협의시 준공시 매입시 건축시 출입구 진입구 배수구 '
- +'매매가 감정가 감정평가 공시지가 분양가 전세가 시가 평가 추가 거리 사거리 오거리 삼거리 운동 변동 공동 행정동 행정리 법정동 법정리')
+ +'계획관리 생산관리 보전관리 매매가 감정가 감정평가 공시지가 분양가 전세가 시가 평가 추가 거리 사거리 오거리 삼거리 운동 변동 공동 행정동 행정리 법정동 법정리')
  .split(' ').forEach(function(w){ BULK_NOT_AREA[w]=1 });
 /* 실제 동·리 이름일 수도 있는 말 — 바로 앞에 읍·면·시·군·구가 붙어 있을 때만 동·리로 본다 */
 var BULK_MAYBE={};
@@ -88,7 +88,7 @@ function bTok(tk){
 var SUB_NO=/^[ \t]*(?:평|㎡|m2|m²|원|만|억|층|호|동|번(?!지)|필|세|가|%)(?![가-힣]*(?:시|군|구|도|읍|면|리)(?:\s|$))|^(?:[대천차개종년월일명인분면]|제곱|미터|[mMxX×*~+:\-]|\.\d)|^[ \t]*[-–—]\s*\d/;
 var SUB_LIST=/^(?:[,·]\d{1,4})+(?:층|호|동|세)(?![가-힣]*(?:시|군|구|도|읍|면|리)(?:\s|$))/, SUB_MONEY=/^(?:,\d{3})+[ \t]*(?:평|㎡|m2|원|만|억)/;
 function bSub(text){
-  var s=String(text==null?'':text), out='', at=0, m, head=/(^|[^\d\-–—.])(산[ \t]*)?([1-9]\d{0,4})[ \t]*[-–—][ \t]*(\d{1,4})(?!\d|[ \t]*[-–—]\s*\d|\.\d)/g;
+  var s=String(text==null?'':text).replace(/(\d)[ \t]*의[ \t]*(?=\d)/g,'$1-'), out='', at=0, m, head=/(^|[^\d\-–—.])(산[ \t]*)?([1-9]\d{0,4})[ \t]*[-–—][ \t]*(\d{1,4})(?!\d|[ \t]*[-–—]\s*\d|\.\d)/g;
   while((m=head.exec(s))){
     var pos=head.lastIndex, prev=+m[4], len=m[4].length, slash=null, add='', x, sep=/(?:[ \t]*번지)?[ \t]*([,，、·•ㆍ\/])[ \t]*(\d{1,4})(?!\d)/y;
     for(;;){
@@ -97,7 +97,7 @@ function bSub(text){
       if((slash!==null&&slash!==sl)||(!sl&&/^\/\d/.test(rest))) break;                 /* '…, 50/5'(보증금/월세) */
       if(!v||x[2].charAt(0)==='0'||SUB_NO.test(rest)||SUB_LIST.test(rest)||SUB_MONEY.test(rest)) break;
       if(!/^(?:$|번지|[ \t\r\n,，、·•ㆍ\/;|()\[\].])/.test(rest)) break;
-      if(!(v===prev+1||v<=9||(v<=+m[3]&&x[2].length<=Math.max(2,len)))) break;          /* 큰 번호 = 새 본번 */
+      if(!(Math.abs(v-prev)===1||v<=9||(v<=+m[3]&&x[2].length<=Math.max(2,len)))) break;          /* 큰 번호 = 새 본번 */
       add+=', '+(m[2]?'산':'')+m[3]+'-'+v; slash=sl; prev=v; len=x[2].length; pos=sep.lastIndex;
     }
     if(!add) continue;

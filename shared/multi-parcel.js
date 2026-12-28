@@ -329,7 +329,8 @@
     + '.kmbd{padding:0 14px 14px}.kmbd dl{display:grid;grid-template-columns:92px minmax(0,1fr);gap:0;margin:0;font-size:13.5px;line-height:1.5}'
     + '.kmbd dt,.kmbd dd{margin:0;padding:7px 0;border-top:1px solid var(--km-l)}.kmbd dt{color:var(--km-s);font-size:12.5px}.kmbd dd{font-weight:700}.kmbd dd small{font-weight:400;color:var(--km-s)}'
     + '.kmgo{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;color:inherit;font:700 13px inherit;font-family:inherit;text-decoration:underline;cursor:pointer}'
-    + '.kmsum .wide{grid-column:1/-1}';
+    + '.kmsum .wide{grid-column:1/-1}'
+    + '.kmtop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px}.kmtop a{display:flex;align-items:center;justify-content:center;min-height:48px;margin:0;padding:6px 8px;font-size:14.5px}.kmtop .go{grid-column:1/-1;border-radius:12px;background:var(--km-a);color:#fff;font-weight:800;font-size:16px;text-decoration:none}.kmtop p{grid-column:1/-1;margin:0;color:var(--km-s);font-size:12px;line-height:1.5}.kmact.two{grid-template-columns:repeat(2,minmax(0,1fr))}';
 
   var USE_ZONES = ('도시지역 제1종전용주거지역 제2종전용주거지역 제1종일반주거지역 제2종일반주거지역 제3종일반주거지역 준주거지역 중심상업지역 일반상업지역 근린상업지역 유통상업지역'
     + ' 전용공업지역 일반공업지역 준공업지역 보전녹지지역 생산녹지지역 자연녹지지역 보전관리지역 생산관리지역 계획관리지역 농림지역 자연환경보전지역').split(' ');
@@ -1723,7 +1724,7 @@
       var act = '';
       if (!s.wait && s.ok.length) {
         var first = s.ok[0].r.addr, rest = s.n - 1;
-        act = '<div class="kmact"><a class="btn2" id="kmArea" href="' + esc(areaUrl(s.ok.map(function (x) { return x.r.addr; }))) + '" target="_blank" rel="noopener">면적그리기</a>'
+        act = '<div class="kmact' + (NEW ? ' two' : '') + '">' + (NEW ? '' : '<a class="btn2" id="kmArea" href="' + esc(areaUrl(s.ok.map(function (x) { return x.r.addr; }))) + '" target="_blank" rel="noopener">면적그리기</a>')
           + '<button type="button" class="btn2" id="kmHb" data-m="hb">한방발급</button>'
           + '<a class="btn2" id="kmDoc" href="/contract/?addr=' + encodeURIComponent(first) + '&amp;from=' + A.page + '_multi" target="_blank" rel="noopener">계약서</a>' + (!NEW && K.multiAppr() ? '<a class="btn2" id="kmAppr" href="' + esc(K.multiAppr()) + '" target="_blank" rel="noopener">AI 예상 감정가</a>' : '') + '</div>'
           + '<p class="kmh">계약서에는 첫 필지가 채워집니다' + (rest > 0 ? ' · 나머지 ' + rest + '필지는 계약서 화면의 필지 추가에서' : '') + '</p>';
@@ -1755,7 +1756,16 @@
       return u;
     }
     function ctxM(it) { var c = unit(it); c.group = live().map(unit); return c; }
+    /* 683 — 묶음 화면 맨 위 : 지도·지적도(전체 필지) · 면적 그리기 · 경사도. 조회 중에도 눌린다(찾은 필지는 확인된 주소로) */
+    function topHtml(s, L) {
+      var seen = {}, a = L.filter(function (x) { return x.st !== 'fail' && !x.dup; }).map(function (x) { return x.r ? x.r.addr : x.q; }).filter(function (q) { if (seen[q]) return false; seen[q] = 1; return true; });
+      if (!a.length) return '';
+      var cur = L.filter(function (x) { return x.id === KM.pick && x.st !== 'fail'; })[0], one = cur ? (cur.r ? cur.r.addr : cur.q) : a[0], u = esc(areaUrl(a)), n = Math.min(a.length, MULTI_MAX), t = ' target="_blank" rel="noopener"';
+      return '<a class="go" id="kmMap" href="' + u + '&amp;from=kakao_map"' + t + '>🗺 지도 · 지적도 열기 (' + n + '필지)</a><a class="btn2" id="kmArea" href="' + u + '&amp;from=kakao_area"' + t + '>📐 면적 그리기</a><a class="btn2" id="kmSlope" href="/slope/?q=' + encodeURIComponent(one) + '&amp;from=kakao_slope"' + t + '>⛰ 경사도</a>'
+        + '<p>지도에서 위성 ↔ 지적도를 바꿔 볼 수 있습니다' + (a.length > 1 ? ' · 경사도는 한 필지씩 — 지금은 ' + esc(short(one)) : '') + '</p>';
+    }
     function paintNew(s, L) {
+      put($('#kmTop'), topHtml(s, L));
       var cur = L.filter(function (x) { return x.id === KM.pick; })[0], t = L.map(tail); if (!cur) KM.pick = 0;
       put($('#kmPick'), '<button type="button" data-m="pick" data-p="0" aria-pressed="' + !cur + '">전체</button>' + L.map(function (x, i) { return '<button type="button" data-m="pick" data-p="' + x.id + '" aria-pressed="' + (x === cur) + '"><small>' + (i + 1) + '</small> ' + esc(t.indexOf(t[i]) !== t.lastIndexOf(t[i]) ? short(x.q) : t[i]) + '</button>'; }).join(''));
       $('#kmList').hidden = !!cur; $('#kmPRooms').hidden = !cur;
@@ -1811,7 +1821,7 @@
       if (NEW) {
         A.out('<div id="kmBox" class="ks"><button type="button" class="kmbk" data-m="back">← 주소 고치기</button>'
           + (KM.src === 'file' ? '<div class="kmchips" id="kmChips"></div><p class="kmsafe">' + SAFE + '</p>' : '')
-          + '<div id="kmWarn"></div><div class="card" id="kmSum"></div>' + UI.tabs('kmTRooms', 'kmTSum', 'kmRoomsPanel', 'kmSumPanel')
+          + '<div class="kmtop" id="kmTop"></div><div id="kmWarn"></div><div class="card" id="kmSum"></div>' + UI.tabs('kmTRooms', 'kmTSum', 'kmRoomsPanel', 'kmSumPanel')
           + '<div id="kmRoomsPanel" role="tabpanel" aria-labelledby="kmTRooms"><div id="kmPick" role="group" aria-label="필지 고르기"></div>'
           + '<div id="kmPRooms" hidden><p class="q" id="kmPT"></p><button type="button" class="btn2" data-m="one">이 필지 전체 진단 →</button><div id="kmPR"></div></div><div id="kmAct"></div><div id="kmList"></div></div>'
           + '<div id="kmSumPanel" role="tabpanel" aria-labelledby="kmTSum" hidden><div class="paper" id="kmSumPaper"></div></div>'
@@ -1938,7 +1948,7 @@
     /* 한 줄 입력칸은 붙여넣은 줄바꿈을 지워 번지가 붙어 버린다(75-7075-232) → 여러 필지일 때만 쉼표로 바꿔 넣는다 */
     ad.addEventListener('paste', function (e) {
       var t = e.clipboardData && e.clipboardData.getData('text'); if (!t || !/\S\s*\n\s*\S/.test(t) || read(t).length < 2) return;
-      e.preventDefault(); ad.setRangeText(t.trim().replace(/[ \t]*,?[ \t]*[\r\n]+\s*/g, ', '), ad.selectionStart, ad.selectionEnd, 'end'); A.ready();
+      e.preventDefault(); ad.setRangeText(t.trim().replace(/[ \t]*,?[ \t]*[\r\n]+\s*(?=\d{1,4}(?![\d-]))/g, '; ')/* 682 — 다음 줄에 홀로 선 번지는 쉼표로 이으면 앞 본번을 물려받는다 */.replace(/[ \t]*,?[ \t]*[\r\n]+\s*/g, ', '), ad.selectionStart, ad.selectionEnd, 'end'); A.ready();
     });
 
     /* 676 — 두 화면은 100자를 넘는 ?q= 를 말없이 무시한다(필지가 많으면 통째로 사라짐) → 2필지 이상이면 여기서 이어받는다 */
@@ -2016,5 +2026,5 @@
     sync();
   }
 
-  w.KTS_MULTI = { areaUrl: areaUrl, picker: picker, queue: queue, readFiles: readFiles, short: shortQ, attach: attach, nav: nav, ui: UI, clean: UI.clean, maskRRN: UI.maskRRN, rooms: UI.rooms, read: read, fromQuery: fromQuery, lastCut: lastCut, SAFE: SAFE, GAP: MULTI_GAP_MS, RETRY: RETRY_MS, DOWN_STOP: DOWN_STOP, readPdf: readPdf, rowsToItems: rowsToItems, areaUrl: areaUrl, MAX: MULTI_MAX };
+  w.KTS_MULTI = { picker: picker, queue: queue, readFiles: readFiles, short: shortQ, attach: attach, nav: nav, ui: UI, clean: UI.clean, maskRRN: UI.maskRRN, rooms: UI.rooms, read: read, fromQuery: fromQuery, lastCut: lastCut, SAFE: SAFE, GAP: MULTI_GAP_MS, RETRY: RETRY_MS, DOWN_STOP: DOWN_STOP, readPdf: readPdf, rowsToItems: rowsToItems, areaUrl: areaUrl, MAX: MULTI_MAX };
 })(window);
