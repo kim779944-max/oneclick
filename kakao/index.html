@@ -550,7 +550,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20261228a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/shared/multi-parcel.js?v=20261229s"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261229t"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
 <script>
@@ -2351,13 +2351,35 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
         own.forEach(function (p) { pj(p.rings); g.fillStyle = '#bfe0f7'; g.fill(); g.strokeStyle = '#222'; g.lineWidth = 2; g.stroke(); });
         g.textAlign = 'center'; g.textBaseline = 'middle';
         function cen3(rs) { var best = null, ba = -1; (rs || []).forEach(function (rr) { var a = 0, cx2 = 0, cy2 = 0; for (var i = 0; i < rr.length; i++) { var p1 = rr[i], p2 = rr[(i + 1) % rr.length], cr = p1[0] * p2[1] - p2[0] * p1[1]; a += cr; cx2 += (p1[0] + p2[0]) * cr; cy2 += (p1[1] + p2[1]) * cr; } if (Math.abs(a) > ba) { ba = Math.abs(a); best = a ? px(cx2 / (3 * a), cy2 / (3 * a)) : null; } }); return best; }
-        var placed3 = [];
-        own.forEach(function (p) { var bo = bboxOfRings(p.rings), ao = px(bo.minx, bo.maxy), co = px(bo.maxx, bo.miny); placed3.push([(ao[0] + co[0]) / 2, (ao[1] + co[1]) / 2, Math.max(80, co[0] - ao[0])]); });
+        /* 698 정정 — 무게중심은 오목한 필지에서 남의 필지(대상 필지 한가운데)에 떨어진다.
+           제 필지 안에서 경계와 가장 먼 점을 찾아 그 안에만 지번을 찍는다. 1쪽 미니 지적도(mapInk)는 건드리지 않는다. */
+        function inRing3(x, y, rr) { var c = false; for (var i = 0, j = rr.length - 1; i < rr.length; j = i++) { var a = rr[i], b = rr[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+        function lab3(rs, avoid) {
+          var q = (rs || []).map(function (rr) { return rr.map(function (v) { return px(v[0], v[1]); }); }).filter(function (rr) { return rr.length > 2; });
+          if (!q.length) return null;
+          var big = q.slice().sort(function (a, b) { return b.length - a.length; })[0];
+          var xs = big.map(function (v) { return v[0]; }), ys = big.map(function (v) { return v[1]; });
+          var x0 = Math.max(0, Math.min.apply(null, xs)), x1 = Math.min(W, Math.max.apply(null, xs)), y0 = Math.max(0, Math.min.apply(null, ys)), y1 = Math.min(H, Math.max.apply(null, ys));
+          if (x1 <= x0 || y1 <= y0) return null;
+          var av = (avoid || []).map(function (p) { return (p.rings || []).map(function (rr) { return rr.map(function (v) { return px(v[0], v[1]); }); }); });
+          var step = Math.max(3, Math.min(x1 - x0, y1 - y0) / 28), best = null, bs = -1;
+          for (var y = y0 + step / 2; y < y1; y += step) for (var x = x0 + step / 2; x < x1; x += step) {
+            if (!inRing3(x, y, big)) continue;
+            if (av.some(function (qq) { return qq.some(function (rr) { return inRing3(x, y, rr); }); })) continue;   /* 이웃 지번은 대상 필지 안에 찍지 않는다 */
+            var d = 1e9;
+            for (var i = 0; i < big.length; i++) { var a = big[i], b = big[(i + 1) % big.length], vx = b[0] - a[0], vy = b[1] - a[1], t = vx * vx + vy * vy ? Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy))) : 0, dx = x - (a[0] + vx * t), dy = y - (a[1] + vy * t); d = Math.min(d, dx * dx + dy * dy); }
+            if (d > bs) { bs = d; best = [x, y]; }
+          }
+          return best;
+        }
+        var placed3 = [], ownLab3 = {};
+        own.forEach(function (p, pi) { var lp = lab3(p.rings) || cen3(p.rings); ownLab3[pi] = lp; if (lp) placed3.push([lp[0], lp[1], 90]); });
         (r[0] || []).slice().sort(function (a, b) { var ba = bboxOfRings(a.rings), bb = bboxOfRings(b.rings); return (bb.maxx - bb.minx) * (bb.maxy - bb.miny) - (ba.maxx - ba.minx) * (ba.maxy - ba.miny); }).forEach(function (it) {
           if (mine3[it.pnu] || !it.no) return;
           var b2 = bboxOfRings(it.rings), a2 = px(b2.minx, b2.maxy), c2 = px(b2.maxx, b2.miny);
           if (c2[0] - a2[0] < 16 || c2[1] - a2[1] < 10) return;
-          var t2 = it.no + (it.mok || ''), ce2 = cen3(it.rings), tx2 = ce2 ? ce2[0] : (a2[0] + c2[0]) / 2, ty2 = ce2 ? ce2[1] : (a2[1] + c2[1]) / 2;
+          var t2 = it.no + (it.mok || ''), ce2 = lab3(it.rings, own); if (!ce2) return;   /* 제 필지 안 자리가 없으면 엉뚱한 곳에 찍지 않는다 */
+          var tx2 = ce2[0], ty2 = ce2[1];
           if (tx2 < 18 || tx2 > W - 18 || ty2 < 10 || ty2 > H - 10) return;
           var fs2 = c2[0] - a2[0] >= 54 ? 15 : 13;
           g.font = '700 ' + fs2 + 'px "Noto Sans KR","Malgun Gothic",sans-serif';
@@ -2366,7 +2388,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
           placed3.push([tx2, ty2, w2]);
           g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.9)'; g.strokeText(t2, tx2, ty2); g.fillStyle = '#111'; g.fillText(t2, tx2, ty2);
         });
-        own.forEach(function (p) { var b3 = bboxOfRings(p.rings), a3 = px(b3.minx, b3.maxy), c3 = px(b3.maxx, b3.miny), ce3 = cen3(p.rings), tx3 = ce3 ? ce3[0] : (a3[0] + c3[0]) / 2, ty3 = ce3 ? ce3[1] : (a3[1] + c3[1]) / 2, t3 = p.no + (p.mok || ''); g.font = '900 17px "Noto Sans KR","Malgun Gothic",sans-serif'; var w3 = g.measureText(t3).width + 6; if (c3[0] - a3[0] > w3 + 4) tx3 = Math.max(a3[0] + w3 / 2 + 2, Math.min(c3[0] - w3 / 2 - 2, tx3)); g.lineWidth = 4; g.strokeStyle = 'rgba(191,224,247,.95)'; g.strokeText(t3, tx3, ty3); g.fillStyle = '#111'; g.fillText(t3, tx3, ty3); });
+        own.forEach(function (p, pi) { var b3 = bboxOfRings(p.rings), a3 = px(b3.minx, b3.maxy), c3 = px(b3.maxx, b3.miny), ce3 = ownLab3[pi] || cen3(p.rings), tx3 = ce3 ? ce3[0] : (a3[0] + c3[0]) / 2, ty3 = ce3 ? ce3[1] : (a3[1] + c3[1]) / 2, t3 = p.no + (p.mok || ''); g.font = '900 17px "Noto Sans KR","Malgun Gothic",sans-serif'; var w3 = g.measureText(t3).width + 6; if (c3[0] - a3[0] > w3 + 4) tx3 = Math.max(a3[0] + w3 / 2 + 2, Math.min(c3[0] - w3 / 2 - 2, tx3)); g.lineWidth = 4; g.strokeStyle = 'rgba(191,224,247,.95)'; g.strokeText(t3, tx3, ty3); g.fillStyle = '#111'; g.fillText(t3, tx3, ty3); });
         g.fillStyle = '#111'; g.font = '900 24px "Noto Sans KR","Malgun Gothic",sans-serif'; g.fillText('N', W - 34, 30);
         g.beginPath(); g.moveTo(W - 34, 42); g.lineTo(W - 46, 118); g.lineTo(W - 34, 104); g.lineTo(W - 22, 118); g.closePath(); g.fill();
       } else if (want === 'plan') { /* 698 — 확인도면 원틀: 실제 용도지역 색도면 + 지적 경계 + 주변 지번 + 해당 필지 오렌지 경계·빨간 원. 배지·방위·축척막대는 넣지 않는다(범례·축척은 양식 칸에) */

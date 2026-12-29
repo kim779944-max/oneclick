@@ -638,9 +638,22 @@
         }
         return false;
       }
+      function labPt(q) {   /* 698 정정 — 무게중심은 오목한 필지에서 남의 필지 안에 떨어진다. 제 필지 안에서 경계와 가장 먼 점을 찾는다 */
+        var big = q.slice().sort(function (a, b) { return b.length - a.length; })[0], xs = big.map(function (v) { return v[0]; }), ys = big.map(function (v) { return v[1]; });
+        var x0 = Math.max(0, Math.min.apply(null, xs)), x1 = Math.min(W, Math.max.apply(null, xs)), y0 = Math.max(0, Math.min.apply(null, ys)), y1 = Math.min(H, Math.max.apply(null, ys));
+        if (x1 <= x0 || y1 <= y0) return null;
+        var step = Math.max(3, Math.min(x1 - x0, y1 - y0) / 24), best = null, bs = -1;
+        for (var y = y0 + step / 2; y < y1; y += step) for (var x = x0 + step / 2; x < x1; x += step) {
+          if (!hit([x, y], big)) continue;
+          var d = 1e9;
+          for (var i = 0; i < big.length; i++) { var a = big[i], b = big[(i + 1) % big.length], vx = b[0] - a[0], vy = b[1] - a[1], t = vx * vx + vy * vy ? Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy))) : 0, dx = x - (a[0] + vx * t), dy = y - (a[1] + vy * t); d = Math.min(d, dx * dx + dy * dy); }
+          if (d > bs) { bs = d; best = [x, y]; }
+        }
+        return best;
+      }
       function draw1(rs, no, me) {
         var q = rs.map(function (r) { return r.map(pt); }), big = q.slice().sort(function (a, b) { return b.length - a.length; })[0];
-        var vis = big.map(function (v) { return [Math.max(0, Math.min(W, v[0])), Math.max(0, Math.min(H, v[1]))]; }), m = mid(me ? big : vis), w0 = String(no || '').length * (me ? 13 : 9.5), inside = me || hit(m, big);   /* 옆 필지는 도면에 보이는 부분 가운데에 지번 */
+        var vis = big.map(function (v) { return [Math.max(0, Math.min(W, v[0])), Math.max(0, Math.min(H, v[1]))]; }), lp = blue ? labPt(q) : null, m = lp || mid(me ? big : vis), w0 = String(no || '').length * (me ? 13 : 9.5), inside = blue ? !!lp : me || hit(m, big);   /* 지적도 등본만 제 필지 안쪽 점에, 확인도면은 기존 그대로 */
         var tx = me ? m[0] : Math.max(w0 / 2 + 4, Math.min(W - w0 / 2 - 4, m[0])), ty = me ? m[1] + 6 : Math.max(16, Math.min(H - 6, m[1] + 6)), box = [tx - w0 / 2, ty - 15, tx + w0 / 2, ty + 3];   /* 650 — 글자가 도면 밖으로 잘리지 않게 안쪽으로 당긴다 */
         if (inside && !me && nearEdge(box, big)) {   /* 656 — 글자가 제 경계선을 가로지르면 조금 옮겨 본다(옮긴 자리도 필지 안이고 경계에 안 닿을 때만) */
           var tries = [[0, -10], [0, 10], [-w0 / 2, 0], [w0 / 2, 0], [0, -15], [0, 15]];
@@ -650,11 +663,12 @@
           }
         }
         if (!me && inside && seen.some(function (b) { return box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]; })) inside = false;   /* 당긴 글자가 다른 지번을 덮으면 그리지 않는다 */
+        if (blue && !me && inside && mainQ && hit([tx, ty - 6], mainQ)) inside = false;   /* 698 정정 — 이웃 지번이 대상 필지 안에 찍히지 않게 */
         if (inside && no) seen.push(box);
         return q.map(function (r) { return '<polygon points="' + r.map(function (v) { return v.join(','); }).join(' ') + '" fill="' + (blue && me ? '#bfe0f7' : blue ? '#fff' : 'none') + '" stroke="' + (me && !blue ? '#ff6b00' : '#222') + '" stroke-width="' + (me && !blue ? 4 : me ? 2 : 1.2) + '" stroke-linejoin="round"/>'; }).join('')
           + (inside && no ? '<text x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="middle" font-size="' + (me ? 20 : 14) + '" fill="#000" paint-order="stroke" stroke="' + (blue && me ? '#bfe0f7' : '#fff') + '" stroke-width="' + (me ? 5 : 3.2) + '" stroke-linejoin="round">' + cell(no) + '</text>' : '') + (me && !blue ? '<circle cx="' + m[0].toFixed(1) + '" cy="' + m[1].toFixed(1) + '" r="48" fill="none" stroke="#000" stroke-width="1.6"/>' : '');
       }
-      var seen = [], main = draw1(R, f.no + clean(f.u.mok).charAt(0), true);
+      var seen = [], mainQ = R.map(function (r) { return r.map(pt); }).sort(function (a, b) { return b.length - a.length; })[0], main = draw1(R, f.no + clean(f.u.mok).charAt(0), true);
       return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-36 -24 ' + (W + 72) + ' ' + (H + 48) + '" width="' + (W + 72) + '" height="' + (H + 48) + '" role="img" aria-label="확인도면 — 지적도 경계">' + (f.around || []).filter(function (x) { return x.pnu !== f.u.pnu && x.rings.length; }).map(function (x) { return draw1(x.rings, x.no); }).join('') + main + (blue ? '<g stroke="#111" fill="#111"><text x="' + (W - 28) + '" y="34" text-anchor="middle" font-size="24" stroke="none">N</text><path d="M' + (W - 28) + ' 42 L' + (W - 40) + ' 118 L' + (W - 28) + ' 104 L' + (W - 16) + ' 118 Z"/></g>' : '') + '</svg>';
     }
     function planSheet(f, i, n, land) {
@@ -695,7 +709,7 @@
       function zn(kind) { return uniq((f.zones || []).filter(function (x) { return kind === 0 ? isZone(x.nm) : kind === 1 ? /지구$/.test(clean(x.nm)) : !isZone(x.nm) && !/지구$/.test(clean(x.nm)); }).map(function (x) { return clean(x.nm); })).join(', '); }
       var jip2 = f.jip || (f.list && f.list.some(function (x) { return x.gb === '집합' || x.gb === '2'; }));
       var title = jip2 ? (M === 3 ? '집합건축물대장(전유부)' : '집합건축물대장(표제부, ' + (M === 1 ? '갑' : '을') + ')') : '일반건축물대장(' + (M === 1 ? '갑' : '을') + ')';
-      var top = '<div class="kdt"><h4>' + title + '</h4><span>(2쪽 중 제' + M + '쪽)</span></div>'
+      var top = '<div class="kdt"><h4>' + title + '</h4><span>(' + (total || (jip2 ? 3 : 2)) + '쪽 중 제' + M + '쪽)</span></div>'   /* 698 정정 — 집합 전유부는 3쪽 중 제3쪽 */
         + table('kb kbo', [30, 25, 22, 23], '<tr>' + lv('고유번호', f.u.pnu || '-') + lv('조회번호', '-') + lv('명칭', B.bld || f.name || '') + lv('호수/가구수/세대수', [B.hoCnt, B.fmlyCnt, B.hhldCnt].some(function (v) { return v != null; }) ? (B.hoCnt || 0) + '호/' + (B.fmlyCnt || 0) + '가구/' + (B.hhldCnt || 0) + '세대' : '') + '</tr>')
         + table('kb kbo', [42, 18, 40], '<tr>' + lv('대지위치', f.plat) + lv('지번', f.lot) + lv('도로명주소', f.road) + '</tr>');
       if (M === 3) {   /* 집합 전유부 — 전유부분/소유자현황 + 공용부분/공동주택가격 */
@@ -704,7 +718,7 @@
         for (var i3 = 0; i3 < Math.max(4, exR.length + 1); i3++) {
           var r3 = exR[i3] || ['', '', i3 === exR.length ? E : '', '', ''];
           var o3 = i3 === 0 ? [own ? own.name : '미조회', own ? '' : '정부24·등기부 원본 확인', '', own ? own.date : '-'] : i3 === 1 ? ['', '', '', own ? own.cause : '-'] : i3 === 2 ? [E, '※ 이 건축물대장은 현소유자만 표시한 것입니다.', '', ''] : ['', '', '', ''];
-          b3 += tr(r3.map(function (v, j) { return td(v, { c: j >= 2 ? 'l' : '' }); }).concat(o3.map(function (v) { return td(v, { c: 'l' }); })));
+          b3 += tr((i3 === 0 && !(f.ex || []).length ? [td(r3[0], { s: 5, c: 'l' })] : r3.map(function (v, j) { return td(v, { c: j >= 2 ? 'l' : '' }); })).concat(o3.map(function (v) { return td(v, { c: 'l' }); })));   /* 698 정정 — 자료 없음 문구는 전유부분 5칸을 합쳐 한두 줄로 */
         }
         var b4 = '';
         for (var i4 = 0; i4 < Math.max(4, coR.length + 1); i4++) { var r4 = coR[i4] || ['', '', i4 === coR.length ? E : '', '', '']; b4 += tr(r4.map(function (v, j) { return td(v, { c: j >= 2 ? 'l' : '' }); }).concat([td(i4 === 0 ? '미조회' : ''), td(i4 === 0 ? '정부24 원본 확인' : '')])); }
