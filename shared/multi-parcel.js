@@ -711,11 +711,19 @@
         + foot + '</div>';
     }
 
-    function restrictSheet(f, i, n) {   /* 행위제한 붙이기 선택 — 토지이용계획 밑에 세로 A4 쪽으로 붙인다. 행위제한 원문은 받은 자료에 없어 만들지 않고 미조회로 둔다 */
+    function restrictSheet(f, i, n, notes) {   /* 행위제한 붙이기 선택 — 토지이용계획 밑에 세로 A4 쪽으로 붙인다. 사진 틀대로 유의사항 밑에 행위제한내용. 행위제한 원문은 받은 자료에 없어 만들지 않고 미조회로 둔다 */
       var rows = (f.uses || []).map(function (x) { return tr([td(clean(x.nm), { c: 'l' }), td(clean(x.cn) || '-', {}), td('미조회 (토지이음 원본 확인)', { c: 'l' })]); }).join('');
+      var note = notes ? '<div style="border-top:2px solid #1d3f8f;padding:.55em .8em .35em;text-align:left;line-height:1.5"><p style="margin:0 0 .35em;text-align:center;color:#1d3f8f;font-weight:700">유의사항</p>'
+        + '<p style="margin:.18em 0">1. 토지이용계획확인서는 「토지이용규제 기본법」 제5조 각 호에 따른 지역·지구등의 지정 내용과 그 지역·지구등에서의 행위제한 내용, 그리고 같은 법 시행령 제9조제4항에서 정하는 사항을 확인하여 드리는 것으로서 지역·지구·구역 등의 명칭을 쓰는 모든 것을 확인하여 드리는 것은 아닙니다.</p>'
+        + '<p style="margin:.18em 0">2. 「토지이용규제 기본법」 제8조제2항 단서에 따라 지형도면을 작성·고시하지 않는 경우로서 「철도안전법」 제45조에 따른 철도보호지구, 「학교보건법」 제5조에 따른 학교환경위생 정화구역 등과 같이 별도의 지정 절차 없이 법령 또는 자치법규에 따라 지역·지구등의 범위가 직접 지정되는 경우에는 그 지역·지구등의 지정 여부를 확인하여 드리지 못할 수 있습니다.</p>'
+        + '<p style="margin:.18em 0">3. 「토지이용규제 기본법」 제8조제3항 단서에 따라 지역·지구등의 지정 시 지형도면등의 고시가 곤란한 경우로서 「토지이용규제 기본법 시행령」 제7조제4항 각 호에 해당하는 경우에는 그 지형도면등의 고시 전에 해당 지역·지구등의 지정 여부를 확인하여 드리지 못합니다.</p>'
+        + '<p style="margin:.18em 0">4. “확인도면”은 해당 필지에 지정된 지역·지구등의 지정 여부를 확인하기 위한 참고 도면으로서 법적 효력이 없고, 측량이나 그 밖의 목적으로 사용할 수 없습니다.</p>'
+        + '<p style="margin:.18em 0">5. 지역·지구등에서의 행위제한 내용은 신청인의 편의를 도모하기 위하여 관계 법령 및 자치법규에 규정된 내용을 그대로 제공해 드리는 것으로서 신청인이 신청한 경우에만 제공되며, 신청 토지에 대하여 제공된 행위제한 내용 외의 모든 개발행위가 법적으로 보장되는 것은 아닙니다.</p></div>' : '';
       return '<div class="kpt"><span>조회번호 : -</span><span>매수 : ' + (i || 1) + ' / ' + (n || 1) + '</span><span>조회일 : ' + ymd().replace(/\./g, '/') + '</span></div>'
         + '<div class="kp"><div class="kpl-title" style="position:relative;text-align:center;padding:.14em .5em;border-bottom:1px solid #000"><h4>' + f.title + '</h4><span style="position:absolute;right:.6em">구분 · 1차 참고용</span></div>'
         + table('kps', [52, 16, 14, 18], tr([td('토지소재지', { c: 'kph' }), td('지번', { c: 'kph' }), td('지목', { c: 'kph' }), td('면적(㎡)', { c: 'kph' })]) + tr([f.site, f.no, f.u.mok || '미확인', f.u.area ? num(f.u.area, 1) : '미확인'].map(function (x) { return td(x, { c: 'val' }); })))
+        + note
+        + '<p style="margin:0;padding:.45em .5em;text-align:center;color:#1d3f8f;font-weight:700;border-top:2px solid #1d3f8f;border-bottom:1px solid #1d3f8f">지역 · 지구 등 안에서의 행위제한 내용</p>'
         + table('kps', [34, 14, 52], rows + tr([td('- 이하여백 -', { s: 3 })]), tr([th('지역·지구등', 1), th('지정여부', 1), th('지역·지구등에서의 행위제한내용', 1)]))
         + '<p class="kpl-note">※ 행위제한내용 원문은 공개 자료 조회에 없어 미조회로 둡니다. 정확한 내용은 토지이음(eum.go.kr) 원본으로 확인하세요. · 참고용 · 관인 없음 · ' + ymd() + ' 조회</p></div>';
     }
@@ -864,7 +872,7 @@
         if (f.none) { out.push('<p class="knone">' + (f.un > 1 ? '<b>' + cell(f.jb) + '</b> ' : '') + cell(f.none) + '</p>'); return; }
         for (var m = 1, mn = orig ? (f.jip ? 3 : 2) : doc.kind === 'land' && !P ? (one ? 1 : landParts(f.u)) : f.n || 1; m <= mn; m++) out.push('<section class="kdoc kdoc-' + doc.kind + (P ? ' port' : '') + '" aria-label="' + cell(f.title + ' · ' + f.no) + '">' + (f.un > 1 && f.first && m === 1 ? '<p class="kdoc-cap">' + f.ui + ' / ' + f.un + ' 필지 · ' + cell(f.jb) + '</p>' : '')
           + WM + DRAW[doc.kind](f, P, doc.kind === 'bldg' || doc.kind === 'land' ? m : f.ui, f.un, one, orig, !noLeg) + ((doc.kind === 'land' && !P) || doc.kind === 'useplan' || doc.kind === 'jijeok' || doc.kind === 'air' ? '' : '<p class="kdoc-foot">' + FOOT + '</p>') + '</section>');
-          if (restrict) out.push('<section class="kdoc kdoc-useplan port" aria-label="' + cell(f.title + ' 행위제한 · ' + f.no) + '">' + WM + restrictSheet(f, f.ui, f.un) + '</section>');   /* 행위제한은 토지이용계획 밑 세로 쪽 */
+          if (restrict) out.push('<section class="kdoc kdoc-useplan port" aria-label="' + cell(f.title + ' 행위제한 · ' + f.no) + '">' + WM + restrictSheet(f, f.ui, f.un, !P)   /* 가로 생략본은 유의사항이 본쪽에 없어 행위제한 쪽 위에 사진대로 넣고, 세로 전체본은 본쪽 유의사항과 겹치지 않게 */ + '</section>');   /* 행위제한은 토지이용계획 밑 세로 쪽 */
       });
       if (shot && out.length > SHOT_MAX) { out.push('<p class="knone">그림에는 앞 ' + SHOT_MAX + '장만 담았습니다(전체 ' + (out.length) + '장) — 나머지는 호를 골라 따로 보세요</p>'); out.splice(SHOT_MAX, out.length - SHOT_MAX - 1); }
       return out.join('');
