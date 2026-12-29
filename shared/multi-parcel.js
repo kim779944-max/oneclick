@@ -693,10 +693,16 @@
       if (land) {   /* 705 가로판 기본 — 대표님 샘플 틀: 위 토지소재지·지번·지목·면적 표 + 지역·지구등 지정여부 표, 밑으로 도면 쫙·오른쪽 범례·축척. 신청인 등 개인정보 칸 없음 */
         var site2 = table('kps', [52, 16, 14, 18], tr([td('토지소재지', { c: 'kph' }), td('지번', { c: 'kph' }), td('지목', { c: 'kph' }), td('면적(㎡)', { c: 'kph' })]) + tr([f.site, f.no, u.mok || '미확인', u.area ? num(u.area, 1) : '미확인'].map(function (x) { return td(x, { c: 'val' }); })));
         var zones2 = table('kps', [17, 23, 60], tr([td('지역·지구등\n지정여부', { rs: 2 }), td('「국토의 계획 및 이용에 관한 법률」에 따른 지역·지구등'), box(mine.length ? N(mine) + '\n[이하 공란]' : '[해당없음]')]) + tr([td('다른 법령 등에 따른 지역·지구등'), box(f.etc.length ? N(f.etc) + '\n[이하 공란]' : '[해당없음]')]) + tr([td('「토지이용규제 기본법 시행령」 제9조제4항 각 호에 해당되는 사항', { s: 2 }), box(NQE)]));
-        return top + '<div class="kp kpl"><div class="kpl-title"><h4>' + f.title + '</h4><span>구분 · 1차 참고용</span></div>' + site2 + zones2
-          + '<div class="kpl-maprow"><div class="kpl-map"><div class="kpl-mt">도면</div><div class="pm">' + mapImg + '</div></div>'
-          + '<div class="kpl-leg2"><div class="kpl-mt">범례</div><div class="kpl-legitems">' + legItems + '</div><div class="kpl-scale">' + scale + '<br>(지적도 경계 참고도)</div></div></div>'
-          + '<p class="kpl-note">※ 본 도면은 측량, 설계 등 그 밖의 목적으로 사용할 수 없는 참고도면입니다. 공개 자료로 조회한 1차 참고용이며 공식 발급 문서가 아닙니다. 정확한 내용은 토지이음(eum.go.kr) 원본으로 확인하세요. · 참고용 · 관인 없음 · ' + ymd() + ' 조회</p></div>';
+        /* 706 정정 — 가로 생략본은 대표님 샘플대로 위 표·밑 도면. 클래스 CSS에 기대지 않고 표 구조와 인라인 스타일로 고정해 좌도면·우표로 뒤집히지 않게 한다 */
+        return top + '<div class="kp kpl" style="display:flex;flex-direction:column;flex:1 1 auto;min-height:0;width:100%;box-sizing:border-box">'
+          + '<div class="kpl-title" style="flex:0 0 auto;width:100%;box-sizing:border-box"><h4>' + f.title + '</h4><span>구분 · 1차 참고용</span></div>'
+          + '<div style="flex:0 0 auto;width:100%">' + site2 + zones2 + '</div>'
+          + '<table class="kpl-maprow" style="flex:1 1 auto;width:100%;height:100%;min-height:0;border-top:1px solid #000;border-collapse:collapse;table-layout:fixed"><colgroup><col style="width:72%"><col style="width:28%"></colgroup><tbody>'
+          + '<tr style="height:1.9em"><td class="kpl-mt" style="text-align:center;background:#f2f2f2;border-right:1px solid #000;border-bottom:1px solid #000">도면</td><td class="kpl-mt" style="text-align:center;background:#f2f2f2;border-bottom:1px solid #000">범례</td></tr>'
+          + '<tr><td class="pm" style="position:relative;padding:0;line-height:0;overflow:hidden;border-right:1px solid #000;vertical-align:top"><div style="position:absolute;inset:0;overflow:hidden">' + mapImg.replace('<img ', '<img style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" ').replace('<svg ', '<svg style="position:absolute;inset:0;width:100%;height:100%" ') + '</div></td>'
+          + '<td style="vertical-align:top;padding:.6em .8em"><div class="kpl-legitems" style="padding:0">' + legItems + '</div><div class="kpl-scale" style="margin-top:1em;padding-top:.5em;border-top:1px solid #ddd;text-align:center;line-height:1.5">' + scale + '<br>(지적도 경계 참고도)</div></td></tr>'
+          + '</tbody></table>'
+          + '<p class="kpl-note" style="flex:0 0 auto;width:100%;box-sizing:border-box">※ 본 도면은 측량, 설계 등 그 밖의 목적으로 사용할 수 없는 참고도면입니다. 공개 자료로 조회한 1차 참고용이며 공식 발급 문서가 아닙니다. 정확한 내용은 토지이음(eum.go.kr) 원본으로 확인하세요. · 참고용 · 관인 없음 · ' + ymd() + ' 조회</p></div>';
       }
       return top + '<div class="kp">' + head + appl + site + zones + decree
         + '<table class="kpm"><colgroup><col style="width:7.6%"><col style="width:72.5%"><col style="width:19.9%"></colgroup><tbody><tr><td>확인도면</td><td class="pm">' + mapImg + '</td><td class="pl"><b>범례</b>' + legItems + '<em>' + scale + '<br>(지적도 경계 참고도)</em></td></tr></tbody></table>'
