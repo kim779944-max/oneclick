@@ -548,7 +548,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
         <label class="hb-ck" for="hbF-bldg"><input type="checkbox" id="hbF-bldg" checked><span>건축물대장</span><em>0원</em></label>
         <label class="hb-ck" for="hbF-use"><input type="checkbox" id="hbF-use" checked><span>토지이용계획</span><em>0원</em></label>
         <label class="hb-ck" for="hbF-legend"><input type="checkbox" id="hbF-legend" checked><span>토지이용계획 범례 붙이기</span><em>선택</em></label>
-        <label class="hb-ck" for="hbF-restrict"><input type="checkbox" id="hbF-restrict" checked><span>토지이용계획 행위제한 붙이기 (밑에 세로)</span><em>선택</em></label>
+        <label class="hb-ck" for="hbF-restrict"><input type="checkbox" id="hbF-restrict" checked><span>토지이용계획 행위제한 붙이기 (세로 한 장)</span><em>선택</em></label>
         <label class="hb-ck" for="hbF-jijeok"><input type="checkbox" id="hbF-jijeok" checked><span>지적도</span><em>0원</em></label>
         <label class="hb-ck" for="hbF-imdo"><input type="checkbox" id="hbF-imdo"><span>임야도</span><em>0원</em></label>
       </div>
@@ -586,7 +586,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20261229a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/shared/multi-parcel.js?v=20261230g"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261230h"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script>
 <script src="/shared/give-sheet.js?v=20261229a"></script><!-- 703 — 손님에게 보내기(/give/ 연동) --><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
@@ -3610,7 +3610,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
       hbAuto();
       var legEl = hbEl('hbF-legend'); if (legEl) HB.planLegend = !!legEl.checked; var resEl = hbEl('hbF-restrict'); if (resEl) HB.planRestrict = !!resEl.checked;
       var n2 = HB.list.length, F = hbFree(), Pd = hbPaid(), tot = hbTotal(), docs = F.length + Pd.length;
-      var outEl = hbEl('hbOut'); if (outEl) { var ol = F.map(function (k) { return HB_FREE[k] + (k === 'toji' || k === 'jijeok' ? ' (일반 번지)' : k === 'imya' || k === 'imdo' ? ' (산 번지)' : k === 'bldg' ? ' (없으면 없음 안내)' : k === 'use' ? ' (' + (HB.planLegend ? '범례 붙임' : '범례 없음') + ' · ' + (HB.planRestrict ? '행위제한 세로 붙임' : '행위제한 없음') + ')' : ''); }).concat(Pd.map(function (k) { return HB_PAID[k] + ' (유료 예정)'; })); outEl.innerHTML = '<b>② 실제로 나오는 것</b>' + (ol.length ? '<ol>' + ol.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' : '<p>체크한 서류가 없습니다</p>'); }
+      var outEl = hbEl('hbOut'); if (outEl) { var ol = F.map(function (k) { return HB_FREE[k] + (k === 'toji' || k === 'jijeok' ? ' (일반 번지)' : k === 'imya' || k === 'imdo' ? ' (산 번지)' : k === 'bldg' ? ' (없으면 없음 안내)' : k === 'use' ? ' (' + (HB.planLegend ? '범례 붙임' : '범례 없음') + ' · ' + (HB.planRestrict ? '행위제한 세로 한 장' : '행위제한 없음') + ')' : ''); }).concat(Pd.map(function (k) { return HB_PAID[k] + ' (유료 예정)'; })); outEl.innerHTML = '<b>② 실제로 나오는 것</b>' + (ol.length ? '<ol>' + ol.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' : '<p>체크한 서류가 없습니다</p>'); }
       if (!keep) HB.st = !n2 || !docs ? 'idle' : Pd.length ? 'paid-wait' : 'ready';
       D.hbParcels = n2; D.hbFree = F.length; D.hbPaid = Pd.length; D.hbTotal = tot; D.hbState = HB.st;
       var area = HB.list.reduce(function (t, it) { return t + (it.area || 0); }, 0);
