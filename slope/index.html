@@ -173,6 +173,9 @@ body.mfullon{overflow:hidden}
 .kv span{display:block;font-size:9.5px;font-weight:800;color:var(--gray)}
 .kv b{font-size:14px;font-weight:900;letter-spacing:-.3px}
 .kv b small{font-size:10px;font-weight:800;color:var(--ink2);margin-left:2px}
+.kv div{cursor:pointer}.kv div.on{border-color:#FF6B00}.kv div:focus-visible{outline:2px solid #FF6B00;outline-offset:1px}
+.kvexp{margin-top:6px;background:#0E1A33;border:1px solid #FF6B00;border-radius:10px;padding:9px 11px;font-size:12px;line-height:1.55;color:#D7E1EC}
+.kvexp b{color:#fff}.kvsum{margin-top:6px;font-size:12px;font-weight:800;color:#FFC98F;line-height:1.5}
 .addrline{font-size:10.5px;color:#8FA1B8;margin-top:7px;word-break:break-all}
 .addrline b{color:#DCE6F2}
 /* 단면 */
@@ -609,13 +612,15 @@ body.slope-locked .legend,body.slope-locked #sBase,body.slope-locked #pxStat,bod
     <div class="sbase" id="sBase"><div class="sbr"><span>평균경사도 기준</span><button type="button" data-b="15">15°</button><button type="button" data-b="20">20°</button><button type="button" data-b="25">25°</button><input type="number" id="sBaseIn" min="1" max="45" step="0.5" inputmode="decimal" aria-label="기준 경사(도) 직접 입력"></div>
       <p class="sbv" id="sBaseV">—</p><small>참고용 · 정확한 판정은 관할 관청 확인</small></div>
     <div class="kv" id="kv">
-      <div><span>중심 표고</span><b id="kEl">—<small>m</small></b></div>
-      <div><span>중심 경사</span><b id="kSl">—<small>°</small></b></div>
-      <div><span>평균 경사(반경)</span><b id="kAvg">—<small>°</small></b></div>
-      <div><span>가장 급한 곳(상위 5%)</span><b id="kMax">—<small>°</small></b></div>
-      <div><span>표고 차(반경)</span><b id="kRng">—<small>m</small></b></div>
-      <div><span>사면 방향(향)</span><b id="kAsp">—</b></div>
+      <div data-kx="el" role="button" tabindex="0" aria-expanded="false"><span>중심 표고 ▾</span><b id="kEl">—<small>m</small></b></div>
+      <div data-kx="sl" role="button" tabindex="0" aria-expanded="false"><span>중심 경사 ▾</span><b id="kSl">—<small>°</small></b></div>
+      <div data-kx="avg" role="button" tabindex="0" aria-expanded="false"><span>평균 경사(반경) ▾</span><b id="kAvg">—<small>°</small></b></div>
+      <div data-kx="max" role="button" tabindex="0" aria-expanded="false"><span>가장 급한 곳(상위 5%) ▾</span><b id="kMax">—<small>°</small></b></div>
+      <div data-kx="rng" role="button" tabindex="0" aria-expanded="false"><span>표고 차(반경) ▾</span><b id="kRng">—<small>m</small></b></div>
+      <div data-kx="asp" role="button" tabindex="0" aria-expanded="false"><span>사면 방향(향) ▾</span><b id="kAsp">—</b></div>
     </div>
+    <div class="kvexp" id="kvExp" hidden></div>
+    <p class="kvsum" id="kvSum"></p>
     <p class="addrline" id="addr">주소 <b>—</b> · 위도 —, 경도 —</p>
     <p class="addrline hide" id="pcInfo" style="color:#FFC98F"></p>
     <p class="addrline hide" id="pv" style="color:#FFC98F"></p>
@@ -1725,10 +1730,50 @@ function paintResult(){
   else { vd.className='verdict'; vd.innerHTML='<b>계산 중…</b><span>필지 격자를 채우는 중입니다</span>' }
   $('#resTag').textContent=X?(X.lab+' 평균 '+fmt(X.mean,1)+'°'):'계산 중…';
   S.avgText=X?fmt(X.mean,1)+'°':null;
+  kvExplain(R,X);
   if(typeof slopeBasePaint==='function') slopeBasePaint();
   if(typeof applySlopeLock==='function') applySlopeLock();
 }
 function pctOf(deg){return fmt(Math.tan(deg*Math.PI/180)*100,0)+'%'}
+/* 702 — 결과 6개 항목을 누르면 바로 아래에 수치에 맞춘 쉬운 설명이 펼쳐진다 */
+var KVX={}, KVX_ON='';
+function kvSlopeTxt(deg,label){
+  var rise=Math.tan(deg*Math.PI/180)*100, fl=rise/3;
+  var feel=deg<3.5?'거의 평지라 건축·주차·진입로에 무리가 적습니다':deg<7?'완만해서 대지 조성 부담이 적고 진입로도 무난한 편입니다':deg<15?'눈에 띄는 비탈이라 옹벽·성토와 배수 계획이 필요합니다':deg<25?'꽤 급해서 토목 공사비와 인허가 경사 기준을 꼭 확인해야 합니다':'매우 급해서 건축 가능 범위와 안전·토목 비용을 먼저 따져야 합니다';
+  return '<b>'+label+' '+fmt(deg,1)+'° (경사 '+pctOf(deg)+')</b> — 이 기울기로 100m 가면 높이가 약 '+fmt(rise,1)+'m, 아파트 약 '+fmt(fl,1)+'층만큼 오르내립니다. '+feel+'.';
+}
+function kvExplain(R,X){
+  var rng=R.emax-R.emin, asp=dirName(R.as);
+  var sun={'남향':'하루 종일 햇볕이 잘 들어 겨울에도 따뜻하고 채광이 좋습니다','남동향':'아침 햇볕이 일찍 들어 오전이 밝고 오후엔 한결 부드럽습니다','남서향':'오후·저녁 햇볕과 노을이 길게 들어 여름엔 서향 더위를 살펴야 합니다','동향':'아침 햇살이 먼저 닿고 오후엔 그늘이 져 여름이 시원한 편입니다','서향':'노을이 정면으로 들어오지만 여름 오후 더위와 눈부심을 살펴야 합니다','북향':'직사광이 적어 여름엔 시원하지만 겨울엔 춥고 그늘이 길 수 있습니다','북동향':'아침 빛은 받지만 하루 전체 햇볕은 적은 편입니다','북서향':'늦은 오후 빛이 닿고 겨울 바람을 살펴야 합니다'}[asp]||'햇볕 방향은 현장에서 한 번 더 확인하세요';
+  KVX={
+    el:'<b>중심 표고 '+fmt(R.el,0)+'m</b> — 바다 높이(해수면)보다 약 '+fmt(R.el,0)+'m, 아파트 약 '+fmt(R.el/3,0)+'층 높이에 있는 땅입니다. 높을수록 전망은 트이지만 진입로 오르막과 겨울 결빙을 함께 보세요.',
+    sl:kvSlopeTxt(R.sl,'중심 경사'),
+    avg:X?kvSlopeTxt(X.mean,'평균 경사'):'<b>평균 경사</b> — 계산이 끝나면 쉬운 설명이 나옵니다.',
+    max:X?kvSlopeTxt(X.p95,'가장 급한 곳(상위 5%)')+' 평균보다 이 값이 크면 땅 한쪽에 급한 비탈이 숨어 있다는 뜻입니다.':'<b>가장 급한 곳</b> — 계산이 끝나면 쉬운 설명이 나옵니다.',
+    rng:'<b>표고 차 '+fmt(rng,0)+'m</b> — 반경 안에서 가장 높은 곳과 낮은 곳의 높이 차이가 아파트 약 '+fmt(rng/3,1)+'층입니다. 차이가 클수록 평탄화·옹벽·계단 같은 토목 손질이 늘어납니다.',
+    asp:'<b>사면 방향 '+asp+' ('+fmt(R.as,0)+'°)</b> — 비탈이 '+asp.replace('향','쪽')+'을 바라봅니다. '+sun+'.'
+  };
+  if(S.preview){ /* 유료 잠금 — 평균 경사(무료) 말고는 수치를 설명으로 흘리지 않는다 */
+    ['el','sl','max','rng','asp'].forEach(function(k){ KVX[k]='<b>유료 항목입니다</b> — 그림 전체·저장·손님용 1장은 10건권 9,000원으로 열립니다. 평균 경사 숫자와 설명은 무료로 볼 수 있습니다.'; });
+  }
+  var sum=document.getElementById('kvSum');
+  if(sum) sum.textContent=S.preview?(X?'한 줄 요약: 평균 경사 '+fmt(X.mean,1)+'° — 100m 가면 약 '+fmt(Math.tan(X.mean*Math.PI/180)*100,1)+'m 오르내리는 기울기입니다.':'')
+    :(X?'한 줄 요약: 평균 '+fmt(X.mean,1)+'° · 가장 급한 곳 '+fmt(X.p95,1)+'° · 표고 차 '+fmt(rng,0)+'m(약 '+fmt(rng/3,1)+'층) · '+asp+' — '+(X.mean<7?'조성 부담이 적은 땅입니다.':X.mean<15?'옹벽·배수 계획을 챙기면 되는 땅입니다.':'토목·인허가 기준을 먼저 확인해야 하는 땅입니다.'):'');
+  if(KVX_ON) kvShow(KVX_ON);
+}
+function kvShow(k){
+  var box=document.getElementById('kvExp'); if(!box) return;
+  KVX_ON=k; box.hidden=false; box.innerHTML=KVX[k]||'지번을 넣으면 이 항목의 쉬운 설명이 나옵니다.';
+  document.querySelectorAll('#kv [data-kx]').forEach(function(d){ var on=d.getAttribute('data-kx')===k; d.classList.toggle('on',on); d.setAttribute('aria-expanded',String(on)); });
+}
+document.querySelectorAll('#kv [data-kx]').forEach(function(d){
+  function go(){ var k=d.getAttribute('data-kx');
+    if(KVX_ON===k){ KVX_ON=''; document.getElementById('kvExp').hidden=true; d.classList.remove('on'); d.setAttribute('aria-expanded','false'); return; }
+    kvShow(k);
+  }
+  d.addEventListener('click',go);
+  d.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } });
+});
 function dirName(a){
   if(a==null||!isFinite(a)) return '—';
   var names=['북','북동','동','남동','남','남서','서','북서'], i=Math.round(((a%360)+360)%360/45)%8;
