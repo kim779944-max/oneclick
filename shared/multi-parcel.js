@@ -593,14 +593,14 @@
     /* 651 — 한 장 용량 = 4벌. 넘치면 글자를 줄이지 않고 쪽을 나눈다 */
     function landSlots(u) { return Math.max(4, Math.max(1, Math.min(8, (u.moves || []).length)) + 1); }
     function landParts(u) { return Math.ceil(landSlots(u) / 4); }
-    function landSheet(f, u, L, mv, y, E, pg) {
-      var parts = landParts(u), last = pg >= parts;
+    function landSheet(f, u, L, mv, y, E, pg, one) {   /* 698 별도 선택 — 원본 한 쪽판: 기존 2쪽은 그대로 두고 고를 때만 필지당 한 쪽(토지표시·소유자·등급·공시지가 한 장) */
+      var slots = landSlots(u), parts = one ? 1 : landParts(u), last = one || pg >= parts;
       var pnu = /^\d{19}$/.test(u.pnu || '') ? u.pnu.slice(0, 10) + '-' + u.pnu.slice(10, 15) + '-' + u.pnu.slice(15) : u.pnu || '-', o = f.own, im = f.title === '임야대장', day = function (d) { return im ? kdate(String(d).replace(/\D/g, '')) : kday(d); }, i, body = '', a = [], b = [], c0 = [], d = [];
       function v(x, s) { return td(x, { c: 'v', s: s }); }
       var A = table('', [19.5, 37.5, 19, 24], tr([tl('고유번호'), v(pnu, 3)]) + tr([tl('토지소재'), v(f.site, 3)]) + tr([tl('지 번'), v(f.no), tl('축 척'), v(clean(L.ladFrtlScNm).replace(/^(\d+)$/, '1:$1') || '-')]));
       var B = table('', [19.5, 22, 19.5, 39], tr([tl('도면번호'), v(L.dwgNo || '-'), tl('조회번호'), v('-')]) + tr([tl('장번호'), td(parts > 1 ? parts + ' - ' + pg : '1 - 1'), tl('처리시각'), v(f.at ? hms(f.at).replace(/^(\d+):(\d+):(\d+)$/, '$1시 $2분 $3초') : '-')]) + tr([tl('비 고'), v(+L.cnrsPsnCo > 0 ? '공유인수 ' + +L.cnrsPsnCo : ''), tl('구 분'), v('1차 참고용')]));
-      var M = mv.slice(0, 8), n = Math.max(1, M.length);   /* 한 벌 = 두 줄 · 쪽마다 4벌 */
-      for (i = (pg - 1) * 4; i < pg * 4; i++) {
+      var M = mv.slice(0, 8), n = Math.max(1, M.length);   /* 한 벌 = 두 줄 · 기존은 쪽마다 4벌, 한 쪽판은 전부 한 장 */
+      for (i = one ? 0 : (pg - 1) * 4; i < (one ? slots : pg * 4); i++) {
         var m = M[i];
         body += tr([td(i ? '' : clean(code(L.lndcgrCode) + '\n' + (u.mok || '미확인')), { rs: 2 }), td(i ? '' : u.area ? '*' + num(u.area, 2).replace(/\.?0+$/, '') + '*' : '미확인', { rs: 2, c: 'r' }), td(m ? code(m.k) + day(m.d) + '\n' + (m.t || '-') : i === n ? E : i ? '' : '-', { rs: 2, c: 'v' }),
           v(i ? '' : o ? (im ? o.date : o.date.replace(/ 0?/g, '')) : '-'), v(i === 1 ? E : i ? '' : o ? '' : NOQ, 2)])
@@ -608,7 +608,7 @@
       }
       var Y = y.slice().reverse();   /* 실물처럼 옛 해 → 최근 해 */
       for (i = 0; i < 8; i++) { a.push(td('-')); b.push(td('-')); if (i < 7) { c0.push(td(Y[i] ? yday(Y[i]) : '')); d.push(td(Y[i] ? num(Y[i].v) : '')); } }
-      return '<div class="kl' + (im ? ' im' : '') + '">' + (parts > 1 ? '<p class="klp">(' + parts + '쪽 중 제' + pg + '쪽)</p>' : '') + '<div class="klh">' + A + '<h4>' + f.title.replace(/^임야/, '임야 ') + '</h4>' + B + '</div>'
+      return '<div class="kl' + (im ? ' im' : '') + (one ? ' kl-one kl-o' + slots : '') + '">' + (parts > 1 ? '<p class="klp">(' + parts + '쪽 중 제' + pg + '쪽)</p>' : '') + '<div class="klh">' + A + '<h4>' + f.title.replace(/^임야/, '임야 ') + '</h4>' + B + '</div>'
         + table('klb', [7.4, 10, 23.6, 13.7, 34.6, 10.7], body, tr([th('토 지 표 시', 3), th('소 유 자', 3)]) + tr([th('지 목', 1, 2), th('면 적 (㎡)', 1, 2), th('사 유', 1, 2), th('변 동 일 자'), th('주 소', 2)]) + tr([th('변 동 원 인'), th('성명 또는 명칭'), th('등록번호')]))
         + (!last ? '<div class="klf"><p>다음 쪽에 이어집니다.</p><p class="kdoc-foot">' + FOOT + '</p></div></div>' : table('kly', [18.4].concat([10.2, 10.2, 10.2, 10.2, 10.2, 10.2, 10.2, 10.2]), tr([tl('등 급 수 정\n연 월 일')].concat(a)) + tr([tl('토 지 등 급\n(기준수확량등급)')].concat(b)) + tr([tl('개별공시지가기준일')].concat(c0, th('용도지역 등'))) + tr([tl('개별공시지가(원/㎡)')].concat(d, td(zoneNames(u)))))
         + '<div class="klf">' + (o ? '<p>' + OWN_NOTE + '</p>' : '') + '<p>소유자·토지등급 등 “-”·미조회 칸은 정부24 원본에서 확인하세요.</p><p class="kdoc-foot">' + FOOT + '</p></div></div>');
@@ -678,9 +678,9 @@
         + foot + '</div>';
     }
     var DRAW = {
-      land: function (f, P, M) {
+      land: function (f, P, M, n, one) {
         var u = f.u, L = u.lad || {}, mv = u.moves || [], y = years(u).list, i, E = '--- 이하 여백 ---';
-        if (!P) return landSheet(f, u, L, mv, y, E, M);
+        if (!P) return landSheet(f, u, L, mv, y, E, M, one);
         var rows = tr([td(u.mok || '미확인'), td(u.area ? num(u.area, 1) : '미확인', { c: 'r' }), td(mv[0] ? mv[0].d + ' ' + mv[0].t : '')]) + mv.slice(1, 8).map(function (x) { return tr([td(''), td(''), td(x.d + ' ' + x.t)]); }).join('');
         var A = table('kh', [30, 70], tr([tl('고유번호'), td(u.pnu || '-')]) + tr([tl('토지소재'), td(f.site)]) + '<tr>' + tl('지번') + '<td class="in">' + table('', [40, 25, 35], tr([td(f.no), tl('축척'), td(L.ladFrtlScNm || '-')])) + '</td></tr>');
         var B = table('kh', [25, 23, 25, 27], tr([tl('도면번호'), td(L.dwgNo || '-'), tl('조회번호'), td('-')]) + tr([tl('장번호'), td('1 - 1'), tl('처리시각'), td(hms(f.at))]) + tr([tl('비고'), td('-'), tl('구분'), td('1차 참고용')]));
@@ -732,11 +732,11 @@
     };
     var WM = '<div class="kwm" aria-hidden="true">' + new Array(7).join('<i>참고용</i>') + '</div>';   /* 원본으로 오인되지 않게 — 화면·인쇄·그림 어디서도 빼지 않는다 */
     function docHTML(doc, o, shot) {
-      var F = doc.forms(), P = o === 'plan-land' ? false : (o === 'port' || doc.kind === 'useplan'), out = [];   /* 698 — 04 가로판은 'plan-land'일 때만, 나머지는 세로 원틀 그대로 */
+      var F = doc.forms(), one = o === 'land-one' && doc.kind === 'land', P = o === 'plan-land' || one ? false : (o === 'port' || doc.kind === 'useplan'), out = [];   /* 698 — 04 가로판은 'plan-land', 토지대장 원본 한 쪽판은 'land-one'일 때만. 기본은 기존 그대로 */
       F.forEach(function (f) {
         if (f.none) { out.push('<p class="knone">' + (f.un > 1 ? '<b>' + cell(f.jb) + '</b> ' : '') + cell(f.none) + '</p>'); return; }
-        for (var m = 1, mn = doc.kind === 'land' && !P ? landParts(f.u) : f.n || 1; m <= mn; m++) out.push('<section class="kdoc kdoc-' + doc.kind + (P ? ' port' : '') + '" aria-label="' + cell(f.title + ' · ' + f.no) + '">' + (f.un > 1 && f.first && m === 1 ? '<p class="kdoc-cap">' + f.ui + ' / ' + f.un + ' 필지 · ' + cell(f.jb) + '</p>' : '')
-          + WM + DRAW[doc.kind](f, P, doc.kind === 'bldg' || doc.kind === 'land' ? m : f.ui, f.un) + ((doc.kind === 'land' && !P) || doc.kind === 'useplan' ? '' : '<p class="kdoc-foot">' + FOOT + '</p>') + '</section>');
+        for (var m = 1, mn = doc.kind === 'land' && !P ? (one ? 1 : landParts(f.u)) : f.n || 1; m <= mn; m++) out.push('<section class="kdoc kdoc-' + doc.kind + (P ? ' port' : '') + '" aria-label="' + cell(f.title + ' · ' + f.no) + '">' + (f.un > 1 && f.first && m === 1 ? '<p class="kdoc-cap">' + f.ui + ' / ' + f.un + ' 필지 · ' + cell(f.jb) + '</p>' : '')
+          + WM + DRAW[doc.kind](f, P, doc.kind === 'bldg' || doc.kind === 'land' ? m : f.ui, f.un, one) + ((doc.kind === 'land' && !P) || doc.kind === 'useplan' ? '' : '<p class="kdoc-foot">' + FOOT + '</p>') + '</section>');
       });
       if (shot && out.length > SHOT_MAX) { out.push('<p class="knone">그림에는 앞 ' + SHOT_MAX + '장만 담았습니다(전체 ' + (out.length) + '장) — 나머지는 호를 골라 따로 보세요</p>'); out.splice(SHOT_MAX, out.length - SHOT_MAX - 1); }
       return out.join('');
@@ -1525,6 +1525,8 @@
       + '.kdoc .kl .klp{margin:0 .2em .35em;text-align:right;font-size:1em;color:#000}.kdoc .kl .klh{display:grid;grid-template-columns:36.8% minmax(0,1fr) 37.4%;align-items:center}.kdoc .kl .klh table{border:2px solid #000;border-bottom:0}.kdoc .kl .klh h4{font-size:2.5em;font-weight:500;letter-spacing:.06em}.kdoc .kl .klb{border:2px solid #000;border-bottom:0}.kdoc .kl .klb thead th{height:2.8em;word-spacing:.3em}.kdoc .kl .klb thead tr:first-child th{word-spacing:1.4em;font-size:1.15em}.kdoc .kl .kly{border:solid #000;border-width:0 2px}.kdoc .kl .kly th,.kdoc .kl .kly td{padding:.2em .1em}'
       + '.kdoc .kl .klf{flex:1 1 auto;min-height:5.5em;display:flex;flex-direction:column;justify-content:center;border:2px solid #000;border-top:0;padding:.6em}.kdoc .kl .klf p{margin:.2em 0;text-align:center;font-size:1em;color:#111}.kdoc .kl .klf .kdoc-foot,#kPrint .kdoc .kl .klf .kdoc-foot{margin:.4em 0 0;padding:0;font-size:1.25em}'
       + '.kdoc .kl.im th,.kdoc .kl.im td,#kPrint .kdoc .kl.im th,#kPrint .kdoc .kl.im td{border-color:#222}.kdoc .kl.im td{font-family:inherit}'
+      + '.kdoc .kl-one.kl-o5 th,.kdoc .kl-one.kl-o5 td,#kPrint .kdoc .kl-one.kl-o5 th,#kPrint .kdoc .kl-one.kl-o5 td{height:2.45em}.kdoc .kl-one.kl-o6 th,.kdoc .kl-one.kl-o6 td,#kPrint .kdoc .kl-one.kl-o6 th,#kPrint .kdoc .kl-one.kl-o6 td{height:2.2em}.kdoc .kl-one.kl-o7 th,.kdoc .kl-one.kl-o7 td,#kPrint .kdoc .kl-one.kl-o7 th,#kPrint .kdoc .kl-one.kl-o7 td{height:2em}.kdoc .kl-one.kl-o8 th,.kdoc .kl-one.kl-o8 td,#kPrint .kdoc .kl-one.kl-o8 th,#kPrint .kdoc .kl-one.kl-o8 td{height:1.85em}.kdoc .kl-one.kl-o9 th,.kdoc .kl-one.kl-o9 td,#kPrint .kdoc .kl-one.kl-o9 th,#kPrint .kdoc .kl-one.kl-o9 td{height:1.7em}'
+      + '.kdoc .kl-one .klb thead th,#kPrint .kdoc .kl-one .klb thead th{height:2.3em}.kdoc .kl-one .kly th,.kdoc .kl-one .kly td,#kPrint .kdoc .kl-one .kly th,#kPrint .kdoc .kl-one .kly td{height:1.9em}.kdoc .kl-one.kl-o7,.kdoc .kl-one.kl-o8,.kdoc .kl-one.kl-o9{font-size:.94em}.kdoc .kl-one .klf{min-height:3.4em}'
       + '.kpt{display:flex;justify-content:space-between;margin:0 .2em .5em}.kp{border:1px solid #000}.kdoc-useplan .kp table+table{margin-top:0}.kdoc .kp th,.kdoc .kp td,#kPrint .kdoc .kp th,#kPrint .kdoc .kp td{box-sizing:border-box;height:2.3em;padding:.25em .35em;border:solid #000;border-width:0 1px 1px 0;white-space:pre-line;line-height:1.6}.kdoc .kp tr>:last-child,#kPrint .kdoc .kp tr>:last-child{border-right-width:0}.kdoc .kp h4{font-size:2.3em;letter-spacing:.06em}.kdoc .kp .val{font-size:1.15em}'
       + '.kdoc .kp .big,#kPrint .kdoc .kp .big{height:9em;text-align:left;vertical-align:top;padding:.6em 1em;font-size:1.08em}.kdoc .kp .pm,#kPrint .kdoc .kp .pm{padding:0;line-height:0}.kp .pm p{line-height:1.5}.kp .pm svg,.kp .pm img{display:block;width:100%;height:auto}.kp .pm img{aspect-ratio:132/104;object-fit:cover}.kp .kpf td{height:auto}.kp .kpf-m{text-align:left;padding:.7em 1em;font-size:.86em;line-height:1.55}.kp .kpf-m p{margin:.18em 0;font-size:.98em}.kp .kpf-m .kpf-t{text-align:center;font-size:1.12em;margin:.1em 0 .35em}.kp .kpf-d{text-align:center}.kp .kpf-s{text-align:center;vertical-align:middle}.kdoc .kp .pl,#kPrint .kdoc .kp .pl{vertical-align:top;text-align:left;padding:.5em;position:relative}.kp .pl b{display:block;text-align:center;font-weight:400;border-bottom:1px solid #000;margin:-.1em -.5em .5em;padding-bottom:.3em}.kp .pl span{display:block;font-size:.92em;line-height:1.5}.kp .pl em{position:absolute;left:0;right:0;bottom:.8em;text-align:center;font-style:normal;font-size:.92em;line-height:1.5}'
       + '.kdoc .kp.kpl,#kPrint .kdoc .kp.kpl{flex:1 1 auto;display:flex;flex-direction:column}.kpl-main{flex:1 1 auto;display:grid;grid-template-columns:46% 54%;min-height:0}.kpl-map{display:flex;flex-direction:column;border-right:1px solid #000;min-height:0}.kpl-mt{text-align:center;padding:.45em .35em;border-bottom:1px solid #000}.kpl-map .pm{flex:1 1 auto;min-height:0;padding:0;line-height:0}.kpl-map .pm img{width:100%;height:100%;aspect-ratio:auto;object-fit:cover}.kpl-map .pm svg{width:100%;height:100%}.kpl-body{display:flex;flex-direction:column;min-width:0}.kpl-body table{width:100%}.kdoc .kp.kpl .big{height:7.2em}.kpl-leg{margin-top:auto}.kdoc .kp .kpl-leg td{height:auto}.kp .pl2{text-align:left}.kp .pl2 span{display:inline-block;margin:.15em .9em .15em 0;font-size:.95em;line-height:1.5}'

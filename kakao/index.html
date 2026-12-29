@@ -550,7 +550,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20261228a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/shared/multi-parcel.js?v=20261229h"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261229i"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
 <script>
@@ -3453,7 +3453,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
        · 유료(공식 직인)는 체크·합산·안내까지만. 결제·발급 요청 0 · 가짜 발급 0.
        · 조회는 기존 ned()·title() 경로(K.vw 한 줄 큐)만 쓴다. 서버·브라우저 저장 0.
        ============================================================ */
-    var HB = { list: [], from: 1, map: null, seq: 0, lseq: 0, run: false, cv: null, html: '', st: 'idle', planOrient: 'land', planCache: {} };   /* 698 — 04 방향: 기본 가로판, 세로 원틀은 선택 옵션 */
+    var HB = { list: [], from: 1, map: null, seq: 0, lseq: 0, run: false, cv: null, html: '', st: 'idle', planOrient: 'land', landOne: false, planCache: {} };   /* 698 — 04 방향 기본 가로판·세로 선택, 토지대장은 기존 2쪽 기본·원본 한 쪽은 별도 선택 */
     var HB_FREE = { map: '지도', land: '토지·임야대장', bldg: '건축물대장', use: '토지이용계획' };
     var HB_PAID = { deed: '등기부등본', bldg: '건축물대장(세움터)', land: '토지·임야대장', use: '토지이용계획확인원(정부24)' };
     function hbEl(id) { return document.getElementById(id); }
@@ -3790,7 +3790,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
           /* 698 — 04는 기본 가로판, 미리보기에서 세로 원틀을 고르면 같은 쪽을 세로 A4로 바꾼다(쪽수 그대로). 나머지 서류는 가로 그대로 */
           var isPlan = k === 'useplan', port = isPlan && HB.planOrient !== 'land';
           return (isPlan ? hbPlanImgs(c) : Promise.resolve()).then(function () {
-            var h = UI.docHTML(c, k, isPlan ? (port ? 'port' : 'plan-land') : 'land'); if (!h) return out;
+            var h = UI.docHTML(c, k, isPlan ? (port ? 'port' : 'plan-land') : (k === 'land' && HB.landOne ? 'land-one' : 'land')); if (!h) return out;   /* 698 — 토지대장 원본 한 쪽판은 고를 때만, 기본은 기존 2쪽 */
             var b = document.createElement('div'); b.innerHTML = h;
             Array.prototype.slice.call(b.querySelectorAll('.knone')).forEach(function (e) { if (e.parentNode) e.parentNode.removeChild(e); });
             if (!b.querySelector('.kdoc')) return out;
@@ -3810,9 +3810,13 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
       tg.className = 'pvor'; tg.setAttribute('role', 'group'); tg.setAttribute('aria-label', '토지이용계획 방향');
       tg.innerHTML = '<span style="align-self:center;font-size:12px;font-weight:700;margin-right:2px">04 방향</span>'
         + '<button type="button" data-po="land" aria-pressed="' + (HB.planOrient === 'land') + '">가로판</button>'
-        + '<button type="button" data-po="port" aria-pressed="' + (HB.planOrient !== 'land') + '">세로 원틀</button>';
+        + '<button type="button" data-po="port" aria-pressed="' + (HB.planOrient !== 'land') + '">세로 원틀</button>'
+        + '<span style="align-self:center;font-size:12px;font-weight:700;margin:0 2px 0 8px">토지대장</span>'
+        + '<button type="button" data-lo="0" aria-pressed="' + (!HB.landOne) + '">기존</button>'
+        + '<button type="button" data-lo="1" aria-pressed="' + (!!HB.landOne) + '">원본 한 쪽</button>';
       tg.addEventListener('click', function (e) {
-        var b = e.target.closest ? e.target.closest('button[data-po]') : null; if (!b) return;
+        var b = e.target.closest ? e.target.closest('button[data-po],button[data-lo]') : null; if (!b) return;
+        if (b.hasAttribute('data-lo')) { var w = b.getAttribute('data-lo') === '1'; if (w === !!HB.landOne) return; HB.landOne = w; hbPrevOpen(); return; }
         var v = b.getAttribute('data-po'); if (v === HB.planOrient) return;
         HB.planOrient = v; hbPrevOpen();
       });
