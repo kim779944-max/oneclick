@@ -548,7 +548,7 @@
           return { u: u, title: has ? '집합건축물대장(전유부, 갑)' : jip ? '집합건축물대장(표제부, 갑)' : '일반건축물대장(표제부, 갑)', no: jibunOf(u, c), own: ownerOf(u, c, i), ex: ex, co: co, miss: miss, gn: gn, n: gn + en,
             hos: many && !k ? hos : null, sel: sel, all: all, id: has ? one.mgmBldrgstPk || B.id || '-' : B.id || one.mgmBldrgstPk || '-', name: B.dong || B.bld || '', ho: ho,
             plat: plat || '-', lot: jibunOf(u, c) + (B.bylot > 0 ? ' 외 ' + B.bylot + '필지' : ''), road: B.road || '-',
-            spec: B, list: b.list, flrs: (c.flrs || []).filter(function (x) { return !B.id || !x.mgmBldrgstPk || String(x.mgmBldrgstPk) === String(B.id); }),
+            spec: B, jip: jip, list: b.list, flrs: (c.flrs || []).filter(function (x) { return !B.id || !x.mgmBldrgstPk || String(x.mgmBldrgstPk) === String(B.id); }),
             zones: (u.use || []).filter(function (x) { return x.law === '국토법' && x.cn !== '접함'; }) };   /* bylotCnt = 외필지수(대표 지번 밖의 필지 수) */
         });
       },
@@ -689,10 +689,26 @@
       function pc(v) { return v > 0 ? num(v, 2) + '%' : ''; }
       function dy(v) { return /^\d{8}$/.test(String(v || '')) ? String(v).replace(/(\d{4})(\d\d)(\d\d)/, '$1.$2.$3') : ''; }
       function zn(kind) { return uniq((f.zones || []).filter(function (x) { return kind === 0 ? isZone(x.nm) : kind === 1 ? /지구$/.test(clean(x.nm)) : !isZone(x.nm) && !/지구$/.test(clean(x.nm)); }).map(function (x) { return clean(x.nm); })).join(', '); }
-      var title = (f.list && f.list.some(function (x) { return x.gb === '집합' || x.gb === '2'; }) ? '집합건축물대장' : '일반건축물대장') + '(' + (M === 1 ? '갑' : '을') + ')';
-      var top = '<div class="kdt"><h4>' + title + '</h4><span>(2쪽 중 제' + M + '쪽)</span></div>'
+      var jip = !!f.jip, title = jip ? (M === 3 ? '집합건축물대장(전유부)' : '집합건축물대장(표제부, ' + (M === 1 ? '갑' : '을') + ')') : '일반건축물대장(' + (M === 1 ? '갑' : '을') + ')';
+      var viol = /^(Y|1|위반)/i.test(String(B.viol || '')) ? '<span style="background:#ffe600;padding:.15em 1.2em;font-weight:800">위반건축물</span>' : '';
+      var top = '<div class="kdt"><h4>' + title + ' ' + viol + '</h4><span>(' + (jip ? 3 : 2) + '쪽 중 제' + M + '쪽)</span></div>'
         + table('kb kbo', [30, 25, 22, 23], '<tr>' + lv('고유번호', f.u.pnu || '-') + lv('조회번호', '-') + lv('명칭', B.bld || f.name || '') + lv('호수/가구수/세대수', [B.hoCnt, B.fmlyCnt, B.hhldCnt].some(function (v) { return v != null; }) ? (B.hoCnt || 0) + '호/' + (B.fmlyCnt || 0) + '가구/' + (B.hhldCnt || 0) + '세대' : '') + '</tr>')
         + table('kb kbo', [42, 18, 40], '<tr>' + lv('대지위치', f.plat) + lv('지번', f.lot) + lv('도로명주소', f.road) + '</tr>');
+      if (M === 3) {   /* 집합 전유부 — 전유부분/소유자현황, 공용부분/공동주택가격 */
+        var eb = '';
+        for (var i2 = 0; i2 < 6; i2++) {
+          var r2 = i2 < 2 ? (f.ex[i2] || ['', '', i2 === f.ex.length ? E : '', '', '']) : (f.co[i2 - 2] || ['', '', i2 - 2 === f.co.length ? E : '', '', '']);
+          var o2 = i2 === 0 ? [own ? own.name : '미조회', own ? '' : '정부24·등기부 원본 확인', '', own ? own.date : '-']
+            : i2 === 1 ? ['', '', '', own ? own.cause : '-']
+            : i2 === 2 ? ['공동주택(아파트) 가격 (단위: 원)', '기준일', '공동주택(아파트) 가격', '']
+            : i2 === 3 ? ['미조회', '', '', ''] : ['', '', '', ''];
+          eb += tr(r2.map(function (v, j) { return td(v, { c: j >= 2 ? 'l' : '' }); }).concat(o2.map(function (v) { return td(v, { c: 'l' }); })));
+        }
+        return top + table('kb kbo ks2', [4, 7, 14, 17, 8, 13, 19, 8, 10], eb,
+          tr([th('전유부분 · 공용부분', 5), th('소유자 현황 · 공동주택가격', 4)])
+          + tr(['구분', '층별', '구조', '용도', '면적(㎡)', '성명(명칭) 주민(법인)등록번호', '주소', '소유권 지분', '변동일자/변동원인'].map(function (x) { return th(x); })))
+          + '<p class="kbn">※ 공동주택가격은 「부동산 가격공시에 관한 법률」 제17조에 따른 공동주택가격만 표시됩니다. 미조회 칸은 정부24·세움터 원본에서 확인하세요.</p>';
+      }
       if (M === 2) {
         function pk(a, c, ar2) { return (c != null ? c + '대' : '') + (ar2 > 0 ? ' ' + num(ar2, 2) + '㎡' : ''); }
         var rows = [
@@ -723,6 +739,17 @@
         var o = i === 0 ? [own ? own.name : '미조회', own ? '' : '정부24·등기부 원본 확인', '', own ? own.date : '-']
           : i === 1 ? ['', '', '', own ? own.cause : '-'] : i === 2 ? [E, '※ 이 건축물대장은 현소유자만 표시한 것입니다.', '', ''] : ['', '', '', ''];
         body += tr(r.map(function (v, j) { return td(v, { c: j >= 2 ? 'l' : '' }); }).concat(o.map(function (v) { return td(v, { c: 'l' }); })));
+      }
+      if (jip) {   /* 표제부 갑 — 건축물현황 좌우 두 벌, 소유자현황 없음(전유부에 있음) */
+        var tb = '';
+        for (var i3 = 0; i3 < 6; i3++) {
+          var L3 = cur[i3] || ['', '', i3 === cur.length ? E : '', '', ''], R3 = cur[i3 + 6] || ['', '', i3 + 6 === cur.length ? E : '', '', ''];
+          tb += tr(L3.concat(R3).map(function (v, j) { return td(v, { c: j % 5 >= 2 ? 'l' : '' }); }));
+        }
+        return top + spec + table('kb kbo ks2', [4, 7, 14, 17, 8, 4, 7, 14, 17, 8], tb,
+          tr([th('건축물 현황', 5), th('건축물 현황', 5)])
+          + tr(['구분', '층별', '구조', '용도', '면적(㎡)', '구분', '층별', '구조', '용도', '면적(㎡)'].map(function (x) { return th(x); })))
+          + '<p class="kbn">※ 표시 항목은 총괄표제부가 있는 경우에는 기재하지 않을 수 있습니다. 미조회 칸은 정부24·세움터 원본에서 확인하세요.</p>';
       }
       return top + spec + table('kb kbo ks2', [4, 7, 14, 17, 8, 13, 19, 8, 10], body,
         tr([th('건축물 현황', 5), th('소유자 현황', 4)])
@@ -787,7 +814,7 @@
       var F = doc.forms(), one = o === 'land-one' && doc.kind === 'land', orig = o === 'bldg-orig' && doc.kind === 'bldg', P = o === 'plan-land' || one || orig ? false : (o === 'port' || doc.kind === 'useplan'), out = [];   /* 698 — 04 가로판은 'plan-land', 토지대장 원본 한 쪽판은 'land-one', 건축물 원본 틀은 'bldg-orig'일 때만. 기본은 기존 그대로 */
       F.forEach(function (f) {
         if (f.none) { out.push('<p class="knone">' + (f.un > 1 ? '<b>' + cell(f.jb) + '</b> ' : '') + cell(f.none) + '</p>'); return; }
-        for (var m = 1, mn = orig ? 2 : doc.kind === 'land' && !P ? (one ? 1 : landParts(f.u)) : f.n || 1; m <= mn; m++) out.push('<section class="kdoc kdoc-' + doc.kind + (P ? ' port' : '') + '" aria-label="' + cell(f.title + ' · ' + f.no) + '">' + (f.un > 1 && f.first && m === 1 ? '<p class="kdoc-cap">' + f.ui + ' / ' + f.un + ' 필지 · ' + cell(f.jb) + '</p>' : '')
+        for (var m = 1, mn = orig ? (f.jip ? 3 : 2) : doc.kind === 'land' && !P ? (one ? 1 : landParts(f.u)) : f.n || 1; m <= mn; m++) out.push('<section class="kdoc kdoc-' + doc.kind + (P ? ' port' : '') + '" aria-label="' + cell(f.title + ' · ' + f.no) + '">' + (f.un > 1 && f.first && m === 1 ? '<p class="kdoc-cap">' + f.ui + ' / ' + f.un + ' 필지 · ' + cell(f.jb) + '</p>' : '')
           + WM + DRAW[doc.kind](f, P, doc.kind === 'bldg' || doc.kind === 'land' ? m : f.ui, f.un, one, orig) + ((doc.kind === 'land' && !P) || doc.kind === 'useplan' ? '' : '<p class="kdoc-foot">' + FOOT + '</p>') + '</section>');
       });
       if (shot && out.length > SHOT_MAX) { out.push('<p class="knone">그림에는 앞 ' + SHOT_MAX + '장만 담았습니다(전체 ' + (out.length) + '장) — 나머지는 호를 골라 따로 보세요</p>'); out.splice(SHOT_MAX, out.length - SHOT_MAX - 1); }
@@ -1622,7 +1649,7 @@
         jiyuk: s(t.jiyukCdNm), jigu: s(t.jiguCdNm), guyuk: s(t.guyukCdNm), stcnsDay: s(t.stcnsDay),
         engrGrade: s(t.engrGrade), engrRat: q(t.engrRat), engrEpi: q(t.engrEpi), gnGrade: s(t.gnBldGrade), gnCert: s(t.gnBldCert),
         itgGrade: s(t.itgBldGrade), itgCert: s(t.itgBldCert), quakeYn: s(t.rserthqkDsgnApplyYn), quakeAbl: s(t.rserthqkAblty),
-        pkInAutoArea: q(t.indrAutoArea), pkOutAutoArea: q(t.oudrAutoArea), pkInMechArea: q(t.indrMechArea), pkOutMechArea: q(t.oudrMechArea) }; }).sort(function (x, y) { return y.area - x.area; });
+        viol: s(t.violBldYn), pkInAutoArea: q(t.indrAutoArea), pkOutAutoArea: q(t.oudrAutoArea), pkInMechArea: q(t.indrMechArea), pkOutMechArea: q(t.oudrMechArea) }; }).sort(function (x, y) { return y.area - x.area; });
     }, uses: function (a, A) {
       return dedupeUses((a || []).map(function (u) { return { law: A.lawIsUQ(u) ? '국토법' : '기타법률', cn: String(u.cnflcAtNm || '').trim(), nm: A.useName(u) }; }).filter(function (x) { return x.nm && ['포함', '저촉', '접함'].indexOf(x.cn) >= 0; }));
     }, init: function (k) { K = k; if (!K.roomOrient) K.roomOrient = 'land'; var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); } };
