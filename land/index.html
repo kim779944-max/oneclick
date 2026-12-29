@@ -195,7 +195,7 @@ body.fsOn #gbPanel{position:fixed;left:0;right:0;bottom:0;z-index:85;margin:0;ma
 .seg button b{font-size:10.5px;color:var(--amber2)}
 .seg button.on{background:linear-gradient(135deg,var(--amber),var(--amber2));border-color:var(--amber);color:var(--on)}
 .seg button.on b{color:var(--on)}
-.opts{display:flex;gap:5px;margin:0 0 8px;overflow-x:auto;scrollbar-width:none}
+.opts{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px} /* 704 — 390px에서 전체화면 버튼 잘림 방지(줄바꿈) */
 .opts::-webkit-scrollbar{display:none}
 .opts button{flex:0 0 auto;min-height:38px;border:1px solid var(--line2);border-radius:9px;background:#0B1729;color:var(--ink2);
  font-size:11.5px;font-weight:900;cursor:pointer;padding:0 10px;white-space:nowrap}
@@ -425,7 +425,7 @@ function fsSize(){ var wr=$('#mapWrap'); if(!wr) return;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 var toT=0; function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toT);toT=setTimeout(function(){t.classList.remove('on')},2600)}
 function num(n,d){ if(n==null||n===''||!isFinite(+n)) return '—'; return (+n).toLocaleString('ko-KR',{maximumFractionDigits:(d==null?0:d)}) }
-function pyeong(m2){ return m2?Math.round(+m2/3.305785):0 }
+function pyeong(m2){ return m2?Math.round(+m2/3.305785*10)/10:0 } /* 704 — 평수 소수점 첫째 자리 통일(141.3평) */
 
 /* ---------- JSONP ---------- */
 function jsonp(url,ms){
@@ -666,7 +666,7 @@ function infoPnu(pnu){
   if(S.info[pnu]) return Promise.resolve(S.info[pnu]);
   var o={yongdo:'',unit:0,year:''};
   var u1=NED+'/getLandUseAttr?key='+encodeURIComponent(S.key)+'&domain='+DOMAIN+'&format=json&numOfRows=200&pageNo=1&pnu='+pnu;
-  var u2=NED+'/getIndvdLandPriceAttr?key='+encodeURIComponent(S.key)+'&domain='+DOMAIN+'&format=json&numOfRows=40&pageNo=1&pnu='+pnu;
+  var u2=function(yr){return NED+'/getIndvdLandPriceAttr?key='+encodeURIComponent(S.key)+'&domain='+DOMAIN+'&format=json&numOfRows=40&pageNo=1&pnu='+pnu+'&stdrYear='+yr}; /* 704 — 최신 연도(2026)부터 조회해 전 화면 공시지가 연도 통일 */
   return Promise.all([
     jsonp(u1,12000).then(function(r){
       var f=arr(r&&r.landUses&&r.landUses.field).map(function(x){
@@ -674,12 +674,13 @@ function infoPnu(pnu){
       });
       o.yongdo=ydPick(f);
     }).catch(function(){}),
-    jsonp(u2,12000).then(function(r){
-      var f=arr(r&&r.indvdLandPrices&&r.indvdLandPrices.field); if(!f.length) return;
-      f.sort(function(a,b){ var ya=String(a.stdrYear||''), yb=String(b.stdrYear||''); if(ya!==yb) return yb.localeCompare(ya);
-        return String(b.pblntfDe||'').localeCompare(String(a.pblntfDe||'')) });
-      o.unit=+(f[0].pblntfPclnd||0)||0; o.year=f[0].stdrYear||'';
-    }).catch(function(){}),
+    (function(){ var y=new Date().getFullYear(),n=0; function go(){ if(n>3) return Promise.resolve();
+      return jsonp(u2(y-n++),12000).then(function(r){
+        var f=arr(r&&r.indvdLandPrices&&r.indvdLandPrices.field).filter(function(x){return +x.pblntfPclnd>0});
+        if(!f.length) return go();
+        f.sort(function(a,b){ return String(b.pblntfDe||'').localeCompare(String(a.pblntfDe||'')) });
+        o.unit=+f[0].pblntfPclnd||0; o.year=f[0].stdrYear||'';
+      }).catch(function(){ return go() }); } return go(); })(),
     mainUse(pnu).then(function(v){ o.ydMain=v||'' }).catch(function(){})
   ]).then(function(){
     /* 등급이 같거나 더 나으면 토지특성의 본 용도지역을 쓴다(계획관리지역 > 공장설립제한지역) */
@@ -1053,7 +1054,7 @@ function paintList(){
   }
   var areaS = s.inA||s.inD;
   $('#tA').textContent=num(areaS,0)+'㎡';
-  $('#tP').textContent=num(pyeong(areaS))+'평'+(s.inA&&s.inD?' · 도면 '+num(s.inD,0)+'㎡':'');
+  $('#tP').textContent=num(pyeong(areaS),1)+'평'+(s.inA&&s.inD?' · 도면 '+num(s.inD,0)+'㎡':'');
   var av=SL.avg;
   $('#tS').textContent=(av!=null&&isFinite(av))?(av.toFixed(1)+'°'):'—';
   $('#tSn').style.display=(av!=null&&isFinite(av))?'block':'none';
@@ -1678,7 +1679,7 @@ function drawAreaSheet(d,mp,L){
     g.textAlign='center'; g.fillStyle='#111'; g.fillText(q.yongdo||'—',c3.x+c3.w/2,yy+rh/2+5);
     g.restore();
     cell(num(q.area,0),colAt(4),15,0);
-    cell(num(q.pyeong),colAt(5),15,0);
+    cell(num(q.pyeong,1),colAt(5),15,0);
     cell(q.unit?num(q.unit):'—',colAt(6),15,0);
     cell(q.val?num(Math.round(q.val)):'—',colAt(7),14,0);
     if(hasSl) cell(q.slope!=null?(q.slope.toFixed(1)+'°'):'—',colAt(8),15,0);
@@ -1696,7 +1697,7 @@ function drawAreaSheet(d,mp,L){
   var ct=colAt(0);
   sf(g,16,1,'#111'); g.textAlign='left'; g.fillText('합계 '+rows.length+'필지',ct.x+8,yy+totalH/2+6);
   cell(num(tot.area,0),colAt(4),16,1);
-  cell(num(pyeong(tot.area)),colAt(5),16,1);
+  cell(num(pyeong(tot.area),1),colAt(5),16,1);
   cell(outs.length?('제외 '+outs.length):'—',colAt(6),13,0);
   cell(tot.val?num(Math.round(tot.val)):'—',colAt(7),hasSl?13:14,1);
   if(hasSl) cell((SL.avg!=null&&isFinite(SL.avg))?(SL.avg.toFixed(1)+'°'):'—',colAt(8),15,1);
@@ -2088,7 +2089,10 @@ function buildGb(){
   var el=$('#gbBody');
   el.innerHTML='<div class="state ing" style="padding:8px;font-size:11.5px;color:#AFBDD0">4대 공부 요약 받는 중…</div>';
   var a=jsonp(NED+'/ladfrlList?key='+encodeURIComponent(S.key)+'&domain='+DOMAIN+'&format=json&numOfRows=3&pageNo=1&pnu='+pnu,12000).catch(function(){ return null });
-  var b=jsonp(NED+'/getIndvdLandPriceAttr?key='+encodeURIComponent(S.key)+'&domain='+DOMAIN+'&format=json&numOfRows=40&pageNo=1&pnu='+pnu,12000).catch(function(){ return null });
+  var b=(function(){ var y=new Date().getFullYear(),n=0; function go(){ if(n>3) return Promise.resolve(null);
+    return jsonp(NED+'/getIndvdLandPriceAttr?key='+encodeURIComponent(S.key)+'&domain='+DOMAIN+'&format=json&numOfRows=40&pageNo=1&pnu='+pnu+'&stdrYear='+(y-n++),12000)
+      .then(function(r){ var f=arr(r&&r.indvdLandPrices&&r.indvdLandPrices.field).filter(function(x){return +x.pblntfPclnd>0});
+        return f.length?r:go(); }).catch(function(){ return go() }); } return go(); })(); /* 704 — 최신 연도 우선 */
   Promise.all([a,b]).then(function(r){
     var v=arr(r[0]&&r[0].ladfrlVOList&&r[0].ladfrlVOList.ladfrlVOList)[0]||null;
     var pf=arr(r[1]&&r[1].indvdLandPrices&&r[1].indvdLandPrices.field);

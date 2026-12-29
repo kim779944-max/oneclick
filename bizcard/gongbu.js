@@ -146,18 +146,21 @@
   }
 
   function nedPrice(pnu) {
-    return http(NED + '/getIndvdLandPriceAttr?key=' + encodeURIComponent(key()) + '&domain=' + DOMAIN
-      + '&format=json&pnu=' + pnu + '&numOfRows=40&pageNo=1')
-      .then(function (r) {
-        var f = arr(r && r.indvdLandPrices && r.indvdLandPrices.field);
-        if (!f.length) return null;
-        f.sort(function (a, b) {
-          var da = String(b.stdrYear || ''), db = String(a.stdrYear || '');
-          if (da !== db) return da.localeCompare(db);
-          return String(b.pblntfDe || '').localeCompare(String(a.pblntfDe || ''));
-        });
-        return f[0];
-      }).catch(function () { return null });
+    /* 704 — 최신 연도(2026)부터 stdrYear로 조회해 전 화면 공시지가 연도 통일. 그 해 자료 없을 때만 직전 연도 */
+    var y = new Date().getFullYear(), i = 0;
+    function step() {
+      if (i > 3) return Promise.resolve(null);
+      var yr = y - i; i++;
+      return http(NED + '/getIndvdLandPriceAttr?key=' + encodeURIComponent(key()) + '&domain=' + DOMAIN
+        + '&format=json&pnu=' + pnu + '&numOfRows=40&pageNo=1&stdrYear=' + yr)
+        .then(function (r) {
+          var f = arr(r && r.indvdLandPrices && r.indvdLandPrices.field).filter(function (x) { return +x.pblntfPclnd > 0; });
+          if (!f.length) return step();
+          f.sort(function (a, b) { return String(b.pblntfDe || '').localeCompare(String(a.pblntfDe || '')); });
+          return f[0];
+        }).catch(function () { return step() });
+    }
+    return step();
   }
 
   function nedUse(pnu) {
