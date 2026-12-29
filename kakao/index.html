@@ -547,6 +547,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
         <label class="hb-ck" for="hbF-imya"><input type="checkbox" id="hbF-imya"><span>임야대장</span><em>0원</em></label>
         <label class="hb-ck" for="hbF-bldg"><input type="checkbox" id="hbF-bldg" checked><span>건축물대장</span><em>0원</em></label>
         <label class="hb-ck" for="hbF-use"><input type="checkbox" id="hbF-use" checked><span>토지이용계획</span><em>0원</em></label>
+        <label class="hb-ck" for="hbF-legend"><input type="checkbox" id="hbF-legend" checked><span>토지이용계획 범례 붙이기</span><em>선택</em></label>
         <label class="hb-ck" for="hbF-jijeok"><input type="checkbox" id="hbF-jijeok" checked><span>지적도</span><em>0원</em></label>
         <label class="hb-ck" for="hbF-imdo"><input type="checkbox" id="hbF-imdo"><span>임야도</span><em>0원</em></label>
       </div>
@@ -584,7 +585,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20261229a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/shared/multi-parcel.js?v=20261230c"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261230d"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script>
 <script src="/shared/give-sheet.js?v=20261229a"></script><!-- 703 — 손님에게 보내기(/give/ 연동) --><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
@@ -3216,6 +3217,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
           return '<span style="align-self:center;font-size:12px;font-weight:700;margin-right:2px">토지이용계획</span>'
             + '<button type="button" data-po="land" aria-pressed="' + (HB.planOrient === 'land') + '">가로 생략본</button>'
             + '<button type="button" data-po="port" aria-pressed="' + (HB.planOrient !== 'land') + '">세로 전체본</button>'
+            + '<button type="button" data-lg="1" aria-pressed="' + (!!HB.planLegend) + '">범례 붙이기</button>'
             + '<span style="align-self:center;font-size:12px;font-weight:700;margin:0 2px 0 10px">건축물</span>'
             + '<button type="button" data-bo="0" aria-pressed="' + (!HB.bldgOrig) + '">기존</button>'
             + '<button type="button" data-bo="1" aria-pressed="' + (!!HB.bldgOrig) + '">원본 틀</button>'
@@ -3225,8 +3227,9 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
         }
         tg2.innerHTML = tgHtml();
         tg2.addEventListener('click', function (e) {
-          var b = e.target.closest ? e.target.closest('button[data-po],button[data-bo],button[data-jj]') : null; if (!b) return;
-          if (b.hasAttribute('data-jj')) HB.jijeok = b.getAttribute('data-jj') === '1';
+          var b = e.target.closest ? e.target.closest('button[data-po],button[data-bo],button[data-jj],button[data-lg]') : null; if (!b) return;
+          if (b.hasAttribute('data-lg')) { HB.planLegend = !HB.planLegend; var le = hbEl('hbF-legend'); if (le) le.checked = HB.planLegend; }
+          else if (b.hasAttribute('data-jj')) HB.jijeok = b.getAttribute('data-jj') === '1';
           else if (b.hasAttribute('data-bo')) HB.bldgOrig = b.getAttribute('data-bo') === '1';
           else HB.planOrient = b.getAttribute('data-po');
           tg2.innerHTML = tgHtml(); build();
@@ -3583,7 +3586,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
        · 유료(공식 직인)는 체크·합산·안내까지만. 결제·발급 요청 0 · 가짜 발급 0.
        · 조회는 기존 ned()·title() 경로(K.vw 한 줄 큐)만 쓴다. 서버·브라우저 저장 0.
        ============================================================ */
-    var HB = { list: [], from: 1, map: null, seq: 0, lseq: 0, run: false, cv: null, html: '', st: 'idle', planOrient: 'land' /* 705 기본=가로 생략본 */, landOne: true, bldgOrig: false, jijeok: false, planCache: {} };   /* 698 — 기본 6쪽 가로 합본: 토지대장 원본 한 쪽·04 가로판 기본, 세로 원틀만 선택 옵션 */
+    var HB = { list: [], from: 1, map: null, seq: 0, lseq: 0, run: false, cv: null, html: '', st: 'idle', planOrient: 'land' /* 705 기본=가로 생략본 */, planLegend: true /* 범례 붙이기 기본 켜짐, 체크 눌러 빼기 */, landOne: true, bldgOrig: false, jijeok: false, planCache: {} };   /* 698 — 기본 6쪽 가로 합본: 토지대장 원본 한 쪽·04 가로판 기본, 세로 원틀만 선택 옵션 */
     var HB_FREE = { toji: '토지대장', imya: '임야대장', bldg: '건축물대장', use: '토지이용계획', jijeok: '지적도', imdo: '임야도' };
     HB.touched = {};   /* 직접 누른 체크는 자동 규칙이 덮지 않는다 */
     function hbSan(it) { return String(it.pnu || '').charAt(10) === '2' || /^산/.test(String(it.no || '')); }   /* 산 번지만 임야 */
@@ -3602,8 +3605,9 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
     /* ---------- 화면 다시 그리기(바구니·합산·버튼·dataset) ---------- */
     function hbSync(keep) {
       hbAuto();
+      var legEl = hbEl('hbF-legend'); if (legEl) HB.planLegend = !!legEl.checked;
       var n2 = HB.list.length, F = hbFree(), Pd = hbPaid(), tot = hbTotal(), docs = F.length + Pd.length;
-      var outEl = hbEl('hbOut'); if (outEl) { var ol = F.map(function (k) { return HB_FREE[k] + (k === 'toji' || k === 'jijeok' ? ' (일반 번지)' : k === 'imya' || k === 'imdo' ? ' (산 번지)' : k === 'bldg' ? ' (없으면 없음 안내)' : ''); }).concat(Pd.map(function (k) { return HB_PAID[k] + ' (유료 예정)'; })); outEl.innerHTML = '<b>② 실제로 나오는 것</b>' + (ol.length ? '<ol>' + ol.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' : '<p>체크한 서류가 없습니다</p>'); }
+      var outEl = hbEl('hbOut'); if (outEl) { var ol = F.map(function (k) { return HB_FREE[k] + (k === 'toji' || k === 'jijeok' ? ' (일반 번지)' : k === 'imya' || k === 'imdo' ? ' (산 번지)' : k === 'bldg' ? ' (없으면 없음 안내)' : k === 'use' ? (HB.planLegend ? ' (범례 붙임)' : ' (범례 없음)') : ''); }).concat(Pd.map(function (k) { return HB_PAID[k] + ' (유료 예정)'; })); outEl.innerHTML = '<b>② 실제로 나오는 것</b>' + (ol.length ? '<ol>' + ol.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' : '<p>체크한 서류가 없습니다</p>'); }
       if (!keep) HB.st = !n2 || !docs ? 'idle' : Pd.length ? 'paid-wait' : 'ready';
       D.hbParcels = n2; D.hbFree = F.length; D.hbPaid = Pd.length; D.hbTotal = tot; D.hbState = HB.st;
       var area = HB.list.reduce(function (t, it) { return t + (it.area || 0); }, 0);
@@ -3956,7 +3960,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
           var isPlan = k === 'useplan', port = (isPlan && HB.planOrient !== 'land') || k === 'jijeok' || k === 'air';
           var ck = grpFor(k); if ((k === 'land' || k === 'jijeok') && !ck.group.length) return out;
           return (isPlan ? hbPlanImgs(ck) : k === 'jijeok' ? hbJijeokImgs(ck) : k === 'air' ? hbAirImgs(ck) : Promise.resolve()).then(function () {
-            var h = UI.docHTML(ck, k, isPlan ? (port ? 'port' : 'plan-land') : k === 'bldg' && HB.bldgOrig ? 'bldg-orig' : (k === 'land' && HB.landOne ? 'land-one' : 'land')); if (!h) return out;   /* 698 — 토지대장은 원본 한 쪽이 기본(6쪽 가로 합본) */
+            var h = UI.docHTML(ck, k, isPlan ? (port ? (HB.planLegend ? 'port' : 'plan-port-noleg') : (HB.planLegend ? 'plan-land' : 'plan-land-noleg')) : k === 'bldg' && HB.bldgOrig ? 'bldg-orig' : (k === 'land' && HB.landOne ? 'land-one' : 'land')); if (!h) return out;   /* 698 — 토지대장은 원본 한 쪽이 기본(6쪽 가로 합본) */
             var b = document.createElement('div'); b.innerHTML = h;
             var nones = Array.prototype.slice.call(b.querySelectorAll('.knone'));
             if (k === 'bldg' && !b.querySelector('.kdoc')) {   /* 건축물 없는 땅: 조용히 빼지 않고 안내 쪽을 낸다(5종 유지) */
@@ -3990,6 +3994,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
       tg.innerHTML = '<span style="align-self:center;font-size:12px;font-weight:700;margin-right:2px">토지이용계획</span>'
         + '<button type="button" data-po="land" aria-pressed="' + (HB.planOrient === 'land') + '">가로 생략본</button>'
         + '<button type="button" data-po="port" aria-pressed="' + (HB.planOrient !== 'land') + '">세로 전체본</button>'
+            + '<button type="button" data-lg="1" aria-pressed="' + (!!HB.planLegend) + '">범례 붙이기</button>'
         + '<span style="align-self:center;font-size:12px;font-weight:700;margin:0 2px 0 10px">건축물</span>'
         + '<button type="button" data-bo="0" aria-pressed="' + (!HB.bldgOrig) + '">기존</button>'
         + '<button type="button" data-bo="1" aria-pressed="' + (!!HB.bldgOrig) + '">원본 틀</button>'
@@ -3997,7 +4002,8 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
         + '<button type="button" data-jj="0" aria-pressed="' + (!HB.jijeok) + '">없음</button>'
         + '<button type="button" data-jj="1" aria-pressed="' + (!!HB.jijeok) + '">추가</button>';
       tg.addEventListener('click', function (e) {
-        var b = e.target.closest ? e.target.closest('button[data-po],button[data-bo],button[data-jj]') : null; if (!b) return;
+        var b = e.target.closest ? e.target.closest('button[data-po],button[data-bo],button[data-jj],button[data-lg]') : null; if (!b) return;
+        if (b.hasAttribute('data-lg')) { HB.planLegend = !HB.planLegend; var le2 = hbEl('hbF-legend'); if (le2) le2.checked = HB.planLegend; hbPrevOpen(); return; }
         if (b.hasAttribute('data-jj')) { var jj = b.getAttribute('data-jj') === '1'; if (jj === HB.jijeok) return; HB.jijeok = jj; hbPrevOpen(); return; }
         if (b.hasAttribute('data-bo')) { var bo = b.getAttribute('data-bo') === '1'; if (bo === HB.bldgOrig) return; HB.bldgOrig = bo; hbPrevOpen(); return; }
         var v = b.getAttribute('data-po'); if (v === HB.planOrient) return;

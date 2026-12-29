@@ -675,7 +675,7 @@
       var seen = [], mainQ = R.map(function (r) { return r.map(pt); }).sort(function (a, b) { return b.length - a.length; })[0], main = draw1(R, f.no + clean(f.u.mok).charAt(0), true);
       return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-36 -24 ' + (W + 72) + ' ' + (H + 48) + '" width="' + (W + 72) + '" height="' + (H + 48) + '" role="img" aria-label="확인도면 — 지적도 경계">' + (f.around || []).filter(function (x) { return x.pnu !== f.u.pnu && x.rings.length; }).map(function (x) { return draw1(x.rings, x.no); }).join('') + main + (blue ? '<g stroke="#111" fill="#111"><text x="' + (W - 28) + '" y="34" text-anchor="middle" font-size="24" stroke="none">N</text><path d="M' + (W - 28) + ' 42 L' + (W - 40) + ' 118 L' + (W - 28) + ' 104 L' + (W - 16) + ' 118 Z"/></g>' : '') + '</svg>';
     }
-    function planSheet(f, i, n, land) {
+    function planSheet(f, i, n, land, legendOn) { legendOn = legendOn !== false;   /* 범례 붙이기 선택 — 꺼도 가로/세로 방향은 그대로, 도면만 넓어진다 */
       var u = f.u, NQE = '미조회 (토지이음 원본 확인)', mine = f.uses.filter(function (x) { return x.law === '국토법'; }), N = function (a) { return a.map(function (x) { return clean(x.nm) + (x.cn && x.cn !== '포함' ? '(' + x.cn + ')' : ''); }).join(', '); };
       function box(v) { return td(v, { c: 'v big' }); }
       var legC = function (x) { return /상업/.test(x) ? '#f28bb4' : /공업/.test(x) ? '#b39ddb' : /전용주거/.test(x) ? '#fff176' : /주거/.test(x) ? '#ffe45e' : /녹지/.test(x) ? '#8fd18b' : /자연환경보전/.test(x) ? '#4db6ac' : /농림/.test(x) ? '#aed581' : /계획관리/.test(x) ? '#c5e1a5' : /생산관리/.test(x) ? '#dcedc8' : /관리/.test(x) ? '#bfe3b4' : /개발제한/.test(x) ? '#81c784' : /지구단위계획/.test(x) ? '#ce93d8' : /도시지역/.test(x) ? '#ffcc80' : '#90caf9'; };
@@ -698,15 +698,16 @@
         return top + '<div class="kp kpl" style="display:flex;flex-direction:column;flex:1 1 auto;min-height:0;width:100%;box-sizing:border-box">'
           + '<div class="kpl-title" style="flex:0 0 auto;width:100%;box-sizing:border-box"><h4>' + f.title + '</h4><span>구분 · 1차 참고용</span></div>'
           + '<div style="flex:0 0 auto;width:100%">' + site2 + zones2 + '</div>'
-          + '<table class="kpl-maprow" style="display:table;flex:1 1 auto;width:100%;height:100%;min-height:0;border-top:1px solid #000;border-collapse:collapse;table-layout:fixed"><colgroup><col style="width:72%"><col style="width:28%"></colgroup><tbody>'
-          + '<tr style="height:28px"><td class="kpl-mt" style="text-align:center;background:#f2f2f2;border-right:1px solid #000;border-bottom:1px solid #000">도면</td><td class="kpl-mt" style="text-align:center;background:#f2f2f2;border-bottom:1px solid #000">범례</td></tr>'
-          + '<tr style="height:100%"><td class="pm" style="position:relative;padding:0;line-height:0;overflow:hidden;border-right:1px solid #000;vertical-align:top"><div style="position:absolute;inset:0;overflow:hidden">' + mapImg.replace('<img ', '<img style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" ').replace('<svg ', '<svg style="position:absolute;inset:0;width:100%;height:100%" ') + '</div></td>'
-          + '<td style="vertical-align:top;padding:.6em .8em"><div class="kpl-legitems" style="padding:0">' + legItems + '</div><div class="kpl-scale" style="margin-top:2.2em;padding-top:.5em;text-align:left;line-height:1.5">' + scaleBox + '</div></td></tr>'
+          + '<table class="kpl-maprow" style="display:table;flex:1 1 auto;width:100%;height:100%;min-height:0;border-top:1px solid #000;border-collapse:collapse;table-layout:fixed"><colgroup>' + (legendOn ? '<col style="width:72%"><col style="width:28%">' : '<col style="width:100%">') + '</colgroup><tbody>'
+          + '<tr style="height:28px"><td class="kpl-mt" style="text-align:center;background:#f2f2f2;' + (legendOn ? 'border-right:1px solid #000;' : '') + 'border-bottom:1px solid #000">도면</td>' + (legendOn ? '<td class="kpl-mt" style="text-align:center;background:#f2f2f2;border-bottom:1px solid #000">범례</td>' : '') + '</tr>'
+          + '<tr style="height:100%"><td class="pm" style="position:relative;padding:0;line-height:0;overflow:hidden;' + (legendOn ? 'border-right:1px solid #000;' : '') + 'vertical-align:top"><div style="position:absolute;inset:0;overflow:hidden">' + mapImg.replace('<img ', '<img style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" ').replace('<svg ', '<svg style="position:absolute;inset:0;width:100%;height:100%" ') + '</div>' + (legendOn ? '' : '<div style="position:absolute;right:.6em;bottom:.6em;background:rgba(255,255,255,.92);padding:.35em .5em;line-height:1.4">' + scaleBox + '</div>') + '</td>'
+          + (legendOn ? '<td style="vertical-align:top;padding:.6em .8em"><div class="kpl-legitems" style="padding:0">' + legItems + '</div><div class="kpl-scale" style="margin-top:2.2em;padding-top:.5em;text-align:left;line-height:1.5">' + scaleBox + '</div></td>' : '') + '</tr>'
           + '</tbody></table>'
           + '<p class="kpl-note" style="flex:0 0 auto;width:100%;box-sizing:border-box">※ 본 도면은 측량, 설계 등 그 밖의 목적으로 사용할 수 없는 참고도면입니다. 공개 자료로 조회한 1차 참고용이며 공식 발급 문서가 아닙니다. 정확한 내용은 토지이음(eum.go.kr) 원본으로 확인하세요. · 참고용 · 관인 없음 · ' + ymd() + ' 조회</p></div>';
       }
       return top + '<div class="kp">' + head + appl + site + zones + decree
-        + '<table class="kpm"><colgroup><col style="width:7.6%"><col style="width:72.5%"><col style="width:19.9%"></colgroup><tbody><tr><td>확인도면</td><td class="pm">' + mapImg + '</td><td class="pl"><b>범례</b>' + legItems + '<em>' + scale + '<br>(지적도 경계 참고도)</em></td></tr></tbody></table>'
+        + (legendOn ? '<table class="kpm"><colgroup><col style="width:7.6%"><col style="width:72.5%"><col style="width:19.9%"></colgroup><tbody><tr><td>확인도면</td><td class="pm">' + mapImg + '</td><td class="pl"><b>범례</b>' + legItems + '<em>' + scale + '<br>(지적도 경계 참고도)</em></td></tr></tbody></table>'
+          : '<table class="kpm"><colgroup><col style="width:7.6%"><col style="width:92.4%"></colgroup><tbody><tr><td>확인도면</td><td class="pm" style="position:relative">' + mapImg + '<span style="position:absolute;right:.6em;bottom:.6em;background:rgba(255,255,255,.92);padding:.3em .5em;line-height:1.4;font-size:.92em">' + scale + ' (지적도 경계 참고도)</span></td></tr></tbody></table>')
         + foot + '</div>';
     }
 
@@ -830,7 +831,7 @@
           + gu('갑 구 (소유권에 관한 사항)', '권리자 및 기타사항', f.gap) + gu('을 구 (소유권 이외의 권리에 관한 사항)', '채권최고액 · 보증금 (원)', f.eul)
           + '<p class="kdn">' + cell(f.foot) + '</p><p class="kdn">올린 등기부에서 읽은 값입니다. 순위번호는 이 표의 표시 순서이며, 접수일자·접수번호와 실제 순위번호는 등기부 원본에서 확인하세요.</p>';
       },
-      useplan: function (f, P, i, n) { return planSheet(f, i, n, !P); },
+      useplan: function (f, P, i, n, one, orig, legendOn) { return planSheet(f, i, n, !P, legendOn); },
       jijeok: function (f) {   /* 698 — 지적도·임야도 등본 원본 틀(세로). 발급번호·관인·QR 없이 참고용 */
         var sc = f.scale ? (/^\d+$/.test(f.scale) ? '등록:1/' + f.scale + '\n출력:1/' + f.scale : f.scale) : '-';
         return '<div class="kj"><h4>' + f.title + '</h4>'
@@ -849,11 +850,11 @@
     };
     var WM = '<div class="kwm" aria-hidden="true">' + new Array(7).join('<i>참고용</i>') + '</div>';   /* 원본으로 오인되지 않게 — 화면·인쇄·그림 어디서도 빼지 않는다 */
     function docHTML(doc, o, shot) {
-      var F = doc.forms(), one = o === 'land-one' && doc.kind === 'land', orig = o === 'bldg-orig' && doc.kind === 'bldg', P = o === 'plan-land' || one || orig ? false : (o === 'port' || doc.kind === 'useplan' || doc.kind === 'jijeok' || doc.kind === 'air'), out = [];   /* 698 — 04 가로판은 'plan-land', 토지대장 원본 한 쪽판은 'land-one', 건축물 원본 틀은 'bldg-orig'일 때만. 기본은 기존 그대로 */
+      var F = doc.forms(), one = o === 'land-one' && doc.kind === 'land', orig = o === 'bldg-orig' && doc.kind === 'bldg', noLeg = o === 'plan-land-noleg' || o === 'plan-port-noleg', P = o === 'plan-land' || o === 'plan-land-noleg' || one || orig ? false : (o === 'port' || o === 'plan-port-noleg' || doc.kind === 'useplan' || doc.kind === 'jijeok' || doc.kind === 'air'), out = [];   /* 범례 빼기(plan-*-noleg)는 방향을 바꾸지 않는다 */   /* 698 — 04 가로판은 'plan-land', 토지대장 원본 한 쪽판은 'land-one', 건축물 원본 틀은 'bldg-orig'일 때만. 기본은 기존 그대로 */
       F.forEach(function (f) {
         if (f.none) { out.push('<p class="knone">' + (f.un > 1 ? '<b>' + cell(f.jb) + '</b> ' : '') + cell(f.none) + '</p>'); return; }
         for (var m = 1, mn = orig ? (f.jip ? 3 : 2) : doc.kind === 'land' && !P ? (one ? 1 : landParts(f.u)) : f.n || 1; m <= mn; m++) out.push('<section class="kdoc kdoc-' + doc.kind + (P ? ' port' : '') + '" aria-label="' + cell(f.title + ' · ' + f.no) + '">' + (f.un > 1 && f.first && m === 1 ? '<p class="kdoc-cap">' + f.ui + ' / ' + f.un + ' 필지 · ' + cell(f.jb) + '</p>' : '')
-          + WM + DRAW[doc.kind](f, P, doc.kind === 'bldg' || doc.kind === 'land' ? m : f.ui, f.un, one, orig) + ((doc.kind === 'land' && !P) || doc.kind === 'useplan' || doc.kind === 'jijeok' || doc.kind === 'air' ? '' : '<p class="kdoc-foot">' + FOOT + '</p>') + '</section>');
+          + WM + DRAW[doc.kind](f, P, doc.kind === 'bldg' || doc.kind === 'land' ? m : f.ui, f.un, one, orig, !noLeg) + ((doc.kind === 'land' && !P) || doc.kind === 'useplan' || doc.kind === 'jijeok' || doc.kind === 'air' ? '' : '<p class="kdoc-foot">' + FOOT + '</p>') + '</section>');
       });
       if (shot && out.length > SHOT_MAX) { out.push('<p class="knone">그림에는 앞 ' + SHOT_MAX + '장만 담았습니다(전체 ' + (out.length) + '장) — 나머지는 호를 골라 따로 보세요</p>'); out.splice(SHOT_MAX, out.length - SHOT_MAX - 1); }
       return out.join('');
