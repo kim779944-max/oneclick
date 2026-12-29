@@ -711,6 +711,14 @@
         + foot + '</div>';
     }
 
+    function restrictSheet(f, i, n) {   /* 행위제한 붙이기 선택 — 토지이용계획 밑에 세로 A4 쪽으로 붙인다. 행위제한 원문은 받은 자료에 없어 만들지 않고 미조회로 둔다 */
+      var rows = (f.uses || []).map(function (x) { return tr([td(clean(x.nm), { c: 'l' }), td(clean(x.cn) || '-', {}), td('미조회 (토지이음 원본 확인)', { c: 'l' })]); }).join('');
+      return '<div class="kpt"><span>조회번호 : -</span><span>매수 : ' + (i || 1) + ' / ' + (n || 1) + '</span><span>조회일 : ' + ymd().replace(/\./g, '/') + '</span></div>'
+        + '<div class="kp"><div class="kpl-title" style="position:relative;text-align:center;padding:.14em .5em;border-bottom:1px solid #000"><h4>' + f.title + '</h4><span style="position:absolute;right:.6em">구분 · 1차 참고용</span></div>'
+        + table('kps', [52, 16, 14, 18], tr([td('토지소재지', { c: 'kph' }), td('지번', { c: 'kph' }), td('지목', { c: 'kph' }), td('면적(㎡)', { c: 'kph' })]) + tr([f.site, f.no, f.u.mok || '미확인', f.u.area ? num(f.u.area, 1) : '미확인'].map(function (x) { return td(x, { c: 'val' }); })))
+        + table('kps', [34, 14, 52], rows + tr([td('- 이하여백 -', { s: 3 })]), tr([th('지역·지구등', 1), th('지정여부', 1), th('지역·지구등에서의 행위제한내용', 1)]))
+        + '<p class="kpl-note">※ 행위제한내용 원문은 공개 자료 조회에 없어 미조회로 둡니다. 정확한 내용은 토지이음(eum.go.kr) 원본으로 확인하세요. · 참고용 · 관인 없음 · ' + ymd() + ' 조회</p></div>';
+    }
     /* 698 별도 선택 — 일반건축물대장 원본 틀(갑·을): 기존 표제부/전유·공용 쪽은 그대로 두고 고를 때만.
        문서확인번호·관인·발급자·QR은 만들지 않고 참고용 표시를 유지한다. 자료 없는 칸은 비우거나 미조회. */
     function bldgOrigSheet(f, M, total) {
@@ -850,11 +858,13 @@
     };
     var WM = '<div class="kwm" aria-hidden="true">' + new Array(7).join('<i>참고용</i>') + '</div>';   /* 원본으로 오인되지 않게 — 화면·인쇄·그림 어디서도 빼지 않는다 */
     function docHTML(doc, o, shot) {
+      var restrict = doc.kind === 'useplan' && /-restrict$/.test(String(o || '')); if (restrict) o = String(o).replace(/-restrict$/, '');   /* 행위제한 붙이기(-restrict) — 밑에 세로 쪽 추가, 본쪽 방향은 그대로 */
       var F = doc.forms(), one = o === 'land-one' && doc.kind === 'land', orig = o === 'bldg-orig' && doc.kind === 'bldg', noLeg = o === 'plan-land-noleg' || o === 'plan-port-noleg', P = o === 'plan-land' || o === 'plan-land-noleg' || one || orig ? false : (o === 'port' || o === 'plan-port-noleg' || doc.kind === 'useplan' || doc.kind === 'jijeok' || doc.kind === 'air'), out = [];   /* 범례 빼기(plan-*-noleg)는 방향을 바꾸지 않는다 */   /* 698 — 04 가로판은 'plan-land', 토지대장 원본 한 쪽판은 'land-one', 건축물 원본 틀은 'bldg-orig'일 때만. 기본은 기존 그대로 */
       F.forEach(function (f) {
         if (f.none) { out.push('<p class="knone">' + (f.un > 1 ? '<b>' + cell(f.jb) + '</b> ' : '') + cell(f.none) + '</p>'); return; }
         for (var m = 1, mn = orig ? (f.jip ? 3 : 2) : doc.kind === 'land' && !P ? (one ? 1 : landParts(f.u)) : f.n || 1; m <= mn; m++) out.push('<section class="kdoc kdoc-' + doc.kind + (P ? ' port' : '') + '" aria-label="' + cell(f.title + ' · ' + f.no) + '">' + (f.un > 1 && f.first && m === 1 ? '<p class="kdoc-cap">' + f.ui + ' / ' + f.un + ' 필지 · ' + cell(f.jb) + '</p>' : '')
           + WM + DRAW[doc.kind](f, P, doc.kind === 'bldg' || doc.kind === 'land' ? m : f.ui, f.un, one, orig, !noLeg) + ((doc.kind === 'land' && !P) || doc.kind === 'useplan' || doc.kind === 'jijeok' || doc.kind === 'air' ? '' : '<p class="kdoc-foot">' + FOOT + '</p>') + '</section>');
+          if (restrict) out.push('<section class="kdoc kdoc-useplan port" aria-label="' + cell(f.title + ' 행위제한 · ' + f.no) + '">' + WM + restrictSheet(f, f.ui, f.un) + '</section>');   /* 행위제한은 토지이용계획 밑 세로 쪽 */
       });
       if (shot && out.length > SHOT_MAX) { out.push('<p class="knone">그림에는 앞 ' + SHOT_MAX + '장만 담았습니다(전체 ' + (out.length) + '장) — 나머지는 호를 골라 따로 보세요</p>'); out.splice(SHOT_MAX, out.length - SHOT_MAX - 1); }
       return out.join('');
