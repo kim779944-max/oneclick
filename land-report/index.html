@@ -530,6 +530,7 @@ function buildFigure(rings,main,latC){
     if(step===1||i%step===0){
       var lx=pt[0]+5, ly=pt[1]-5;
       if(lx>W-26) lx=pt[0]-22; if(ly<16) ly=pt[1]+16;
+      if(lx>W-58&&ly<72){ lx=pt[0]-24; ly=pt[1]+16; } /* 꼭짓점 번호가 오른쪽 위 N 화살표와 겹치지 않게 왼쪽 아래로 분리 */
       out+='<text class="plabel" x="'+lx.toFixed(1)+'" y="'+ly.toFixed(1)+'">'+(i+1)+'</text>';
     }
   }
@@ -613,7 +614,7 @@ function render(ctx){
   ov+=kv('주소',esc(addrTxt));
   ov+=kv('지번',esc(jibunTxt));
   ov+=kv('지목',esc(jmokTxt));
-  ov+=kv('공부면적 (토지대장)',official?fmt(official,1)+' ㎡ · '+fmt(official/3.305785,0)+'평':'미확인');
+  ov+=kv('공부면적 (토지대장)',official?fmt(official,1)+' ㎡ · '+fmt(official/3.305785,1)+'평':'미확인');
   ov+=kv('용도지역',esc(zoneTxt));
   ov+=kv('도로접면 (공부상)',esc(roadTxt));
   ov+=kv('개별공시지가 (참고)',esc(jigaTxt));
@@ -622,7 +623,7 @@ function render(ctx){
   /* 2. 예비 구적·면적 조서 */
   var kpis='';
   kpis+='<div class="kpi em"><span class="k">예비 산출면적</span><span class="v">'+fmt(mapArea,1)+'<small>㎡</small></span></div>';
-  kpis+='<div class="kpi em"><span class="k">평 환산</span><span class="v">'+fmt(mapPyeong,0)+'<small>평</small></span></div>';
+  kpis+='<div class="kpi em"><span class="k">평 환산</span><span class="v">'+fmt(mapPyeong,1)+'<small>평</small></span></div>';
   kpis+='<div class="kpi"><span class="k">공부면적 · 토지대장</span><span class="v">'+(official?fmt(official,1)+'<small>㎡</small>':'미확인')+'</span></div>';
   kpis+='<div class="kpi"><span class="k">참고 오차</span><span class="v">'+esc(diffTxt)+(diffPct!=null?'<small></small>':'')+'</span></div>';
   $('#kpis').innerHTML=kpis;
@@ -643,7 +644,7 @@ function render(ctx){
   /* 3. 경사·입지 요약 */
   var sum='';
   sum+=kv('지목',esc(jmokTxt));
-  sum+=kv('면적',(official?'공부 '+fmt(official,1)+'㎡ ('+fmt(official/3.305785,0)+'평)':'공부 미확인')+' / 예비 산출 '+fmt(mapArea,1)+'㎡ ('+fmt(mapPyeong,0)+'평)');
+  sum+=kv('면적',(official?'공부 '+fmt(official,1)+'㎡ ('+fmt(official/3.305785,1)+'평)':'공부 미확인')+' / 예비 산출 '+fmt(mapArea,1)+'㎡ ('+fmt(mapPyeong,1)+'평)');
   sum+=kv('용도지역',esc(zoneTxt));
   sum+=kv('도로접면 (공부상)',esc(roadTxt));
   sum+=kv('맹지 여부 (참고)','<span class="tag '+mengCls+'">'+esc(mengTxt)+'</span>');

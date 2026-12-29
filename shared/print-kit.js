@@ -5,7 +5,7 @@
 (function (g) {
   'use strict';
   var KEY = 'kts_docsel_v1', D = g.document;
-  var DOCS = [{ key: 'deed', label: '⑤ 등기부' }, { key: 'land', label: '① 토지대장' }, { key: 'bldg', label: '② 건축물대장' }, { key: 'useplan', label: '③ 토지이용계획' }, { key: 'jijeok', label: '④ 지적도' }, { key: 'jiga', label: '개별공시지가' }, { key: 'sum', label: '묶음 요약 표' }];
+  var DOCS = [{ key: 'deed', label: '⑤ 등기부' }, { key: 'land', label: '① 토지대장' }, { key: 'bldg', label: '② 건축물대장' }, { key: 'useplan', label: '③ 토지이용계획' }, { key: 'jijeok', label: '④ 지적도' }, { key: 'air', label: '⑥ 항공지도' }, { key: 'jiga', label: '개별공시지가' }, { key: 'sum', label: '묶음 요약 표' }];
   var NO_PDF = 'PDF를 만들지 못했습니다 — 이미지(PNG)로 저장해 주세요', NO_PNG = '이미지를 만들지 못했습니다 — [PDF 저장]을 이용해 주세요', NO_PRN = '인쇄 창을 열지 못했습니다 — [PDF 저장]을 받아 인쇄해 주세요';
   var HINT = '휴대폰은 [인쇄]를 누르면 시스템 인쇄 창이 열립니다 — 같은 와이파이의 무선 프린터가 목록에 보이면 골라 인쇄하고, 없으면 [PDF 저장]을 받아 프린터 앱에서 인쇄하세요. (아이폰: 공유 → 프린트)';
 

@@ -576,6 +576,9 @@
       jijeok: function (u, c, i) {   /* 698 별도 선택 — 지적도·임야도 원본 틀 쪽. 기본 합본에는 넣지 않는다 */
         var san = sanOf(u, c);
         return { u: u, title: (san ? '임야도' : '지적도') + ' 등본', san: san, rings: u.rings || (c.mode !== 'multi' && !i ? c.rings : null), around: c.around || [], mapImg: /^data:image\//.test(u.jijeokImg || '') ? u.jijeokImg : '', no: jibunOf(u, c), site: siteOf(u, c), scale: clean((u.lad || {}).ladFrtlScNm), at: u.at || c.at };
+      },
+      air: function (u, c, i) {   /* 700 — 06 항공지도: 실제 항공(위성) 그림에 필지 경계·지번을 겹친 쪽 */
+        return { u: u, title: '항공지도', rings: u.rings || (c.mode !== 'multi' && !i ? c.rings : null), around: c.around || [], mapImg: /^data:image\//.test(u.airImg || '') ? u.airImg : '', no: jibunOf(u, c), site: siteOf(u, c), at: u.at || c.at };
       }
     };
     function docOf(key, c) {   /* 시트를 열 때만 계산한다 */
@@ -827,15 +830,22 @@
             + tr([tl('토지소재'), td(f.site, { c: 'l' }), tl('지 번'), td(f.no + '번지'), tl('축 척'), td(sc)]))
           + '<div class="kjm">' + (f.mapImg ? '<img alt="지적도 — 해당 필지와 주변 필지 지번" src="' + f.mapImg + '">' : planMap(f, true)) + '</div>'
           + '<div class="kjf"><p>' + (f.san ? '임야도' : '지적도') + ' 자료에 의하여 작성한 참고 도면입니다.<br>이 도면으로는 지적측량에 사용할 수 없습니다.</p><p>' + ymd() + ' 조회</p><p class="kdoc-foot">' + FOOT + ' · 참고용 · 관인 없음</p></div></div>';
+      },
+      air: function (f) {   /* 700 — 06 항공지도 실제 그림 */
+        return '<div class="kj"><h4>항공지도</h4>'
+          + table('kjh', [13, 37, 13, 17, 8, 12], tr([tl('조회번호'), td('-'), tl('처리시각'), td(f.at ? hms(f.at).replace(/^(\d+):(\d+):(\d+)$/, '$1시 $2분 $3초') : '-'), tl('구 분'), td('1차 참고용')])
+            + tr([tl('토지소재'), td(f.site, { c: 'l' }), tl('지 번'), td(f.no + '번지'), tl('그 림'), td('항공사진')]))
+          + '<div class="kjm">' + (f.mapImg ? '<img alt="항공지도 — 항공사진 위 해당 필지 경계와 주변 지번" src="' + f.mapImg + '">' : planMap(f, true)) + '</div>'
+          + '<div class="kjf"><p>항공사진에 지적 경계를 겹친 참고 도면입니다.<br>이 도면으로는 지적측량에 사용할 수 없습니다.</p><p>' + ymd() + ' 조회</p><p class="kdoc-foot">' + FOOT + ' · 참고용 · 관인 없음</p></div></div>';
       }
     };
     var WM = '<div class="kwm" aria-hidden="true">' + new Array(7).join('<i>참고용</i>') + '</div>';   /* 원본으로 오인되지 않게 — 화면·인쇄·그림 어디서도 빼지 않는다 */
     function docHTML(doc, o, shot) {
-      var F = doc.forms(), one = o === 'land-one' && doc.kind === 'land', orig = o === 'bldg-orig' && doc.kind === 'bldg', P = o === 'plan-land' || one || orig ? false : (o === 'port' || doc.kind === 'useplan' || doc.kind === 'jijeok'), out = [];   /* 698 — 04 가로판은 'plan-land', 토지대장 원본 한 쪽판은 'land-one', 건축물 원본 틀은 'bldg-orig'일 때만. 기본은 기존 그대로 */
+      var F = doc.forms(), one = o === 'land-one' && doc.kind === 'land', orig = o === 'bldg-orig' && doc.kind === 'bldg', P = o === 'plan-land' || one || orig ? false : (o === 'port' || doc.kind === 'useplan' || doc.kind === 'jijeok' || doc.kind === 'air'), out = [];   /* 698 — 04 가로판은 'plan-land', 토지대장 원본 한 쪽판은 'land-one', 건축물 원본 틀은 'bldg-orig'일 때만. 기본은 기존 그대로 */
       F.forEach(function (f) {
         if (f.none) { out.push('<p class="knone">' + (f.un > 1 ? '<b>' + cell(f.jb) + '</b> ' : '') + cell(f.none) + '</p>'); return; }
         for (var m = 1, mn = orig ? (f.jip ? 3 : 2) : doc.kind === 'land' && !P ? (one ? 1 : landParts(f.u)) : f.n || 1; m <= mn; m++) out.push('<section class="kdoc kdoc-' + doc.kind + (P ? ' port' : '') + '" aria-label="' + cell(f.title + ' · ' + f.no) + '">' + (f.un > 1 && f.first && m === 1 ? '<p class="kdoc-cap">' + f.ui + ' / ' + f.un + ' 필지 · ' + cell(f.jb) + '</p>' : '')
-          + WM + DRAW[doc.kind](f, P, doc.kind === 'bldg' || doc.kind === 'land' ? m : f.ui, f.un, one, orig) + ((doc.kind === 'land' && !P) || doc.kind === 'useplan' || doc.kind === 'jijeok' ? '' : '<p class="kdoc-foot">' + FOOT + '</p>') + '</section>');
+          + WM + DRAW[doc.kind](f, P, doc.kind === 'bldg' || doc.kind === 'land' ? m : f.ui, f.un, one, orig) + ((doc.kind === 'land' && !P) || doc.kind === 'useplan' || doc.kind === 'jijeok' || doc.kind === 'air' ? '' : '<p class="kdoc-foot">' + FOOT + '</p>') + '</section>');
       });
       if (shot && out.length > SHOT_MAX) { out.push('<p class="knone">그림에는 앞 ' + SHOT_MAX + '장만 담았습니다(전체 ' + (out.length) + '장) — 나머지는 호를 골라 따로 보세요</p>'); out.splice(SHOT_MAX, out.length - SHOT_MAX - 1); }
       return out.join('');
@@ -1438,7 +1448,7 @@
     function hasDoc(c, u, i) {
       var F = facts5(c, u), w0 = waitOr(u, c, c.wait.book);
       return { land: !u.st && !!(u.area || u.mok || (u.lad && Object.keys(u.lad).length) || zoneNames(u) !== '미확인'), bldg: !w0 && !!(u.bldg && !u.bldg.miss && (u.bldg.list || []).length), useplan: dedupeUses(u.use).length > 0,
-        jijeok: !!(u.rings && u.rings.length), jiga: !!F.unit || F.yr !== '-', deed: !i && c.mode !== 'multi' && !!c.deed };
+        jijeok: !!(u.rings && u.rings.length), air: !!(u.rings && u.rings.length), jiga: !!F.unit || F.yr !== '-', deed: !i && c.mode !== 'multi' && !!c.deed };
     }
     function ladT(c, L) {   /* 683 — 산 번지·임야대장 등록지는 '임야대장'으로 적는다 */
       var n = L.filter(function (u) { return /임야/.test(clean((u.lad || {}).regstrSeCodeNm)) || /^산/.test(jibunOf(u, c)); }).length; return !n ? '토지대장' : n === L.length ? '임야대장' : '토지·임야대장';

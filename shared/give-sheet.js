@@ -26,6 +26,7 @@
       { id: 'hanbang', name: '5대 서류 한방발급', desc: '주소 하나로 등기부·4대 공부 등 5대 서류를 한 번에 발급', url: '/hanbang/' }
     ]},
     { id: 'maponly', no: '③', name: '지도만', items: [
+      { id: 'landmap', name: '통합 지도', desc: '실제 지도·면적·경사가 다 있는 통합 지도', url: '/land/' },
       { id: 'landreport', name: '토지 사전검토', desc: '경사·구적·입지 토지 사전검토 리포트', url: '/land-report/' }
     ]},
     { id: 'diag', no: '④', name: '1초 진단', items: [
