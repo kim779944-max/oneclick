@@ -9,6 +9,7 @@
 <meta name="theme-color" content="#0b1226">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
 <link rel="icon" href="data:,">
+<script>/* /hanbang/ 전용: 한방발급만 보이게 */try{if(new URLSearchParams(location.search).get('hanbang')==='1')document.documentElement.classList.add('hb-only')}catch(e){}</script>
 <style>
 /* 062 — 딥네이비 · 오렌지 + 상태 4색 + 자료 없음 회색 */
 :root{color-scheme:dark!important;--bg:#0b1226;--panel:#131c35;--ink:#f4f6fb;--mute:#9aa8c4;--off:#0f1730;--line:#2a3b62;--acc:#ff6b00;
@@ -32,6 +33,12 @@ header{background:#080e1e;color:#fff;border-bottom:1px solid var(--line);padding
 .prog{flex:1 1 220px;height:8px;background:var(--line);border-radius:9px;overflow:hidden}
 .prog b{display:block;height:100%;width:0;background:var(--acc);transition:width .15s}
 body:has(#kakao[data-step="3"]) header .bar{display:none}
+/* /hanbang/ 전용(hb-only): 한방발급 그것만 — 머리 메뉴·진단 단계·뒤로가기 숨김, 기존 /kakao/ 는 그대로 */
+html.hb-only header{display:none!important}
+html.hb-only main section[data-step="1"],html.hb-only main section[data-step="2"]{display:none!important}
+html.hb-only main section[data-step="3"]{display:block!important}
+html.hb-only #hbBack{display:none!important}
+html.hb-only #kDeedPaid,html.hb-only #kDeedPaidNote,html.hb-only #kmCta{display:none!important}
 @media (max-width:480px){.go{flex:1 1 100%}}
 /* 064 — 폰 결과 화면: 24칸이 스크롤 없이 한 화면에 들어오게 머리 부분만 얇게 */
 @media (max-width:600px){body:has(#kakao[data-step="2"]) header{padding:8px 0 6px}body:has(#kakao[data-step="2"]) .bar{margin-top:6px}body:has(#kakao[data-step="2"]) .prog{height:4px}#kakao[data-step="2"]{padding-top:8px}#kOut .q{margin-bottom:4px;font-size:16px;line-height:1.35}#kOut .q small{font-size:11.5px;margin-top:0}}
@@ -584,6 +591,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
      ============================================================ */
   var $ = function (s) { return document.querySelector(s); }, root = $('#kakao'), D = root.dataset, P = new URLSearchParams(location.search);
   var K = g.KTSK = { state: {} }, seq = 0, file = null;
+  var HB_ONLY = P.get('hanbang') === '1';   /* /hanbang/ 전용 화면 */
   var VW = ((window.KTS_GOV||{}).vwKey||''), DOM = 'autooneclick.com', n = 0;
   // 등기부 1통 2,000원 · 토지+건물 2통 2,300원
   var HB_PRICE = { deed: 2000, bldg: 100, land: 100, use: 100 };
@@ -2089,6 +2097,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
     return false;
   }
   function backStep() {   /* 닫았거나 한 단계 내려갔으면 true, 입력 화면이라 더 갈 곳이 없으면 false */
+    if (HB_ONLY) return closeTop();   /* 한방 전용: 진단 화면으로 안 내려간다 */
     if (closeTop()) return true;
     if (+D.step === 3) { step(K.hb && K.hb.from() === 2 ? 2 : 1); return true; }
     if (+D.step === 2) { step(1); return true; }
@@ -2097,6 +2106,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
   function uiBack() { if (history.state && history.state.k) history.back(); else if (!backStep()) history.back(); }
   function goHome() {
     for (var i = 0; i < 9 && closeTop(); i++);
+    if (HB_ONLY) { step(3); armed = 0; g.scrollTo(0, 0); return; }
     step(1); armed = 0;
     $('#kAddr').value = ''; $('#kErr').hidden = true; ready(); if (g.KTSRecentAddr) recent();
     if (!(history.state && history.state.guard)) { history.replaceState({ k: 1 }, ''); guard(); }
@@ -4280,9 +4290,9 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
     if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done,done); else done();
   }); })();
   var PQK = KTS_MULTI.oneLine(P.get('q') || P.get('addr'));   /* 063 — ?addr= 도 ?q= 와 똑같이 */
-  if (P.get('hanbang') === '1') {   /* /hanbang/ 에서 넘어오면 한방발급 화면을 바로 연다 */
+  if (HB_ONLY) {   /* /hanbang/ 에서 넘어오면 한방발급만 바로 연다 */
     try { document.title = 'KTS 한방발급 — 5대 서류 한 번에'; } catch (e) { }
-    setTimeout(function () { if (K.hb) K.hb.open(); if (PQK.length >= 2 && PQK.length <= 100) { var ha = document.getElementById('hbAddr'); if (ha) ha.value = PQK; } }, 80);
+    if (K.hb) K.hb.open(); if (PQK.length >= 2 && PQK.length <= 100) { var ha = document.getElementById('hbAddr'); if (ha) ha.value = PQK; }
   } else if (PQK.length >= 2 && PQK.length <= 100) { $('#kAddr').value = PQK; ready(); go(); }
 
   /* ?from=kakao_* 유입을 숫자로만 센다. 개인정보 0 · 실패하면 조용히 끝 */
