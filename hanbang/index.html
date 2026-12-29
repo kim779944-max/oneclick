@@ -1,8 +1,25 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>KTS 한방발급 — 5대 서류 한 번에</title>
 <meta name="description" content="주소 한 번으로 토지대장·건축물대장·토지이용계획·지적도를 한방발급으로 묶어 봅니다.">
+<meta name="robots" content="noindex">
+<style>body{margin:0;background:#0b1226;color:#f4f6fb;font:15px/1.6 sans-serif;padding:24px}</style>
 <script>
-(function(){var p=new URLSearchParams(location.search);p.set('hanbang','1');location.replace('/kakao/?'+p.toString());})();
+/* 아까 한방발급 화면 그대로, 주소는 /hanbang/ 그대로 둔다.
+   /kakao/ 화면을 가져와 한방 전용(hb-only)만 켜서 이 주소에서 바로 연다. 카카오 주소로 넘기지 않는다. */
+(function(){
+  fetch('/kakao/',{credentials:'same-origin'})
+    .then(function(r){ if(!r.ok) throw new Error(r.status); return r.text(); })
+    .then(function(html){
+      html = html
+        .replace("new URLSearchParams(location.search).get('hanbang')==='1'", "true")
+        .replace("P.get('hanbang') === '1'", "true")
+        .replace('<title>부동산 1초 진단 — 주소 하나로 24칸</title>', '<title>KTS 한방발급 — 5대 서류 한 번에</title>');
+      document.open(); document.write(html); document.close();
+    })
+    .catch(function(){
+      document.body.innerHTML = '<p>한방발급을 여는 중 문제가 생겼습니다. <a href="/hanbang/" style="color:#ff6b00">다시 열기</a></p>';
+    });
+})();
 </script></head>
-<body><p>한방발급으로 이동 중입니다. <a href="/kakao/?hanbang=1">한방발급 열기</a></p></body></html>
+<body><p>한방발급 여는 중입니다…</p></body></html>
