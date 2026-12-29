@@ -706,10 +706,12 @@
           ['공사시공자(현장관리인)', '', '※건축물 에너지효율등급 인증', '등급 ' + (B.engrGrade || ''), '에너지절감률 ' + pc(B.engrRat), '※건축물 에너지성능지표(EPI) 점수 ' + (B.engrEpi != null ? B.engrEpi + '점' : ''), '※녹색건축 인증', '등급 ' + (B.gnGrade || ''), '인증점수 ' + (B.gnCert || ''), '※지능형건축물 인증', '등급 ' + (B.itgGrade || ''), '인증점수 ' + (B.itgCert || ''), '']
         ];
         var h = rows.map(function (r) { return tr(r.map(function (v) { return td(v, { c: 'l' }); })); }).join('');
+        var fillN = [B.pkInAuto, B.pkOutAuto, B.pkInMech, B.pkOutMech, B.totPkng, B.elvRide, B.elvEmer, B.pmsDay, B.stcnsDay, B.useApr || B.apr, B.engrGrade, B.engrRat, B.engrEpi, B.gnGrade, B.gnCert, B.itgGrade, B.itgCert, B.quakeYn, B.quakeAbl].filter(function (v) { return v != null && v !== '' && v !== 0; }).length;
+        var denE = fillN <= 6 ? ' kbf-sparse' : fillN <= 12 ? ' kbf-mid' : ' kbf-full';   /* 698 정정 — 정보 적으면 변동사항표를 과하게 늘리지 않고 여유롭게 */
         return top + table('kb kbo', [10, 11, 8, 6, 8, 8, 5, 6, 9, 8, 8, 6, 7], h)   /* 698 — 허가·착공·사용승인 날짜 칸(맨 오른쪽 두 칸) 넓힘 */
           + table('kb kbo', [16, 16, 16, 52], tr([lv('내진설계 적용 여부', B.quakeYn), lv('내진능력', B.quakeAbl), lv('특수구조 건축물', ''), lv('특수구조 건축물 유형', '')])
             + tr([lv('지하수위', ''), lv('기초형식', ''), lv('설계지내력(지내력기초인 경우)', ''), lv('구조설계 해석법', '')]))
-          + table('kb kbo kch', [10, 40, 10, 40], tr([th('변동사항', 4)]) + tr([th('변동일'), th('변동내용 및 원인'), th('변동일'), th('변동내용 및 원인')])
+          + table('kb kbo kch' + denE, [10, 40, 10, 40], tr([th('변동사항', 4)]) + tr([th('변동일'), th('변동내용 및 원인'), th('변동일'), th('변동내용 및 원인')])
             + '<tr class="tall">' + td('-') + td('미조회 (정부24·세움터 원본 확인)', { c: 'l' }) + td('') + td(E, { c: 'l' }) + '</tr>');
       }
       var spec = table('kb kbo', [25, 25, 25, 25],
@@ -721,14 +723,14 @@
         + '<tr>' + lv('지하수위', '') + lv('기초형식', '') + lv('설계지내력(지내력기초인 경우)', '') + lv('구조설계 해석법', '') + '</tr>');
       var fl = (f.flrs || []).slice().sort(function (a, b) { return (+a.flrNo || 0) - (+b.flrNo || 0); });
       var cur = fl.length ? fl.map(function (x) { return ['주', clean(x.flrNoNm) || (x.flrNo ? x.flrNo + '층' : '-'), clean(x.etcStrct) || clean(x.strctCdNm) || '-', clean(x.etcPurps) || clean(x.mainPurpsCdNm) || '-', +x.area ? num(+x.area, 2) : '-']; }) : f.ex;
-      var body = '';
-      for (var i = 0; i < 6; i++) {
+      var body = '', denG = cur.length <= 2 ? ' kbf-sparse' : cur.length <= 4 ? ' kbf-mid' : ' kbf-full', rowsG = Math.min(6, Math.max(3, cur.length + 1));   /* 698 정정 — 현황 행 수만큼만 표를 잡고, 많을 때만 쪽에 맞춰 채운다 */
+      for (var i = 0; i < rowsG; i++) {
         var r = cur[i] || ['', '', i === cur.length ? E : '', '', ''];
         var o = i === 0 ? [own ? own.name : '미조회', own ? '' : '정부24·등기부 원본 확인', '', own ? own.date : '-']
           : i === 1 ? ['', '', '', own ? own.cause : '-'] : i === 2 ? [E, '※ 이 건축물대장은 현소유자만 표시한 것입니다.', '', ''] : ['', '', '', ''];
         body += tr(r.map(function (v, j) { return td(v, { c: j >= 2 ? 'l' : '' }); }).concat(o.map(function (v) { return td(v, { c: 'l' }); })));
       }
-      return top + spec + table('kb kbo ks2', [4, 7, 14, 17, 8, 13, 19, 8, 10], body,
+      return top + spec + table('kb kbo ks2' + denG, [4, 7, 14, 17, 8, 13, 19, 8, 10], body,
         tr([th('건축물 현황', 5), th('소유자 현황', 4)])
         + tr(['구분', '층별', '구조', '용도', '면적(㎡)', '성명(명칭) 주민(법인)등록번호', '주소', '소유권 지분', '변동일/변동원인'].map(function (x) { return th(x); })))
         + '<p class="kbn">※ 표시 항목은 총괄표제부가 있는 경우에는 기재하지 않을 수 있습니다. 소유자·특이사항 등 미조회 칸은 정부24·세움터 원본에서 확인하세요.</p>';
@@ -761,10 +763,12 @@
           var o0 = f.gn * BLD_COMM_PP + (M - f.gn - 1) * BLD_EUL_PP, h = '', q = '';
           for (i = 0; i < BLD_EUL_PP; i++) { L.push(five(f.co, o0 + i, coEnd)); O.push(i === BLD_EUL_PP - 1 ? td('* 「부동산 가격공시에 관한 법률」 제18조에 따른 공동주택가격만 표시됩니다.', { s: 2 }) : i ? td('') + td('') : td('미조회') + td('정부24 원본 확인')); }
           var Lh = [th('공 용 부 분', 5), heads('※구조')], Oh = [th('공동주택 (아파트) 가격 (단위 : 원)', 2), th('기 준 일') + th('공동주택 (아파트) 가격')], CL = [3.9, 7.5, 14.3, 17, 7.3], CO = [24.9, 25.1];
-          for (k = 0; k < 2; k++) h += tr([Lh[k], P ? '' : Oh[k]]); for (i = 0; i < BLD_EUL_PP; i++) h += tr([L[i], P ? '' : O[i]]);
-          if (P) for (q = tr([Oh[0]]) + tr([Oh[1]]), i = 0; i < BLD_EUL_PP; i++) q += tr([O[i]]);
-          return top + (P ? table('kb ks2', CL, h) + table('kb ks2', CO, q) : table('kb ks2', CL.concat(CO), h))
-            + table('kb kch', [8.4, 34.2, 8.1, 33.9, 15.4], tr([th('변동사항', 4), th('그 밖의 기재사항', 1, 2)]) + tr([th('변동일'), th('변동내용 및 원인'), th('변동일'), th('변동내용 및 원인')]) + '<tr class="tall">' + td('-') + td('미조회 (정부24 원본 확인)', { c: 'l' }) + td('') + td('') + td('미조회') + '</tr>');
+          var actE = Math.max(0, Math.min(BLD_EUL_PP, f.co.length - o0)), showE = Math.min(BLD_EUL_PP, Math.max(4, actE + 1)), denE2 = actE <= 2 ? ' kbf-sparse' : actE <= 6 ? ' kbf-mid' : ' kbf-full';   /* 698 정정 — 공용 행이 적으면 빈 행을 줄이고 자연 높이로 */
+          if (showE < BLD_EUL_PP) O[showE - 1] = td('* 「부동산 가격공시에 관한 법률」 제18조에 따른 공동주택가격만 표시됩니다.', { s: 2 });
+          for (k = 0; k < 2; k++) h += tr([Lh[k], P ? '' : Oh[k]]); for (i = 0; i < showE; i++) h += tr([L[i], P ? '' : O[i]]);
+          if (P) for (q = tr([Oh[0]]) + tr([Oh[1]]), i = 0; i < showE; i++) q += tr([O[i]]);
+          return top + (P ? table('kb ks2' + denE2, CL, h) + table('kb ks2' + denE2, CO, q) : table('kb ks2' + denE2, CL.concat(CO), h))
+            + table('kb kch' + denE2, [8.4, 34.2, 8.1, 33.9, 15.4], tr([th('변동사항', 4), th('그 밖의 기재사항', 1, 2)]) + tr([th('변동일'), th('변동내용 및 원인'), th('변동일'), th('변동내용 및 원인')]) + '<tr class="tall">' + td('-') + td('미조회 (정부24 원본 확인)', { c: 'l' }) + td('') + td('') + td('미조회') + '</tr>');
         }
         for (i = 0; i < 8; i++) {
           L.push(i < BLD_EXCL_PP ? (f.miss && M === 1 && !i ? five(0, 0, 0, f.miss) : five(f.ex, (M - 1) * BLD_EXCL_PP + i, f.miss ? -1 : f.ex.length)) : i === 2 ? th('공 용 부 분', 5) : i === 3 ? heads('구조') : five(f.co, (M - 1) * BLD_COMM_PP + i - 4, coEnd));
@@ -772,9 +776,10 @@
           O.push(i % 2 ? td('') + td(M === 1 && i === 1 ? (own ? own.cause : '-') : '')
             : td(a ? (own ? own.name : '미조회') : '') + (z ? '<td rowspan="2" class="kow">' + E + '<em>※ 이 건축물대장은 현소유자만 표시한 것입니다.</em></td>' : td(a && !own ? '정부24·등기부 원본 확인' : '', { rs: 2 })) + td('', { rs: 2 }) + td(a ? (own ? own.date : '-') : ''));
         }
+        var actG = Math.min(BLD_EXCL_PP, Math.max(0, f.ex.length - (M - 1) * BLD_EXCL_PP)) + Math.min(BLD_COMM_PP, Math.max(0, f.co.length - (M - 1) * BLD_COMM_PP)), denG2 = actG <= 3 ? ' kbf-sparse' : actG <= 5 ? ' kbf-mid' : ' kbf-full';   /* 698 정정 — 전유·공용 행이 적으면 표를 과하게 늘리지 않는다 */
         var lh = [th('전 유 부 분', 5), heads('※구조', 2), ''], oh = [th('소 유 자 현 황', 4), th('성명(명칭)') + th('주소', 1, 2) + th('소유권 지분', 1, 2) + th('변동일자'), th('주민(법인)등록번호 (부동산등기용등록번호)') + th('변동원인')];
         var A = lh.concat(L), Z = oh.concat(O), C1 = [3.9, 6.4, 15.4, 17.2, 7.1], C2 = [13.1, 19.1, 7.5, 10.3];
-        return top + (P ? table('kb ks2', C1, A.map(function (x) { return tr([x]); }).join('')) + table('kb ks2', C2, Z.map(function (x) { return tr([x]); }).join('')) : table('kb ks2', C1.concat(C2), A.map(function (x, j) { return tr([x, Z[j]]); }).join('')))
+        return top + (P ? table('kb ks2' + denG2, C1, A.map(function (x) { return tr([x]); }).join('')) + table('kb ks2' + denG2, C2, Z.map(function (x) { return tr([x]); }).join('')) : table('kb ks2' + denG2, C1.concat(C2), A.map(function (x, j) { return tr([x, Z[j]]); }).join('')))
           + (own && M === 1 ? '<p class="kdn">' + OWN_NOTE + '</p>' : '') + '<p class="kbn">※경계벽이 없는 구분점포의 경우에는 전유부분 구조란에 경계벽이 없음을 기재합니다.</p>';
       },
       deed: function (f) {
@@ -1597,6 +1602,7 @@
       + '@media(max-width:600px){#kSheet .kdoc-useplan{font-size:clamp(6.4px,1.75vw,9.5px)}#kSheet .kdoc .kp td:not(.big):not(.pm):not(.pl){padding:.25em 0;letter-spacing:-.08em}}.kp .klf{min-height:7em;display:flex;align-items:center;justify-content:center}.kdoc .kp .klf .kdoc-foot,#kPrint .kdoc .kp .klf .kdoc-foot{margin:0;padding:0;font-size:1.25em}'
       + '.kb.kbo td,.kb.kbo th{height:2.05em;padding:.28em .35em}.kdoc-bldg .kb.kbo.ks2{margin-top:.35em!important}'
       + '.kdoc-bldg:not(.port)>table.kb.ks2,.kdoc-bldg:not(.port)>table.kb.kch{flex:1 1 auto}.kdoc-bldg:not(.port)>table.kb.ks2 td,.kdoc-bldg:not(.port)>table.kb.ks2 th,.kdoc-bldg:not(.port)>table.kb.kch td,.kdoc-bldg:not(.port)>table.kb.kch th,#kPrint .kdoc-bldg:not(.port)>table.kb.ks2 td,#kPrint .kdoc-bldg:not(.port)>table.kb.ks2 th,#kPrint .kdoc-bldg:not(.port)>table.kb.kch td,#kPrint .kdoc-bldg:not(.port)>table.kb.kch th{height:auto}.kdoc-bldg:not(.port) .kb .tall td,#kPrint .kdoc-bldg:not(.port) .kb .tall td{height:auto;vertical-align:top}.kdoc-bldg:not(.port) .kbn{margin-top:0}.kdoc-bldg:not(.port) .kdoc-foot{margin-top:.4em}' /* 698 — 건축물대장 갑·을·기존 쪽 표를 쪽 아래까지 늘려 하단 여백 제거 */
+      + '.kdoc-bldg:not(.port)>table.kb.kbf-sparse{flex:0 0 auto}.kdoc-bldg:not(.port)>table.kb.kbf-sparse td,.kdoc-bldg:not(.port)>table.kb.kbf-sparse th,#kPrint .kdoc-bldg:not(.port)>table.kb.kbf-sparse td,#kPrint .kdoc-bldg:not(.port)>table.kb.kbf-sparse th{height:2.5em}.kdoc-bldg:not(.port)>table.kb.kbf-sparse .tall td,#kPrint .kdoc-bldg:not(.port)>table.kb.kbf-sparse .tall td{height:6em;vertical-align:top}.kdoc-bldg:not(.port)>table.kb.kbf-mid{flex:1 1 auto;max-height:68%}' /* 698 정정 — 정보 많으면 쪽에 맞춰 채우고, 적으면 자연 행 높이로 여유롭게 */
       + '.kj h4{margin:.2em 0 .5em}.kj .kjh td,.kj .kjh th{height:2.4em;white-space:pre-line}.kj .kjh .l{text-align:left}.kjm{border:1px solid #000;border-top:0;line-height:0}.kjm svg,.kjm img{display:block;width:100%;height:auto}.kjf{border:1px solid #000;border-top:0;padding:.9em;text-align:center}.kjf p{margin:.25em 0}'
       + '.ppshot .kdoc{width:1080px;max-width:none;margin:0 0 20px;font-size:11.5px}.ppshot .kdoc.port{width:760px}.ppshot .kdoc-cap{display:none}.ppshot .knone{color:#111;font-size:14px}'
       /* 한 장 요약(밝은 종이) */
