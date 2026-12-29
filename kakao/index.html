@@ -3932,8 +3932,20 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
           return (isPlan ? hbPlanImgs(c) : k === 'jijeok' ? hbJijeokImgs(c) : k === 'air' ? hbAirImgs(c) : Promise.resolve()).then(function () {
             var h = UI.docHTML(c, k, isPlan ? (port ? 'port' : 'plan-land') : k === 'bldg' && HB.bldgOrig ? 'bldg-orig' : (k === 'land' && HB.landOne ? 'land-one' : 'land')); if (!h) return out;   /* 698 — 토지대장은 원본 한 쪽이 기본(6쪽 가로 합본) */
             var b = document.createElement('div'); b.innerHTML = h;
-            Array.prototype.slice.call(b.querySelectorAll('.knone')).forEach(function (e) { if (e.parentNode) e.parentNode.removeChild(e); });
-            if (!b.querySelector('.kdoc')) return out;
+            var nones = Array.prototype.slice.call(b.querySelectorAll('.knone'));
+            if (k === 'bldg' && !b.querySelector('.kdoc')) {   /* 건축물 없는 땅: 조용히 빼지 않고 안내 쪽을 낸다(5종 유지) */
+              var addrs = (c.group || []).map(function (u) { return u.addr || ''; }).filter(Boolean).join(' · ');
+              var why = nones.map(function (e) { return (e.textContent || '').trim(); }).filter(Boolean).join(' ');
+              b.innerHTML = '<div class="kdoc" style="width:1055px;height:718px;box-sizing:border-box;padding:64px;background:#fff;color:#111;font-family:sans-serif">'
+                + '<h1 style="font-size:34px;margin:0 0 18px">건축물대장 없음 (건축물 없는 땅)</h1>'
+                + '<p style="font-size:20px;line-height:1.7">' + esc(addrs) + '</p>'
+                + '<p style="font-size:20px;line-height:1.7">이 필지에는 건축물대장에 등록된 건축물이 없습니다. 그래서 건축물대장 쪽 대신 이 안내 쪽을 넣었습니다.</p>'
+                + (why ? '<p style="font-size:16px;color:#555">' + esc(why) + '</p>' : '')
+                + '<p style="font-size:14px;color:#777;margin-top:48px">참고용 · 관인 없음</p></div>';
+            } else {
+              nones.forEach(function (e) { if (e.parentNode) e.parentNode.removeChild(e); });
+              if (!b.querySelector('.kdoc')) return out;
+            }
             return htmlPages(b.innerHTML, port, NAMES[k]).then(function (a) { return out.concat(a); });
           });
         });
@@ -4268,7 +4280,10 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
     if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done,done); else done();
   }); })();
   var PQK = KTS_MULTI.oneLine(P.get('q') || P.get('addr'));   /* 063 — ?addr= 도 ?q= 와 똑같이 */
-  if (PQK.length >= 2 && PQK.length <= 100) { $('#kAddr').value = PQK; ready(); go(); }
+  if (P.get('hanbang') === '1') {   /* /hanbang/ 에서 넘어오면 한방발급 화면을 바로 연다 */
+    try { document.title = 'KTS 한방발급 — 5대 서류 한 번에'; } catch (e) { }
+    setTimeout(function () { if (K.hb) K.hb.open(); if (PQK.length >= 2 && PQK.length <= 100) { var ha = document.getElementById('hbAddr'); if (ha) ha.value = PQK; } }, 80);
+  } else if (PQK.length >= 2 && PQK.length <= 100) { $('#kAddr').value = PQK; ready(); go(); }
 
   /* ?from=kakao_* 유입을 숫자로만 센다. 개인정보 0 · 실패하면 조용히 끝 */
   (function () {
