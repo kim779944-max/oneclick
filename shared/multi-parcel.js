@@ -575,7 +575,7 @@
       },
       jijeok: function (u, c, i) {   /* 698 별도 선택 — 지적도·임야도 원본 틀 쪽. 기본 합본에는 넣지 않는다 */
         var san = sanOf(u, c);
-        return { u: u, title: (san ? '임야도' : '지적도') + ' 등본', san: san, rings: u.rings || (c.mode !== 'multi' && !i ? c.rings : null), around: c.around || [], no: jibunOf(u, c), site: siteOf(u, c), scale: clean((u.lad || {}).ladFrtlScNm), at: u.at || c.at };
+        return { u: u, title: (san ? '임야도' : '지적도') + ' 등본', san: san, rings: u.rings || (c.mode !== 'multi' && !i ? c.rings : null), around: c.around || [], mapImg: /^data:image\//.test(u.jijeokImg || '') ? u.jijeokImg : '', no: jibunOf(u, c), site: siteOf(u, c), scale: clean((u.lad || {}).ladFrtlScNm), at: u.at || c.at };
       }
     };
     function docOf(key, c) {   /* 시트를 열 때만 계산한다 */
@@ -625,7 +625,7 @@
       var R = (f.rings || []).filter(function (r) { return r.length > 2; }); if (!R.length) return '<p>도면 자료 없음(미조회)</p>';
       var W = 720, H = blue ? 880 : 430, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
       R.forEach(function (r) { r.forEach(function (v) { x0 = Math.min(x0, v[0]); x1 = Math.max(x1, v[0]); y0 = Math.min(y0, v[1]); y1 = Math.max(y1, v[1]); }); });
-      var kx = Math.cos((y0 + y1) / 2 * Math.PI / 180), mx = (x0 + x1) / 2, my = (y0 + y1) / 2, k = Math.min(W * .5 / ((x1 - x0) * kx || 1e-9), H * .5 / (y1 - y0 || 1e-9));
+      var kx = Math.cos((y0 + y1) / 2 * Math.PI / 180), mx = (x0 + x1) / 2, my = (y0 + y1) / 2, k = Math.min(W * (blue ? .62 : .5) / ((x1 - x0) * kx || 1e-9), H * (blue ? .62 : .5) / (y1 - y0 || 1e-9));
       function pt(v) { return [+((v[0] - mx) * kx * k + W / 2).toFixed(1), +((my - v[1]) * k + H / 2).toFixed(1)]; }
       function mid(q) { var A = 0, x = 0, y = 0; q.forEach(function (a, n) { var b = q[(n + 1) % q.length], c = a[0] * b[1] - b[0] * a[1]; A += c; x += (a[0] + b[0]) * c; y += (a[1] + b[1]) * c; }); return Math.abs(A) < 1 ? q[0] : [x / A / 3, y / A / 3]; }
       function hit(p0, q) { var c = false; q.forEach(function (a, n) { var b = q[(n + 1) % q.length]; if ((a[1] > p0[1]) !== (b[1] > p0[1]) && p0[0] < (b[0] - a[0]) * (p0[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; }); return c; }
@@ -790,7 +790,7 @@
         return '<div class="kj"><h4>' + f.title + '</h4>'
           + table('kjh', [13, 37, 13, 17, 8, 12], tr([tl('조회번호'), td('-'), tl('처리시각'), td(f.at ? hms(f.at).replace(/^(\d+):(\d+):(\d+)$/, '$1시 $2분 $3초') : '-'), tl('구 분'), td('1차 참고용')])
             + tr([tl('토지소재'), td(f.site, { c: 'l' }), tl('지 번'), td(f.no + '번지'), tl('축 척'), td(sc)]))
-          + '<div class="kjm">' + planMap(f, true) + '</div>'
+          + '<div class="kjm">' + (f.mapImg ? '<img alt="지적도 — 해당 필지와 주변 필지 지번" src="' + f.mapImg + '">' : planMap(f, true)) + '</div>'
           + '<div class="kjf"><p>' + (f.san ? '임야도' : '지적도') + ' 자료에 의하여 작성한 참고 도면입니다.<br>이 도면으로는 지적측량에 사용할 수 없습니다.</p><p>' + ymd() + ' 조회</p><p class="kdoc-foot">' + FOOT + ' · 참고용 · 관인 없음</p></div></div>';
       }
     };
@@ -1596,7 +1596,7 @@
       + '.kdoc .kp.kpl,#kPrint .kdoc .kp.kpl{flex:1 1 auto;display:flex;flex-direction:column}.kpl-main{flex:1 1 auto;display:grid;grid-template-columns:46% 54%;min-height:0}.kpl-map{display:flex;flex-direction:column;border-right:1px solid #000;min-height:0}.kpl-mt{text-align:center;padding:.45em .35em;border-bottom:1px solid #000}.kpl-map .pm{flex:1 1 auto;min-height:0;padding:0;line-height:0}.kpl-map .pm img{width:100%;height:100%;aspect-ratio:auto;object-fit:cover}.kpl-map .pm svg{width:100%;height:100%}.kpl-body{display:flex;flex-direction:column;min-width:0}.kpl-body table{width:100%}.kdoc .kp.kpl .big{height:7.2em}.kpl-leg{margin-top:auto}.kdoc .kp .kpl-leg td{height:auto}.kp .pl2{text-align:left}.kp .pl2 span{display:inline-block;margin:.15em .9em .15em 0;font-size:.95em;line-height:1.5}'
       + '@media(max-width:600px){#kSheet .kdoc-useplan{font-size:clamp(6.4px,1.75vw,9.5px)}#kSheet .kdoc .kp td:not(.big):not(.pm):not(.pl){padding:.25em 0;letter-spacing:-.08em}}.kp .klf{min-height:7em;display:flex;align-items:center;justify-content:center}.kdoc .kp .klf .kdoc-foot,#kPrint .kdoc .kp .klf .kdoc-foot{margin:0;padding:0;font-size:1.25em}'
       + '.kb.kbo td,.kb.kbo th{height:2.05em;padding:.28em .35em}.kdoc-bldg .kb.kbo.ks2{margin-top:.35em!important}'
-      + '.kj h4{margin:.2em 0 .5em}.kj .kjh td,.kj .kjh th{height:2.4em;white-space:pre-line}.kj .kjh .l{text-align:left}.kjm{border:1px solid #000;border-top:0;line-height:0}.kjm svg{display:block;width:100%;height:auto}.kjf{border:1px solid #000;border-top:0;padding:.9em;text-align:center}.kjf p{margin:.25em 0}'
+      + '.kj h4{margin:.2em 0 .5em}.kj .kjh td,.kj .kjh th{height:2.4em;white-space:pre-line}.kj .kjh .l{text-align:left}.kjm{border:1px solid #000;border-top:0;line-height:0}.kjm svg,.kjm img{display:block;width:100%;height:auto}.kjf{border:1px solid #000;border-top:0;padding:.9em;text-align:center}.kjf p{margin:.25em 0}'
       + '.ppshot .kdoc{width:1080px;max-width:none;margin:0 0 20px;font-size:11.5px}.ppshot .kdoc.port{width:760px}.ppshot .kdoc-cap{display:none}.ppshot .knone{color:#111;font-size:14px}'
       /* 한 장 요약(밝은 종이) */
       + '.paper{--ink:#1b2230;--mute:#5a6475;--line:#c3ccd9;--panel:#eef1f6;--off:#e2e7ef;--ok:#1b2230;--info:#1b2230;--warn:#c40000;--bad:#c40000;--none:#5a6475;background:#e9edf3;color:#111;max-width:794px;border-radius:4px;box-shadow:0 12px 40px rgba(0,0,0,.45);padding:clamp(16px,5vw,44px);margin:0 auto 30px;font-size:16px;line-height:1.5;scroll-margin-top:10px}'

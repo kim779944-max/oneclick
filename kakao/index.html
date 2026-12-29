@@ -550,7 +550,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20261228a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/shared/multi-parcel.js?v=20261229m"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261229n"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
 <script>
@@ -2339,9 +2339,36 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
         }).catch(function () { return []; });
       })).then(function (a) { return [].concat.apply([], a); }));
     }
-    return Promise.all([near[key], zp, want === 'line' || want === 'plan' ? false : want === 'esri' ? tiles('esri') : tiles('vworld').then(function (ok) { return ok || tiles('esri'); })]).then(function (r) {
+    return Promise.all([near[key], zp, want === 'line' || want === 'plan' || want === 'jijeok' ? false : want === 'esri' ? tiles('esri') : tiles('vworld').then(function (ok) { return ok || tiles('esri'); })]).then(function (r) {
       var mode = r[2] ? 'sat' : 'line', legend = null; if (!r[2]) { g.fillStyle = '#F7F3EA'; g.fillRect(0, 0, W, H); }
-      if (want === 'plan') { /* 698 — 확인도면 원틀: 실제 용도지역 색도면 + 지적 경계 + 주변 지번 + 해당 필지 오렌지 경계·빨간 원. 배지·방위·축척막대는 넣지 않는다(범례·축척은 양식 칸에) */
+      if (want === 'jijeok') { /* 698 정정 — 지적도·임야도: 확인도면과 같은 이웃 필지 자료(near)로 주변 경계·지번을 그리고 해당 필지만 파란색.
+        예전 지적도 쪽은 담은 필지(c.around=U)만 넘겨 이웃 지번이 안 나오고 도면이 비었다. */
+        g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+        function pj(rs) { g.beginPath(); rs.forEach(function (rr) { rr.forEach(function (v, i) { var q = px(v[0], v[1]); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.closePath(); }); }
+        var mine3 = {}; own.forEach(function (p) { if (p.pnu) mine3[p.pnu] = 1; });
+        g.lineJoin = 'round';
+        (r[0] || []).forEach(function (it) { if (mine3[it.pnu]) return; pj(it.rings); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#222'; g.lineWidth = 1.2; g.stroke(); });
+        own.forEach(function (p) { pj(p.rings); g.fillStyle = '#bfe0f7'; g.fill(); g.strokeStyle = '#222'; g.lineWidth = 2; g.stroke(); });
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        var placed3 = [];
+        own.forEach(function (p) { var bo = bboxOfRings(p.rings), ao = px(bo.minx, bo.maxy), co = px(bo.maxx, bo.miny); placed3.push([(ao[0] + co[0]) / 2, (ao[1] + co[1]) / 2, Math.max(80, co[0] - ao[0])]); });
+        (r[0] || []).slice().sort(function (a, b) { var ba = bboxOfRings(a.rings), bb = bboxOfRings(b.rings); return (bb.maxx - bb.minx) * (bb.maxy - bb.miny) - (ba.maxx - ba.minx) * (ba.maxy - ba.miny); }).forEach(function (it) {
+          if (mine3[it.pnu] || !it.no) return;
+          var b2 = bboxOfRings(it.rings), a2 = px(b2.minx, b2.maxy), c2 = px(b2.maxx, b2.miny);
+          if (c2[0] - a2[0] < 16 || c2[1] - a2[1] < 10) return;
+          var t2 = it.no + (it.mok || ''), tx2 = (a2[0] + c2[0]) / 2, ty2 = (a2[1] + c2[1]) / 2;
+          if (tx2 < 18 || tx2 > W - 18 || ty2 < 10 || ty2 > H - 10) return;
+          var fs2 = c2[0] - a2[0] >= 54 ? 15 : 13;
+          g.font = '700 ' + fs2 + 'px "Noto Sans KR","Malgun Gothic",sans-serif';
+          var w2 = g.measureText(t2).width + 6;
+          if (placed3.some(function (q) { return Math.abs(q[0] - tx2) < (q[2] + w2) / 2 && Math.abs(q[1] - ty2) < 16; })) return;
+          placed3.push([tx2, ty2, w2]);
+          g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.9)'; g.strokeText(t2, tx2, ty2); g.fillStyle = '#111'; g.fillText(t2, tx2, ty2);
+        });
+        own.forEach(function (p) { var b3 = bboxOfRings(p.rings), a3 = px(b3.minx, b3.maxy), c3 = px(b3.maxx, b3.miny), tx3 = (a3[0] + c3[0]) / 2, ty3 = (a3[1] + c3[1]) / 2, t3 = p.no + (p.mok || ''); g.font = '900 17px "Noto Sans KR","Malgun Gothic",sans-serif'; g.lineWidth = 4; g.strokeStyle = 'rgba(191,224,247,.95)'; g.strokeText(t3, tx3, ty3); g.fillStyle = '#111'; g.fillText(t3, tx3, ty3); });
+        g.fillStyle = '#111'; g.font = '900 24px "Noto Sans KR","Malgun Gothic",sans-serif'; g.fillText('N', W - 34, 30);
+        g.beginPath(); g.moveTo(W - 34, 42); g.lineTo(W - 46, 118); g.lineTo(W - 34, 104); g.lineTo(W - 22, 118); g.closePath(); g.fill();
+      } else if (want === 'plan') { /* 698 — 확인도면 원틀: 실제 용도지역 색도면 + 지적 경계 + 주변 지번 + 해당 필지 오렌지 경계·빨간 원. 배지·방위·축척막대는 넣지 않는다(범례·축척은 양식 칸에) */
         var uses2 = (u.use || []).filter(function (x) { return x.law === '국토법'; });
         var zone = (uses2.filter(function (x) { return /(주거|상업|공업|녹지|관리|농림|자연환경보전)지역$/.test(String(x.nm || '').trim()); })[0] || uses2[0] || {}).nm || '';
         g.fillStyle = '#e8e8e8'; g.fillRect(0, 0, W, H);
@@ -3783,13 +3810,26 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
         return one(u, 'plan'); /* 698 — 확인도면은 위성이 아니라 지적 경계·주변 지번·지역지구 색 도면(원틀) */
       }));
     }
+    /* 698 정정 — 지적도 쪽 그림도 확인도면처럼 이웃 필지를 받아 그린다(주변 지번 포함). 실패하면 기존 경계 도면으로 떨어진다 */
+    function hbJijeokImgs(c) {
+      HB.jjCache = HB.jjCache || {};
+      return Promise.all((c.group || []).map(function (u) {
+        var hit = u.pnu && HB.jjCache[u.pnu];
+        if (hit && !u.jijeokImg) u.jijeokImg = hit;
+        if (u.jijeokImg || !u.rings || !u.rings.length) return null;
+        return paintSheetMap({ u: u, all: [u] }, 150, 183, 'jijeok').then(function (r) {
+          if (!r || !r.cv) return false;
+          try { u.jijeokImg = r.cv.toDataURL('image/png'); if (u.pnu) HB.jjCache[u.pnu] = u.jijeokImg; return true; } catch (e) { return false; }
+        }).catch(function () { return false; });
+      }));
+    }
     function hbDocPages(c, keys) {
       var NAMES = { land: '토지·임야대장', bldg: '건축물대장', useplan: '토지이용계획확인서', jijeok: '지적도·임야도' };
       return keys.reduce(function (p, k) {
         return p.then(function (out) {
           /* 698 — 04는 기본 가로판, 미리보기에서 세로 원틀을 고르면 같은 쪽을 세로 A4로 바꾼다(쪽수 그대로). 나머지 서류는 가로 그대로 */
           var isPlan = k === 'useplan', port = (isPlan && HB.planOrient !== 'land') || k === 'jijeok';
-          return (isPlan ? hbPlanImgs(c) : Promise.resolve()).then(function () {
+          return (isPlan ? hbPlanImgs(c) : k === 'jijeok' ? hbJijeokImgs(c) : Promise.resolve()).then(function () {
             var h = UI.docHTML(c, k, isPlan ? (port ? 'port' : 'plan-land') : k === 'bldg' && HB.bldgOrig ? 'bldg-orig' : (k === 'land' && HB.landOne ? 'land-one' : 'land')); if (!h) return out;   /* 698 — 토지대장은 원본 한 쪽이 기본(6쪽 가로 합본) */
             var b = document.createElement('div'); b.innerHTML = h;
             Array.prototype.slice.call(b.querySelectorAll('.knone')).forEach(function (e) { if (e.parentNode) e.parentNode.removeChild(e); });
