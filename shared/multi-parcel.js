@@ -653,7 +653,7 @@
       }
       function draw1(rs, no, me) {
         var q = rs.map(function (r) { return r.map(pt); }), big = q.slice().sort(function (a, b) { return b.length - a.length; })[0];
-        var vis = big.map(function (v) { return [Math.max(0, Math.min(W, v[0])), Math.max(0, Math.min(H, v[1]))]; }), lp = blue ? labPt(q) : null, m = lp || mid(me ? big : vis), w0 = String(no || '').length * (me ? 13 : 9.5), inside = blue ? !!lp : me || hit(m, big);   /* 지적도 등본만 제 필지 안쪽 점에, 확인도면은 기존 그대로 */
+        var vis = big.map(function (v) { return [Math.max(0, Math.min(W, v[0])), Math.max(0, Math.min(H, v[1]))]; }), lp = blue ? labPt(q) : null, m = lp || mid(me ? big : vis), w0 = String(no || '').length * (me ? 17 : 13), inside = blue ? !!lp : me || hit(m, big);   /* 지적도 등본만 제 필지 안쪽 점에, 확인도면은 기존 그대로 */
         var tx = me ? m[0] : Math.max(w0 / 2 + 4, Math.min(W - w0 / 2 - 4, m[0])), ty = me ? m[1] + 6 : Math.max(16, Math.min(H - 6, m[1] + 6)), box = [tx - w0 / 2, ty - 15, tx + w0 / 2, ty + 3];   /* 650 — 글자가 도면 밖으로 잘리지 않게 안쪽으로 당긴다 */
         if (inside && !me && nearEdge(box, big)) {   /* 656 — 글자가 제 경계선을 가로지르면 조금 옮겨 본다(옮긴 자리도 필지 안이고 경계에 안 닿을 때만) */
           var tries = [[0, -10], [0, 10], [-w0 / 2, 0], [w0 / 2, 0], [0, -15], [0, 15]];
@@ -664,6 +664,7 @@
         }
         if (!me && inside && seen.some(function (b) { return box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]; })) inside = false;   /* 당긴 글자가 다른 지번을 덮으면 그리지 않는다 */
         if (blue && !me && inside && mainQ && hit([tx, ty - 6], mainQ)) inside = false;   /* 698 정정 — 이웃 지번이 대상 필지 안에 찍히지 않게 */
+        if (blue && !me && inside && !hit([tx, ty - 6], big)) inside = false;   /* 698 — 틀로 당긴 자리가 제 필지 밖이면 찍지 않는다(틀 끝 잘림 방지) */
         if (inside && no) seen.push(box);
         return q.map(function (r) { return '<polygon points="' + r.map(function (v) { return v.join(','); }).join(' ') + '" fill="' + (blue && me ? '#bfe0f7' : blue ? '#fff' : 'none') + '" stroke="' + (me && !blue ? '#ff6b00' : '#222') + '" stroke-width="' + (me && !blue ? 4 : me ? 2 : 1.2) + '" stroke-linejoin="round"/>'; }).join('')
           + (inside && no ? '<text x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="middle" font-size="' + (me ? 20 : 14) + '" fill="#000" paint-order="stroke" stroke="' + (blue && me ? '#bfe0f7' : '#fff') + '" stroke-width="' + (me ? 5 : 3.2) + '" stroke-linejoin="round">' + cell(no) + '</text>' : '') + (me && !blue ? '<circle cx="' + m[0].toFixed(1) + '" cy="' + m[1].toFixed(1) + '" r="48" fill="none" stroke="#000" stroke-width="1.6"/>' : '');
@@ -1390,7 +1391,7 @@
       var zone = zoneNames(u), zs = zonesIn(u), lim = null, w0 = waitOr(u, c, c.wait.book);
       zs.some(function (z) { var k = z.replace(/\s+/g, ''); return Object.keys(YL).some(function (n) { if (k.indexOf(n) === 0) lim = { z: z, b: YL[n][0], v: YL[n][1] }; return lim; }); });
       var jb = jibunOf(u, c), site = siteOf(u, c), one = Y[0] || {}, day = (C.filter(function (x) { return String(x.stdrYear) === String(u.gosi); })[0] || {}).pblntfDe, own = clean(L.posesnSeCodeNm);
-      return { w0: w0, L: L, jb: jb, site: site, mok: u.mok || '-', area: u.area || 0, areaT: u.area ? num(u.area, u.area % 1 ? 1 : 0) + '㎡ (' + num(u.area / PY) + '평)' : '-', zone: zone, lim: lim, unit: u.jiga || 0,
+      return { w0: w0, L: L, jb: jb, site: site, mok: u.mok || '-', area: u.area || 0, areaT: u.area ? num(u.area, u.area % 1 ? 1 : 0) + '㎡ (' + num(u.area / PY, 1) + '평)' : '-', zone: zone, lim: lim, unit: u.jiga || 0,
         jigaT: u.jiga ? num(u.jiga) + '원/㎡' + (pv != null ? ' (' + (pv >= 0 ? '+' : '') + num(pv, 1) + '%)' : '') : '-', tot: u.jiga && u.area ? won(u.jiga * u.area) : '-',
         book: w0 || clean(L.regstrSeCodeNm) || (u.ladMiss || !u.lad || !Object.keys(L).length ? ORIG : '-'), own: own ? own + (+L.cnrsPsnCo ? ' · 공유 ' + L.cnrsPsnCo + '명' : '') : ORIG,
         road: [c0.tpgrphHgCodeNm, c0.tpgrphFrmCodeNm, c0.roadSideCodeNm ? '도로 ' + c0.roadSideCodeNm : ''].map(clean).filter(Boolean).join(' · ') || '-', upd: clean(L.lastUpdtDt) || '-', scale: clean(L.ladFrtlScNm),
@@ -1512,7 +1513,7 @@
     function sumBook(c, res, port, o) {
       var bk = sheetBook(port), x0 = mm(12), many = c.parcels && c.parcels.length > 1 || c.mode === 'multi', L = many ? units(c) : null, u = many ? L[0] : c, F = facts5(c, u), G = mm(2.6), rh = mm(5.4), n = res.counts, jip = isJip(c);
       bk.name = '5대 요약'; bk.top = mm(40); var a = bk.cur(x0, port ? bk.W - mm(24) : mm(158)), r = port ? a : bk.cur(mm(176), mm(109)), t = many ? totals(c) : null;
-      var addr = many ? (c.mode === 'multi' && o.addr) || addrOf(c, u, F) + (L.length > 1 ? ' 외 ' + (L.length - 1) + '필지' : '') : addrOf(c, u, F), arT = many ? (t.area ? '합계 ' + num(t.area, 1) + '㎡ (' + num(t.area / PY) + '평)' : '') : F.area ? F.areaT : '';
+      var addr = many ? (c.mode === 'multi' && o.addr) || addrOf(c, u, F) + (L.length > 1 ? ' 외 ' + (L.length - 1) + '필지' : '') : addrOf(c, u, F), arT = many ? (t.area ? '합계 ' + num(t.area, 1) + '㎡ (' + num(t.area / PY, 1) + '평)' : '') : F.area ? F.areaT : '';
       bk.head = function (g) {
         g.fillStyle = '#0B1526'; g.fillRect(mm(8), mm(8), bk.W - mm(16), mm(15)); g.fillStyle = '#FF6B00'; g.fillRect(mm(8), mm(8), mm(6), mm(15));
         say(g, many ? '5대 요약 · 묶음 ' + L.length + '필지' : '5대 요약', mm(18), mm(17.7), 6.2, 900, '#fff'); say(g, '참고용 · 법적 효력 없음', bk.W - x0, mm(17), 2.9, 700, '#fff', 'right');

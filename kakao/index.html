@@ -550,7 +550,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20261228a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/shared/multi-parcel.js?v=20261229t"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261229u"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
 <script>
@@ -2384,11 +2384,15 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
           var fs2 = c2[0] - a2[0] >= 54 ? 15 : 13;
           g.font = '700 ' + fs2 + 'px "Noto Sans KR","Malgun Gothic",sans-serif';
           var w2 = g.measureText(t2).width + 6; if (c2[0] - a2[0] > w2 + 4) tx2 = Math.max(a2[0] + w2 / 2 + 2, Math.min(c2[0] - w2 / 2 - 2, tx2));
+          tx2 = Math.max(w2 / 2 + 4, Math.min(W - w2 / 2 - 4, tx2)); ty2 = Math.max(12, Math.min(H - 12, ty2));   /* 698 — 글자 너비만큼 틀 안으로 당긴다(오른쪽 끝 이웃 지번 잘림 원인: 중심만 18px 검사) */
+          var q3 = (it.rings || []).map(function (rr) { return rr.map(function (v) { return px(v[0], v[1]); }); });
+          if (!q3.some(function (rr) { return inRing3(tx2, ty2, rr); })) return;   /* 당긴 자리가 제 필지 밖이면 찍지 않는다 */
+          if (own.some(function (p) { return (p.rings || []).some(function (rr) { return inRing3(tx2, ty2, rr.map(function (v) { return px(v[0], v[1]); })); }); })) return;
           if (placed3.some(function (q) { return Math.abs(q[0] - tx2) < (q[2] + w2) / 2 && Math.abs(q[1] - ty2) < 16; })) return;
           placed3.push([tx2, ty2, w2]);
           g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.9)'; g.strokeText(t2, tx2, ty2); g.fillStyle = '#111'; g.fillText(t2, tx2, ty2);
         });
-        own.forEach(function (p, pi) { var b3 = bboxOfRings(p.rings), a3 = px(b3.minx, b3.maxy), c3 = px(b3.maxx, b3.miny), ce3 = ownLab3[pi] || cen3(p.rings), tx3 = ce3 ? ce3[0] : (a3[0] + c3[0]) / 2, ty3 = ce3 ? ce3[1] : (a3[1] + c3[1]) / 2, t3 = p.no + (p.mok || ''); g.font = '900 17px "Noto Sans KR","Malgun Gothic",sans-serif'; var w3 = g.measureText(t3).width + 6; if (c3[0] - a3[0] > w3 + 4) tx3 = Math.max(a3[0] + w3 / 2 + 2, Math.min(c3[0] - w3 / 2 - 2, tx3)); g.lineWidth = 4; g.strokeStyle = 'rgba(191,224,247,.95)'; g.strokeText(t3, tx3, ty3); g.fillStyle = '#111'; g.fillText(t3, tx3, ty3); });
+        own.forEach(function (p, pi) { var b3 = bboxOfRings(p.rings), a3 = px(b3.minx, b3.maxy), c3 = px(b3.maxx, b3.miny), ce3 = ownLab3[pi] || cen3(p.rings), tx3 = ce3 ? ce3[0] : (a3[0] + c3[0]) / 2, ty3 = ce3 ? ce3[1] : (a3[1] + c3[1]) / 2, t3 = p.no + (p.mok || ''); g.font = '900 17px "Noto Sans KR","Malgun Gothic",sans-serif'; var w3 = g.measureText(t3).width + 6; if (c3[0] - a3[0] > w3 + 4) tx3 = Math.max(a3[0] + w3 / 2 + 2, Math.min(c3[0] - w3 / 2 - 2, tx3)); tx3 = Math.max(w3 / 2 + 4, Math.min(W - w3 / 2 - 4, tx3)); ty3 = Math.max(14, Math.min(H - 14, ty3)); g.lineWidth = 4; g.strokeStyle = 'rgba(191,224,247,.95)'; g.strokeText(t3, tx3, ty3); g.fillStyle = '#111'; g.fillText(t3, tx3, ty3); });
         g.fillStyle = '#111'; g.font = '900 24px "Noto Sans KR","Malgun Gothic",sans-serif'; g.fillText('N', W - 34, 30);
         g.beginPath(); g.moveTo(W - 34, 42); g.lineTo(W - 46, 118); g.lineTo(W - 34, 104); g.lineTo(W - 22, 118); g.closePath(); g.fill();
       } else if (want === 'plan') { /* 698 — 확인도면 원틀: 실제 용도지역 색도면 + 지적 경계 + 주변 지번 + 해당 필지 오렌지 경계·빨간 원. 배지·방위·축척막대는 넣지 않는다(범례·축척은 양식 칸에) */
