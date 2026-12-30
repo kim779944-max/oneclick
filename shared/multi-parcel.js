@@ -1744,7 +1744,7 @@
           return K.cap(K.feat('LT_C_BLDGINFO', 'POINT(' + c.lon + ' ' + c.lat + ')', 5), 15000).catch(function () { bad.bldg = 1; return []; }).then(function (b) { return [r, b[0] && b[0].properties]; });
         }).then(function (x) {   /* 710 — 토지특성·지적도에 공시지가가 없으면 개별공시지가 원자료를 한 번 더 묻는다(/kakao/ 만) */
           if (!K.jigaFull) return x;
-          return K.jigaFull(pr.pnu, +pr.jiga || 0, pr.gosi_year || '', x[0][1], !!bad.char).then(function (p) { x[2] = p; return x; });
+          return K.jigaFull(pr.pnu, +pr.jiga || 0, pr.gosi_year || '', x[0][1], !!bad.char, rings).then(function (p) { x[2] = p; return x; });
         }).then(function (x) {
           var r = x[0], L = r[0][0] || {}, CH = r[1].slice().sort(function (a, b) { return String(b.stdrYear || '').localeCompare(String(a.stdrYear || '')); })[0] || {};
           var jp = x[2] || K.jigaPick(+pr.jiga || 0, pr.gosi_year || '', CH.pblntfPclnd, CH.stdrYear), ar = +L.lndpclAr || +CH.lndpclAr || 0, src = ar ? '토지대장' : '';
