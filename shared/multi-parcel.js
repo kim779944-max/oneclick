@@ -392,14 +392,14 @@
     function totals(c) {
       var g = good(c), ys = uniq(g.map(function (u) { return u.jiga ? u.gosi : ''; })).sort();
       var pn = g.filter(function (u) { return u.jiga && u.area; }).length, an = units(c).filter(function (u) { return !u.dup; }).length;   /* 710 — pn: 실제로 더한 필지 수 · miss: 공시지가를 못 받아 합계에서 빠진 필지 수 */
-      return { n: units(c).length, area: sum(g, function (u) { return u.area; }), jiga: sum(g, function (u) { return (u.jiga || 0) * (u.area || 0); }), yr: ys.join('·'), an: an, pn: pn, miss: an - pn };
+      return { nr: g.filter(function (u) { return !(u.jiga && u.area) && /미등재/.test(u.jigaWhy || ''); }).length, n: units(c).length, area: sum(g, function (u) { return u.area; }), jiga: sum(g, function (u) { return (u.jiga || 0) * (u.area || 0); }), yr: ys.join('·'), an: an, pn: pn, miss: an - pn };
     }
     var LIST = {
       land: function (c) {
         var t = totals(c);
         return { cols: ['지번', '지목', '면적(㎡)', '면적(평)', '공시지가(원/㎡)', '기준연도', '소유/구분', '변동일/비고'], r: [2, 3, 4], count: '총 ' + t.n + '필지',
           rows: units(c).map(function (u) { return off(u, 8) || [u.no, u.mok || '미확인', u.area ? num(u.area, 1) : '미확인', u.area ? num(u.area / PY, 1) : '미확인', u.jiga ? num(u.jiga) : '미확인', u.jiga && u.gosi || '—', '미조회', [u.moved || ''].concat(tag(u)).filter(Boolean).join(' · ') || '—']; }),
-          foot: '총 ' + t.n + '필지 · 면적 합계 ' + (t.area ? ar(t.area) : '미확인') + ' · 공시지가 합계 ' + (t.jiga ? won(t.jiga) + (t.yr ? '(' + t.yr + ')' : '') + (t.miss ? ' — ' + t.an + '필지 중 ' + t.pn + '필지 합계(' + t.miss + '필지 미조회)' : '') : '미확인') };
+          foot: '총 ' + t.n + '필지 · 면적 합계 ' + (t.area ? ar(t.area) : '미확인') + ' · 공시지가 합계 ' + (t.jiga ? won(t.jiga) + (t.yr ? '(' + t.yr + ')' : '') + (t.miss ? ' — ' + t.an + '필지 중 ' + t.pn + '필지 합계(' + (t.nr ? t.nr + '필지 미등재' : '') + (t.miss - t.nr ? (t.nr ? ' · ' : '') + (t.miss - t.nr) + '필지 미조회' : '') + ')' : '') : '미확인') };
       },
       bldg: function (c) {
         var rows = [], n = 0, tot = 0, V = '미확인(정부24 원본)';
@@ -1553,7 +1553,7 @@
         if (on.useplan) T('③ 토지이용계획', L.map(function (x) { var f = facts5(c, x), z = dedupeUses(x.use); return S0(x, 3) || (z.length ? [V7(f.jb, { bold: 1 }), V7(uniq(z.map(function (q) { return q.nm; })).slice(0, 2).join(' · ') + (z.length > 2 ? ' 외 ' + (z.length - 2) + '건' : '')), V7(f.lim ? f.lim.b + '% · ' + f.lim.v + '% 이하' : '-')] : [V7(f.jb, { bold: 1 }), V7('미조회 (토지이음 원본 확인)', { span: 2 })]); }), [.16, .56, .28], [B9('지번'), B9('지역·지구·구역'), B9('건폐율·용적률 한도')]);
         /* 710 — 합계는 실제로 더한 필지 수를 그대로 적는다. 한 필지라도 빠지면 '총 N필지'라고 쓰지 않는다 */
         T('④ 개별공시지가', L.map(function (x) { var f = facts5(c, x), w0 = S0(x, 4); if (w0) return w0; if (x.dup) return [V7(f.jb, { bold: 1 }), V7('중복 — 합계 제외', { span: 3 })];
-          return x.jiga && x.area ? [V7(f.jb, { bold: 1 }), V7(f.yr), V7(num(f.unit) + '원/㎡', { a: 'right' }), V7(f.tot + (x.calc ? ' (지적도 면적)' : ''), { a: 'right' })] : [V7(f.jb, { bold: 1 }), V7('미조회' + (x.jiga ? ' — 면적 자료 없음' : x.jigaWhy ? ' — ' + x.jigaWhy : '') + ' · 합계에서 빠짐', { span: 3 })]; })
+          return x.jiga && x.area ? [V7(f.jb, { bold: 1 }), V7(f.yr), V7(num(f.unit) + '원/㎡', { a: 'right' }), V7(f.tot + (x.calc ? ' (지적도 면적)' : ''), { a: 'right' })] : [V7(f.jb, { bold: 1 }), V7((/미등재/.test(x.jigaWhy || '') ? '미등재' : '미조회') + (x.jiga ? ' — 면적 자료 없음' : x.jigaWhy ? ' — ' + x.jigaWhy.replace(/^공시지가 미등재/, '개별공시지가가 공시되지 않은 필지') : '') + ' · 합계에서 빠짐', { span: 3 })]; })
           .concat([[B9(t.miss ? '일부 합계' : '합계'), V7(t.miss ? t.an + '필지 중 ' + t.pn + '필지' : '총 ' + t.pn + '필지'), V7(t.miss ? t.miss + '필지 미조회' : t.yr ? t.yr + '년' : '-', { a: 'right' }), V7(t.pn ? won(t.jiga) : '미조회', { a: 'right', bold: 1 })]]), [.16, .2, .3, .34]);
         if (on.deed) T('⑤ 등기부', deedRows(c));
       } else {
