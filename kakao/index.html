@@ -628,7 +628,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20261229a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/shared/multi-parcel.js?v=20261230-714"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261230-714b"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script>
 <script src="/shared/give-sheet.js?v=20261229a"></script><!-- 703 — 손님에게 보내기(/give/ 연동) --><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
@@ -2418,7 +2418,15 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
       return Promise.all(jobs).then(function () { return !miss; });
     }
     var dA = H / 2 * 156543.03392 * Math.cos(cy * RAD) / Math.pow(2, z) / 111132, dO = W / 2 * 156543.03392 / Math.pow(2, z) / 111320, key = [cx, cy, z, W, H].join('|'), C = K.state, near = (C._sm = C._sm || {});
-    near[key] = near[key] || cap(K.feat('LP_PA_CBND_BUBUN', 'BOX(' + [cx - dO, cy - dA, cx + dO, cy + dA].join(',') + ')', 300), 60000).then(mapItems).catch(function () { delete near[key]; return (C.around || []).map(function (a) { return { pnu: a.pnu, no: split(a.no).no, rings: a.rings }; }); });
+    function featBox(data, size) {   /* 714후속 — vworld BOX 10km² 상한: 격자 분할(칸마다 9km² 이하) 조회 후 합침 */
+      var wKm = 2 * dO * 111.32 * Math.cos(cy * RAD), hKm = 2 * dA * 110.57, nx = Math.max(1, Math.ceil(wKm / 3)), ny = Math.max(1, Math.ceil(hKm / 3)), jobs = [];
+      for (var ix = 0; ix < nx; ix++) for (var iy = 0; iy < ny; iy++) (function (ix, iy) {
+        var x1 = cx - dO + 2 * dO * ix / nx, x2 = cx - dO + 2 * dO * (ix + 1) / nx, y1 = cy - dA + 2 * dA * iy / ny, y2 = cy - dA + 2 * dA * (iy + 1) / ny;
+        jobs.push(cap(K.feat(data, 'BOX(' + [x1, y1, x2, y2].join(',') + ')', size), 60000).catch(function () { return []; }));
+      })(ix, iy);
+      return Promise.all(jobs).then(function (a) { var seen = {}, out = []; [].concat.apply([], a).forEach(function (f) { var pr = f.properties || {}, k2 = pr.pnu || pr.mgmBldrgstPk || JSON.stringify(f.geometry || {}).slice(0, 200); if (!seen[k2]) { seen[k2] = 1; out.push(f); } }); return out; });
+    }
+    near[key] = near[key] || featBox('LP_PA_CBND_BUBUN', 300).then(mapItems).catch(function () { delete near[key]; return (C.around || []).map(function (a) { return { pnu: a.pnu, no: split(a.no).no, rings: a.rings }; }); });
     /* 698 정정4 — 확인도면 색도면: 브이월드 용도지역 폴리곤(LT_C_UQ111 도시·112 관리·113 농림·114 자연환경보전)을
        실제로 받아 그 경계대로 칠한다. 색은 지역지구 이름별 표시색이고, 범례는 도면에 실제로 칠한 이름만 넘긴다. */
     function zoneColor(nm) {
@@ -2440,9 +2448,9 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
     }
     var zp = null;
     if (want === 'plan') {
-      var zc2 = (C._zp = C._zp || {}), box2 = 'BOX(' + [cx - dO, cy - dA, cx + dO, cy + dA].join(',') + ')';
+      var zc2 = (C._zp = C._zp || {});
       zp = zc2[key] || (zc2[key] = Promise.all([['LT_C_UQ111', '도시지역'], ['LT_C_UQ112', '관리지역'], ['LT_C_UQ113', '농림지역'], ['LT_C_UQ114', '자연환경보전지역']].map(function (L) {
-        return cap(K.feat(L[0], box2, 100), 60000).then(function (fs) {
+        return featBox(L[0], 100).then(function (fs) {
           return (fs || []).map(function (f) {
             var pr = f.properties || {}, nm = '';
             ['uname', 'uq_nm', 'name', 'nm', 'prposAreaDstrcCodeNm', 'zone_nm', 'ls_nm'].forEach(function (k) { if (!nm && pr[k]) nm = String(pr[k]).trim(); });
@@ -4122,6 +4130,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
           return (isPlan ? hbPlanImgs(ck) : k === 'jijeok' ? hbJijeokImgs(ck) : k === 'air' ? hbAirImgs(ck) : Promise.resolve()).then(function () {
             var h = UI.docHTML(ck, k, isPlan ? (port ? 'port' : 'plan-land') : k === 'bldg' && HB.bldgOrig ? 'bldg-orig' : (k === 'land' && HB.landOne ? 'land-one' : 'land')); if (!h) return out;   /* 698 — 토지대장은 원본 한 쪽이 기본(6쪽 가로 합본) */
             var b = document.createElement('div'); b.innerHTML = h;
+            if (k === 'bldg') { var seenPg = {}; Array.prototype.slice.call(b.querySelectorAll('.kdoc')).forEach(function (e) { var hk = (e.textContent || '').replace(/\s+/g, ' ').trim(); if (hk && seenPg[hk]) e.parentNode.removeChild(e); else if (hk) seenPg[hk] = 1; }); }   /* 714후속 — 같은 건축물대장 쪽 해시 중복 제거 */
             var nones = Array.prototype.slice.call(b.querySelectorAll('.knone'));
             var multi = c.mode === 'multi' || (c.group || []).length > 1;   /* 710 — 묶음: 못 받은 필지는 조용히 빼지 않고 그 자리에 '미조회' 쪽을 낸다 */
             function note(title, lines) {

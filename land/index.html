@@ -581,16 +581,22 @@ function bboxOf(rings){
   return b;
 }
 function parcelRange(b){
-  var url=DATA+'?service=data&request=GetFeature&version=2.0&data=LP_PA_CBND_BUBUN'
-    +'&key='+encodeURIComponent(S.key)+'&domain='+DOMAIN+'&format=json&size=300&page=1&geometry=true&attribute=true&crs=EPSG:4326'
-    +'&geomFilter='+encodeURIComponent('BOX('+b.minx.toFixed(6)+','+b.miny.toFixed(6)+','+b.maxx.toFixed(6)+','+b.maxy.toFixed(6)+')');
-  return withRetry(function(){return jsonp(url,14000)},2,[700]).then(function(r){
-    if(st(r)!=='OK') return [];
-    var fs=(r.response.result&&r.response.result.featureCollection&&r.response.result.featureCollection.features)||[];
-    var out=[];
-    for(var i=0;i<fs.length;i++){ var it=featToItem(fs[i],(b.miny+b.maxy)/2); if(it) out.push(it) }
-    return out;
-  });
+  /* 714후속 — vworld BOX 10km² 상한: 격자 분할(칸마다 9km² 이하) 조회 후 pnu로 합침 */
+  var midy=(b.miny+b.maxy)/2, wKm=(b.maxx-b.minx)*111.32*Math.cos(midy*Math.PI/180), hKm=(b.maxy-b.miny)*110.57;
+  var nx=Math.max(1,Math.ceil(wKm/3)), ny=Math.max(1,Math.ceil(hKm/3)), jobs=[];
+  for(var ix=0;ix<nx;ix++) for(var iy=0;iy<ny;iy++) (function(ix,iy){
+    var c={minx:b.minx+(b.maxx-b.minx)*ix/nx,maxx:b.minx+(b.maxx-b.minx)*(ix+1)/nx,miny:b.miny+(b.maxy-b.miny)*iy/ny,maxy:b.miny+(b.maxy-b.miny)*(iy+1)/ny};
+    var url=DATA+'?service=data&request=GetFeature&version=2.0&data=LP_PA_CBND_BUBUN'
+      +'&key='+encodeURIComponent(S.key)+'&domain='+DOMAIN+'&format=json&size=300&page=1&geometry=true&attribute=true&crs=EPSG:4326'
+      +'&geomFilter='+encodeURIComponent('BOX('+c.minx.toFixed(6)+','+c.miny.toFixed(6)+','+c.maxx.toFixed(6)+','+c.maxy.toFixed(6)+')');
+    jobs.push(withRetry(function(){return jsonp(url,14000)},2,[700]).then(function(r){
+      if(st(r)!=='OK') return [];
+      var fs=(r.response.result&&r.response.result.featureCollection&&r.response.result.featureCollection.features)||[], out=[];
+      for(var i=0;i<fs.length;i++){ var it=featToItem(fs[i],midy); if(it) out.push(it) }
+      return out;
+    }).catch(function(){ return [] }));
+  })(ix,iy);
+  return Promise.all(jobs).then(function(a){ var seen={},out=[]; a.forEach(function(l){ l.forEach(function(it){ var k=it.pnu||it.addr; if(!seen[k]){seen[k]=1;out.push(it)} }) }); return out; });
 }
 /* ---------- 토지대장 공부면적(지목·면적) ---------- */
 function landInfo(pnu){
