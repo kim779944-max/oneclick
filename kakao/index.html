@@ -377,6 +377,10 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
 #kDeed .toolbtn[aria-expanded=true]{border-color:var(--acc)!important}
 /* 703 후속2 — 하단 버튼 글자 넘침 방지 */
 #kSvPick,#kGive{flex:1.35 1 0;padding:4px 3px;font-size:13px;line-height:1.3}
+/* 709 — 미리보기 줄바꿈 방지·주황 주 행동 1개(미리보기) */
+#kSvRow .svb,#kSvPickRow .svb{white-space:nowrap;overflow-wrap:normal}
+#kCta,#kToDiag,#kToAppr{background:var(--panel);border:1px solid var(--line);color:var(--ink)}
+@media(max-width:480px){.hb-mapstick .mapst{max-width:calc(100% - 104px);padding:3px 6px;font-size:10.5px}}
 /* 703 — PC 2단(≥1024px): 왼쪽 60% 진단표 / 오른쪽 40% 고정(미리보기·손님에게 보내기·등기부 도구). 폰 1열 유지 */
 @media (min-width:1024px){
   main#kakao{max-width:1400px}
@@ -399,6 +403,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
     <p class="err" id="kErr" role="alert" hidden></p>
     <p class="hint kgo"><a href="#" id="kDeedOnly" class="ka-only">등기부로 보증금 지킴이 →</a><a href="#" id="hbOpen">한방발급 →</a><a href="#" id="kAdmOpen">관리자</a></p>
     <p class="hint">등기부 1통 2,000원 · 토지+건물 2통 2,300원</p>
+    <button type="button" class="btn2" id="kGive1">손님에게 보내기</button>
     <div id="kAdmBox" hidden>
       <label class="t" for="kAdmPin">대표님 전용 번호 (관리자 모드)</label>
       <input type="password" id="kAdmPin" inputmode="numeric" autocomplete="off" placeholder="번호를 넣어 주세요">
@@ -4453,7 +4458,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
   }, 80);
 
   /* 703 — 손님에게 보내기: 현재 진단 주소 링크를 복사하고 /give/ 시트를 연다 */
-  (function(){ ['#kGive','#hbGive'].forEach(function(sel){ var b=$(sel); if(!b) return; b.addEventListener('click',function(){
+  (function(){ ['#kGive','#hbGive','#kGive1'].forEach(function(sel){ var b=$(sel); if(!b) return; b.addEventListener('click',function(){
     var addr=(K.state&&(K.state.refined||K.state.addr))||($('#kAddr')&&$('#kAddr').value.trim())||'';
     var url='https://autooneclick.com/kakao/'+(addr?('?q='+encodeURIComponent(addr)):'');
     var txt='[KTS 원클릭] 1초 진단'+(addr?(' — '+addr):'')+'\n'+url;

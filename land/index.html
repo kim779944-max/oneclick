@@ -1041,7 +1041,7 @@ function paintList(){
       h.push('<div class="li '+(it.state==='in'?'in':'out')+'">'
         +'<div class="lin"><b>'+esc((it.jm==='산'?'산 ':'')+it.jibun)+'</b>'
         +(it.jmok||it.jmokHint?'<i>'+esc(it.jmok||it.jmokHint)+'</i>':'')
-        +'<span><b>'+num(a,0)+'㎡</b> · '+num(pyeong(a))+'평 <b style="font-weight:800">'+tag+'</b>'
+        +'<span><b>'+num(a,0)+'㎡</b> · '+num(pyeong(a),1)+'평 <b style="font-weight:800">'+tag+'</b>'
         +(it.official&&it.area?'<span style="font-size:10.5px"> (도면 '+num(it.area,0)+'㎡)</span>':'')+'</span>'
         +(sub2?'<span style="font-size:10.5px;color:#8FA3BF">'+sub2+'</span>':'')+'</div>'
         +'<div class="lis">'
@@ -1600,7 +1600,7 @@ function drawAreaSheet(d,mp,L){
   g.strokeStyle='#111'; g.lineWidth=3; g.beginPath(); g.moveTo(M+20,M+74); g.lineTo(W-M-20,M+74); g.stroke();
   var tot={area:0,pyeong:0,val:0};
   rows.forEach(function(r){ tot.area+=r.area||0; tot.pyeong+=pyeong(r.area||0); tot.val+=r.val||0 });
-  sf(g,20,1); g.fillText('담은 필지 '+rows.length+'필지  ·  합계 '+num(tot.area,0)+'㎡ ('+num(pyeong(tot.area))+'평)'
+  sf(g,20,1); g.fillText('담은 필지 '+rows.length+'필지  ·  합계 '+num(tot.area,0)+'㎡ ('+num(pyeong(tot.area),1)+'평)'
     +((SL.on&&SL.avg!=null&&isFinite(SL.avg))?('  ·  평균 경사도 '+SL.avg.toFixed(1)+'°'):''),M+20,M+110);
   if(tot.val){ g.textAlign='right'; sf(g,17,0,'#333'); g.fillText('공시지가 총액 '+num(Math.round(tot.val))+'원',W-M-20,M+110); g.textAlign='left' }
   /* 지도 — A4 가로 폭에 맞춘 대형 가로 직사각형 */
@@ -2101,7 +2101,7 @@ function buildGb(){
     for(var i2=0;i2<S.order.length;i2++){ var it2=S.sel[S.order[i2]]; if(it2&&it2.state==='in'){ first=it2; break } }
     var rows=[];
     if(v) rows.push(['지번',(v.regstrSeCodeNm==='임야대장'?'산 ':'')+(v.mnnmSlno||'')+' · '+v.lndcgrCodeNm]);
-    if(v&&v.lndpclAr) rows.push(['면적',num(+v.lndpclAr,0)+'㎡ ('+num(pyeong(+v.lndpclAr))+'평) · '+v.regstrSeCodeNm]);
+    if(v&&v.lndpclAr) rows.push(['면적',num(+v.lndpclAr,0)+'㎡ ('+num(pyeong(+v.lndpclAr),1)+'평) · '+v.regstrSeCodeNm]);
     if(first&&first.yongdo) rows.push(['용도지역',first.yongdo]);
     if(pf.length) rows.push(['공시지가',num(+pf[0].pblntfPclnd)+'원/㎡ ('+(pf[0].stdrYear||'')+'년)']);
     rows.push(['PNU',pnu]);

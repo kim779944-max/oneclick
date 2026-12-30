@@ -139,7 +139,7 @@ gl_FragColor=vec4(haze(mix(day(c0,p),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0
   function time() {
     var m = Math.floor(T), y = new Date(Date.now() + 324e5).getUTCFullYear(), a = sun(y, md[0], md[1], m).alt, p = function (x) { return (x < 10 ? '0' : '') + x; };
     $('lb').textContent = p(Math.floor(m / 60)) + ':' + p(m % 60);
-    $('lm').textContent = mode === 'auto' ? md[0] + '월 ' + md[1] + '일 하루 · 해 ' + (a > 0 ? '높이 ' + a.toFixed(0) + '°' : '진 뒤') + ' · 창 불빛은 연출입니다' + (NS ? code() : '') : a > 0 ? md[0] + '월 ' + md[1] + '일 · 해 높이 ' + a.toFixed(0) + '° · 실제 건물 모형으로 본 참고용 그림자입니다' : md[0] + '월 ' + md[1] + '일 · 해가 떠 있지 않은 시각입니다';
+    $('lm').textContent = mode === 'auto' ? md[0] + '월 ' + md[1] + '일 하루 · 해 ' + (a > 0 ? '높이 ' + a.toFixed(0) + '°' : '진 뒤') + ' · 창 불빛은 연출입니다' : a > 0 ? md[0] + '월 ' + md[1] + '일 · 해 높이 ' + a.toFixed(0) + '° · 실제 건물 모형으로 본 참고용 그림자입니다' : md[0] + '월 ' + md[1] + '일 · 해가 떠 있지 않은 시각입니다';
     if (!play || Math.abs(+$('lr').value - m) >= 1) $('lr').value = m;
     if (!v) return; v.clock.currentTime = C.JulianDate.fromDate(new Date(Date.UTC(y, md[0] - 1, md[1], 0, 0) + T * 6e4 - 324e5));
     /* 해 높이에 따라 낮→노을→밤이 이어진다. 해가 낮으면 그림자를 끄고 불을 켠다 */
@@ -296,7 +296,6 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     var x = s.context; if (x.fragmentDepth && !Q.get('nolog')) { if (!s.logarithmicDepthBuffer) s.logarithmicDepthBuffer = true; }
     else { if (s.logarithmicDepthBuffer) s.logarithmicDepthBuffer = false; s.farToNearRatio = 1e9; v.camera.frustum.near = Math.max(1, Math.min(40, (v.camera.positionCartographic.height - g0) * .06)); }
   }
-  function code() { var l = s._view.frustumCommandsList; return ' [' + (s.logarithmicDepthBuffer ? 'L' : 'H') + (s.context.fragmentDepth ? 1 : 0) + (s.context.depthTexture ? 1 : 0) + '·' + l.length + '·' + (+(v.resolutionScale || 1).toFixed(2)) + '·' + lv + ']'; }
   /* 폰용 힘 조절: 0=기본 → 3=가장 가볍게. 화면이 밀리면 한 단계씩 내린다 */
   var lv = 0, QL = null, gap = 0, last = 0, cnt = 0;
   function flow() { return K > .5 && tv && tv.z > 20 && Math.hypot(v.camera.positionCartographic.longitude * 180 / Math.PI - 126.98823, v.camera.positionCartographic.latitude * 180 / Math.PI - 37.55117) < .035; }
