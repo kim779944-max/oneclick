@@ -356,6 +356,7 @@ body:not(.has-items) .need-items{display:none!important}
   <div class="btnrow">
     <button class="btn main need-sel" type="button" id="printA4">A4 1장 저장·인쇄</button>
     <button class="btn need-sel" type="button" id="copyAddr">주소 복사</button>
+    <button class="btn main need-sel" type="button" id="goHanbang">5대 공부 출력</button>
   </div>
 
   <section class="card">
@@ -2238,6 +2239,11 @@ $('#pvPrint').addEventListener('click',printSheet);
 $('#pvS').addEventListener('dblclick',function(e){ if(e.target&&e.target.id==='pvImg'){ pvZoom(PV.z>1.3?-0.6:0.8) } });
 document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&$('#pv').classList.contains('on')) closePv() });
 $('#printA4').addEventListener('click',openSheet);
+$('#goHanbang').addEventListener('click',function(){ /* 713 — 담은 필지 전체를 한방발급에 그대로 넘긴다 */
+  var list=addrList(); if(!list.length){ toast('먼저 필지를 담아 주세요'); return }
+  var qs=list.map(function(x){ return (x.pre?x.pre+' ':'')+x.jb }).join('|');
+  location.href='/kakao/?hanbang=1&from=land&q='+encodeURIComponent(qs);
+});
 $('#copyAddr').addEventListener('click',function(){
   var list=addrList(); if(!list.length){ toast('먼저 필지를 담아 주세요'); return }
   var r=addrText(list);

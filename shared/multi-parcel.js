@@ -1556,7 +1556,7 @@
         /* 710 — 합계는 실제로 더한 필지 수를 그대로 적는다. 한 필지라도 빠지면 '총 N필지'라고 쓰지 않는다 */
         T('④ 개별공시지가', L.map(function (x) { var f = facts5(c, x), w0 = S0(x, 4); if (w0) return w0; if (x.dup) return [V7(f.jb, { bold: 1 }), V7('중복 — 합계 제외', { span: 3 })];
           return x.jiga && x.area ? [V7(f.jb, { bold: 1 }), V7(f.yr), V7(num(f.unit) + '원/㎡', { a: 'right' }), V7(f.tot + (x.calc ? ' (지적도 면적)' : ''), { a: 'right' })] : [V7(f.jb, { bold: 1 }), V7((/미등재/.test(x.jigaWhy || '') ? '미등재' : '미조회') + (x.jiga ? ' — 면적 자료 없음' : x.jigaWhy ? ' — ' + x.jigaWhy.replace(/^공시지가 미등재/, '개별공시지가가 공시되지 않은 필지') : '') + ' · 합계에서 빠짐', { span: 3 })]; })
-          .concat([[B9(t.miss ? '일부 합계' : '합계'), V7(t.miss ? t.an + '필지 중 ' + t.pn + '필지' : '총 ' + t.pn + '필지'), V7(t.miss ? t.miss + '필지 미조회' : t.yr ? t.yr + '년' : '-', { a: 'right' }), V7(t.pn ? won(t.jiga) : '미조회', { a: 'right', bold: 1 })]]), [.16, .2, .3, .34]);
+          .concat([[B9(t.miss ? '일부 합계' : '합계'), V7(t.miss ? t.an + '필지 중 ' + t.pn + '필지' : '총 ' + t.pn + '필지'), V7(t.miss ? ((t.nr ? t.nr + '필지 미등재' : '') + (t.miss - t.nr ? (t.nr ? ' · ' : '') + (t.miss - t.nr) + '필지 미조회' : '')) : t.yr ? t.yr + '년' : '-', { a: 'right' }), V7(t.pn ? won(t.jiga) : '미조회', { a: 'right', bold: 1 })]]), [.16, .2, .3, .34]);
         if (on.deed) T('⑤ 등기부', deedRows(c));
       } else {
         if (on.land) T('① ' + ladT(c, [u]), [[B9('지번'), V7(F.jb, { bold: 1 }), B9('지목'), V7(F.mok)], [B9('면적'), V7(F.areaT, { bold: 1 }), B9('소유구분'), V7(F.own)], [B9('공시지가'), V7(F.jigaT), B9('공시 총액'), V7(F.tot)], [B9('용도지역'), V7(F.zone), B9('지형·도로'), V7(F.road)]]);
