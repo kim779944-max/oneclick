@@ -86,7 +86,11 @@
   function goBack(cfg) {
     if (cfg && cfg.backHref) { w.location.href = cfg.backHref; return; }
     var ref = ''; try { ref = d.referrer || ''; } catch (e) { }
-    var same = ref && ref.indexOf(w.location.origin) === 0;
+    var same = false;
+    if (ref && ref.indexOf(w.location.origin) === 0) {
+      try { same = (new URL(ref, w.location.href)).pathname !== w.location.pathname; } catch (e) { same = true; }
+    }
+    /* 같은 도메인의 다른 화면에서 들어왔을 때만 브라우저 뒤로. 직접 진입·같은 화면 리다이렉트(버전 가드)는 홈으로 */
     if (same && w.history.length > 1) w.history.back();
     else w.location.href = '/';
   }
