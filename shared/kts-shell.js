@@ -103,7 +103,7 @@
     ti.querySelector('b').textContent = cfg.title || '';
     frag.appendChild(ti);
 
-    if (statusNode) frag.appendChild(statusNode);
+    if (statusNode) { statusNode.className = 'ktsh-st'; frag.appendChild(statusNode); }
 
     var mn = d.createElement('a'); mn.className = 'ktsh-btn ktsh-menu'; mn.href = '/'; mn.textContent = '전체 메뉴';
     mn.setAttribute('aria-label', '전체 메뉴 — KTS 원클릭 허브');
