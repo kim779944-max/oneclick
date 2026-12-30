@@ -546,6 +546,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
     <a class="back" href="#" id="hbBack">← 뒤로가기</a>
     <h1>여러 필지 서류 한방에 뽑기</h1>
     <p class="hb-sub">지도에서 필지를 눌러 담고, 서류를 체크한 것만 한 번에 뽑습니다.</p>
+    <button type="button" class="btn2" id="hbGive">손님에게 보내기</button>
 
     <div class="card">
       <p class="hb-h">① 필지 담기</p>
@@ -600,7 +601,6 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
       <button type="button" class="btn" id="hbPay" hidden>한방 결제하기</button>
       <p class="hb-msg" id="hbMsg" role="status" hidden></p>
       <button type="button" class="btn2" id="hbRunFree" hidden>무료 열람분만 지금 뽑기</button>
-      <button type="button" class="btn2" id="hbGive">손님에게 보내기</button>
       <p class="hb-prog" id="hbProg" aria-live="polite"></p>
     </div>
     <p class="note">공개 공공자료 기반 열람·브리핑용이며 공식 직인 문서가 아닙니다. 입력한 주소·담은 필지는 이 화면 안에서만 쓰고 저장하지 않습니다.</p>
@@ -2404,7 +2404,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
             var pr = f.properties || {}, nm = '';
             ['uname', 'uq_nm', 'name', 'nm', 'prposAreaDstrcCodeNm', 'zone_nm', 'ls_nm'].forEach(function (k) { if (!nm && pr[k]) nm = String(pr[k]).trim(); });
             if (!nm) Object.keys(pr).forEach(function (k) { var v = String(pr[k] || '').trim(); if (!nm && /(주거|상업|공업|녹지|관리|농림|자연환경보전|도시)지역$|지구$|구역$/.test(v)) nm = v; });
-            return { nm: nm || L[1], rings: featRings(f) };
+            var zr = featRings(f); return { nm: nm || L[1], rings: zr, bb: zr.length ? bboxOfRings(zr) : null };
           }).filter(function (x) { return x.rings.length; });
         }).catch(function () { return []; });
       })).then(function (a) { return [].concat.apply([], a); }));
@@ -3713,7 +3713,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
       h += '<div><i style="background:#ff6b00"></i>담은 필지</div><div><i style="background:#fff"></i>필지 경계·지번</div>';
       return h;
     }
-    function hbLegendSync() { var e = hbEl('hbMapLegend'); if (!e) return; e.hidden = !HB.mapLegend; if (HB.mapLegend) e.innerHTML = hbLegendHtml(); var b = hbEl('hbMapLg'); if (b) b.setAttribute('aria-pressed', String(!!HB.mapLegend)); }
+    function hbLegendSync() { var e = hbEl('hbMapLegend'); if (!e) return; e.hidden = !HB.mapLegend; if (HB.mapLegend) { var lh = hbLegendHtml(); if (e._lh !== lh) { e._lh = lh; e.innerHTML = lh; } } var b = hbEl('hbMapLg'); if (b) b.setAttribute('aria-pressed', String(!!HB.mapLegend)); }
     function hbZoneColor(nm) {
       nm = String(nm || '');
       if (/상업/.test(nm)) return '#f28bb4'; if (/공업/.test(nm)) return '#b39ddb';
@@ -3733,9 +3733,10 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
         g.fillStyle = '#e8e8e8'; g.fillRect(0, 0, W, H); g.lineJoin = 'round';
         var legend = [];
         function pp(rs) { g.beginPath(); rs.forEach(function (rr) { rr.forEach(function (v, i) { var q = px(v[0], v[1]); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.closePath(); }); }
-        zones.forEach(function (zn) { pp(zn.rings); g.fillStyle = hbZoneColor(zn.nm); g.globalAlpha = .88; g.fill(); g.globalAlpha = 1; g.strokeStyle = 'rgba(60,60,60,.55)'; g.lineWidth = 1.4; g.stroke(); if (!legend.some(function (x) { return x.nm === zn.nm; })) legend.push({ nm: zn.nm, c: hbZoneColor(zn.nm) }); });
+        var vb = { minx: x2lon(x0, z), maxx: x2lon(x0 + W, z), miny: y2lat(y0 + H, z), maxy: y2lat(y0, z) };
+        zones.forEach(function (zn) { if (zn.bb && (zn.bb.maxx < vb.minx || zn.bb.minx > vb.maxx || zn.bb.maxy < vb.miny || zn.bb.miny > vb.maxy)) { if (!legend.some(function (x) { return x.nm === zn.nm; })) legend.push({ nm: zn.nm, c: hbZoneColor(zn.nm) }); return; } pp(zn.rings); g.fillStyle = hbZoneColor(zn.nm); g.globalAlpha = .88; g.fill(); g.globalAlpha = 1; g.strokeStyle = 'rgba(60,60,60,.55)'; g.lineWidth = 1.4; g.stroke(); if (!legend.some(function (x) { return x.nm === zn.nm; })) legend.push({ nm: zn.nm, c: hbZoneColor(zn.nm) }); });
         HB.zoneLegend = legend; hbLegendSync();
-        (mp.items || []).forEach(function (it) { pp(it.rings); var sel = !!mp.sel[it.pnu]; g.strokeStyle = sel ? '#ff6b00' : '#333'; g.lineWidth = sel ? 3.6 : 1.2; g.stroke(); });
+        (mp.items || []).forEach(function (it) { if (it.bb && (it.bb.maxx < vb.minx || it.bb.minx > vb.maxx || it.bb.maxy < vb.miny || it.bb.miny > vb.maxy)) return; pp(it.rings); var sel = !!mp.sel[it.pnu]; g.strokeStyle = sel ? '#ff6b00' : '#333'; g.lineWidth = sel ? 3.6 : 1.2; g.stroke(); });
         g.textAlign = 'center'; g.textBaseline = 'middle';
         (mp.items || []).forEach(function (it) {
           var b = it.bb, w = lon2x(b.maxx, z) - lon2x(b.minx, z), h = lat2y(b.miny, z) - lat2y(b.maxy, z);
@@ -3748,7 +3749,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
           g.fillStyle = '#16233D'; g.fillText(it.no, c[0], c[1]);
         });
       }
-      if (HB.zoneLast) render(HB.zoneLast); /* 끌기 중에도 카메라 따라 즉시 이동 */
+      render(HB.zoneLast || []); /* 색도면이 오기 전에도 경계부터 그려 끌면 바로 움직인다 */
       var dA = H / 2 * 156543.03392 * Math.cos(mp.cy * RAD) / Math.pow(2, z) / 111132, dO = W / 2 * 156543.03392 / Math.pow(2, z) / 111320;
       var box = 'BOX(' + [mp.cx - dO, mp.cy - dA, mp.cx + dO, mp.cy + dA].join(',') + ')', key = box;
       if (HB.zoneKey === key && HB.zoneLast) { hbStView(); return Promise.resolve(); }
@@ -3776,6 +3777,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
     function hbDraw() {
       var mp = HB.map, cv = hbEl('hbMap'); if (!mp || !cv) return Promise.resolve();
       hbMerge(); hbMapScaleTxt(); hbLegendSync();
+      var stEl = hbEl('hbMapSt'); if (stEl && /· 필지를 누르면 담기\/빼기|주소를 넣어 담으면|필지를 받는 중/.test(stEl.textContent)) hbStView(); /* 담기 직후에도 보는 지도 이름대로 */
       var my = ++HB.seq;
       if (mp.view === 'plan') return hbDrawPlan(cv, mp, my);
       var off = document.createElement('canvas'); off.width = cv.width; off.height = cv.height;
@@ -4177,11 +4179,13 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
       (function () { /* 지도 움직이기를 켰을 때만 끌기, 꺼져 있으면 페이지 스크롤(touch-action:pan-y) */
         var cv = hbEl('hbMap'), drag = null;
         cv.addEventListener('pointerdown', function (e) { if (!HB.mapMove || !HB.map) return; drag = { x: e.clientX, y: e.clientY, cx: HB.map.cx, cy: HB.map.cy, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (err) { } });
+        var dragRaf = 0;
         cv.addEventListener('pointermove', function (e) {
           if (!drag || !HB.map) return;
           var r = cv.getBoundingClientRect(), dx = (e.clientX - drag.x) * (cv.width / r.width), dy = (e.clientY - drag.y) * (cv.height / r.height), z = hbZ(HB.map);
           if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 6) drag.moved = true;
-          HB.map.cx = x2lon(lon2x(drag.cx, z) - dx, z); HB.map.cy = y2lat(lat2y(drag.cy, z) - dy, z); hbDraw();
+          HB.map.cx = x2lon(lon2x(drag.cx, z) - dx, z); HB.map.cy = y2lat(lat2y(drag.cy, z) - dy, z);
+          if (!dragRaf) dragRaf = requestAnimationFrame(function () { dragRaf = 0; hbDraw(); }); /* 프레임당 한 번만 그려 멈추지 않게 */
         });
         function endDrag() { if (drag && drag.moved) { HB.suppressClick = true; setTimeout(function () { HB.suppressClick = false; }, 50); hbLoad().then(hbDraw); } drag = null; }
         cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
