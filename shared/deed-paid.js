@@ -1,4 +1,4 @@
-/* 063 — 등기부 바로 열람(통당 2,400원) 버튼. /kakao/ · /diag/ 의 #kDeed 카드에만 붙는다.
+/* 063 — 등기부 바로 열람(1통 2,000원) 버튼. /kakao/ · /diag/ 의 #kDeed 카드에만 붙는다.
    준비가 안 됐거나 어떤 이유로든 실패하면 성공처럼 보이지 않고, 무료 등기부 PDF 분석으로 안내한다. */
 (function (w, d) {
   'use strict';
@@ -12,8 +12,8 @@
     + '#kDeedPaidBox button:focus-visible{outline:2px solid #ffa347;outline-offset:2px}#kDeedPaidBox [hidden]{display:none}#kDeedPaidBox p{margin:7px 0 0;font-size:13px;line-height:1.5;color:#b9c7db;word-break:keep-all}#kDeedPaidBox #kDeedPaidMsg{color:#e9effb;font-weight:700}';
   d.head.appendChild(css);
   var box = d.createElement('div'); box.id = 'kDeedPaidBox';
-  box.innerHTML = '<button type="button" id="kDeedPaid" aria-controls="kDeedPaidMsg">등기부 바로 열람 · 통당 2,400원</button>'
-    + '<p id="kDeedPaidNote">등기부 1통당 2,400원 · 토지+건물 2통 4,800원 · 부가세 별도</p>'
+  box.innerHTML = '<button type="button" id="kDeedPaid" aria-controls="kDeedPaidMsg">등기부 바로 열람 · 1통 2,000원</button>'
+    + '<p id="kDeedPaidNote">등기부 1통 2,000원 · 토지+건물 2통 2,300원</p>'
     + '<p id="kDeedPaidMsg" role="status" hidden></p>'
     + '<button type="button" id="kDeedPaidPdf" hidden>등기부 PDF 올려 무료 분석</button>';
   h.insertAdjacentElement('afterend', box);

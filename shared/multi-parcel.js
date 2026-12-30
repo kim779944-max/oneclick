@@ -1392,7 +1392,7 @@
         var tall = m.h > m.w * .75, gap = mm(3), w1 = tall ? m.w : (m.w - gap) / 2, h1 = tall ? (m.h - gap - mm(6)) / 2 : m.h;
         function ask(w0, h0, view) { return Promise.resolve(drawMap ? drawMap(m.ref, w0 / PX, h0 / PX, view) : null).catch(function () { return null; }); }
         function seat(r, x, y0, w0, h0, t) {
-          sect(g, x, y0 - mm(2), t); g.drawImage(r.cv, x + 1, y0 + 1, w0 - 2, h0 - 2);
+          sect(g, x, y0 - mm(2), t); g.fillStyle = '#fff'; g.fillRect(x + 1, y0 + 1, w0 - 2, h0 - 2); g.drawImage(r.cv, x + 1, y0 + 1, w0 - 2, h0 - 2); /* 714 — 지적도 패널 흰 바탕 */
           g.strokeStyle = '#111'; g.lineWidth = 1; g.strokeRect(x + .5, y0 + .5, w0 - 1, h0 - 1);
         }
         return ask(w1, h1, '').then(function (r) {
@@ -1599,10 +1599,15 @@
       if (o.law !== false) {
         if (o.byDoc) {   /* 697 — 서류 종류 먼저(토지·임야대장 → 건축물대장(건물 있는 필지만) → 토지이용계획확인원 …), 그 안에서 필지 순서 */
           var keys = o.byDoc === true ? ['land', 'bldg', 'useplan', 'jijeok', 'jiga'] : o.byDoc;
+          var seenBldg = {};   /* 714 — 같은 건축물(관리번호·동)이 여러 필지에 걸쳐 조회돼도 합본에는 한 번만 */
           keys.forEach(function (k) {
             L.forEach(function (u, i) {
               if (u.st === 'fail') return;
               var h = hasDoc(c, u, i); if (!h[k] || (o.sel && o.sel[k] !== true)) return;
+              if (k === 'bldg') {
+                var bk2 = (u.bldg && u.bldg.list || []).map(function (x) { return String(x.id || '') + '|' + clean(x.dong || x.bld || '') + '|' + clean(x.plat || ''); }).sort().join(';');
+                if (bk2 && seenBldg[bk2]) return; if (bk2) seenBldg[bk2] = 1;
+              }
               var one = Object.assign({}, o, { only: k, sel: { land: k === 'land', bldg: k === 'bldg', useplan: k === 'useplan', jijeok: k === 'jijeok', jiga: k === 'jiga', deed: false, sum: false } });
               add(lawBook(c, u, i, port, one), k);
             });

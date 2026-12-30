@@ -425,7 +425,7 @@ function fsSize(){ var wr=$('#mapWrap'); if(!wr) return;
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 var toT=0; function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toT);toT=setTimeout(function(){t.classList.remove('on')},2600)}
-function num(n,d){ if(n==null||n===''||!isFinite(+n)) return '—'; return (+n).toLocaleString('ko-KR',{maximumFractionDigits:(d==null?0:d)}) }
+function num(n,d){ if(n==null||n===''||!isFinite(+n)) return '—'; return (+n).toLocaleString('ko-KR',{minimumFractionDigits:(d==null?0:d),maximumFractionDigits:(d==null?0:d)}) } /* 714 — 평수 .0 통일 */
 function pyeong(m2){ return m2?Math.round(+m2/3.305785*10)/10:0 } /* 704 — 평수 소수점 첫째 자리 통일(141.3평) */
 
 /* ---------- JSONP ---------- */
@@ -721,7 +721,12 @@ function tileUrl(v,z,x,y){
 }
 var tileCache={};
 function getTile(v,z,x,y){ var k=v+'|'+z+'|'+x+'|'+y; if(tileCache[k]) return tileCache[k];
-  var p=loadImg(tileUrl(v,z,x,y)); tileCache[k]=p; return p }
+  var p=loadImg(tileUrl(v,z,x,y)).then(function(im){
+    if(im) return im;
+    delete tileCache[k];   /* 714 — 실패 타일을 캐시에 남기지 않는다 */
+    if(z<=12) return null;
+    return getTile(v,z-1,Math.floor(x/2),Math.floor(y/2)).then(function(pa){ return pa?{parent:pa,px:x%2,py:y%2}:null });
+  }); tileCache[k]=p; return p }
 var drawSeq=0;
 var EDGE_COL='#E53935';
 var MAPFONT='"Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",-apple-system,system-ui,"Apple SD Gothic Neo",sans-serif';
@@ -790,7 +795,9 @@ function paint(g,W,H,sc,my){
     for(var tx=tx0;tx<=tx1;tx++) for(var ty=ty0;ty<=ty1;ty++){
       if(cnt++>MAXT) break;
       var mx=((tx%n)+n)%n, my2=ty; if(my2<0||my2>=n) continue;
-      (function(tx,ty,mx,my2){ jobs.push(getTile(S.view,tz,mx,my2).then(function(im){ if(im&&my===drawSeq) g.drawImage(im,tx*tl-t.x,ty*tl-t.y,tl+0.6,tl+0.6) })) })(tx,ty,mx,my2);
+      (function(tx,ty,mx,my2){ jobs.push(getTile(S.view,tz,mx,my2).then(function(im){ if(!im||my!==drawSeq) return;
+        if(im.parent) g.drawImage(im.parent,im.px*128,im.py*128,128,128,tx*tl-t.x,ty*tl-t.y,tl+0.6,tl+0.6);   /* 714 — 부모 타일 fallback */
+        else g.drawImage(im,tx*tl-t.x,ty*tl-t.y,tl+0.6,tl+0.6) })) })(tx,ty,mx,my2);
     }
   }
   return Promise.all(jobs).then(function(){
@@ -820,6 +827,8 @@ function paint(g,W,H,sc,my){
       g.lineWidth=1.2*k; g.stroke();
     }
     /* 2) 지번 라벨 */
+    var labBox=[];   /* 714 — 라벨 겹침 완화 */
+    function labFree(x,y,w,h){ for(var q=0;q<labBox.length;q++){ var b=labBox[q]; if(x<b[0]+b[2]&&b[0]<x+w&&y<b[1]+b[3]&&b[1]<y+h) return false } labBox.push([x,y,w,h]); return true }
     g.textAlign='center'; g.textBaseline='middle';
     if(!S.hideNum) for(var li=0;li<items.length;li++){
       var gi=items[li]; if(!gi.jibun) continue;
@@ -836,6 +845,7 @@ function paint(g,W,H,sc,my){
         var llon=x2lon(t.x+mxx,z), llat=y2lat(t.y+myy,z);
         if(llon>=slBox.minx&&llon<=slBox.maxx&&llat>=slBox.miny&&llat<=slBox.maxy) continue;
       }
+      if(!labFree(mxx-tw/2-5*k,myy-13*k,tw+10*k,26*k)) continue;   /* 714 */
       g.fillStyle=dark?'rgba(6,14,30,.72)':'rgba(255,255,255,.86)';
       g.fillRect(mxx-tw/2-5*k,myy-13*k,tw+10*k,26*k);
       g.fillStyle=dark?'#EAF1FB':'#16233D';
@@ -912,6 +922,7 @@ function paint(g,W,H,sc,my){
         continue;
       }
       var bh2=Math.round(fs*1.35);
+      if(!labFree(lx-w3/2-7*k,ly-bh2/2,w3+14*k,bh2)){ ly+=bh2+4*k; labBox.push([lx-w3/2-7*k,ly-bh2/2,w3+14*k,bh2]); }   /* 714 — 담은 필지 라벨 겹치면 아래로 비킴 */
       g.fillStyle=isIn2?'#E23A2E':'#4A5C7A';
       g.fillRect(lx-w3/2-7*k,ly-bh2/2,w3+14*k,bh2);
       g.fillStyle='#fff'; g.fillText(lab,lx,ly);
@@ -1086,7 +1097,7 @@ function fitBox(b){
     var py=lat2y(cy-h/2,z)-lat2y(cy+h/2,z);
     if(px<MAPW*0.86&&py<MAPH*0.86) break;
   }
-  S.V={cx:cx,cy:cy,z:Math.max(14,Math.min(20.4,z))};
+  S.V={cx:cx,cy:cy,z:Math.max(12,Math.min(20.4,z))}; /* 714 — 먼 필지(1km+) 전체 보기 배율 보정: z14 하한에 막혀 잘리지 않게 */
   render(); syncRange(true);
 }
 function fitSel(){
@@ -1200,12 +1211,12 @@ function inRings(rings,lon,lat){
   cv.addEventListener('touchend',end);
   cv.addEventListener('touchcancel',end);
   function zoomTo(z){
-    S.V.z=Math.max(14,Math.min(20,z));
+    S.V.z=Math.max(12,Math.min(20,z)); /* 714 */
     render();
   }
   window.__AREA_Z=zoomTo;
 })();
-function zoomBy(d){ S.V.z=Math.max(14,Math.min(20,S.V.z+d)); render(); if(SL.on) scheduleSlope(); clearTimeout(fetchT); fetchT=setTimeout(function(){syncRange(false)},600) }
+function zoomBy(d){ S.V.z=Math.max(12,Math.min(20,S.V.z+d)); /* 714 */ render(); if(SL.on) scheduleSlope(); clearTimeout(fetchT); fetchT=setTimeout(function(){syncRange(false)},600) }
 
 /* ---------- 주소 담기 ---------- */
 function splitTokens(q){
