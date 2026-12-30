@@ -250,7 +250,9 @@ body.has-p .empty-hint{display:none!important}
   #printSheet img+img{break-before:page}
 }
 </style>
-<link rel="manifest" href="/shared/pwa/gongbu.webmanifest"></head><body><div id="app">
+<link rel="manifest" href="/shared/pwa/gongbu.webmanifest"><link rel="stylesheet" href="/shared/kts-shell.css?v=20261231-717">
+<script src="/shared/kts-shell.js?v=20261231-717" data-block="gongbu" data-title="등기 빠진 4대 공부" data-icon="📋" data-mode="replace" data-status="#hdSt" data-recent="1" data-clear="1" data-recent-at="#sf" data-input="#q"></script>
+</head><body><div id="app">
 <header>
   <button class="back gb" type="button" id="goBack" aria-label="뒤로 가기" onclick="ktsGoBack()">← 뒤로</button>
   <a class="back home" href="/">원클릭</a>
@@ -2519,4 +2521,20 @@ window.__KTS_GBPUSH=function(o){ var r0=S.rings; if(o&&o.noRings) S.rings=null; 
 })();
 </script>
 <script src="/shared/pwa-install.js?v=20261126" data-name="4대 공부" data-start="/gongbu/" data-manifest="/shared/pwa/gongbu.webmanifest" defer></script>
+<script>/* 717 — 레고형 공통 틀 연결 (4대 공부) */
+(function (d) {
+  var $ = function (s) { return d.querySelector(s); };
+  if (!window.KtsShell) return;
+  var sf = d.getElementById('sf'), q = d.getElementById('q');
+  if (sf) sf.addEventListener('submit', function () { var v = q ? String(q.value || '').trim() : ''; if (v) KtsShell.recent.add({ q: v }); });
+  KtsShell.onPick(function () { if (sf) sf.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+  KtsShell.onClear(function () {
+    if (q) q.value = '';
+    ['#gbM', '#cands'].forEach(function (s) { var e = $(s); if (e) e.classList.add('hide'); });
+    ['#tojiBody', '#bldBody', '#useBody', '#priceBody', '#cSum'].forEach(function (s) { var e = $(s); if (e) { e.innerHTML = ''; } });
+    d.body.classList.remove('has-p');
+    var st = d.getElementById('hdSt'); if (st) st.textContent = '주소 넣기';
+  });
+})(document);
+</script>
 </body></html>

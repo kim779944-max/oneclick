@@ -249,7 +249,10 @@ body:not(.has-items) .need-items{display:none!important}
   #printSheet img{display:block;width:210mm;height:297mm}
   html,body{margin:0;padding:0;background:#fff}
 }
-</style></head>
+</style>
+<link rel="stylesheet" href="/shared/kts-shell.css?v=20261231-717">
+<script src="/shared/kts-shell.js?v=20261231-717" data-block="land" data-title="면적그리기 · 지도" data-icon="📐" data-mode="replace" data-status="#hdSt" data-recent="1" data-clear="1" data-recent-at="#sf" data-input="#q"></script>
+</head>
 <body>
 <div id="app">
 <header>
@@ -357,6 +360,7 @@ body:not(.has-items) .need-items{display:none!important}
     <button class="btn main need-sel" type="button" id="printA4">A4 1장 저장·인쇄</button>
     <button class="btn need-sel" type="button" id="copyAddr">주소 복사</button>
     <button class="btn main need-sel" type="button" id="goHanbang">5대 공부 출력</button>
+    <button class="btn need-sel" type="button" id="goKakao" hidden>1초 진단으로 적용</button>
   </div>
 
   <section class="card">
@@ -2368,4 +2372,44 @@ window.__KTS_HIT=function(cx,cy){ var r=MAPW/$('#map').getBoundingClientRect().w
 </script>
 <script src="/shared/pwa-install.js?v=20261228" data-name="1호 통합" data-start="/land/" data-manifest="/land/manifest.webmanifest" defer></script>
 <script src="/shared/kakao-open.js?v=20261228a" defer></script><!--691: 카톡 인앱 PDF·이미지 저장 차단 안내-->
+<script>/* 717 — 레고형 공통 틀 연결 (면적그리기) · ?from=kakao 왕복 */
+(function (d) {
+  var $ = function (s) { return d.querySelector(s); };
+  if (!window.KtsShell) return;
+  var sf = d.getElementById('sf'), q = d.getElementById('q');
+  function fullList(v) {
+    v = String(v || '').trim();
+    var parts = v.split(/[,|]/).map(function (x) { return x.trim(); }).filter(Boolean);
+    if (parts.length < 2) return v;
+    var m = parts[0].match(/^(.*?)(\s*산\s*)?\d+(?:-\d+)?$/), prefix = m ? m[1].trim() : '';
+    if (!prefix) return v;
+    return parts.map(function (x, i) { return (i === 0 || !/^\s*(산\s*)?\d/.test(x)) ? x : (prefix + ' ' + x); }).join('|');
+  }
+  if (sf) sf.addEventListener('submit', function () {
+    var v = q ? String(q.value || '').trim() : '';
+    if (v) KtsShell.recent.add({ q: fullList(v) });
+  });
+  KtsShell.onPick(function () {
+    if (q) q.value = String(q.value || '').replace(/\|/g, ', ');
+    if (sf) sf.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  KtsShell.onClear(function () {
+    var c = d.getElementById('clearAll'); if (c) c.click();
+    if (q) q.value = '';
+    var pv = d.getElementById('pv'); if (pv && pv.classList.contains('on')) { var x = d.getElementById('pvX'); if (x) x.click(); }
+  });
+  /* ?from=kakao 로 들어오면 선택 완료 뒤 [1초 진단으로 적용] 이 나타난다 */
+  var gk = d.getElementById('goKakao');
+  if (gk && /[?&]from=kakao/.test(location.search)) {
+    gk.hidden = false;
+    gk.addEventListener('click', function () {
+      var t = (window.__KTS_ADDR ? window.__KTS_ADDR() : '') || (q ? q.value : '');
+      t = String(t || '').trim();
+      if (!t) { KtsShell.toast('먼저 필지를 담아 주세요'); return; }
+      var first = t.split(',')[0].trim();
+      location.href = '/kakao/?q=' + encodeURIComponent(first) + '&from=kakao_land';
+    });
+  }
+})(document);
+</script>
 </body></html>

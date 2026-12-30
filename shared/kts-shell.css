@@ -1,0 +1,150 @@
+/* ==========================================================================
+   KTS 레고형 공통 틀 (717) — 모든 블록이 "원래 하나였던 것처럼" 보이는 한 세트
+   · 상단 공통 바 [← 뒤로가기] · 블록 아이콘+이름 · [전체 메뉴]
+   · 공통 최근 조회 칩 최대 3개(FIFO) + [전체 지우기]
+   · 딥네이비(#0f1c30/#132238) + 오렌지(#ff7a00/#f97316) 고정
+   ========================================================================== */
+:root{
+  --ktsh-navy:#0f1c30; --ktsh-navy2:#132238; --ktsh-line:#26375f; --ktsh-line2:#2f4370;
+  --ktsh-ink:#f4f6fb; --ktsh-mute:#a9b7d0; --ktsh-org:#ff7a00; --ktsh-org2:#ffa24d;
+  --ktsh-h:50px;
+}
+.ktsh-bar{
+  position:fixed; left:0; right:0; top:0; z-index:9900; box-sizing:border-box;
+  display:flex; align-items:center; gap:6px;
+  height:calc(var(--ktsh-h) + env(safe-area-inset-top, 0px));
+  padding:env(safe-area-inset-top, 0px) 8px 0;
+  background:linear-gradient(180deg,#132238 0%,#0f1c30 100%);
+  border-bottom:1px solid rgba(255,122,0,.55);
+  box-shadow:0 2px 10px rgba(0,0,0,.35);
+  color:var(--ktsh-ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Pretendard Variable",Pretendard,sans-serif;
+  -webkit-text-size-adjust:100%;
+}
+/* 기존 페이지 <header> 안에 그대로 끼워 넣는 방식(교체 모드) */
+.ktsh-head{
+  position:sticky !important; top:0 !important; z-index:9900 !important;
+  display:flex !important; align-items:center; gap:6px;
+  height:52px !important; min-height:52px !important; padding:0 8px !important;
+  background:linear-gradient(180deg,#132238 0%,#0f1c30 100%) !important;
+  border-bottom:1px solid rgba(255,122,0,.55) !important;
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  box-shadow:0 2px 10px rgba(0,0,0,.35);
+  color:var(--ktsh-ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Pretendard Variable",Pretendard,sans-serif;
+}
+.ktsh-bar *, .ktsh-head *{box-sizing:border-box}
+.ktsh-btn{
+  flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:4px;
+  min-height:38px; padding:0 10px; margin:0;
+  border-radius:11px; border:1px solid rgba(255,255,255,.16);
+  background:rgba(255,255,255,.06); color:var(--ktsh-ink);
+  font-family:inherit; font-size:12.5px; font-weight:800; line-height:1.1;
+  text-decoration:none; white-space:nowrap; cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.ktsh-btn:active{transform:translateY(1px)}
+.ktsh-btn:focus-visible{outline:2px solid var(--ktsh-org2); outline-offset:2px}
+.ktsh-back{
+  border-color:rgba(255,122,0,.6);
+  background:rgba(255,122,0,.16);
+  color:#ffd2a8;
+}
+.ktsh-menu{border-color:rgba(255,255,255,.22); color:#dbe5f5}
+.ktsh-title{
+  flex:1 1 auto; min-width:0; display:flex; align-items:center; justify-content:center; gap:6px;
+  font-size:13.5px; font-weight:900; letter-spacing:-.3px;
+}
+.ktsh-title .ktsh-ico{flex:0 0 auto; font-size:15px; line-height:1}
+.ktsh-title b{
+  min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font-weight:900; color:#fff;
+}
+.ktsh-st{
+  flex:0 0 auto; max-width:92px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  padding:3px 8px; border-radius:999px; background:var(--ktsh-org2); color:#0f1c30;
+  font-size:10.5px; font-weight:900; line-height:1.2;
+}
+@media (min-width:820px){
+  .ktsh-title{font-size:15px}
+  .ktsh-btn{padding:0 14px; font-size:13px}
+}
+@media (max-width:360px){
+  .ktsh-btn{padding:0 8px; font-size:12px}
+  .ktsh-title{font-size:12.5px}
+}
+
+/* ---- 공통 최근 조회 칩(최대 3 · FIFO) + 전체 지우기 ---- */
+.ktsh-recent{
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px;
+  margin:10px 0 0;
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Pretendard Variable",Pretendard,sans-serif;
+  -webkit-text-size-adjust:100%;
+}
+.ktsh-recent>i{
+  font-style:normal; font-size:11.5px; font-weight:800; color:var(--ktsh-mute);
+  letter-spacing:-.1px; margin-right:1px;
+}
+.ktsh-chip{
+  display:inline-flex; align-items:center; max-width:100%;
+  min-height:36px; padding:5px 12px;
+  border:1px solid rgba(255,122,0,.45); border-radius:999px;
+  background:rgba(255,122,0,.10); color:#ffe1c4;
+  font-size:12.5px; font-weight:800; line-height:1.3;
+  cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.ktsh-chip:active{background:rgba(255,122,0,.28)}
+.ktsh-chip:focus-visible{outline:2px solid var(--ktsh-org2); outline-offset:2px}
+.ktsh-empty{font-size:11.5px; color:#7d8ba3; line-height:1.5}
+.ktsh-clear{
+  display:inline-flex; align-items:center; justify-content:center; gap:4px;
+  min-height:36px; padding:0 12px; margin-left:auto;
+  border:1px solid rgba(255,255,255,.22); border-radius:999px;
+  background:transparent; color:#c7d3e3;
+  font-family:inherit; font-size:12px; font-weight:800; white-space:nowrap; cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.ktsh-clear:active{background:rgba(255,255,255,.08)}
+.ktsh-clear.armed{
+  background:var(--ktsh-org); border-color:var(--ktsh-org); color:#0f1c30; font-weight:900;
+}
+.ktsh-clear:focus-visible{outline:2px solid var(--ktsh-org2); outline-offset:2px}
+
+/* ---- 작은 알림 ---- */
+.ktsh-toast{
+  position:fixed; left:50%; bottom:22px; transform:translate(-50%,10px);
+  z-index:9950; max-width:86vw; padding:10px 15px; border-radius:12px;
+  background:#0f1c30; color:#f4f6fb; border:1px solid rgba(255,122,0,.55);
+  font:800 12.5px/1.4 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  box-shadow:0 10px 26px rgba(0,0,0,.4); opacity:0; pointer-events:none;
+  transition:opacity .16s, transform .16s;
+}
+.ktsh-toast.on{opacity:1; transform:translate(-50%,0)}
+
+/* ---- 카카오 1초 진단 첫 화면 3입구 ---- */
+.kts-e3row{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; margin:8px 0 0}
+.kts-e3{
+  display:flex; align-items:center; justify-content:center; gap:4px;
+  min-height:44px; padding:4px 4px; margin:0;
+  border:1px solid #2f4370; border-radius:12px;
+  background:#132238; color:#f4f6fb;
+  font-family:inherit; font-size:12px; font-weight:800; line-height:1.2; letter-spacing:-.2px;
+  white-space:nowrap; cursor:pointer; -webkit-tap-highlight-color:transparent;
+}
+.kts-e3:active{background:#1b2b4a; border-color:#ff7a00}
+.kts-e3:focus-visible{outline:2px solid #ffa24d; outline-offset:2px}
+.kts-e3.on{border-color:#ff7a00; background:rgba(255,122,0,.16); color:#ffd2a8}
+@media (max-width:359px){.kts-e3{font-size:11px}}
+
+/* ---- 지금은 무료 · 회원 기본 서비스 배지 ---- */
+.ktsh-free{
+  display:flex; align-items:center; gap:6px; margin:0 0 10px; padding:9px 12px;
+  border:1px solid rgba(255,122,0,.5); border-radius:12px;
+  background:rgba(255,122,0,.10); color:#ffd2a8;
+  font-size:12.5px; font-weight:800; line-height:1.45;
+}
+
+@media print{
+  .ktsh-bar, .ktsh-head, .ktsh-recent, .ktsh-toast, .kts-e3row{display:none !important}
+}

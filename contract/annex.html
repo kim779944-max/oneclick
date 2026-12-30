@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>계약서 · 확인설명서 + 다필지 별지 — KTS 원클릭</title>
+<meta name="description" content="5대 서류(등기 포함) 자료로 매매계약서·확인설명서 본문과 전체 필지 별지 명세표를 자동 작성합니다. 유료 등기 포함 5대 서류 이용 회원 기본 제공 서비스.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f1c30">
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/shared/kts-shell.css?v=20261231-717">
+<script src="/shared/kts-shell.js?v=20261231-717" data-block="contract" data-title="계약서 · 확인설명서 + 별지" data-icon="📄" data-mode="fixed" data-recent="0" data-clear="0"></script>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{min-height:100vh;background:#0b132b;color:#f4f6fb;
+  font:15px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Pretendard Variable",Pretendard,sans-serif;
+  -webkit-text-size-adjust:100%;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:860px;margin:0 auto;padding:14px 12px 60px}
+h1{font-size:20px;line-height:1.35;margin:6px 0 8px;font-weight:900;letter-spacing:-.5px}
+.badge{display:flex;align-items:flex-start;gap:8px;margin:0 0 12px;padding:11px 13px;border:1px solid rgba(255,122,0,.6);border-radius:13px;background:rgba(255,122,0,.10);color:#ffd2a8;font-size:12.5px;font-weight:800;line-height:1.5}
+.badge .ic{flex:0 0 auto}
+.card{margin:0 0 10px;padding:14px;border:1px solid #2a3b62;border-radius:14px;background:#131c35}
+.card h2{margin:0 0 8px;font-size:14px;font-weight:900;color:#ffd2a8;display:flex;align-items:center;gap:6px}
+.card h2 small{font-size:11px;font-weight:700;color:#a9b7d0}
+.src-list{margin:0;padding:0;list-style:none}
+.src-list li{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid #22324e;font-size:12.5px}
+.src-list li:first-child{border-top:0}
+.src-list li b{font-weight:800}
+.src-list li span{color:#a9b7d0;font-size:12px;text-align:right}
+.src-tot{margin:8px 0 0;font-size:12px;color:#ffd2a8;font-weight:800}
+.row-btns{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 14px;border-radius:12px;border:1px solid #2f4370;background:#132238;color:#f4f6fb;font-family:inherit;font-size:13.5px;font-weight:800;cursor:pointer;-webkit-tap-highlight-color:transparent;text-decoration:none}
+.btn:active{transform:translateY(1px)}
+.btn.pri{background:linear-gradient(135deg,#ff7a00,#ffa24d);border-color:#ff7a00;color:#0f1c30;font-weight:900}
+.btn.ghost{background:transparent}
+.btn:focus-visible{outline:2px solid #ffa24d;outline-offset:2px}
+.f-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.f-grid .full{grid-column:1/-1}
+label.t{display:block;font-size:12px;font-weight:800;color:#c7d3e3;margin:0 0 4px}
+input[type=text],input[type=date],textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid #2f4370;border-radius:11px;background:#0b1730;color:#f4f6fb;font-family:inherit;font-size:15px;line-height:1.5}
+textarea{min-height:86px;resize:vertical}
+input:focus,textarea:focus{outline:none;border-color:#ffa24d}
+.hint{margin:6px 0 0;font-size:11.5px;color:#a9b7d0;line-height:1.55}
+
+/* ---------- 종이 미리보기 ---------- */
+.paper-wrap{margin-top:14px}
+.pw-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
+.pw-bar b{font-size:13.5px;font-weight:900;color:#ffd2a8}
+.pw-bar span{font-size:11px;color:#a9b7d0}
+.paper{width:100%;max-width:820px;margin:0 auto 14px;background:#fff;color:#111;padding:34px 36px 30px;border-radius:4px;box-shadow:0 10px 30px rgba(0,0,0,.45);
+  font-family:"Batang","Nanum Myeongjo","Apple SD Gothic Neo","Malgun Gothic",serif;font-size:14px;line-height:1.85;word-break:keep-all;overflow-wrap:anywhere}
+.paper .doc-t{text-align:center;font-size:24px;font-weight:900;letter-spacing:.32em;margin:0 0 22px;font-family:inherit}
+.paper h3{font-size:15px;font-weight:900;margin:20px 0 6px;padding-bottom:4px;border-bottom:1px solid #222;letter-spacing:-.1px}
+.paper p{margin:4px 0;font-size:13.5px}
+.paper .fill{display:inline-block;min-width:96px;border-bottom:1px solid #111;text-align:center;padding:0 4px;font-weight:700}
+.paper .fill.wide{min-width:180px}
+.paper .fill.empty{color:#999}
+.paper table{width:100%;border-collapse:collapse;margin:8px 0 4px;font-size:12.5px;line-height:1.5}
+.paper th,.paper td{border:1px solid #333;padding:6px 6px;text-align:center;vertical-align:middle}
+.paper th{background:#eef1f6;font-weight:900}
+.paper td.l{text-align:left}
+.paper td.r{text-align:right;font-variant-numeric:tabular-nums}
+.paper .tot td{font-weight:900;background:#f7f8fb}
+.paper .sign{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+.paper .sign div{border-top:1px solid #111;padding-top:6px;font-size:13px}
+.paper .note{font-size:11px;color:#555;line-height:1.6;margin-top:12px}
+.paper .pg-t{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 10px;font-size:12px;color:#555;border-bottom:2px solid #111;padding-bottom:6px}
+.paper .pg-t b{font-size:16px;color:#111;letter-spacing:.08em}
+.paper .annex-t{font-size:19px;font-weight:900;margin:0 0 4px;letter-spacing:.02em}
+.paper .annex-sub{font-size:12.5px;margin:0 0 10px;color:#333}
+.paper .sumline{margin:6px 0 0;font-size:12.5px}
+.paper .chk td.l{text-align:left}
+.paper .blank-line{display:inline-block;min-width:64px;border-bottom:1px solid #111;height:1.1em;vertical-align:-2px}
+body.preview-mode .paper{outline:3px dashed #ff7a00;outline-offset:6px}
+
+@media (max-width:480px){
+  .f-grid{grid-template-columns:1fr}
+  .paper{padding:22px 16px 20px;font-size:13px}
+  .paper .doc-t{font-size:20px;letter-spacing:.2em}
+  .paper table{font-size:11px}
+  .paper th,.paper td{padding:4px 3px}
+}
+@media print{
+  @page{size:A4;margin:14mm 12mm}
+  html,body{background:#fff !important}
+  body{padding-top:0 !important}
+  main{max-width:none;padding:0;margin:0}
+  .no-print{display:none !important}
+  .paper{box-shadow:none;border-radius:0;padding:0;margin:0;max-width:none;width:auto;font-size:11.5pt}
+  .paper + .paper{break-before:page;page-break-before:always}
+  .paper .doc-t{font-size:20pt}
+  .paper table{font-size:9.5pt}
+  body.preview-mode .paper{outline:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>계약서 · 확인설명서 <span style="color:#ffb37a">+ 다필지 별지</span></h1>
+  <div class="badge"><span class="ic" aria-hidden="true">✅</span><span>유료 등기 포함 5대 서류 이용 회원 기본 제공 서비스 (별도 추가 비용 없음)<br><span style="font-weight:700;color:#c7d3e3">5대 서류(등기 포함) 자료로 본문 요약과 전체 필지 별지 명세표를 자동으로 채웁니다. 거래별 금액·당사자·특약만 직접 넣으세요. 모든 처리는 이 기기 안에서만 이뤄집니다.</span></span></div>
+
+  <section class="card no-print" aria-label="불러온 필지 자료">
+    <h2>① 필지 자료 <small id="srcCnt">0필지</small></h2>
+    <ul class="src-list" id="srcList"><li><span>아직 불러온 필지가 없습니다 — 아래 [예시 데이터]를 누르거나 5대 서류 화면에서 보내 주세요.</span></li></ul>
+    <p class="src-tot" id="srcTot"></p>
+    <div class="row-btns">
+      <button type="button" class="btn" id="btnDemo">예시 데이터 (벽제동 4필지)</button>
+      <button type="button" class="btn ghost" id="btnEmpty">자료 비우기</button>
+    </div>
+  </section>
+
+  <section class="card no-print" aria-label="거래별 입력">
+    <h2>② 거래별 가변 칸 <small>비워 두면 깔끔한 공란으로 출력</small></h2>
+    <div class="f-grid">
+      <div><label class="t" for="fSeller">매도인 성명</label><input type="text" id="fSeller" autocomplete="off" placeholder="예: 홍길동"></div>
+      <div><label class="t" for="fBuyer">매수인 성명</label><input type="text" id="fBuyer" autocomplete="off" placeholder="예: 김철수"></div>
+      <div><label class="t" for="fPrice">매매대금</label><input type="text" id="fPrice" inputmode="numeric" autocomplete="off" placeholder="예: 5억 2,000만"></div>
+      <div><label class="t" for="fDate">계약일</label><input type="date" id="fDate"></div>
+      <div><label class="t" for="fDep">계약금</label><input type="text" id="fDep" autocomplete="off" placeholder="예: 5,000만"></div>
+      <div><label class="t" for="fMid">중도금</label><input type="text" id="fMid" autocomplete="off" placeholder="예: 1억 (지급일: 2027-01-15)"></div>
+      <div class="full"><label class="t" for="fBal">잔금</label><input type="text" id="fBal" autocomplete="off" placeholder="예: 3억 7,000만 (지급일: 2027-02-15, 소유권이전 동시)"></div>
+      <div class="full"><label class="t" for="fSp">특약사항 (줄바꿈으로 항목 구분)</label><textarea id="fSp" placeholder="예:&#10;1. 현 상태 그대로의 매매로 한다.&#10;2. 토지이용계획 및 공시지가는 별지 명세표를 기준으로 한다."></textarea></div>
+    </div>
+    <p class="hint">금액은 적은 그대로 출력됩니다(예: 5억 2,000만 → 금 5억 2,000만). 비운 칸은 공란으로 나옵니다.</p>
+  </section>
+
+  <div class="row-btns no-print" style="margin:0 0 6px">
+    <button type="button" class="btn" id="btnBack">← 뒤로가기</button>
+    <button type="button" class="btn" id="btnPrev">🔍 인쇄 미리보기</button>
+    <button type="button" class="btn pri" id="btnPrint">🖨 인쇄 / PDF 저장</button>
+  </div>
+
+  <div class="paper-wrap" id="paperWrap">
+    <div class="pw-bar no-print"><b>출력 미리보기</b><span>A4 · 본문 1장 + 별지 1장</span></div>
+    <article class="paper" id="paperMain" aria-label="계약서·확인설명서 본문 미리보기"></article>
+    <article class="paper" id="paperAnnex" aria-label="별지 — 전체 필지 명세표 미리보기"></article>
+  </div>
+</main>
+
+<script>
+(function (w, d) {
+  'use strict';
+  var $ = function (s) { return d.querySelector(s); };
+  var KEY = 'kts_contract_prefill', PYEONG = 3.305785;
+  var DEMO = [
+    { addr: '경기도 고양시 덕양구 벽제동 538-7', jibun: '538-7', mok: '임', area: 465, gongsiRate: 24500, gongsiYear: '2026', use: '자연녹지지역', bldgCount: 0, bldgArea: 0 },
+    { addr: '경기도 고양시 덕양구 벽제동 538-17', jibun: '538-17', mok: '임', area: 465, gongsiRate: null, gongsiYear: '', use: '자연녹지지역', bldgCount: 0, bldgArea: 0 },
+    { addr: '경기도 고양시 덕양구 벽제동 538-18', jibun: '538-18', mok: '임', area: 465, gongsiRate: null, gongsiYear: '', use: '자연녹지지역', bldgCount: 0, bldgArea: 0 },
+    { addr: '경기도 고양시 덕양구 벽제동 538-22', jibun: '538-22', mok: '임', area: 9597, gongsiRate: null, gongsiYear: '', use: '자연녹지지역', bldgCount: 0, bldgArea: 0 }
+  ];
+  var parcels = [];
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+  function n1(v) { return (+v || 0).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+  function n0(v) { return (+v || 0).toLocaleString('ko-KR', { maximumFractionDigits: 0 }); }
+  function normParcel(p, i) {
+    p = p || {};
+    var area = +p.area || 0, rate = p.gongsiRate == null ? null : +p.gongsiRate;
+    if (rate != null && !(rate > 0)) rate = null;
+    return {
+      addr: String(p.addr || (p.pre ? p.pre + ' ' : '') + (p.jibun || p.no || '') || '').trim(),
+      jibun: String(p.jibun || p.no || '').trim() || ('필지 ' + (i + 1)),
+      mok: String(p.mok || '').trim(),
+      area: area,
+      gongsiRate: rate, gongsiYear: String(p.gongsiYear || p.gosi || '').trim(),
+      use: String(p.use || '').trim(),
+      bldgCount: +p.bldgCount || 0, bldgArea: +p.bldgArea || 0
+    };
+  }
+  function rateMissing(p) { return p.gongsiRate == null; }
+  function rateTotal(p) { return p.gongsiRate == null ? null : p.gongsiRate * p.area; }
+  function totals() {
+    var a = parcels.reduce(function (t, p) { return t + p.area; }, 0);
+    var g = 0, gm = 0;
+    parcels.forEach(function (p) { var v = rateTotal(p); if (v == null) gm++; else g += v; });
+    var bc = 0, ba = 0; parcels.forEach(function (p) { bc += p.bldgCount || 0; ba += p.bldgArea || 0; });
+    var uses = []; parcels.forEach(function (p) { if (p.use && uses.indexOf(p.use) < 0) uses.push(p.use); });
+    var moks = []; parcels.forEach(function (p) { if (p.mok && moks.indexOf(p.mok) < 0) moks.push(p.mok); });
+    return { area: a, pyeong: a / PYEONG, gongsi: g, gongsiMissing: gm, bldgCount: bc, bldgArea: ba, uses: uses, moks: moks };
+  }
+  function fillVal(v, wide) {
+    var s = String(v == null ? '' : v).trim();
+    if (!s) return '<span class="fill' + (wide ? ' wide' : '') + ' empty">공란</span>';
+    return '<span class="fill' + (wide ? ' wide' : '') + '">' + esc(s) + '</span>';
+  }
+  function moneyVal(v) {
+    var s = String(v == null ? '' : v).trim();
+    if (!s) return '<span class="fill wide empty">공란</span>';
+    return '<span class="fill wide">' + esc(s) + '</span>';
+  }
+  function repAddr() {
+    if (!parcels.length) return '（필지를 불러오면 자동으로 채워집니다）';
+    var f = parcels[0];
+    if (parcels.length === 1) return f.addr || f.jibun;
+    var base = f.addr || f.jibun;
+    return base + ' 외 ' + (parcels.length - 1) + '필지';
+  }
+
+  function renderSource() {
+    var T = totals();
+    $('#srcCnt').textContent = parcels.length + '필지';
+    var ul = $('#srcList');
+    if (!parcels.length) {
+      ul.innerHTML = '<li><span>아직 불러온 필지가 없습니다 — 아래 [예시 데이터]를 누르거나 5대 서류 화면에서 보내 주세요.</span></li>';
+      $('#srcTot').textContent = '';
+      return;
+    }
+    ul.innerHTML = parcels.map(function (p, i) {
+      var g = rateTotal(p);
+      return '<li><b>' + (i + 1) + '. ' + esc(p.jibun) + (p.mok ? ' (' + esc(p.mok) + ')' : '') + '</b><span>' + n1(p.area) + '㎡ · ' + n1(p.area / PYEONG) + '평 · ' + (g == null ? '공시지가 미등재' : n0(g) + '원') + '</span></li>';
+    }).join('');
+    $('#srcTot').textContent = '합계 ' + n1(T.area) + '㎡ (' + n1(T.pyeong) + '평) · 공시지가 합계 ' + n0(T.gongsi) + '원'
+      + (T.gongsiMissing ? ' (' + T.gongsiMissing + '필지 미등재)' : '') + ' · 건물 ' + T.bldgCount + '동';
+  }
+
+  function renderPaper() {
+    var T = totals(), N = parcels.length;
+    var seller = $('#fSeller').value.trim(), buyer = $('#fBuyer').value.trim();
+    var price = $('#fPrice').value.trim(), dep = $('#fDep').value.trim(), mid = $('#fMid').value.trim(), bal = $('#fBal').value.trim();
+    var date = $('#fDate').value.trim(), sp = $('#fSp').value.trim();
+    var areaLine = N ? (n1(T.area) + '㎡ (' + n1(T.pyeong) + '평)') : '공란';
+    var useLine = T.uses.length ? T.uses.join(' / ') : '공란';
+    var mokLine = T.moks.length ? T.moks.join(' / ') : '공란';
+    var gosiLine = N ? ((T.gongsi ? n0(T.gongsi) + '원' : '0원') + (T.gongsiMissing ? ' (등재 ' + (N - T.gongsiMissing) + '필지 · 미등재 ' + T.gongsiMissing + '필지)' : '')) : '공란';
+    var bldgLine = N ? (T.bldgCount + '동 (연면적 ' + n1(T.bldgArea) + '㎡)') : '공란';
+    var spHtml = sp ? sp.split(/\n+/).filter(function (x) { return x.trim(); }).map(function (x, i) { return '<p>' + esc(x) + '</p>'; }).join('') : '<p><span class="blank-line" style="min-width:100%"></span></p><p><span class="blank-line" style="min-width:100%"></span></p>';
+
+    var html = ''
+      + '<div class="pg-t"><span>KTS 원클릭 · 5대 서류 자동작성</span><b>부동산 매매계약서</b><span>참고용 초안</span></div>'
+      + '<div class="doc-t">부동산 매매계약서</div>'
+      + '<h3>제1조 (목적 및 물건의 표시)</h3>'
+      + '<p>매도인 ' + fillVal(seller) + ' 과 매수인 ' + fillVal(buyer) + ' 은(는) 아래 부동산을 매매하는 계약을 체결한다.</p>'
+      + '<table><tbody>'
+      + '<tr><th style="width:22%">소재지</th><td class="l" colspan="3">' + (N ? esc(repAddr()) : '공란') + '</td></tr>'
+      + '<tr><th>면적</th><td class="r">' + (N ? esc(areaLine) : '공란') + '</td><th style="width:18%">지목</th><td>' + (N ? esc(mokLine) : '공란') + '</td></tr>'
+      + '<tr><th>용도지역</th><td>' + (N ? esc(useLine) : '공란') + '</td><th>공시지가 합계</th><td class="r">' + (N ? esc(gosiLine) : '공란') + '</td></tr>'
+      + '<tr><th>건축물</th><td colspan="3" class="l">' + (N ? esc(bldgLine) : '공란') + (N > 1 ? ' · 전체 ' + N + '필지 명세는 뒤쪽 <b>별지</b> 참조' : '') + '</td></tr>'
+      + '</tbody></table>'
+      + '<h3>제2조 (매매대금 및 지급)</h3>'
+      + '<p>매매대금은 금 ' + moneyVal(price) + ' 으로 정하고, 계약금 ' + moneyVal(dep) + ' 은 계약 시, 중도금 ' + moneyVal(mid) + ' 은 중도금 지급일에, 잔금 ' + moneyVal(bal) + ' 은 잔금 지급일에 각각 지급한다.</p>'
+      + '<h3>제3조 (소유권 이전)</h3>'
+      + '<p>매도인은 잔금 수령과 동시에 매수인에게 소유권이전등기에 필요한 모든 서류를 교부하고, 매수인은 이에 협력한다.</p>'
+      + '<h3>제4조 (특약사항)</h3>' + spHtml
+      + '<h3>제5조 (계약일 및 서명)</h3>'
+      + '<p>계약일: ' + fillVal(date) + '</p>'
+      + '<div class="sign"><div>매도인 ' + fillVal(seller, true) + ' (인)</div><div>매수인 ' + fillVal(buyer, true) + ' (인)</div></div>'
+      + '<h3>확인설명서 요약 (중개대상물 확인·설명 요약)</h3>'
+      + '<table class="chk"><tbody>'
+      + '<tr><th style="width:26%">소재지·면적</th><td class="l">' + (N ? esc(repAddr()) + ' · ' + esc(areaLine) : '공란') + '</td></tr>'
+      + '<tr><th>지목·용도지역</th><td class="l">' + (N ? esc(mokLine) + ' · ' + esc(useLine) : '공란') + '</td></tr>'
+      + '<tr><th>공시지가</th><td class="l">' + (N ? esc(gosiLine) : '공란') + '</td></tr>'
+      + '<tr><th>건축물</th><td class="l">' + (N ? esc(bldgLine) : '공란') + '</td></tr>'
+      + '<tr><th>거래 대상</th><td class="l">' + (N ? '토지 ' + N + '필지' + (T.bldgCount ? ' · 건물 ' + T.bldgCount + '동' : ' · 건물 없음') : '공란') + '</td></tr>'
+      + '</tbody></table>'
+      + '<p class="note">※ 이 문서는 5대 서류(등기 포함) 열람 자료를 바탕으로 자동 작성한 참고 초안입니다. 법정 확인·설명서 원본과 표준 양식은 /contract/ 표준계약서에서 이어서 작성·서명할 수 있습니다. · 유료 등기 포함 5대 서류 이용 회원 기본 제공 서비스 (별도 추가 비용 없음).</p>';
+    $('#paperMain').innerHTML = html;
+
+    var rows = parcels.map(function (p, i) {
+      var g = rateTotal(p);
+      return '<tr><td>' + (i + 1) + '</td><td>' + esc(p.jibun) + '</td><td>' + esc(p.mok || '공란') + '</td><td class="r">' + n1(p.area) + '</td><td class="r">' + n1(p.area / PYEONG) + '</td><td>' + esc(p.use || '공란') + '</td><td class="r">' + (p.gongsiRate == null ? '미등재' : n0(p.gongsiRate)) + '</td><td class="r">' + (g == null ? '미등재' : n0(g)) + '</td><td>' + (p.gongsiYear ? p.gongsiYear : (p.gongsiRate == null ? '공시지가 미등재' : '')) + '</td></tr>';
+    }).join('');
+    if (!rows) rows = '<tr><td colspan="9" style="padding:22px;color:#777">필지를 불러오면 여기에 모든 필지가 한 줄씩 자동으로 들어갑니다.</td></tr>';
+    var totalRow = '<tr class="tot"><td colspan="3">합계 (' + N + '필지)</td><td class="r">' + n1(T.area) + '</td><td class="r">' + n1(T.pyeong) + '</td><td>' + esc(T.uses.join(' / ') || '') + '</td><td>—</td><td class="r">' + n0(T.gongsi) + (T.gongsiMissing ? '*' : '') + '</td><td>' + (T.gongsiMissing ? '미등재 ' + T.gongsiMissing + '필지' : '') + '</td></tr>';
+    var annex = ''
+      + '<div class="pg-t"><span>KTS 원클릭 · 5대 서류 자동작성</span><b>별지</b><span>참고용 초안</span></div>'
+      + '<div class="annex-t">별지: 전체 필지 명세표</div>'
+      + '<p class="annex-sub">' + (N ? esc(repAddr()) + ' · 합계 ' + esc(areaLine) : '필지를 불러오면 자동으로 채워집니다.') + '</p>'
+      + '<table><thead><tr><th>연번</th><th>지번</th><th>지목</th><th>면적(㎡)</th><th>면적(평)</th><th>용도지역</th><th>공시지가(원/㎡)</th><th>공시지가 합계(원)</th><th>비고</th></tr></thead>'
+      + '<tbody>' + rows + totalRow + '</tbody></table>'
+      + '<p class="sumline">· 면적 합계: <b>' + n1(T.area) + '㎡ (' + n1(T.pyeong) + '평)</b> · 평 환산(1평 = 3.305785㎡) 소수 첫째 자리.</p>'
+      + '<p class="sumline">· 공시지가 합계: <b>' + n0(T.gongsi) + '원</b>' + (T.gongsiMissing ? ' — 공시지가가 공시되지 않은 필지 ' + T.gongsiMissing + '곳은 합계에서 뺐습니다(*).' : '') + '</p>'
+      + '<p class="sumline">· 건물 합계: <b>' + T.bldgCount + '동 · 연면적 ' + n1(T.bldgArea) + '㎡</b>' + (T.bldgCount === 0 && N ? ' (등록된 건축물 없음)' : '') + '</p>'
+      + '<p class="note">※ 별지는 5대 서류 열람 자료(토지대장·건축물대장·토지이용계획·공시지가)를 기준으로 자동 작성한 참고용 명세표입니다. · 유료 등기 포함 5대 서류 이용 회원 기본 제공 서비스 (별도 추가 비용 없음).</p>';
+    $('#paperAnnex').innerHTML = annex;
+  }
+
+  function renderAll() { renderSource(); renderPaper(); }
+
+  function load(list, msg) {
+    parcels = (Array.isArray(list) ? list : []).map(normParcel).filter(function (p) { return p.area || p.jibun; });
+    renderAll();
+    if (msg && w.KtsShell) KtsShell.toast(msg);
+  }
+  function readPrefill() {
+    try { var a = JSON.parse(w.sessionStorage.getItem(KEY) || 'null'); return Array.isArray(a) ? a : null; } catch (e) { return null; }
+  }
+
+  /* 첫 자료: 5대 서류 화면에서 넘겨준 값 → sessionStorage 활성 필지 → ?demo=1 예시 */
+  var pre = readPrefill();
+  if (pre && pre.length) load(pre);
+  else if (w.KtsShell && KtsShell.getActive().length) load(KtsShell.getActive());
+  else if (/[?&]demo=1/.test(w.location.search)) load(DEMO);
+  else renderAll();
+
+  $('#btnDemo').addEventListener('click', function () { load(DEMO, '벽제동 4필지 예시 자료를 채웠습니다'); });
+  $('#btnEmpty').addEventListener('click', function () { parcels = []; try { w.sessionStorage.removeItem(KEY); } catch (e) { } renderAll(); if (w.KtsShell) KtsShell.toast('자료를 비웠습니다'); });
+  ['fSeller', 'fBuyer', 'fPrice', 'fDep', 'fMid', 'fBal', 'fDate', 'fSp'].forEach(function (id) {
+    var el = d.getElementById(id);
+    el.addEventListener('input', renderPaper); el.addEventListener('change', renderPaper);
+  });
+  $('#btnPrint').addEventListener('click', function () { try { w.print(); } catch (e) { } });
+  $('#btnPrev').addEventListener('click', function () {
+    d.body.classList.toggle('preview-mode');
+    $('#paperWrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('#btnBack').addEventListener('click', function () {
+    var ref = ''; try { ref = d.referrer || ''; } catch (e) { }
+    if (ref && ref.indexOf(location.origin) === 0 && w.history.length > 1) w.history.back(); else w.location.href = '/';
+  });
+  if (w.KtsShell) KtsShell.onClear(function () { /* 화면에 별도 입력칸 없음 — 해변 유지 */ });
+  function handleIncoming(list) { if (Array.isArray(list) && list.length) load(list); }
+  w.KTSContractAnnex = { load: load, demo: function () { load(DEMO); }, parcels: function () { return parcels.slice(); }, totals: totals };
+  d.addEventListener('kts:annex-load', function (e) { handleIncoming(e && e.detail); });
+})(window, document);
+</script>
+</body>
+</html>
