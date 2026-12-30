@@ -139,6 +139,27 @@ button.toolbtn[aria-expanded=true]::after{content:"▴"}
 .mapmode button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:800}
 .mapst{position:absolute;right:8px;bottom:8px;padding:3px 9px;border-radius:8px;background:rgba(25,25,25,.74);color:#fff;font-size:11.5px}
 .mapst:empty{display:none}
+/* 708 — 지도 창 틀 고정: 지도+버튼 줄은 sticky, 아래 서류만 스크롤. 지도 위 손가락은 페이지 스크롤 */
+.hb-mapstick{position:sticky;top:84px;z-index:20;padding:10px}
+html.hb-only .hb-mapstick{top:0}
+.hb-mapstick .mapwrap{margin-top:0}
+#hbMap{touch-action:pan-y}
+#hbMap.move{touch-action:none;cursor:grab}
+#hbMapMode{max-width:calc(100% - 16px);flex-wrap:wrap}
+#hbMapMode button{background:rgba(255,255,255,.94);color:#14213d;border-color:rgba(0,0,0,.18)}
+#hbMapMode button.on{background:#0d1b3e;border-color:#0d1b3e;color:#fff}
+.hb-mapctl{position:absolute;right:8px;bottom:40px;z-index:3;display:flex;flex-direction:column;gap:6px}
+.hb-mapctl button,.hb-mapmove{min-height:42px;padding:4px 10px;border:1px solid rgba(0,0,0,.18);border-radius:11px;background:rgba(255,255,255,.95);color:#14213d;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25);-webkit-tap-highlight-color:transparent}
+.hb-mapctl button{width:52px}
+.hb-mapmove{position:absolute;left:8px;bottom:40px;z-index:3;font-size:12.5px}
+.hb-mapmove[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.hb-maplegend{position:absolute;left:8px;top:54px;z-index:3;max-width:62%;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.96);color:#14213d;font-size:12px;line-height:1.65;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.hb-maplegend i{display:inline-block;width:14px;height:10px;margin-right:6px;border:1px solid rgba(0,0,0,.35);vertical-align:-1px}
+.hb-mapscale{position:absolute;left:8px;bottom:8px;z-index:3;padding:3px 9px;border-radius:8px;background:rgba(25,25,25,.74);color:#fff;font-size:11.5px}
+.hb-mapbtns{display:flex;gap:6px;margin-top:8px}
+.hb-mapbtns button{flex:1 1 0;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font-family:inherit;font-size:14px;font-weight:800;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hb-mapbtns button:disabled{background:#26324a;color:#cdd8e8;cursor:default}
+
 .mapsel{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--hi);font-size:12.5px;line-height:1.45}
 .mapsel .mb{display:flex;gap:6px;flex:none}
 .mapsel button{padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font:700 12px inherit;color:var(--ink);cursor:pointer;white-space:nowrap}
@@ -530,9 +551,16 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
         <button type="button" class="btn" id="hbGo">담기</button>
       </div>
       <p class="err" id="hbErr" role="alert" hidden></p>
-      <div class="mapwrap"><canvas id="hbMap" width="720" height="520" aria-label="한방발급 위성·지적도 지도"></canvas>
-        <div class="mapmode" id="hbMapMode"><button type="button" data-v="sat" class="on">위성</button><button type="button" data-v="line">지적도</button></div>
+    </div>
+    <div class="card hb-mapstick"><div class="mapwrap"><canvas id="hbMap" width="720" height="520" aria-label="한방발급 지도 — 필지를 누르면 담기, 손가락을 밀면 페이지 스크롤"></canvas>
+        <div class="mapmode" id="hbMapMode" role="group" aria-label="지도 종류"><button type="button" data-v="line" aria-pressed="false">지적도</button><button type="button" data-v="sat" class="on" aria-pressed="true">항공지도</button><button type="button" data-v="plan" aria-pressed="false">토지이용계획</button></div>
+        <div class="hb-maplegend" id="hbMapLegend" hidden></div>
+        <button type="button" class="hb-mapmove" id="hbMapMove" aria-pressed="false">지도 움직이기</button>
+        <div class="hb-mapctl" role="group" aria-label="지도 보기"><button type="button" id="hbMapIn" aria-label="지도 확대">+</button><button type="button" id="hbMapOut" aria-label="지도 축소">−</button><button type="button" id="hbMapAll">전체</button><button type="button" id="hbMapLg" aria-pressed="false">범례</button></div>
+        <div class="hb-mapscale" id="hbMapScale">축척 —</div>
         <div class="mapst" id="hbMapSt">주소를 넣어 담으면 지도가 열립니다</div></div>
+        <div class="hb-mapbtns"><button type="button" id="hbMapBack">뒤로가기</button><button type="button" id="hbMapSave">저장</button><button type="button" id="hbMapPrint">인쇄</button></div></div>
+    <div class="card">
       <p class="s">지도를 누르면 필지가 바구니에 담깁니다 · 다시 누르면 빠집니다</p>
       <div class="hb-cnt"><span id="hbCount">담은 필지 0곳</span><button type="button" id="hbClear" hidden>전체 비우기</button></div>
       <ul class="hb-list" id="hbList"></ul>
@@ -3583,7 +3611,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
        · 유료(공식 직인)는 체크·합산·안내까지만. 결제·발급 요청 0 · 가짜 발급 0.
        · 조회는 기존 ned()·title() 경로(K.vw 한 줄 큐)만 쓴다. 서버·브라우저 저장 0.
        ============================================================ */
-    var HB = { list: [], from: 1, map: null, seq: 0, lseq: 0, run: false, cv: null, html: '', st: 'idle', planOrient: 'land' /* 705 기본=가로 생략본 */, landOne: true, bldgOrig: false, jijeok: false, planCache: {} };   /* 698 — 기본 6쪽 가로 합본: 토지대장 원본 한 쪽·04 가로판 기본, 세로 원틀만 선택 옵션 */
+    var HB = { list: [], from: 1, map: null, seq: 0, lseq: 0, run: false, cv: null, html: '', st: 'idle', planOrient: 'land' /* 705 기본=가로 생략본 */, landOne: true, bldgOrig: false, jijeok: false, planCache: {}, mapMove: false, mapLegend: false, zoneCache: {}, zoneLegend: null };   /* 698 — 기본 6쪽 가로 합본: 토지대장 원본 한 쪽·04 가로판 기본, 세로 원틀만 선택 옵션 */
     var HB_FREE = { toji: '토지대장', imya: '임야대장', bldg: '건축물대장', use: '토지이용계획', jijeok: '지적도', imdo: '임야도' };
     HB.touched = {};   /* 직접 누른 체크는 자동 규칙이 덮지 않는다 */
     function hbSan(it) { return String(it.pnu || '').charAt(10) === '2' || /^산/.test(String(it.no || '')); }   /* 산 번지만 임야 */
@@ -3629,6 +3657,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
       pay.disabled = !n2; pay.textContent = '한방 결제하기 · 합계 ' + num(tot) + '원';
       if (!Pd.length) msg.hidden = true;
       rf.hidden = msg.hidden || !F.length || !n2; rf.disabled = HB.run;
+      var ms = hbEl('hbMapSave'), mpr = hbEl('hbMapPrint'); if (ms) ms.disabled = HB.run || !n2 || !F.length; if (mpr) mpr.disabled = HB.run || !n2 || !F.length;
     }
 
     /* ---------- 지도(위성·지적도) — 기존 paintMap 재사용, 상태는 HB.map ---------- */
@@ -3665,10 +3694,75 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
         hbSt(mp.items.length ? '지적도 · 필지를 누르면 담기/빼기' : '지적도를 받지 못했습니다 — 주소로 담아 주세요');
       }, function () { if (my !== HB.lseq) return; hbMerge(); hbSt('지적도를 받지 못했습니다 — 주소로 담아 주세요'); });
     }
+    function hbMapScaleTxt() {
+      var mp = HB.map, cv = hbEl('hbMap'), e = hbEl('hbMapScale'); if (!e) return;
+      if (!mp || !cv || !cv.clientWidth) { e.textContent = '축척 —'; return; }
+      var ground = 156543.03392 * Math.cos(mp.cy * RAD) / Math.pow(2, hbZ(mp)) * cv.width; /* 지도 폭의 실제 m */
+      var den = Math.round(ground * 1000 / (cv.clientWidth * 0.2646) / 10) * 10;
+      e.textContent = '축척 약 1/' + num(den);
+    }
+    function hbLegendHtml() {
+      var mp = HB.map, v = mp ? mp.view : 'sat', h = '';
+      if (v === 'plan' && HB.zoneLegend && HB.zoneLegend.length) h += HB.zoneLegend.map(function (x) { return '<div><i style="background:' + x.c + '"></i>' + esc(x.nm) + '</div>'; }).join('');
+      else if (v === 'plan') h += '<div>토지이용계획 색도면 받는 중</div>';
+      h += '<div><i style="background:#ff6b00"></i>담은 필지</div><div><i style="background:#fff"></i>필지 경계·지번</div>';
+      return h;
+    }
+    function hbLegendSync() { var e = hbEl('hbMapLegend'); if (!e) return; e.hidden = !HB.mapLegend; if (HB.mapLegend) e.innerHTML = hbLegendHtml(); var b = hbEl('hbMapLg'); if (b) b.setAttribute('aria-pressed', String(!!HB.mapLegend)); }
+    function hbZoneColor(nm) {
+      nm = String(nm || '');
+      if (/상업/.test(nm)) return '#f28bb4'; if (/공업/.test(nm)) return '#b39ddb';
+      if (/주거/.test(nm)) return '#ffe45e'; if (/녹지/.test(nm)) return '#8fd18b';
+      if (/자연환경보전/.test(nm)) return '#4db6ac'; if (/농림/.test(nm)) return '#aed581';
+      if (/계획관리/.test(nm)) return '#c5e1a5'; if (/생산관리/.test(nm)) return '#dcedc8';
+      if (/관리/.test(nm)) return '#bfe3b4'; if (/개발제한/.test(nm)) return '#81c784';
+      if (/지구단위/.test(nm)) return '#ce93d8'; if (/도시/.test(nm)) return '#ffcc80';
+      return '#90caf9';
+    }
+    function hbDrawPlan(cv, mp, my) { /* 708 — 토지이용계획도 지도 창 안에서: 용도지역 색 + 지적 경계, 카메라(중심·확대)는 다른 탭과 같게 */
+      var z = hbZ(mp), W = cv.width, H = cv.height, g = cv.getContext('2d');
+      var x0 = lon2x(mp.cx, z) - W / 2, y0 = lat2y(mp.cy, z) - H / 2;
+      function px(lon, lat) { return [lon2x(lon, z) - x0, lat2y(lat, z) - y0]; }
+      var dA = H / 2 * 156543.03392 * Math.cos(mp.cy * RAD) / Math.pow(2, z) / 111132, dO = W / 2 * 156543.03392 / Math.pow(2, z) / 111320;
+      var box = 'BOX(' + [mp.cx - dO, mp.cy - dA, mp.cx + dO, mp.cy + dA].join(',') + ')', key = box;
+      var job = HB.zoneCache[key] || (HB.zoneCache[key] = Promise.all([['LT_C_UQ111', '도시지역'], ['LT_C_UQ112', '관리지역'], ['LT_C_UQ113', '농림지역'], ['LT_C_UQ114', '자연환경보전지역']].map(function (L) {
+        return cap(K.feat(L[0], box, 100), 60000).then(function (fs) {
+          return (fs || []).map(function (f) {
+            var pr = f.properties || {}, nm = '';
+            ['uname', 'uq_nm', 'name', 'nm', 'prposAreaDstrcCodeNm', 'zone_nm', 'ls_nm'].forEach(function (k) { if (!nm && pr[k]) nm = String(pr[k]).trim(); });
+            if (!nm) Object.keys(pr).forEach(function (k) { var v = String(pr[k] || '').trim(); if (!nm && /(주거|상업|공업|녹지|관리|농림|자연환경보전|도시)지역$|지구$|구역$/.test(v)) nm = v; });
+            return { nm: nm || L[1], rings: featRings(f) };
+          }).filter(function (x) { return x.rings.length; });
+        }).catch(function () { return []; });
+      })).then(function (a) { return [].concat.apply([], a); }));
+      return job.then(function (zones) {
+        if (my !== HB.seq || !HB.map || HB.map.view !== 'plan') return;
+        g.fillStyle = '#e8e8e8'; g.fillRect(0, 0, W, H); g.lineJoin = 'round';
+        var legend = [];
+        function pp(rs) { g.beginPath(); rs.forEach(function (rr) { rr.forEach(function (v, i) { var q = px(v[0], v[1]); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.closePath(); }); }
+        zones.forEach(function (zn) { pp(zn.rings); g.fillStyle = hbZoneColor(zn.nm); g.globalAlpha = .88; g.fill(); g.globalAlpha = 1; g.strokeStyle = 'rgba(60,60,60,.55)'; g.lineWidth = 1.4; g.stroke(); if (!legend.some(function (x) { return x.nm === zn.nm; })) legend.push({ nm: zn.nm, c: hbZoneColor(zn.nm) }); });
+        HB.zoneLegend = legend; hbLegendSync();
+        (mp.items || []).forEach(function (it) { pp(it.rings); var sel = !!mp.sel[it.pnu]; g.strokeStyle = sel ? '#ff6b00' : '#333'; g.lineWidth = sel ? 3.6 : 1.2; g.stroke(); });
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        (mp.items || []).forEach(function (it) {
+          var b = it.bb, w = lon2x(b.maxx, z) - lon2x(b.minx, z), h = lat2y(b.miny, z) - lat2y(b.maxy, z);
+          if (w < 44 || h < 20) return;
+          var c = px((b.minx + b.maxx) / 2, (b.miny + b.maxy) / 2);
+          if (c[0] < -30 || c[0] > W + 30 || c[1] < -30 || c[1] > H + 30) return;
+          g.font = '800 16px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+          var tw = g.measureText(it.no).width;
+          g.fillStyle = 'rgba(255,255,255,.78)'; g.fillRect(c[0] - tw / 2 - 4, c[1] - 11, tw + 8, 22);
+          g.fillStyle = '#16233D'; g.fillText(it.no, c[0], c[1]);
+        });
+        hbSt(zones.length ? '토지이용계획 · 필지를 누르면 담기/빼기' : '토지이용계획 색도면을 받지 못했습니다');
+      }).catch(function () { });
+    }
     function hbDraw() {
       var mp = HB.map, cv = hbEl('hbMap'); if (!mp || !cv) return Promise.resolve();
-      hbMerge();
-      var my = ++HB.seq, off = document.createElement('canvas'); off.width = cv.width; off.height = cv.height;
+      hbMerge(); hbMapScaleTxt(); hbLegendSync();
+      var my = ++HB.seq;
+      if (mp.view === 'plan') return hbDrawPlan(cv, mp, my);
+      var off = document.createElement('canvas'); off.width = cv.width; off.height = cv.height;
       return paintMap(off, mp, mp.view, { screen: false, my: -1 }).then(function (miss) {
         if (my !== HB.seq) return;
         if (miss > 0 && mp.view === 'sat' && mp.src !== 'esri') { mp.src = 'esri'; return hbDraw(); }   /* Vworld 가 비면 ArcGIS z18 로 */
@@ -3701,6 +3795,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
       hbSync(); hbDraw();
     }
     function hbMapClick(ev) {
+      if (HB.suppressClick) return;
       var mp = HB.map, cv = hbEl('hbMap'); if (!mp || !mp.items.length || !cv) return;
       var r = cv.getBoundingClientRect(), X = (ev.clientX - r.left) * (cv.width / r.width), Y = (ev.clientY - r.top) * (cv.height / r.height), z = hbZ(mp);
       var lon = x2lon(lon2x(mp.cx, z) - cv.width / 2 + X, z), lat = y2lat(lat2y(mp.cy, z) - cv.height / 2 + Y, z), hit = null;
@@ -4042,10 +4137,49 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
       });
       hbEl('hbMapMode').addEventListener('click', function (e) {
         var b = e.target && e.target.closest ? e.target.closest('button[data-v]') : null; if (!b) return;
-        var mp = HB.map; if (!mp) return;
-        mp.view = b.getAttribute('data-v') === 'line' ? 'line' : 'sat';
-        Array.prototype.forEach.call(document.querySelectorAll('#hbMapMode button'), function (x) { x.classList.toggle('on', x === b); });
+        var mp = HB.map; if (!mp) { toast('주소를 넣어 필지를 담으면 지도가 열립니다'); return; }
+        var v = b.getAttribute('data-v'); mp.view = v === 'line' || v === 'plan' ? v : 'sat';
+        Array.prototype.forEach.call(document.querySelectorAll('#hbMapMode button'), function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+        hbSt(mp.view === 'plan' ? '토지이용계획 · 필지를 누르면 담기/빼기' : mp.view === 'line' ? '지적도 · 필지를 누르면 담기/빼기' : '항공지도 · 필지를 누르면 담기/빼기');
         hbDraw();
+      });
+      /* 708 — 지도 창 버튼: 확대·축소·전체·범례·지도 움직이기, 아래 [뒤로가기][저장][인쇄] */
+      function hbZoom(d) { var mp = HB.map; if (!mp) { toast('주소를 넣어 필지를 담으면 지도가 열립니다'); return; } mp.z = Math.max(14, Math.min(19.4, (mp.z || 19) + d)); hbDraw(); hbLoad().then(hbDraw); }
+      hbEl('hbMapIn').addEventListener('click', function () { hbZoom(.5); });
+      hbEl('hbMapOut').addEventListener('click', function () { hbZoom(-.5); });
+      hbEl('hbMapAll').addEventListener('click', function () {
+        var mp = HB.map; if (!mp || !HB.list.length) { toast('담은 필지가 없습니다'); return; }
+        hbFit(bboxOfRings([].concat.apply([], HB.list.map(function (x) { return x.rings; })))); hbDraw(); hbLoad().then(hbDraw);
+      });
+      hbEl('hbMapLg').addEventListener('click', function () { HB.mapLegend = !HB.mapLegend; hbLegendSync(); });
+      hbEl('hbMapMove').addEventListener('click', function () {
+        HB.mapMove = !HB.mapMove;
+        this.setAttribute('aria-pressed', String(HB.mapMove));
+        hbEl('hbMap').classList.toggle('move', HB.mapMove);
+        hbSt(HB.mapMove ? '지도 움직이기 켜짐 — 끌어서 지도를 움직입니다' : '지도 고정 — 손가락을 밀면 페이지가 스크롤됩니다');
+      });
+      (function () { /* 지도 움직이기를 켰을 때만 끌기, 꺼져 있으면 페이지 스크롤(touch-action:pan-y) */
+        var cv = hbEl('hbMap'), drag = null;
+        cv.addEventListener('pointerdown', function (e) { if (!HB.mapMove || !HB.map) return; drag = { x: e.clientX, y: e.clientY, cx: HB.map.cx, cy: HB.map.cy, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (err) { } });
+        cv.addEventListener('pointermove', function (e) {
+          if (!drag || !HB.map) return;
+          var r = cv.getBoundingClientRect(), dx = (e.clientX - drag.x) * (cv.width / r.width), dy = (e.clientY - drag.y) * (cv.height / r.height), z = hbZ(HB.map);
+          if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 6) drag.moved = true;
+          HB.map.cx = x2lon(lon2x(drag.cx, z) - dx, z); HB.map.cy = y2lat(lat2y(drag.cy, z) - dy, z); hbDraw();
+        });
+        function endDrag() { if (drag && drag.moved) { HB.suppressClick = true; setTimeout(function () { HB.suppressClick = false; }, 50); hbLoad().then(hbDraw); } drag = null; }
+        cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+      })();
+      hbEl('hbMapBack').addEventListener('click', function () { hbPrevClose(); if (HB_ONLY) location.href = '/'; else K.back1(); });
+      hbEl('hbMapSave').addEventListener('click', function () { hbRunFree(); });
+      hbEl('hbMapPrint').addEventListener('click', function () {
+        if (!HB.list.length) { toast('필지를 먼저 담아 주세요'); return; }
+        hbRunFree();
+        var n = 0, iv = setInterval(function () { /* 미리보기가 다 만들어지면 인쇄 버튼을 눌러 준다 */
+          var b = document.getElementById('kPvPrint');
+          if (b && !b.disabled) { clearInterval(iv); b.click(); }
+          else if (++n > 120 || !document.getElementById('kPrev') && n > 20) clearInterval(iv);
+        }, 500);
       });
       document.querySelector('section[data-step="3"]').addEventListener('change', function (e) {
         if (e.target && /^hb[FP]-/.test(e.target.id || '')) { if (/^hbF-/.test(e.target.id)) HB.touched[e.target.id.slice(4)] = 1; hbSync(); }
