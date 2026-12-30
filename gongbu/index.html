@@ -304,10 +304,10 @@ body.has-p .empty-hint{display:none!important}
       <h2><i>✓</i>필지 확인<small id="sumSt"></small></h2>
       <div class="pbig"><b id="sumJibun">—</b><span id="sumArea"></span></div>
       <div class="rows" id="sumRows"></div>
-      <div class="btnrow need-p">
-        <button class="btn main" id="bSave" type="button">저장</button>
-        <button class="btn" id="bPrint" type="button">인쇄</button>
-        <button class="btn" id="bPrintPdf" type="button">프린트 / PDF 저장</button>
+      <div class="btnrow need-p gb-actions">
+        <button class="btn" type="button" data-gb="back">뒤로가기</button>
+        <button class="btn main" id="bSave" type="button" data-gb="save">저장</button>
+        <button class="btn" id="bPrint" type="button" data-gb="print">인쇄</button>
       </div>
       <p class="note need-p">누르면 <b>확대 미리보기</b>가 열립니다 — 확인한 뒤 <b>PDF</b>·<b>이미지(PNG)</b>로 저장하세요.</p>
     </div>
@@ -325,6 +325,7 @@ body.has-p .empty-hint{display:none!important}
     <div class="card">
       <h2><i>①</i>토지대장 <small>지목·면적·소유·공시지가</small></h2>
       <div id="tojiBody"><div class="state"><span class="dot"></span><span>주소를 넣으면 여기에 표시됩니다</span></div></div>
+      <div class="btnrow gb-actions"><button class="btn" type="button" data-gb="back">뒤로가기</button><button class="btn main" type="button" data-gb="save">저장</button><button class="btn" type="button" data-gb="print">인쇄</button></div>
     </div>
   </section>
 
@@ -332,6 +333,7 @@ body.has-p .empty-hint{display:none!important}
     <div class="card">
       <h2><i>②</i>건축물대장 <small>표제부·층별·전유부</small></h2>
       <div id="bldBody"><div class="state"><span class="dot"></span><span>주소를 넣으면 여기에 표시됩니다</span></div></div>
+      <div class="btnrow gb-actions"><button class="btn" type="button" data-gb="back">뒤로가기</button><button class="btn main" type="button" data-gb="save">저장</button><button class="btn" type="button" data-gb="print">인쇄</button></div>
     </div>
   </section>
 
@@ -339,6 +341,7 @@ body.has-p .empty-hint{display:none!important}
     <div class="card">
       <h2><i>④</i>토지이용계획 <small>용도지역·지구·구역</small></h2>
       <div id="useBody"><div class="state"><span class="dot"></span><span>주소를 넣으면 여기에 표시됩니다</span></div></div>
+      <div class="btnrow gb-actions"><button class="btn" type="button" data-gb="back">뒤로가기</button><button class="btn main" type="button" data-gb="save">저장</button><button class="btn" type="button" data-gb="print">인쇄</button></div>
     </div>
   </section>
 
@@ -346,6 +349,7 @@ body.has-p .empty-hint{display:none!important}
     <div class="card">
       <h2><i>⑤</i>개별공시지가 <small>기준연도·단가·총액</small></h2>
       <div id="priceBody"><div class="state"><span class="dot"></span><span>주소를 넣으면 여기에 표시됩니다</span></div></div>
+      <div class="btnrow gb-actions"><button class="btn" type="button" data-gb="back">뒤로가기</button><button class="btn main" type="button" data-gb="save">저장</button><button class="btn" type="button" data-gb="print">인쇄</button></div>
     </div>
   </section>
 
@@ -430,7 +434,8 @@ body.has-p .empty-hint{display:none!important}
     <div class="pvpg hide" id="pvPg"><button class="pvz" id="pvPrev" type="button" aria-label="이전 쪽">‹</button><b id="pvNo" role="status"></b><button class="pvz" id="pvNext" type="button" aria-label="다음 쪽">›</button></div>
     <button class="pvz" id="pvOut" type="button" aria-label="축소">−</button>
     <button class="pvz" id="pvIn" type="button" aria-label="확대">+</button>
-    <button class="pvbtn main" id="pvPdf" type="button">PDF 저장</button>
+    <button class="pvbtn" id="pvBack" type="button">뒤로가기</button>
+    <button class="pvbtn main" id="pvPdf" type="button">저장</button>
     <button class="pvbtn" id="pvPng" type="button">이미지(PNG) 저장</button>
     <button class="pvbtn hide" id="pvPngAll" type="button">전체 PNG</button>
     <button class="pvbtn" id="pvPrint" type="button">인쇄</button>
@@ -445,7 +450,7 @@ body.has-p .empty-hint{display:none!important}
 <script src="/shared/jibun-bulk.js?v=20261228y"></script>
 <script src="/shared/vision-ocr.js?v=20261225a"></script>
 <script src="/shared/print-kit.js?v=20261228a"></script><!-- 677 — PDF·PNG·인쇄 + 문서 고르기 -->
-<script src="/shared/multi-parcel.js?v=20261228za"></script><!-- 676 — 다필지: 지번 읽기·담기 칸·조회 줄 한 벌 -->
+<script src="/shared/multi-parcel.js?v=20261230wm707"></script><!-- 676 — 다필지: 지번 읽기·담기 칸·조회 줄 한 벌 -->
 <script>
 (function(){
 'use strict';
@@ -2379,8 +2384,9 @@ Array.prototype.forEach.call($('#mapTogs').querySelectorAll('button'),function(b
   });
 });
 $('#bSave').addEventListener('click',function(){ openLawSheet(); gbPushLater(1500) });
-/* 705 — 프린트/PDF 저장: 미리보기(PDF 저장·인쇄 단추)로 연다. 인쇄 CSS는 #printSheet만 찍어 단추는 인쇄물에 안 나온다 */
-$('#bPrintPdf').addEventListener('click',function(){ openLawSheet(); gbPushLater(1500) });
+/* 707 — 4대 공부 모든 탭에 [뒤로가기][저장][인쇄] 통일. 저장은 미리보기(PDF·PNG), 인쇄는 바로 인쇄판 */
+document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-gb]'); if(!b||b.id==='bSave'||b.id==='bPrint') return; var a=b.getAttribute('data-gb'); if(a==='back') ktsGoBack(); else if(a==='save'){ openLawSheet(); gbPushLater(1500) } else if(a==='print') $('#bPrint').click(); });
+$('#pvBack').addEventListener('click',closePv);
 /* 481 — [인쇄]는 미리보기를 거치지 않고 바로 인쇄판으로 */
 $('#bPrint').addEventListener('click',function(){
   if(GBM){ openMulti(); return }
