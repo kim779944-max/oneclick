@@ -587,8 +587,9 @@
         if (m && v === HO.v) return m;   /* 호를 바꾸면 다시 만든다 */
         v = HO.v; m = []; var L = key === 'deed' && c.mode !== 'multi' ? [c] : units(c), seenB = {};
         L.forEach(function (u, i) { [].concat(DOC[key](u, c, i)).forEach(function (f, k) {
-          if (key === 'bldg' && !f.none) {   /* 714후속 — 실제 합본 경로(docOf→docHTML)에서 같은 건축물(관리번호·동·호) 중복 제거 */
-            var bk = (f.list || []).map(function (x) { return [x.id || '', clean(x.dong || x.bld || ''), clean(x.plat || ''), x.area || '', x.up || '', x.dn || ''].join('|'); }).sort().join(';') + '#' + (f.id || '') + '#' + clean(f.name || '') + '#' + clean(f.ho || '');
+          if (key === 'bldg' && !f.none) {   /* 714후속2 — 실제 합본 경로(docOf→docHTML)에서 같은 건축물 쪽은 한 번만. 필지마다 조회된 동 목록 구성이 달라도 대표 건축물 관리번호(f.id)가 같으면 같은 쪽이다(어유지리 53-10·53-17·53-18 중복 원인) */
+            var bk = f.id && f.id !== '-' ? 'id:' + f.id + '#' + clean(f.ho || '')
+              : 'spec:' + [clean(f.plat || ''), clean(f.lot || ''), clean(f.name || ''), clean(f.ho || ''), (f.spec && f.spec.area) || '', (f.spec && f.spec.up) || '', (f.spec && f.spec.dn) || ''].join('|');
             if (seenB[bk]) return; seenB[bk] = 1;
           }
           f.jb = jibunOf(u, c); f.ui = i + 1; f.un = L.length; f.first = !k; m.push(f); }); });

@@ -628,7 +628,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20261229a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/shared/multi-parcel.js?v=20261230-714b"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261230-714c"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script>
 <script src="/shared/give-sheet.js?v=20261229a"></script><!-- 703 — 손님에게 보내기(/give/ 연동) --><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
@@ -4130,7 +4130,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
           return (isPlan ? hbPlanImgs(ck) : k === 'jijeok' ? hbJijeokImgs(ck) : k === 'air' ? hbAirImgs(ck) : Promise.resolve()).then(function () {
             var h = UI.docHTML(ck, k, isPlan ? (port ? 'port' : 'plan-land') : k === 'bldg' && HB.bldgOrig ? 'bldg-orig' : (k === 'land' && HB.landOne ? 'land-one' : 'land')); if (!h) return out;   /* 698 — 토지대장은 원본 한 쪽이 기본(6쪽 가로 합본) */
             var b = document.createElement('div'); b.innerHTML = h;
-            if (k === 'bldg') { var seenPg = {}; Array.prototype.slice.call(b.querySelectorAll('.kdoc')).forEach(function (e) { var hk = (e.textContent || '').replace(/\s+/g, ' ').trim(); if (hk && seenPg[hk]) e.parentNode.removeChild(e); else if (hk) seenPg[hk] = 1; }); }   /* 714후속 — 같은 건축물대장 쪽 해시 중복 제거 */
+            if (k === 'bldg') { var seenPg = {}; Array.prototype.slice.call(b.querySelectorAll('.kdoc')).forEach(function (e) { var cl = e.cloneNode(true), cap = cl.querySelector('.kdoc-cap'); if (cap) cap.parentNode.removeChild(cap); var hk = (cl.textContent || '').replace(/\d{19}/g, '').replace(/\s+/g, ' ').trim(); if (hk && seenPg[hk]) e.parentNode.removeChild(e); else if (hk) seenPg[hk] = 1; }); }   /* 714후속2 — 같은 건축물대장 쪽 중복 제거: 필지 캡션(n/20·지번)과 필지마다 다른 고유번호 19자리는 해시에서 빼야 같은 쪽으로 잡힌다 */
             var nones = Array.prototype.slice.call(b.querySelectorAll('.knone'));
             var multi = c.mode === 'multi' || (c.group || []).length > 1;   /* 710 — 묶음: 못 받은 필지는 조용히 빼지 않고 그 자리에 '미조회' 쪽을 낸다 */
             function note(title, lines) {
