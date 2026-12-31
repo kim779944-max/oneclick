@@ -1394,20 +1394,18 @@
       var p = bk.pages[i], cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = bk.W; cv.height = bk.H;
       edge(g, bk); bk.head(g, i, bk.pages.length); p.ops.forEach(function (f) { f(g); }); foot(g, bk, i < bk.pages.length - 1);
       return Promise.all(p.maps.map(function (m) {
-        var y = m.y + mm(6);
-        /* 683 — 고정 틀 하나를 둘로 나눠 위성·지적도를 함께 싣는다(넓은 틀은 좌우, 높은 틀은 위아래). 위성이 없으면 지적도 한 장으로 틀을 채운다 */
-        var tall = m.h > m.w * .75, gap = mm(3), w1 = tall ? m.w : (m.w - gap) / 2, h1 = tall ? (m.h - gap - mm(6)) / 2 : m.h;
+        var y = m.y + mm(6), S = (g.KTS_PMAP && g.KTS_PMAP.get()) || { kind: 'jijeok' };
+        /* 726 — 지적도·항공(위성)은 각각 별도 장(쪽)으로 싣고, 이 요약 칸에는 인쇄 설정에서 고른 지도 한 장만. 지번 숨김·안쪽 선 없애기는 paintSheetMap 이 따른다 */
         function ask(w0, h0, view) { return Promise.resolve(drawMap ? drawMap(m.ref, w0 / PX, h0 / PX, view) : null).catch(function () { return null; }); }
         function seat(r, x, y0, w0, h0, t) {
           sect(g, x, y0 - mm(2), t); g.fillStyle = '#fff'; g.fillRect(x + 1, y0 + 1, w0 - 2, h0 - 2); g.drawImage(r.cv, x + 1, y0 + 1, w0 - 2, h0 - 2); /* 714 — 지적도 패널 흰 바탕 */
           g.strokeStyle = '#111'; g.lineWidth = 1; g.strokeRect(x + .5, y0 + .5, w0 - 1, h0 - 1);
         }
-        return ask(w1, h1, '').then(function (r) {
-          if (r && r.mode !== 'line') return ask(w1, h1, 'line').then(function (q) {
-            seat(r, m.x, y, w1, h1, m.title + '위성 지도'); if (q) seat(q, tall ? m.x : m.x + w1 + gap, tall ? y + h1 + gap + mm(6) : y, w1, h1, '지적도');
-          });
+        if (S.kind === 'sat') return ask(m.w, m.h, '').then(function (r) {
+          if (r && r.mode !== 'line') { seat(r, m.x, y, m.w, m.h, m.title + '항공(위성) 지도'); return; }
           return ask(m.w, m.h, 'line').then(function (q) { if (q) seat(q, m.x, y, m.w, m.h, m.title + '지적도'); });   /* 677 — 못 그린 지도는 자리표시도 남기지 않는다 */
         });
+        return ask(m.w, m.h, 'line').then(function (q) { if (q) seat(q, m.x, y, m.w, m.h, m.title + '지적도'); });
       })).then(function () { return cv; });
     }
 

@@ -217,6 +217,7 @@ html.hb-only .hb-mapstick{top:0}
 .pvor{display:flex;flex:none;border:1px solid var(--line);border-radius:999px;overflow:hidden}.pvor button,.pvz button{min-height:38px;padding:0 13px;border:0;background:var(--panel);color:var(--ink);font-family:inherit;font-size:13px;font-weight:800;cursor:pointer}.pvor button[aria-pressed=true]{background:var(--acc);color:#fff}
 .pvinf{display:flex;align-items:center;gap:8px;margin-top:6px}#kPvInfo{flex:1;min-width:0;margin:0;font-size:13px;line-height:1.4}#kPvInfo b{display:block;font-size:14px;font-weight:800;color:var(--org2,#ffa347)}#kPvInfo span{display:block;margin:0;font-size:12px;color:var(--mute);max-height:2.8em;overflow:auto}
 .pvz{display:flex;flex:none;border:1px solid var(--line);border-radius:10px;overflow:hidden}.pvz button{min-width:38px;padding:0 8px}.pvz button+button{border-left:1px solid var(--line)}
+.pvms{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:7px}.pvms .pvor{max-width:100%}.pvms .pvor span{align-self:center;font-size:11.5px;font-weight:800;color:var(--mute);margin:0 2px 0 8px;white-space:nowrap}.pvms .pvor button{min-height:34px;padding:0 10px;font-size:12.5px}.pvmsay{flex:1 0 100%;margin:0;font-size:11.5px;color:var(--mute)}
 .pvx{width:38px;height:38px;flex:none;border:0;border-radius:10px;background:var(--off);color:var(--ink);font-family:inherit;font-size:15px;font-weight:800;cursor:pointer}
 .pvshot{padding:10px;min-height:120px}
 .pvshot img{display:block;width:100%;height:auto;border-radius:8px}
@@ -650,7 +651,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       <p class="err" id="hbErr" role="alert" hidden></p>
     </div>
     <div class="card hb-mapstick"><div class="mapwrap"><canvas id="hbMap" width="720" height="520" aria-label="한방발급 지도 — 필지를 누르면 담기, 손가락을 밀면 페이지 스크롤"></canvas>
-        <div class="mapmode" id="hbMapMode" role="group" aria-label="지도 종류"><button type="button" data-v="line" aria-pressed="false">지적도</button><button type="button" data-v="sat" class="on" aria-pressed="true">항공지도</button><button type="button" data-v="plan" aria-pressed="false">토지이용계획</button></div>
+        <div class="mapmode" id="hbMapMode" role="group" aria-label="지도 종류"><button type="button" data-v="line" class="on" aria-pressed="true">지적도</button><button type="button" data-v="sat" aria-pressed="false">항공지도</button><button type="button" data-v="plan" aria-pressed="false">토지이용계획</button></div>
         <div class="hb-maplegend" id="hbMapLegend" hidden></div>
         <button type="button" class="hb-mapmove" id="hbMapMove" aria-pressed="false">지도 움직이기</button>
         <div class="hb-mapctl" role="group" aria-label="지도 보기"><button type="button" id="hbMapIn" aria-label="지도 확대">+</button><button type="button" id="hbMapOut" aria-label="지도 축소">−</button><button type="button" id="hbMapAll">전체</button><button type="button" id="hbMapLg" aria-pressed="false">범례</button></div>
@@ -2472,10 +2473,29 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     return view === 'line' ? { c: 'rgba(30,42,66,.55)', w: 1.4, f: 'rgba(255,255,255,.55)' }
       : { c: 'rgba(255,255,255,.85)', w: 1.4, f: 'rgba(255,255,255,.05)' };
   }
+  /* 726 — 인쇄 지도 설정(공통): 지번 표시 · 안쪽 선 없애기(바깥 테두리만) · 먼저 놓을 지도. 인쇄·PNG·PDF 모두 같은 값을 쓴다 */
+  var PMAP = (function () { var d = { num: true, edge: false, kind: 'jijeok' }; try { var v = JSON.parse(g.localStorage.getItem('kts_pmap_v1')); if (v && typeof v === 'object') { if (v.num === false) d.num = false; if (v.edge === true) d.edge = true; if (v.kind === 'sat') d.kind = 'sat'; } } catch (e) { } return d; })();
+  function pmapSave() { try { g.localStorage.setItem('kts_pmap_v1', JSON.stringify(PMAP)); } catch (e) { } }
+  function pmapSig() { return (PMAP.num ? 'n1' : 'n0') + (PMAP.edge ? 'e1' : 'e0'); }
+  g.KTS_PMAP = { get: function () { return PMAP; }, sig: pmapSig };
+  /* 담은 필지 전체를 하나로 합친 바깥 외곽선만 남긴 테두리 캔버스 — /area/ unionEdge 와 같은 방식(찍고 → 안쪽 지우기) */
+  function unionRing(g, own, px, thick, color) {
+    var cv = g.canvas, s = 1; try { s = g.getTransform().a || 1; } catch (e) { }
+    var dw = cv.width, dh = cv.height, off = document.createElement('canvas'); off.width = dw; off.height = dh;
+    var oc = off.getContext('2d'); oc.setTransform(s, 0, 0, s, 0, 0); oc.fillStyle = '#000'; oc.strokeStyle = '#000'; oc.lineWidth = 1; oc.lineJoin = 'round';
+    own.forEach(function (p) { oc.beginPath(); p.rings.forEach(function (r) { var on = 0; r.forEach(function (v) { if (!isFinite(v[0]) || !isFinite(v[1])) return; var q = px(v[0], v[1]); if (on) oc.lineTo(q[0], q[1]); else oc.moveTo(q[0], q[1]); on = 1; }); oc.closePath(); }); oc.fill(); });
+    var ring = document.createElement('canvas'); ring.width = dw; ring.height = dh; var rc = ring.getContext('2d'), rad = Math.max(1, thick * s), N = 14;
+    for (var k = 0; k < N; k++) { var a2 = k * 2 * Math.PI / N; rc.drawImage(off, Math.round(Math.cos(a2) * rad), Math.round(Math.sin(a2) * rad)); }
+    rc.globalCompositeOperation = 'destination-out'; rc.drawImage(off, 0, 0);
+    rc.globalCompositeOperation = 'source-in'; rc.fillStyle = color; rc.fillRect(0, 0, dw, dh); rc.globalCompositeOperation = 'source-over';
+    return ring;
+  }
+  function drawRing(g, ring) { g.save(); try { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(ring, 0, 0); } catch (e) { } g.restore(); }
+
   /* 089 — 정본(gongbu drawMap)의 그림 위 글씨 한 벌. 화면·저장 사본·미리보기·인쇄가 모두 이 함수로 그린다.
      u: 글자 배율(폰처럼 그림이 줄어 보이는 화면에서 글자가 읽히게) · 번호표가 맨 위 · 글자끼리 겹치면 남의 지번을 뺀다 */
   function mapInk(g, o) {
-    var W = o.W, H = o.H, u = o.u || 1, line = o.view === 'line', box = [], F = 'system-ui,sans-serif';
+    var W = o.W, H = o.H, u = o.u || 1, line = o.view === 'line', box = [], F = 'system-ui,sans-serif', hide = !!o.hideNums, edgeOnly = !!o.edgeOnly;
     function path(rs) { g.beginPath(); rs.forEach(function (r) { var on = 0; r.forEach(function (v) { if (!isFinite(v[0]) || !isFinite(v[1])) return; var q = o.px(v[0], v[1]); if (on) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); on = 1; }); g.closePath(); }); }
     function free(x, y, w, h) { return x >= 2 && y >= 2 && x + w <= W - 2 && y + h <= H - 2 && !box.some(function (b) { return x < b[0] + b[2] && b[0] < x + w && y < b[1] + b[3] && b[1] < y + h; }); }
     function bbOf(rs) { var b = bboxOfRings(rs), p = o.px(b.minx, b.maxy), q = o.px(b.maxx, b.miny); return { x: p[0], y: p[1], w: q[0] - p[0], h: q[1] - p[1] }; }
@@ -2487,12 +2507,16 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       var role = o.role && o.role[it.pnu], sel = o.sel && o.sel[it.pnu], st = sel || (role && role !== 'self') || line ? roleStyle(o.view, !!sel, role) : { c: 'rgba(255,255,255,.8)', w: 1.1, f: 'rgba(6,14,30,.30)' };
       path(it.rings); g.setLineDash(st.dash || []); g.fillStyle = st.f; g.fill(); g.strokeStyle = st.c; g.lineWidth = st.w; g.stroke(); g.setLineDash([]);
     });
-    /* 우리 필지 — 흰 6 → 오렌지 3.4 두 겹 */
+    /* 우리 필지 — 흰 6 → 오렌지 3.4 두 겹. 안쪽 선 없애기면 합친 바깥 외곽선 한 겹만 */
     own.forEach(function (p) { if (o.sel && o.sel[p.pnu]) return; path(p.rings); g.fillStyle = 'rgba(255,107,0,.16)'; g.fill(); });
-    own.forEach(function (p) { path(p.rings); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 6; g.stroke(); g.strokeStyle = o.sel && o.sel[p.pnu] ? '#ff5b3d' : '#FF6B00'; g.lineWidth = 3.4; g.stroke(); });
+    if (edgeOnly) {
+      var selOwn = own.some(function (p) { return o.sel && o.sel[p.pnu]; });
+      drawRing(g, unionRing(g, own, o.px, 5.5, 'rgba(255,255,255,.95)'));
+      drawRing(g, unionRing(g, own, o.px, 3.2, selOwn ? '#ff5b3d' : '#FF6B00'));
+    } else own.forEach(function (p) { path(p.rings); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 6; g.stroke(); g.strokeStyle = o.sel && o.sel[p.pnu] ? '#ff5b3d' : '#FF6B00'; g.lineWidth = 3.4; g.stroke(); });
     /* 자리 먼저 : 번호표 → 배지 → N → 축척 → 참고용 → 남의 지번 */
     g.textBaseline = 'middle'; g.font = '900 ' + 13 * u + 'px ' + F;
-    var placed = [], tags = own.map(function (p) {
+    var placed = [], tags = hide ? [] : own.map(function (p) {
       var b = bbOf(p.rings), t = String(p.no || p.jibun || '').trim() + (p.mok ? ' · ' + String(p.mok).trim().replace(/^(임)야$/, '$1') : ''), w = g.measureText(t).width + 10 * u, h = 18 * u; if (!t || b.x > W || b.y > H || b.x + b.w < 0 || b.y + b.h < 0) return null;
       var x = Math.max(4, Math.min(W - w - 4, b.x + b.w / 2 - w / 2)), y = Math.max(4, Math.min(H - h - 4, b.y + b.h / 2 - h / 2));
       function clash(yy) { return placed.some(function (q) { return x < q.x + q.w && q.x < x + w && yy < q.y + q.h && q.y < yy + h; }); }   /* 697 — 붙어 있는 여러 필지의 라벨이 겹치면 위·아래로 비켜 그린다 */
@@ -2506,7 +2530,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     g.font = '700 ' + 9.5 * u + 'px ' + F; var rw = g.measureText('참고용').width; box.push([W - 10 - rw, H - 10 - 11 * u, rw, 12 * u]);
     /* 남의 지번 — 작은 필지는 생략 */
     g.textAlign = 'center'; g.font = '900 ' + 10 * u + 'px ' + F;
-    o.items.forEach(function (it) {
+    if (!hide) o.items.forEach(function (it) {
       if (mine[it.pnu] || !it.no) return; var b = bbOf(it.rings); if (b.w < 34 * u || b.h < 14 * u) return;
       var w = g.measureText(it.no).width + 5 * u, h = 13 * u, x = b.x + b.w / 2, y = b.y + b.h / 2; if (!free(x - w / 2, y - h / 2, w, h)) return; box.push([x - w / 2, y - h / 2, w, h]);
       g.fillStyle = line ? 'rgba(255,255,255,.85)' : 'rgba(6,14,30,.72)'; g.fillRect(x - w / 2, y - h / 2, w, h); g.fillStyle = line ? '#1A2745' : '#E8EEF8'; g.fillText(it.no, x, y + .5);
@@ -2573,7 +2597,8 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         var mine3 = {}; own.forEach(function (p) { if (p.pnu) mine3[p.pnu] = 1; });
         g.lineJoin = 'round';
         (r[0] || []).forEach(function (it) { if (mine3[it.pnu]) return; pj(it.rings); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#222'; g.lineWidth = 1.2; g.stroke(); });
-        own.forEach(function (p) { pj(p.rings); g.fillStyle = '#bfe0f7'; g.fill(); g.strokeStyle = '#222'; g.lineWidth = 2; g.stroke(); });
+        if (PMAP.edge) { own.forEach(function (p) { pj(p.rings); g.fillStyle = '#bfe0f7'; g.fill(); }); drawRing(g, unionRing(g, own, px, 2.6, '#222')); }
+        else own.forEach(function (p) { pj(p.rings); g.fillStyle = '#bfe0f7'; g.fill(); g.strokeStyle = '#222'; g.lineWidth = 2; g.stroke(); });
         g.textAlign = 'center'; g.textBaseline = 'middle';
         function cen3(rs) { var best = null, ba = -1; (rs || []).forEach(function (rr) { var a = 0, cx2 = 0, cy2 = 0; for (var i = 0; i < rr.length; i++) { var p1 = rr[i], p2 = rr[(i + 1) % rr.length], cr = p1[0] * p2[1] - p2[0] * p1[1]; a += cr; cx2 += (p1[0] + p2[0]) * cr; cy2 += (p1[1] + p2[1]) * cr; } if (Math.abs(a) > ba) { ba = Math.abs(a); best = a ? px(cx2 / (3 * a), cy2 / (3 * a)) : null; } }); return best; }
         /* 698 정정 — 무게중심은 오목한 필지에서 남의 필지(대상 필지 한가운데)에 떨어진다.
@@ -2599,6 +2624,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         }
         var placed3 = [], ownLab3 = {};
         own.forEach(function (p, pi) { var lp = lab3(p.rings) || cen3(p.rings); ownLab3[pi] = lp; if (lp) placed3.push([lp[0], lp[1], 90]); });
+        if (PMAP.num) {
         (r[0] || []).slice().sort(function (a, b) { var ba = bboxOfRings(a.rings), bb = bboxOfRings(b.rings); return (bb.maxx - bb.minx) * (bb.maxy - bb.miny) - (ba.maxx - ba.minx) * (ba.maxy - ba.miny); }).forEach(function (it) {
           if (mine3[it.pnu] || !it.no) return;
           var b2 = bboxOfRings(it.rings), a2 = px(b2.minx, b2.maxy), c2 = px(b2.maxx, b2.miny);
@@ -2618,6 +2644,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
           g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.9)'; g.strokeText(t2, tx2, ty2); g.fillStyle = '#111'; g.fillText(t2, tx2, ty2);
         });
         own.forEach(function (p, pi) { var b3 = bboxOfRings(p.rings), a3 = px(b3.minx, b3.maxy), c3 = px(b3.maxx, b3.miny), ce3 = ownLab3[pi] || cen3(p.rings), tx3 = ce3 ? ce3[0] : (a3[0] + c3[0]) / 2, ty3 = ce3 ? ce3[1] : (a3[1] + c3[1]) / 2, t3 = p.no + (p.mok || ''); g.font = '900 17px "Noto Sans KR","Malgun Gothic",sans-serif'; var w3 = g.measureText(t3).width + 6; if (c3[0] - a3[0] > w3 + 4) tx3 = Math.max(a3[0] + w3 / 2 + 2, Math.min(c3[0] - w3 / 2 - 2, tx3)); tx3 = Math.max(w3 / 2 + 4, Math.min(W - w3 / 2 - 4, tx3)); ty3 = Math.max(14, Math.min(H - 14, ty3)); g.lineWidth = 4; g.strokeStyle = 'rgba(191,224,247,.95)'; g.strokeText(t3, tx3, ty3); g.fillStyle = '#111'; g.fillText(t3, tx3, ty3); });
+        }
         g.fillStyle = '#111'; g.font = '900 24px "Noto Sans KR","Malgun Gothic",sans-serif'; g.fillText('N', W - 34, 30);
         g.beginPath(); g.moveTo(W - 34, 42); g.lineTo(W - 46, 118); g.lineTo(W - 34, 104); g.lineTo(W - 22, 118); g.closePath(); g.fill();
       } else if (want === 'plan') { /* 698 — 확인도면 원틀: 실제 용도지역 색도면 + 지적 경계 + 주변 지번 + 해당 필지 오렌지 경계·빨간 원. 배지·방위·축척막대는 넣지 않는다(범례·축척은 양식 칸에) */
@@ -2633,9 +2660,11 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         if (!(r[1] || []).length && zone) { own.forEach(function (p) { var zk = zoneColor(zone); if (!zk.line) { pp(p.rings); g.fillStyle = zk.c; g.fill(); } }); legend = [{ nm: zone }]; }
         (r[0] || []).forEach(function (it) { if (mine2[it.pnu]) return; pp(it.rings); g.strokeStyle = '#333'; g.lineWidth = 1.2; g.stroke(); });
         (r[1] || []).forEach(function (zn) { var zk = zoneColor(zn.nm); if (zk.line) { pp(zn.rings); g.strokeStyle = zk.c; g.lineWidth = m * .7056; g.stroke(); } });
-        own.forEach(function (p) { pp(p.rings); g.strokeStyle = '#fff'; g.lineWidth = 6; g.stroke(); g.strokeStyle = '#ff6b00'; g.lineWidth = 3.6; g.stroke(); });
+        if (PMAP.edge) { drawRing(g, unionRing(g, own, px, 5.5, '#fff')); drawRing(g, unionRing(g, own, px, 3.2, '#ff6b00')); }
+        else own.forEach(function (p) { pp(p.rings); g.strokeStyle = '#fff'; g.lineWidth = 6; g.stroke(); g.strokeStyle = '#ff6b00'; g.lineWidth = 3.6; g.stroke(); });
         g.textAlign = 'center'; g.textBaseline = 'middle';
         var placed2 = [];
+        if (PMAP.num) {
         own.forEach(function (p) { var bo = bboxOfRings(p.rings), ao = px(bo.minx, bo.maxy), co = px(bo.maxx, bo.miny); placed2.push([(ao[0] + co[0]) / 2, (ao[1] + co[1]) / 2, Math.max(70, co[0] - ao[0])]); });   /* 해당 필지 자리 먼저 예약 */
         (r[0] || []).slice().sort(function (a, b) { var ba = bboxOfRings(a.rings), bb = bboxOfRings(b.rings); return (bb.maxx - bb.minx) * (bb.maxy - bb.miny) - (ba.maxx - ba.minx) * (ba.maxy - ba.miny); }).forEach(function (it) {
           if (mine2[it.pnu] || !it.no) return;
@@ -2654,7 +2683,8 @@ body.ktsh-block-kakao #kRecent{display:none!important}
           g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.9)'; g.strokeText(t2, tx2, ty2); g.fillStyle = '#111'; g.fillText(t2, tx2, ty2);
         });
         own.forEach(function (p) { var b3 = bboxOfRings(p.rings), a3 = px(b3.minx, b3.maxy), c3 = px(b3.maxx, b3.miny), tx3 = (a3[0] + c3[0]) / 2, ty3 = (a3[1] + c3[1]) / 2, t3 = p.no + (p.mok || ''); g.font = '900 16px "Noto Sans KR","Malgun Gothic",sans-serif'; var w3 = g.measureText(t3).width; g.font = '800 13px "Noto Sans KR","Malgun Gothic",sans-serif'; var wz = zone ? g.measureText(zone).width : 0, rx = Math.max(w3, wz) / 2 + 26, ry = zone ? 42 : Math.max(17, Math.min(44, w3 * .74)), cy3 = zone ? ty3 + 13 : ty3; tx3 = Math.max(rx + 2, Math.min(W - rx - 2, tx3)); cy3 = Math.max(ry + 2, Math.min(H - ry - 2, cy3)); ty3 = zone ? cy3 - 13 : cy3; g.beginPath(); if (g.ellipse) g.ellipse(tx3, cy3, rx, ry, 0, 0, Math.PI * 2); else g.arc(tx3, cy3, rx, 0, Math.PI * 2); g.strokeStyle = '#e23a2e'; g.lineWidth = 2.2; g.stroke(); g.font = '900 16px "Noto Sans KR","Malgun Gothic",sans-serif'; g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(t3, tx3, ty3); g.fillStyle = '#111'; g.fillText(t3, tx3, ty3); if (zone) { g.font = '800 13px "Noto Sans KR","Malgun Gothic",sans-serif'; g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(zone, tx3, ty3 + 26); g.fillStyle = '#e23a2e'; g.fillText(zone, tx3, ty3 + 26); } });   /* 빨간 원이 지번·용도지역 두 줄을 함께 감싸 글자를 가로지르지 않게 */
-      } else mapInk(g, { W: W, H: H, z: z, px: px, view: mode, items: r[0], own: own, lat: cy, mm: m });
+        }
+      } else mapInk(g, { W: W, H: H, z: z, px: px, view: mode, items: r[0], own: own, lat: cy, mm: m, hideNums: !PMAP.num, edgeOnly: PMAP.edge });
       return { cv: cv, mode: mode, legend: legend, scale: Math.max(100, Math.round(W * 156543.03392 * Math.cos(cy * RAD) / Math.pow(2, z) / (wmm / 1000) / 10) * 10) };
     });
   }
@@ -2784,7 +2814,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     var S = K.state;
     if (!S || !S.rings || !S.rings.length) return Promise.resolve(null);
     if (S.map && S.map._snap) return Promise.resolve(S.map._snap);
-    if (!S.map) S.map = { view: 'sat', items: [], sel: {}, role: {}, roles: [], src: 'vworld', z: 19, cx: S.lon, cy: S.lat };
+    if (!S.map) S.map = { view: 'line', items: [], sel: {}, role: {}, roles: [], src: 'vworld', z: 19, cx: S.lon, cy: S.lat };
     var mp = S.map; mapFit();
     return mapLoad().then(function () { return mapRoles(mp); }).then(function () {
       var a = document.createElement('canvas'), b = document.createElement('canvas');
@@ -3003,7 +3033,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
   }
   function mapOpen() {
     var S = K.state; if (!S.rings || !S.rings.length) return k3dSay('필지 경계를 아직 받지 못해 지도를 열 수 없습니다 — 잠시 뒤 다시 눌러 주세요');
-    if (!S.map) S.map = { view: 'sat', items: [], sel: {}, role: {}, roles: [], src: 'vworld', z: 19, cx: S.lon, cy: S.lat };
+    if (!S.map) S.map = { view: 'line', items: [], sel: {}, role: {}, roles: [], src: 'vworld', z: 19, cx: S.lon, cy: S.lat };
     var mp = S.map;
     if (!mp.role) mp.role = {};
     if (!mp.roles) mp.roles = [];
@@ -3283,8 +3313,12 @@ body.ktsh-block-kakao #kRecent{display:none!important}
             var cc = Object.assign({}, c, { group: U, around: U, flrs: c.flrs || [] });
             var sum = (!sel || sel.sum) ? UI.pagesOf(c, res, false, paintSheetMap, Object.assign({}, o, { sel: { sum: true }, law: false })) : [];
             var keys = ['land', 'bldg', 'useplan'].filter(function (k) { return !sel || sel[k]; });
-            if (HB.jijeok && (!sel || sel.jijeok)) keys.push('jijeok');
-            if (!sel || sel.air) keys.push('air');
+            /* 726 — 지적도·항공(위성) 지도는 각각 별도 장으로 넣고, 인쇄 설정에서 고른 지도가 먼저 온다 */
+            var mk = [];
+            if (HB.jijeok && (!sel || sel.jijeok !== false)) mk.push('jijeok');
+            if (!sel || sel.air !== false) mk.push('air');
+            if (PMAP.kind === 'sat') mk.reverse();
+            keys = keys.concat(mk);
             return hbDocPages(cc, keys).then(function (d) {
               var out = sum.concat(d);
               if (D && (!sel || sel.deed)) for (var k2 = 0; k2 < D.n; k2++) (function (k2) { out.push({ name: '⑤ 등기부 원문', w: 1587, h: 2245, doc: 'deed', draw: function () { return D.draw(k2); } }); })(k2);
@@ -3411,7 +3445,12 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       p.innerHTML = '<div class="pvbox"><div class="pvhd"><div class="pvh1"><b>미리보기' + (o.label ? '<span>' + esc(o.label) + '</span>' : '') + '</b>'
         + '<div class="pvor" id="kPvOrient" role="group" aria-label="종이 방향"><button type="button" data-o="land">가로형</button><button type="button" data-o="port">세로형</button></div>'
         + '<button type="button" class="pvx" id="kPvX" aria-label="닫기">✕</button></div>'
-        + '<div class="pvinf"><p id="kPvInfo" role="status">쪽수 계산 중…</p><div class="pvz" role="group" aria-label="크기"><button type="button" data-z="-1" aria-label="작게">−</button><button type="button" data-z="0">맞춤</button><button type="button" data-z="1" aria-label="크게">+</button></div></div></div>'
+        + '<div class="pvinf"><p id="kPvInfo" role="status">쪽수 계산 중…</p><div class="pvz" role="group" aria-label="크기"><button type="button" data-z="-1" aria-label="작게">−</button><button type="button" data-z="0">맞춤</button><button type="button" data-z="1" aria-label="크게">+</button></div></div>'
+        + '<div class="pvms" id="kPvMapSet" role="group" aria-label="지도 인쇄 설정">'
+        + '<div class="pvor"><span>지도</span><button type="button" data-mk="jijeok">지적도 먼저</button><button type="button" data-mk="sat">항공(위성) 먼저</button></div>'
+        + '<div class="pvor"><span>지번</span><button type="button" data-mn="1">표시</button><button type="button" data-mn="0">숨김</button></div>'
+        + '<div class="pvor"><span>안쪽 선</span><button type="button" data-me="0">표시</button><button type="button" data-me="1">없애기</button></div>'
+        + '<p class="pvmsay" id="kPvMapSay" role="status"></p></div></div>'
         + (o.wait ? '<p class="pvwarn">계산 중인 항목 ' + o.wait + '개는 빼고 담았습니다 — 잠시 뒤 다시 열면 들어갑니다</p>' : '') + (o.full ? '<p class="pvwarn">「주민번호 전부 표시」는 [인쇄] 한 번에만 적용됩니다 — 이 화면과 저장 그림은 가린 채로 둡니다</p>' : '')
         + '<div class="pvshot" id="kPvShot" tabindex="0" aria-label="쪽 미리보기"></div><p class="pvrg" id="kPvRegi" hidden></p>'
         + '<div class="pvft"><p class="pvtip">쪽마다 그림(PNG) 1장 · PDF 파일 저장 · [인쇄]는 무선 프린터 또는 「PDF로 저장」</p>' + KP.hint() + '<button type="button" class="svb bk" id="kPvBack">← 뒤로가기</button>'
@@ -3455,6 +3494,24 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         p.querySelector('.pvft').insertBefore(PV.pan.el, p.querySelector('.pvft').firstChild);
       }
       $('#kPvOrient').addEventListener('click', function (e) { var b = e.target.closest('button'), v = b && b.getAttribute('data-o') === 'port'; if (b && v !== PV.port) { PV.port = v; build(); } });
+      (function () {   /* 726 — 지도 인쇄 설정: 지번 표시/숨김 · 안쪽 선 표시/없애기 · 지적도/항공(위성) 먼저. 바꾸면 미리보기를 다시 그린다(인쇄·PNG·PDF 가 같은 그림) */
+        var ms = $('#kPvMapSet'); if (!ms) return;
+        function paintSet() {
+          Array.prototype.forEach.call(ms.querySelectorAll('button'), function (b) {
+            var on = b.hasAttribute('data-mk') ? (b.getAttribute('data-mk') === PMAP.kind) : b.hasAttribute('data-mn') ? ((b.getAttribute('data-mn') === '1') === !!PMAP.num) : ((b.getAttribute('data-me') === '1') === !!PMAP.edge);
+            b.setAttribute('aria-pressed', String(on));
+          });
+          var sy = $('#kPvMapSay'); if (sy) sy.textContent = '지번 ' + (PMAP.num ? '표시' : '숨김') + ' · ' + (PMAP.edge ? '안쪽 선 없애기(바깥 테두리만)' : '안쪽 선 표시') + ' · 지도 ' + (PMAP.kind === 'sat' ? '항공(위성) 먼저' : '지적도 먼저');
+        }
+        ms.addEventListener('click', function (e) {
+          var b = e.target.closest && e.target.closest('button'); if (!b) return;
+          if (b.hasAttribute('data-mk')) PMAP.kind = b.getAttribute('data-mk') === 'sat' ? 'sat' : 'jijeok';
+          else if (b.hasAttribute('data-mn')) PMAP.num = b.getAttribute('data-mn') === '1';
+          else if (b.hasAttribute('data-me')) PMAP.edge = b.getAttribute('data-me') === '1';
+          pmapSave(); paintSet(); build();
+        });
+        paintSet();
+      })();
       p.querySelector('.pvz').addEventListener('click', function (e) { var b = e.target.closest('button'), v = b && +b.getAttribute('data-z'); if (!b) return; PV.z = v ? Math.max(1, Math.min(5, PV.z + v * .5)) : 1; $('#kPvShot').style.setProperty('--z', PV.z); });
       p.addEventListener('keydown', function (e) {
         if (PV && PV.dock) return;   /* 718 — PC 오른쪽 칸은 가두지 않는다(왼쪽 입력칸으로 그대로 이동) */
@@ -3796,7 +3853,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
        · 유료(공식 직인)는 체크·합산·안내까지만. 결제·발급 요청 0 · 가짜 발급 0.
        · 조회는 기존 ned()·title() 경로(K.vw 한 줄 큐)만 쓴다. 서버·브라우저 저장 0.
        ============================================================ */
-    var HB = { list: [], from: 1, map: null, seq: 0, lseq: 0, run: false, cv: null, html: '', st: 'idle', planOrient: 'port' /* 717후속 기본=세로(유의사항 포함) · 유의사항을 빼면 가로 */, landOne: true, bldgOrig: false, jijeok: false, planCache: {}, mapMove: false, mapLegend: false, zoneCache: {}, zoneLegend: null };   /* 698 — 기본 6쪽 가로 합본: 토지대장 원본 한 쪽·04 가로판 기본, 세로 원틀만 선택 옵션 */
+    var HB = { list: [], from: 1, map: null, seq: 0, lseq: 0, run: false, cv: null, html: '', st: 'idle', planOrient: 'port' /* 717후속 기본=세로(유의사항 포함) · 유의사항을 빼면 가로 */, landOne: true, bldgOrig: false, jijeok: true, planCache: {}, mapMove: false, mapLegend: false, zoneCache: {}, zoneLegend: null };   /* 698 — 기본 6쪽 가로 합본: 토지대장 원본 한 쪽·04 가로판 기본, 세로 원틀만 선택 옵션 */
     var HB_FREE = { toji: '토지대장', imya: '임야대장', bldg: '건축물대장', use: '토지이용계획', jijeok: '지적도', imdo: '임야도' };
     HB.touched = {};   /* 직접 누른 체크는 자동 규칙이 덮지 않는다 */
     function hbSan(it) { return String(it.pnu || '').charAt(10) === '2' || /^산/.test(String(it.no || '')); }   /* 산 번지만 임야 */
@@ -3849,9 +3906,9 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     /* ---------- 지도(위성·지적도) — 기존 paintMap 재사용, 상태는 HB.map ---------- */
     function hbZ(mp) { return Math.min(mp.z || 19, mp.src === 'esri' ? 18.4 : 19.4); }
     function hbSt(t) { var e = hbEl('hbMapSt'); if (e) e.textContent = t; }
-    function hbStView() { var v = HB.map ? HB.map.view : 'sat'; hbSt(v === 'plan' ? '토지이용계획 · 필지를 누르면 담기/빼기' : v === 'line' ? '지적도 · 필지를 누르면 담기/빼기' : '항공지도 · 필지를 누르면 담기/빼기'); }
+    function hbStView() { var v = HB.map ? HB.map.view : 'line'; hbSt(v === 'plan' ? '토지이용계획 · 필지를 누르면 담기/빼기' : v === 'line' ? '지적도 · 필지를 누르면 담기/빼기' : '항공지도 · 필지를 누르면 담기/빼기'); }
     function hbMapEnsure(cx, cy) {
-      if (!HB.map) HB.map = { cx: cx, cy: cy, z: 19, view: 'sat', src: 'vworld', items: [], sel: {}, role: {}, bb: null, pre: '', hb: 1 };
+      if (!HB.map) HB.map = { cx: cx, cy: cy, z: 19, view: 'line', src: 'vworld', items: [], sel: {}, role: {}, bb: null, pre: '', hb: 1 };
       return HB.map;
     }
     function hbFit(bb) {
@@ -3889,7 +3946,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       e.textContent = '축척 약 1/' + num(den);
     }
     function hbLegendHtml() {
-      var mp = HB.map, v = mp ? mp.view : 'sat', h = '';
+      var mp = HB.map, v = mp ? mp.view : 'line', h = '';
       if (v === 'plan' && HB.zoneLegend && HB.zoneLegend.length) h += HB.zoneLegend.map(function (x) { return '<div><i style="background:' + x.c + '"></i>' + esc(x.nm) + '</div>'; }).join('');
       else if (v === 'plan') h += '<div>토지이용계획 색도면 받는 중</div>';
       h += '<div><i style="background:#ff6b00"></i>담은 필지</div><div><i style="background:#fff"></i>필지 경계·지번</div>';
@@ -4200,7 +4257,9 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       /* 698 — 1쪽은 지금 그대로(5대 요약 sumBook·지도 포함) — 2~6쪽은 확인 조서(lawBook) 대신 064 실물 양식(흑백 공문서)을 쓴다 */
       var sum = UI.pagesOf(c, res, false, paintSheetMap, { sel: q, law: false, addr: addrT, verdict: verdict });
       c.around = U;   /* 698 — 확인도면에 같은 묶음의 다른 필지 경계도 함께 */
-      var keys = ['land', 'bldg', 'useplan'].filter(function (k, i) { return [q.land, q.bldg, q.useplan][i]; }); if (HB.jijeok) keys.push('jijeok');   /* 지적도·임야도 선택 때만 추가 */
+      var keys = ['land', 'bldg', 'useplan'].filter(function (k, i) { return [q.land, q.bldg, q.useplan][i]; });
+      /* 726 — 지적도 장과 항공(위성) 장을 각각 별도로 넣는다. 인쇄 설정에서 고른 지도가 먼저 */
+      var mk = []; if (HB.jijeok) mk.push('jijeok'); mk.push('air'); if (PMAP.kind === 'sat') mk.reverse(); keys = keys.concat(mk);
       return hbDocPages(c, keys).then(function (d) { return sum.concat(d); });
     }
     /* 698 — 2~6쪽: 064 실물 양식(01 토지·임야대장 → 02 건축물대장 → 04 토지이용계획확인서) · 자료 없는 서류는 쪽을 만들지 않는다(건축물 없는 필지는 자동 생략) */
@@ -4220,7 +4279,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       function pass() {
         var S = hbPlanSizes(c, o), n = -1; if (S.length !== c.group.length) S = [];
         return hbEach(c.group, function (u) {
-          var s = S[++n] || (o === 'port' ? [135, 100] : [203, 105]), key = [u.pnu || '', s[0], s[1]].join('|'), hit = u.pnu && HB.planCache[key];
+          var s = S[++n] || (o === 'port' ? [135, 100] : [203, 105]), key = [u.pnu || '', s[0], s[1], pmapSig()].join('|'), hit = u.pnu && HB.planCache[key];
           if (u.planKey === key) return null;
           u.planKey = key; u.planImg = hit ? hit.img : ''; u.planScale = hit ? hit.scale : 0; u.planLegend = hit ? hit.legend : null;
           if (hit || !u.rings || !u.rings.length) return null;
@@ -4237,12 +4296,12 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     function hbJijeokImgs(c) {
       HB.jjCache = HB.jjCache || {};
       return hbEach(c.group, function (u) {
-        var hit = u.pnu && HB.jjCache[u.pnu];
+        var ck = String(u.pnu || '') + '|' + pmapSig(), hit = u.pnu && HB.jjCache[ck];
         if (hit && !u.jijeokImg) u.jijeokImg = hit;
         if (u.jijeokImg || !u.rings || !u.rings.length) return null;
         return paintSheetMap({ u: u, all: [u] }, 150, 183, 'jijeok').then(function (r) {
           if (!r || !r.cv) return false;
-          try { u.jijeokImg = r.cv.toDataURL('image/png'); if (u.pnu) HB.jjCache[u.pnu] = u.jijeokImg; return true; } catch (e) { return false; }
+          try { u.jijeokImg = r.cv.toDataURL('image/png'); if (u.pnu) HB.jjCache[ck] = u.jijeokImg; return true; } catch (e) { return false; }
         }).catch(function () { return false; });
       });
     }
@@ -4250,12 +4309,12 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     function hbAirImgs(c) {
       HB.airCache = HB.airCache || {};
       return hbEach(c.group, function (u) {
-        var hit = u.pnu && HB.airCache[u.pnu];
+        var ck = String(u.pnu || '') + '|' + pmapSig(), hit = u.pnu && HB.airCache[ck];
         if (hit && !u.airImg) u.airImg = hit;
         if (u.airImg || !u.rings || !u.rings.length) return null;
         return paintSheetMap({ u: u, all: [u] }, 150, 183).then(function (r) {
           if (!r || !r.cv) return false;
-          try { u.airImg = r.cv.toDataURL('image/png'); if (u.pnu) HB.airCache[u.pnu] = u.airImg; return true; } catch (e) { return false; }
+          try { u.airImg = r.cv.toDataURL('image/png'); if (u.pnu) HB.airCache[ck] = u.airImg; return true; } catch (e) { return false; }
         }).catch(function () { return false; });
       });
     }
