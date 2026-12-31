@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content">
-<title>KTS 원클릭 — 모래에서 찾는 내 땅</title><meta name="robots" content="noindex"><meta name="theme-color" content="#050a15"><link rel="icon" href="/favicon.ico">
+<title>KTS 원클릭 — 주소 하나로 5대 서류</title><meta name="robots" content="noindex"><meta name="theme-color" content="#050a15"><link rel="icon" href="/favicon.ico">
 <style>
 *{box-sizing:border-box}[hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:#050a15;color:#fff;font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all}
@@ -9,14 +9,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#050a15;color:#fff;fon
 #c{z-index:1;display:block}
 .ui{position:fixed;inset:0;z-index:3;pointer-events:none}.ui>*{pointer-events:auto}
 .brand{position:absolute;left:18px;top:calc(14px + env(safe-area-inset-top));display:flex;align-items:center;gap:8px;min-height:44px;color:#ffe2ba;font-weight:900;font-size:15px;text-decoration:none}.brand img{width:26px;height:26px;border-radius:7px}
-.skip{position:absolute;right:18px;top:calc(14px + env(safe-area-inset-top));display:flex;align-items:center;min-height:44px;color:#d9c4a2;font-size:13.5px;text-underline-offset:4px}
+.skip{position:absolute;right:18px;top:calc(14px + env(safe-area-inset-top));display:flex;align-items:center;min-height:44px;gap:4px;margin-right:-10px}.skip a{display:flex;align-items:center;min-height:44px;padding:0 10px;color:#d9c4a2;font-size:13.5px;text-underline-offset:4px}
 form{position:absolute;left:50%;top:55%;width:min(88vw,560px);transform:translateX(-50%)}
 h1{margin:0 0 18px;height:58px;font-size:clamp(34px,10vw,50px);line-height:58px;font-weight:900;letter-spacing:-.045em;text-align:center;color:transparent;white-space:nowrap}
 input{display:block;width:100%;height:62px;padding:0 20px;border:0;border-radius:18px;background:transparent;color:#fff;font:700 20px/1.2 inherit;font-family:inherit;text-align:center;caret-color:#ffb35c;outline:0;transition:background .8s}
 input::placeholder{color:transparent;opacity:1;font-weight:500;transition:color .8s}.set input::placeholder{color:#e2c9a4}.set input{background:rgba(11,19,36,.72)}h1{transition:color 1s}.set h1{color:#fff6e6;text-shadow:0 0 18px rgba(255,150,50,.55)}input:focus{box-shadow:0 0 0 2px #ffb35c}
 button{font-family:inherit;cursor:pointer}
 #go{display:block;width:100%;height:62px;margin-top:14px;border:0;border-radius:18px;background:rgba(255,107,0,0);color:transparent;font-size:21px;font-weight:900;letter-spacing:-.02em;transition:background .8s,color .8s}.set #go{background:rgba(255,107,0,.94);color:#0b1526}
-#go:focus-visible,#open button:focus-visible,.brand:focus-visible,.skip:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#go:focus-visible,#open button:focus-visible,.brand:focus-visible,.skip a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #err{min-height:24px;margin:12px 0 0;color:#ffd0a0;font-size:15px;font-weight:700;text-align:center}
 form,.brand,.skip{transition:opacity .35s}.gone form{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
 #say{position:absolute;left:0;right:0;top:calc(66px + env(safe-area-inset-top));padding:0 20px;text-align:center;pointer-events:none;text-shadow:0 2px 12px #050a15}#say b{display:block;font-size:clamp(23px,6.4vw,34px);font-weight:900;letter-spacing:-.035em;line-height:1.25}#say span{display:block;margin-top:5px;color:#ecd2a9;font-size:15.5px;font-weight:600;font-variant-numeric:tabular-nums}
@@ -30,14 +30,14 @@ form,.brand,.skip{transition:opacity .35s}.gone form{opacity:0;pointer-events:no
 <iframe id="work" title="원클릭 발급 화면" tabindex="-1" aria-hidden="true"></iframe>
 <canvas id="c" aria-hidden="true"></canvas>
 <div class="ui" id="ui">
-  <a class="brand" href="/"><img src="/icon.png" alt="">KTS 원클릭</a><a class="skip" href="/hanbang/">바로 가기</a>
+  <a class="brand" href="/?home=1"><img src="/icon.png" alt="">KTS 원클릭</a><nav class="skip"><a href="/hanbang/">바로 가기</a><a href="/?home=1">전체 도구</a></nav>
   <form id="f" autocomplete="off"><h1 id="h">어느 땅일까요?</h1><label for="a" style="position:absolute;clip-path:inset(50%)">주소 또는 지번</label><input id="a" enterkeyhint="go" placeholder="주소나 지번을 넣어 주세요"><button id="go">클릭 한 번</button><p id="err" role="alert"></p></form>
   <div id="say" role="status" aria-live="polite" hidden><b id="s1"></b><span id="s2"></span></div>
   <div id="look" role="status" hidden></div>
   <div id="open" hidden><button type="button">나온 서류 열기</button></div>
 </div>
 <script type="module">
-import { makeSand } from '/shared/sand-scene.js?v=743';
+import { makeSand } from '/shared/sand-scene.js?v=757';
 const $ = (i) => document.getElementById(i), ui = $('ui'), work = $('work'), still = matchMedia('(prefers-reduced-motion:reduce)').matches, wait = (n) => new Promise((r) => setTimeout(r, still ? Math.min(n, 60) : n));
 let S = null, busy = false, stage = 'home'; try { S = makeSand($('c'), still); } catch (e) { location.replace('/hanbang/'); }
 const win = () => work.contentWindow, hb = () => { try { return win().KTSK && win().KTSK.hb; } catch (e) { return null; } };
@@ -56,7 +56,7 @@ const say = (a, b) => { $('say').hidden = false; $('s1').textContent = a; $('s2'
 $('f').addEventListener('submit', async (e) => {
   e.preventDefault(); if (busy) return; const v = $('a').value.trim(); $('err').textContent = ''; if (v.length < 2) { $('err').textContent = '주소나 지번을 넣어 주세요.'; $('a').focus(); return; }
   busy = true; $('a').blur(); ui.classList.remove('set'); ui.classList.add('gone'); stage = 'storm'; S.storm(); const min = wait(1900);
-  await wait(500); say('모래 속에서 땅을 찾고 있어요', v);
+  await wait(500); say('땅을 찾고 있어요', v);
   let ok = false, why = ''; try { await load(); const H = hb(); if (H.state().parcels) H.clear(); ok = await H.add(v); if (!ok) why = win().document.getElementById('hbErr').textContent; } catch (x) { why = '연결이 끊겼어요. 다시 눌러 주세요.'; }
   await min; if (!ok || !hb().list().length) { busy = false; home(1.8); $('err').textContent = why || '땅을 찾지 못했어요. 지번을 확인해 주세요.'; return; }
   const H = hb(), L = H.list(), sh = H.shape(), nm = L[0].addr + (L.length > 1 ? ' 외 ' + (L.length - 1) + '필지' : ''), info = () => { const l = H.list(), a = l.reduce((t, p) => t + (p.area || 0), 0); return `${Math.round(a).toLocaleString('ko-KR')}㎡ (${Math.round(a / 3.305785).toLocaleString('ko-KR')}평)` + (l.length === 1 && l[0].mok ? ' · ' + l[0].mok : ''); };
