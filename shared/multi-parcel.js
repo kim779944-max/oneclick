@@ -618,7 +618,7 @@
       var pnu = /^\d{19}$/.test(u.pnu || '') ? u.pnu.slice(0, 10) + '-' + u.pnu.slice(10, 15) + '-' + u.pnu.slice(15) : u.pnu || '-', o = f.own, im = f.title === '임야대장', day = function (d) { return im ? kdate(String(d).replace(/\D/g, '')) : kday(d); }, i, body = '', a = [], b = [], c0 = [], d = [];
       function v(x, s) { return td(x, { c: 'v', s: s }); }
       var A = table('', [19.5, 37.5, 19, 24], tr([tl('고유번호'), v(pnu, 3)]) + tr([tl('토지소재'), v(f.site, 3)]) + tr([tl('지 번'), v(f.no), tl('축 척'), v(clean(L.ladFrtlScNm).replace(/^(\d+)$/, '1:$1') || '-')]));
-      var B = table('', [19.5, 22, 19.5, 39], tr([tl('도면번호'), v(L.dwgNo || '-'), tl('조회번호'), v('***************')]) + tr([tl('장번호'), td(parts > 1 ? parts + ' - ' + pg : '1 - 1'), tl('처리시각'), v(f.at ? hms(f.at).replace(/^(\d+):(\d+):(\d+)$/, '$1시 $2분 $3초') : '-')]) + tr([tl('비 고'), v(+L.cnrsPsnCo > 0 ? '외 ' + +L.cnrsPsnCo + '인 (공유)' : ''), tl('구 분'), v('1차 참고용')]));
+      var B = table('', [19.5, 22, 19.5, 39], tr([tl('도면번호'), v(L.dwgNo || '-'), tl('조회번호'), v('***************')]) + tr([tl('장번호'), td(parts > 1 ? parts + ' - ' + pg : '1 - 1'), tl('처리시각'), v(f.at ? hms(f.at).replace(/^(\d+):(\d+):(\d+)$/, '$1시 $2분 $3초') : '-')]) + tr([tl('비 고'), v(+L.cnrsPsnCo > 0 ? '공유 외' + +L.cnrsPsnCo + '인' : ''), tl('구 분'), v('1차 참고용')]));
       var M = mv.slice(0, 8), n = Math.max(1, M.length);   /* 한 벌 = 두 줄 · 기존은 쪽마다 4벌, 한 쪽판은 전부 한 장 */
       for (i = one ? 0 : (pg - 1) * 4; i < (one ? slots : pg * 4); i++) {
         var m = M[i];
