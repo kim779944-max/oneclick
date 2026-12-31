@@ -4295,8 +4295,10 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     /* 698 정정 — 지적도 쪽 그림도 확인도면처럼 이웃 필지를 받아 그린다(주변 지번 포함). 실패하면 기존 경계 도면으로 떨어진다 */
     function hbJijeokImgs(c) {
       HB.jjCache = HB.jjCache || {};
+      var sg = pmapSig();
       return hbEach(c.group, function (u) {
-        var ck = String(u.pnu || '') + '|' + pmapSig(), hit = u.pnu && HB.jjCache[ck];
+        if (u.jijeokSig !== sg) { u.jijeokImg = ''; u.jijeokSig = sg; }   /* 726 — 지번·안쪽 선 설정이 바뀌면 다시 그린다 */
+        var ck = String(u.pnu || '') + '|' + sg, hit = u.pnu && HB.jjCache[ck];
         if (hit && !u.jijeokImg) u.jijeokImg = hit;
         if (u.jijeokImg || !u.rings || !u.rings.length) return null;
         return paintSheetMap({ u: u, all: [u] }, 150, 183, 'jijeok').then(function (r) {
@@ -4308,8 +4310,10 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     /* 700 — 06 항공지도 실제 그림: 항공(위성) 타일 위에 경계·지번을 겹쳐 그린다 */
     function hbAirImgs(c) {
       HB.airCache = HB.airCache || {};
+      var sg = pmapSig();
       return hbEach(c.group, function (u) {
-        var ck = String(u.pnu || '') + '|' + pmapSig(), hit = u.pnu && HB.airCache[ck];
+        if (u.airSig !== sg) { u.airImg = ''; u.airSig = sg; }   /* 726 — 지번·안쪽 선 설정이 바뀌면 다시 그린다 */
+        var ck = String(u.pnu || '') + '|' + sg, hit = u.pnu && HB.airCache[ck];
         if (hit && !u.airImg) u.airImg = hit;
         if (u.airImg || !u.rings || !u.rings.length) return null;
         return paintSheetMap({ u: u, all: [u] }, 150, 183).then(function (r) {
