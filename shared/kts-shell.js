@@ -284,6 +284,7 @@
     setActive: setActive, getActive: getActive,
     mountTopbar: mountTopbar, boot: boot,
     clearAll: clearAll, toast: toast,
+    lock: { open: openLock, close: closeLock, isPaid: isPaid, setPaidCheck: function (fn) { paidHook = fn; } },
     onPick: function (fn) { if (typeof fn === 'function') pickHooks.push(fn); },
     onClear: function (fn) { if (typeof fn === 'function') clearHooks.push(fn); },
     onClearAll: function (fn) { if (typeof fn === 'function') clearAllHooks.push(fn); },
@@ -291,4 +292,69 @@
     autoLabel: autoLabel,
     _paint: paintRecent
   };
+
+  /* ---------- 723 — 저장·인쇄 잠금: 무료는 화면 보기까지, 저장·인쇄는 등기부 발급 시에만 ---------- */
+  var PAY_SEL = '#kPvPdf,#kPvSave,#kPvPrint,#kPvHwpx,#hbRun,#hbRunFree,#hbMapSave,#hbMapPrint,#kRegiPdf';
+  var paidHook = null;
+  function isKakao() { return !!(d.body && d.body.classList && d.body.classList.contains('ktsh-block-kakao')); }
+  function isPaid() {
+    if (typeof paidHook === 'function') { try { if (paidHook()) return true; } catch (e) { } }
+    try { if (w.KTS && typeof w.KTS.isMaster === 'function' && w.KTS.isMaster()) return true; } catch (e) { }
+    return false;
+  }
+  function lockCss() {
+    if (d.getElementById('ktshLockCss')) return;
+    var s = d.createElement('style'); s.id = 'ktshLockCss';
+    s.textContent = '#ktshLockLay{position:fixed;inset:0;z-index:9995;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(3,7,16,.72)}'
+      + '#ktshLockLay[hidden]{display:none!important}'
+      + '#ktshLockBox{box-sizing:border-box;width:min(340px,100%);padding:18px 16px 14px;border:1px solid rgba(255,122,0,.55);border-radius:16px;background:#0f1c30;color:#f4f6fb;box-shadow:0 24px 60px rgba(0,0,0,.55);text-align:left;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Pretendard Variable",Pretendard,sans-serif;word-break:keep-all}'
+      + '#ktshLockBox b{display:block;font-size:17px;font-weight:900;color:#fff;letter-spacing:-.3px}'
+      + '#ktshLockBox p{margin:8px 0 0;font-size:13px;line-height:1.55;color:#b9c7db}'
+      + '#ktshLockBox .ktsh-lockbtns{display:flex;gap:8px;margin-top:14px}'
+      + '#ktshLockBox a,#ktshLockBox button{flex:1;display:flex;align-items:center;justify-content:center;min-height:46px;padding:8px 10px;border-radius:12px;font-family:inherit;font-size:13.5px;font-weight:900;text-decoration:none;cursor:pointer}'
+      + '#ktshLockBox a{background:linear-gradient(180deg,#FF8A2B,#ff6b00);color:#0A1224;border:0}'
+      + '#ktshLockBox button{background:#13213b;border:1px solid #33496d;color:#dbe5f5}'
+      + '#ktshLockBox a:focus-visible,#ktshLockBox button:focus-visible{outline:2px solid #ffa24d;outline-offset:2px}'
+      + '@media print{#ktshLockLay{display:none!important}}';
+    (d.head || d.documentElement).appendChild(s);
+  }
+  function lockLay() {
+    var lay = d.getElementById('ktshLockLay');
+    if (lay) return lay;
+    lockCss();
+    lay = d.createElement('div'); lay.id = 'ktshLockLay'; lay.hidden = true;
+    lay.innerHTML = '<div id="ktshLockBox" role="dialog" aria-modal="true" aria-labelledby="ktshLockT">'
+      + '<b id="ktshLockT">등기부 발급 시에만 가능합니다</b>'
+      + '<p>저장·인쇄는 등기부를 발급하시면 바로 열립니다.</p>'
+      + '<div class="ktsh-lockbtns"><a href="/hanbang/">등기부 발급하기</a><button type="button" data-lock="x">닫기</button></div></div>';
+    d.body.appendChild(lay);
+    lay.addEventListener('click', function (e) {
+      if (e.target === lay || (e.target.closest && e.target.closest('[data-lock="x"]'))) closeLock();
+    });
+    return lay;
+  }
+  function openLock() {
+    var lay = lockLay(); lay.hidden = false;
+    var b = lay.querySelector('button'); if (b) { try { b.focus({ preventScroll: true }); } catch (e) { } }
+  }
+  function closeLock() { var lay = d.getElementById('ktshLockLay'); if (lay) lay.hidden = true; }
+  /* 카카오(1초 진단·한방발급) 블록에서만 — 저장·PDF·PNG·한글·인쇄·합본 저장·등기부 PDF 내려받기 */
+  d.addEventListener('click', function (e) {
+    if (!isKakao() || isPaid()) return;
+    var t = e.target && e.target.closest ? e.target.closest(PAY_SEL) : null;
+    if (!t) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    openLock();
+  }, true);
+  d.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    var lay = d.getElementById('ktshLockLay'); if (lay && !lay.hidden) { e.preventDefault(); closeLock(); }
+  }, true);
+  try {
+    var _realPrint = w.print;
+    w.print = function () {
+      if (isKakao() && !isPaid()) { openLock(); return; }
+      return _realPrint.apply(w, arguments);
+    };
+  } catch (e) { }
 })(window, document);
