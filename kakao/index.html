@@ -421,7 +421,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
 #kPrev.v2 .pvset .pvor button{min-height:42px;padding:0 6px;border:1px solid var(--line);border-radius:10px;font-size:13.5px}#kPrev.v2 .pvset .pvor button[aria-pressed=true]{border-color:var(--acc);color:#0b1526}
 #kPrev.v2 .pvms{display:block;margin:0}#kPrev.v2 .pvmsay{display:none}
 #kPrev.v2 .pvft{flex-wrap:nowrap;gap:8px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}#kPrev.v2 .pvft .svb{flex:1 1 0;max-width:none;min-width:0;min-height:48px;padding:0 4px;font-size:14px;white-space:nowrap}
-#kPrev .pvwith{flex:none;margin:0;padding:7px 12px;background:#13213b;border-bottom:1px solid #22324e;color:#ffa347;font-size:13.5px;font-weight:700;line-height:1.4;text-align:center;word-break:keep-all}@media print{.pvwith{display:none!important}}#kPrev.v2 .pvtip,#kPrev.v2 .kts-hint{display:none}#kPrev.v2.ask .pvft{flex-wrap:wrap}#kPrev.v2.ask .kts-hint{display:block;flex:1 0 100%;margin:0}
+#kPrev.locked #kPvPdf::before,#kPrev.locked #kPvSave::before,#kPrev.locked #kPvPrint::before{content:'🔒';margin-right:4px;font-size:.85em}#kPrev .pvwith{flex:none;margin:0;padding:7px 12px;background:#13213b;border-bottom:1px solid #22324e;color:#ffa347;font-size:13.5px;font-weight:700;line-height:1.4;text-align:center;word-break:keep-all}@media print{.pvwith{display:none!important}}#kPrev.v2 .pvtip,#kPrev.v2 .kts-hint{display:none}#kPrev.v2.ask .pvft{flex-wrap:wrap}#kPrev.v2.ask .kts-hint{display:block;flex:1 0 100%;margin:0}
 #kPrev.v2 .pvz{position:absolute;right:10px;bottom:calc(100% + 10px);background:var(--panel);box-shadow:0 4px 16px rgba(4,9,20,.5)}#kPrev.v2 .pvz button{min-width:44px;min-height:44px}
 #kPrev.v2 #kPvShot{padding:8px 6px 66px}#kPrev.v2 .pvpg{margin-bottom:10px}#kPrev.v2 .pvpg figcaption{margin:0 2px 3px;font-size:12px}
 /* 719 — 건당 요금·직인 유무·걸리는 시간 비교표(손님 화면). 표 대신 줄 목록 — 폰에서도 칸이 옹골차게 접힌다 */
@@ -3501,13 +3501,13 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         + '<div class="pvshot" id="kPvShot" tabindex="0" aria-label="쪽 미리보기"></div><p class="pvrg" id="kPvRegi" hidden></p>'
         + '<div class="pvft"><p class="pvtip">쪽마다 그림(PNG) 1장 · PDF 파일 저장 · [인쇄]는 무선 프린터 또는 「PDF로 저장」</p>' + KP.hint() + '<button type="button" class="svb bk" id="kPvBack">← 뒤로가기</button>'
         + '<button type="button" class="svb p" id="kPvPdf" disabled>저장</button>'
-        + '<button type="button" class="svb" id="kPvSave" disabled>이미지(PNG) 저장</button>'
+        + '<button type="button" class="svb" id="kPvSave" disabled>이미지 저장</button>'
         + '<button type="button" class="svb" id="kPvPrint" disabled>인쇄</button></div></div>';
       /* 744 (시야, 대표님 지적 — 결과 보기가 힘들다) — 서류를 화면 가득. 위 한 줄 + 서류 이름표, 아래 저장 한 줄. 나머지는 '보기 설정'에 접는다 */
       (function () {
         function q(x) { return p.querySelector(x); }
         var hd = q('.pvhd'), h1 = q('.pvh1'), st = document.createElement('div'), gb = document.createElement('button'), tb = document.createElement('nav');
-        p.classList.add('v2'); st.id = 'kPvSet'; st.className = 'pvset'; st.hidden = true; st.appendChild(q('#kPvOrient')); st.appendChild(q('#kPvMapSet'));
+        p.classList.add('v2'); if (g.KtsShell && KtsShell.lock && !KtsShell.lock.isPaid()) p.classList.add('locked');   /* 761 — 누르기 전에 잠금인 걸 알게 자물쇠 */ st.id = 'kPvSet'; st.className = 'pvset'; st.hidden = true; st.appendChild(q('#kPvOrient')); st.appendChild(q('#kPvMapSet'));
         gb.type = 'button'; gb.id = 'kPvGear'; gb.className = 'pvgear'; gb.textContent = '보기 설정'; gb.setAttribute('aria-expanded', 'false'); gb.setAttribute('aria-controls', 'kPvSet');
         gb.addEventListener('click', function () { st.hidden = !st.hidden; gb.setAttribute('aria-expanded', String(!st.hidden)); });
         tb.id = 'kPvTabs'; tb.className = 'pvtabs'; tb.setAttribute('aria-label', '서류로 바로 가기');
@@ -3598,7 +3598,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       if (me.o.hold) return;
       fonts().then(function () { return me.o.plan(me.port, false, sel); }).then(function (P) {
         if (!live()) return; me.pages = P; if (me.pan) me.pan.info(P.length); var n = P.length;
-        if (!n) { info.textContent = '담을 내용이 없습니다'; sv.textContent = '이미지(PNG) 저장'; return; }
+        if (!n) { info.textContent = '담을 내용이 없습니다'; sv.textContent = '이미지 저장'; return; }
         var list = []; P.forEach(function (x, i) { var t = list[list.length - 1]; if (t && t.name === x.name) t.b = i + 1; else list.push({ name: x.name, a: i + 1, b: i + 1 }); });
         info.innerHTML = '<b>총 ' + n + '쪽 · ' + (P.some(function (x) { return (x.h > x.w) !== me.port; }) ? 'A4 가로·세로' : dir + ' ' + (me.port ? '210×297mm' : '297×210mm')) + '</b><span>' + list.map(function (t) { return (t.a === t.b ? t.a : t.a + '~' + t.b) + '쪽 ' + esc(t.name); }).join(' · ') + '</span>';
         var tbs = $('#kPvTabs'); if (tbs) tbs.innerHTML = list.map(function (t, i) { return '<button type="button" data-i="' + (t.a - 1) + '"' + (i ? '' : ' class="on"') + '>' + esc(t.name.replace('토지이용계획확인서', '토지이용계획')) + (t.b > t.a ? ' <i>' + (t.b - t.a + 1) + '</i>' : '') + '</button>'; }).join('');
@@ -3608,9 +3608,9 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         var box = shot.querySelectorAll('.pvpp');
         return P.reduce(function (p, x, i) {
           return p.then(function () { if (!live()) return; return x.draw().then(blobOf).then(function (b) { if (!live()) return URL.revokeObjectURL(b.url); me.shots[i] = b; box[i].innerHTML = '<img alt="' + (i + 1) + '쪽 ' + esc(x.name) + '" src="' + b.url + '">'; }); });
-        }, Promise.resolve()).then(function () { if (!live()) return; sv.textContent = '이미지(PNG) 저장'; lock(false); });
+        }, Promise.resolve()).then(function () { if (!live()) return; sv.textContent = '이미지 저장'; lock(false); });
       }).catch(function () {
-        if (!live()) return; sv.textContent = '이미지(PNG) 저장';
+        if (!live()) return; sv.textContent = '이미지 저장';
         var w = document.createElement('p'); w.className = 'pvwarn'; w.innerHTML = '미리보기 그림을 만들지 못했습니다 <button type="button" class="pkb">다시 만들기</button>'; w.querySelector('button').addEventListener('click', build); shot.insertBefore(w, shot.firstChild);
       });
     }
