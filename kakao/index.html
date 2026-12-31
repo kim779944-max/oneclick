@@ -4655,12 +4655,12 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     }
     K.hb = { shape: function () { var mp = HB.map || {}; return { list: HB.list.map(function (x) { return { pnu: x.pnu, no: x.no, rings: x.rings }; }), near: (mp.items || []).map(function (x) { return { pnu: x.pnu, rings: x.rings }; }) }; },   /* 741 — 모래 화면(/sand/)이 실제 땅 모양과 진행을 받아 간다 */
       flags: function () { try { var U = hbUnits(); return g.KTS_CAUT({ mode: 'multi', group: U, wait: {} }, U).map(function (x) { return { label: x.label, name: x.name, todo: x.todo }; }); } catch (e) { return null; } },
-      /* 762 — 남산 화면에서 옆 땅을 눌러 담기: 담은 땅 둘레 90m 필지를 받고, 고유번호로 넣고 뺀다 */
-      near: function () {
-        var mp = HB.map; if (!mp || !HB.list.length) return Promise.resolve([]);
-        var b = hbBox(), dA = 90 / 111132, dO = 90 / (111320 * Math.cos(b.miny * RAD)), bx = { minx: b.minx - dO, miny: b.miny - dA, maxx: b.maxx + dO, maxy: b.maxy + dA };
-        return K.feat('LP_PA_CBND_BUBUN', 'BOX(' + [bx.minx, bx.miny, bx.maxx, bx.maxy].join(',') + ')', 1000).then(function (fs) { var have = {}; mp.items.forEach(function (x) { have[x.pnu] = 1; }); mapItems(fs || []).forEach(function (x) { if (!have[x.pnu]) mp.items.push(x); }); }, function () { }).then(function () { hbMerge(); return mp.items.map(function (x) { return { pnu: x.pnu, no: x.no, rings: x.rings }; }); });
+      /* 765 — 남산 화면의 땅 고르기 지도: 보이는 자리의 필지를 받고, 고유번호로 넣고 뺀다 */
+      near: function (bx) {
+        var mp = HB.map; if (!mp) return Promise.resolve(null);
+        return K.feat('LP_PA_CBND_BUBUN', 'BOX(' + [bx.minx, bx.miny, bx.maxx, bx.maxy].join(',') + ')', 1000).then(function (fs) { var have = {}, L = mapItems(fs || []); mp.items.forEach(function (x) { have[x.pnu] = 1; }); L.forEach(function (x) { if (!have[x.pnu]) mp.items.push(x); }); hbMerge(); return L.map(function (x) { return { pnu: x.pnu, no: x.no, rings: x.rings }; }); }, function () { return null; });
       },
+      tile: function (v, z, x, y) { return v === 'base' ? new Promise(function (ok) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = 'https://api.vworld.kr/req/wmts/1.0.0/' + VW + '/Base/' + z + '/' + y + '/' + x + '.png'; }) : kTile(z, x, y, 'vworld'); },
       pick: function (pnu) { var mp = HB.map, it = mp && mp.items.filter(function (x) { return x.pnu === pnu; })[0]; if (it) hbToggle(it, mp.pre); return HB.list.some(function (x) { return x.pnu === pnu; }); },
       from: function () { return HB.from; }, state: hbStateObj, add: hbAdd, addItems: hbAddItems, clear: hbClearAll, open: function () { hbOpen(1); }, run: hbRunFree, list: function () { return HB.list.map(function (x) { return { no: x.no, mok: x.mok, area: x.area, addr: x.addr || ((x.pre ? x.pre + ' ' : '') + x.no), jiga: x.jiga || 0, gosi: x.gosi || '', uses: (x.useAll || []).map(function (u) { return u.nm; }), bldgList: x.bldgList || [] }; }); } };
     K.hbSheet = function () { var h = HB.html || ''; return { ok: !!h, len: h.length, imgs: (h.match(/<img/g) || []).length, blocks: (h.match(/class="card"/g) || []).length }; };
