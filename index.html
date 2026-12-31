@@ -329,6 +329,32 @@ input::placeholder,textarea::placeholder{color:#6f82a0}
 .mrow button.ghost{background:#12203C;border:1px solid #2E4370;color:#D9E3F0}
 .merr{margin:8px 0 0;font-size:11px;font-weight:800;color:#FF9C7A}
 @media(min-width:820px){main,.doors,.own,.band>div{max-width:720px}}
+/* 718 — PC 허브는 3열이 들어가게 넓힌다 */
+@media(min-width:1024px){main{max-width:980px}.doors{max-width:none;width:min(1080px,100% - 48px);margin-left:auto;margin-right:auto}}
+/* 719 — 건당 요금·직인 유무·걸리는 시간 비교표 */
+/* 719 — 건당 요금·직인 유무·걸리는 시간 비교표(표 대신 줄 목록) */
+.kfee{list-style:none;margin:8px 0 0;padding:0;border:1px solid #e3e3e3;border-radius:12px;overflow:hidden;container-type:inline-size}
+.kfee li{display:grid;grid-template-columns:minmax(0,1fr) 108px 122px minmax(0,200px);grid-template-areas:"s g n t";gap:0 10px;align-items:start;padding:9px 11px;border-top:1px solid #ececec;background:#fff;font-size:12.5px;line-height:1.45;color:#191919}
+.kfee li:first-child{border-top:0}
+.kfee li.hd{background:#f6f6f6;color:#5f5f5f;font-size:11.5px;font-weight:800;padding:7px 11px}
+.kfee .s{grid-area:s;font-weight:800}
+.kfee .g{grid-area:g;font-weight:800;font-size:12px;font-style:normal;white-space:nowrap}
+.kfee .n{grid-area:n;text-align:right;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kfee .t{grid-area:t;color:#5f5f5f;font-size:12px}
+.kfee li.me{background:#fff8e6}
+.kfee .yes{color:#14754e}.kfee .no{color:#5f5f5f}
+@container (max-width:640px){
+  .kfee li{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"s n" "g g" "t t";gap:2px 10px;padding:9px 10px}
+  .kfee li.hd{display:none}
+  .kfee .g{white-space:normal;font-size:11.5px}
+}
+@media (max-width:760px){
+  .kfee li{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"s n" "g g" "t t";gap:2px 10px;padding:9px 10px}
+  .kfee li.hd{display:none}
+  .kfee .g{white-space:normal;font-size:11.5px}
+}
+.kfee-note{margin:8px 0 0;color:#6f6f6f;font-size:11.5px;line-height:1.6}
+.kfee-more{margin:8px 0 0;padding:9px 11px;border:1px solid #f0c79a;border-radius:11px;background:#fff8ef;font-size:12.5px;line-height:1.6;color:#191919}
 </style>
 </head>
 <body>
@@ -524,8 +550,24 @@ input::placeholder,textarea::placeholder{color:#6f82a0}
         <label class="hb-ck" for="hbP-bldg"><input type="checkbox" id="hbP-bldg"><span>건축물대장(세움터)</span><em data-hbp="bldg"></em></label>
         <label class="hb-ck" for="hbP-land"><input type="checkbox" id="hbP-land"><span>토지·임야대장</span><em data-hbp="land"></em></label>
         <label class="hb-ck" for="hbP-use"><input type="checkbox" id="hbP-use"><span>토지이용계획확인원(정부24)</span><em data-hbp="use"></em></label>
-        <p class="hb-note">등기부 1통 2,400원 · 토지+건물 2통 4,800원(부가세 별도) — 유료 열람은 준비 중입니다. 지금은 무료 열람분만 바로 뽑을 수 있습니다.</p>
+        <p class="hb-note">등기부 토지·건물 따로 · 1통 2,000원 · 직인 원본(토지·건축·지적) 각 500원(부가세 별도) — 유료 열람은 준비 중입니다. 지금은 무료 열람분만 바로 뽑을 수 있습니다.</p>
       </div>
+    </div>
+
+    <div class="card" id="kFee">
+      <p class="hb-h">요금 · 직인 유무 · 걸리는 시간 (건당 따로)</p>
+      <ul class="kfee">
+        <li class="hd" aria-hidden="true"><span>서류</span><span>직인</span><span>금액</span><span>걸리는 시간</span></li>
+        <li class="me"><b class="s">원클릭 열람 — 정부24 자료 참고용</b><em class="g no">직인 없음</em><span class="n">0원</span><span class="t">1필지 즉시 · 다필지 1~2분</span></li>
+        <li><b class="s">토지대장</b><em class="g yes">원본 · 직인</em><span class="n">500원</span><span class="t">병렬 발급 기준 약 1분 내외</span></li>
+        <li><b class="s">건축물대장</b><em class="g yes">원본 · 직인</em><span class="n">500원</span><span class="t">병렬 발급 기준 약 1분 내외</span></li>
+        <li><b class="s">지적도</b><em class="g yes">원본 · 직인</em><span class="n">500원</span><span class="t">병렬 발급 기준 약 1분 내외</span></li>
+        <li><b class="s">등기부 — 토지</b><em class="g yes">원본 · 직인</em><span class="n">2,000원 / 통</span><span class="t">등기부 외 5종 합쳐 <b>1분~3분 이내</b>*</span></li>
+        <li><b class="s">등기부 — 건물</b><em class="g yes">원본 · 직인</em><span class="n">2,000원 / 통</span><span class="t">등기부 외 5종 합쳐 <b>1분~3분 이내</b>*</span></li>
+        <li><b class="s">정부24 · 등기소 직접 발급</b><em class="g no">직접 받음</em><span class="n">무료~실비</span><span class="t">보안프로그램 설치 · 로그인 · 개별 신청 · 저장 10~20분↑</span></li>
+      </ul>
+      <p class="kfee-more"><b>프리미엄(유료) 회원 기본 제공 — 추가금 0원</b> : 계약서 · 확인설명서 · 영수증 · 다필지 별지 일괄 발급 무료 + 면적합산표 · 경사도 분석 · 맹지·접도 확인 · 구적표 · 탁상감정</p>
+      <p class="kfee-note">* 폰·통신 환경에 따라 시간이 달라집니다 · 금액은 부가세 별도 · 공식 발급기관(정부24·등기소) 문서의 민간 대행 접수입니다.</p>
     </div>
 
     <div class="card">
@@ -545,6 +587,8 @@ input::placeholder,textarea::placeholder{color:#6f82a0}
 /* 717 — 레고형 6블록 허브 */
 .hub6{display:grid;grid-template-columns:1fr;gap:8px}
 @media(min-width:620px){.hub6{grid-template-columns:1fr 1fr}}
+/* 718 — PC(≥1024px)는 3열 × 2행 군형 그리드: ⑥ 이 왼쪽 반칸만 차지하던 것을 6칸 고른 배치로 */
+@media(min-width:1024px){.hub6{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.hb6{min-height:96px}.hb6 b{font-size:15px}.hb6 span{font-size:12px}.hb6.b6{margin-top:0!important;height:100%}.hb6.b6>div{display:flex;flex-direction:column;justify-content:center}.b6row{margin-top:auto}}
 .hb6{display:flex;align-items:center;gap:10px;min-height:72px;padding:12px 13px;border-radius:15px;text-decoration:none;color:#fff;background:linear-gradient(150deg,#12386A 0%,#0E1E39 70%);border:1px solid rgba(255,122,26,.4)}
 .hb6:active{transform:translateY(1px);border-color:#ff7a00}
 .hb6>em{flex:0 0 auto;width:30px;height:30px;display:grid;place-items:center;border-radius:9px;background:#ff7a00;color:#0f1c30;font-style:normal;font-size:15px;font-weight:900}
@@ -571,11 +615,11 @@ input::placeholder,textarea::placeholder{color:#6f82a0}
     <a class="hb6 b3" href="/gongbu/"><em>③</em><div><b>등기 빠진 4대 공부</b><span>토지대장 · 건축물대장 · 지적도 · 토지이용계획</span></div></a>
     <a class="hb6 b4" href="/maps/"><em>④</em><div><b>지도 전체 모음</b><span>남산타워·롯데월드타워·63빌딩 고정 3카드 · 면적그리기 · 경사도</span></div></a>
     <a class="hb6 b5" href="/tour/"><em>⑤</em><div><b>3D 실내 파노라마</b><span>사진으로 방을 둘러보는 실내 3D 입체 투어</span></div></a>
-  </div>
-  <div class="hb6 b6" style="margin-top:8px">
-    <em>⑥</em>
-    <div style="flex:1;min-width:0"><b>기타 모음 · 번개알바 · 스마트오더</b><span>부동산 공부·지도와 분리된 별도 입구</span>
-      <div class="b6row"><a href="/apps/">기타 도구 모음 전체 보기 →</a></div>
+    <div class="hb6 b6" style="margin-top:8px">
+      <em>⑥</em>
+      <div style="flex:1;min-width:0"><b>기타 모음 · 번개알바 · 스마트오더</b><span>부동산 공부·지도와 분리된 별도 입구</span>
+        <div class="b6row"><a href="/apps/">기타 도구 모음 전체 보기 →</a></div>
+      </div>
     </div>
   </div>
   <div class="apps-sep" aria-label="별도 입구 — 번개알바 · 스마트오더">
@@ -610,7 +654,7 @@ input::placeholder,textarea::placeholder{color:#6f82a0}
   var K = g.KTSK = { state: {} }, seq = 0, file = null;
   var VW = ((window.KTS_GOV||{}).vwKey||''), DOM = 'autooneclick.com', n = 0;
   // 등기부 1통당 2,400원(부가세 별도) · 토지+건물 2통은 2배
-  var HB_PRICE = { deed: 2400, bldg: 100, land: 100, use: 100 };
+  var HB_PRICE = { deed: 2000, bldg: 500, land: 500, use: 500 };
   function err() { D.errs = +D.errs + 1; }
   g.addEventListener('error', function (e) { if (e.message) err(); });
   g.addEventListener('unhandledrejection', err);

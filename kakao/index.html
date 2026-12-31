@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0b1226">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
 <link rel="icon" href="data:,">
-<script>/* 709 정정 — 옛 캐시 방지 버전 + /hanbang/ 전용 */try{var _p=new URLSearchParams(location.search);if(_p.get('v')!=='20261230-713'){_p.set('v','20261230-713');location.replace(location.pathname+'?'+_p.toString()+location.hash)}else if(_p.get('hanbang')==='1')document.documentElement.classList.add('hb-only')}catch(e){}</script>
+<script>/* 709 정정 — 옛 캐시 방지 버전 + /hanbang/ 전용 */try{var _p=new URLSearchParams(location.search);if(_p.get('v')!=='20261231-718'){_p.set('v','20261231-718');location.replace(location.pathname+'?'+_p.toString()+location.hash)}else if(_p.get('hanbang')==='1')document.documentElement.classList.add('hb-only')}catch(e){}</script>
 <style>
 /* 062 — 딥네이비 · 오렌지 + 상태 4색 + 자료 없음 회색 */
 :root{color-scheme:dark!important;--bg:#0b1226;--panel:#131c35;--ink:#f4f6fb;--mute:#9aa8c4;--off:#0f1730;--line:#2a3b62;--acc:#ff6b00;
@@ -393,6 +393,73 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
 /* 710 — 하단 4버튼 글자 잘림 0: 글자 폭만큼 칸을 먼저 주고 남는 폭만 나눈다 */
 #kSvRow .svb{flex:1 1 auto;min-width:max-content;padding:4px 5px;font-size:13px}
 @media (max-width:480px){#kSvRow{gap:4px}#kSvRow .svb{padding:4px 3px;font-size:12.5px}}
+/* 721 — 폰(≤640px) 미리보기 머리: 토글 두 벌이 한 줄에 559px 로 넘쳐 '원본 틀·없음·추가·닫기(✕)' 가 화면 밖으로 잘렸다.
+   제목은 한 줄을 차지하고 토글 묶음은 두 줄로 접히며, ✕ 는 오른쪽 위에 고정한다 → 390px 에서도 잘림 0 */
+@media (max-width:640px){
+  #kPrev .pvhd{padding-right:58px}
+  #kPrev .pvh1{flex-wrap:wrap;gap:6px}
+  #kPrev .pvh1>b{flex:1 1 100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #kPrev .pvh1 .pvor{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px;border:0;border-radius:0;overflow:visible}
+  #kPrev .pvh1 .pvor>span{flex:0 0 auto;margin:0 2px 0 0!important}
+  #kPrev .pvh1 .pvor button{flex:1 1 auto;min-height:36px;padding:0 9px;border:1px solid var(--line);border-radius:10px;font-size:12.5px}
+  #kPrev .pvh1 .pvor button+button{border-left:1px solid var(--line)}
+  #kPrev .pvh1 .pvor button[aria-pressed=true]{border-color:var(--acc)}
+  #kPrev .pvx{position:absolute;right:10px;top:8px}
+}
+/* 719 — 건당 요금·직인 유무·걸리는 시간 비교표(손님 화면). 표 대신 줄 목록 — 폰에서도 칸이 옹골차게 접힌다 */
+.kfee{list-style:none;margin:8px 0 0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;container-type:inline-size}
+.kfee li{display:grid;grid-template-columns:minmax(0,1fr) 108px 122px minmax(0,200px);grid-template-areas:"s g n t";gap:0 10px;align-items:start;padding:9px 11px;border-top:1px solid var(--line);background:var(--off);font-size:12.5px;line-height:1.45}
+.kfee li:first-child{border-top:0}
+.kfee li.hd{background:var(--panel);color:var(--mute);font-size:11.5px;font-weight:800;padding:7px 11px}
+.kfee .s{grid-area:s;font-weight:800;color:var(--ink)}
+.kfee .g{grid-area:g;font-weight:800;font-size:12px;font-style:normal;white-space:nowrap}
+.kfee .n{grid-area:n;text-align:right;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
+.kfee .t{grid-area:t;color:var(--mute);font-size:12px}
+.kfee li.me{background:var(--hi)}
+.kfee li.me .s{color:#fff}
+.kfee .yes{color:var(--good)}.kfee .no{color:var(--mute)}
+@container (max-width:640px){
+  .kfee li{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"s n" "g g" "t t";gap:2px 10px;padding:9px 10px}
+  .kfee li.hd{display:none}
+  .kfee .g{white-space:normal;font-size:11.5px}
+}
+@media (max-width:760px){
+  .kfee li{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"s n" "g g" "t t";gap:2px 10px;padding:9px 10px}
+  .kfee li.hd{display:none}
+  .kfee .g{white-space:normal;font-size:11.5px}
+}
+.kfee-note{margin:8px 0 0;color:var(--mute);font-size:11.5px;line-height:1.6}
+.kfee-more{margin:8px 0 0;padding:9px 11px;border:1px solid rgba(255,122,0,.45);border-radius:11px;background:rgba(255,122,0,.08);font-size:12.5px;line-height:1.6}
+.kfee-more b{color:#ffd2a8}
+/* 718 — PC(≥1024px) 2분할: 왼쪽 입력·필지·옵션·요금표 / 오른쪽 문서 미리보기(sticky). 폰은 지금 그대로 한 열 + 전체 화면 미리보기 */
+@media (min-width:1024px){
+  /* 718 — PC 2분할: 왼쪽 = 머리(주소 입력) + 작업 화면(필지·옵션·요금표) / 오른쪽 = 문서 미리보기(sticky) */
+  body.pc-dock{display:grid;grid-template-columns:minmax(0,1fr) minmax(400px,46%);column-gap:18px;align-items:start;max-width:1440px;margin:0 auto;padding:0 16px}
+  body.pc-dock>header{grid-column:1;grid-row:1;min-width:0;margin:0}
+  body.pc-dock>main#kakao{grid-column:1;grid-row:2;display:block;max-width:none;min-width:0;margin:0;padding:14px 0 40px}
+  body.pc-dock #kPcPane{display:block;grid-column:2;grid-row:1 / span 2;align-self:start;position:sticky;top:calc(var(--ktsh-h,50px) + 10px);max-height:calc(100dvh - var(--ktsh-h,50px) - 26px);background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  /* 오른쪽에 문서 칸이 생겼으니 결과 화면의 옛 2단(진단표|버튼)은 한 열로 되돌려 왼쪽을 넓게 쓴다 */
+  body.pc-dock #kakao section[data-step="2"]:not([hidden]){display:block}
+  body.pc-dock #kakao section[data-step="2"] #kSv{position:sticky;top:calc(var(--ktsh-h,50px) + 8px);margin:0 0 12px;z-index:5}
+  body.pc-dock #kakao section[data-step="2"] #kDeed{max-width:none}
+  body.pc-dock #kakao section[data-step="3"]{max-width:none;margin:0}
+  #kPcPane #kPrev{position:static;inset:auto;width:100%;height:100%;max-height:calc(100dvh - var(--ktsh-h,50px) - 26px);overflow:auto;border:0;box-shadow:none;background:transparent}
+  /* 718 — PC 에서는 문서가 오른쪽에 늘 떠 있으니 지도 카드를 화면에 붙여 두지 않는다(아래 서류카드·요금표를 가린다) */
+  body.pc-dock .hb-mapstick{position:static;z-index:auto;max-width:760px;margin-left:auto;margin-right:auto}
+  body.pc-dock .hb-mapstick .mapwrap{max-height:52vh}
+  body.pc-dock .hb-mapstick canvas{max-height:52vh;width:auto;margin:0 auto}
+}
+#kPcPane{display:none}
+#kPcPane .pchd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);font-size:13px;font-weight:800}
+#kPcPane .pchd span{font-size:11.5px;font-weight:600;color:var(--mute)}
+#kPcPane .pcbody{height:calc(100dvh - var(--ktsh-h,50px) - 72px);overflow:auto}
+#kPcPane:has(#kPrev) .pcempty{display:none}
+#kPcPane .pcempty{padding:22px 18px;color:var(--mute);font-size:13px;line-height:1.65}
+#kPcPane .pcempty b{display:block;margin-bottom:6px;color:var(--ink);font-size:15px}
+#kPcPane .pcempty ol{margin:10px 0 0;padding-left:18px;font-size:12.5px}
+#kPcPane .pcempty li{margin:4px 0}
+#kPcPane .pcempty button{margin-top:12px;min-height:42px;padding:0 14px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--ink);font-family:inherit;font-weight:800;font-size:13px;cursor:pointer}
+@media print{#kPcPane{display:none!important}}
 /* 710 — 폰(세로·가로): 지도·저장 줄은 본문과 함께 스크롤, 위에는 이동 단추 1줄(header)만 남긴다 */
 @media (max-width:600px),(max-height:500px){
   .hb-mapstick,html.hb-only .hb-mapstick,.svbar,.knav{position:static}
@@ -424,7 +491,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     <div class="chips" id="kRecent" aria-label="최근 조회" hidden></div>
     <p class="err" id="kErr" role="alert" hidden></p>
     <p class="hint kgo"><a href="#" id="kDeedOnly" class="ka-only">등기부로 보증금 지킴이 →</a><a href="#" id="hbOpen">한방발급 →</a><a href="#" id="kAdmOpen">관리자</a></p>
-    <p class="hint kts-paidhint">등기부 1통 2,000원 · 토지+건물 2통 2,300원</p>
+    <p class="hint kts-paidhint">등기부 토지·건물 따로 · 1통 2,000원</p>
     <div id="kAdmBox" hidden>
       <label class="t" for="kAdmPin">대표님 전용 번호 (관리자 모드)</label>
       <input type="password" id="kAdmPin" inputmode="numeric" autocomplete="off" placeholder="번호를 넣어 주세요">
@@ -616,8 +683,24 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         <label class="hb-ck" for="hbP-bldg"><input type="checkbox" id="hbP-bldg"><span>건축물대장(세움터)</span><em data-hbp="bldg"></em></label>
         <label class="hb-ck" for="hbP-land"><input type="checkbox" id="hbP-land"><span>토지·임야대장</span><em data-hbp="land"></em></label>
         <label class="hb-ck" for="hbP-use"><input type="checkbox" id="hbP-use"><span>토지이용계획확인원(정부24)</span><em data-hbp="use"></em></label>
-        <p class="hb-note">등기부 1통 2,000원 · 토지+건물 2통 2,300원 — 유료 열람은 준비 중입니다. 지금은 무료 열람분만 바로 뽑을 수 있습니다.</p>
+        <p class="hb-note">등기부 토지·건물 따로 · 1통 2,000원 · 직인 원본(토지·건축·지적) 각 500원 — 유료 열람은 준비 중입니다. 지금은 무료 열람분만 바로 뽑을 수 있습니다.</p>
       </div>
+    </div>
+
+    <div class="card" id="kFee">
+      <p class="hb-h">요금 · 직인 유무 · 걸리는 시간 (건당 따로)</p>
+      <ul class="kfee">
+        <li class="hd" aria-hidden="true"><span>서류</span><span>직인</span><span>금액</span><span>걸리는 시간</span></li>
+        <li class="me"><b class="s">원클릭 열람 — 정부24 자료 참고용</b><em class="g no">직인 없음</em><span class="n">0원</span><span class="t">1필지 즉시 · 다필지 1~2분</span></li>
+        <li><b class="s">토지대장</b><em class="g yes">원본 · 직인</em><span class="n">500원</span><span class="t">병렬 발급 기준 약 1분 내외</span></li>
+        <li><b class="s">건축물대장</b><em class="g yes">원본 · 직인</em><span class="n">500원</span><span class="t">병렬 발급 기준 약 1분 내외</span></li>
+        <li><b class="s">지적도</b><em class="g yes">원본 · 직인</em><span class="n">500원</span><span class="t">병렬 발급 기준 약 1분 내외</span></li>
+        <li><b class="s">등기부 — 토지</b><em class="g yes">원본 · 직인</em><span class="n">2,000원 / 통</span><span class="t">등기부 외 5종 합쳐 <b>1분~3분 이내</b>*</span></li>
+        <li><b class="s">등기부 — 건물</b><em class="g yes">원본 · 직인</em><span class="n">2,000원 / 통</span><span class="t">등기부 외 5종 합쳐 <b>1분~3분 이내</b>*</span></li>
+        <li><b class="s">정부24 · 등기소 직접 발급</b><em class="g no">직접 받음</em><span class="n">무료~실비</span><span class="t">보안프로그램 설치 · 로그인 · 개별 신청 · 저장 10~20분↑</span></li>
+      </ul>
+      <p class="kfee-more"><b>프리미엄(유료) 회원 기본 제공 — 추가금 0원</b> : 계약서 · 확인설명서 · 영수증 · 다필지 별지 일괄 발급 무료 + 면적합산표 · 경사도 분석 · 맹지·접도 확인 · 구적표 · 탁상감정</p>
+      <p class="kfee-note">* 폰·통신 환경에 따라 시간이 달라집니다 · 금액은 부가세 별도 · 공식 발급기관(정부24·등기소) 문서의 민간 대행 접수입니다.</p>
     </div>
 
     <div class="card">
@@ -638,6 +721,21 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     <p class="note">공개 공공자료 기반 열람·브리핑용이며 공식 직인 문서가 아닙니다. 입력한 주소·담은 필지는 이 화면 안에서만 쓰고 저장하지 않습니다.</p>
   </section>
 </main>
+  <aside id="kPcPane" aria-label="문서 미리보기 — 오른쪽 칸" aria-live="polite">
+    <div class="pchd">문서 미리보기 <span>조회하면 여기에 바로 나옵니다</span></div>
+    <div class="pcbody" id="kPcBody">
+      <div class="pcempty">
+        <b>아직 문서가 없습니다</b>
+        왼쪽에서 주소를 넣고 [1초 진단]을 누르거나, 한방발급에서 필지를 담고 [무료 일괄 조회]를 누르면 이 칸에 문서가 바로 나옵니다.
+        <ol>
+          <li>주소 하나 → 1초 진단 결과 · 5대 서류</li>
+          <li>여러 필지 → 한방발급 합본(담은 필지 전부)</li>
+          <li>문서는 이 칸에서 바로 확대 · 저장 · 인쇄</li>
+        </ol>
+        <button type="button" id="kPcGo">주소 넣으러 가기</button>
+      </div>
+    </div>
+  </aside>
 <script src="/shared/gov.js?v=20261219a"></script><!--034: 공공 API 공통 접속기(키 한 곳)-->
 <script src="/shared/hb-map.js?v=20261228a"></script><!--684: 한방발급 합본 지도-->
 <script src="/shared/use-classify.js?v=20261227b"></script><!--041: 실거래 대조·토지 선례·용도 판정-->
@@ -648,7 +746,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20261229a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/shared/multi-parcel.js?v=20261231-717b"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261231-718"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script>
 <script src="/shared/give-sheet.js?v=20261229a"></script><!-- 703 — 손님에게 보내기(/give/ 연동) --><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
@@ -663,8 +761,8 @@ body.ktsh-block-kakao #kRecent{display:none!important}
   var K = g.KTSK = { state: {} }, seq = 0, file = null;
   var HB_ONLY = P.get('hanbang') === '1';   /* /hanbang/ 전용 화면 */
   var VW = ((window.KTS_GOV||{}).vwKey||''), DOM = 'autooneclick.com', n = 0;
-  // 등기부 1통 2,000원 · 토지+건물 2통 2,300원
-  var HB_PRICE = { deed: 2000, bldg: 100, land: 100, use: 100 };
+  // 719 — 건당 따로: 등기부(토지/건물 각 1통) 2,000원 · 직인 원본(토지·건축·지적) 각 500원
+  var HB_PRICE = { deed: 2000, bldg: 500, land: 500, use: 500 };
 
   /* ============================================================
      673·674 — 대표님(관리자) 전용 구분
@@ -1338,6 +1436,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     if (hit && hit.st === 'ok') { S.hoPicked = 1; UI.hoSet(c.pnu, hit.g.key); }   /* 065 — 주소의 호를 02 양식·호별 표의 기본 선택으로 한 번만 */
     var res = pubRooms(UI.rooms(c)), pct = Math.round(res.lit / res.rooms.length * 100);
     K.rooms = res; RB.set(res); tuckCards(old, UI.isJip(c));
+    if (K.pcAuto) K.pcAuto();   /* 718 — PC: 다 받았으면 오른쪽 칸에 문서를 띄운다 */
     var gh = $('#rooms .grp[data-g="4"] h2'); if (gh) gh.textContent = isAdm() ? '가격·시세' : '공시지가';   /* 674 — 손님 화면엔 공시지가만 남는다 */
     $('#pb').style.width = pct + '%'; $('.prog').setAttribute('aria-valuenow', pct);
     if (!$('#sum').hidden) { var h = pubStrip(UI.paperOne(c, res)) + UI.acts('spr'), e = $('#kSumPaper'); if (e._h !== h) {
@@ -3007,6 +3106,16 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     var H2C = '/v/lib/html2canvas.min.js';
     var H2C2 = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
     var libP = null, PV = null, pickOn = false, pickMap = {}, SNAP = null;
+    /* 718 — PC(≥1024px)에서는 미리보기를 오른쪽 칸(#kPcPane) 안에 띄운다. 폰은 지금처럼 화면 전체 모달 */
+    var PCQ = g.matchMedia ? g.matchMedia('(min-width:1024px)') : null;
+    function pcDock() { return !!(PCQ && PCQ.matches); }
+    function pcSync() { document.body.classList.toggle('pc-dock', pcDock()); }
+    pcSync();
+    if (PCQ) { var pcOn = function () { pcSync(); if (PV) closePrev(); }; if (PCQ.addEventListener) PCQ.addEventListener('change', pcOn); else if (PCQ.addListener) PCQ.addListener(pcOn); }
+    (function () {
+      var go = $('#kPcGo');
+      if (go) go.addEventListener('click', function () { var a = $('#kAddr'); if (a) { a.focus(); a.select(); } });
+    })();
 
     function toast(m) {
       var t = $('#kToast');
@@ -3215,6 +3324,14 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       var S = K.state || {}; if (!UI || !S.addr || (S.miss && S.miss.parcel) || $('#kOut .err') || $('#kOut .sample') || $('#kVwDown') || $('#kmBox')) return '';
       var T = '조회 중 — 끝나면 지도와 서류를 모두 담습니다'; if (!mainOn()) return T; var w = ctxS().wait; return w.parcel || w.book || w.use ? T : '';
     }
+    /* 718 — PC 오른쪽 칸: 조회가 끝나면 그 주소의 문서를 한 번 자동으로 띄운다(닫으면 다시 열지 않는다) */
+    var pcAutoSeq = -1;
+    K.pcAuto = function () {
+      if (!pcDock() || PV || $('#kPrev')) return;
+      if (String(D.step) !== '2' || !mainOn() || mainLeft()) return;
+      if (pcAutoSeq === seq) return;
+      pcAutoSeq = seq; prevMain(true);
+    };
     function prevMain(now, port) {
       if ($('#kmBox') && K.prevMulti) return K.prevMulti();   /* 683 — 묶음은 옛 양식으로 떨어지지 않고 늘 5대 서류로 */
       if (now !== true && mainLeft()) return holdPrev({ label: '', max: 30000, left: mainLeft, open: function (p) { prevMain(true, p); } });
@@ -3287,7 +3404,8 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     }
     function openPrev(o) {   /* o: { label, addr, port, full, wait, plan(port, full) → 쪽 목록 } */
       closePrev();
-      PV = { o: o, port: !!o.port, z: 1, shots: [], pages: [], run: 0, ov: document.body.style.overflow, back: document.activeElement };
+      var dock = pcDock(), host = (dock && $('#kPcBody')) || document.body;
+      PV = { o: o, port: !!o.port, z: 1, shots: [], pages: [], run: 0, ov: document.body.style.overflow, back: document.activeElement, dock: dock };
       var p = document.createElement('div');
       p.id = 'kPrev'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-label', '미리보기');
       p.innerHTML = '<div class="pvbox"><div class="pvhd"><div class="pvh1"><b>미리보기' + (o.label ? '<span>' + esc(o.label) + '</span>' : '') + '</b>'
@@ -3300,8 +3418,8 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         + '<button type="button" class="svb p" id="kPvPdf" disabled>저장</button>'
         + '<button type="button" class="svb" id="kPvSave" disabled>이미지(PNG) 저장</button>'
         + '<button type="button" class="svb" id="kPvPrint" disabled>인쇄</button></div></div>';
-      document.body.appendChild(p);
-      document.body.style.overflow = 'hidden';
+      host.appendChild(p);
+      if (!dock) document.body.style.overflow = 'hidden';
       if (o.noOrient) $('#kPvOrient').hidden = true;   /* 697 — 한방발급 합본은 늘 A4 가로 한 가지 */
       if (o.docToggles) {   /* 700 — 개별 미리보기에도 한방발급과 똑같은 토글 3종(04 방향·건축물·지적도), 상태는 HB 공유 */
         var hd2 = p.querySelector('.pvh1'), tg2 = document.createElement('div');
@@ -3339,6 +3457,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       $('#kPvOrient').addEventListener('click', function (e) { var b = e.target.closest('button'), v = b && b.getAttribute('data-o') === 'port'; if (b && v !== PV.port) { PV.port = v; build(); } });
       p.querySelector('.pvz').addEventListener('click', function (e) { var b = e.target.closest('button'), v = b && +b.getAttribute('data-z'); if (!b) return; PV.z = v ? Math.max(1, Math.min(5, PV.z + v * .5)) : 1; $('#kPvShot').style.setProperty('--z', PV.z); });
       p.addEventListener('keydown', function (e) {
+        if (PV && PV.dock) return;   /* 718 — PC 오른쪽 칸은 가두지 않는다(왼쪽 입력칸으로 그대로 이동) */
         if (e.key === 'Tab') { var f = p.querySelectorAll('button:not(:disabled),[tabindex="0"],summary,details[open] input'), a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
       });
       $('#kPvX').focus({ preventScroll: true });
@@ -3715,7 +3834,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         s += Pd.length ? '<p class="hb-tot">합계 ' + num(tot) + '원<span class="hb-vat">부가세 별도</span><span class="hb-vat">예정</span></p>'
           : '<p class="hb-tot">0원 (열람·브리핑용 무료)</p>';
         s += '<p class="s">' + n2 + '필지 × ' + docs + '서류 = ' + (n2 * docs) + '건</p>';
-        if (Pd.indexOf('deed') >= 0) s += '<p class="s">등기부 1통 2,000원 · 토지+건물 2통 2,300원</p>';
+        if (Pd.indexOf('deed') >= 0) s += '<p class="s">등기부 토지·건물 따로 · 1통 2,000원 (부가세 별도)</p>';
       }
       hbEl('hbSum').innerHTML = s;
       var run = hbEl('hbRun'), pay = hbEl('hbPay'), msg = hbEl('hbMsg'), rf = hbEl('hbRunFree');
@@ -4312,7 +4431,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         if (!HB.list.length) return;
         HB.st = 'paid-wait';
         var m = hbEl('hbMsg');
-        m.innerHTML = '<b>유료 등기부 열람 준비 중</b> — 등기부 1통 2,000원(토지+건물 2통 2,300원) 연동 준비 중입니다. 지금은 무료 열람용만 바로 뽑을 수 있습니다.';
+        m.innerHTML = '<b>유료 등기부 열람 준비 중</b> — 등기부 토지·건물 따로 1통 2,000원, 직인 원본(토지·건축·지적) 각 500원 연동 준비 중입니다. 지금은 무료 열람용만 바로 뽑을 수 있습니다.';
         if (window.KTS_KMONG) { var kw = document.createElement('span'); kw.style.display = 'block'; m.appendChild(kw); KTS_KMONG.show('pack', kw, { noCopy: true }); }   /* 036 — 결제창 없음 · 크몽 새 창 */
         m.hidden = false; hbSync(true);
       });
@@ -4587,7 +4706,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
 </script>
 <script>window.KTS_CTA_CFG={kind:'pack',mount:'#kmCta'};</script>
 <script src="/shared/deed-paid.js?v=20261230-714"></script>
-<script>/* 703 후속2 — deed-paid 옛 가격 문구를 2,000/2,300으로 통일, 앞면 부가세 별도 제거 */(function(){var b=document.getElementById("kDeedPaid"),n=document.getElementById("kDeedPaidNote");if(b)b.textContent="등기부 바로 열람 · 1통 2,000원";if(n)n.textContent="등기부 1통 2,000원 · 토지+건물 2통 2,300원";})();</script>
+<script>/* 703 후속2 — deed-paid 옛 가격 문구를 719 단가로 통일, 앞면 부가세 별도 제거 */(function(){var b=document.getElementById("kDeedPaid"),n=document.getElementById("kDeedPaidNote");if(b)b.textContent="등기부 바로 열람 · 1통 2,000원";if(n)n.textContent="등기부 토지·건물 따로 · 1통 2,000원";})();</script>
 <script src="/shared/kmong-cta.js?v=20261218f"></script>
 <script src="/shared/kakao-open.js?v=20261228a" defer></script><!--691: 카톡 인앱 PDF·이미지 저장 차단 안내-->
 <script>/* 717 — 레고형 공통 틀 연결: 3입구 버튼 · 최근 칩 복원 · 전체 지우기 · 계약서·별지 */
