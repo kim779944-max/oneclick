@@ -12,6 +12,8 @@
    · <script src="/shared/kts-shell.js" data-block="kakao" data-title="..."
        data-icon="⚡" data-mode="fixed|replace|none" data-recent="1" data-clear="1"
        data-recent-at="#kForm" data-input="#kAddr" data-autoboot="0"></script>
+   · 724 — 베타 전용 링크 ?beta=kts2026 → localStorage 'kts_beta_v1'='1' (저장·인쇄 잠금 해제)
+       ?beta=off → 해제 · 끄기: BETA_ENABLED=false 하나로 전 기기 다시 잠김
    ========================================================================== */
 (function (w, d) {
   'use strict';
@@ -19,6 +21,50 @@
   var KEY = 'kts_recent_parcels_v1', MAX = 3, ACTIVE = 'kts_active_parcels';
   var pickHooks = [], clearHooks = [], clearAllHooks = [];
   var curCfg = null, recentEl = null, clearBtn = null, armTimer = 0;
+
+  /* ---------- 724 — 베타 전용 링크(?beta=) : 저장·인쇄 잠금 해제 ---------- */
+  var BETA_ENABLED = true;        /* false로 바꾸면 베타 기기도 한 번에 다시 잠김 */
+  var BETA_CODE = 'kts2026';      /* ?beta=kts2026 (대소문자 구분 없음) */
+  var BETA_KEY = 'kts_beta_v1';   /* localStorage 표시 */
+  var betaNotice = '';            /* 이번 로드에서 링크로 켰/껐 결과 → 1회 짧은 토스트 */
+
+  function betaRead() { try { return w.localStorage.getItem(BETA_KEY) === '1'; } catch (e) { return false; } }
+  function betaActive() { return !!(BETA_ENABLED && betaRead()); }
+  function betaParam() {
+    var m = /[?&]beta=([^&#]*)/.exec(w.location.search || '');
+    if (!m) return null;
+    var v = m[1];
+    try { v = decodeURIComponent(v.replace(/\+/g, ' ')); } catch (e) { }
+    return norm(v);
+  }
+  function betaStripUrl() {
+    /* 주소창에서 beta 파라미터만 조용히 제거(다른 파라미터·해시·히스토리 그대로) */
+    try {
+      var s = w.location.search || '';
+      if (!/[?&]beta=/.test(s)) return;
+      var rest = s.replace(/^\?/, '').split('&').filter(function (p) { return p && !/^beta=/.test(p); }).join('&');
+      w.history.replaceState(w.history.state, '', w.location.pathname + (rest ? '?' + rest : '') + (w.location.hash || ''));
+    } catch (e) { }
+  }
+  (function betaFromUrl() {
+    var v = betaParam();
+    if (v == null) return;
+    if (/^off$/i.test(v)) {
+      try { w.localStorage.removeItem(BETA_KEY); } catch (e) { }
+      betaNotice = 'off';
+    } else if (BETA_ENABLED && v.toLowerCase() === BETA_CODE.toLowerCase()) {
+      try { w.localStorage.setItem(BETA_KEY, '1'); } catch (e) { }
+      betaNotice = 'on';
+    }
+    betaStripUrl();
+  })();
+  function betaPaint() {
+    try {
+      if (betaActive()) d.documentElement.setAttribute('data-beta', '1');
+      else d.documentElement.removeAttribute('data-beta');
+    } catch (e) { }
+  }
+  betaPaint();
 
   function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
   function keyOf(s) { return norm(s).replace(/[\s,·|]+/g, '').toLowerCase(); }
@@ -273,9 +319,14 @@
   whenReady(function () {
     if (scriptCfg && scriptCfg.autoboot) boot(scriptCfg);
     paintRecent();
+    betaPaint();
+    if (betaNotice === 'on') toast('베타 테스트 중 — 저장·인쇄가 열렸습니다');
+    else if (betaNotice === 'off') toast('베타 테스트를 껐습니다');
+    betaNotice = '';
   });
   w.addEventListener('storage', function (ev) {
     if (!ev || ev.key === KEY || ev.key == null) paintRecent();
+    if (!ev || ev.key === BETA_KEY || ev.key == null) betaPaint();
   });
 
   w.KtsShell = {
@@ -285,6 +336,7 @@
     mountTopbar: mountTopbar, boot: boot,
     clearAll: clearAll, toast: toast,
     lock: { open: openLock, close: closeLock, isPaid: isPaid, setPaidCheck: function (fn) { paidHook = fn; } },
+    beta: { active: betaActive, key: BETA_KEY, enabled: function () { return BETA_ENABLED; } },
     onPick: function (fn) { if (typeof fn === 'function') pickHooks.push(fn); },
     onClear: function (fn) { if (typeof fn === 'function') clearHooks.push(fn); },
     onClearAll: function (fn) { if (typeof fn === 'function') clearAllHooks.push(fn); },
@@ -300,6 +352,7 @@
   function isPaid() {
     if (typeof paidHook === 'function') { try { if (paidHook()) return true; } catch (e) { } }
     try { if (w.KTS && typeof w.KTS.isMaster === 'function' && w.KTS.isMaster()) return true; } catch (e) { }
+    if (betaActive()) return true; /* 724 — ?beta=kts2026 링크로 연 기기는 저장·인쇄 열림 */
     return false;
   }
   function lockCss() {
