@@ -421,7 +421,7 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
 #kPrev.v2 .pvset .pvor button{min-height:42px;padding:0 6px;border:1px solid var(--line);border-radius:10px;font-size:13.5px}#kPrev.v2 .pvset .pvor button[aria-pressed=true]{border-color:var(--acc);color:#0b1526}
 #kPrev.v2 .pvms{display:block;margin:0}#kPrev.v2 .pvmsay{display:none}
 #kPrev.v2 .pvft{flex-wrap:nowrap;gap:8px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}#kPrev.v2 .pvft .svb{flex:1 1 0;max-width:none;min-width:0;min-height:48px;padding:0 4px;font-size:14px;white-space:nowrap}
-#kPrev.locked #kPvPdf::before,#kPrev.locked #kPvSave::before,#kPrev.locked #kPvPrint::before{content:'🔒';margin-right:4px;font-size:.85em}#kPrev .pvwith{flex:none;margin:0;padding:7px 12px;background:#13213b;border-bottom:1px solid #22324e;color:#ffa347;font-size:13.5px;font-weight:700;line-height:1.4;text-align:center;word-break:keep-all}@media print{.pvwith{display:none!important}}#kPrev.v2 .pvtip,#kPrev.v2 .kts-hint{display:none}#kPrev.v2.ask .pvft{flex-wrap:wrap}#kPrev.v2.ask .kts-hint{display:block;flex:1 0 100%;margin:0}
+#kPrev.locked #kPvPdf::before,#kPrev.locked #kPvSave::before,#kPrev.locked #kPvPrint::before{content:'🔒';margin-right:4px;font-size:.85em}#kPrev.v2 .pvset .pvz{position:static;display:flex;width:max-content;margin:8px auto 2px;box-shadow:none}#kPrev .pvwith{flex:none;margin:0;padding:7px 12px;background:#13213b;border-bottom:1px solid #22324e;color:#ffa347;font-size:13.5px;font-weight:700;line-height:1.4;text-align:center;word-break:keep-all}@media print{.pvwith{display:none!important}}#kPrev.v2 .pvtip,#kPrev.v2 .kts-hint{display:none}#kPrev.v2.ask .pvft{flex-wrap:wrap}#kPrev.v2.ask .kts-hint{display:block;flex:1 0 100%;margin:0}
 #kPrev.v2 .pvz{position:absolute;right:10px;bottom:calc(100% + 10px);background:var(--panel);box-shadow:0 4px 16px rgba(4,9,20,.5)}#kPrev.v2 .pvz button{min-width:44px;min-height:44px}
 #kPrev.v2 #kPvShot{padding:8px 6px 66px}#kPrev.v2 .pvpg{margin-bottom:10px}#kPrev.v2 .pvpg figcaption{margin:0 2px 3px;font-size:12px}
 /* 719 — 건당 요금·직인 유무·걸리는 시간 비교표(손님 화면). 표 대신 줄 목록 — 폰에서도 칸이 옹골차게 접힌다 */
@@ -3463,6 +3463,9 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     }
     function shoot(el, W, H, port) {   /* 한 덩어리 → A4 캔버스 가운데 */
       var box = document.createElement('div'); box.className = 'ppshot pvm'; box.appendChild(el); document.body.appendChild(box);
+      if (!port && el.matches && el.matches('.kdoc') && el.offsetHeight / el.offsetWidth > .682) {   /* 764 — 이력이 많아 세로가 길면 통째로 줄어 양옆이 비었다. 폭을 늘려 종이에 꽉 차게 */
+        el.style.aspectRatio = 'auto'; for (var q = 0; q < 4; q++) { el.style.minHeight = '0'; var hh = el.offsetHeight; el.style.width = Math.max(1080, Math.round(hh / .681)) + 'px'; } el.style.minHeight = Math.floor(el.offsetWidth * .681) + 'px';
+      }
       return lib().then(function (h2c) { var w = el.offsetWidth, h = el.offsetHeight; return h2c(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, width: w, height: h, windowWidth: w + 40, windowHeight: h + 40 }).then(function (im) {
         var cv = document.createElement('canvas'), x = cv.getContext('2d'), mm = 2 * 96 / 25.4, mx = (port ? 12 : 9) * mm, my = (port ? 12 : 10) * mm; cv.width = port ? 1587 : 2245; cv.height = port ? 2245 : 1587; x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
         var aw = cv.width - mx * 2, ah = cv.height - my * 2, k = Math.min(aw / (W || w), ah / Math.max(H, h)); x.imageSmoothingQuality = 'high'; x.drawImage(im, mx + (W ? 0 : (aw - w * k) / 2), my, w * k, h * k); return cv;
@@ -3512,7 +3515,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         gb.addEventListener('click', function () { st.hidden = !st.hidden; gb.setAttribute('aria-expanded', String(!st.hidden)); });
         tb.id = 'kPvTabs'; tb.className = 'pvtabs'; tb.setAttribute('aria-label', '서류로 바로 가기');
         h1.insertBefore(q('#kPvBack'), h1.firstChild); h1.insertBefore(q('#kPvInfo'), q('#kPvX')); h1.insertBefore(gb, q('#kPvX')); hd.appendChild(tb); hd.appendChild(st);
-        q('.pvft').appendChild(q('.pvz')); q('.pvinf').remove(); q('#kPvBack').textContent = '← 뒤로'; q('#kPvPdf').textContent = 'PDF 저장';
+        (matchMedia('(pointer:coarse)').matches ? st : q('.pvft')).appendChild(q('.pvz'));   /* 764 — 폰에서는 크기 단추가 도장을 가려서 보기 설정 안으로 */ q('.pvinf').remove(); q('#kPvBack').textContent = '← 뒤로'; q('#kPvPdf').textContent = 'PDF 저장';
         q('#kPvPrint').addEventListener('click', function () { p.classList.add('ask'); });
         tb.addEventListener('click', function (e) { var b = e.target.closest('button'), f = b && q('#kPvShot').children[+b.getAttribute('data-i')]; if (f) p.scrollTo({ top: p.scrollTop + f.getBoundingClientRect().top - hd.getBoundingClientRect().bottom - 6, behavior: 'smooth' }); });
         p.addEventListener('scroll', function () { var y = hd.getBoundingClientRect().bottom + 60, F = q('#kPvShot').children, n = 0, i; for (i = 0; i < F.length; i++) if (F[i].getBoundingClientRect().top < y) n = i; var on = null; Array.prototype.forEach.call(tb.children, function (b) { if (+b.getAttribute('data-i') <= n) on = b; }); if (on && !on.classList.contains('on')) { Array.prototype.forEach.call(tb.children, function (b) { b.classList.toggle('on', b === on); }); tb.scrollLeft = on.offsetLeft - 40; } }, { passive: true });
