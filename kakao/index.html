@@ -407,6 +407,23 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
   #kPrev .pvh1 .pvor button[aria-pressed=true]{border-color:var(--acc)}
   #kPrev .pvx{position:absolute;right:10px;top:8px}
 }
+/* 744 — 서류를 화면 가득 보는 미리보기 */
+#kPrev.v2 .pvhd{padding:6px 8px 0}
+#kPrev.v2 .pvh1{flex-wrap:nowrap;gap:8px}#kPrev.v2 .pvh1>b,#kPrev.v2 .pvx{display:none}
+#kPrev.v2 #kPvBack,.pvgear{flex:none;min-height:44px;padding:0 13px;border:1px solid var(--line);border-radius:12px;background:var(--off);color:var(--ink);font-family:inherit;font-size:14px;font-weight:800;white-space:nowrap;cursor:pointer}
+.pvgear[aria-expanded=true]{border-color:var(--acc);background:var(--acc);color:#0b1526}
+#kPrev.v2 #kPvInfo{text-align:center;font-size:14px}#kPrev.v2 #kPvInfo b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#kPrev.v2 #kPvInfo span{display:none}
+.pvtabs{display:flex;gap:2px;margin:2px -8px 0;padding:0 8px;overflow-x:auto;scrollbar-width:none}.pvtabs::-webkit-scrollbar{display:none}
+.pvtabs button{flex:none;min-height:42px;padding:0 11px;border:0;border-bottom:3px solid transparent;background:none;color:var(--mute);font-family:inherit;font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer}.pvtabs button.on{border-color:var(--acc);color:var(--ink)}.pvtabs i{font-style:normal;font-size:12px;opacity:.75}
+.pvset{max-height:52vh;overflow:auto;margin:0 -8px;padding:10px 12px 12px;border-top:1px solid var(--line);background:var(--panel)}
+#kPrev.v2 .pvset .pvor{display:grid;grid-template-columns:92px 1fr 1fr;gap:6px;width:100%;margin:0 0 6px;border:0;border-radius:0;overflow:visible}#kPrev.v2 .pvset #kPvOrient:not([hidden]){grid-template-columns:1fr 1fr}#kPrev.v2 .pvset [hidden]{display:none}
+#kPrev.v2 .pvset .pvor>span{align-self:center;margin:0!important;color:var(--ink);font-size:13.5px!important;font-weight:700}
+#kPrev.v2 .pvset .pvor button{min-height:42px;padding:0 6px;border:1px solid var(--line);border-radius:10px;font-size:13.5px}#kPrev.v2 .pvset .pvor button[aria-pressed=true]{border-color:var(--acc);color:#0b1526}
+#kPrev.v2 .pvms{display:block;margin:0}#kPrev.v2 .pvmsay{display:none}
+#kPrev.v2 .pvft{flex-wrap:nowrap;gap:8px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}#kPrev.v2 .pvft .svb{flex:1 1 0;max-width:none;min-width:0;min-height:48px;padding:0 4px;font-size:14px;white-space:nowrap}
+#kPrev.v2 .pvtip,#kPrev.v2 .kts-hint{display:none}#kPrev.v2.ask .pvft{flex-wrap:wrap}#kPrev.v2.ask .kts-hint{display:block;flex:1 0 100%;margin:0}
+#kPrev.v2 .pvz{position:absolute;right:10px;bottom:calc(100% + 10px);background:var(--panel);box-shadow:0 4px 16px rgba(4,9,20,.5)}#kPrev.v2 .pvz button{min-width:44px;min-height:44px}
+#kPrev.v2 #kPvShot{padding:8px 6px 66px}#kPrev.v2 .pvpg{margin-bottom:10px}#kPrev.v2 .pvpg figcaption{margin:0 2px 3px;font-size:12px}
 /* 719 — 건당 요금·직인 유무·걸리는 시간 비교표(손님 화면). 표 대신 줄 목록 — 폰에서도 칸이 옹골차게 접힌다 */
 .kfee{list-style:none;margin:8px 0 0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;container-type:inline-size}
 .kfee li{display:grid;grid-template-columns:minmax(0,1fr) 108px 122px minmax(0,200px);grid-template-areas:"s g n t";gap:0 10px;align-items:start;padding:9px 11px;border-top:1px solid var(--line);background:var(--off);font-size:12.5px;line-height:1.45}
@@ -3485,6 +3502,25 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         + '<button type="button" class="svb p" id="kPvPdf" disabled>저장</button>'
         + '<button type="button" class="svb" id="kPvSave" disabled>이미지(PNG) 저장</button>'
         + '<button type="button" class="svb" id="kPvPrint" disabled>인쇄</button></div></div>';
+      /* 744 (시야, 대표님 지적 — 결과 보기가 힘들다) — 서류를 화면 가득. 위 한 줄 + 서류 이름표, 아래 저장 한 줄. 나머지는 '보기 설정'에 접는다 */
+      (function () {
+        function q(x) { return p.querySelector(x); }
+        var hd = q('.pvhd'), h1 = q('.pvh1'), st = document.createElement('div'), gb = document.createElement('button'), tb = document.createElement('nav');
+        p.classList.add('v2'); st.id = 'kPvSet'; st.className = 'pvset'; st.hidden = true; st.appendChild(q('#kPvOrient')); st.appendChild(q('#kPvMapSet'));
+        gb.type = 'button'; gb.id = 'kPvGear'; gb.className = 'pvgear'; gb.textContent = '보기 설정'; gb.setAttribute('aria-expanded', 'false'); gb.setAttribute('aria-controls', 'kPvSet');
+        gb.addEventListener('click', function () { st.hidden = !st.hidden; gb.setAttribute('aria-expanded', String(!st.hidden)); });
+        tb.id = 'kPvTabs'; tb.className = 'pvtabs'; tb.setAttribute('aria-label', '서류로 바로 가기');
+        h1.insertBefore(q('#kPvBack'), h1.firstChild); h1.insertBefore(q('#kPvInfo'), q('#kPvX')); h1.insertBefore(gb, q('#kPvX')); hd.appendChild(tb); hd.appendChild(st);
+        q('.pvft').appendChild(q('.pvz')); q('.pvinf').remove(); q('#kPvBack').textContent = '← 뒤로'; q('#kPvPdf').textContent = 'PDF 저장';
+        q('#kPvPrint').addEventListener('click', function () { p.classList.add('ask'); });
+        tb.addEventListener('click', function (e) { var b = e.target.closest('button'), f = b && q('#kPvShot').children[+b.getAttribute('data-i')]; if (f) p.scrollTo({ top: p.scrollTop + f.getBoundingClientRect().top - hd.getBoundingClientRect().bottom - 6, behavior: 'smooth' }); });
+        p.addEventListener('scroll', function () { var y = hd.getBoundingClientRect().bottom + 60, F = q('#kPvShot').children, n = 0, i; for (i = 0; i < F.length; i++) if (F[i].getBoundingClientRect().top < y) n = i; var on = null; Array.prototype.forEach.call(tb.children, function (b) { if (+b.getAttribute('data-i') <= n) on = b; }); if (on && !on.classList.contains('on')) { Array.prototype.forEach.call(tb.children, function (b) { b.classList.toggle('on', b === on); }); tb.scrollLeft = on.offsetLeft - 40; } }, { passive: true });
+        /* 두 손가락으로 벌려 크게 */
+        var sh = q('#kPvShot'), g0 = null; function ds(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+        p.addEventListener('touchstart', function (e) { if (e.touches.length === 2 && sh.contains(e.target)) { var t = e.touches, x = (t[0].clientX + t[1].clientX) / 2, y = (t[0].clientY + t[1].clientY) / 2, r = sh.getBoundingClientRect(); g0 = { d: ds(t), z: PV.z, x: x, y: y, fx: sh.scrollLeft + x - r.left, fy: y - r.top }; } }, { passive: true });
+        p.addEventListener('touchmove', function (e) { if (!g0 || e.touches.length !== 2) return; e.preventDefault(); var z = Math.max(1, Math.min(5, g0.z * ds(e.touches) / g0.d)), k = z / g0.z; PV.z = z; sh.style.setProperty('--z', z); var r = sh.getBoundingClientRect(); sh.scrollLeft = g0.fx * k - (g0.x - r.left); p.scrollTop += r.top + g0.fy * k - g0.y; }, { passive: false });
+        p.addEventListener('touchend', function (e) { if (e.touches.length < 2) g0 = null; });
+      })();
       host.appendChild(p);
       if (!dock) document.body.style.overflow = 'hidden';
       if (o.noOrient) $('#kPvOrient').hidden = true;   /* 697 — 원클릭 발급 합본은 늘 A4 가로 한 가지 */
@@ -3510,7 +3546,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
           else HB.planOrient = b.getAttribute('data-po');
           tg2.innerHTML = tgHtml(); build();
         });
-        if (hd2) hd2.insertBefore(tg2, hd2.querySelector('.pvx'));
+        var ps2 = $('#kPvSet'); if (ps2) ps2.insertBefore(tg2, ps2.firstChild);
       }
       $('#kPvX').addEventListener('click', closePrev);
       $('#kPvBack').addEventListener('click', closePrev);   /* 033 — 미리보기 닫기 = 결과로 복귀(1단계 이탈 금지) */
@@ -3564,6 +3600,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         if (!n) { info.textContent = '담을 내용이 없습니다'; sv.textContent = '이미지(PNG) 저장'; return; }
         var list = []; P.forEach(function (x, i) { var t = list[list.length - 1]; if (t && t.name === x.name) t.b = i + 1; else list.push({ name: x.name, a: i + 1, b: i + 1 }); });
         info.innerHTML = '<b>총 ' + n + '쪽 · ' + (P.some(function (x) { return (x.h > x.w) !== me.port; }) ? 'A4 가로·세로' : dir + ' ' + (me.port ? '210×297mm' : '297×210mm')) + '</b><span>' + list.map(function (t) { return (t.a === t.b ? t.a : t.a + '~' + t.b) + '쪽 ' + esc(t.name); }).join(' · ') + '</span>';
+        var tbs = $('#kPvTabs'); if (tbs) tbs.innerHTML = list.map(function (t, i) { return '<button type="button" data-i="' + (t.a - 1) + '"' + (i ? '' : ' class="on"') + '>' + esc(t.name.replace('토지이용계획확인서', '토지이용계획')) + (t.b > t.a ? ' <i>' + (t.b - t.a + 1) + '</i>' : '') + '</button>'; }).join('');
         if (sel && sel.deed) { rg.innerHTML = esc(REGI_PV) + ' <span>출처: 등기고(deunggigo.kr) 공식 안내</span>'; rg.hidden = false; }
         shot.className = 'pvshot' + (me.port ? ' port' : '');
         shot.innerHTML = P.map(function (x, i) { return '<figure class="pvpg' + (x.h > x.w ? ' tall' : '') + '"><figcaption>' + (i + 1) + '쪽 / ' + n + '쪽 · A4 ' + (x.h > x.w ? '세로' : '가로') + '</figcaption><div class="pvpp" style="aspect-ratio:' + x.w + '/' + x.h + '"><span>그림 만드는 중…</span></div></figure>'; }).join('');
@@ -4470,7 +4507,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         var v = b.getAttribute('data-po'); if (v === HB.planOrient) return;
         HB.planOrient = v; hbPrevOpen();
       });
-      if (hd) hd.insertBefore(tg, hd.querySelector('.pvx'));
+      var ps = $('#kPvSet'); if (ps) ps.insertBefore(tg, ps.firstChild);
     }
     function hbSavePng() {
       if (!HB.cv) { toast('그림이 아직 준비되지 않았습니다 — 잠시 뒤 다시 누르거나 PDF로 저장하세요'); return; }
