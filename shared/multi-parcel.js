@@ -772,6 +772,7 @@
         + '<tr>' + lv('지하수위', '') + lv('기초형식', '') + lv('설계지내력(지내력기초인 경우)', '') + lv('구조설계 해석법', '') + '</tr>');
       var fl = (f.flrs || []).slice().sort(function (a, b) { return (+a.flrNo || 0) - (+b.flrNo || 0); });
       var cur = fl.length ? fl.map(function (x) { return ['주', clean(x.flrNoNm) || (x.flrNo ? x.flrNo + '층' : '-'), clean(x.etcStrct) || clean(x.strctCdNm) || '-', clean(x.etcPurps) || clean(x.mainPurpsCdNm) || '-', +x.area ? num(+x.area, 2) : '-']; }) : f.ex;
+      if (fl.length && !f.jip && (f.list || []).length > 1) { var more7 = f.ex.slice(1); cur = cur.length + more7.length <= 11 ? cur.concat(more7) : f.ex; }   /* 728 — 층별 자료가 오면 제일 큰 동의 층만 실려 나머지 동이 빠졌다. 큰 동의 층 + 나머지 동을 함께, 다 못 실으면 동 목록으로 */
       var body = '', denG = cur.length <= 2 ? ' kbf-sparse' : cur.length <= 4 ? ' kbf-mid' : ' kbf-full', CAPG = 12, rowsG = Math.max(3, Math.min(CAPG, cur.length + 1)); if (cur.length > CAPG) cur = cur.slice(0, CAPG - 1).concat([['', '', '외 ' + (cur.length - CAPG + 1) + '건 — 원본 확인', '', '']]);   /* 727 — 6줄에서 말없이 잘려 7번째 동·층이 빠졌다. 12줄까지 싣고, 넘치면 몇 건 빠졌는지 적는다 */   /* 698 정정 — 현황 행 수만큼만 표를 잡고, 많을 때만 쪽에 맞춰 채운다 */
       for (var i = 0; i < rowsG; i++) {
         var r = cur[i] || ['', '', i === cur.length ? E : '', '', ''];
