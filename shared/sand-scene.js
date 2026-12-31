@@ -27,7 +27,7 @@ void main(){vec4 c=texture2D(a,u);if(${soft ? 'c.a>=.5||c.a<.004' : 'c.a<.5'})di
   let rT = 0; const pickH = () => { const r = rnd() * hillPt.s, L = hillPt.L; let l = 0, h = L.length - 1; while (l < h) { const m = (l + h) >> 1; L[m][5] < r ? l = m + 1 : h = m; } return L[l]; };
 
   /* ── 카메라와 화면 자리 ── */
-  const CAM = { home: [[0, 3.5, 11], [0, 1.45, 0]], land: [[0, 10.2, 7.6], [0, -.2, .9]] }, ca = new T.Vector3(...CAM.home[0]), cl = new T.Vector3(...CAM.home[1]), cp = ca.clone(), ct = cl.clone(); let W = 1, H = 1;
+  const CAM = { home: [[0, 3.5, 11], [0, 1.45, 0]], land: [[0, 10.2, 7.6], [0, -.2, .9]], pick: [[0, 13, 2.6], [0, 0, .25]] }, ca = new T.Vector3(...CAM.home[0]), cl = new T.Vector3(...CAM.home[1]), cp = ca.clone(), ct = cl.clone(); let W = 1, H = 1;
   function size() { const w = cv.clientWidth, h = cv.clientHeight; if (w === W && h === H) return false; W = w; H = h; const pr = Math.min(devicePixelRatio || 1, 1.75); R.setPixelRatio(pr); R.setSize(W, H, false); C.aspect = W / H; C.fov = W < H ? 52 : 40; C.updateProjectionMatrix(); U.px.value = H * pr / (2 * Math.tan(C.fov * Math.PI / 360)); return true; }
   const setCam = (n) => { const k = CAM[n]; ca.set(...k[0]); cl.set(...k[1]); }, v3 = new T.Vector3(), fw = new T.Vector3();
   const TC = new T.PerspectiveCamera(); function aim() { TC.copy(C); TC.position.copy(ca); TC.lookAt(cl); TC.updateMatrixWorld(); TC.projectionMatrixInverse.copy(C.projectionMatrixInverse); TC.getWorldDirection(fw); }
@@ -63,12 +63,13 @@ void main(){vec4 c=texture2D(a,u);if(${soft ? 'c.a>=.5||c.a<.004' : 'c.a<.5'})di
   /* ── 2. 흩어진 모래바람 ── */
   const storm = (set) => { for (let i = 0; i < N; i++) { const a = rnd() * 6.283, r = 1 + Math.pow(rnd(), .6) * 8, e = .3 + rnd() * .55; set(i, Math.cos(a) * r, -1 + rnd() * rnd() * 7.5, Math.sin(a) * r - 1, 1 * e, .62 * e, .27 * e); } };
   /* ── 3. 실제 땅 모양 ── */
-  function fillLand(sh) {
+  let conv0 = null, pin = 0;
+  function fillLand(sh, pick) {
     const hot = [], cold = [], K = Math.PI / 180; let a = 1e9, b = -1e9, c = 1e9, d = -1e9; sh.list.forEach((p) => p.rings.forEach((r) => r.forEach((v) => { a = Math.min(a, v[0]); b = Math.max(b, v[0]); c = Math.min(c, v[1]); d = Math.max(d, v[1]); })));
-    const ox = (a + b) / 2, oy = (c + d) / 2, kx = Math.cos(oy * K), span = Math.max((b - a) * kx, (d - c) * 1.15, 1e-7), sc = (W < H ? 4.6 : 5.4) / span, ZC = W < H ? -2.3 : -.7, conv = (r) => r.map((v) => [(v[0] - ox) * kx * sc, -(v[1] - oy) * sc + ZC]); const sel = {};
+    const ox = (a + b) / 2, oy = (c + d) / 2, kx = Math.cos(oy * K), span = pick ? Math.max((b - a) * kx * 1.75, (d - c) * 1.9, .00105) : Math.max((b - a) * kx, (d - c) * 1.15, 1e-7), sc = (W < H ? 4.6 : 5.4) / span, ZC = pick ? .1 : W < H ? -2.3 : -.7, conv = (r) => r.map((v) => [(v[0] - ox) * kx * sc, -(v[1] - oy) * sc + ZC]); conv0 = conv; const sel = {};
     const edges = (rs, out, w) => rs.forEach((r) => { const p = conv(r); for (let i = 0; i < p.length - 1; i++) { const l = Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]); if (l > 0) out.push([p[i], p[i + 1], l * w]); } }); sh.list.forEach((p) => { sel[p.pnu] = 1; edges(p.rings, hot, 1); }); (sh.near || []).forEach((p) => { if (!sel[p.pnu]) edges(p.rings, cold, 1); });
     const cum = (L) => { let s = 0; const A = L.map((e) => (s += e[2])); return () => { const r = rnd() * s; let l = 0, h = A.length - 1; while (l < h) { const m = (l + h) >> 1; A[m] < r ? l = m + 1 : h = m; } return L[l]; }; }, ph = hot.length && cum(hot), pc = cold.length && cum(cold), polys = sh.list.map((p) => conv(p.rings[0] || [])).filter((p) => p.length > 3);
-    const ins = (x, z, p) => { let r = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) r = !r; return r; }, bb = polys.map((p) => [Math.min(...p.map((v) => v[0])), Math.max(...p.map((v) => v[0])), Math.min(...p.map((v) => v[1])), Math.max(...p.map((v) => v[1]))]), top = .55;
+    const ins = (x, z, p) => { let r = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) r = !r; return r; }, bb = polys.map((p) => [Math.min(...p.map((v) => v[0])), Math.max(...p.map((v) => v[0])), Math.min(...p.map((v) => v[1])), Math.max(...p.map((v) => v[1]))]), top = pick ? .02 : .55;
     return (set) => { for (let i = 0; i < N; i++) { const u = rnd(), e = .5 + rnd() * .6;
       if (ph && u < .3) { const s = ph(), t = rnd(), w = rnd(); set(i, s[0][0] + (s[1][0] - s[0][0]) * t, w < .6 ? top : w * rnd() * top, s[0][1] + (s[1][1] - s[0][1]) * t, e, .52 * e, .1 * e); }
       else if (polys.length && u < .5) { const k = (rnd() * polys.length) | 0; let x = 0, z = 0, n = 0; do { x = bb[k][0] + rnd() * (bb[k][1] - bb[k][0]); z = bb[k][2] + rnd() * (bb[k][3] - bb[k][2]); } while (!ins(x, z, polys[k]) && ++n < 14); if (n >= 14) { x = polys[k][0][0]; z = polys[k][0][1]; } set(i, x, top, z, .72 * e, .34 * e, .07 * e); }
@@ -86,7 +87,7 @@ void main(){float r=h(floor(u*vec2(170.,85.)));if(y<r*.07*(1.-up)||y<0.)discard;
   let t = 0, last = 0, raf = 0, seen = true; const E = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   function draw(dt) {
     if (size() && api.onsize) api.onsize(); t += dt; U.t.value = t; if (anim) { m0 += dt / dur; U.m.value = Math.min(1, m0); if (m0 >= 1) { anim = 0; const f = api.after; api.after = null; if (f) f(); } } U.ang.value.x += dt * .55 * U.w.value.x; U.ang.value.y += dt * .55 * stormOn;
-    const k = still ? 1 : 1 - Math.exp(-dt * 1.9); cp.lerp(ca, k); ct.lerp(cl, k); C.position.copy(cp); C.position.x += Math.sin(t * .25) * .05; C.lookAt(ct); C.updateMatrixWorld();
+    const k = still ? 1 : 1 - Math.exp(-dt * (pin ? 4.5 : 1.9)); cp.lerp(ca, k); ct.lerp(cl, k); C.position.copy(cp); if (!pin) C.position.x += Math.sin(t * .25) * .05; C.lookAt(ct); C.updateMatrixWorld();
     { const v = U.real.value; if (v !== rT) U.real.value = still ? rT : rT > v ? Math.min(rT, v + dt / 2.6) : Math.max(rT, v - dt / .9); RM.forEach((m) => { m.visible = U.real.value > .001; }); }
     ST.forEach((s) => { if (!s.m.visible) return; s.at -= dt; if (s.at < 0) s.up += (s.tup - s.up) * (still ? 1 : 1 - Math.exp(-dt * 2.6)); s.p += (s.tp - s.p) * (1 - Math.exp(-dt * 4)); if (s.tp === 1 && s.p > .995) s.p = 1; s.m.material.uniforms.up.value = s.up; s.m.material.uniforms.p.value = s.p; if (s.dis) { s.dv = Math.min(1, s.dv + dt / 1.1); s.m.material.uniforms.dis.value = s.dv; if (s.dv >= 1) s.m.visible = false; } }); R.render(S, C);
   }
@@ -97,7 +98,8 @@ void main(){float r=h(floor(u*vec2(170.,85.)));if(y<r*.07*(1.-up)||y<0.)discard;
     ready, real() { if (hillPt) rT = 1; },
     home(paint, d) { rT = 0; setCam('home'); ST.forEach((s) => { s.m.visible = false; }); to(fillHome(paint), { dur: d || 2.6, amp: 1 }); },
     storm() { rT = 0; to(storm, { dur: 1.7, storm: 1, amp: 1.5 }); },
-    land(sh) { rT = U.real.value = 0; setCam('land'); aim(); to(fillLand(sh), { dur: 2.2, amp: 1 }); },
+    ring(r) { return conv0(r).map((p) => { v3.set(p[0], .02, p[1]).project(TC); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H]; }); },
+    land(sh, pick) { pin = pick ? 1 : 0; rT = U.real.value = 0; setCam(pick ? 'pick' : 'land'); aim(); to(fillLand(sh, pick), { dur: 2.2, amp: 1 }); },
     stones() { placeST(); ST.forEach((s, i) => { Object.assign(s, { p: 0, tp: 0, up: still ? 1 : 0, tup: 1, at: still ? 0 : i * .22, dis: 0, dv: 0 }); s.m.material.uniforms.dis.value = 0; s.m.visible = true; }); },
     light(k, f) { ST.forEach((s) => { if (s.k === k) s.tp = Math.max(s.tp, f); }); },
     crumble() { ST.forEach((s) => { s.dis = 1; }); to(storm, { dur: 1.5, storm: 1, amp: 1.6 }); }, dim(v) { U.dim.value = v; }, place: placeST,
