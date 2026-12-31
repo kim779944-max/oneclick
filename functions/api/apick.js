@@ -19,12 +19,15 @@
  *     Content-Type 을 먼저 보고, JSON 이 아니면 바이트를 그대로 내려보낸다(과금된 결과를 잃지 않는다).
  */
 const TOOLS = ['req_land_register', 'get_land_register', 'req_building_register', 'get_building_register', 'building_use_check',
-  'cadastral_map', 'land_info', 'info', 'kras_report', 'kras_report_status', 'kras_report_pdf'];   /* 717후속 — 지적도 · 토지정보 · 계정정보(무료) · 721 부동산종합보고서 3단계 */
+  'land_register', 'cadastral_map', 'req_cadastral_map', 'get_cadastral_map', 'building_register',
+  'land_info', 'land_zoning_check', 'info',
+  'kras_report', 'kras_report_status', 'kras_report_pdf',
+  'kras_report_jobs', 'kras_report_jobs/status', 'kras_report_jobs/pdf'];   /* 717후속 — 토지대장·지적도·건축물대장(1·2단계) · 토지정보 · 지역지구 · 계정정보(무료) · 721 부동산종합보고서 3단계 */
 /* 721 ① — 부동산종합보고서 실제 주소는 kras_report_jobs 3단계다. 옛 이름(kras_report)은 접수 단계로 그대로 받는다 */
 const KRAS = 'kras_report_jobs';
-const PATH = { kras_report: KRAS, kras_report_status: KRAS + '/status', kras_report_pdf: KRAS + '/pdf', kras_report_jobs: KRAS };
-/* 단계별 제한 시간 — 접수·상태는 짧게, PDF 내려받기는 길게 */
-const TIMEOUT = { kras_report: 60000, kras_report_jobs: 60000, kras_report_status: 60000, kras_report_pdf: 120000 };
+const PATH = { kras_report: KRAS, kras_report_status: KRAS + '/status', kras_report_pdf: KRAS + '/pdf', kras_report_jobs: KRAS, 'kras_report_jobs/status': KRAS + '/status', 'kras_report_jobs/pdf': KRAS + '/pdf' };
+/* 제한 시간 120초 — 지적도 발급 실측 61.8초, 부동산종합보고서 PDF 내려받기까지 한 값으로 둔다 */
+const TIMEOUT = 120000;
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-KTS-Gate' };
 const put = (o, status = 200) => Response.json(o, { status, headers: { ...CORS, 'Cache-Control': 'no-store' } });
 
@@ -57,7 +60,7 @@ export async function onRequestPost({ request, env }) {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + env.APICK_API_KEY },   /* Content-Type 은 적지 않는다 — 구분자(boundary)를 fetch 가 붙인다 */
       body: form,
-      signal: AbortSignal.timeout(TIMEOUT[b.tool] || 120000)   /* 지적도 발급 실측 61.8초 */
+      signal: AbortSignal.timeout(TIMEOUT)   /* 지적도 발급 실측 61.8초 */
     });
     const ct = (r.headers.get('content-type') || '').toLowerCase();
     if (!r.ok) {   /* 실패는 JSON(사유)로 온다 — 본문을 읽어 사유를 남기되 열쇠·주소는 그대로 두지 않는다 */
