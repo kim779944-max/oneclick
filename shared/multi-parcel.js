@@ -604,7 +604,7 @@
       var pn = String((f && f.u && f.u.pnu) || ''); if (!window.qrcode || !/^\d{19}$/.test(pn)) return '';
       try {
         var q = window.qrcode(0, 'M'); q.addData((/^siya-/.test(location.hostname) ? location.origin : 'https://autooneclick.com') + '/kakao/?hanbang=1&pnu=' + pn); q.make();
-        return '<div class="kqr"><img alt="" src="' + q.createDataURL(8, 16) + '"><div><b>폰으로 찍으면 이 땅이 바로 열립니다</b><span>최신 자료로 다시 조회합니다</span></div><strong>https://autooneclick.com</strong></div>';
+        return '<div class="kqr"><img alt="" src="' + q.createDataURL(8, 16) + '"><div><b>폰으로 찍으면 이 땅이 바로 열립니다</b><span>최신 자료로 다시 조회합니다</span></div><strong>www.autooneclick.com</strong></div>';
       } catch (e) { return ''; }
     }
     function made(nm) { return '<div class="kmk"><p>' + '국토교통부 공공데이터로 만든 ' + nm + ' 열람용입니다.</p><p>' + ymd().replace(/(\d+)\.(\d+)\.(\d+)/, '$1년 $2월 $3일') + '</p>' + STAMP + '</div>'; }
