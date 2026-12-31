@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>서류 발급 — KTS 원클릭</title><meta name="robots" content="noindex"><meta name="theme-color" content="#0b1526"><meta name="referrer" content="strict-origin-when-cross-origin"><link rel="icon" href="/favicon.ico">
-<link rel="stylesheet" href="/shared/kts-member.css?v=731">
+<link rel="stylesheet" href="/shared/kts-member.css?v=732">
 <style>
 .it{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.it:first-child{border-top:0}.it div{flex:1;min-width:0;overflow-wrap:anywhere}.it small{display:block;color:var(--ink2)}.it .st{white-space:nowrap;font-weight:800}.it .bad{color:var(--org2)}
 .bar{height:10px;border-radius:9px;background:var(--navy);overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;width:0;background:var(--org);transition:width .3s}
@@ -12,7 +12,8 @@
 <span class="badge" id="pMode" role="status">불러오는 중</span>
 <div id="pMain" aria-live="polite"></div>
 </div>
-<script src="/shared/kts-member.js?v=731"></script>
+<script src="/shared/kts-member.js?v=732"></script>
+<script src="/shared/kts-owner.js?v=732"></script>
 <script>
 (function () {
   'use strict';
@@ -76,7 +77,7 @@
   function watch() { M.call('/api/issue?action=order&id=' + encodeURIComponent(ORDER)).then(function (j) { if (!j.ok) return say(j.error || '주문을 찾지 못했어요'); show(j); work(j.order.items); }); }
   function show(j) {
     ITEMS = j.order.items; box.innerHTML = '';
-    card('<h2 id="pT"></h2><div class="bar"><i id="pBar"></i></div><p class="m" id="pS"></p>'); var l = card(''); l.id = 'pList';
+    card('<h2 id="pT"></h2><div class="bar"><i id="pBar"></i></div><p class="m" id="pS"></p>'); var l = card(''); l.id = 'pList'; l.addEventListener('click', see); var o = card(''); o.id = 'pOwn'; o.hidden = true; OWNED = 0;
     card('<div class="row"><a class="b2 o" href="/my/">차감 영수증 보기</a><a class="b2" href="/kakao/?hanbang=1">한방발급으로</a></div><p class="m">받은 서류는 7일 동안 다시 열 수 있어요. 소유자 이름이 들어 있으니 꼭 저장해 두고, 7일 뒤에는 저절로 지워져요.</p>');
     draw(j.balance);
   }
@@ -84,11 +85,24 @@
     var done = ITEMS.filter(function (i) { return i.status === 'done'; }).length, bad = ITEMS.filter(function (i) { return i.status === 'failed'; }), n = ITEMS.length, end = done + bad.length === n;
     $('#pT').textContent = end ? '발급 끝 · ' + done + '통 받았어요' : '발급하는 중 · ' + (done + bad.length) + '/' + n;
     $('#pBar').style.width = Math.round((done + bad.length) / n * 100) + '%';
+    if (end) owners();
     var back = bad.reduce(function (t, i) { return t + i.price; }, 0);
     $('#pS').textContent = (end ? '' : '이 화면을 닫지 마세요. 서류 한 통에 1분 넘게 걸릴 수 있어요. ') + (back ? '못 뗀 ' + bad.length + '통, ' + won(back) + '은 충전금으로 돌려드렸어요. ' : '') + (bal == null ? '' : '잔액 ' + won(bal));
     $('#pList').innerHTML = ITEMS.map(function (i) {
-      return '<div class="it"><div><b>' + esc(i.name) + '</b><small>' + esc(i.addr) + (i.status === 'failed' ? ' · ' + esc(i.reason) : '') + '</small></div>' + (i.status === 'done' ? i.pdf ? '<a class="b2 o" target="_blank" rel="noopener" href="/api/issue?action=pdf&id=' + i.id + '">열기</a><a class="b2" href="/api/issue?action=pdf&dl=1&id=' + i.id + '">저장</a>' : '<span class="st">보관 끝</span>' : '<span class="st' + (i.status === 'failed' ? ' bad' : '') + '">' + (i.status === 'failed' ? won(i.price) + ' 돌려드림' : i.status === 'working' ? '떼는 중…' : '기다리는 중') + '</span>') + '</div>';
+      return '<div class="it"><div><b>' + esc(i.name) + '</b><small>' + esc(i.addr) + (i.status === 'failed' ? ' · ' + esc(i.reason) : '') + '</small></div>' + (i.status === 'done' ? i.pdf ? (i.doc === 'land' ? '<button class="b2 o" type="button" data-see="' + i.id + '">열기</button>' : '<a class="b2 o" target="_blank" rel="noopener" href="/api/issue?action=pdf&id=' + i.id + '">열기</a>') + '<a class="b2" href="/api/issue?action=pdf&dl=1&id=' + i.id + '">저장</a>' : '<span class="st">보관 끝</span>' : '<span class="st' + (i.status === 'failed' ? ' bad' : '') + '">' + (i.status === 'failed' ? won(i.price) + ' 돌려드림' : i.status === 'working' ? '떼는 중…' : '기다리는 중') + '</span>') + '</div>';
     }).join('');
+  }
+  var OWNED = 0;
+  function pdf(i) { return fetch('/api/issue?action=pdf&id=' + i.id, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }); }
+  function lot(a) { var m = /(산\s*)?\d+(-\d+)?$/.exec(a.trim()); return m ? m[0] : a; }
+  function see(e) {   /* 732 — 화면에서는 주소·등록번호를 별표로 가린다 */
+    var b = e.target.closest('[data-see]'); if (!b) return; var i = ITEMS.filter(function (x) { return x.id === b.getAttribute('data-see'); })[0]; b.disabled = true;
+    pdf(i).then(function (a) { return KTSO.show(a, '원클릭_토지임야대장_' + lot(i.addr).replace(/\s/g, ''), CFG.mode === 'live'); }).catch(function () { b.textContent = '다시 열기'; }).then(function () { b.disabled = false; });
+  }
+  function owners() {   /* 대장에서 읽은 이름·지분 — 화면에만 쓰고 저장하지 않는다 */
+    var L = ITEMS.filter(function (i) { return i.doc === 'land' && i.status === 'done' && i.pdf; }); if (OWNED || CFG.mode !== 'live' || !L.length) return; OWNED = 1;
+    var R = [], q = Promise.resolve(); L.forEach(function (i) { q = q.then(function () { return pdf(i).then(KTSO.read).catch(function () { return []; }).then(function (o) { R.push({ lot: lot(i.addr), own: o }); }); }); });
+    q.then(function () { var el = $('#pOwn'); if (!el) return; el.hidden = false; el.innerHTML = '<h2>소유자 요약</h2>' + KTSO.table(R) + '<p class="m">토지·임야대장 기준이에요. 계약 전에는 등기부로 한 번 더 확인하세요.</p>'; });
   }
   function work() {   /* 세 통씩 나란히 */
     function next() {

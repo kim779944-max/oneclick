@@ -161,7 +161,7 @@ export function pdfIn(o, deep = 0) {   /* 업체마다 칸 이름이 달라 PDF 
 }
 const bytes = (b64) => Uint8Array.from(atob(b64.replace(/\s/g, '')), (c) => c.charCodeAt(0));
 const isPdf = (u) => u.length > 100 && u[0] === 0x25 && u[1] === 0x50 && u[2] === 0x44 && u[3] === 0x46;
-async function apick(env, i) {
+export async function apick(env, i) {
   const { san, bungi } = lotOf(i.pnu), f = new FormData();
   Object.entries({ address: i.addr, bungi, ledger: san ? '임야' : '토지', ...(san ? { san: '1' } : {}), ...(i.doc === 'map' ? { pnu: i.pnu } : {}) }).forEach(([k, v]) => f.set(k, v));
   const r = await fetch('https://apick.app/rest/' + { land: 'land_register', map: 'cadastral_map', bldg: 'building_register' }[i.doc], { method: 'POST', redirect: 'manual', headers: { Authorization: 'Bearer ' + env.APICK_API_KEY }, body: f, signal: AbortSignal.timeout(150000) });

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>시험 발급 — KTS 원클릭</title><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0b1526"><meta name="referrer" content="strict-origin-when-cross-origin"><link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/shared/kts-member.css?v=732">
+<style>.d{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}.d span{flex:1}.d small{display:block;color:var(--ink2)}</style></head>
+<body><div class="wrap">
+<div class="top"><a class="back" href="/kakao/?hanbang=1">← 뒤로</a><h1>시험 발급</h1></div>
+<span class="badge">관리자 전용 · 실제로 포인트가 빠져요</span>
+<div id="aMain" aria-live="polite"><div class="card">확인하는 중…</div></div>
+</div>
+<script src="/shared/kts-member.js?v=732"></script><script src="/shared/kts-owner.js?v=732"></script>
+<script>
+(function () {
+  'use strict';
+  var M = KTSM, box = document.getElementById('aMain'), tok = '', CART = null, LEFT = 0, GOT = {}, OWN = [];
+  try { tok = localStorage.getItem('kts_master_tok') || ''; } catch (e) { } try { CART = JSON.parse(sessionStorage.getItem('kts_cart') || 'null'); } catch (e) { }
+  var DOC = [['land', '토지·임야대장', '1통 80원쯤'], ['map', '지적도·임야도', '1통 80원쯤 · 1분 넘게 걸려요'], ['bldg', '건축물대장', '아직 성공한 적 없어요 · 실패해도 20원쯤 빠져요']];
+  function msg(t, s) { box.innerHTML = '<div class="card"><h2>' + M.esc(t) + '</h2><p class="m">' + M.esc(s || '') + '</p><a class="b2 o" style="margin-top:12px" href="/kakao/?hanbang=1">한방발급으로 가기</a></div>'; }
+  function left() { document.getElementById('aLeft').textContent = '오늘 남은 시험 ' + LEFT + '건'; }
+  fetch('/api/issue-admin', { headers: { 'x-kts-master': tok }, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j.ok) return msg('관리자 로그인이 필요해요', '관리자로 로그인한 뒤 다시 열어 주세요.');
+    if (!j.ready) return msg('발급 업체 연결이 아직 안 됐어요');
+    if (!CART || !(CART.items || []).length) return msg('담은 필지가 없어요', '한방발급에서 필지를 담고 "시험 발급"을 눌러 주세요.');
+    LEFT = j.left;
+    box.innerHTML = '<div class="card"><h2 id="aLeft"></h2><p class="m">값은 부가세 별도예요. 같은 서류를 하루 안에 다시 누르면 받아 둔 것을 보여 주고 포인트는 안 빠져요.</p></div>' + CART.items.map(function (x, i) {
+      return '<div class="card"><h2>' + M.esc(x.addr) + '</h2>' + DOC.map(function (o) { return o[0] === 'bldg' && !x.bldg ? '' : '<div class="d"><span><b>' + o[1] + '</b><small>' + o[2] + '</small></span><button class="b2 o" data-i="' + i + '" data-d="' + o[0] + '">떼기</button></div>'; }).join('') + '<p class="er" role="alert"></p></div>';
+    }).join('') + '<div class="card" id="aOwn" hidden></div>'; left();
+  }, function () { msg('지금 불러오지 못했어요', '잠시 뒤 새로고침해 주세요.'); });
+  box.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-d]'); if (!b || b.disabled) return;
+    var x = CART.items[+b.getAttribute('data-i')], k = b.getAttribute('data-d'), id = k + x.pnu, er = b.closest('.card').querySelector('.er'), nm = DOC.filter(function (o) { return o[0] === k; })[0][1], file = '원클릭_' + nm.replace('·', '') + '_' + x.addr.split(' ').slice(-2).join('') + '_' + new Date(Date.now() + 324e5).toISOString().slice(0, 10).replace(/-/g, '');
+    if (GOT[id]) return KTSO.show(GOT[id], file, k === 'land');
+    if (b.getAttribute('data-s') !== '1') { b.setAttribute('data-s', '1'); b.textContent = '한 번 더 누르면 포인트가 빠져요'; setTimeout(function () { if (b.getAttribute('data-s') === '1') { b.removeAttribute('data-s'); b.textContent = '떼기'; } }, 6000); return; }
+    b.setAttribute('data-s', '2'); b.disabled = true; er.textContent = ''; var t0 = Date.now(), T = setInterval(function () { b.textContent = '떼는 중 ' + Math.round((Date.now() - t0) / 1000) + '초'; }, 1000);
+    fetch('/api/issue-admin', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-kts-master': tok }, body: JSON.stringify({ doc: k, pnu: x.pnu, addr: x.addr }) }).then(function (r) {
+      if (!/pdf/.test(r.headers.get('content-type') || '')) return r.json().then(function (j) { throw Error(j.error || '떼지 못했어요.'); });
+      if (r.headers.get('X-KTS-Again') !== '1') { LEFT = Math.max(0, LEFT - 1); left(); }
+      return r.arrayBuffer();
+    }).then(function (a) {
+      GOT[id] = a; b.textContent = '보기'; if (k !== 'land') return;
+      return KTSO.read(a).catch(function () { return []; }).then(function (o) { OWN.push({ lot: x.addr.split(' ').slice(-2).join(' ').replace(/^(?!산).* /, ''), own: o }); var w = document.getElementById('aOwn'); w.hidden = false; w.innerHTML = '<h2>소유자 요약</h2>' + KTSO.table(OWN); });
+    }).catch(function (e2) { er.textContent = /fetch|network/i.test(e2.message) ? '연결이 끊겼어요. 받아졌을 수 있으니 3분 뒤 다시 눌러 주세요.' : e2.message; b.removeAttribute('data-s'); b.textContent = '떼기'; }).then(function () { clearInterval(T); b.disabled = false; });
+  });
+})();
+</script></body></html>
