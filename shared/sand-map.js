@@ -41,7 +41,7 @@ export function pickMap(root, H, note) {
   }
   const clamp = () => { V.z = Math.max(15, Math.min(21, V.z)); };
   function zoom(z, X, Y) { const p = at(X, Y); V.z = z; clamp(); const t = [lonX(p[0], V.z) - X + W / 2, latY(p[1], V.z) - Y + Ht / 2]; V.x = xLon(t[0], V.z); V.y = yLat(t[1], V.z); need(); load(); }
-  function fit() { const L = [...on].map((k) => items.get(k)).filter(Boolean); if (!L.length) return; const b = box(L.map((p) => [[p.b[0], p.b[1]], [p.b[2], p.b[3]]])), y = (b[1] + b[3]) / 2, w = Math.max((b[2] - b[0]) * 1.5, 95 / (111320 * Math.cos(y * D))), h = Math.max(b[3] - b[1], 1e-6) * 1.35, H2 = Ht - 190; V.x = (b[0] + b[2]) / 2; V.y = y; V.z = Math.min(Math.log2(W / (w / 360 * 256)), Math.log2(H2 / Math.max(1e-9, latY(y - h / 2, 0) - latY(y + h / 2, 0))), 20.5); clamp(); V.y = yLat(latY(y, V.z) + 5, V.z); need(); load(true); }
+  function fit(k = 1) { const L = [...on].map((k) => items.get(k)).filter(Boolean); if (!L.length) return; const b = box(L.map((p) => [[p.b[0], p.b[1]], [p.b[2], p.b[3]]])), y = (b[1] + b[3]) / 2, w = Math.max((b[2] - b[0]) * 1.5 * k, 95 / (111320 * Math.cos(y * D))), h = Math.max(b[3] - b[1], 1e-6) * 1.35 * k, H2 = Ht - 190; V.x = (b[0] + b[2]) / 2; V.y = y; V.z = Math.min(Math.log2(W / (w / 360 * 256)), Math.log2(H2 / Math.max(1e-9, latY(y - h / 2, 0) - latY(y + h / 2, 0))), 20.5); clamp(); V.y = yLat(latY(y, V.z) + 5, V.z); need(); load(true); }
   /* 담기·빼기 */
   const find = (X, Y) => { const [x, y] = at(X, Y); let r = null, s = 1e9; items.forEach((p) => { if (x < p.b[0] || x > p.b[2] || y < p.b[1] || y > p.b[3] || !inside(p.rings, x, y)) return; const k = (p.b[2] - p.b[0]) * (p.b[3] - p.b[1]); if (k < s) { s = k; r = p; } }); return r; };
   const flip = (p) => { if (H.pick(p.pnu)) on.add(p.pnu); else on.delete(p.pnu); note = ''; list(); need(); };
@@ -49,7 +49,7 @@ export function pickMap(root, H, note) {
     const L = H.list(), P = H.shape().list, n = L.length, sum = L.reduce((a, p) => a + (p.area || 0), 0); $('.pm-t b').textContent = n ? L[0].addr.split(' ').slice(-2).join(' ') + (n > 1 ? ` 외 ${n - 1}필지` : '') : '담은 땅이 없어요'; $('.pm-t span').textContent = note || (n ? `${n0(sum)}㎡ · ${py(sum)}평` : '지도에서 땅을 눌러 담아 주세요');
     $('.pm-n').textContent = n; $('.pm-run').disabled = !n; $('.pm-run').textContent = n > 1 ? `${n}필지 서류 떼기` : '서류 떼기';
     $('.pm-sum').innerHTML = `<b>${n}필지</b> ${n0(sum)}㎡ · <b>${py(sum)}평</b>`;
-    $('.pm-list').innerHTML = n ? L.map((p, i) => `<li><button type="button" data-go="${esc(P[i].pnu)}"><b>${esc(p.no)}</b>${p.mok ? `<i>${esc(p.mok)}</i>` : ''}<span>${n0(p.area || 0)}㎡ · ${py(p.area || 0)}평${p.jiga ? `<em>공시지가 ${n0(p.jiga)}원/㎡</em>` : ''}</span></button><button type="button" data-del="${esc(P[i].pnu)}" aria-label="${esc(p.no)} 빼기">빼기</button></li>`).join('') : '<li class="no">지도에서 땅을 톡 누르면 여기 담겨요</li>';
+    $('.pm-list').innerHTML = n ? L.map((p, i) => `<li><button type="button" data-go="${esc(P[i].pnu)}"><b>${esc(p.no)}</b>${p.mok ? `<i>${esc(p.mok)}</i>` : ''}<span>${n0(p.area || 0)}㎡ · ${py(p.area || 0)}평${p.jiga && p.gosi ? `<em>${esc(p.gosi)}년 공시지가 ${n0(p.jiga)}원/㎡</em>` : ''}</span></button><button type="button" data-del="${esc(P[i].pnu)}" aria-label="${esc(p.no)} 빼기">빼기</button></li>`).join('') : '<li class="no">지도에서 땅을 톡 누르면 여기 담겨요</li>';
   }
   const sheet = (v) => { $('.pm-sheet').hidden = !v; $('.pm-cnt').setAttribute('aria-expanded', String(v)); };
   /* 손놀림 */
@@ -78,7 +78,7 @@ export function pickMap(root, H, note) {
       case 'all': { const p0 = at(0, 60), p1 = at(W, Ht - 90), L = [...items.values()].filter((p) => !on.has(p.pnu) && p.c[0] > p0[0] && p.c[0] < p1[0] && p.c[1] < p0[1] && p.c[1] > p1[1]); if (on.size + L.length > 100) { say('한 번에 100필지까지예요. 조금 더 확대해 주세요'); break; } L.forEach((p) => { if (H.pick(p.pnu)) on.add(p.pnu); }); note = ''; list(); need(); break; }
       case 'none': [...on].forEach((k) => { H.pick(k); }); mark(); note = ''; list(); need(); break;
       case 'back': finish(false); break; case 'run': finish(true); break; } };
-  root.hidden = false; root.querySelectorAll('[data-v]').forEach((x) => press(x, x.dataset.v === 'line')); ['num', 'inner', 'sweep'].forEach((k) => press($(`[data-a=${k}]`), false)); sheet(false); mark(); list(); size(); fit(); requestAnimationFrame(() => root.classList.add('on')); addEventListener('resize', size); const tick = setInterval(list, 1200);
+  root.hidden = false; root.querySelectorAll('[data-v]').forEach((x) => press(x, x.dataset.v === 'line')); ['num', 'inner', 'sweep'].forEach((k) => press($(`[data-a=${k}]`), false)); sheet(false); mark(); list(); size(); fit(on.size > 1 ? 1 : 2.1); requestAnimationFrame(() => root.classList.add('on')); addEventListener('resize', size); const tick = setInterval(list, 1200);
   out.then(() => { alive = false; clearInterval(tick); clearTimeout(tm); removeEventListener('resize', size); root.classList.remove('on'); setTimeout(() => { root.hidden = true; }, 420); });
   return { out, at: (pnu) => { const p = items.get(pnu), t = org(); return p && [lonX(p.c[0], V.z) - t[0], latY(p.c[1], V.z) - t[1]]; }, get view() { return { ...V, on: on.size, items: items.size }; } };
 }
