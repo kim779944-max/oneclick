@@ -1394,7 +1394,7 @@
       var p = bk.pages[i], cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = bk.W; cv.height = bk.H;
       edge(g, bk); bk.head(g, i, bk.pages.length); p.ops.forEach(function (f) { f(g); }); foot(g, bk, i < bk.pages.length - 1);
       return Promise.all(p.maps.map(function (m) {
-        var y = m.y + mm(6), S = (g.KTS_PMAP && g.KTS_PMAP.get()) || { kind: 'jijeok' };
+        var y = m.y + mm(6), S = (window.KTS_PMAP && window.KTS_PMAP.get()) || { kind: 'jijeok' };   /* g 은 캔버스라 window 로 읽는다 */
         /* 726 — 지적도·항공(위성)은 각각 별도 장(쪽)으로 싣고, 이 요약 칸에는 인쇄 설정에서 고른 지도 한 장만. 지번 숨김·안쪽 선 없애기는 paintSheetMap 이 따른다 */
         function ask(w0, h0, view) { return Promise.resolve(drawMap ? drawMap(m.ref, w0 / PX, h0 / PX, view) : null).catch(function () { return null; }); }
         function seat(r, x, y0, w0, h0, t) {
