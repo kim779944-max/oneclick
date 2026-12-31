@@ -1548,7 +1548,10 @@
       ['공원·녹지 시설', /공원구역|근린공원|어린이공원|소공원|완충녹지|경관녹지|연결녹지/, '시설 편입 면적 확인'],
       ['개발·정비 구역', /정비구역|재정비촉진|도시개발구역|택지개발|공공주택지구/, '사업 단계·보상 조건 확인'],
       ['보전산지', /(^|[^준])보전산지|임업용산지|공익용산지/, '산지전용 가능 여부 확인'],
-      ['농업진흥지역', /농업진흥|농업보호구역/, '농지전용 제한 확인']];
+      ['농업진흥지역', /농업진흥|농업보호구역/, '농지전용 제한 확인'],
+      /* 734 — 경매 위험 항목(github.com/Jaemnani/auction, MIT)을 참고해, 우리가 받는 공공자료로 판정되는 것만 보탰다 */
+      ['농림·자연환경보전지역', /^농림지역|^자연환경보전지역/, '건축 가능 용도 확인'],
+      ['자연보전권역', /자연보전권역/, '개발 면적 제한 확인']];
     function cautRank(nm) { nm = String(nm || '').replace(/\s+/g, ''); for (var i = 0; i < CAUT.length; i++) if (CAUT[i][1].test(nm)) return i; return isZone(nm) ? 99 : 50; }
     function cautions(c, L) {
       var A = L.filter(function (u) { return !u.dup && u.st !== 'fail' && u.st !== 'wait'; }), many = L.length > 1, out = [];
@@ -1561,6 +1564,9 @@
       if (!(c.wait && c.wait.use)) put('확인', '토지이용계획 미조회', A.filter(function (u) { return !(u.use || []).length; }), '토지이음에서 규제 확인');
       put('확인', '공유 토지', A.filter(function (u) { return +((u.lad || {}).cnrsPsnCo) > 0; }), '공유자 전원 동의·지분 확인');
       put('확인', '건축물대장 없는 대지', A.filter(function (u) { return /^(대|대지|공장용지|창고용지)$/.test(mok(u)) && u.bldg && !u.bldg.miss && !(u.bldg.list || []).length; }), '나대지·무허가·옆 번지 건물 확인');
+      put('주의', '묘지', A.filter(function (u) { return /^(묘|묘지)$/.test(mok(u)); }), '분묘 유무·이장 여부 확인');
+      put('확인', '지목이 도로', A.filter(function (u) { return /^(도|도로)$/.test(mok(u)); }), '사도 여부·통행 권리 확인');
+      put('확인', '아주 작은 땅(30㎡ 이하)', A.filter(function (u) { return +u.area > 0 && +u.area <= 30; }), '단독 활용 여부 확인');
       put('확인', '농지(전·답·과수원)', A.filter(function (u) { return /^(전|답|과|과수원)$/.test(mok(u)); }), '농지취득자격증명 대상 확인');
       return out;
     }
