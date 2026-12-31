@@ -648,7 +648,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20261229a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/shared/multi-parcel.js?v=20261230-716b"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261231-717b"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script>
 <script src="/shared/give-sheet.js?v=20261229a"></script><!-- 703 — 손님에게 보내기(/give/ 연동) --><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
@@ -2450,23 +2450,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     near[key] = near[key] || featBox('LP_PA_CBND_BUBUN', 300).then(mapItems).catch(function () { delete near[key]; return (C.around || []).map(function (a) { return { pnu: a.pnu, no: split(a.no).no, rings: a.rings }; }); });
     /* 698 정정4 — 확인도면 색도면: 브이월드 용도지역 폴리곤(LT_C_UQ111 도시·112 관리·113 농림·114 자연환경보전)을
        실제로 받아 그 경계대로 칠한다. 색은 지역지구 이름별 표시색이고, 범례는 도면에 실제로 칠한 이름만 넘긴다. */
-    function zoneColor(nm) {
-      nm = String(nm || '');
-      if (/중심상업|일반상업|근린상업|유통상업|상업지역/.test(nm)) return '#f28bb4';
-      if (/전용공업|일반공업|준공업|공업지역/.test(nm)) return '#b39ddb';
-      if (/전용주거/.test(nm)) return '#fff176';
-      if (/일반주거|준주거|주거지역/.test(nm)) return '#ffe45e';
-      if (/보전녹지|생산녹지|자연녹지|녹지지역/.test(nm)) return '#8fd18b';
-      if (/자연환경보전/.test(nm)) return '#4db6ac';
-      if (/농림/.test(nm)) return '#aed581';
-      if (/계획관리/.test(nm)) return '#c5e1a5';
-      if (/생산관리/.test(nm)) return '#dcedc8';
-      if (/보전관리|관리지역/.test(nm)) return '#bfe3b4';
-      if (/개발제한/.test(nm)) return '#81c784';
-      if (/지구단위계획/.test(nm)) return '#ce93d8';
-      if (/도시지역/.test(nm)) return '#ffcc80';
-      return '#90caf9';
-    }
+    function zoneColor(nm) { return UI.planColor(nm); }   /* 717후속 — 「국토이용정보 통합플랫폼 운영규정」 별표 3 RGB 21색. 범례와 같은 함수 하나 */
     var zp = null;
     if (want === 'plan') {
       var zc2 = (C._zp = C._zp || {});
@@ -2545,9 +2529,11 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         var mine2 = {}; own.forEach(function (p) { if (p.pnu) mine2[p.pnu] = 1; });
         g.lineJoin = 'round';
         legend = [];
-        (r[1] || []).forEach(function (zn) { pp(zn.rings); g.fillStyle = zoneColor(zn.nm); g.globalAlpha = .88; g.fill(); g.globalAlpha = 1; g.strokeStyle = 'rgba(60,60,60,.55)'; g.lineWidth = 1.4; g.stroke(); if (!legend.some(function (x) { return x.nm === zn.nm; })) legend.push({ nm: zn.nm, c: zoneColor(zn.nm) }); });
-        if (!(r[1] || []).length && zone) { own.forEach(function (p) { pp(p.rings); g.fillStyle = zoneColor(zone); g.fill(); }); legend = [{ nm: zone, c: zoneColor(zone) }]; }
+        /* 717후속 — 별표 3: 21개 용도지역은 배경색만(경계선 투명), 그 밖의 구역은 배경 없이 2pt 선만 */
+        (r[1] || []).forEach(function (zn) { var zk = zoneColor(zn.nm); if (!zk.line) { pp(zn.rings); g.fillStyle = zk.c; g.fill(); } if (!legend.some(function (x) { return x.nm === zn.nm; })) legend.push({ nm: zn.nm }); });
+        if (!(r[1] || []).length && zone) { own.forEach(function (p) { var zk = zoneColor(zone); if (!zk.line) { pp(p.rings); g.fillStyle = zk.c; g.fill(); } }); legend = [{ nm: zone }]; }
         (r[0] || []).forEach(function (it) { if (mine2[it.pnu]) return; pp(it.rings); g.strokeStyle = '#333'; g.lineWidth = 1.2; g.stroke(); });
+        (r[1] || []).forEach(function (zn) { var zk = zoneColor(zn.nm); if (zk.line) { pp(zn.rings); g.strokeStyle = zk.c; g.lineWidth = m * .7056; g.stroke(); } });
         own.forEach(function (p) { pp(p.rings); g.strokeStyle = '#fff'; g.lineWidth = 6; g.stroke(); g.strokeStyle = '#ff6b00'; g.lineWidth = 3.6; g.stroke(); });
         g.textAlign = 'center'; g.textBaseline = 'middle';
         var placed2 = [];
@@ -3322,8 +3308,8 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         tg2.className = 'pvor'; tg2.setAttribute('role', 'group'); tg2.setAttribute('aria-label', '문서 틀 고르기');
         function tgHtml() {
           return '<span style="align-self:center;font-size:12px;font-weight:700;margin-right:2px">토지이용계획</span>'
-            + '<button type="button" data-po="land" aria-pressed="' + (HB.planOrient === 'land') + '">가로 생략본</button>'
-            + '<button type="button" data-po="port" aria-pressed="' + (HB.planOrient !== 'land') + '">세로 전체본</button>'
+            + '<button type="button" data-po="land" aria-pressed="' + (HB.planOrient === 'land') + '" title="유의사항을 빼면 가로 한 장으로 바뀝니다">유의사항 제외</button>'
+            + '<button type="button" data-po="port" aria-pressed="' + (HB.planOrient !== 'land') + '" title="유의사항 1~5번까지 세로 한 장">유의사항 포함</button>'
             + '<span style="align-self:center;font-size:12px;font-weight:700;margin:0 2px 0 10px">건축물</span>'
             + '<button type="button" data-bo="0" aria-pressed="' + (!HB.bldgOrig) + '">기존</button>'
             + '<button type="button" data-bo="1" aria-pressed="' + (!!HB.bldgOrig) + '">원본 틀</button>'
@@ -3691,7 +3677,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
        · 유료(공식 직인)는 체크·합산·안내까지만. 결제·발급 요청 0 · 가짜 발급 0.
        · 조회는 기존 ned()·title() 경로(K.vw 한 줄 큐)만 쓴다. 서버·브라우저 저장 0.
        ============================================================ */
-    var HB = { list: [], from: 1, map: null, seq: 0, lseq: 0, run: false, cv: null, html: '', st: 'idle', planOrient: 'land' /* 705 기본=가로 생략본 */, landOne: true, bldgOrig: false, jijeok: false, planCache: {}, mapMove: false, mapLegend: false, zoneCache: {}, zoneLegend: null };   /* 698 — 기본 6쪽 가로 합본: 토지대장 원본 한 쪽·04 가로판 기본, 세로 원틀만 선택 옵션 */
+    var HB = { list: [], from: 1, map: null, seq: 0, lseq: 0, run: false, cv: null, html: '', st: 'idle', planOrient: 'port' /* 717후속 기본=세로(유의사항 포함) · 유의사항을 빼면 가로 */, landOne: true, bldgOrig: false, jijeok: false, planCache: {}, mapMove: false, mapLegend: false, zoneCache: {}, zoneLegend: null };   /* 698 — 기본 6쪽 가로 합본: 토지대장 원본 한 쪽·04 가로판 기본, 세로 원틀만 선택 옵션 */
     var HB_FREE = { toji: '토지대장', imya: '임야대장', bldg: '건축물대장', use: '토지이용계획', jijeok: '지적도', imdo: '임야도' };
     HB.touched = {};   /* 직접 누른 체크는 자동 규칙이 덮지 않는다 */
     function hbSan(it) { return String(it.pnu || '').charAt(10) === '2' || /^산/.test(String(it.no || '')); }   /* 산 번지만 임야 */
@@ -4101,20 +4087,32 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     /* 698 — 2~6쪽: 064 실물 양식(01 토지·임야대장 → 02 건축물대장 → 04 토지이용계획확인서) · 자료 없는 서류는 쪽을 만들지 않는다(건축물 없는 필지는 자동 생략) */
     /* 698 — 04 확인도면: 1쪽 요약과 같은 paintSheetMap(실제 타일 + 주변 필지·지번 + 해당 필지 오렌지 경계)을 필지마다 그려 양식에 넣는다. 실패하면 기존 경계 도면으로 떨어진다 */
     function hbEach(a, f) { return (a || []).reduce(function (p, u) { return p.then(function () { return f(u); }); }, Promise.resolve()); }   /* 710 — 한 필지씩: 한꺼번에 줄 세우면 뒤 필지가 시간 초과로 도면을 잃는다 */
-    function hbPlanImgs(c) {
-      function one(u, want) {
-        return paintSheetMap({ u: u, all: [u] }, 132, 104, want).then(function (r) {
-          if (!r || !r.cv) return false;
-          try { u.planImg = r.cv.toDataURL('image/png'); u.planScale = r.scale || 0; u.planLegend = r.legend || null; if (u.pnu) HB.planCache[u.pnu] = { img: u.planImg, scale: u.planScale, legend: u.planLegend }; return true; } catch (e) { return false; }   /* 타일 CORS로 캔버스가 오염되면 dataURL이 막힌다 */
-        }).catch(function () { return false; });
-      }
-      return hbEach(c.group, function (u) {
-        var hit = u.pnu && HB.planCache[u.pnu];
-        if (hit && !u.planImg) { u.planImg = hit.img; u.planScale = hit.scale; u.planLegend = hit.legend; }
-        if (u.planImg || !u.rings || !u.rings.length) return null;
-        /* 698 정정 — 브이월드 타일로 변환이 막히면 CORS 열린 대체 타일, 그래도 안 되면 경계·지번 도면으로 다시 그린다 */
-        return one(u, 'plan'); /* 698 — 확인도면은 위성이 아니라 지적 경계·주변 지번·지역지구 색 도면(원틀) */
+    /* 717후속 — 확인도면 칸의 실제 크기(mm)를 먼저 잰다. html2canvas 는 object-fit 을 지원하지 않아(1.4.1 공식 미지원 목록) 칸과 비율이 다른 그림은 PDF 에서 늘어난다.
+       칸 크기 그대로 그리면 늘어나지 않고, 축척도 종이에 찍히는 크기 기준으로 맞는다. 여백 12/9·10mm 는 shoot() 과 같은 값 */
+    function hbPlanSizes(c, o) {
+      var box = document.createElement('div'), port = o === 'port'; box.className = 'ppshot pvm'; box.innerHTML = UI.docHTML(c, 'useplan', o) || ''; document.body.appendChild(box);
+      var a = Array.prototype.map.call(box.children, function (e) {
+        var pm = e.querySelector('.pm'); if (!pm) return null;
+        var k = Math.min((port ? 186 : 279) / e.offsetWidth, (port ? 273 : 190) / e.offsetHeight); return [Math.round(pm.clientWidth * k * 10) / 10, Math.round(pm.clientHeight * k * 10) / 10];
       });
+      box.remove(); return a;
+    }
+    function hbPlanImgs(c, o) {
+      function pass() {
+        var S = hbPlanSizes(c, o), n = -1; if (S.length !== c.group.length) S = [];
+        return hbEach(c.group, function (u) {
+          var s = S[++n] || (o === 'port' ? [135, 100] : [203, 105]), key = [u.pnu || '', s[0], s[1]].join('|'), hit = u.pnu && HB.planCache[key];
+          if (u.planKey === key) return null;
+          u.planKey = key; u.planImg = hit ? hit.img : ''; u.planScale = hit ? hit.scale : 0; u.planLegend = hit ? hit.legend : null;
+          if (hit || !u.rings || !u.rings.length) return null;
+          /* 698 — 확인도면은 위성이 아니라 지적 경계·주변 지번·지역지구 색 도면(원틀). 실패하면 경계·지번 도면으로 떨어진다 */
+          return paintSheetMap({ u: u, all: [u] }, s[0], s[1], 'plan').then(function (r) {
+            if (!r || !r.cv) return;
+            u.planImg = r.cv.toDataURL('image/png'); u.planScale = r.scale || 0; u.planLegend = r.legend || null; if (u.pnu) HB.planCache[key] = { img: u.planImg, scale: u.planScale, legend: u.planLegend };
+          }).catch(function () { u.planImg = ''; });
+        });
+      }
+      return fonts().then(pass).then(pass);   /* 두 번째는 범례 줄 수가 바뀌어 도면 칸 높이가 달라진 필지만 다시 그린다(그대로면 바로 끝난다) */
     }
     /* 698 정정 — 지적도 쪽 그림도 확인도면처럼 이웃 필지를 받아 그린다(주변 지번 포함). 실패하면 기존 경계 도면으로 떨어진다 */
     function hbJijeokImgs(c) {
@@ -4148,10 +4146,10 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       function grpFor(k) { if (k !== 'land' && k !== 'jijeok') return c; var genK = k === 'land' ? 'toji' : 'jijeok', sanK = k === 'land' ? 'imya' : 'imdo'; var g2 = (c.group || []).filter(function (u) { var san = String(u.pnu || '').charAt(10) === '2' || /^산/.test(String(u.addr || '')); return san ? Fsel.indexOf(sanK) >= 0 : Fsel.indexOf(genK) >= 0; }); var c2 = {}; for (var kk in c) c2[kk] = c[kk]; c2.group = g2; c2.around = g2; return c2; }
       return keys.reduce(function (p, k) {
         return p.then(function (out) {
-          /* 705 — 토지이용계획: 기본 가로 생략본(표 위·도면 밑 쫙, 긴 유의사항 생략 한 쪽), 세로 전체본을 고르면 유의사항까지 세로 A4(쪽수 그대로) */
+          /* 717후속 — 토지이용계획: 기본 세로 A4(유의사항 1~5 포함), 유의사항 제외를 고르면 같은 표·도면으로 가로 A4 한 장 */
           var isPlan = k === 'useplan', port = (isPlan && HB.planOrient !== 'land') || k === 'jijeok' || k === 'air';
           var ck = grpFor(k); if ((k === 'land' || k === 'jijeok') && !ck.group.length) return out;
-          return (isPlan ? hbPlanImgs(ck) : k === 'jijeok' ? hbJijeokImgs(ck) : k === 'air' ? hbAirImgs(ck) : Promise.resolve()).then(function () {
+          return (isPlan ? hbPlanImgs(ck, port ? 'port' : 'plan-land') : k === 'jijeok' ? hbJijeokImgs(ck) : k === 'air' ? hbAirImgs(ck) : Promise.resolve()).then(function () {
             var h = UI.docHTML(ck, k, isPlan ? (port ? 'port' : 'plan-land') : k === 'bldg' && HB.bldgOrig ? 'bldg-orig' : (k === 'land' && HB.landOne ? 'land-one' : 'land')); if (!h) return out;   /* 698 — 토지대장은 원본 한 쪽이 기본(6쪽 가로 합본) */
             var b = document.createElement('div'); b.innerHTML = h;
             if (k === 'bldg') { var seenPg = {}; Array.prototype.slice.call(b.querySelectorAll('.kdoc')).forEach(function (e) { var cl = e.cloneNode(true), cap = cl.querySelector('.kdoc-cap'); if (cap) cap.parentNode.removeChild(cap); var hk = (cl.textContent || '').replace(/\d{19}/g, '').replace(/\s+/g, ' ').trim(); if (hk && seenPg[hk]) e.parentNode.removeChild(e); else if (hk) seenPg[hk] = 1; }); }   /* 714후속2 — 같은 건축물대장 쪽 중복 제거: 필지 캡션(n/20·지번)과 필지마다 다른 고유번호 19자리는 해시에서 빼야 같은 쪽으로 잡힌다 */
@@ -4201,12 +4199,12 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       var U = hbUnits(); if (!U.length) return;
       openPrev({ label: '한방발급 합본', addr: U[0].addr + (HB.list.length > 1 ? ' 외 ' + (HB.list.length - 1) + '필지' : ''), port: false, noOrient: true, hc: null,
         plan: function () { return hbPages(); } });
-      /* 705 — 토지이용계획 고르기(기본 가로 생략본, 세로 전체본은 선택 옵션) */
+      /* 717후속 — 토지이용계획: 기본은 유의사항 포함 세로, 유의사항을 빼면 가로로 바뀐다 */
       var hd = document.querySelector('#kPrev .pvh1'), tg = document.createElement('div');
       tg.className = 'pvor'; tg.setAttribute('role', 'group'); tg.setAttribute('aria-label', '토지이용계획 방향');
       tg.innerHTML = '<span style="align-self:center;font-size:12px;font-weight:700;margin-right:2px">토지이용계획</span>'
-        + '<button type="button" data-po="land" aria-pressed="' + (HB.planOrient === 'land') + '">가로 생략본</button>'
-        + '<button type="button" data-po="port" aria-pressed="' + (HB.planOrient !== 'land') + '">세로 전체본</button>'
+        + '<button type="button" data-po="land" aria-pressed="' + (HB.planOrient === 'land') + '" title="유의사항을 빼면 가로 한 장으로 바뀝니다">유의사항 제외</button>'
+        + '<button type="button" data-po="port" aria-pressed="' + (HB.planOrient !== 'land') + '" title="유의사항 1~5번까지 세로 한 장">유의사항 포함</button>'
         + '<span style="align-self:center;font-size:12px;font-weight:700;margin:0 2px 0 10px">건축물</span>'
         + '<button type="button" data-bo="0" aria-pressed="' + (!HB.bldgOrig) + '">기존</button>'
         + '<button type="button" data-bo="1" aria-pressed="' + (!!HB.bldgOrig) + '">원본 틀</button>'
