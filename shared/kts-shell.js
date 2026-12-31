@@ -379,6 +379,7 @@
     lay = d.createElement('div'); lay.id = 'ktshLockLay'; lay.hidden = true;
     lay.innerHTML = '<div id="ktshLockBox" role="dialog" aria-modal="true" aria-labelledby="ktshLockT">'
       + '<b id="ktshLockT">저장·인쇄는 등기회원만 됩니다</b>'
+      + '<p>등기부를 저장해야 함께 저장됩니다.</p>'
       + '<p>충전하시면 등기회원이 되고 바로 열립니다. 무료 회원은 보기만 됩니다.</p>'
       + '<div class="ktsh-lockbtns"><a href="/billing/">충전하기</a><button type="button" data-lock="x">닫기</button></div></div>';
     d.body.appendChild(lay);
