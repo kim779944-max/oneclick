@@ -599,6 +599,14 @@
 
     /* 745 (대표님 지시) — 직인 자리에는 빨간 '참고용' 도장. 관청 이름·관인 모양·발급번호·문서확인번호·바코드는 만들지 않는다 */
     var STAMP = '<span class="kst"><em>KTS 원클릭</em><b>열람용</b></span>';
+    /* 752 — 아래 까만 띠: 관청 위조방지 바코드를 흉내 내지 않고, 찍으면 이 땅이 다시 열리는 우리 QR */
+    function band(f) {
+      var pn = String((f && f.u && f.u.pnu) || ''); if (!window.qrcode || !/^\d{19}$/.test(pn)) return '';
+      try {
+        var q = window.qrcode(0, 'M'); q.addData((/^siya-/.test(location.hostname) ? location.origin : 'https://autooneclick.com') + '/kakao/?hanbang=1&pnu=' + pn); q.make();
+        return '<div class="kqr"><img alt="" src="' + q.createDataURL(8, 16) + '"><div><b>폰으로 찍으면 이 땅이 바로 열립니다</b><span>최신 자료로 다시 조회 · autooneclick.com</span></div><strong>KTS 원클릭</strong></div>';
+      } catch (e) { return ''; }
+    }
     function made(nm) { return '<div class="kmk"><p>' + '국토교통부 공공데이터로 만든 ' + nm + ' 열람용입니다.</p><p>' + ymd().replace(/(\d+)\.(\d+)\.(\d+)/, '$1년 $2월 $3일') + '</p>' + STAMP + '</div>'; }
 
     /* ---------- 양식 그리기 ---------- */
@@ -631,7 +639,7 @@
       return '<div class="kl' + (im ? ' im' : '') + (one ? ' kl-one kl-o' + slots : '') + '">' + (parts > 1 ? '<p class="klp">(' + parts + '쪽 중 제' + pg + '쪽)</p>' : '') + '<div class="klh">' + A + '<h4>' + f.title.replace(/^임야/, '임야 ') + '</h4>' + B + '</div>'
         + table('klb', [7.4, 10, 23.6, 13.7, 34.6, 10.7], body, tr([th('토 지 표 시', 3), th('소 유 자', 3)]) + tr([th('지 목', 1, 2), th('면 적 (㎡)', 1, 2), th('사 유', 1, 2), th('변 동 일 자'), th('주 소', 2)]) + tr([th('변 동 원 인'), th('성명 또는 명칭'), th('등록번호')]))
         + (!last ? '<div class="klf"><p>다음 쪽에 이어집니다.</p><p class="kdoc-foot">' + FOOT + '</p></div></div>' : table('kly', [18.4].concat([10.2, 10.2, 10.2, 10.2, 10.2, 10.2, 10.2, 10.2]), tr([tl('등 급 수 정\n연 월 일')].concat(a)) + tr([tl('토 지 등 급\n(기준수확량등급)')].concat(b)) + tr([tl('개별공시지가기준일')].concat(c0, th('용도지역 등'))) + tr([tl('개별공시지가(원/㎡)')].concat(d, td(zoneNames(u)))))
-        + '<div class="klf">' + (o ? '<p>' + OWN_NOTE + '</p>' : '') + made(f.title) + '<p class="kfn">소유자·토지등급 등 “-”·미조회 칸은 정부24 원본에서 확인하세요. ' + FOOT + '</p></div></div>');
+        + '<div class="klf">' + (o ? '<p>' + OWN_NOTE + '</p>' : '') + made(f.title) + '<p class="kfn">소유자·토지등급 등 “-”·미조회 칸은 정부24 원본에서 확인하세요. ' + FOOT + '</p></div>' + band(f) + '</div>');
     }
     /* 065 — 04: 실물 토지이용계획확인서 사진의 칸 배치(세로 한 장 · 확인도면 포함).
        발급번호·수수료·확인 문구·관인·수입증지는 만들지 않는다. 응답에 없는 두 칸은 '해당없음'이 아니라 미조회로 둔다. */
@@ -751,21 +759,33 @@
           + '<p class="kbn">※경계벽이 없는 구분점포의 경우에는 전유부분 구조란에 경계벽이 없음을 기재합니다.</p>';
       }
       if (M === 2) {
-        function pk(a, c, ar2) { return (c != null ? c + '대' : '') + (ar2 > 0 ? ' ' + num(ar2, 2) + '㎡' : ''); }
-        var rows = [
-          ['건축주', '', '※주차장', '구분', '옥내', '옥외', '인근', '면제', '승강기', '승용 ' + (B.elvRide != null ? B.elvRide + '대' : ''), '비상용 ' + (B.elvEmer != null ? B.elvEmer + '대' : ''), '허가일', dy(B.pmsDay)],
-          ['설계자', '', '', '자주식', pk(0, B.pkInAuto, B.pkInAutoArea), pk(0, B.pkOutAuto, B.pkOutAutoArea), '', '', '※하수처리시설', '', '', '착공일', dy(B.stcnsDay)],
-          ['공사감리자', '', '', '기계식', pk(0, B.pkInMech, B.pkInMechArea), pk(0, B.pkOutMech, B.pkOutMechArea), '', B.totPkng != null ? '총 ' + B.totPkng + '대' : '', '형식', '', '용량', '사용승인일', dy(B.useApr || B.apr)],
-          ['공사시공자(현장관리인)', '', '※건축물 에너지효율등급 인증', '등급 ' + (B.engrGrade || ''), '에너지절감률 ' + pc(B.engrRat), '※건축물 에너지성능지표(EPI) 점수 ' + (B.engrEpi != null ? B.engrEpi + '점' : ''), '※녹색건축 인증', '등급 ' + (B.gnGrade || ''), '인증점수 ' + (B.gnCert || ''), '※지능형건축물 인증', '등급 ' + (B.itgGrade || ''), '인증점수 ' + (B.itgCert || ''), '']
-        ];
-        var h = rows.map(function (r) { return tr(r.map(function (v) { return td(v, { c: 'l' }); })); }).join('');
+        /* 752 — 대표님 사진(진짜 둘째 장)과 같은 칸 배열 */
+        function bx(a, v, x) { return '<td' + (x || '') + '>' + a + '<u>' + cell(v == null || v === '' ? '' : v) + '</u></td>'; }
+        function mm(a, x) { return '<td class="m"' + (x || '') + '>' + a + '</td>'; }
+        function hh(a, x) { return '<th' + (x || '') + '>' + a + '</th>'; }
+        function pk(c, ar2) { return '<td class="p"><u>' + (c != null ? c : '') + '대<br>' + (ar2 > 0 ? num(ar2, 2) : '') + '㎡</u></td>'; }
+        function rt(a, v) { return '<div>' + a + '<u>' + cell(v || '') + '</u></div>'; }
+        var R2 = ' rowspan="2"', C2 = ' colspan="2"', D2 = '<td></td><td></td>';
         var fillN = [B.pkInAuto, B.pkOutAuto, B.pkInMech, B.pkOutMech, B.totPkng, B.elvRide, B.elvEmer, B.pmsDay, B.stcnsDay, B.useApr || B.apr, B.engrGrade, B.engrRat, B.engrEpi, B.gnGrade, B.gnCert, B.itgGrade, B.itgCert, B.quakeYn, B.quakeAbl].filter(function (v) { return v != null && v !== '' && v !== 0; }).length;
         var denE = fillN <= 6 ? ' kbf-sparse' : fillN <= 12 ? ' kbf-mid' : ' kbf-full';   /* 698 정정 — 정보 적으면 변동사항표를 과하게 늘리지 않고 여유롭게 */
-        return top + table('kb kbo', [10, 11, 8, 6, 8, 8, 5, 6, 9, 8, 8, 6, 7], h)   /* 698 — 허가·착공·사용승인 날짜 칸(맨 오른쪽 두 칸) 넓힘 */
-          + table('kb kbo', [16, 16, 16, 52], tr([lv('내진설계 적용 여부', B.quakeYn), lv('내진능력', B.quakeAbl), lv('특수구조 건축물', ''), lv('특수구조 건축물 유형', '')])
-            + tr([lv('지하수위', ''), lv('기초형식', ''), lv('설계지내력(지내력기초인 경우)', ''), lv('구조설계 해석법', '')]))
-          + table('kb kbo kch' + denE, [10, 40, 10, 40], tr([th('변동사항', 4)]) + tr([th('변동일'), th('변동내용 및 원인'), th('변동일'), th('변동내용 및 원인')])
-            + '<tr class="tall">' + td('-') + td('미조회 (정부24·세움터 원본 확인)', { c: 'l' }) + td('') + td(E, { c: 'l' }) + '</tr>');
+        return top + '<div class="k2f"><div>'
+          + table('kb kbo k2', [12, 16.6, 15.3, 7, 6.6, 6.6, 6.5, 6.6, 10.4, 12.4],
+            '<tr>' + hh('구분') + hh('성명 또는 명칭') + hh('면허(등록)번호') + hh('※주차장' + (B.totPkng != null ? ' (총 ' + B.totPkng + '대)' : ''), ' colspan="5"') + hh('승강기', C2) + '</tr>'
+            + '<tr>' + mm('건축주') + D2 + mm('구분', R2) + mm('옥내', R2) + mm('옥외', R2) + mm('인근', R2) + mm('면제', R2) + bx('승용', (B.elvRide != null ? B.elvRide : '') + '대') + bx('비상용', (B.elvEmer != null ? B.elvEmer : '') + '대') + '</tr>'
+            + '<tr>' + mm('설계자') + D2 + mm('※하수처리시설', C2) + '</tr>'
+            + '<tr>' + mm('공사감리자') + D2 + mm('자주식') + pk(B.pkInAuto, B.pkInAutoArea) + pk(B.pkOutAuto, B.pkOutAutoArea) + pk(null) + '<td' + R2 + '><u>대</u></td>' + bx('형식', '', C2) + '</tr>'
+            + '<tr>' + mm('공사시공자<br>(현장관리인)') + D2 + mm('기계식') + pk(B.pkInMech, B.pkInMechArea) + pk(B.pkOutMech, B.pkOutMechArea) + pk(null) + bx('용량', '', C2) + '</tr>')
+          + table('kb kbo k2', [27.3, 22.7, 25.1, 24.9],
+            '<tr>' + hh('※건축물 에너지효율등급 인증') + hh('※에너지성능지표(EPI) 점수') + hh('※녹색건축 인증') + hh('※지능형건축물 인증') + '</tr>'
+            + '<tr>' + bx('등급', B.engrGrade) + '<td rowspan="3"><u>' + (B.engrEpi != null ? B.engrEpi : '') + ' 점</u></td>' + bx('등급', B.gnGrade) + bx('등급', B.itgGrade) + '</tr>'
+            + '<tr>' + bx('에너지절감률(또는<br>1차에너지 소요량)', (B.engrRat > 0 ? num(B.engrRat, 2) : '') + '%(kWh)') + bx('인증점수', (B.gnCert || '') + ' 점') + bx('인증점수', (B.itgCert || '') + ' 점') + '</tr>'
+            + '<tr>' + bx('유효기간:', '. . ~ . .') + bx('유효기간:', '. . ~ . .') + bx('유효기간:', '. . ~ . .') + '</tr>')
+          + table('kb kbo k2', [16.8, 15.1, 18.2, 49.9], '<tr>' + bx('내진설계 적용 여부', B.quakeYn) + bx('내진능력', B.quakeAbl) + bx('특수구조 건축물', '') + bx('특수구조 건축물 유형', '') + '</tr>')
+          + table('kb kbo k2', [27.3, 22.7, 25.1, 24.9], '<tr>' + bx('지하수위', 'G.L 　　　 m') + bx('기초형식', '') + bx('설계지내력(지내력기초인 경우)', '') + bx('구조설계 해석법', '') + '</tr>')
+          + '</div><div class="k2r">' + rt('허가일', dy(B.pmsDay)) + rt('착공일', dy(B.stcnsDay)) + rt('사용승인일', dy(B.useApr || B.apr)) + '<div class="h">관련 주소</div><div class="x">지번</div><div class="x">도로명</div></div></div>'
+          + table('kb kbo kch' + denE, [8.6, 32.8, 8.6, 32.7, 17.3], tr([th('변동사항', 4), th('')]) + tr([th('변동일'), th('변동내용 및 원인'), th('변동일'), th('변동내용 및 원인'), th('그 밖의 기재사항')])
+            + '<tr class="tall">' + td('-') + td('미조회 (정부24·세움터 원본 확인)', { c: 'l' }) + td('') + td(E, { c: 'l' }) + td('') + '</tr>')
+          + '<p class="kbn">※ 표시 항목은 총괄표제부가 있는 경우에는 기재하지 않을 수 있습니다. 빈칸은 공공데이터에 없는 항목이니 정부24·세움터 원본에서 확인하세요.</p>';
       }
       var spec = table('kb kbo', [25, 25, 25, 25],
         '<tr>' + lv('※대지면적', ar(B.platArea)) + lv('연면적', ar(B.area)) + lv('※지역', B.jiyuk || zn(0)) + lv('※지구', B.jigu || zn(1)) + '</tr>'
@@ -802,7 +822,7 @@
         return h + table('', [50, 50], y.map(function (x) { return tr([td(yday(x)), td(num(x.v), { c: 'r' })]); }).join('') || tr([td('-'), td('-', { c: 'r' })]), tr([th('개별공시지가기준일'), th('개별공시지가(원/㎡)')]))
           + table('', [50, 50], tr([tl('등급수정연월일'), td('-')]) + tr([tl('토지등급(기준수확량등급)'), td('-')]) + tr([tl('용도지역 등'), td(zoneNames(u))]));
       },
-      bldg: function (f, P, M, n, one, orig) { if (orig) return bldgOrigSheet(f, M, f.jip ? 3 : 2); if (!f.jip || f.miss) return bldgOrigSheet(f, 1, 1);   /* 698 버그수정 — 일반건축물은 기본 쪽도 일반 틀(갑: 위쪽 표+건축물현황/소유자현황), 전유·공용 양식은 집합만 */   /* M쪽(1..N) — 실물 배치: 갑(전유 2·공용 4행) → 마지막에 을(공용 이어쓰기·가격·변동사항) */
+      bldg: function (f, P, M, n, one, orig) { if (orig) return bldgOrigSheet(f, M, f.jip ? 3 : 2); if (f.miss) return bldgOrigSheet(f, 1, 1); if (!f.jip) return bldgOrigSheet(f, M, 2);   /* 752 — 일반건축물도 둘째 장(을: 허가·착공·사용승인일, 주차·승강기)까지 */   /* 698 버그수정 — 일반건축물은 기본 쪽도 일반 틀(갑: 위쪽 표+건축물현황/소유자현황), 전유·공용 양식은 집합만 */   /* M쪽(1..N) — 실물 배치: 갑(전유 2·공용 4행) → 마지막에 을(공용 이어쓰기·가격·변동사항) */
         var E = '- 이하여백 -', eul = M > f.gn, i, k, L = [], O = [], own = f.own;
         function lv(a, v, s) { return '<td' + (s > 1 ? ' colspan="' + s + '"' : '') + '><div class="klv"><i>' + a + '</i><span>' + cell(v) + '</span></div></td>'; }
         function five(a, at, mark, miss) {   /* 한 줄 5칸 — 마지막 행 다음 줄 구조 칸에 이하여백 */
@@ -865,8 +885,8 @@
       var F = doc.forms(), one = o === 'land-one' && doc.kind === 'land', orig = o === 'bldg-orig' && doc.kind === 'bldg', P = o === 'plan-land' || one || orig ? false : (o === 'port' || doc.kind === 'useplan' || doc.kind === 'jijeok' || doc.kind === 'air'), out = [];   /* 698 — 04 가로판은 'plan-land', 토지대장 원본 한 쪽판은 'land-one', 건축물 원본 틀은 'bldg-orig'일 때만. 기본은 기존 그대로 */
       F.forEach(function (f) {
         if (f.none) { out.push('<p class="knone">' + (f.un > 1 ? '<b>' + cell(f.jb) + '</b> ' : '') + cell(f.none) + '</p>'); return; }
-        for (var m = 1, mn = orig ? (f.jip ? 3 : 2) : doc.kind === 'bldg' && (!f.jip || f.miss) ? 1 : doc.kind === 'land' && !P ? (one ? 1 : landParts(f.u)) : f.n || 1; m <= mn; m++)   /* 714후속3 — 일반건축물은 갑 한 쪽만 그리는데 쪽수를 전유 행수(f.n=2)로 세어 같은 갑 쪽이 두 번 나왔다(어유지리 24=25·26=27·28=29, 69쪽). 일반·미조회는 1쪽으로 고정해 66쪽 */ out.push('<section class="kdoc kdoc-' + doc.kind + (P ? ' port' : '') + '" aria-label="' + cell(f.title + ' · ' + f.no) + '">' + WM + (f.un > 1 && f.first && m === 1 ? '<p class="kdoc-cap">' + f.ui + ' / ' + f.un + ' 필지 · ' + cell(f.jb) + '</p>' : '')
-          + DRAW[doc.kind](f, P, doc.kind === 'bldg' || doc.kind === 'land' ? m : f.ui, f.un, one, orig) + ((doc.kind === 'land' && !P) || doc.kind === 'useplan' || doc.kind === 'jijeok' || doc.kind === 'air' ? '' : '<div class="kbs">' + (doc.kind === 'deed' ? '' : STAMP) + '<p class="kdoc-foot">' + FOOT + '</p></div>') + '</section>');   /* 711 — 워터마크 층: 도면 그림(-2) < 참고용(-1, 10%) < 글자·표. html2canvas 는 음수 층을 DOM 역순으로 쌓아 WM 을 맨 앞에 둔다 */
+        for (var m = 1, mn = orig ? (f.jip ? 3 : 2) : doc.kind === 'bldg' && (!f.jip || f.miss) ? (f.miss ? 1 : 2) : doc.kind === 'land' && !P ? (one ? 1 : landParts(f.u)) : f.n || 1; m <= mn; m++)   /* 714후속3 — 일반건축물은 갑 한 쪽만 그리는데 쪽수를 전유 행수(f.n=2)로 세어 같은 갑 쪽이 두 번 나왔다(어유지리 24=25·26=27·28=29, 69쪽). 일반·미조회는 1쪽으로 고정해 66쪽 */ out.push('<section class="kdoc kdoc-' + doc.kind + (P ? ' port' : '') + '" aria-label="' + cell(f.title + ' · ' + f.no) + '">' + WM + (f.un > 1 && f.first && m === 1 ? '<p class="kdoc-cap">' + f.ui + ' / ' + f.un + ' 필지 · ' + cell(f.jb) + '</p>' : '')
+          + DRAW[doc.kind](f, P, doc.kind === 'bldg' || doc.kind === 'land' ? m : f.ui, f.un, one, orig) + ((doc.kind === 'land' && !P) || doc.kind === 'useplan' || doc.kind === 'jijeok' || doc.kind === 'air' ? '' : '<div class="kbs">' + (doc.kind === 'deed' ? '' : STAMP) + '<p class="kdoc-foot">' + FOOT + '</p></div>' + (doc.kind === 'bldg' ? band(f) : '')) + '</section>');   /* 711 — 워터마크 층: 도면 그림(-2) < 참고용(-1, 10%) < 글자·표. html2canvas 는 음수 층을 DOM 역순으로 쌓아 WM 을 맨 앞에 둔다 */
       });
       if (shot && out.length > SHOT_MAX) { out.push('<p class="knone">그림에는 앞 ' + SHOT_MAX + '장만 담았습니다(전체 ' + (out.length) + '장) — 나머지는 호를 골라 따로 보세요</p>'); out.splice(SHOT_MAX, out.length - SHOT_MAX - 1); }
       return out.join('');
@@ -1708,7 +1728,7 @@
       + '.kl{flex:1 1 auto;display:flex;flex-direction:column}.kl table+table{margin-top:0}.kdoc .kl th,.kdoc .kl td,#kPrint .kdoc .kl th,#kPrint .kdoc .kl td{box-sizing:border-box;height:2.45em;padding:.16em .4em;border:solid #333;border-width:0 1px 1px 0;white-space:pre-line}.kdoc .kl tr>:last-child,#kPrint .kdoc .kl tr>:last-child{border-right-width:0}.kdoc .kl .klh tr:last-child>*,#kPrint .kdoc .kl .klh tr:last-child>*{border-bottom-width:0}.kdoc .kl .klh th{white-space:nowrap;padding:.2em .1em}@media(max-width:600px){#kSheet .kdoc .kl .klh th{padding:0;letter-spacing:-.12em}}.kdoc .kl td{font-family:Batang,"바탕",BatangChe,"Nanum Myeongjo","Noto Serif KR",AppleMyungjo,serif}.kdoc .kl .v{text-align:left}.kdoc .kl .r{text-align:right}'
       + '.kdoc .kl .klp{margin:0 .2em .35em;text-align:right;font-size:1em;color:#000}.kdoc .kl .klh{display:grid;grid-template-columns:36.8% minmax(0,1fr) 37.4%;align-items:center}.kdoc .kl .klh table{border:2px solid #000;border-bottom:0}.kdoc .kl .klh h4{font-size:2.5em;font-weight:500;letter-spacing:.06em}.kdoc .kl .klb{border:2px solid #000;border-bottom:0}.kdoc .kl .klb thead th{height:2.55em;word-spacing:.3em}.kdoc .kl .klb thead tr:first-child th{word-spacing:1.4em;font-size:1.15em}.kdoc .kl .kly{border:solid #000;border-width:0 2px}.kdoc .kl .kly th,.kdoc .kl .kly td{padding:.2em .1em}'
       + '.kdoc .kl .klf{flex:1 1 auto;min-height:4.4em;display:flex;flex-direction:column;justify-content:center;border:2px solid #000;border-top:0;padding:.6em}.kdoc .kl .klf p{margin:.2em 0;text-align:center;font-size:1em;color:#111}.kdoc .kl .klf .kdoc-foot,#kPrint .kdoc .kl .klf .kdoc-foot{margin:.4em 0 0;padding:0;font-size:1.25em}'
-      + '.kst{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;width:7em;height:7em;border:.24em solid #d3222a;outline:.08em solid #d3222a;outline-offset:-.5em;border-radius:.35em;color:#d3222a;line-height:1.15;text-align:center}.kst b{display:block;font-size:1.95em;font-weight:900;letter-spacing:-.02em;white-space:nowrap}.kst em{position:absolute;right:91%;top:50%;margin-top:-.62em;color:#000;font-style:normal;font-size:2em;font-weight:900;line-height:1.2;letter-spacing:-.01em;white-space:nowrap}.kmk .kst em{top:76%}.kbs .kst b,.kpf-m .kst b{font-size:1.65em}.kbs .kst em,.kpf-m .kst em{right:95%}.kmk{position:relative;flex:1 1 auto;display:flex;flex-direction:column;justify-content:flex-start;min-height:8.4em;padding:.5em 17em 0 0}.kdoc .kl .klf .kmk p{margin:.15em 0;text-align:right;font-size:1.35em}.kmk .kst{right:2.4em;top:50%;margin-top:-3.5em}.kdoc .kl .klf .kfn{margin:.3em 0 0;font-size:.86em;color:#333}.kjf{position:relative}.kdoc .kjf p{padding-right:15em}.kdoc .kjf .kdoc-foot{padding-right:16em}.kjf .kst{right:1.4em;top:50%;margin-top:-3.5em}.kbs{position:relative;margin-top:auto;padding:1.4em 17em 1.4em 0}.kbs .kst{right:.6em;top:50%;width:6em;height:6em;margin-top:-3em}.kpf-m .kpf-d{box-sizing:border-box;min-height:6em;padding-top:2.2em}.kpf-m .kst{right:1em;bottom:.6em;width:6em;height:6em}.kpf-m{position:relative}.kpl-note .kst{position:static;display:inline-flex;vertical-align:middle;width:5em;height:5em;margin:0 0 .3em .6em;float:right}'
+      + '.kst{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;width:7em;height:7em;border:.24em solid #d3222a;outline:.08em solid #d3222a;outline-offset:-.5em;border-radius:.35em;color:#d3222a;line-height:1.15;text-align:center}.kst b{display:block;font-size:1.95em;font-weight:900;letter-spacing:-.02em;white-space:nowrap}.kqr{display:flex;align-items:center;gap:1.2em;margin-top:.6em;padding:.45em 1.4em .45em .45em;background:#0b1526;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}.kqr img{image-rendering:pixelated;width:5.8em;height:5.8em;flex:none;background:#fff}.kqr div{flex:1;text-align:left}.kqr b{display:block;font-size:1.45em;line-height:1.35}.kqr span{display:block;margin-top:.2em;font-size:1.05em;color:#b9c7db}.kqr strong{font-size:1.9em;font-weight:900;color:#ffa347;white-space:nowrap}.k2f{display:flex}.k2f>div:first-child{width:82.7%}.k2r{width:17.3%;display:flex;flex-direction:column;border-top:2px solid #111}.k2r>div{height:2.7em;border-bottom:1px solid #111;border-left:1px solid #111;padding:.15em .4em;position:relative;text-align:left}.k2r>.x{flex:1;height:auto}.k2r>.h{text-align:center;line-height:2.3em}.k2r u,.k2 u{position:absolute;right:.4em;bottom:.1em;text-decoration:none;text-align:right}.k2 td{position:relative;height:2.7em;vertical-align:top;text-align:left!important;padding:.15em .4em!important}.k2 .p{height:3.1em;text-align:right!important}.k2 .p u{position:static}.k2 td.m{white-space:nowrap;letter-spacing:-.03em}.k2 td.m,.k2 th{vertical-align:middle;text-align:center!important}.k2 th{height:2.7em;font-weight:400}.kst em{position:absolute;right:91%;top:50%;margin-top:-.62em;color:#000;font-style:normal;font-size:2em;font-weight:900;line-height:1.2;letter-spacing:-.01em;white-space:nowrap}.kmk .kst em{top:76%}.kbs .kst b,.kpf-m .kst b{font-size:1.65em}.kbs .kst em,.kpf-m .kst em{right:95%}.kmk{position:relative;flex:1 1 auto;display:flex;flex-direction:column;justify-content:flex-start;min-height:8.4em;padding:.5em 17em 0 0}.kdoc .kl .klf .kmk p{margin:.15em 0;text-align:right;font-size:1.35em}.kmk .kst{right:2.4em;top:50%;margin-top:-3.5em}.kdoc .kl .klf .kfn{margin:.3em 0 0;font-size:.86em;color:#333}.kjf{position:relative}.kdoc .kjf p{padding-right:15em}.kdoc .kjf .kdoc-foot{padding-right:16em}.kjf .kst{right:1.4em;top:50%;margin-top:-3.5em}.kbs{position:relative;margin-top:auto;padding:1.4em 17em 1.4em 0}.kbs .kst{right:.6em;top:50%;width:6em;height:6em;margin-top:-3em}.kpf-m .kpf-d{box-sizing:border-box;min-height:6em;padding-top:2.2em}.kpf-m .kst{right:1em;bottom:.6em;width:6em;height:6em}.kpf-m{position:relative}.kpl-note .kst{position:static;display:inline-flex;vertical-align:middle;width:5em;height:5em;margin:0 0 .3em .6em;float:right}'
       + '.kdoc .kl.im th,.kdoc .kl.im td,#kPrint .kdoc .kl.im th,#kPrint .kdoc .kl.im td{border-color:#222}.kdoc .kl.im td{font-family:inherit}'
       + '.kdoc .kl-one.kl-o5 th,.kdoc .kl-one.kl-o5 td,#kPrint .kdoc .kl-one.kl-o5 th,#kPrint .kdoc .kl-one.kl-o5 td{height:2.45em}.kdoc .kl-one.kl-o6 th,.kdoc .kl-one.kl-o6 td,#kPrint .kdoc .kl-one.kl-o6 th,#kPrint .kdoc .kl-one.kl-o6 td{height:2.2em}.kdoc .kl-one.kl-o7 th,.kdoc .kl-one.kl-o7 td,#kPrint .kdoc .kl-one.kl-o7 th,#kPrint .kdoc .kl-one.kl-o7 td{height:2em}.kdoc .kl-one.kl-o8 th,.kdoc .kl-one.kl-o8 td,#kPrint .kdoc .kl-one.kl-o8 th,#kPrint .kdoc .kl-one.kl-o8 td{height:1.85em}.kdoc .kl-one.kl-o9 th,.kdoc .kl-one.kl-o9 td,#kPrint .kdoc .kl-one.kl-o9 th,#kPrint .kdoc .kl-one.kl-o9 td{height:1.7em}'
       + '.kdoc .kl-one .klb thead th,#kPrint .kdoc .kl-one .klb thead th{height:2.3em}.kdoc .kl-one .kly th,.kdoc .kl-one .kly td,#kPrint .kdoc .kl-one .kly th,#kPrint .kdoc .kl-one .kly td{height:1.9em}.kdoc .kl-one.kl-o7,.kdoc .kl-one.kl-o8,.kdoc .kl-one.kl-o9{font-size:.94em}.kdoc .kl-one .klf{min-height:3.4em}'
