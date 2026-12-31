@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#0b1226">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/shared/kts-member.css?v=731">
 <style>
 /* 사업자 정보: 대표님 확정값 2026-12-28 · 통신판매업 신고번호만 확인 대기 */
 :root{--bg:#0b1226;--panel:#131c35;--ink:#f4f6fb;--mute:#9aa8c4;--line:#2a3b62;--acc:#ff6b00;--org2:#ffa347}
@@ -25,7 +26,7 @@ button,input{font:inherit;color:inherit}
 .amt button{min-height:52px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-weight:800;font-size:16px;cursor:pointer}.amt button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1a0d00}
 .own{display:flex;align-items:center;gap:10px;margin-top:8px}.own label{flex:none;font-weight:800;font-size:14px}.own input{flex:1;min-width:0;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:16px;font-weight:700}.own input.on{border-color:var(--acc)}
 .err{color:#ffb4a0;font-weight:700;font-size:13.5px}
-.sum{margin:0}.sum div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.sum div:first-child{border-top:0}.sum dt{color:var(--mute)}.sum dd{margin:0;font-weight:800;font-variant-numeric:tabular-nums}.sum .tot dt,.sum .tot dd{color:var(--org2);font-size:18px;font-weight:800}
+.sum{margin:0}.sum div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.sum div:first-child{border-top:0}.sum dt{color:var(--mute)}.sum dd{margin:0;min-width:0;overflow-wrap:anywhere;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}.sum .tot dt,.sum .tot dd{color:var(--org2);font-size:18px;font-weight:800}
 .pr{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.pr:first-of-type{border-top:0;padding-top:0}.pr b{display:block}.pr .r{flex:none;text-align:right}.pr .r b{font-size:18px;color:var(--org2)}.pr small{display:block;color:var(--mute);font-size:12.5px}
 .warn{margin:18px 0 10px;font-weight:800;line-height:1.5}
 .agree{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:14px;cursor:pointer}.agree input{flex:none;width:24px;height:24px;margin:0;accent-color:var(--acc)}
@@ -47,7 +48,7 @@ button,input{font:inherit;color:inherit}
 
 <div id="bForm">
 <div class="card"><p style="margin:0">등기부등본 열람·발급을 크레딧으로 충전해 쓴 만큼만 결제합니다.</p><p class="m" id="bOff">카드 결제를 준비하고 있습니다. 결제가 열리면 이 화면에서 충전할 수 있습니다.</p></div>
-<div class="card"><h2>크레딧 잔액</h2><p class="m" id="bBal" style="margin:0">크레딧 잔액은 정식 오픈 후 표시됩니다.</p></div>
+<div class="card"><h2>크레딧 잔액 <a href="/my/" style="float:right;color:var(--org2);font-size:14px">내 충전·영수증 →</a></h2><p class="m" id="bBal" style="margin:0">크레딧 잔액은 정식 오픈 후 표시됩니다.</p></div>
 
 <div class="card"><h2 id="bAmtT">충전 금액</h2>
 <div class="amt" id="bAmt" role="group" aria-labelledby="bAmtT"><button type="button" data-v="10000" aria-pressed="false">10,000원</button><button type="button" data-v="30000" aria-pressed="true">30,000원</button><button type="button" data-v="50000" aria-pressed="false">50,000원</button><button type="button" data-v="100000" aria-pressed="false">100,000원</button></div>
@@ -83,18 +84,20 @@ button,input{font:inherit;color:inherit}
 <div><dt>입금 계좌</dt><dd>케이뱅크 100-301-702201 (예금주: 케이티에스(김태수))</dd></div>
 </dl>
 </div>
+<div id="bLogin" class="card" hidden></div>
+<script src="/shared/kts-member.js?v=731"></script>
 <script>
 (function () {
   'use strict';
-  var API = (/pages\.dev$/.test(location.hostname) ? '' : 'https://oneclick-4ex.pages.dev') + '/api/credits', SDK = 'https://js.tosspayments.com/v2/standard';
-  var MIN = 10000, UNIT = 1000, MAX = 1000000, CFG = null, amount = 30000, busy = false;
+  var API = '/api/credits', /* 731 — 로그인 표(쿠키)는 같은 주소에서만 간다 */ SDK = 'https://js.tosspayments.com/v2/standard';
+  var ME = null, MIN = 10000, UNIT = 1000, MAX = 1000000, CFG = null, amount = 30000, busy = false;
   /*calc:시작*/
   function calc(supply) { var vat = Math.round(supply * 0.1); return { supply: supply, vat: vat, total: supply + vat, credit: supply }; }
   /*calc:끝*/
   var SAY = {
     not_live: '카드 결제를 준비하고 있습니다.', amount_invalid: '최소 10,000원부터 1,000원 단위로 충전할 수 있습니다.', amount_too_large: '한 번에 1,000,000원까지 충전할 수 있습니다.',
     amount_mismatch: '결제 금액이 주문과 달라 승인하지 않았습니다. 다시 시도해 주세요.', order_not_found: '충전 주문을 찾지 못했습니다. 처음부터 다시 시도해 주세요.', order_closed: '이미 처리된 주문입니다.',
-    pg_upstream: '결제사 응답이 없습니다. 잠시 후 다시 시도해 주세요.', pg_confirm_failed: '카드 승인이 완료되지 않았습니다.', no_store: '서버 저장 칸이 아직 열리지 않았습니다.', bad_request: '요청을 확인해 주세요.', unauthorized: '권한이 없습니다.'
+    pg_upstream: '결제사 응답이 없습니다. 잠시 후 다시 시도해 주세요.', pg_confirm_failed: '카드 승인이 완료되지 않았습니다.', no_store: '서버 저장 칸이 아직 열리지 않았습니다.', bad_request: '요청을 확인해 주세요.', unauthorized: '권한이 없습니다.', login: '로그인이 풀렸습니다. 새로고침 뒤 다시 로그인해 주세요.'
   }, UNSURE = '결제 결과를 확인하지 못했습니다 — 잠시 후 다시 확인해 주세요.', FAILED = '결제가 완료되지 않았습니다. 잠시 후 다시 시도해 주세요.';
   function $(id) { return document.getElementById(id); }
   function won(n) { return Number(n).toLocaleString('ko-KR') + '원'; }
@@ -108,8 +111,8 @@ button,input{font:inherit;color:inherit}
     var b = bad(), c = b ? null : calc(amount), live = !!(CFG && CFG.ready);
     $('bSup').textContent = c ? won(c.supply) : '—'; $('bVat').textContent = c ? won(c.vat) : '—'; $('bTot').textContent = c ? won(c.total) : '—'; $('bCre').textContent = c ? c.credit.toLocaleString('ko-KR') : '—';
     $('bErr').hidden = !b || !$('bOwn').value; $('bErr').textContent = b ? SAY[b] : '';
-    $('bPay').disabled = !live || !!b || !$('bAgree').checked || busy;
-    why(!live ? '카드 결제를 준비하고 있습니다 — 결제가 열리면 이 버튼으로 충전할 수 있습니다.' : b || !$('bAgree').checked ? '충전 금액과 동의를 확인해 주세요.' : '');
+    $('bPay').disabled = !live || !(ME && ME.login) || !!b || !$('bAgree').checked || busy;
+    why(!live ? '카드 결제를 준비하고 있습니다 — 결제가 열리면 이 버튼으로 충전할 수 있습니다.' : !(ME && ME.login) ? '위에서 휴대폰 번호를 먼저 확인해 주세요.' : b || !$('bAgree').checked ? '충전 금액과 동의를 확인해 주세요.' : '');
   }
   function press(v) { Array.prototype.forEach.call($('bAmt').children, function (x) { x.setAttribute('aria-pressed', String(+x.getAttribute('data-v') === v)); }); }
   $('bAmt').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; amount = +b.getAttribute('data-v'); $('bOwn').value = ''; $('bOwn').className = ''; press(amount); paint(); });
@@ -155,20 +158,28 @@ button,input{font:inherit;color:inherit}
     view('결제 결과를 확인하는 중입니다…');
     call('', q).then(function (j) {
       var r = j.receipt;
-      if (j.ok === true && r && r.orderId === q.orderId && r.total === q.amount) return view(r.mode === 'live' ? '충전 완료 — 크레딧 ' + won(r.credit) + '이 적립되었습니다.' : '테스트 결제 — 실제 크레딧이 적립되지 않았습니다.',
-        [['공급가액', won(r.supply)], ['부가세', won(r.vat)], ['결제 금액', won(r.total)], ['주문번호', r.orderId], ['결제 시각', r.paidAt ? new Date(r.paidAt).toLocaleString('ko-KR') : '—']], '', [AGAIN]);
+      if (j.ok === true && r && r.orderId === q.orderId && r.total === q.amount) return view((r.mode === 'live' ? '충전 완료 — 크레딧 ' : '시험 결제 완료 — 시험용 크레딧 ') + won(r.credit) + '이 적립되었습니다.',
+        [['공급가액', won(r.supply)], ['부가세', won(r.vat)], ['결제 금액', won(r.total)], ['주문번호', r.orderId], ['결제 시각', r.paidAt ? new Date(r.paidAt).toLocaleString('ko-KR') : '—']], '', (RET ? [['이어서 발급하기', function () { try { sessionStorage.removeItem('kts_back'); } catch (e) { } location.href = '/pay/'; }]] : []).concat([['영수증 보기', function () { location.href = '/my/'; }], AGAIN]));
       var sure = !j.net && j.ok === false && SAY[j.code] && j.code !== 'pg_upstream';
       view(sure ? SAY[j.code] : UNSURE, null, [j.pgCode, j.pgMessage].filter(Boolean).join(' · ').slice(0, 200), sure && j.code !== 'not_live' ? [AGAIN] : [['다시 확인하기', confirmPay], AGAIN]);
     });
   }
+  var RET = P.get('back') === 'pay'; try { if (RET) sessionStorage.setItem('kts_back', '1'); else RET = sessionStorage.getItem('kts_back') === '1'; } catch (e) { }
+  if (+P.get('need') > 0) { amount = Math.min(MAX, Math.max(MIN, Math.ceil(+P.get('need') / UNIT) * UNIT)); $('bOwn').value = Number(amount).toLocaleString('ko-KR'); $('bOwn').className = 'on'; press(0); }
   if (pay === 'success') confirmPay();
   else if (pay === 'fail') view(P.get('code') === 'PAY_PROCESS_CANCELED' ? '결제를 취소했습니다.' : FAILED, null, [P.get('code'), P.get('message')].filter(Boolean).join(' · ').slice(0, 200), [AGAIN]);
 
+  function who() {   /* 731 — 로그인해야 충전할 수 있다 */
+    KTSM.me().then(function (m) {
+      ME = m; var L = $('bLogin'); L.hidden = !!m.login; $('bBal').textContent = m.login ? '크레딧 ' + won(m.balance) : '로그인하면 잔액이 보입니다.';
+      if (!m.login) { $('bForm').insertBefore(L, $('bForm').firstChild); KTSM.login(L, m, who); } paint();
+    });
+  }
   paint();
   call('?action=config').then(function (j) {   /* 준비 여부는 서버 말만 믿는다. 못 받으면 잠긴 채로 둔다 */
     if (!j.ok) return; CFG = j; if (j.maxOrder > 0) { MAX = j.maxOrder; SAY.amount_too_large = '한 번에 ' + won(MAX) + '까지 충전할 수 있습니다.'; }
     $('bBadge').textContent = !j.ready ? '결제 준비 중' : j.mode === 'live' ? '카드 결제' : '테스트 결제 모드 · 실제로 돈이 나가지 않습니다'; $('bOff').hidden = !!j.ready; paint();
-    if (j.ready) call('?action=balance').then(function (b) { if (b.ok && typeof b.balance === 'number') $('bBal').textContent = '크레딧 ' + won(b.balance); });
+    if (j.ready) who();
   });
 })();
 </script>

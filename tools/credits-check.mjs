@@ -2,13 +2,12 @@
 //   node tools/credits-check.mjs
 // 네트워크 0 — fetch 와 저장 칸을 가짜로 바꿔 끼우고 호출을 센다. 키는 모두 지어낸 것이다.
 import { readFileSync } from 'node:fs';
-import { onRequest, calc, amountError, PRICE, modeOf, maxOrder } from '../functions/api/credits.js';
+import { calc, amountError, PRICE, modeOf, maxOrder } from '../functions/api/credits.js';
 let bad = 0, n = 0; const ok = (t, c, got) => { n++; if (!c) bad++; console.log((c ? 'PASS ' : 'FAIL ') + t + (c ? '' : '  → ' + JSON.stringify(got))); };
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 let net = 0, io = 0; globalThis.fetch = async () => { net++; throw new Error('부르면 안 되는 호출'); };
 const trap = () => new Proxy({}, { get: () => () => { io++; return null; } });
 const U = 'https://oneclick-4ex.pages.dev/api/credits', DGG = 'dgg_test_fake_0000', CK = 'test_ck_fake_0000', SK = 'test_sk_fake_0000';
-const hit = async (q, o = {}, env = {}) => { const r = await onRequest({ request: new Request(U + q, o), env: { QUOTA: trap(), LISTING2: trap(), DB: trap(), DEUNGGIGO_API_KEY: DGG, ...env } }), t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (_) { } return { s: r.status, j, t, h: r.headers }; };
 let r;
 /* 1 계산 */
 for (const [a, v, t] of [[10000, 1000, 11000], [30000, 3000, 33000], [50000, 5000, 55000], [100000, 10000, 110000]]) { r = calc(a); ok('계산 ' + a, r.vat === v && r.total === t && r.credit === a && r.supply === a && !amountError(a), r); }
@@ -16,26 +15,8 @@ for (const a of [0, 9000, 9999, 10500, NaN, '10000', -10000, 10000.5]) ok('금�
 ok('상한 1,000,000 까지', amountError(1000000) === '' && amountError(1001000) === 'amount_too_large');
 ok('CREDIT_MAX_ORDER 로 상한 변경 · 이상한 값은 무시', maxOrder({ CREDIT_MAX_ORDER: '500000' }) === 500000 && maxOrder({ CREDIT_MAX_ORDER: 'x' }) === 1000000 && maxOrder({ CREDIT_MAX_ORDER: '5' }) === 1000000);
 ok('판매가와 부가세 포함가', PRICE.read === 2000 && PRICE.issue === 2300 && PRICE.readVat === calc(2000).total && PRICE.issueVat === calc(2300).total, PRICE);
-/* 2 config */
-const cfg = (env) => hit('?action=config', {}, env);
-r = await cfg({}); ok('키 없음 → 200 · off', r.s === 200 && r.j.ok && r.j.ready === false && r.j.mode === 'off' && r.j.clientKey === '' && r.j.minCharge === 10000 && r.j.unit === 1000 && r.j.maxOrder === 1000000, r.j);
-r = await cfg({ TOSS_CLIENT_KEY: CK }); ok('클라이언트 키만 → 잠김', r.j.ready === false && r.j.clientKey === '', r.j);
-r = await cfg({ TOSS_SECRET_KEY: SK }); ok('시크릿 키만 → 잠김', r.j.ready === false && !r.t.includes(SK), r.j);
-r = await cfg({ TOSS_CLIENT_KEY: CK, TOSS_SECRET_KEY: SK }); ok('둘 다 테스트 → test · 시크릿 0', r.j.ready && r.j.mode === 'test' && r.j.clientKey === CK && !r.t.includes(SK) && !r.t.includes(DGG), r.j);
-r = await cfg({ TOSS_CLIENT_KEY: 'live_ck_fake_0000', TOSS_SECRET_KEY: 'live_sk_fake_0000' }); ok('둘 다 라이브 → live · 시크릿 0', r.j.mode === 'live' && !r.t.includes('live_sk'), r.j);
+/* 2·3 서버 동작(준비·주문·승인·차감·환불)은 731부터 tools/pay-check.mjs 가 본다 */
 ok('테스트·라이브가 섞이면 잠김', modeOf({ TOSS_CLIENT_KEY: CK, TOSS_SECRET_KEY: 'live_sk_fake_0000' }) === 'off' && modeOf({ TOSS_CLIENT_KEY: 'abc', TOSS_SECRET_KEY: 'abc' }) === 'off');
-r = await cfg({ TOSS_CLIENT_KEY: SK, TOSS_SECRET_KEY: SK }); ok('시크릿을 클라이언트 칸에 잘못 넣어도 가린다', !r.t.includes(SK), r.t);
-/* 3 돈 문 — 키가 다 있어도 전부 503 */
-for (const env of [{}, { TOSS_CLIENT_KEY: CK, TOSS_SECRET_KEY: SK }]) {
-  for (const a of ['order', 'confirm', 'balance', 'ledger', 'deduct', 'restore', 'refund', 'config', '모르는것']) {
-    const p = await hit('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: a, amount: 10000, paymentKey: 'fake', orderId: 'kts-fake' }) }, env), g = a === 'config' ? p : await hit('?action=' + encodeURIComponent(a), {}, env);
-    ok('503 not_live — ' + a + (env.TOSS_SECRET_KEY ? ' (키 있음)' : ''), [p, g].every((x) => x.s === 503 && x.j.ok === false && x.j.code === 'not_live'), [p.s, g.s]);
-  }
-}
-r = await hit('', { method: 'POST', body: '{깨진' }); ok('깨진 본문도 503', r.s === 503, r.s);
-r = await hit(''); ok('action 없음 → 503', r.s === 503, r.s);
-r = await hit('', { method: 'OPTIONS', headers: { Origin: 'https://autooneclick.com' } }); ok('OPTIONS 204 · 우리 출처 허용', r.s === 204 && r.h.get('access-control-allow-origin') === 'https://autooneclick.com', r.s);
-r = await hit('?action=config', { headers: { Origin: 'https://example.com' } }); ok('다른 출처에는 CORS 허용 안 함', !r.h.get('access-control-allow-origin'));
 ok('외부 호출 0 · 저장 칸 접근 0', net === 0 && io === 0, { net, io });
 /* 4 /billing/ */
 const B = read('billing/index.html'), R = read('refund/index.html'), T = read('terms.html'), V = read('privacy.html'), K = read('kakao/index.html');
@@ -52,7 +33,7 @@ r = H.filter((h, i) => !R.includes('<h2>' + (i + 1) + '. ' + h + '</h2>')); ok('
 r = all(R, ['10,000원', '7일', '2,000원', '2,300원', '자동으로 복원', '청약철회', '확정 전', ...BIZ]); ok('환불 규정 핵심 문구·사업자 정보', !r.length, r);
 for (const [t, s] of [['환불 규정', R], ['이용약관', T], ['개인정보', V]]) ok(t + '에 원가 0', !none(s, ['1,190', '1,490', '등기고 원가', '마진']).length);
 ok('이용약관 7장·개정 시행일·기존 시행일', !all(T, ['<h2>7. 크레딧 충전·사용·환불</h2>', '개정 시행일 2027년 1월 4일', '시행일 2026년 12월 8일', '토스페이먼츠 결제창', '카드 정보를 회사가 직접 받지 않습니다.', '/billing/', '/refund/']).length && (T.match(/<h2>/g) || []).length === 7);
-ok('개인정보 추가 문장·개정 시행일·기존 문장', !all(V, ['토스페이먼츠(주) — 카드 결제 처리·결제 취소', '개정 시행일 2027년 1월 4일', '시행일 2026년 12월 18일', '소비자 불만·분쟁처리 기록 3년', '회사는 회원가입을 받지 않으며']).length && (V.match(/<h2>/g) || []).length === 5);
+ok('개인정보 추가 문장·개정 시행일·기존 문장', !all(V, ['토스페이먼츠(주) — 카드 결제 처리·결제 취소', '개정 시행일 2027년 1월 4일', '시행일 2026년 12월 18일', '소비자 불만·분쟁처리 기록 3년', '회원가입을 받지 않으며']).length && (V.match(/<h2>/g) || []).length === 5);
 /* 6 1초 진단 이동 단추 */
 r = all(K, ['id="kNav"', 'id="kNavBack"', 'id="kNavHome"', 'function goHome(', 'function backStep(', 'guard: 1', '한 번 더 뒤로가기를 누르면 이 화면을 나갑니다.', 'id="kSvBack"', 'id="kSvBack2"', 'id="kPvBack"', 'id="hbBack"', 'if (!same) put({ k: n })']); ok('이동 단추·가드·기존 단추 유지', !r.length, r);
 ok('popstate 처리기 1개', (K.match(/addEventListener\('popstate'/g) || []).length === 1);

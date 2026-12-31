@@ -1,102 +1,125 @@
 /**
- * KTS 원클릭 — 자체 크레딧 원장 : 설계 초안 + 골격 (지시서큐 096 · 678·679 · 2026-12-28)
- *
- *   GET /api/credits?action=config → 200 준비 상태·판매가·충전 한도 (인증 없음 · 비밀값 0)
- *   그 밖의 모든 요청               → 503 not_live (action 도, 저장 칸도, 키도 보기 전에 막는다)
- *
- * ★ 이 파일은 돈을 받지도, 적립·차감하지도 않는다. 외부 호출 0 · 저장 쓰기 0.
- *   실오픈은 대표님 승인 뒤: 손님 식별 방식 · D1(권장) 또는 Durable Object · 가맹점 키가 먼저 정해져야 한다.
- *
- * ── 실오픈 때 지킬 순서 ──────────────────────────────────────────────
- *   order   : calc() 로 서버가 다시 계산 → 주문 pending → {orderId, supply, vat, total, credit}
- *             orderId = 'kts-' + 날짜 + 무작위 16바이트 이상(6~64자 · 영문 숫자 - _ =) · 동의 시각 agreeAt 도 남긴다
- *   confirm : 주문 소유자 · pending · amount === order.total 확인 → 승인 API(POST /v1/payments/confirm, Basic base64(시크릿+':'))
- *             → status DONE · totalAmount === order.total → live 일 때만 원장 +credit → paid. test 는 적립 0
- *             이미 paid 면 같은 영수증만 돌려주고 적립 0. 결제 요청 뒤 10분이 지나면 승인할 수 없다
- *   deduct / restore / refund : 서버 내부 또는 관리자 토큰만. 환불은 7일 이내 · 미사용 확인 → 결제 취소 → 원장 -
- *
- * ── 저장소: KV 로 하지 않는다 ────────────────────────────────────────
- *   KV 는 조건부 쓰기가 없고 지역 사이에 최대 60초 이상 늦게 퍼진다. 두 요청이 같은 잔액을 읽고 둘 다 쓰면
- *   이중 적립·이중 차감·유실이 난다(093 실측). 아래는 D1 스키마 초안이다(바인딩·migration 은 아직 없음).
- *
- *   -- (초안) credit_accounts : 손님 지갑 (customer_id 는 §4-6 에서 확정)
- *   CREATE TABLE credit_accounts (
- *     customer_id  TEXT PRIMARY KEY,
- *     balance      INTEGER NOT NULL DEFAULT 0 CHECK (balance >= 0),
- *     updated_at   TEXT NOT NULL
- *   );
- *   -- (초안) credit_ledger : 모든 증감의 정본 · append-only
- *   CREATE TABLE credit_ledger (
- *     id            INTEGER PRIMARY KEY AUTOINCREMENT,
- *     customer_id   TEXT NOT NULL,
- *     delta         INTEGER NOT NULL,                 -- +충전/복원, -차감/환불
- *     kind          TEXT NOT NULL,                    -- charge | use_read | use_issue | restore | refund | adjust
- *     ref           TEXT NOT NULL,                    -- orderId / 조회 id / 환불 id
- *     balance_after INTEGER NOT NULL,
- *     created_at    TEXT NOT NULL,
- *     UNIQUE (kind, ref)                              -- 같은 참조로 두 번 적립·차감 금지(멱등)
- *   );
- *   -- (초안) credit_orders : 충전 주문
- *   CREATE TABLE credit_orders (
- *     order_id    TEXT PRIMARY KEY,
- *     customer_id TEXT NOT NULL,
- *     supply      INTEGER NOT NULL,
- *     vat         INTEGER NOT NULL,
- *     total       INTEGER NOT NULL,
- *     credit      INTEGER NOT NULL,
- *     status      TEXT NOT NULL DEFAULT 'pending',    -- pending | paid | failed | canceled | refunded
- *     payment_key TEXT,
- *     mode        TEXT NOT NULL,                      -- test | live
- *     created_at  TEXT NOT NULL,
- *     paid_at     TEXT
- *   );
- *   -- (초안) credit_refunds : 환불 기록
- *   CREATE TABLE credit_refunds (
- *     refund_id   TEXT PRIMARY KEY,
- *     order_id    TEXT NOT NULL,
- *     customer_id TEXT NOT NULL,
- *     amount      INTEGER NOT NULL,
- *     reason      TEXT,
- *     status      TEXT NOT NULL DEFAULT 'pending',
- *     created_at  TEXT NOT NULL
- *   );
- *   CREATE INDEX idx_ledger_customer ON credit_ledger (customer_id, created_at);
- *   CREATE INDEX idx_orders_customer ON credit_orders (customer_id, created_at);
- *
- *   정합성: balance === SUM(delta) · 차감은 UPDATE … WHERE balance >= ? 가 1행일 때만(0행 → 402 credit_short)
- *           적립·복원은 UNIQUE(kind, ref) 로 한 번만 · pending→paid 는 WHERE status='pending' 조건부 · 한 묶음은 batch()
+ * KTS 원클릭 — 충전·장부·영수증 (096 골격 → 731 실제 동작 · 2027-01-01 시야)
+ *   GET  ?action=config            준비 상태·판매가 (인증 없음 · 비밀값 0)
+ *   GET  ?action=balance           내 잔액
+ *   GET  ?action=ledger&month=2027-01   그 달 영수증 전부
+ *   POST {action:'order', amount, agree:true}               충전 주문
+ *   POST {action:'confirm', paymentKey, orderId, amount}    카드 승인 → 적립
+ *   POST {action:'refund', orderId}                          7일 안·안 쓴 충전 환불
+ * 순서 고정: 준비 → 로그인 → 주문 주인 → 금액 대조 → 승인 → 적립(한 덩어리). 설정은 _ledger.js 머리말
  */
-const ORIGINS = ['https://autooneclick.com', 'https://oneclick-4ex.pages.dev'];
+import { db, reply, no, sameSite, body, rand, modeOf, payMode, whoami, balance, entry, isDup, isShort, isPaid } from './_ledger.js';
+export { modeOf };
 export const PRICE = { read: 2000, issue: 2300, readVat: 2200, issueVat: 2530 };
 export const MIN = 10000, UNIT = 1000, MAX = 1000000;
-
+const TOSS = 'https://api.tosspayments.com/v1/payments/', WEEK = 7 * 864e5;
 export const maxOrder = (env) => { const n = Number(env && env.CREDIT_MAX_ORDER); return Number.isInteger(n) && n >= MIN ? n : MAX; };
 /** 공급가액 → 부가세·결제 금액·적립 크레딧. /billing/ 화면과 같은 식(tools/credits-check.mjs 가 대조한다) */
 export const calc = (supply) => { const vat = Math.round(supply * 0.1); return { supply, vat, total: supply + vat, credit: supply }; };
 /** 틀리면 오류 코드, 맞으면 '' */
 export const amountError = (n, max = MAX) => (!Number.isInteger(n) || n < MIN || n % UNIT ? 'amount_invalid' : n > max ? 'amount_too_large' : '');
-/** 클라이언트·시크릿 키가 둘 다 있고 같은 환경(test/live)일 때만 켠다. 섞이거나 모르는 모양이면 off */
-export const modeOf = (env) => {
-  const k = (v) => (/^(test|live)_/.exec(String(v || '')) || [])[1] || '';
-  const c = k(env.TOSS_CLIENT_KEY), s = k(env.TOSS_SECRET_KEY);
-  return c && c === s ? c : 'off';
-};
 
-function reply(request, env, status, o) {
-  const origin = request.headers.get('Origin');
-  const h = { 'Content-Type': 'application/json;charset=UTF-8', 'Cache-Control': 'no-store', Vary: 'Origin' };
-  if (ORIGINS.includes(origin)) Object.assign(h, { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, x-kts-master', 'Access-Control-Max-Age': '600' });
-  if (o === null) return new Response(null, { status, headers: h });
-  let s = JSON.stringify(o);
-  for (const k of [env.TOSS_SECRET_KEY, env.DEUNGGIGO_API_KEY]) if (k) s = s.split(k).join('***');   /* 비밀값은 어떤 응답에도 실리지 않는다 */
-  return new Response(s, { status, headers: h });
+/** → {ok, j} · 거절 {ok:false, status, j} · 끊김 {ok:false, net:true} */
+async function toss(env, method, path, b, idem) {
+  try {
+    const r = await fetch(TOSS + path, { method, redirect: 'manual', signal: AbortSignal.timeout(20000), headers: { Authorization: 'Basic ' + btoa(env.TOSS_SECRET_KEY + ':'), 'Content-Type': 'application/json', ...(idem ? { 'Idempotency-Key': idem } : {}) }, ...(b ? { body: JSON.stringify(b) } : {}) });
+    const j = await r.json().catch(() => null);
+    return j && r.ok ? { ok: true, j } : r.status >= 500 || !j ? { ok: false, net: true } : { ok: false, status: r.status, j };
+  } catch (_) { return { ok: false, net: true }; }
+}
+const receiptOf = (o) => ({ orderId: o.order_id, supply: o.supply, vat: o.vat, total: o.total, credit: o.credit, mode: o.mode, paidAt: o.paid_at, receiptUrl: o.receipt_url || '' });
+
+export async function onRequestGet({ request, env }) {
+  const q = new URL(request.url).searchParams, a = q.get('action'), mode = payMode(env);
+  try {
+    if (a === 'config') {
+      const ready = mode !== 'off' && !!(await db(env));
+      return reply({ ok: true, pg: 'toss', ready, mode: ready ? mode : 'off', clientKey: ready ? env.TOSS_CLIENT_KEY : '', price: PRICE, minCharge: MIN, unit: UNIT, maxOrder: maxOrder(env) });
+    }
+    if (a !== 'balance' && a !== 'ledger') return no(400, 'bad_action', '알 수 없는 요청이에요.');
+    const D = mode === 'off' ? null : await db(env); if (!D) return no(503, 'not_live', '카드 결제를 준비 중입니다.');
+    const me = await whoami(env, D, request); if (!me) return no(401, 'login', '로그인해 주세요.');
+    const bal = await balance(D, me.id, mode);
+    if (a === 'balance') return reply({ ok: true, mode, balance: bal, paid: await isPaid(D, me.id, mode) });
+    const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(q.get('month') || ''); if (!m) return no(400, 'bad_month', '달을 골라 주세요.');
+    const from = Date.UTC(+m[1], +m[2] - 1, 1) - 9 * 36e5, to = Date.UTC(+m[1], +m[2], 1) - 9 * 36e5;   /* 우리나라 시각 기준 한 달 */
+    const L = (await D.prepare('SELECT l.id, l.delta, l.kind, l.ref, l.balance_after, l.memo, l.created_at, o.supply, o.vat, o.total, o.receipt_url, o.status, o.paid_at FROM credit_ledger l LEFT JOIN credit_orders o ON l.kind=\'charge\' AND o.order_id=l.ref WHERE l.member_id=? AND l.mode=? AND l.created_at>=? AND l.created_at<? ORDER BY l.id DESC LIMIT 1000').bind(me.id, mode, from, to).all()).results;
+    return reply({ ok: true, mode, last4: me.last4, balance: bal, month: m[0], rows: L.map((r) => ({ no: r.id, kind: r.kind, delta: r.delta, after: r.balance_after, at: r.created_at, ref: r.ref, memo: JSON.parse(r.memo), ...(r.kind === 'charge' ? { supply: r.supply, vat: r.vat, total: r.total, receiptUrl: r.receipt_url || '', refundable: r.status === 'paid' && Date.now() - r.paid_at < WEEK && bal >= r.supply } : {}) })) });
+  } catch (_) { return no(503, 'no_store', '저장 칸이 응답하지 않아요. 잠시 뒤 다시 해 주세요.'); }
 }
 
-export function onRequest({ request, env }) {
-  if (request.method === 'OPTIONS') return reply(request, env, 204, null);
-  if (request.method === 'GET' && new URL(request.url).searchParams.get('action') === 'config') {
-    const mode = modeOf(env), ready = mode !== 'off';
-    return reply(request, env, 200, { ok: true, pg: 'toss', ready, mode, clientKey: ready ? env.TOSS_CLIENT_KEY : '', price: PRICE, minCharge: MIN, unit: UNIT, maxOrder: maxOrder(env) });
+export async function onRequestPost({ request, env }) {
+  if (!sameSite(request)) return no(403, 'bad_origin', '우리 화면에서만 쓸 수 있어요.');
+  const mode = payMode(env); if (mode === 'off') return no(503, 'not_live', '카드 결제를 준비 중입니다.');
+  const b = await body(request, 8192); if (!b) return no(400, 'bad_request', '보낸 내용을 읽지 못했어요.');
+  try {
+    const D = await db(env); if (!D) return no(503, 'not_live', '카드 결제를 준비 중입니다.');
+    const me = await whoami(env, D, request); if (!me) return no(401, 'login', '로그인해 주세요.');
+    if (b.action === 'order') return order(env, D, me, mode, b);
+    if (b.action === 'confirm') return confirm(env, D, me, mode, b);
+    if (b.action === 'refund') return refund(env, D, me, mode, b);
+    return no(400, 'bad_action', '알 수 없는 요청이에요.');
+  } catch (_) { return no(503, 'no_store', '저장 칸이 응답하지 않아요. 잠시 뒤 다시 해 주세요.'); }
+}
+
+async function order(env, D, me, mode, b) {
+  const e = amountError(b.amount, maxOrder(env)); if (e) return no(400, e, '충전 금액을 확인해 주세요.');
+  if (b.agree !== true) return no(400, 'bad_request', '환불 규정 동의가 필요해요.');
+  const c = calc(b.amount), id = 'kts-' + new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10).replace(/-/g, '') + '-' + rand(16), now = Date.now();
+  await D.prepare('INSERT INTO credit_orders (order_id, member_id, mode, supply, vat, total, credit, agreed_at, created_at) VALUES (?,?,?,?,?,?,?,?,?)').bind(id, me.id, mode, c.supply, c.vat, c.total, c.credit, now, now).run();
+  return reply({ ok: true, orderId: id, ...c, mode });
+}
+
+async function confirm(env, D, me, mode, b) {
+  const get = () => D.prepare('SELECT * FROM credit_orders WHERE order_id=? AND member_id=? AND mode=?').bind(String(b.orderId || ''), me.id, mode).first();
+  const o = await get(), key = String(b.paymentKey || '');
+  if (!o) return no(404, 'order_not_found', '충전 주문을 찾지 못했어요.');
+  if (!/^[A-Za-z0-9_=-]{6,200}$/.test(key)) return no(400, 'bad_request', '결제 번호를 확인해 주세요.');
+  if (b.amount !== o.total) return no(400, 'amount_mismatch', '결제 금액이 주문과 달라요.');
+  if (o.status === 'paid') return reply({ ok: true, receipt: receiptOf(o) });   /* 새로고침 — 같은 영수증만, 적립 0 */
+  if (o.status !== 'pending') return no(409, 'order_closed', '이미 처리된 주문이에요.');
+  let r = await toss(env, 'POST', 'confirm', { paymentKey: key, orderId: o.order_id, amount: o.total }, 'cf-' + o.order_id);
+  if (!r.ok) {   /* 이미 승인됐거나 답이 끊긴 것일 수 있다 — 결제사에 다시 물어 사실만 따른다 */
+    const g = await toss(env, 'GET', encodeURIComponent(key));
+    if (g.ok && g.j.status === 'DONE') r = g;
+    else if (r.net || g.net) return no(502, 'pg_upstream', '결제사 응답이 없어요. 잠시 뒤 다시 확인해 주세요.');
+    else return no(400, 'pg_confirm_failed', '카드 승인이 완료되지 않았어요.', { pgCode: String(r.j.code || '').slice(0, 60), pgMessage: String(r.j.message || '').slice(0, 200) });
   }
-  return reply(request, env, 503, { ok: false, code: 'not_live', error: '카드 결제를 준비 중입니다.' });   /* ★ 돈 문은 여기서 끝난다 */
+  const p = r.j;
+  if (p.status !== 'DONE' || p.orderId !== o.order_id || p.totalAmount !== o.total) return no(400, 'amount_mismatch', '결제사 금액이 주문과 달라 적립하지 않았어요. 고객센터로 알려 주세요.');
+  const url = /^https:\/\/[a-z0-9.-]+\.tosspayments\.com\//i.test((p.receipt || {}).url || '') ? p.receipt.url : '';
+  try {
+    await D.batch([...entry(D, { id: me.id, mode, delta: o.credit, kind: 'charge', ref: o.order_id, memo: { title: '충전' } }),
+      D.prepare("UPDATE credit_orders SET status='paid', payment_key=?, receipt_url=?, paid_at=? WHERE order_id=? AND status='pending'").bind(key, url, Date.now(), o.order_id)]);
+  } catch (e) { if (!isDup(e)) throw e; }   /* 동시에 두 번 — 먼저 것이 적립했다 */
+  return reply({ ok: true, receipt: receiptOf(await get()) });
+}
+
+/** 먼저 장부에서 빼고 → 카드 취소. 취소가 거절되면 되돌린다. 답이 끊기면 빼 둔 채 '확인 중'으로 두고 다시 누르면 이어서 확인한다 */
+async function refund(env, D, me, mode, b) {
+  const get = () => D.prepare('SELECT * FROM credit_orders WHERE order_id=? AND member_id=? AND mode=?').bind(String(b.orderId || ''), me.id, mode).first();
+  const o = await get(); if (!o) return no(404, 'order_not_found', '충전 주문을 찾지 못했어요.');
+  if (o.status === 'refunded') return reply({ ok: true, refunded: o.total });
+  if (o.status !== 'paid' && o.status !== 'refunding') return no(409, 'order_closed', '환불할 수 없는 주문이에요.');
+  if (o.status === 'paid') {
+    if (Date.now() - o.paid_at >= WEEK) return no(400, 'refund_late', '결제 7일이 지나 바로 환불할 수 없어요. 고객센터로 연락해 주세요.');
+    const n = (await D.prepare("SELECT COUNT(*) AS n FROM credit_ledger WHERE kind='refund' AND ref LIKE ?").bind(o.order_id + ':%').first()).n;
+    try {
+      await D.batch([...entry(D, { id: me.id, mode, delta: -o.credit, kind: 'refund', ref: o.order_id + ':' + n, memo: { title: '충전 환불', orderId: o.order_id, total: o.total } }),
+        D.prepare("UPDATE credit_orders SET status='refunding' WHERE order_id=? AND status='paid'").bind(o.order_id)]);
+    } catch (e) {
+      if (isShort(e)) return no(400, 'refund_used', '이미 쓴 충전금은 환불할 수 없어요.');
+      if (!isDup(e)) throw e;
+      return no(409, 'busy', '환불을 처리하고 있어요. 잠시 뒤 다시 확인해 주세요.');
+    }
+  }
+  const n = (await D.prepare("SELECT COUNT(*) AS n FROM credit_ledger WHERE kind='refund' AND ref LIKE ?").bind(o.order_id + ':%').first()).n - 1;
+  let r = await toss(env, 'POST', encodeURIComponent(o.payment_key) + '/cancel', { cancelReason: '고객 요청 · 미사용 충전 환불' }, 'rf-' + o.order_id + '-' + n);
+  if (!r.ok) { const g = await toss(env, 'GET', encodeURIComponent(o.payment_key)); if (g.ok && g.j.status === 'CANCELED') r = g; else if (r.net || g.net) return no(502, 'refund_checking', '카드사 답을 기다리고 있어요. 잠시 뒤 다시 눌러 확인해 주세요.'); }
+  if (r.ok && r.j.status === 'CANCELED') { await D.prepare("UPDATE credit_orders SET status='refunded' WHERE order_id=? AND status='refunding'").bind(o.order_id).run(); return reply({ ok: true, refunded: o.total }); }
+  try {
+    await D.batch([...entry(D, { id: me.id, mode, delta: o.credit, kind: 'refund_undo', ref: o.order_id + ':' + n, memo: { title: '환불 실패 · 되돌림', orderId: o.order_id } }),
+      D.prepare("UPDATE credit_orders SET status='paid' WHERE order_id=? AND status='refunding'").bind(o.order_id)]);
+  } catch (e) { if (!isDup(e)) throw e; }
+  return no(400, 'refund_failed', '카드 취소가 되지 않아 충전금을 그대로 돌려놨어요. 고객센터로 연락해 주세요.');
 }

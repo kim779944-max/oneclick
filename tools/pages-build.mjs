@@ -28,7 +28,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'dist');
 
 /* 루트 바로 아래에서 통째로 빼는 폴더 */
-const SKIP_ROOT_DIRS = new Set(['.git', '.github', '.claude', 'functions', 'node_modules', 'dist', '지시서큐', 'kakao-mcp']);
+const SKIP_ROOT_DIRS = new Set(['.git', '.github', '.claude', 'functions', 'node_modules', 'dist', '지시서큐', 'kakao-mcp', 'db']);
 /* 어느 깊이든 빼는 폴더 이름 */
 const SKIP_DIR_NAMES = new Set(['backup']);
 /* 어느 깊이든 빼는 파일 이름 규칙 */

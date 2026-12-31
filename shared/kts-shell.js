@@ -378,9 +378,9 @@
     lockCss();
     lay = d.createElement('div'); lay.id = 'ktshLockLay'; lay.hidden = true;
     lay.innerHTML = '<div id="ktshLockBox" role="dialog" aria-modal="true" aria-labelledby="ktshLockT">'
-      + '<b id="ktshLockT">등기부 발급 시에만 가능합니다</b>'
-      + '<p>저장·인쇄는 등기부를 발급하시면 바로 열립니다.</p>'
-      + '<div class="ktsh-lockbtns"><a href="/hanbang/">등기부 발급하기</a><button type="button" data-lock="x">닫기</button></div></div>';
+      + '<b id="ktshLockT">저장·인쇄는 등기회원만 됩니다</b>'
+      + '<p>충전하시면 등기회원이 되고 바로 열립니다. 무료 회원은 보기만 됩니다.</p>'
+      + '<div class="ktsh-lockbtns"><a href="/billing/">충전하기</a><button type="button" data-lock="x">닫기</button></div></div>';
     d.body.appendChild(lay);
     lay.addEventListener('click', function (e) {
       if (e.target === lay || (e.target.closest && e.target.closest('[data-lock="x"]'))) closeLock();

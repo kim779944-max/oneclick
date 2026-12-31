@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>내 충전·영수증 — KTS 원클릭</title><meta name="robots" content="noindex"><meta name="theme-color" content="#0b1526"><meta name="referrer" content="strict-origin-when-cross-origin"><link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/shared/kts-member.css?v=731">
+<style>
+.r{display:flex;width:100%;gap:10px;align-items:center;padding:12px 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;cursor:pointer}.r:first-child{border-top:0}.r div{flex:1;min-width:0;overflow-wrap:anywhere}.r small{display:block;color:var(--ink2)}.r .a{text-align:right;white-space:nowrap;font-weight:900;font-variant-numeric:tabular-nums}.r .p{color:var(--gold)}
+select.in{flex:1 0 100%}
+#mView{position:fixed;inset:0;z-index:50;background:var(--navy);overflow:auto}#mView .bar{position:sticky;top:0;display:flex;gap:8px;padding:10px;background:var(--navy2);border-bottom:1px solid var(--line);z-index:2}#mView .bar .b2{flex:1;padding:0 8px}
+#mView .hold{padding:14px 10px 60px;overflow:auto}
+.paper{width:100%;max-width:720px;margin:0 auto;padding:28px 24px;background:#fff;color:#111;font-size:14px;transform-origin:top center}.paper h2{margin:0 0 4px;font-size:24px;text-align:center;letter-spacing:4px}.paper .s{text-align:center;color:#444;margin:0 0 16px}
+.paper table{width:100%;border-collapse:collapse;margin-top:12px}.paper th,.paper td{border:1px solid #888;padding:7px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}.paper th{background:#f1f1f1;white-space:nowrap}.paper .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.paper .f{margin-top:18px;font-size:12px;color:#444}.paper .test{margin:0 0 12px;padding:6px;border:2px solid #111;text-align:center;font-weight:900}
+@media(max-width:560px){.paper{padding:20px 12px;font-size:12.5px}.paper th,.paper td{padding:6px 5px}}
+@media print{@page{size:A4;margin:14mm}html,body{background:#fff}body>*:not(#mView),#mView .bar{display:none!important}#mView{position:static;background:#fff;overflow:visible}#mView .hold{padding:0;overflow:visible}.paper{max-width:none;padding:0;zoom:1!important}.paper tr{break-inside:avoid}}
+</style></head>
+<body><div class="wrap">
+<div class="top"><a class="back" href="/">← 뒤로</a><h1>내 충전·영수증</h1></div>
+<div id="mMain" aria-live="polite"><div class="card">불러오는 중…</div></div>
+</div>
+<div id="mView" role="dialog" aria-modal="true" aria-label="영수증 미리보기" hidden><div class="bar"><button class="b2" id="vBack">← 뒤로</button><button class="b2" id="vM" aria-label="작게">−</button><button class="b2" id="vP" aria-label="크게">+</button><button class="b2 o" id="vPrint">인쇄·PDF 저장</button></div><div class="hold"><div class="paper" id="vPaper"></div></div></div>
+<script src="/shared/kts-member.js?v=731"></script>
+<script>
+(function () {
+  'use strict';
+  var M = KTSM, esc = M.esc, won = M.won, $ = function (s) { return document.querySelector(s); }, box = $('#mMain'), ME = null, DATA = null, MONTH = '', zoom = 1;
+  var KIND = { charge: '충전', use: '차감', restore: '복원', refund: '환불', refund_undo: '환불 취소' }, NAME = { charge: '충전 영수증', use: '차감 영수증', restore: '복원 영수증', refund: '환불 영수증', refund_undo: '환불 취소 확인서' };
+  function kst(t) { return new Date(t + 9 * 36e5).toISOString(); }
+  function when(t) { var s = kst(t); return s.slice(0, 10).replace(/-/g, '.') + ' ' + s.slice(11, 16); }
+  function sign(n) { return (n > 0 ? '+' : '−') + won(Math.abs(n)); }
+  function what(r) { return r.memo.addr ? r.memo.addr : r.kind === 'charge' ? '카드 충전' : r.memo.title; }
+  function lines(r) { return (r.memo.lines || []).map(function (l) { return l.name + ' ' + l.n + '통'; }).join(', '); }
+  function start() {
+    M.me().then(function (j) {
+      ME = j; box.innerHTML = '';
+      if (!j.ok) { box.innerHTML = '<div class="card">지금 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.</div>'; return; }
+      if (!j.ready || j.mode === 'off') { box.innerHTML = '<div class="card"><h2>충전·영수증을 준비하고 있어요</h2><p class="m">열리면 이 화면에서 충전금과 영수증을 볼 수 있어요.</p></div>'; return; }
+      if (!j.login) { var c = document.createElement('div'); c.className = 'card'; box.appendChild(c); return M.login(c, j, start); }
+      if (!MONTH) MONTH = kst(Date.now()).slice(0, 7); load();
+    });
+  }
+  function months() { var o = [], y = +kst(Date.now()).slice(0, 4), m = +kst(Date.now()).slice(5, 7); for (var i = 0; i < 60; i++) { o.push(y + '-' + ('0' + m).slice(-2)); if (!--m) { m = 12; y--; } } return o; }   /* 보관 5년 */
+  function load() {
+    M.call('/api/credits?action=ledger&month=' + MONTH).then(function (j) {
+      if (!j.ok) { box.innerHTML = '<div class="card">' + esc(j.error) + '</div>'; return; }
+      DATA = j; var plus = 0, use = 0; j.rows.forEach(function (r) { if (r.kind === 'charge') plus += r.delta; if (r.kind === 'use' || r.kind === 'restore') use -= r.delta; });
+      box.innerHTML = (j.mode === 'test' ? '<span class="badge">시험 중 · 실제로 돈이 나가지 않아요</span>' : '')
+        + '<div class="card"><h2>남은 충전금</h2><div class="bal">' + won(j.balance) + '</div><p class="m">' + (j.last4 === '관리자' ? '관리자 시험 계정' : '휴대폰 끝번호 ' + esc(j.last4)) + '</p><div class="row" style="margin-top:12px"><a class="b2 o" href="/billing/">충전하기</a><a class="b2" href="/kakao/?hanbang=1">서류 발급하기</a></div></div>'
+        + '<div class="card"><h2>영수증</h2><div class="row"><select class="in" id="mMonth" aria-label="달 고르기">' + months().map(function (x) { return '<option value="' + x + '"' + (x === MONTH ? ' selected' : '') + '>' + x.slice(0, 4) + '년 ' + +x.slice(5) + '월</option>'; }).join('') + '</select><button class="b2 o" id="mAll"' + (j.rows.length ? '' : ' disabled') + '>이 달 전체 인쇄·PDF</button><button class="b2" id="mCsv"' + (j.rows.length ? '' : ' disabled') + '>엑셀 저장</button></div>'
+        + '<div class="ln" style="margin-top:10px"><span>충전</span><b>' + won(plus) + '</b></div><div class="ln"><span>서류에 쓴 금액</span><b>' + won(use) + '</b></div></div>'
+        + '<div class="card" id="mRows">' + (j.rows.length ? j.rows.map(function (r, i) { return '<button class="r" data-i="' + i + '"><div><b>' + KIND[r.kind] + '</b> ' + esc(what(r)) + '<small>' + when(r.at) + (lines(r) ? ' · ' + esc(lines(r)) : '') + (r.memo.reason ? ' · ' + esc(r.memo.reason) : '') + '</small></div><div class="a' + (r.delta > 0 ? ' p' : '') + '" style="flex:none">' + sign(r.delta) + '<small>잔액 ' + won(r.after) + '</small></div></button>'; }).join('') : '<p class="m" style="margin:0">이 달에는 내역이 없어요.</p>') + '</div>'
+        + '<div class="card" id="mOrders"><h2>받은 서류</h2><p class="m">불러오는 중…</p></div>'
+        + '<div class="row" style="margin-top:12px"><a class="b2" href="/refund/">환불 규정</a><button class="b2" id="mOut">로그아웃</button></div>';
+      $('#mMonth').addEventListener('change', function () { MONTH = this.value; load(); });
+      $('#mOut').addEventListener('click', function () { M.logout().then(start); });
+      $('#mAll').addEventListener('click', all); $('#mCsv').addEventListener('click', csv);
+      $('#mRows').addEventListener('click', function (e) { var b = e.target.closest('[data-i]'); if (b) single(DATA.rows[+b.getAttribute('data-i')]); });
+      M.call('/api/issue?action=orders').then(function (o) {
+        var el = $('#mOrders'); if (!el) return; var L = o.ok ? o.orders : [];
+        el.innerHTML = '<h2>받은 서류</h2>' + (L.length ? L.map(function (x) { return '<a class="r" style="color:inherit;text-decoration:none" href="/pay/?order=' + esc(x.id) + '"><div><b>' + esc(x.addr) + (x.lots > 1 ? ' 외 ' + (x.lots - 1) + '필지' : '') + '</b><small>' + when(x.created_at) + ' · ' + x.done + '통 받음' + (x.failed ? ' · ' + x.failed + '통 돌려드림' : '') + (x.n > x.done + x.failed ? ' · 진행 중' : '') + '</small></div><span class="b2 o">열기</span></a>'; }).join('') : '<p class="m">아직 발급한 서류가 없어요.</p>');
+      });
+    });
+  }
+  var FOOT = '<div class="f">케이티에스 (KTS 원클릭) · 대표 김태수 · 사업자등록번호 619-59-00840<br>경기도 하남시 조정대로 45 미사센텀비즈 F동 803호 · 010-2002-2899<br>충전금 사용 내역을 확인하는 영수증이며 세금계산서가 아닙니다. 카드 결제 증빙은 충전할 때 나온 카드 매출전표를 쓰세요.</div>';
+  function head(t, s) { return (DATA.mode === 'test' ? '<p class="test">시험용 · 실제 거래가 아닙니다</p>' : '') + '<h2>' + t + '</h2><p class="s">' + s + '</p>'; }
+  function tr(a, b) { return '<tr><th>' + a + '</th><td>' + b + '</td></tr>'; }
+  function single(r) {
+    var h = head(NAME[r.kind], '번호 ' + r.no) + '<table>' + tr('일시', when(r.at)) + tr('회원', esc(DATA.last4 === '관리자' ? '관리자 시험' : '휴대폰 끝번호 ' + DATA.last4)) + (r.memo.addr ? tr('지번', esc(r.memo.addr)) : '') + (r.memo.reason ? tr('이유', esc(r.memo.reason)) : '');
+    if (r.kind === 'charge') h += tr('공급가액', won(r.supply)) + tr('부가세', won(r.vat)) + tr('카드 결제 금액', '<b>' + won(r.total) + '</b>') + tr('주문번호', esc(r.ref));
+    h += '</table>';
+    if (r.memo.lines) h += '<table><tr><th>서류</th><th class="n">통수</th><th class="n">1통 값</th><th class="n">금액</th></tr>' + r.memo.lines.map(function (l) { return '<tr><td>' + esc(l.name) + '</td><td class="n">' + l.n + '</td><td class="n">' + won(l.price) + '</td><td class="n">' + won(l.n * l.price) + '</td></tr>'; }).join('') + '</table>';
+    h += '<table>' + tr('이전 잔액', won(r.after - r.delta)) + tr(KIND[r.kind] + ' 금액', '<b>' + sign(r.delta) + '</b>') + tr('남은 잔액', '<b>' + won(r.after) + '</b>') + '</table>' + FOOT;
+    var x = ''; if (r.receiptUrl && /^https:\/\//.test(r.receiptUrl)) x += '<a class="b2 o" target="_blank" rel="noopener" href="' + esc(r.receiptUrl) + '">카드 매출전표</a>'; if (r.refundable) x += '<button class="b2" id="vRef">환불 신청</button>';
+    open(h, NAME[r.kind].replace(/\s/g, '') + '_' + kst(r.at).slice(0, 10).replace(/-/g, ''), x);
+    var f = $('#vRef'); if (f) f.addEventListener('click', function () {
+      if (f.getAttribute('data-s') !== '1') { f.setAttribute('data-s', '1'); f.textContent = won(r.total) + ' 카드 취소 — 한 번 더 누르면 환불'; return; }
+      f.disabled = true; f.textContent = '처리하는 중…'; M.call('/api/credits', { action: 'refund', orderId: r.ref }).then(function (j) { f.textContent = j.ok ? '환불했어요' : j.error; if (j.ok) M.me(); load(); });
+    });
+  }
+  function all() {
+    var L = DATA.rows.slice().reverse(), t = {}; L.forEach(function (r) { t[r.kind] = (t[r.kind] || 0) + r.delta; });
+    open(head('월별 이용 내역서', MONTH.slice(0, 4) + '년 ' + +MONTH.slice(5) + '월 · ' + (DATA.last4 === '관리자' ? '관리자 시험' : '휴대폰 끝번호 ' + esc(DATA.last4)))
+      + '<table><tr><th>일시</th><th>구분</th><th>내용</th><th class="n">금액</th><th class="n">잔액</th></tr>' + L.map(function (r) { return '<tr><td>' + when(r.at) + '</td><td>' + KIND[r.kind] + '</td><td>' + esc(what(r)) + (lines(r) ? '<br>' + esc(lines(r)) : '') + (r.memo.reason ? '<br>' + esc(r.memo.reason) : '') + '</td><td class="n">' + sign(r.delta) + '</td><td class="n">' + won(r.after) + '</td></tr>'; }).join('') + '</table>'
+      + '<table>' + Object.keys(KIND).filter(function (k) { return t[k]; }).map(function (k) { return tr(KIND[k] + ' 합계', '<b>' + sign(t[k]) + '</b>'); }).join('') + '</table>' + FOOT, '월별이용내역_' + MONTH.replace('-', ''));
+  }
+  function csv() {
+    function q(s) { s = String(s); if (/^[=+\-@]/.test(s) && !/^-?\d+$/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; }
+    var t = '\ufeff' + [['번호', '일시', '구분', '내용', '서류', '금액', '잔액', '카드결제액']].concat(DATA.rows.slice().reverse().map(function (r) { return [r.no, when(r.at), KIND[r.kind], what(r), lines(r), r.delta, r.after, r.total || '']; })).map(function (r) { return r.map(q).join(','); }).join('\r\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv' })); a.download = '원클릭_이용내역_' + MONTH.replace('-', '') + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+  }
+  var title0 = document.title, last = null;
+  function open(h, name, extra) { last = document.activeElement; $('#vPaper').innerHTML = h; var o = $('#vX'); if (o) o.remove(); if (extra) { o = document.createElement('div'); o.id = 'vX'; o.className = 'bar'; o.style.position = 'static'; o.innerHTML = extra; $('#mView .hold').before(o); } document.title = '원클릭_' + name; zoom = 1; size(0); $('#mView').hidden = false; $('#mView').scrollTop = 0; $('#vBack').focus(); history.pushState({ v: 1 }, ''); }
+  function hide() { $('#mView').hidden = true; document.title = title0; if (last && last.isConnected) last.focus(); }
+  function size(d) { zoom = Math.min(2, Math.max(.6, zoom + d)); $('#vPaper').style.zoom = zoom; }
+  $('#vBack').addEventListener('click', function () { history.back(); }); window.addEventListener('popstate', hide);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#mView').hidden) history.back(); });
+  $('#vP').addEventListener('click', function () { size(.2); }); $('#vM').addEventListener('click', function () { size(-.2); }); $('#vPrint').addEventListener('click', function () { window.print(); });
+  start();
+})();
+</script></body></html>
