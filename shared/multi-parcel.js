@@ -598,7 +598,7 @@
     }
 
     /* 745 (대표님 지시) — 직인 자리에는 빨간 '참고용' 도장. 관청 이름·관인 모양·발급번호·문서확인번호·바코드는 만들지 않는다 */
-    var STAMP = '<span class="kst"><em>KTS 원클릭</em><b>열람용</b></span>';
+    var STAMP = '<span class="kst"><em>원클릭</em><b>열람용</b></span>';
     /* 752 — 아래 까만 띠: 관청 위조방지 바코드를 흉내 내지 않고, 찍으면 이 땅이 다시 열리는 우리 QR */
     function band(f) {
       var pn = String((f && f.u && f.u.pnu) || ''); if (!window.qrcode || !/^\d{19}$/.test(pn)) return '';
