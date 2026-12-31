@@ -598,8 +598,8 @@
     }
 
     /* 745 (대표님 지시) — 직인 자리에는 빨간 '참고용' 도장. 관청 이름·관인 모양·발급번호·문서확인번호·바코드는 만들지 않는다 */
-    var STAMP = '<span class="kst"><b>참고용</b><i>KTS 원클릭</i></span>';
-    function made(nm) { return '<div class="kmk"><p>' + '국토교통부 공공데이터로 만든 ' + nm + ' 참고용입니다.</p><p>' + ymd().replace(/(\d+)\.(\d+)\.(\d+)/, '$1년 $2월 $3일') + '</p>' + STAMP + '</div>'; }
+    var STAMP = '<span class="kst"><b>열람용</b><i>KTS 원클릭</i></span>';
+    function made(nm) { return '<div class="kmk"><p>' + '국토교통부 공공데이터로 만든 ' + nm + ' 열람용입니다.</p><p>' + ymd().replace(/(\d+)\.(\d+)\.(\d+)/, '$1년 $2월 $3일') + '</p>' + STAMP + '</div>'; }
 
     /* ---------- 양식 그리기 ---------- */
     function ownRows(o) {   /* 소유자란 — 자동 조회엔 소유자가 없다. 등기부를 올렸을 때만 읽은 값 */
