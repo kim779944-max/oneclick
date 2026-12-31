@@ -392,7 +392,7 @@
     var b = lay.querySelector('button'); if (b) { try { b.focus({ preventScroll: true }); } catch (e) { } }
   }
   function closeLock() { var lay = d.getElementById('ktshLockLay'); if (lay) lay.hidden = true; }
-  /* 카카오(1초 진단·한방발급) 블록에서만 — 저장·PDF·PNG·한글·인쇄·합본 저장·등기부 PDF 내려받기 */
+  /* 카카오(1초 진단·원클릭 발급) 블록에서만 — 저장·PDF·PNG·한글·인쇄·합본 저장·등기부 PDF 내려받기 */
   d.addEventListener('click', function (e) {
     if (!isKakao() || isPaid()) return;
     var t = e.target && e.target.closest ? e.target.closest(PAY_SEL) : null;

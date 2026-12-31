@@ -22,8 +22,8 @@
       { id: 'area',  name: '면적 그리기',      desc: '지도에서 땅을 눌러 면적·평수를 그려서 계산', url: '/area/' },
       { id: 'slope', name: '경사도',           desc: '지번 하나로 그 자리 필지 경사도가 그림으로', url: '/slope/' }
     ]},
-    { id: 'docs5', no: '②', name: '5대 서류 한방발급', items: [
-      { id: 'hanbang', name: '5대 서류 한방발급', desc: '주소 하나로 등기부·4대 공부 등 5대 서류를 한 번에 발급', url: '/hanbang/' }
+    { id: 'docs5', no: '②', name: '5대 서류 원클릭 발급', items: [
+      { id: 'hanbang', name: '5대 서류 원클릭 발급', desc: '주소 하나로 등기부·4대 공부 등 5대 서류를 한 번에 발급', url: '/hanbang/' }
     ]},
     { id: 'maponly', no: '③', name: '지도만', items: [
       { id: 'land', name: '통합 지도', desc: '실제 지도·면적·경사·4대 공부가 다 있는 통합 지도', url: '/land/' }

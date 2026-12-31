@@ -15,12 +15,12 @@
   var M = KTSM, box = document.getElementById('aMain'), tok = '', CART = null, LEFT = 0, GOT = {}, OWN = [];
   try { tok = localStorage.getItem('kts_master_tok') || ''; } catch (e) { } try { CART = JSON.parse(sessionStorage.getItem('kts_cart') || 'null'); } catch (e) { }
   var DOC = [['land', '토지·임야대장', '1통 80원쯤'], ['map', '지적도·임야도', '1통 80원쯤 · 1분 넘게 걸려요'], ['bldg', '건축물대장', '아직 성공한 적 없어요 · 실패해도 20원쯤 빠져요']];
-  function msg(t, s) { box.innerHTML = '<div class="card"><h2>' + M.esc(t) + '</h2><p class="m">' + M.esc(s || '') + '</p><a class="b2 o" style="margin-top:12px" href="/kakao/?hanbang=1">한방발급으로 가기</a></div>'; }
+  function msg(t, s) { box.innerHTML = '<div class="card"><h2>' + M.esc(t) + '</h2><p class="m">' + M.esc(s || '') + '</p><a class="b2 o" style="margin-top:12px" href="/kakao/?hanbang=1">원클릭 발급으로 가기</a></div>'; }
   function left() { document.getElementById('aLeft').textContent = '오늘 남은 시험 ' + LEFT + '건'; }
   fetch('/api/issue-admin', { headers: { 'x-kts-master': tok }, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     if (!j.ok) return msg('관리자 로그인이 필요해요', '관리자로 로그인한 뒤 다시 열어 주세요.');
     if (!j.ready) return msg('발급 업체 연결이 아직 안 됐어요');
-    if (!CART || !(CART.items || []).length) return msg('담은 필지가 없어요', '한방발급에서 필지를 담고 "시험 발급"을 눌러 주세요.');
+    if (!CART || !(CART.items || []).length) return msg('담은 필지가 없어요', '원클릭 발급에서 필지를 담고 "시험 발급"을 눌러 주세요.');
     LEFT = j.left;
     box.innerHTML = '<div class="card"><h2 id="aLeft"></h2><p class="m">값은 부가세 별도예요. 같은 서류를 하루 안에 다시 누르면 받아 둔 것을 보여 주고 포인트는 안 빠져요.</p></div>' + CART.items.map(function (x, i) {
       return '<div class="card"><h2>' + M.esc(x.addr) + '</h2>' + DOC.map(function (o) { return o[0] === 'bldg' && !x.bldg ? '' : '<div class="d"><span><b>' + o[1] + '</b><small>' + o[2] + '</small></span><button class="b2 o" data-i="' + i + '" data-d="' + o[0] + '">떼기</button></div>'; }).join('') + '<p class="er" role="alert"></p></div>';
