@@ -1570,6 +1570,7 @@
       put('확인', '농지(전·답·과수원)', A.filter(function (u) { return /^(전|답|과|과수원)$/.test(mok(u)); }), '농지취득자격증명 대상 확인');
       return out;
     }
+    w.KTS_CAUT = cautions;   /* 743 — 모래 화면(/sand/)이 같은 판정을 그대로 쓴다 */
     /* ---------- 5대 요약 1장 ---------- */
     function sumBook(c, res, port, o) {
       var bk = sheetBook(port), x0 = mm(12), many = c.parcels && c.parcels.length > 1 || c.mode === 'multi', L = many ? units(c) : null, u = many ? L[0] : c, F = facts5(c, u), G = mm(2.6), rh = mm(5.4), n = res.counts, jip = isJip(c);

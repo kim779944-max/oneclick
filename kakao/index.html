@@ -775,7 +775,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20261229a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/shared/multi-parcel.js?v=20270101-734"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20270101-743"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script>
 <script src="/shared/give-sheet.js?v=20261229a"></script><!-- 703 — 손님에게 보내기(/give/ 연동) --><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
@@ -4260,7 +4260,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         return p.then(function () {
           var it = L[j[0]];
           prog.textContent = '조회 중 ' + (done + 1) + '/' + total + ' — ' + hbShort(it) + ' ' + FNAME[j[1]];
-          return FN[j[1]](it).then(function (h) { res[j[0]][j[1]] = h; }, function () { res[j[0]][j[1]] = NA; }).then(function () { done++; });
+          return FN[j[1]](it).then(function (h) { res[j[0]][j[1]] = h; }, function () { res[j[0]][j[1]] = NA; }).then(function () { done++; if (K.hb.onprog) K.hb.onprog(j[1], done, total); });
         });
       }, Promise.resolve()).then(function () {
         var jm = FK.indexOf('land') >= 0 ? L.filter(function (it) { return !it.jiga; }).length : 0;
@@ -4612,7 +4612,9 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       hbSync(); hbOpen(2); if (!n2) toast('이미 담은 필지입니다');   /* 733 — 담은 수는 아래 붙은 줄이 알려 준다. 제목을 가리던 알림은 없앴다 */
       return n2;
     }
-    K.hb = { from: function () { return HB.from; }, state: hbStateObj, add: hbAdd, addItems: hbAddItems, clear: hbClearAll, open: function () { hbOpen(1); }, run: hbRunFree, list: function () { return HB.list.map(function (x) { return { no: x.no, mok: x.mok, area: x.area, addr: x.addr || ((x.pre ? x.pre + ' ' : '') + x.no), jiga: x.jiga || 0, gosi: x.gosi || '', uses: (x.useAll || []).map(function (u) { return u.nm; }), bldgList: x.bldgList || [] }; }); } };
+    K.hb = { shape: function () { var mp = HB.map || {}; return { list: HB.list.map(function (x) { return { pnu: x.pnu, no: x.no, rings: x.rings }; }), near: (mp.items || []).map(function (x) { return { pnu: x.pnu, rings: x.rings }; }) }; },   /* 741 — 모래 화면(/sand/)이 실제 땅 모양과 진행을 받아 간다 */
+      flags: function () { try { var U = hbUnits(); return g.KTS_CAUT({ mode: 'multi', group: U, wait: {} }, U).map(function (x) { return { label: x.label, name: x.name, todo: x.todo }; }); } catch (e) { return null; } },
+      from: function () { return HB.from; }, state: hbStateObj, add: hbAdd, addItems: hbAddItems, clear: hbClearAll, open: function () { hbOpen(1); }, run: hbRunFree, list: function () { return HB.list.map(function (x) { return { no: x.no, mok: x.mok, area: x.area, addr: x.addr || ((x.pre ? x.pre + ' ' : '') + x.no), jiga: x.jiga || 0, gosi: x.gosi || '', uses: (x.useAll || []).map(function (u) { return u.nm; }), bldgList: x.bldgList || [] }; }); } };
     K.hbSheet = function () { var h = HB.html || ''; return { ok: !!h, len: h.length, imgs: (h.match(/<img/g) || []).length, blocks: (h.match(/class="card"/g) || []).length }; };
   })();
 

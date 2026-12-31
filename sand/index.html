@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content">
+<title>KTS 원클릭 — 모래에서 찾는 내 땅</title><meta name="robots" content="noindex"><meta name="theme-color" content="#050a15"><link rel="icon" href="/favicon.ico">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#050a15;color:#fff;font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all}
+#c,#work{position:fixed;inset:0;width:100%;height:100%;border:0}
+#work{z-index:0;opacity:0;pointer-events:none;transition:opacity .9s}#work.on{z-index:9;opacity:1;pointer-events:auto}
+#c{z-index:1;display:block}
+.ui{position:fixed;inset:0;z-index:3;pointer-events:none}.ui>*{pointer-events:auto}
+.brand{position:absolute;left:18px;top:calc(14px + env(safe-area-inset-top));display:flex;align-items:center;gap:8px;min-height:44px;color:#ffe2ba;font-weight:900;font-size:15px;text-decoration:none}.brand img{width:26px;height:26px;border-radius:7px}
+.skip{position:absolute;right:18px;top:calc(14px + env(safe-area-inset-top));display:flex;align-items:center;min-height:44px;color:#d9c4a2;font-size:13.5px;text-underline-offset:4px}
+form{position:absolute;left:50%;top:55%;width:min(88vw,560px);transform:translateX(-50%)}
+h1{margin:0 0 18px;height:58px;font-size:clamp(34px,10vw,50px);line-height:58px;font-weight:900;letter-spacing:-.045em;text-align:center;color:transparent;white-space:nowrap}
+input{display:block;width:100%;height:62px;padding:0 20px;border:0;border-radius:18px;background:transparent;color:#fff;font:700 20px/1.2 inherit;font-family:inherit;text-align:center;caret-color:#ffb35c;outline:0;transition:background .8s}
+input::placeholder{color:transparent;opacity:1;font-weight:500;transition:color .8s}.set input::placeholder{color:#e2c9a4}.set input{background:rgba(11,19,36,.72)}h1{transition:color 1s}.set h1{color:#fff6e6;text-shadow:0 0 18px rgba(255,150,50,.55)}input:focus{box-shadow:0 0 0 2px #ffb35c}
+button{font-family:inherit;cursor:pointer}
+#go{display:block;width:100%;height:62px;margin-top:14px;border:0;border-radius:18px;background:rgba(255,107,0,0);color:transparent;font-size:21px;font-weight:900;letter-spacing:-.02em;transition:background .8s,color .8s}.set #go{background:rgba(255,107,0,.94);color:#0b1526}
+#go:focus-visible,#open button:focus-visible,.brand:focus-visible,.skip:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#err{min-height:24px;margin:12px 0 0;color:#ffd0a0;font-size:15px;font-weight:700;text-align:center}
+form,.brand,.skip{transition:opacity .35s}.gone form{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+#say{position:absolute;left:0;right:0;top:calc(66px + env(safe-area-inset-top));padding:0 20px;text-align:center;pointer-events:none;text-shadow:0 2px 12px #050a15}#say b{display:block;font-size:clamp(23px,6.4vw,34px);font-weight:900;letter-spacing:-.035em;line-height:1.25}#say span{display:block;margin-top:5px;color:#ecd2a9;font-size:15.5px;font-weight:600;font-variant-numeric:tabular-nums}
+#look{position:absolute;left:50%;top:35.5%;width:min(88vw,620px);transform:translateX(-50%);padding:13px 16px;border-radius:16px;background:rgba(9,16,31,.86);border:1.5px solid #b8864a;animation:in .8s both}#look b{display:block;color:#ffc98a;font-size:16.5px;font-weight:900}#look ul{margin:6px 0 0;padding:0;list-style:none}#look li{padding:3px 0;font-size:14.5px;line-height:1.45;font-weight:800}#look li span{display:block;color:#cdbb9d;font-size:12.5px;font-weight:500}#look p{margin:5px 0 0;color:#cdbb9d;font-size:12.5px}@keyframes in{from{opacity:0;transform:translate(-50%,14px)}}
+@media(max-height:700px){#look li span{display:none}}@media(min-width:800px){#look{top:41%}#look ul{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}}
+#open{position:absolute;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));width:min(88vw,460px);transform:translateX(-50%);overflow:hidden;padding-top:6px}#open button{display:block;width:100%;min-height:64px;border:0;border-radius:18px;background:#ff6b00;color:#0b1526;font-size:22px;font-weight:900;letter-spacing:-.03em;animation:rise 1s cubic-bezier(.2,1.15,.4,1)}
+@keyframes rise{from{transform:translateY(110%)}}@media(prefers-reduced-motion:reduce){#open button{animation:none}#work{transition:none}}
+@media(max-height:520px){form{top:36%}h1{height:44px;line-height:44px;font-size:32px;margin-bottom:8px}input,#go{height:50px}}
+</style></head>
+<body>
+<iframe id="work" title="원클릭 발급 화면" tabindex="-1" aria-hidden="true"></iframe>
+<canvas id="c" aria-hidden="true"></canvas>
+<div class="ui" id="ui">
+  <a class="brand" href="/"><img src="/icon.png" alt="">KTS 원클릭</a><a class="skip" href="/hanbang/">바로 가기</a>
+  <form id="f" autocomplete="off"><h1 id="h">어느 땅일까요?</h1><label for="a" style="position:absolute;clip-path:inset(50%)">주소 또는 지번</label><input id="a" enterkeyhint="go" placeholder="주소나 지번을 넣어 주세요"><button id="go">클릭 한 번</button><p id="err" role="alert"></p></form>
+  <div id="say" role="status" aria-live="polite" hidden><b id="s1"></b><span id="s2"></span></div>
+  <div id="look" role="status" hidden></div>
+  <div id="open" hidden><button type="button">나온 서류 열기</button></div>
+</div>
+<script type="module">
+import { makeSand } from '/shared/sand-scene.js?v=743';
+const $ = (i) => document.getElementById(i), ui = $('ui'), work = $('work'), still = matchMedia('(prefers-reduced-motion:reduce)').matches, wait = (n) => new Promise((r) => setTimeout(r, still ? Math.min(n, 60) : n));
+let S = null, busy = false, stage = 'home'; try { S = makeSand($('c'), still); } catch (e) { location.replace('/hanbang/'); }
+const win = () => work.contentWindow, hb = () => { try { return win().KTSK && win().KTSK.hb; } catch (e) { return null; } };
+let loading = null; function load() { return loading || (loading = new Promise((ok, no) => { work.src = '/kakao/?hanbang=1&from=sand'; let n = 0; const t = setInterval(() => { if (hb() && win().document.getElementById('hbF-toji')) { clearInterval(t); ok(); } else if (++n > 200) { clearInterval(t); loading = null; no(Error('load')); } }, 100); })); }
+/* 모래가 그릴 글씨와 칸 — 실제 글자·입력칸 자리를 그대로 잰다 */
+function paint(x) {
+  const h = $('h').getBoundingClientRect(), i = $('a').getBoundingClientRect(), g = $('go').getBoundingClientRect(), st = getComputedStyle($('h'));
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `800 ${st.fontSize} "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif`; if ('letterSpacing' in x) x.letterSpacing = st.letterSpacing; x.fillStyle = 'rgb(255,214,150)'; x.fillText($('h').textContent, h.left + h.width / 2, h.top + h.height / 2 + 2);
+  x.lineWidth = 3; x.strokeStyle = 'rgb(255,190,110)'; x.beginPath(); x.roundRect(i.left, i.top, i.width, i.height, 18); x.stroke(); x.fillStyle = 'rgb(255,120,20)'; x.beginPath(); x.roundRect(g.left, g.top, g.width, g.height, 18); x.fill();
+}
+function home(d) { stage = 'home'; ui.className = 'ui'; $('say').hidden = $('open').hidden = $('look').hidden = true; S.dim(1); S.after = () => ui.classList.add('set'); S.home(paint, d); }
+S.start(); (document.fonts && document.fonts.ready || Promise.resolve()).then(() => home(2.8)); setTimeout(() => load().catch(() => { }), 1800);
+S.onsize = () => { if (stage === 'home' && !(document.activeElement === $('a') && innerWidth < 700)) home(1); else if (stage === 'land') S.place(); };
+const say = (a, b) => { $('say').hidden = false; $('s1').textContent = a; $('s2').textContent = b || ''; };
+
+$('f').addEventListener('submit', async (e) => {
+  e.preventDefault(); if (busy) return; const v = $('a').value.trim(); $('err').textContent = ''; if (v.length < 2) { $('err').textContent = '주소나 지번을 넣어 주세요.'; $('a').focus(); return; }
+  busy = true; $('a').blur(); ui.classList.remove('set'); ui.classList.add('gone'); stage = 'storm'; S.storm(); const min = wait(1900);
+  await wait(500); say('모래 속에서 땅을 찾고 있어요', v);
+  let ok = false, why = ''; try { await load(); const H = hb(); if (H.state().parcels) H.clear(); ok = await H.add(v); if (!ok) why = win().document.getElementById('hbErr').textContent; } catch (x) { why = '연결이 끊겼어요. 다시 눌러 주세요.'; }
+  await min; if (!ok || !hb().list().length) { busy = false; home(1.8); $('err').textContent = why || '땅을 찾지 못했어요. 지번을 확인해 주세요.'; return; }
+  const H = hb(), L = H.list(), sh = H.shape(), nm = L[0].addr + (L.length > 1 ? ' 외 ' + (L.length - 1) + '필지' : ''), info = () => { const l = H.list(), a = l.reduce((t, p) => t + (p.area || 0), 0); return `${Math.round(a).toLocaleString('ko-KR')}㎡ (${Math.round(a / 3.305785).toLocaleString('ko-KR')}평)` + (l.length === 1 && l[0].mok ? ' · ' + l[0].mok : ''); };
+  stage = 'land'; S.land(sh); say(nm, info()); await wait(1500); S.stones(); await wait(1100);
+  const n = L.length, got = { land: 0, bldg: 0, use: 0 }; H.onprog = (k, d, t) => { got[k]++; S.light(k, got[k] / n); $('s2').textContent = `${info()} · ${d}/${t} 확인`; };
+  try {
+    await H.run(); const D = win().document, t0 = Date.now(); $('s2').textContent = info() + ' · 지적도와 요약을 그리는 중'; S.light('map', .45);
+    while (!(D.getElementById('kPvPdf') && !D.getElementById('kPvPdf').disabled)) { if (Date.now() - t0 > 90000) throw Error('slow'); await new Promise((r) => setTimeout(r, 200)); }
+    ['land', 'bldg', 'use', 'map'].forEach((k) => S.light(k, 1)); await wait(700); const pg = /총\s*(\d+)쪽/.exec((D.getElementById('kPvInfo') || {}).textContent || ''); say(nm, `${info()}${pg ? ' · 서류 ' + pg[1] + '쪽 완성' : ' · 완성'}`); look(H.flags && H.flags()); $('open').hidden = false; stage = 'done';
+  } catch (x) { $('s2').textContent = '조회를 마치지 못했어요. 아래에서 이어서 볼 수 있어요.'; $('open').hidden = false; stage = 'done'; }
+  busy = false;
+});
+/* 서류를 떼 주는 데서 끝나지 않는다 — 요약표와 같은 판정을 먼저 보여 준다 */
+function look(F) {
+  if (!F) return; const e = (s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';'), L = F.slice(0, 3);
+  $('look').innerHTML = F.length ? `<b>먼저 확인할 것 ${F.length}가지</b><ul>${L.map((x) => `<li>${e(x.name)}<span>${e(x.todo)}</span></li>`).join('')}</ul>${F.length > 3 ? `<p>나머지 ${F.length - 3}가지는 서류 첫 장에 있어요.</p>` : ''}` : '<b>자동 조회에서 걸린 항목은 없어요</b><p>계약 전에는 원본 서류로 한 번 더 확인하세요.</p>'; $('look').hidden = false;
+}
+async function openDocs() { if (stage !== 'done') return; stage = 'open'; $('open').hidden = $('say').hidden = $('look').hidden = true; S.crumble(); await wait(1000); work.classList.add('on'); work.removeAttribute('aria-hidden'); work.tabIndex = 0; ui.style.visibility = 'hidden'; history.pushState({ s: 1 }, ''); await wait(1000); S.hold(true); }
+$('open').addEventListener('click', openDocs); $('c').addEventListener('click', (e) => { if (stage === 'done' && S.rects().some((r) => e.clientX > r[1] && e.clientX < r[1] + r[3] && e.clientY > r[2] && e.clientY < r[2] + r[4])) openDocs(); });
+addEventListener('popstate', () => { if (stage !== 'open') return; work.classList.remove('on'); work.setAttribute('aria-hidden', 'true'); work.tabIndex = -1; ui.style.visibility = ''; S.hold(false); home(2); });
+window.__sand = { S, get stage() { return stage; } };
+</script></body></html>
