@@ -747,7 +747,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20261229a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/shared/multi-parcel.js?v=20261231-726b"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/shared/multi-parcel.js?v=20261231-727"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script>
 <script src="/shared/give-sheet.js?v=20261229a"></script><!-- 703 — 손님에게 보내기(/give/ 연동) --><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
@@ -2648,7 +2648,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         g.fillStyle = '#111'; g.font = '900 24px "Noto Sans KR","Malgun Gothic",sans-serif'; g.fillText('N', W - 34, 30);
         g.beginPath(); g.moveTo(W - 34, 42); g.lineTo(W - 46, 118); g.lineTo(W - 34, 104); g.lineTo(W - 22, 118); g.closePath(); g.fill();
       } else if (want === 'plan') { /* 698 — 확인도면 원틀: 실제 용도지역 색도면 + 지적 경계 + 주변 지번 + 해당 필지 오렌지 경계·빨간 원. 배지·방위·축척막대는 넣지 않는다(범례·축척은 양식 칸에) */
-        var uses2 = (u.use || []).filter(function (x) { return x.law === '국토법'; });
+        var uses2 = (u.use || []).filter(function (x) { return x.law === '국토법' && x.cn !== '접함'; }).sort(function (a, b) { return (a.cn === '포함' ? 0 : 1) - (b.cn === '포함' ? 0 : 1); });   /* 727 — '접함'은 이웃 땅의 용도지역이다. 보전관리 땅에 '계획관리지역'이 찍히던 원인 */
         var zone = (uses2.filter(function (x) { return /(주거|상업|공업|녹지|관리|농림|자연환경보전)지역$/.test(String(x.nm || '').trim()); })[0] || uses2[0] || {}).nm || '';
         g.fillStyle = '#e8e8e8'; g.fillRect(0, 0, W, H);
         function pp(rs) { g.beginPath(); rs.forEach(function (rr) { rr.forEach(function (v, i) { var q = px(v[0], v[1]); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.closePath(); }); }
@@ -4267,10 +4267,10 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     function hbEach(a, f) { return (a || []).reduce(function (p, u) { return p.then(function () { return f(u); }); }, Promise.resolve()); }   /* 710 — 한 필지씩: 한꺼번에 줄 세우면 뒤 필지가 시간 초과로 도면을 잃는다 */
     /* 717후속 — 확인도면 칸의 실제 크기(mm)를 먼저 잰다. html2canvas 는 object-fit 을 지원하지 않아(1.4.1 공식 미지원 목록) 칸과 비율이 다른 그림은 PDF 에서 늘어난다.
        칸 크기 그대로 그리면 늘어나지 않고, 축척도 종이에 찍히는 크기 기준으로 맞는다. 여백 12/9·10mm 는 shoot() 과 같은 값 */
-    function hbPlanSizes(c, o) {
-      var box = document.createElement('div'), port = o === 'port'; box.className = 'ppshot pvm'; box.innerHTML = UI.docHTML(c, 'useplan', o) || ''; document.body.appendChild(box);
+    function hbPlanSizes(c, o, doc) {   /* 727 — doc: 지적도·항공 장(.kjm)도 칸 크기를 재서 그린다. 비율이 달라 PDF 에서 그림이 늘어났다 */
+      var box = document.createElement('div'), port = o === 'port'; box.className = 'ppshot pvm'; box.innerHTML = UI.docHTML(c, doc || 'useplan', o) || ''; document.body.appendChild(box);
       var a = Array.prototype.map.call(box.children, function (e) {
-        var pm = e.querySelector('.pm'); if (!pm) return null;
+        var pm = e.querySelector(doc ? '.kjm' : '.pm'); if (!pm) return null;
         var k = Math.min((port ? 186 : 279) / e.offsetWidth, (port ? 273 : 190) / e.offsetHeight); return [Math.round(pm.clientWidth * k * 10) / 10, Math.round(pm.clientHeight * k * 10) / 10];
       });
       box.remove(); return a;
@@ -4295,28 +4295,30 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     /* 698 정정 — 지적도 쪽 그림도 확인도면처럼 이웃 필지를 받아 그린다(주변 지번 포함). 실패하면 기존 경계 도면으로 떨어진다 */
     function hbJijeokImgs(c) {
       HB.jjCache = HB.jjCache || {};
-      var sg = pmapSig();
+      var sg = pmapSig(), S = hbPlanSizes(c, 'port', 'jijeok'), n = -1; if (S.length !== c.group.length) S = [];
       return hbEach(c.group, function (u) {
+        var s = S[++n] || [150, 183];
         if (u.jijeokSig !== sg) { u.jijeokImg = ''; u.jijeokSig = sg; }   /* 726 — 지번·안쪽 선 설정이 바뀌면 다시 그린다 */
         var ck = String(u.pnu || '') + '|' + sg, hit = u.pnu && HB.jjCache[ck];
-        if (hit && !u.jijeokImg) u.jijeokImg = hit;
+        if (hit && !u.jijeokImg) { u.jijeokImg = hit.img; u.jijeokScale = hit.scale; }
         if (u.jijeokImg || !u.rings || !u.rings.length) return null;
-        return paintSheetMap({ u: u, all: [u] }, 150, 183, 'jijeok').then(function (r) {
+        return paintSheetMap({ u: u, all: [u] }, s[0], s[1], 'jijeok').then(function (r) {
           if (!r || !r.cv) return false;
-          try { u.jijeokImg = r.cv.toDataURL('image/png'); if (u.pnu) HB.jjCache[ck] = u.jijeokImg; return true; } catch (e) { return false; }
+          try { u.jijeokImg = r.cv.toDataURL('image/png'); u.jijeokScale = r.scale || 0; if (u.pnu) HB.jjCache[ck] = { img: u.jijeokImg, scale: u.jijeokScale }; return true; } catch (e) { return false; }
         }).catch(function () { return false; });
       });
     }
     /* 700 — 06 항공지도 실제 그림: 항공(위성) 타일 위에 경계·지번을 겹쳐 그린다 */
     function hbAirImgs(c) {
       HB.airCache = HB.airCache || {};
-      var sg = pmapSig();
+      var sg = pmapSig(), S = hbPlanSizes(c, 'port', 'air'), n = -1; if (S.length !== c.group.length) S = [];
       return hbEach(c.group, function (u) {
+        var s = S[++n] || [150, 183];
         if (u.airSig !== sg) { u.airImg = ''; u.airSig = sg; }   /* 726 — 지번·안쪽 선 설정이 바뀌면 다시 그린다 */
         var ck = String(u.pnu || '') + '|' + sg, hit = u.pnu && HB.airCache[ck];
         if (hit && !u.airImg) u.airImg = hit;
         if (u.airImg || !u.rings || !u.rings.length) return null;
-        return paintSheetMap({ u: u, all: [u] }, 150, 183).then(function (r) {
+        return paintSheetMap({ u: u, all: [u] }, s[0], s[1]).then(function (r) {
           if (!r || !r.cv) return false;
           try { u.airImg = r.cv.toDataURL('image/png'); if (u.pnu) HB.airCache[ck] = u.airImg; return true; } catch (e) { return false; }
         }).catch(function () { return false; });

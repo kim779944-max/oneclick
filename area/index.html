@@ -697,7 +697,7 @@ function infoPnu(pnu){
   if(S.info[pnu]) return Promise.resolve(S.info[pnu]);
   var o={yongdo:'',unit:0,year:''};
   var u1=NED+'/getLandUseAttr?key='+encodeURIComponent(S.key)+'&domain='+DOMAIN+'&format=json&numOfRows=200&pageNo=1&pnu='+pnu;
-  var u2=NED+'/getIndvdLandPriceAttr?key='+encodeURIComponent(S.key)+'&domain='+DOMAIN+'&format=json&numOfRows=40&pageNo=1&pnu='+pnu;
+  var u2=function(yr){return NED+'/getIndvdLandPriceAttr?key='+encodeURIComponent(S.key)+'&domain='+DOMAIN+'&format=json&numOfRows=40&pageNo=1&pnu='+pnu+'&stdrYear='+yr}; /* 727 — /land/ 704 와 같게: 최신 연도부터 조회. 연도 없이 40줄만 받으면 오래된 땅은 최신 연도가 잘려 작년 값이 찍혔다 */
   return Promise.all([
     jsonp(u1,12000).then(function(r){
       var f=arr(r&&r.landUses&&r.landUses.field).map(function(x){
@@ -705,12 +705,13 @@ function infoPnu(pnu){
       });
       o.yongdo=ydPick(f);
     }).catch(function(){}),
-    jsonp(u2,12000).then(function(r){
-      var f=arr(r&&r.indvdLandPrices&&r.indvdLandPrices.field); if(!f.length) return;
-      f.sort(function(a,b){ var ya=String(a.stdrYear||''), yb=String(b.stdrYear||''); if(ya!==yb) return yb.localeCompare(ya);
-        return String(b.pblntfDe||'').localeCompare(String(a.pblntfDe||'')) });
-      o.unit=+(f[0].pblntfPclnd||0)||0; o.year=f[0].stdrYear||'';
-    }).catch(function(){}),
+    (function(){ var y=new Date().getFullYear(),n=0; function go(){ if(n>3) return Promise.resolve();
+      return jsonp(u2(y-n++),12000).then(function(r){
+        var f=arr(r&&r.indvdLandPrices&&r.indvdLandPrices.field).filter(function(x){return +x.pblntfPclnd>0});
+        if(!f.length) return go();
+        f.sort(function(a,b){ return String(b.pblntfDe||'').localeCompare(String(a.pblntfDe||'')) });
+        o.unit=+f[0].pblntfPclnd||0; o.year=f[0].stdrYear||'';
+      }).catch(function(){ return go() }); } return go(); })(),
     mainUse(pnu).then(function(v){ o.ydMain=v||'' }).catch(function(){})
   ]).then(function(){
     /* 등급이 같거나 더 나으면 토지특성의 본 용도지역을 쓴다(계획관리지역 > 공장설립제한지역) */
