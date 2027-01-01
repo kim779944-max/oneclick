@@ -37,14 +37,16 @@
     var base = (G && G.addr) || A.baseJibun || I('addr'), nm = String(A.base || '').slice(String(A.baseJibun || '').length).trim() || String(b.bldNm || '').trim();
     var flr = String(u.flr || '').replace(/[^0-9지하B]/g, '') || A.floor || '', land = +(tj.lndpclAr || ch.lndpclAr || 0), jm = ch.lndcgrCodeNm || tj.lndcgrCodeNm || '';
     var unit = [nm, A.dong ? '제' + A.dong + '동' : '', flr ? '제' + flr + '층' : '', A.ho ? '제' + (A.hoRaw || A.ho + '호') : ''].filter(Boolean).join(' ');
-    var st = u.struct || b.strctCdNm || '', use = u.purps || b.mainPurpsCdNm || '', zs = ((G && G.use) || []).filter(function (x) { return /포함|접함/.test(x.cnflc || ''); }).map(function (x) { return x.nm; }).filter(Boolean);
+    var st = u.struct || b.strctCdNm || '', use = u.purps || b.mainPurpsCdNm || '', zs = ((G && G.use) || []).filter(function (x) { return /포함/.test(x.cnflc || ''); }).map(function (x) { return x.nm; }).filter(Boolean);
     s('base', base); s('unit', unit); s('b1', [b.strctCdNm, b.grndFlrCnt ? b.grndFlrCnt + '층' : '', b.mainPurpsCdNm].filter(Boolean).join(' '));
     var ap = String(b.useAprDay || '').trim(); if (/^\d{8}$/.test(ap)) s('apr', +ap.slice(0, 4) + '년 ' + (+ap.slice(4, 6)) + '월 ' + (+ap.slice(6)) + '일'); s('builtYear', /^\d{4}/.test(ap) ? ap.slice(0, 4) + '년' : '');
     s('exno', [flr ? '제' + flr + '층' : '', A.ho ? '제' + (A.hoRaw || A.ho + '호') : ''].filter(Boolean).join(' ')); s('exuse', [st, use].filter(Boolean).join(' · '));
     if (u.st === 'OK') { s('exar', cut(u.area) + '㎡ (' + py(u.area) + ')'); s('bldgArea', cut(u.area)); if (u.pubArea) s('pub', cut(u.pubArea) + '㎡'); }
     s('dland', [base.split(' ').slice(-2).join(' '), jm, land ? cm(land) + '㎡' : ''].filter(Boolean).join(' · '));
     s('addr', [base, nm, window.KTS_ADDR.unitLabel(A)].filter(Boolean).join(' ')); if (land) s('land', cm(land)); s('jimokBook', jm); s('useBook', use); s('struct', st);
-    var z = zs.filter(function (x) { return /(주거|상업|공업|녹지|관리|농림|자연환경보전)지역$/.test(x); })[0]; s('zone', z); s('zone2', zs.filter(function (x) { return /지구$/.test(x); })[0]); s('zone3', zs.filter(function (x) { return /구역$/.test(x) && !/허가구역/.test(x); })[0]);
+    /* 용도지역은 그 땅의 값만 — 토지특성(prposArea1Nm) 먼저, 없으면 이용계획 '포함'. '접함'은 옆 땅 것이라 쓰지 않는다 */
+    var ZN = /(주거|상업|공업|녹지|관리|농림|자연환경보전)지역$/, z = [ch.prposArea1Nm, ch.prposArea2Nm].filter(function (x) { return ZN.test(x || ''); }); if (!z.length) z = zs.filter(function (x) { return ZN.test(x); }); s('zone', z.join(', '));
+    s('zone2', zs.filter(function (x) { return /(경관|고도|방화|방재|보호|취락|개발진흥|특정용도제한|복합용도)지구$/.test(x); }).join(', ')); s('zone3', zs.filter(function (x) { return /^(개발제한구역|도시자연공원구역|시가화조정구역|수산자원보호구역|도시혁신구역|복합용도구역|도시·군계획시설입체복합구역)$/.test(x); }).join(', ')); if (zs.indexOf('지구단위계획구역') >= 0) s('plan2', '지구단위계획구역');
     if (zs.some(function (x) { return /토지거래.*허가구역/.test(x); })) c('permit');
     if (String(b.rserthqkDsgnApplyYn) === '1') s('quake', '적용'); else if (String(b.rserthqkDsgnApplyYn) === '0') s('quake', '미적용'); s('quakeAbl', String(b.rserthqkAblty || '').trim());
     if (+b.rideUseElvtCnt > 0) c('fac.elev.yes'); if (+b.indrAutoUtcnt + +b.oudrAutoUtcnt + +b.indrMechUtcnt + +b.oudrMechUtcnt > 0) c('loc.park.shared');

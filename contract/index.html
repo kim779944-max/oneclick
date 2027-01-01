@@ -3855,7 +3855,7 @@ function gbRender(r, addr, scope){
   const b = (r.bld && r.bld.st === 'OK' && r.bld.items && r.bld.items[0]) || null;
   const jimok = ch.lndcgrCodeNm || toji.lndcgrCodeNm || '';
   const area = toji.lndpclAr ? +toji.lndpclAr : (ch.lndpclAr ? +ch.lndpclAr : 0);
-  const use = (r.use || []).filter(u => /포함|접함/.test(u.cnflc || '')).map(u => u.nm).filter(Boolean).slice(0, 3);
+  const use = [ch.prposArea1Nm].filter(x => /지역$/.test(x || '')).concat((r.use || []).filter(u => /포함/.test(u.cnflc || '')).map(u => u.nm)).filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 3);
   const jiga = (pr && pr.pblntfPclnd) ? +pr.pblntfPclnd : (ch.pblntfPclnd ? +ch.pblntfPclnd : 0);
   const yr = (pr && pr.stdrYear) ? String(pr.stdrYear) : (ch.lastUpdtDt ? String(ch.lastUpdtDt).slice(0, 4) : '');
   const rows = [];
@@ -3911,7 +3911,7 @@ function gbPack(r, addr){
     bldg: U ? (UO ? +U.area : 0) : (b && b.totArea ? +b.totArea : 0),
     struct: UO ? [U.struct || (b && b.strctCdNm), U.purps].filter(Boolean).join(' ') : (b ? [b.strctCdNm, b.mainPurpsCdNm].filter(Boolean).join(' ') : ''),
     /* 303 — 이용계획(용도지역) · 공시지가도 넓은 칸(대상물건)에 함께 */
-    use: ((r && r.use) || []).filter(u => /포함|접함/.test(u.cnflc || '')).map(u => u.nm).filter(Boolean),
+    use: [ch.prposArea1Nm].filter(x => /지역$/.test(x || '')).concat(((r && r.use) || []).filter(u => /포함/.test(u.cnflc || '')).map(u => u.nm)).filter((x, i, a) => x && a.indexOf(x) === i),   /* 773 — '접함'은 옆 땅 용도라 쓰지 않는다 */
     jiga: (r && r.price && r.price.pblntfPclnd) ? +r.price.pblntfPclnd : (ch.pblntfPclnd ? +ch.pblntfPclnd : 0),
     jigaYr: (r && r.price && r.price.stdrYear) ? String(r.price.stdrYear) : (ch.lastUpdtDt ? String(ch.lastUpdtDt).slice(0, 4) : '')
   };
