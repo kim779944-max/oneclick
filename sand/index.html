@@ -97,7 +97,8 @@ async function begin(v, files) {
   const n = L.length, got = { land: 0, bldg: 0, use: 0 }; H.onprog = (k, d, t) => { got[k]++; S.light(k, got[k] / n); $('s2').textContent = `${info()} · ${d}/${t} 확인`; };
   try {
     await H.run(); const D = win().document, t0 = Date.now(); $('s2').textContent = info() + ' · 지적도와 요약을 그리는 중'; S.light('map', .45);
-    while (!(D.getElementById('kPvPdf') && !D.getElementById('kPvPdf').disabled)) { if (Date.now() - t0 > 90000) throw Error('slow'); await new Promise((r) => setTimeout(r, 200)); }
+    /* 768 — 첫 장이 나오면 바로 열 수 있게. 나머지 쪽은 보는 동안 채워진다 */
+    while (!(D.querySelector('#kPvShot img') && /총\s*\d+쪽/.test((D.getElementById('kPvInfo') || {}).textContent || ''))) { if (Date.now() - t0 > 90000) throw Error('slow'); await new Promise((r) => setTimeout(r, 200)); }
     ['land', 'bldg', 'use', 'map'].forEach((k) => S.light(k, 1)); await wait(700); const pg = /총\s*(\d+)쪽/.exec((D.getElementById('kPvInfo') || {}).textContent || ''); say(nm, `${info()}${pg ? ' · 서류 ' + pg[1] + '쪽 완성' : ' · 완성'}`); look(H.flags && H.flags()); $('open').hidden = false; stage = 'done';
   } catch (x) { $('s2').textContent = '조회를 마치지 못했어요. 아래에서 이어서 볼 수 있어요.'; $('open').hidden = false; stage = 'done'; }
   busy = false;

@@ -837,6 +837,20 @@ function mppAt(z,lat){return 156543.03392*Math.cos(clamp(lat,-85,85)*Math.PI/180
 
 /* ---------------- 바탕 지도 타일 ---------------- */
 var tiles=new Map();
+/* 768 (시야) — 브이월드가 한꺼번에 몰린 요청을 거절(HTTP2 REFUSED_STREAM)해 지도가 비던 것: 한 번에 8장씩 차례로, 거절되면 잠깐 쉬고 두 번까지 다시 */
+var vwQ=[], vwOn=0;
+function vwImg(img,url,ok,no){
+  var n=0;
+  function done(){ vwOn--; vwNext() }
+  function run(){
+    var end=false, tm=setTimeout(function(){ if(!end){ end=true; done() } },12000);   /* 오래 걸리는 한 장이 줄을 막지 않게 */
+    img.onload=function(){ clearTimeout(tm); ok(); if(!end){ end=true; done() } };
+    img.onerror=function(){ clearTimeout(tm); var was=end; end=true; if(!was) done(); if(n++<2) setTimeout(function(){ vwQ.push(run); vwNext() },500*n); else no() };
+    img.src=n?url+(url.indexOf('?')<0?'?':'&')+'r='+n:url;
+  }
+  vwQ.push(run); vwNext();
+}
+function vwNext(){ while(vwOn<8&&vwQ.length){ vwOn++; vwQ.shift()() } }
 function tileUrl(z,x,y,layer){
   if(layer==='sat'){ /* 465 — 키가 있으면 Vworld 위성(국내 고해상도 · .jpeg), 막히면 아래에서 Esri 로 */
     if(S.key) return 'https://api.vworld.kr/req/wmts/1.0.0/'+encodeURIComponent(S.key)+'/Satellite/'+z+'/'+y+'/'+x+'.jpeg';
@@ -852,8 +866,7 @@ function getTile(z,x,y,layer){
   var t=tiles.get(k); if(t) return t;
   t={img:new Image(),ok:false,fail:false};
   t.img.crossOrigin='anonymous'; t.img.decoding='async';
-  t.img.onload=function(){t.ok=true;requestRender()};
-  t.img.onerror=function(){
+  var vwBad=function(){
     if(layer&&S.key&&!t.retried){ /* Vworld 타일이 막혔거나 키가 틀릴 때 오픈 지도로 대신 */
       t.retried=true;
       var i2=new Image(); i2.crossOrigin='anonymous'; i2.decoding='async';
@@ -867,7 +880,7 @@ function getTile(z,x,y,layer){
     }
     t.fail=true;
   };
-  t.img.src=tileUrl(z,x,y,layer);
+  vwImg(t.img,tileUrl(z,x,y,layer),function(){t.ok=true;requestRender()},vwBad);
   tiles.set(k,t); return t;
 }
 
@@ -1230,9 +1243,8 @@ function drawVWImg(g,x0,y0,w,h,kind){
   var im=vwImgs.get(url);
   if(!im){
     im={img:new Image(),ok:false};
-    im.img.onload=function(){im.ok=true;requestRender()};
-    im.img.onerror=function(){ if(!im.warned){im.warned=true;toast((kind==='parcel'?'필지 경계':'용도지역')+' 층을 불러오지 못했습니다')} };
-    im.img.src=url; vwImgs.set(url,im);
+    var wmsBad=function(){ if(!im.warned){im.warned=true;toast((kind==='parcel'?'필지 경계':'용도지역')+' 층을 불러오지 못했습니다')} };
+    vwImg(im.img,url,function(){im.ok=true;requestRender()},wmsBad); vwImgs.set(url,im);
   }
   if(im.ok){ g.save(); g.globalAlpha=kind==='parcel'?(S.lay.px?0.9:(S.lay.arrow?0.28:0.38)):0.45;   /* 467 — 지적선이 위성·화살표를 덮지 않게(픽셀 보기는 그대로) */
     g.drawImage(im.img,0,0,w,h); g.restore() }

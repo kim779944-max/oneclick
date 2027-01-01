@@ -511,6 +511,8 @@ section[data-step="3"] .hb-ck em{font-size:13px;white-space:nowrap}
 #hxNext .btn2{margin-top:8px}
 .hx-bar{position:sticky;bottom:0;z-index:30;margin:14px -4px 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));border:1px solid var(--line);border-radius:18px 18px 0 0;background:#0f1a33;box-shadow:0 -10px 30px rgba(4,9,20,.55)}
 .hx-bar .btn{margin-top:8px}
+/* 768 — 아래 줄이 지도 단추·체크칸을 가리지 않게: 담기 전에는 붙지 않고, 담은 뒤에는 한 줄로 낮게 */
+.hx-bar.idle{position:static;box-shadow:none}.hx-bar:not(.idle){display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}.hx-bar:not(.idle)>p{flex:1 1 100%;margin:0}.hx-bar:not(.idle)>p:empty{display:none}.hx-bar:not(.idle)>.hx-sum{flex:1 1 150px;min-width:0}.hx-bar:not(.idle)>.hx-sum[open]{flex:1 1 100%}.hx-bar:not(.idle)>.btn,.hx-bar:not(.idle)>.btn2{flex:0 1 auto;width:auto;min-height:48px;margin:0;padding:0 16px;font-size:16px}@media(max-width:600px){.hx-bar:not(.idle)>.btn{flex:1 0 auto}}
 .hx-sum>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:32px;font-size:15px;cursor:pointer;list-style:none}.hx-sum>summary::-webkit-details-marker{display:none}.hx-sum>summary::after{content:none!important}.hx-sum{margin:0;padding:0;border:0}html.hb-only #kToast{bottom:calc(150px + env(safe-area-inset-bottom))}
 .hx-re{display:block;min-height:44px;margin:6px auto 0;padding:0 10px;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .hx-sum summary b{color:#ffc48a;font-size:17px;font-variant-numeric:tabular-nums}.hx-sum summary em{flex:none;color:var(--mute);font-size:12.5px;font-style:normal;text-decoration:underline;text-underline-offset:3px}
@@ -728,7 +730,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       <div class="hb-grp">
         <b>직인 찍힌 정식 발급</b>
         <small>결제를 준비하고 있어요. 체크하면 예상 금액을 볼 수 있어요.</small>
-        <label class="hb-ck" for="hbP-deed"><input type="checkbox" id="hbP-deed"><span>등기부등본<small>토지·건물 따로 1통씩</small></span><em data-hbp="deed"></em></label><label class="hb-ck" for="hbP-land"><input type="checkbox" id="hbP-land"><span>토지·임야대장<small>소유자 이름과 지분까지</small></span><em data-hbp="land"></em></label><label class="hb-ck" for="hbP-bldg"><input type="checkbox" id="hbP-bldg"><span>건축물대장<small>건물이 있는 필지만</small></span><em data-hbp="bldg"></em></label><label class="hb-ck" for="hbP-use"><input type="checkbox" id="hbP-use"><span>토지이용계획확인원<small>정부24 발급</small></span><em data-hbp="use"></em></label>
+        <label class="hb-ck" for="hbP-deed"><input type="checkbox" id="hbP-deed"><span>등기부등본<small>토지·건물 따로 1통씩</small></span><em data-hbp="deed"></em></label><label class="hb-ck" for="hbP-land"><input type="checkbox" id="hbP-land"><span>토지·임야대장<small>소유자 이름과 지분까지</small></span><em data-hbp="land"></em></label><label class="hb-ck" for="hbP-bldg"><input type="checkbox" id="hbP-bldg"><span>건축물대장<small>건물이 있는 필지만</small></span><em data-hbp="bldg"></em></label><label class="hb-ck" for="hbP-map"><input type="checkbox" id="hbP-map"><span>지적도·임야도<small>관청 도면 그대로</small></span><em data-hbp="map"></em></label><label class="hb-ck" for="hbP-use"><input type="checkbox" id="hbP-use"><span>토지이용계획확인원<small>정부24 발급</small></span><em data-hbp="use"></em></label>
         <p class="hb-note">부가세 별도예요.</p>
       </div>
       <details class="hx-more"><summary>나오는 순서 보기</summary><div class="hb-out" id="hbOut" aria-live="polite"></div></details>
@@ -757,7 +759,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       <button type="button" class="hx-re" id="hxAgain">자료를 처음부터 새로 조회하기</button>
     </div>
 
-    <div class="hx-bar" id="hxBar">
+    <div class="hx-bar idle" id="hxBar">
       <p class="hb-msg" id="hbMsg" role="status" hidden></p>
       <button type="button" class="btn2" id="hbRunFree" hidden>무료 열람분만 지금 보기</button>
       <details class="hx-sum"><summary><span id="hxLine">필지를 먼저 담아 주세요</span><em>자세히</em></summary><div class="hb-sum" id="hbSum" aria-live="polite"></div></details>
@@ -809,7 +811,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
   var HB_ONLY = P.get('hanbang') === '1';   /* /hanbang/ 전용 화면 */
   var VW = ((window.KTS_GOV||{}).vwKey||''), DOM = 'autooneclick.com', n = 0;
   // 719 — 건당 따로: 등기부(토지/건물 각 1통) 2,300원 · 직인 원본(토지·건축·지적) 각 500원
-  var HB_PRICE = { deed: 2300, bldg: 500, land: 500, use: 500 };
+  var HB_PRICE = { deed: 2300, bldg: 500, land: 500, map: 500, use: 500 };
 
   /* ============================================================
      673·674 — 대표님(관리자) 전용 구분
@@ -3467,7 +3469,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       if (!port && el.matches && el.matches('.kdoc') && el.offsetHeight / el.offsetWidth > .682) {   /* 764 — 이력이 많아 세로가 길면 통째로 줄어 양옆이 비었다. 폭을 늘려 종이에 꽉 차게 */
         el.style.aspectRatio = 'auto'; for (var q = 0; q < 4; q++) { el.style.minHeight = '0'; var hh = el.offsetHeight; el.style.width = Math.max(1080, Math.round(hh / .681)) + 'px'; } el.style.minHeight = Math.floor(el.offsetWidth * .681) + 'px';
       }
-      return lib().then(function (h2c) { var w = el.offsetWidth, h = el.offsetHeight; return h2c(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, width: w, height: h, windowWidth: w + 40, windowHeight: h + 40 }).then(function (im) {
+      return lib().then(function (h2c) { var w = el.offsetWidth, h = el.offsetHeight; return h2c(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, width: w, height: h, windowWidth: w + 40, windowHeight: h + 40, ignoreElements: function (e) { return e.parentNode === document.body && e !== box && !/^(STYLE|LINK)$/.test(e.tagName); } }).then(function (im) {
         var cv = document.createElement('canvas'), x = cv.getContext('2d'), mm = 2 * 96 / 25.4, mx = (port ? 12 : 9) * mm, my = (port ? 12 : 10) * mm; cv.width = port ? 1587 : 2245; cv.height = port ? 2245 : 1587; x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
         var aw = cv.width - mx * 2, ah = cv.height - my * 2, k = Math.min(aw / (W || w), ah / Math.max(H, h)); x.imageSmoothingQuality = 'high'; x.drawImage(im, mx + (W ? 0 : (aw - w * k) / 2), my, w * k, h * k); return cv;
       }); }).then(function (cv) { box.remove(); return cv; }, function (e) { box.remove(); throw e; });
@@ -3928,11 +3930,11 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     HB.touched = {};   /* 직접 누른 체크는 자동 규칙이 덮지 않는다 */
     function hbSan(it) { return String(it.pnu || '').charAt(10) === '2' || /^산/.test(String(it.no || '')); }   /* 산 번지만 임야 */
     function hbAuto() { var gen = HB.list.some(function (it) { return !hbSan(it); }), san = HB.list.some(hbSan); [['toji', gen], ['jijeok', gen], ['imya', san], ['imdo', san]].forEach(function (p) { var e = hbEl('hbF-' + p[0]); if (e && !HB.touched[p[0]]) e.checked = HB.list.length ? p[1] : (p[0] === 'toji' || p[0] === 'jijeok'); }); }
-    var HB_PAID = { deed: '등기부등본', bldg: '건축물대장(세움터)', land: '토지·임야대장', use: '토지이용계획확인원(정부24)' };
+    var HB_PAID = { deed: '등기부등본', bldg: '건축물대장(세움터)', land: '토지·임야대장', map: '지적도·임야도', use: '토지이용계획확인원(정부24)' };
     function hbEl(id) { return document.getElementById(id); }
     function hbChecked(pre, keys) { return keys.filter(function (k) { var e = hbEl(pre + k); return !!(e && e.checked); }); }
     function hbFree() { return hbChecked('hbF-', ['toji', 'imya', 'bldg', 'use', 'jijeok', 'imdo']); }
-    function hbPaid() { return hbChecked('hbP-', ['deed', 'bldg', 'land', 'use']); }
+    function hbPaid() { return hbChecked('hbP-', ['deed', 'bldg', 'land', 'map', 'use']); }
     function hbTotal() { var n2 = HB.list.length; return hbPaid().reduce(function (t, k) { return t + n2 * HB_PRICE[k]; }, 0); }
     function hbPre(a) { return String(a || '').replace(/\s*(?:산\s*)?\d+(?:-\d+)?\s*$/, '').trim(); }
     function hbFull(it) { return ((it.pre ? it.pre + ' ' : '') + it.no).trim(); }
@@ -3978,6 +3980,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     /* 불은 '지금 화면에 보이는 단계'에 켠다. 조회 중이거나 미리보기가 떠 있으면 3, 저장·보내기 칸이 보이면 4 */
     function hxStep() {
       var nx = hbEl('hxNext'), pv = $('#kPrev') || hbEl('hbPrev'), H = innerHeight, bar = hbEl('hxBar').offsetHeight, now = 1, n = HB.list.length, done = HB.st === 'free-ok';
+      hbEl('hxBar').classList.toggle('idle', !n);
       var dock = pv && document.body.classList.contains('pc-dock');
       if (hbEl('hbF-toji').closest('.card').getBoundingClientRect().top < H * .5) now = 2;
       if (!nx.hidden && nx.getBoundingClientRect().top < H - bar - 70) now = 4;
@@ -4611,7 +4614,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       var PAYON = null;
       if (window.KTSM) KTSM.call('/api/issue?action=config').then(function (j) {
         if (!j.ok || j.mode === 'off' || !Object.keys(j.docs).some(function (k) { return j.docs[k].open; })) return;
-        PAYON = j; HB.payOn = 1; HB_PRICE.deed = j.docs.deed_land.price; HB_PRICE.land = j.docs.land.price; HB_PRICE.bldg = j.docs.bldg.price;
+        PAYON = j; HB.payOn = 1; HB_PRICE.deed = j.docs.deed_land.price; HB_PRICE.land = j.docs.land.price; HB_PRICE.bldg = j.docs.bldg.price; HB_PRICE.map = j.docs.map.price;
         var u = hbEl('hbP-use'); if (u) { u.checked = false; u.closest('label').hidden = true; }
         var g1 = hbEl('hbP-deed').closest('.hb-grp'); g1.querySelector('small').textContent = '충전금에서 차감 · 다음 화면에서 통수와 금액을 확인해요'; g1.querySelector('.hb-note').textContent = '등기부는 토지와 건물이 따로 1통씩이에요. 못 뗀 서류 값은 충전금으로 돌려드려요.';
         Array.prototype.forEach.call(document.querySelectorAll('[data-hbp]'), function (e) { e.textContent = num(HB_PRICE[e.getAttribute('data-hbp')]) + '원'; });
@@ -4625,7 +4628,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       }
       admCheck(); document.addEventListener('kts:master', admCheck);
       function hbToPay(b) {
-        var D2 = { deed: ['deed_land', 'deed_bldg'], bldg: ['bldg'], land: ['land'] }, docs = [].concat.apply([], hbPaid().map(function (k) { return D2[k] || []; })), t0 = b.textContent;
+        var D2 = { deed: ['deed_land', 'deed_bldg'], bldg: ['bldg'], land: ['land'], map: ['map'] }, docs = [].concat.apply([], hbPaid().map(function (k) { return D2[k] || []; })), t0 = b.textContent;
         b.disabled = true; b.textContent = '건물이 있는지 확인하는 중…';
         var q = HB.list.slice(); function one() { var it = q.shift(); return it ? (it.bldgList && !it.bldgMiss ? Promise.resolve() : hbBldg(it).catch(function () { it.bldgMiss = 1; })).then(one) : null; }
         Promise.all([one(), one(), one(), one()]).then(function () {
