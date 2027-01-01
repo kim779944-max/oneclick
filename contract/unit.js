@@ -261,19 +261,27 @@
     if (G && G.q !== a) { OV = {}; OM = {}; }
     if (G && G.q !== a) { ++aseq; attDrop(function (x) { return x.k !== 'cert'; }); AT = {}; $('attM').textContent = ''; $('out').hidden = true; $('act').hidden = true; }   /* 새 주소: 앞 물건 서류를 먼저 치운다 */
     $('go').disabled = true; say('토지대장·건축물대장·공시가격을 찾고 있습니다…');
-    var P = G && G.q === a ? Promise.resolve(G) : window.KTS_GB.lookup(a);
+    TYPED = null; var toks = A.ho || (PRE && PRE.length > 1) ? [] : tokens(a);
+    var P = G && G.q === a && toks.length < 2 ? Promise.resolve(G) : toks.length > 1 ? typed(toks) : window.KTS_GB.lookup(a);
     P.then(function (r) {
-      if (!r || r.st !== 'OK') { G = null; say(r && r.st === 'NOT_FOUND' ? '주소를 찾지 못했습니다. 시·군·구부터 적어 주세요.' : '공공 자료 서버가 답하지 않습니다. 잠시 뒤 다시 눌러 주세요.'); return; }
+      if (!r || r.st !== 'OK') { G = null; say(r && r.st === 'BAD' ? '찾지 못한 지번이 있습니다: ' + r.bad.join(', ') : r && r.st === 'NOT_FOUND' ? '주소를 찾지 못했습니다. 시·군·구부터 적어 주세요.' : '공공 자료 서버가 답하지 않습니다. 잠시 뒤 다시 눌러 주세요.'); return; }
       r.q = a; G = r; GEN = !A.ho; PL = [];
       var b0 = r.bld && r.bld.items && r.bld.items[0]; if (GEN && b0 && (b0.regstrGbCdNm === '집합' || String(b0.regstrGbCd) === '2')) { G = null; say('여기는 호마다 주인이 다른 건물입니다. 동·호수까지 넣어 주세요. 예) 131동 302호'); return; }
       return (GEN ? parcels(r) : Promise.resolve()).then(function () { var s = build(); $('out').hidden = false; $('act').hidden = false; say(''); summary(s); draw(); attach(a); $('out').scrollIntoView({ behavior: 'smooth' }); });
     }).catch(function () { say('만들지 못했습니다. 다시 눌러 주세요.'); }).then(function () { $('go').disabled = false; });
   });
+  /* 781 — '신하리 162, -15' · '162, 163' 처럼 한 줄에 여러 필지 */
+  var TYPED = null;
+  function tokens(a) { var pre = '', o = []; window.KTS_JIBUN.sub(a).split(/[,，、;]+/).forEach(function (t) { t = t.trim(); if (!t) return; var m = t.match(/^(.*?)\s*(산\s*)?(\d+(?:-\d+)?)(?:\s*번지)?$/); if (!m) { o.push(t); return; } if (m[1].trim()) pre = m[1].trim(); o.push((pre ? pre + ' ' : '') + (m[2] ? '산 ' : '') + m[3]); }); return o.filter(function (x, i, z) { return z.indexOf(x) === i; }); }
+  function typed(T) {
+    var L = [], bad = []; return T.reduce(function (p, t, i) { return p.then(function () { say('필지 찾는 중 ' + (i + 1) + '/' + T.length); return window.KTS_GB.geo(t).then(function (r) { if (r && r.st === 'OK' && r.pnu) L.push({ addr: r.addr, pnu: r.pnu }); else bad.push(t); }); }); }, Promise.resolve()).then(function () {
+      if (bad.length) return { st: 'BAD', bad: bad }; TYPED = L; return window.KTS_GB.lookup(L[0].addr); });
+  }
   /* 필지 목록: 5대 공부에서 담아 온 것이면 그대로, 아니면 이 주소 한 필지. 용도지역은 필지마다 토지특성으로 다시 묻는다 */
   function parcels(r) {
     var t = r.toji || {}, h = r.char || {};
-    if (!PRE || PRE.length < 2) { PL = [{ addr: r.addr, mok: h.lndcgrCodeNm || t.lndcgrCodeNm || '', area: +(t.lndpclAr || h.lndpclAr || 0), zone: h.prposArea1Nm && /지역$/.test(h.prposArea1Nm) ? h.prposArea1Nm : '' }]; return Promise.resolve(); }
-    PL = PRE.map(function (x) { return { addr: x.addr, mok: x.mok || '', area: +x.area || 0, zone: '', pnu: x.pnu }; }); var q = PL.slice(), n = 0;
+    var PR = TYPED || PRE; if (!PR || PR.length < 2) { PL = [{ addr: r.addr, mok: h.lndcgrCodeNm || t.lndcgrCodeNm || '', area: +(t.lndpclAr || h.lndpclAr || 0), zone: h.prposArea1Nm && /지역$/.test(h.prposArea1Nm) ? h.prposArea1Nm : '' }]; return Promise.resolve(); }
+    PL = PR.map(function (x) { return { addr: x.addr, mok: x.mok || '', area: +x.area || 0, zone: '', pnu: x.pnu }; }); var q = PL.slice(), n = 0;
     function one() { var x = q.shift(); if (!x) return null; if (!x.pnu) return one(); return window.KTS_GB.char(x.pnu).then(function (c) { n++; say('필지 확인 중 ' + n + '/' + PL.length); if (c) { if (/지역$/.test(c.prposArea1Nm || '')) x.zone = c.prposArea1Nm; if (c.lndcgrCodeNm) x.mok = c.lndcgrCodeNm; if (!x.area) x.area = +c.lndpclAr || 0; } }, function () { }).then(one); }
     return Promise.all([one(), one(), one()]);
   }
