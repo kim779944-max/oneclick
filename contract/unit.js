@@ -237,7 +237,19 @@
     });
   }
   var LP = null; function lib() { return window.html2canvas ? window.html2canvas : LP || (LP = new Promise(function (ok, no) { var s = document.createElement('script'); s.src = '/v/lib/html2canvas.min.js'; s.onload = function () { ok(window.html2canvas); }; s.onerror = function () { LP = null; no(new Error('lib')); }; document.head.appendChild(s); })); }
-  function save(how) { if (!pages().length) { $('attM').textContent = document.querySelector('#paper .pg') ? '공부 서류는 열람만 됩니다. 등기부를 저장해야 함께 저장됩니다.' : '넣을 서류를 하나 이상 골라 주세요.'; $('attBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; } var d = new Date(), n = (OFF.deedc ? '확인설명서' : UF.T[TY].t.replace('부동산', '')) + '_' + ((get('unit') || get('base')).replace(/[^0-9A-Za-z가-힣]+/g, '') || '초안') + '_' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2), b = $(how === 'savePdf' ? 'pdf' : how === 'savePng' ? 'png' : 'prn'), t = b.textContent; b.textContent = '만드는 중…'; b.disabled = true; return window.KTS_PRINT[how](pages(), n).then(function () { b.textContent = t; b.disabled = false; }); }
+  /* 783 — 공부 서류가 빠지면 저장하기 전에 먼저 알린다 (대표님: '피디에프저장에 교환계약서와 확인설명만들어감') */
+  var ASK = '';
+  function save(how) {
+    var cut = document.querySelectorAll('#paper .pg').length - pages().length; if (!cut) return saveGo(how);
+    ASK = how; $('askT').textContent = '공부 서류 ' + cut + '장은 빠지고 저장됩니다'; $('askF').hidden = true; $('askM').textContent = ''; $('ask').hidden = false; $('ask').querySelector('[data-k="only"]').hidden = !pages().length; $('ask').querySelector('[data-k="x"]').focus();
+  }
+  $('ask').addEventListener('click', function (e) { var k = e.target.dataset.k; if (e.target === this || k === 'x') this.hidden = true; else if (k === 'only') { this.hidden = true; saveGo(ASK); } else if (k === 'adm') { $('askF').hidden = false; $('askP').focus(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('ask').hidden = true; });
+  $('askF').addEventListener('submit', function (e) {
+    e.preventDefault(); var v = $('askP').value; $('askP').value = ''; if (!v) return; $('askM').textContent = '확인 중…';
+    window.KTS.verifyMaster(v).then(function (r) { if (r && r.ok) { $('ask').hidden = true; attSay(); saveGo(ASK); } else $('askM').textContent = r && r.code === 'locked' ? '여러 번 틀려 잠겼습니다. 10분 뒤에 다시 해 주세요.' : '번호가 맞지 않습니다.'; }, function () { $('askM').textContent = '확인하지 못했습니다. 인터넷을 확인해 주세요.'; });
+  });
+  function saveGo(how) { if (!pages().length) { $('attM').textContent = document.querySelector('#paper .pg') ? '공부 서류는 열람만 됩니다. 등기부를 저장해야 함께 저장됩니다.' : '넣을 서류를 하나 이상 골라 주세요.'; $('attBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; } var d = new Date(), n = (OFF.deedc ? '확인설명서' : UF.T[TY].t.replace('부동산', '')) + '_' + ((get('unit') || get('base')).replace(/[^0-9A-Za-z가-힣]+/g, '') || '초안') + '_' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2), b = $(how === 'savePdf' ? 'pdf' : how === 'savePng' ? 'png' : 'prn'), t = b.textContent; b.textContent = '만드는 중…'; b.disabled = true; return window.KTS_PRINT[how](pages(), n).then(function () { b.textContent = t; b.disabled = false; }); }
 
   /* ---------- 시작 ---------- */
   function say(t) { $('msg').textContent = t || ''; }
