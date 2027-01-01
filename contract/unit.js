@@ -193,9 +193,9 @@
   }
   function farmN() {
     var F = farms(), N = F.need, z = function (L) { return esc(L.slice(0, 6).map(function (x) { return jb(x, PL.indexOf(x)); }).join(', ')) + (L.length > 6 ? ' 등 ' + L.length + '필지' : ''); }; if (!GEN || !F.all.length || TY === 'mort') return '';
-    if (TY === 'lease') return '<p>' + z(F.all) + '은 농지입니다. 농지는 법에서 정한 경우에만 빌려줄 수 있으니 관할 관청에 확인해 주세요.</p>';
+    if (TY === 'lease') return '<p>' + z(F.all) + ' 토지는 농지입니다. 농지는 법에서 정한 경우에만 빌려줄 수 있으니 관할 관청에 확인해 주세요.</p>';
     var X = F.all.filter(function (x) { return N.indexOf(x) < 0; }), U = N.filter(function (x) { return !x.zone; });
-    return (N.length ? '<p><b>' + z(N) + '은 농지라 농지취득자격증명이 필요합니다.</b> 특약에 넣었습니다. 땅에 건물이나 포장이 있으면 발급이 안 될 수 있으니 먼저 읍·면사무소에 확인해 주세요.</p>' : '') + (U.length ? '<p>' + z(U) + '은 용도지역을 받지 못했습니다. 증명이 필요한지 확인해 주세요.</p>' : '') + (X.length ? '<p>' + z(X) + '은 지목은 농지지만 주거·상업·공업지역이라 증명 특약을 넣지 않았습니다. 관할 관청에 한 번 확인해 주세요.</p>' : '');
+    return (N.length ? '<p><b>' + z(N) + ' 토지는 농지라 농지취득자격증명이 필요합니다.</b> 특약에 넣었습니다. 땅에 건물이나 포장이 있으면 발급이 안 될 수 있으니 먼저 읍·면사무소에 확인해 주세요.</p>' : '') + (U.length ? '<p>' + z(U) + ' 토지는 용도지역을 받지 못했습니다. 증명이 필요한지 확인해 주세요.</p>' : '') + (X.length ? '<p>' + z(X) + ' 토지는 지목이 농지지만 주거·상업·공업지역이라 증명 특약을 넣지 않았습니다. 관할 관청에 한 번 확인해 주세요.</p>' : '');
   }
   function farms() { var F = PL.filter(function (x) { return FARM.test(x.mok); }); return { all: F, need: F.filter(function (x) { return !/(주거|상업|공업)지역$/.test(x.zone || ''); }) }; }
   function farmT(L) {
