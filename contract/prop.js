@@ -538,7 +538,7 @@
         bldg: U ? (U.st === 'OK' ? U.area : 0) : (b && b.totArea ? +b.totArea : 0),
         unitArea: U && U.st === 'OK' ? U.area : 0,
         struct: (U && U.st === 'OK') ? [U.struct, U.purps].filter(Boolean).join(' ') : (b ? [b.strctCdNm, b.mainPurpsCdNm].filter(Boolean).join(' ') : ''),
-        use: (r.use || []).filter(function (u) { return /포함|접함/.test(u.cnflc || '') }).map(function (u) { return u.nm }).filter(Boolean),
+        use: [(r.char || {}).prposArea1Nm].filter(function (x) { return /지역$/.test(x || '') }).concat((r.use || []).filter(function (u) { return /포함/.test(u.cnflc || '') }).map(function (u) { return u.nm })).filter(function (x, i, a) { return a.indexOf(x) === i }).filter(Boolean),
         jiga: (r.price && r.price.pblntfPclnd) ? +r.price.pblntfPclnd : (ch.pblntfPclnd ? +ch.pblntfPclnd : 0),
         jigaYr: (r.price && r.price.stdrYear) ? String(r.price.stdrYear) : (ch.lastUpdtDt ? String(ch.lastUpdtDt).slice(0, 4) : '')
       };
