@@ -5,7 +5,7 @@
  *   GET  ?action=ledger&month=2027-01   그 달 영수증 전부
  *   POST {action:'order', amount, agree:true}               충전 주문
  *   POST {action:'confirm', paymentKey, orderId, amount}    카드 승인 → 적립
- *   POST {action:'refund', orderId}                          7일 안·안 쓴 충전 환불
+ *   POST {action:'refund', orderId}                          7일 안·안 쓴 만큼 환불(771: 일부 썼으면 남은 금액만 카드 부분취소)
  * 순서 고정: 준비 → 로그인 → 주문 주인 → 금액 대조 → 승인 → 적립(한 덩어리). 설정은 _ledger.js 머리말
  */
 import { db, reply, no, sameSite, body, rand, modeOf, payMode, whoami, balance, entry, isDup, isShort, isPaid } from './_ledger.js';
@@ -44,7 +44,7 @@ export async function onRequestGet({ request, env }) {
     const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(q.get('month') || ''); if (!m) return no(400, 'bad_month', '달을 골라 주세요.');
     const from = Date.UTC(+m[1], +m[2] - 1, 1) - 9 * 36e5, to = Date.UTC(+m[1], +m[2], 1) - 9 * 36e5;   /* 우리나라 시각 기준 한 달 */
     const L = (await D.prepare('SELECT l.id, l.delta, l.kind, l.ref, l.balance_after, l.memo, l.created_at, o.supply, o.vat, o.total, o.receipt_url, o.status, o.paid_at FROM credit_ledger l LEFT JOIN credit_orders o ON l.kind=\'charge\' AND o.order_id=l.ref WHERE l.member_id=? AND l.mode=? AND l.created_at>=? AND l.created_at<? ORDER BY l.id DESC LIMIT 1000').bind(me.id, mode, from, to).all()).results;
-    return reply({ ok: true, mode, last4: me.last4, balance: bal, month: m[0], rows: L.map((r) => ({ no: r.id, kind: r.kind, delta: r.delta, after: r.balance_after, at: r.created_at, ref: r.ref, memo: JSON.parse(r.memo), ...(r.kind === 'charge' ? { supply: r.supply, vat: r.vat, total: r.total, receiptUrl: r.receipt_url || '', refundable: r.status === 'paid' && Date.now() - r.paid_at < WEEK && bal >= r.supply } : {}) })) });
+    return reply({ ok: true, mode, last4: me.last4, balance: bal, month: m[0], rows: L.map((r) => ({ no: r.id, kind: r.kind, delta: r.delta, after: r.balance_after, at: r.created_at, ref: r.ref, memo: JSON.parse(r.memo), ...(r.kind === 'charge' ? { supply: r.supply, vat: r.vat, total: r.total, receiptUrl: r.receipt_url || '', refundable: r.status === 'paid' && Date.now() - r.paid_at < WEEK && bal > 0, refundTotal: backTotal(r, Math.min(bal, r.supply)) } : {}) })) });
   } catch (_) { return no(503, 'no_store', '저장 칸이 응답하지 않아요. 잠시 뒤 다시 해 주세요.'); }
 }
 
@@ -95,6 +95,8 @@ async function confirm(env, D, me, mode, b) {
   return reply({ ok: true, receipt: receiptOf(await get()) });
 }
 
+/** 돌려줄 카드 금액 = 안 쓴 충전금 + 그 부가세. 하나도 안 썼으면 결제한 금액 그대로 */
+const backTotal = (o, back) => (back >= o.supply ? o.total : back + Math.round(o.vat * back / o.supply));
 /** 먼저 장부에서 빼고 → 카드 취소. 취소가 거절되면 되돌린다. 답이 끊기면 빼 둔 채 '확인 중'으로 두고 다시 누르면 이어서 확인한다 */
 async function refund(env, D, me, mode, b) {
   const get = () => D.prepare('SELECT * FROM credit_orders WHERE order_id=? AND member_id=? AND mode=?').bind(String(b.orderId || ''), me.id, mode).first();
@@ -104,21 +106,23 @@ async function refund(env, D, me, mode, b) {
   if (o.status === 'paid') {
     if (Date.now() - o.paid_at >= WEEK) return no(400, 'refund_late', '결제 7일이 지나 바로 환불할 수 없어요. 고객센터로 연락해 주세요.');
     const n = (await D.prepare("SELECT COUNT(*) AS n FROM credit_ledger WHERE kind='refund' AND ref LIKE ?").bind(o.order_id + ':%').first()).n;
+    const back = Math.min(await balance(D, me.id, mode), o.credit); if (back <= 0) return no(400, 'refund_used', '충전금을 모두 써서 환불할 금액이 없어요.');
     try {
-      await D.batch([...entry(D, { id: me.id, mode, delta: -o.credit, kind: 'refund', ref: o.order_id + ':' + n, memo: { title: '충전 환불', orderId: o.order_id, total: o.total } }),
+      await D.batch([...entry(D, { id: me.id, mode, delta: -back, kind: 'refund', ref: o.order_id + ':' + n, memo: { title: back < o.credit ? '남은 충전금 환불' : '충전 환불', orderId: o.order_id, total: backTotal(o, back) } }),
         D.prepare("UPDATE credit_orders SET status='refunding' WHERE order_id=? AND status='paid'").bind(o.order_id)]);
     } catch (e) {
-      if (isShort(e)) return no(400, 'refund_used', '이미 쓴 충전금은 환불할 수 없어요.');
+      if (isShort(e)) return no(409, 'busy', '방금 충전금을 써서 금액이 달라졌어요. 다시 눌러 주세요.');
       if (!isDup(e)) throw e;
       return no(409, 'busy', '환불을 처리하고 있어요. 잠시 뒤 다시 확인해 주세요.');
     }
   }
   const n = (await D.prepare("SELECT COUNT(*) AS n FROM credit_ledger WHERE kind='refund' AND ref LIKE ?").bind(o.order_id + ':%').first()).n - 1;
-  let r = await toss(env, 'POST', encodeURIComponent(o.payment_key) + '/cancel', { cancelReason: '고객 요청 · 미사용 충전 환불' }, 'rf-' + o.order_id + '-' + n);
-  if (!r.ok) { const g = await toss(env, 'GET', encodeURIComponent(o.payment_key)); if (g.ok && g.j.status === 'CANCELED') r = g; else if (r.net || g.net) return no(502, 'refund_checking', '카드사 답을 기다리고 있어요. 잠시 뒤 다시 눌러 확인해 주세요.'); }
-  if (r.ok && r.j.status === 'CANCELED') { await D.prepare("UPDATE credit_orders SET status='refunded' WHERE order_id=? AND status='refunding'").bind(o.order_id).run(); return reply({ ok: true, refunded: o.total }); }
+  const row = await D.prepare("SELECT delta, memo FROM credit_ledger WHERE kind='refund' AND ref=?").bind(o.order_id + ':' + n).first(), back = -row.delta, amt = JSON.parse(row.memo).total, done = (s) => s === 'CANCELED' || (amt < o.total && s === 'PARTIAL_CANCELED');
+  let r = await toss(env, 'POST', encodeURIComponent(o.payment_key) + '/cancel', { cancelReason: '고객 요청 · 미사용 충전 환불', ...(amt < o.total ? { cancelAmount: amt } : {}) }, 'rf-' + o.order_id + '-' + n);
+  if (!r.ok) { const g = await toss(env, 'GET', encodeURIComponent(o.payment_key)); if (g.ok && done(g.j.status)) r = g; else if (r.net || g.net) return no(502, 'refund_checking', '카드사 답을 기다리고 있어요. 잠시 뒤 다시 눌러 확인해 주세요.'); }
+  if (r.ok && done(r.j.status)) { await D.prepare("UPDATE credit_orders SET status='refunded' WHERE order_id=? AND status='refunding'").bind(o.order_id).run(); return reply({ ok: true, refunded: amt }); }
   try {
-    await D.batch([...entry(D, { id: me.id, mode, delta: o.credit, kind: 'refund_undo', ref: o.order_id + ':' + n, memo: { title: '환불 실패 · 되돌림', orderId: o.order_id } }),
+    await D.batch([...entry(D, { id: me.id, mode, delta: back, kind: 'refund_undo', ref: o.order_id + ':' + n, memo: { title: '환불 실패 · 되돌림', orderId: o.order_id } }),
       D.prepare("UPDATE credit_orders SET status='paid' WHERE order_id=? AND status='refunding'").bind(o.order_id)]);
   } catch (e) { if (!isDup(e)) throw e; }
   return no(400, 'refund_failed', '카드 취소가 되지 않아 충전금을 그대로 돌려놨어요. 고객센터로 연락해 주세요.');

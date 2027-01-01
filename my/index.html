@@ -71,7 +71,7 @@ select.in{flex:1 0 100%}
     var x = ''; if (r.receiptUrl && /^https:\/\//.test(r.receiptUrl)) x += '<a class="b2 o" target="_blank" rel="noopener" href="' + esc(r.receiptUrl) + '">카드 매출전표</a>'; if (r.refundable) x += '<button class="b2" id="vRef">환불 신청</button>';
     open(h, NAME[r.kind].replace(/\s/g, '') + '_' + kst(r.at).slice(0, 10).replace(/-/g, ''), x);
     var f = $('#vRef'); if (f) f.addEventListener('click', function () {
-      if (f.getAttribute('data-s') !== '1') { f.setAttribute('data-s', '1'); f.textContent = won(r.total) + ' 카드 취소 — 한 번 더 누르면 환불'; return; }
+      if (f.getAttribute('data-s') !== '1') { f.setAttribute('data-s', '1'); f.textContent = (r.refundTotal < r.total ? '안 쓴 만큼 ' : '전액 ') + won(r.refundTotal) + ' 카드 취소 — 한 번 더 누르면 환불'; return; }
       f.disabled = true; f.textContent = '처리하는 중…'; M.call('/api/credits', { action: 'refund', orderId: r.ref }).then(function (j) { f.textContent = j.ok ? '환불했어요' : j.error; if (j.ok) M.me(); load(); });
     });
   }

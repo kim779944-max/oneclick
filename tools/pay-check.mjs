@@ -16,7 +16,7 @@ if (main) {
     u = String(u); F.calls.push(u); const J = (x, s = 200) => new Response(JSON.stringify(x), { status: s, headers: { 'content-type': 'application/json' } });
     if (u.includes('solapi')) { F.code = /(\d{6})/.exec(JSON.parse(o.body).message.text)[1]; return J({}); }
     if (u.endsWith('/confirm')) { const b = JSON.parse(o.body); if (F.mode === 'reject') return J({ code: 'REJECT_CARD', message: '거절' }, 400); if (F.toss[b.paymentKey]) return J({ code: 'ALREADY_PROCESSED_PAYMENT' }, 400); F.toss[b.paymentKey] = { status: 'DONE', orderId: b.orderId, totalAmount: F.mode === 'less' ? 100 : b.amount, receipt: { url: 'https://dashboard.tosspayments.com/receipt/x' } }; if (F.mode === 'cut') { F.mode = 'ok'; throw new Error('cut'); } return J(F.toss[b.paymentKey]); }
-    if (u.endsWith('/cancel')) { const k = u.split('/').at(-2); if (F.cancel === 'no') return J({ code: 'NO' }, 400); if (F.cancel === 'cut') return J({}, 500); F.toss[k].status = 'CANCELED'; return J(F.toss[k]); }
+    if (u.endsWith('/cancel')) { const k = u.split('/').at(-2); if (F.cancel === 'no') return J({ code: 'NO' }, 400); if (F.cancel === 'cut') return J({}, 500); F.cbody = JSON.parse(o.body); F.toss[k].status = F.cbody.cancelAmount ? 'PARTIAL_CANCELED' : 'CANCELED'; return J(F.toss[k]); }
     if (u.includes('tosspayments')) { if (F.cancel === 'cut') return J({}, 500); const p = F.toss[u.split('/').pop()]; return p ? J(p) : J({ code: 'NOT_FOUND' }, 404); }
     if (u.includes('apick.app')) { F.form = Object.fromEntries(o.body); return J(F.pdf ? { data: { result: { doc: { 발급문서: btoa('%PDF-1.4 ' + 'x'.repeat(300)) } } } } : { data: { success: 0 } }); }
     if (u.endsWith('/property-search')) return J({ results: F.found });
@@ -70,7 +70,10 @@ if (main) {
   ok('남의 영수증 안 보임', !(await hit(C, e, '?action=ledger&month=' + mo, 0, B)).t.includes('구례리'));
   let lock = 0; for (const q of ['UPDATE credit_ledger SET delta=1', 'DELETE FROM credit_ledger']) try { e.DB.raw.exec(q); } catch (_) { lock++; } ok('장부 고치기·지우기 막힘', lock === 2);
   /* 환불 */
-  const oid = r.j.rows[2].ref; r = await hit(C, e, '', { action: 'refund', orderId: oid }, A); ok('쓴 충전은 환불 막음', r.j.code === 'refund_used', r.j);
+  const oid = r.j.rows[2].ref, rt = r.j.rows[2]; ok('일부 쓴 충전: 환불액 = 남은 9,500 + 부가세 950', rt.refundable && rt.refundTotal === 10450, rt);
+  F.cancel = 'no'; r = await hit(C, e, '', { action: 'refund', orderId: oid }, A); ok('부분 환불 거절 → 남은 만큼만 되돌림', r.j.code === 'refund_failed' && await bal(e, A) === 9500, r.j);
+  F.cancel = 'ok'; r = await hit(C, e, '', { action: 'refund', orderId: oid }, A); await hit(C, e, '', { action: 'refund', orderId: oid }, A); ok('부분 환불 10,450원 · 한 번만 · 잔액 0', r.j.refunded === 10450 && F.cbody.cancelAmount === 10450 && await bal(e, A) === 0, [r.j, F.cbody]);
+  { const z = await charge(e, A, 10000, 'pay_zz1'); await mk(e, A, [1, 2, 3, 4, 5].map((k) => it(['land', 'map', 'bldg'], '415503402110' + String(900000 + k).padStart(7, '0'))), 7500); await mk(e, A, [1, 2, 3, 4, 5].map((k) => it(['land'], '415503402110' + String(910000 + k).padStart(7, '0'))), 2500); r = await hit(C, e, '', { action: 'refund', orderId: z.o.orderId }, A); ok('다 쓴 충전은 환불 없음', await bal(e, A) === 0 && r.j.code === 'refund_used', [r.j, await bal(e, A)]); }
   const ob = a.o.orderId; F.cancel = 'no'; r = await hit(C, e, '', { action: 'refund', orderId: ob }, B); ok('카드 취소 실패 → 충전금 되돌림', r.j.code === 'refund_failed' && await bal(e, B) === 10000, r.j);
   F.cancel = 'cut'; r = await hit(C, e, '', { action: 'refund', orderId: ob }, B); ok('취소 답이 끊기면 확인 중 · 그동안 못 씀', r.j.code === 'refund_checking' && await bal(e, B) === 0, r.j);
   F.cancel = 'ok'; r = await hit(C, e, '', { action: 'refund', orderId: ob }, B); await hit(C, e, '', { action: 'refund', orderId: ob }, B); ok('다시 눌러 환불 끝 · 한 번만 · 잠금 복귀', r.j.refunded === 11000 && await bal(e, B) === 0 && (await hit(M, e, '', 0, B)).j.paid === false, r.j);
