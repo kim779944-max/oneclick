@@ -122,7 +122,7 @@
     while (over() && fs > min) { fs -= .4; e.style.fontSize = fs + 'px'; }
   }
   function draw() {
-    $('paper').innerHTML = deed() + f20() + ATT.map(function (a, i) { return '<section class="pg ap" data-at="' + i + '"><img alt="' + esc(a.name) + '" src="' + a.url + '"></section>'; }).join('');
+    $('paper').innerHTML = (OFF.deedc ? '' : deed()) + (OFF.f20 ? '' : f20()) + ATT.map(function (a, i) { return OFF[a.k] ? '' : '<section class="pg ap" data-at="' + i + '"><img alt="' + esc(a.name) + '" src="' + a.url + '"></section>'; }).join('');
     document.querySelectorAll('#paper .v').forEach(fit);
     document.querySelectorAll('#paper .ct').forEach(function (s) { var k = s.querySelector('.no'), l = k.previousElementSibling; s.style.zoom = ''; s.dataset.over = l.offsetTop + l.offsetHeight > k.offsetTop - 4 ? 1 : ''; if (s.dataset.over) s.style.fontSize = '12.6px'; });
     count(); scale();
@@ -150,9 +150,9 @@
 
   /* ---------- 776 · 계약서 뒤에 붙는 공부 서류 ----------
      /kakao/ 를 뒤에서 같은 주소로 열어(KTSK.pack) 나온 쪽을 그림으로 받는다. 무료 회원은 열람만 — 저장·인쇄에는 계약서와 확인설명서만 나간다 */
-  var ATT = [], AT = {}, aseq = 0, KEYS = [['deed', '등기부'], ['land', '토지대장'], ['bldg', '건축물대장'], ['useplan', '토지이용계획'], ['jijeok', '지적도']];
+  var ATT = [], AT = {}, aseq = 0, OFF = {}, TOP = [['deedc', '매매계약서'], ['f20', '확인설명서']], KEYS = [['deed', '등기부'], ['land', '토지대장'], ['bldg', '건축물대장'], ['useplan', '토지이용계획'], ['jijeok', '지적도']];
   function paid() { try { return !!window.KtsShell.lock.isPaid(); } catch (e) { return false; } }
-  function attList() { $('attL').innerHTML = KEYS.map(function (k) { var n = ATT.filter(function (a) { return a.k === k[0]; }).length, t = n ? n + '장' : AT[k[0]] || (k[0] === 'deed' ? '떼면 붙음' : '대기'); return '<li' + (n ? ' class="ok"' : '') + '><span>' + k[1] + '</span><i>' + t + '</i></li>'; }).join(''); }
+  function attList() { $('attL').innerHTML = TOP.concat(KEYS).map(function (k) { var top = k[0] === 'deedc' || k[0] === 'f20', n = top ? document.querySelectorAll(k[0] === 'f20' ? '#paper .lg' : '#paper .ct').length || (k[0] === 'f20' && isII() ? 3 : k[0] === 'f20' ? 4 : 2) : ATT.filter(function (a) { return a.k === k[0]; }).length, on = !OFF[k[0]], t = n ? n + '장' : AT[k[0]] || (k[0] === 'deed' ? '떼면 붙음' : '대기'); return '<li' + (n && on ? ' class="ok"' : '') + '><label><input type="checkbox" data-pick="' + k[0] + '"' + (on ? ' checked' : '') + '><span>' + k[1] + '</span><i>' + t + '</i></label></li>'; }).join(''); }
   function attDrop(f) { ATT = ATT.filter(function (a) { if (f(a)) { URL.revokeObjectURL(a.url); return false; } return true; }); }
   function attAdd(k, P, my) {
     var out = [];
@@ -173,6 +173,9 @@
     }).then(function () { if (my === aseq) attSay(); }, function (e) { if (my !== aseq || !e) return; KEYS.slice(1).forEach(function (k) { AT[k[0]] = '받지 못함'; }); attList(); $('attM').textContent = '공부 서류를 받지 못했습니다. [계약서 만들기]를 다시 눌러 주세요.'; });
   }
   function attSay() { $('attM').textContent = !ATT.length ? '공부 서류를 받지 못했습니다.' : paid() ? '계약서와 함께 저장·인쇄됩니다.' : '공부 서류는 열람만 됩니다. 등기부를 저장해야 함께 저장됩니다.'; }
+  $('attL').addEventListener('change', function (e) {   /* 776 — 대표님 '선택적으로': 묶음에 넣을 서류를 고른다 */
+    var k = e.target.dataset.pick; if (!k) return; if (e.target.checked) delete OFF[k]; else OFF[k] = 1; redraw(); attList(); if (ATT.length) attSay(); else if (/골라 주세요/.test($('attM').textContent)) $('attM').textContent = ''; var b = $('attL').querySelector('[data-pick="' + k + '"]'); if (b) b.focus({ preventScroll: true });
+  });
   $('deedF').addEventListener('change', function () {
     var f = this.files[0], my = aseq, a = G && G.q; this.value = ''; if (!f || !a) return; AT.deed = '붙이는 중'; attDrop(function (x) { return x.k === 'deed'; }); attList();
     Promise.all([f.arrayBuffer(), packOf(a, my)]).then(function (r) { return r[1].deed(r[0]); }).then(function (D) { if (!D) throw 0; var L = []; for (var i = 0; i < D.n; i++) (function (i) { L.push({ name: '등기부', draw: function () { return D.draw(i); } }); })(i); return attAdd('deed', L, my); }).then(function () { ATT.forEach(function (x) { if (x.k === 'deed') x.q = a; }); }).catch(function () { AT.deed = '열지 못함'; attList(); });
@@ -190,7 +193,7 @@
     });
   }
   var LP = null; function lib() { return window.html2canvas ? window.html2canvas : LP || (LP = new Promise(function (ok, no) { var s = document.createElement('script'); s.src = '/v/lib/html2canvas.min.js'; s.onload = function () { ok(window.html2canvas); }; s.onerror = function () { LP = null; no(new Error('lib')); }; document.head.appendChild(s); })); }
-  function save(how) { var d = new Date(), n = '집합건물계약서_' + ((get('unit') || get('base')).replace(/[^0-9A-Za-z가-힣]+/g, '') || '초안') + '_' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2), b = $(how === 'savePdf' ? 'pdf' : how === 'savePng' ? 'png' : 'prn'), t = b.textContent; b.textContent = '만드는 중…'; b.disabled = true; return window.KTS_PRINT[how](pages(), n).then(function () { b.textContent = t; b.disabled = false; }); }
+  function save(how) { if (!pages().length) { $('attM').textContent = document.querySelector('#paper .pg') ? '공부 서류는 열람만 됩니다. 등기부를 저장해야 함께 저장됩니다.' : '넣을 서류를 하나 이상 골라 주세요.'; $('attBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; } var d = new Date(), n = '집합건물계약서_' + ((get('unit') || get('base')).replace(/[^0-9A-Za-z가-힣]+/g, '') || '초안') + '_' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2), b = $(how === 'savePdf' ? 'pdf' : how === 'savePng' ? 'png' : 'prn'), t = b.textContent; b.textContent = '만드는 중…'; b.disabled = true; return window.KTS_PRINT[how](pages(), n).then(function () { b.textContent = t; b.disabled = false; }); }
 
   /* ---------- 시작 ---------- */
   function say(t) { $('msg').textContent = t || ''; }
