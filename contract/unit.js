@@ -181,7 +181,7 @@
     attDrop(function (x) { return x.k !== 'deed' || x.q !== a; }); AT = { land: '찾는 중', bldg: '찾는 중', useplan: '찾는 중', jijeok: '찾는 중' }; attList(); $('attM').textContent = '공부 서류를 만들고 있습니다. 그동안 계약서를 먼저 고치셔도 됩니다.';
     packOf(a, my).then(function (P) {
       try { var q = P.quota(); if (q && q.st === 'ok') { G.quota = q; summary(build()); } } catch (e) { }
-      return KEYS.slice(1).reduce(function (p, k) { return p.then(function () { AT[k[0]] = '만드는 중'; attList(); return P.pages([k[0]]).then(function (L) { if (!L.length) { AT[k[0]] = '없음'; attList(); return; } return attAdd(k[0], L, my); }).catch(function () { if (my === aseq) { AT[k[0]] = '받지 못함'; attList(); } }); }); }, Promise.resolve());
+      return KEYS.slice(1).reduce(function (p, k) { return p.then(function () { AT[k[0]] = '만드는 중'; attList(); return P.pages([k[0]]).then(function (L) { if (!L.length) { AT[k[0]] = '없음'; attList(); return; } return attAdd(k[0], L, my); }).catch(function (e) { if (my === aseq) { AT[k[0]] = e && e.message === 'ho' ? '호 확인 필요' : '받지 못함'; attList(); } }); }); }, Promise.resolve());
     }).then(function () { if (my === aseq) attSay(); }, function (e) { if (my !== aseq || !e) return; KEYS.slice(1).forEach(function (k) { AT[k[0]] = '받지 못함'; }); attList(); $('attM').textContent = '공부 서류를 받지 못했습니다. [계약서 만들기]를 다시 눌러 주세요.'; });
   }
   function attSay() { $('attM').textContent = !ATT.length ? '공부 서류를 받지 못했습니다.' : paid() ? '계약서와 함께 저장·인쇄됩니다.' : '공부 서류는 열람만 됩니다. 등기부를 저장해야 함께 저장됩니다.'; }

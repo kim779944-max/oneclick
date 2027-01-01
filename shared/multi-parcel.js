@@ -538,8 +538,9 @@
         }
         function hoKey(x) { return clean(clean(x.dongNm) + ' ' + clean(x.hoNm)); }
         function of(gb, ho) { return E.filter(function (x) { var k = hoKey(x); return String(x.exposPubuseGbCd) === gb && (!ho || k === ho || (gb === '2' && !k)); }).map(row); }
-        var B = b.list[0], jip = hos.length || b.list.some(function (x) { return x.gb === '집합' || x.gb === '2'; }), many = hos.length > 1, all = many && hos.length <= HO_ALL_MAX;
-        var sel = many ? (hos.indexOf(HO[u.pnu]) >= 0 || (all && HO[u.pnu] === '*') ? HO[u.pnu] : hos[0]) : hos[0] || '';
+        var HH = !i && hoHit(c); HH = HH && HH.st === 'ok' ? HH.g : null;   /* 778 — 주소에 적힌 동·호의 대장을 낸다. 예전엔 목록 첫 호가 나올 수 있었다 */
+        var B = (HH && HH.dong && b.list.filter(function (x) { return dongN(x.dong) && dongN(x.dong) === dongN(HH.dong); })[0]) || b.list[0], jip = hos.length || b.list.some(function (x) { return x.gb === '집합' || x.gb === '2'; }), many = hos.length > 1, all = many && hos.length <= HO_ALL_MAX;
+        var sel = many ? (hos.indexOf(HO[u.pnu]) >= 0 || (all && HO[u.pnu] === '*') ? HO[u.pnu] : HH && hos.indexOf(HH.key) >= 0 ? HH.key : hos[0]) : hos[0] || '';
         var plat = String(B.plat || siteOf(u, c)).replace(/\s*(?:산\s*)?\d+(?:-\d+)?\s*(?:번지)?(?:\s*외)?\s*$/, '');
         return (sel === '*' ? hos : [sel]).map(function (ho, k) {   /* 실물처럼 호별 1벌 */
           var ex = of('1', ho), co = of('2', ho), miss = '', has = ex.length > 0, one = E.filter(function (x) { return ho && hoKey(x) === ho; })[0] || E[0] || {};
