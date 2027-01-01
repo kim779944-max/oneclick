@@ -77,18 +77,18 @@
     if (p && (use || KIND === 'land') && UF.T[TY].conf) { var big = isX() ? Math.max(p, W.op) : p, f = TY === 'lease' ? feeL(p, W.rent, u.area) : house ? fee(big) : feeN(big, u.area); s('fee.rate', f.r + '%'); s('fee.amt', cm(f.w) + '원'); s('fee.won', cm(f.w) + '원 (부가세 별도)'); s('fee.sum', cm(f.w) + '원 (부가세 별도)'); s('fee.cost', '해당 없음'); s('fee.calc', cm(TY === 'lease' ? f.b : big) + '원 × ' + f.r + '%' + (f.cap ? ' (한도액)' : '')); s('fee.calc2', '해당 없음');
       if (TY === 'lease') { }
       else if (!house) { var fm = PL.filter(function (x) { return FARM.test(x.mok); }).length; if (KIND !== 'land' || !fm) { s('tax.acq', 4); s('tax.rural', 0.2); s('tax.edu', 0.4); } else if (fm === PL.length) { s('tax.acq', 3); s('tax.rural', 0.2); s('tax.edu', 0.2); } }
-      else if ($('one').checked) { var r = acq(p); s('tax.acq', r); s('tax.edu', Math.round(r * 10) / 100); s('tax.rural', u.st === 'OK' ? (u.area > 85 ? '0.2' : '0') : ''); } }
+      else if ($('one').checked && !PL.some(function (x) { return FARM.test(x.mok); })) { var r = acq(p); s('tax.acq', r); s('tax.edu', Math.round(r * 10) / 100); s('tax.rural', u.st === 'OK' ? (u.area > 85 ? '0.2' : '0') : ''); } }
     s('fee.when', dT($('balD').value) ? dT($('balD').value) + ' (잔금일)' : '');
     if (house) c('chk.house2'); if (KIND === 'ot') c('chk.house3', 'use.biz'); if (KIND === 'shop') c(/공장|창고|지식산업/.test(use) ? 'use.ind' : /업무|사무/.test(use) ? 'use.biz' : 'use.com'); c(TY === 'lease' ? 'chk.lease' : 'chk.deal');
     var d = $('signD').value.split('-'); if (d.length === 3) { s('date.y', d[0]); s('date.m', +d[1]); s('date.d', +d[2]); }
     [['a.name', 'an'], ['a.tel', 'at'], ['a.addr', 'aa'], ['b.name', 'bn'], ['b.tel', 'bt'], ['b.addr', 'ba'], ['c.office', 'co'], ['c.name', 'cn'], ['c.reg', 'cr'], ['c.tel', 'ct'], ['c.addr', 'ca']].forEach(function (x) { s(x[0], I(x[1])); });
-    (UF.terms(TY, { land: GEN && KIND === 'land', farm: PL.some(function (x) { return FARM.test(x.mok); }), loan: loan ? cm(loan) + '원' : '', live: house || (KIND === 'ot' && OT === 'live'), house: house, permit: M.permit, biz: !house && KIND !== 'land' }) || ['현 시설 상태의 매매로, 매수인은 현장과 공부(등기사항증명서, 건축물대장, 토지대장)를 확인하고 계약한다.',
+    farmT(UF.terms(TY, { land: GEN && KIND === 'land', farm: PL.some(function (x) { return FARM.test(x.mok); }), loan: loan ? cm(loan) + '원' : '', live: house || (KIND === 'ot' && OT === 'live'), house: house, permit: M.permit, biz: !house && KIND !== 'land' }) || ['현 시설 상태의 매매로, 매수인은 현장과 공부(등기사항증명서, 건축물대장, 토지대장)를 확인하고 계약한다.',
       loan ? '매도인은 잔금일에 근저당권(채권최고액 ' + cm(loan) + '원)을 갚고 말소하며, 잔금일까지 새로운 권리를 설정하지 않는다.' : '매도인은 잔금일까지 근저당권 등 새로운 권리를 설정하지 않는다.',
       '관리비와 공과금은 잔금일을 기준으로 정산하고, 관리비예치금(선수관리비)은 잔금일에 매수인이 매도인에게 지급한다.',
       '인도 후 드러난 누수 등 숨은 하자에 대한 책임은 「민법」에 따른다.',
       '매도인은 매수인의 담보대출 절차에 협조하며, 대출금은 잔금 지급에 우선 사용한다.',
       '부동산 거래신고는 계약일부터 30일 이내에 하며, 매수인은 신고에 필요한 자료를 제때 제출한다.'].concat(KIND === 'shop' || (KIND === 'ot' && OT === 'work') ? ['매도인이 부가가치세를 내야 하는 사업자이면 건물분 부가가치세는 매매대금과 별도로 하며, 사업 포괄양수도로 하는 때에는 따로 정한다.'] : [], M.permit ? [house ? '이 부동산은 토지거래허가구역 안에 있으므로, 계약의 효력은 관할 관청의 허가를 받은 때에 생긴다.' : '이 부동산은 토지거래허가구역 안에 있으므로 허가 대상인지를 관할 관청에 확인하고, 허가 대상이면 계약의 효력은 허가를 받은 때에 생긴다.'] : [], ['그 밖의 사항은 「민법」, 「집합건물의 소유 및 관리에 관한 법률」과 부동산 거래 관례에 따른다.'])).forEach(function (t, i) { V['sp' + (i + 1)] = t; });
-    partyV(s, I, W, { dep: dep, bal: bal });
+    partyV(s, I, W, { dep: dep, bal: bal, mid: mid });
     if (WHO !== 'pro') ['c.office', 'c.name', 'c.reg', 'c.tel', 'c.addr'].forEach(function (k) { delete V[k]; });
     if (GEN) Object.keys(V).forEach(function (k) { if (/^sp\d/.test(k)) V[k] = V[k].replace('「민법」, 「집합건물의 소유 및 관리에 관한 법률」과', '「민법」과').replace('「민법」과 「집합건물의 소유 및 관리에 관한 법률」에', '「민법」에').replace('관리비와 공과금은 잔금일을 기준으로 정산하고, 관리비예치금(선수관리비)은 잔금일에 매수인이 매도인에게 지급한다.', '공과금은 잔금일을 기준으로 정산한다.'); });
     return { p: p, bal: bal, house: house, use: use, W: W };
@@ -104,13 +104,13 @@
   /* ---------- 종이 ---------- */
   var LB = { base: '소재지', unit: '건물 이름 · 동 · 층 · 호', b1: '1동 건물 구조·용도', apr: '사용승인', exno: '건물 번호', exar: '전용면적', exuse: '전유부분 구조·용도', pub: '공용면적', dland: '대지권 목적인 토지', dkind: '대지권 종류 (등기부)', drate: '대지권 비율 (등기부)', dshare: '대지지분 (등기부)', 'p.h': '매매대금(한글)', 'p.w': '매매대금', 'd.h': '계약금(한글)', 'd.w': '계약금', 'm.h': '중도금(한글)', 'm.w': '중도금', 'm.d': '중도금 지급일', 'b.h': '잔금(한글)', 'b.w': '잔금', 'b.d': '잔금 지급일', 'l.h': '융자금', 'l.w': '융자 금액', 'l.d': '융자 처리', 't.h': '임대보증금', 't.w': '보증금 금액', 't.d': '임대차 내용', give: '인도일', 'fee.rate': '중개보수 요율', 'fee.amt': '중개보수 금액', sign: '계약 날짜', 'a.name': '매도인 성명', 'a.addr': '매도인 주소', 'a.id': '매도인 주민등록번호', 'a.tel': '매도인 전화', 'b.name': '매수인 성명', 'b.addr': '매수인 주소', 'b.id': '매수인 주민등록번호', 'b.tel': '매수인 전화', 'a.birth': '매도인 생년월일', 'b.birth': '매수인 생년월일', 'c.addr': '사무소 소재지', 'c.office': '사무소 명칭', 'c.name': '대표', 'c.reg': '등록번호', 'c.tel': '사무소 전화', 'c.sub': '소속공인중개사', addr: '토지 소재지', land: '토지 면적', jimokBook: '공부상 지목', useActual: '실제 이용 상태', bldgArea: '전용면적', landShare: '대지지분', builtYear: '준공년도', useBook: '건축물대장상 용도', useNow: '실제 용도', struct: '구조', zone: '용도지역', zone2: '용도지구', zone3: '용도구역', req: '자료요구 사항', dir: '방향', dirBase: '방향 기준', quake: '내진설계', quakeAbl: '내진능력', 'viol.what': '위반내용', 'own.land': '소유권 (토지)', 'own.bldg': '소유권 (건축물)', 'oth.land': '소유권 외 권리 (토지)', 'oth.bldg': '소유권 외 권리 (건축물)', bcr: '건폐율 상한', far: '용적률 상한', cityFac: '도시·군계획시설', plan2: '지구단위계획 등', 'limit.etc': '그 밖의 이용제한', 'road.w': '도로 폭', 'road.l': '도로 폭', 'loc.bus': '버스 정류장', 'loc.sub': '지하철역', 'edu.e': '초등학교', 'edu.m': '중학교', 'edu.h': '고등학교', mgmt: '관리비', 'mgmt.common': '공동관리비', dealPrice: '거래예정금액', jiga: '개별공시지가', unitPrice: '주택 공시가격', 'tax.acq': '취득세율', 'tax.rural': '농어촌특별세율', 'tax.edu': '지방교육세율', 'right.rel': '실제 권리관계', etc: '그 밖의 권리 사항', 'fac.etc': '그 밖의 시설물', 'fac.hyd.where': '소화전 위치', 'fac.bell.where': '비상벨 위치', 'fac.gas.where': '가스 공급방식', 'heat.year': '보일러 사용연한', 'fee.won': '중개보수', 'fee.cost': '실비', 'fee.sum': '계', 'fee.when': '지급시기', 'fee.calc': '중개보수 산출', 'fee.calc2': '실비 산출', 'date.y': '작성 연도', 'date.m': '작성 월', 'date.d': '작성 일', 'd.reg': '공동중개 등록번호', 'd.office': '공동중개 사무소', 'd.name': '공동중개 대표' };
   /* 비어 있어도 되는 칸 — 빈칸 셈에서 뺀다 */
-  var OPT = /^(r\.|f\.m|nimby|.*\.where$|env\.sun\.why|floor\.where|d\.(reg|office|name)|etc|zone2|quakeAbl|viol\.what|heat\.year|limit\.etc|plan2|c\.sub|fac\.etc|sp\d)/;
+  var OPT = /^(r\.|f\.m|s\.m|s\.r[ymd]|[ab]2\.|s\.bk|nimby|.*\.where$|env\.sun\.why|floor\.where|d\.(reg|office|name)|etc|zone2|quakeAbl|viol\.what|heat\.year|limit\.etc|plan2|c\.sub|fac\.etc|sp\d)/;
   Object.keys(UF.LB).forEach(function (k) { LB[k] = UF.LB[k]; });
   var role = function (t) { var F = UF.T[TY]; return TY === 'sale' ? t : t.replace('매도인', F.a).replace('매수인', F.b); };
   var label = function (k) { return role(LB[k] || '') || (/^sp/.test(k) ? '특약 ' + k.slice(2) : /\.min$/.test(k) ? (LB[k.slice(0, -4)] || '') + ' 걸리는 시간(분)' : '내용'); };
   function c(k) { var v = get(k); return '<span class="c' + (v ? '' : ' e') + '" data-k="' + k + '" role="button" tabindex="0" aria-label="' + esc(label(k)) + ' 고치기">' + esc(v).replace(/\n/g, '<br>') + '</span>'; }
   function deed() {
-    if (party()) return partyPage();
+    if (tpl()) return partyPage();
     var th = function (t) { return '<th class="s">' + t + '</th>'; }, pay = function (n, k, x, cl) { return '<tr' + (cl || '') + '><th>' + n + '</th><td>' + c(k + '.h') + '</td><td class="r">' + c(k + '.w') + '</td><td>' + x + '</td></tr>'; };
     var jo = function (n, t, x) { return '<p class="jo"><b>제' + n + '조 (' + t + ')</b> ' + x + '</p>'; }, man = function (r, k) { return '<tr><th rowspan="2">' + r + '</th>' + th('주소') + '<td>' + c(k + '.addr') + '</td>' + th('성명') + '<td class="nm">' + c(k + '.name') + '<em>(인)</em></td></tr><tr>' + th('주민등록번호') + '<td>' + c(k + '.id') + '</td>' + th('전화') + '<td>' + c(k + '.tel') + '</td></tr>'; };
     var sp = '', n = 1; while (V['sp' + (n + 1)]) n++; for (var i = 1; i <= n; i++) sp += '<div><i>' + i + '.</i>' + c('sp' + i) + '</div>';
@@ -149,30 +149,74 @@
     }).join('');
   }
   /* 788 — 교환계약서 양식: 당사자용(대표님이 쓰시던 원본 1장) · 중개사용(2장) */
-  var EXF = 'party'; try { if (localStorage.getItem('kts_exform') === 'two') EXF = 'two'; } catch (e) { }
-  function party() { return isX() && EXF === 'party'; }
+  /* 789 — 매매·임대도 고른다. 처음 값: 교환은 당사자용, 매매·임대는 쓰던 2장 양식 그대로 */
+  var FSEL = { ex: 'party', sale: 'two', lease: 'two' }, FKEY = { ex: 'kts_exform', sale: 'kts_form_sale', lease: 'kts_form_lease' };
+  Object.keys(FKEY).forEach(function (k) { try { var v = localStorage.getItem(FKEY[k]); if (v === 'two' || v === 'party') FSEL[k] = v; } catch (e) { } });
+  function fk() { return isX() ? 'ex' : TY; }
+  function party() { return isX() && FSEL.ex === 'party'; }
+  function tpl() { return FSEL[fk()] !== 'party' ? null : isX() ? window.KTS_PARTY : window.KTS_TPL[TY] || null; }
+  Object.keys(window.KTS_TPL.lb).forEach(function (k) { LB[k] = window.KTS_TPL.lb[k]; });
   Object.keys(window.KTS_PARTY.lb).forEach(function (k) { LB[k] = window.KTS_PARTY.lb[k]; });
-  function partyV(s, I, W, b) {
-    if (!isX()) return; var me = TY === 'exA' ? 'a' : 'b', yo = me === 'a' ? 'b' : 'a', o = '';
+  function where() {
+    var o = '';
     if (GEN) { o = PL.length <= 3 ? (PL[0] ? PL[0].addr : '') + (PL.length > 1 || PL[0] && PL[0].area ? PL.map(function (x, i) { return (i ? ', ' + jb(x, i) : '') + '(' + [x.mok, x.area ? cm(x.area) + '㎡' : ''].filter(Boolean).join(' ') + ')'; }).join('') : '') : get('base') + ' (별지 토지 목록과 같음)'; if (PL.length > 1) o += ' 합계 ' + get('gsum'); if (V.gb) o += ', 건물: ' + V.gb; }
     else o = [get('base'), get('unit'), V.exar ? '전용 ' + V.exar : ''].filter(Boolean).join(' ');
-    s('f.o' + me, o); s('f.o' + yo, I('oaddr'));
+    return o;
+  }
+  var ymd = function (s, v, a) { var m = String(v || '').match(/^(\d{4})-(\d\d)-(\d\d)$/); if (m) { s(a[0], m[1]); s(a[1], +m[2]); s(a[2], +m[3]); } };
+  function tplV(s, I, W, b) {
+    var h = function (n) { return n ? han(n) : ''; }, p = W.p, two = function (n) { return n ? han(n) + ' (' + cm(n) + ')' : ''; };
+    s('s.loc', where()); s('s.bk', [V.struct, V.useBook].filter(Boolean).join(' · ')); ymd(s, $('balD').value, ['f.by', 'f.bm', 'f.bd']); if (b.mid) ymd(s, $('midD').value, ['s.my', 's.mm', 's.md']);
+    if (TY === 'sale') {
+      s('s.ph', h(p)); s('s.pn', p ? cm(p) : ''); s('s.dh', h(b.dep)); s('s.bh', h(b.bal)); if (p) s('s.mh', h(b.mid) || '영'); s('s.lh', '영');   /* 융자는 갚고 말소하는 것이 기본(특약) — 승계하면 눌러서 고친다 */
+      if ($('live').value === 'own' || $('live').value === 'empty') s('s.th', '영'); return;
+    }
+    s('s.pw', two(p)); s('s.dw', two(b.dep)); s('s.bn', b.bal ? cm(b.bal) : ''); if (p) { s('s.mn', b.mid ? cm(b.mid) : '없음'); s('s.rn', W.rent ? cm(W.rent) : '없음'); M[W.rent ? 'lt.w' : 'lt.j'] = 1; }
+    if (W.rent) ymd(s, $('balD').value, ['s.ry', 's.rm', 's.rd']); ymd(s, $('endD').value, ['s.ey', 's.em', 's.ed']);
+    s('s.part', GEN ? '전부' : [V.exno, '전부'].filter(Boolean).join(' ')); s('s.parea', V.bldgArea || V.land || '');
+  }
+  function partyV(s, I, W, b) {
+    if (TY === 'sale' || TY === 'lease') return tplV(s, I, W, b); if (!isX()) return; var me = TY === 'exA' ? 'a' : 'b', yo = me === 'a' ? 'b' : 'a', o = '';
+    o = where(); s('f.o' + me, o); s('f.o' + yo, I('oaddr'));
     ['a', 'b'].forEach(function (k) { var l = V['x.l' + k], t = V['x.t' + k], z = [l && l !== '0원' ? '융자 ' + l : '', t && t !== '0원' ? '보증금 ' + t : ''].filter(Boolean).join(', '); s('f.l' + k, z || (l ? '없음' : '')); });
     var hm = function (n) { return n ? han(n) + ' (' + cm(n) + ')' : ''; }, D = function (v, k) { var m = String(v || '').match(/^(\d{4})-(\d\d)-(\d\d)$/); if (m) { s(k + 'y', m[1]); s(k + 'm', +m[2]); s(k + 'd', +m[3]); } };
     if (W.p && W.op) { s('f.diff', hm(W.diff) || '영'); if (W.diff) { s('f.dep', hm(b.dep)); s('f.bal', hm(b.bal)); } else { s('f.dep', '영'); s('f.bal', '영'); } s('f.mid', '영'); }
     D($('balD').value, 'f.b');
   }
+  /* 789 — 농지취득자격증명. 농지법 제8조(등기 때 붙임), 국토계획법 제83조(도시지역은 적용 제외, 다만 녹지지역은 필요).
+     지목이 전·답·과수원이고 주거·상업·공업지역이 아니면 넣는다. 용도지역을 못 받았으면 넣고 확인하라고 알린다 */
+  function taxT() {
+    if (TY === 'lease' || !UF.T[TY].conf) return ''; var n = farms().all.length;
+    if (n && n === PL.length && KIND === 'land') return '<p>모두 농지라 취득세 3% · 농어촌특별세 0.2% · 지방교육세 0.2%로 넣었습니다. 실제로 농지로 쓰고 있을 때의 세율이며, 직접 농사짓는 분의 감면은 따로 확인해 주세요.</p>';
+    if (n) return '<p>농지와 그 밖의 땅·건물이 섞여 취득세율이 서로 다릅니다(농지 3%, 농지 아닌 땅 4%, 주택은 따로). 그래서 확인설명서 세율 칸은 비워 뒀습니다.</p>';
+    return KIND !== 'house' ? '<p>취득세는 일반 세율(4% · 0.2% · 0.4%)입니다. 중과 여부는 확인해 주세요.</p>' : '';
+  }
+  function farmN() {
+    var F = farms(), N = F.need, z = function (L) { return esc(L.slice(0, 6).map(function (x) { return jb(x, PL.indexOf(x)); }).join(', ')) + (L.length > 6 ? ' 등 ' + L.length + '필지' : ''); }; if (!GEN || !F.all.length || TY === 'mort') return '';
+    if (TY === 'lease') return '<p>' + z(F.all) + '은 농지입니다. 농지는 법에서 정한 경우에만 빌려줄 수 있으니 관할 관청에 확인해 주세요.</p>';
+    var X = F.all.filter(function (x) { return N.indexOf(x) < 0; }), U = N.filter(function (x) { return !x.zone; });
+    return (N.length ? '<p><b>' + z(N) + '은 농지라 농지취득자격증명이 필요합니다.</b> 특약에 넣었습니다. 땅에 건물이나 포장이 있으면 발급이 안 될 수 있으니 먼저 읍·면사무소에 확인해 주세요.</p>' : '') + (U.length ? '<p>' + z(U) + '은 용도지역을 받지 못했습니다. 증명이 필요한지 확인해 주세요.</p>' : '') + (X.length ? '<p>' + z(X) + '은 지목은 농지지만 주거·상업·공업지역이라 증명 특약을 넣지 않았습니다. 관할 관청에 한 번 확인해 주세요.</p>' : '');
+  }
+  function farms() { var F = PL.filter(function (x) { return FARM.test(x.mok); }); return { all: F, need: F.filter(function (x) { return !/(주거|상업|공업)지역$/.test(x.zone || ''); }) }; }
+  function farmT(L) {
+    L = L.filter(function (t) { return !/농지취득자격증명을 발급받아야 한다/.test(t); }); var N = farms().need; if (!GEN || !N.length || TY === 'mort' || TY === 'lease') return L;
+    var w = N.length <= 4 ? N.map(function (x) { return jb(x, PL.indexOf(x)); }).join(', ') : '농지 ' + N.length + '필지', R = TY === 'exA' ? ['을', '갑'] : TY === 'exB' ? ['갑', '을'] : TY === 'gade' ? ['예약권리자', '예약의무자'] : ['매수인', '매도인'], j = function (s) { return s + ((s.charCodeAt(s.length - 1) - 44032) % 28 ? '은' : '는'); };
+    var A = [w + (N.length <= 4 ? ' 토지는' : '는') + ' 농지이므로 ' + j(R[0]) + ' ' + (TY === 'gade' ? '본등기를 신청하기' : '잔금일') + ' 전까지 「농지법」 제8조의 농지취득자격증명을 발급받고, ' + j(R[1]) + ' 이에 협조한다.',
+      R[0] + '의 잘못 없이 발급받지 못하면 이 계약은 해제되고 서로 받은 것을 그대로 돌려준다. 불법 전용 등 농지의 현재 상태 때문이면 ' + R[1] + '이 잔금일 전까지 원상복구하거나 필요한 허가를 받는다.'.replace('이 잔금일', (R[1].charCodeAt(R[1].length - 1) - 44032) % 28 ? '이 잔금일' : '가 잔금일')];
+    return L.slice(0, -1).concat(A, L.slice(-1));
+  }
   function jb(x, i) { return (String(x.addr).match(/(산\s*)?\d+(-\d+)?$/) || [(i + 1) + '번 필지'])[0]; }
   function partyPage() {
-    var P = window.KTS_PARTY, at = function (x, y, w, h) { return 'left:' + x + '%;top:' + y + '%;width:' + w + '%;height:' + h + '%'; }, n = 1, sp = ''; while (V['sp' + (n + 1)]) n++;
+    var P = tpl(), at = function (x, y, w, h) { return 'left:' + x + '%;top:' + y + '%;width:' + w + '%;height:' + h + '%'; }, n = 1, sp = ''; while (V['sp' + (n + 1)]) n++;
     for (var i = 1; i <= n; i++) sp += '<div><i>' + i + '.</i>' + c('sp' + i) + '</div>';
     /* 원본에 '갑의 소유자는 을의 소유자에게'로 박혀 있다 — 을이 내는 계약이면 두 글자를 바꿔 준다 */
     var sw = get('x.who') === '을' ? '<div class="sw1" style="' + at(37.2, 27.05, 3.4, 1.5) + '">을</div><div class="sw1" style="' + at(52.6, 27.05, 3.4, 1.5) + '">갑</div>' : '';
-    return '<section class="pg pf"><img alt="" src="' + P.img + '">' + sw + P.f.map(function (f) { var v = get(f[0]); return '<div class="v c' + (f[5] ? ' rr' : '') + (v || OPT.test(f[0]) ? '' : ' e') + '" data-k="' + f[0] + '" data-fs="14" role="button" tabindex="0" aria-label="' + esc(label(f[0])) + ' 고치기" style="' + at(f[1], f[2], f[3], f[4]) + '">' + esc(v) + '</div>'; }).join('') + '<div class="sp2" style="' + at.apply(null, P.sp) + '">' + sp + '</div></section>';
+    if (TY === 'sale' && get('fee.rate')) sw = '<div class="sw1 c" data-k="fee.rate" role="button" tabindex="0" aria-label="중개보수 요율 고치기" style="' + at.apply(null, P.fee) + ';font-size:12px">' + esc(get('fee.rate')) + '</div>';
+    return '<section class="pg pf' + (isX() ? '' : ' sans') + '"><img alt="" src="' + P.img + '">' + sw + (P.m || []).map(function (m) { return '<button type="button" class="m' + (mk(m[0]) ? ' y' : '') + '" data-m="' + m[0] + '" aria-pressed="' + mk(m[0]) + '" aria-label="표시" style="left:' + m[1] + '%;top:' + m[2] + '%"></button>'; }).join('') + P.f.concat(WHO === 'pro' && P.pro || []).map(function (f) { var v = get(f[0]); return '<div class="v c' + (f[5] ? ' rr' : '') + (v || OPT.test(f[0]) ? '' : ' e') + '" data-k="' + f[0] + '" data-fs="14" role="button" tabindex="0" aria-label="' + esc(label(f[0])) + ' 고치기" style="' + at(f[1], f[2], f[3], f[4]) + '">' + esc(v) + '</div>'; }).join('') + '<div class="sp2" style="' + at.apply(null, P.sp) + '">' + sp + '</div></section>';
   }
   /* 필지가 6개를 넘으면(당사자용은 3개) 별지 토지 목록 */
   function annex() {
-    if (!GEN || PL.length <= (party() ? 3 : 6)) return ''; var o = '', per = 34;
+    if (!GEN || PL.length <= (tpl() ? 3 : 6)) return ''; var o = '', per = 34;
     for (var i = 0; i < PL.length; i += per) o += '<section class="pg ct"><header><h3>별지 토지 목록</h3><p>' + PL.length + '필지 · 합계 ' + esc(get('gsum')) + '</p></header><table class="t"><colgroup><col style="width:44px"><col><col style="width:70px"><col style="width:110px"><col style="width:160px"></colgroup><tr><th>번호</th><th>소재지</th><th>지목</th><th>면적</th><th>용도지역</th></tr>' + PL.slice(i, i + per).map(function (x, j) { var k = 'g' + (i + j); return '<tr><td style="text-align:center;padding:3px">' + (i + j + 1) + '</td><td style="padding:3px 8px">' + c(k + '.a') + '</td><td style="padding:3px 8px">' + c(k + '.m') + '</td><td class="r" style="padding:3px 8px">' + c(k + '.r') + '</td><td style="padding:3px 8px">' + c(k + '.z') + '</td></tr>'; }).join('') + '</table><div class="no">별지 ' + (i / per + 1) + '</div></section>';
     return o;
   }
@@ -186,7 +230,9 @@
   function draw() {
     $('paper').innerHTML = (OFF.deedc ? '' : deed() + annex()) + (OFF.f20 || !UF.T[TY].conf ? '' : f20()) + ATT.map(function (a, i) { return OFF[a.k] ? '' : '<section class="pg ap" data-at="' + i + '"><img alt="' + esc(a.name) + '" src="' + a.url + '"></section>'; }).join('');
     document.querySelectorAll('#paper .v').forEach(fit);
-    document.querySelectorAll('#paper .sp2').forEach(function (e) { for (var z = 14; z > 8.5 && e.scrollHeight > e.clientHeight + 1; z -= .3) e.style.fontSize = z + 'px'; });
+    document.querySelectorAll('#paper .sp2').forEach(function (e) { for (var z = 14; z > 11 && e.scrollHeight > e.clientHeight + 1; z -= .3) e.style.fontSize = z + 'px';
+      if (e.scrollHeight <= e.clientHeight + 1) return; /* 789 — 11px 아래로 줄이지 않고 별지로 넘긴다 */
+      var n = e.children.length, x = document.createElement('section'); x.className = 'pg ct spx'; x.innerHTML = '<header><h3>별지 특약사항</h3><p>' + UF.T[TY].t + ' · ' + esc(get('sign')) + '</p></header><div class="sp">' + e.innerHTML + '</div><p class="ld2" style="margin-top:14px">위 특약사항은 계약서와 한 몸이며, 당사자가 확인하고 장마다 간인한다.</p><div class="no">별지 특약</div>'; e.innerHTML = '<div>별지 특약사항과 같다. (모두 ' + n + '개 항)</div>'; e.style.fontSize = '14px'; e.parentNode.parentNode.insertBefore(x, e.parentNode.nextSibling); });
     document.querySelectorAll('#paper .ct').forEach(function (s) { var k = s.querySelector('.no'), l = k.previousElementSibling; s.style.zoom = ''; s.dataset.over = l.offsetTop + l.offsetHeight > k.offsetTop - 4 ? 1 : ''; if (s.dataset.over) s.style.fontSize = '12.6px'; });
     count(); scale();
   }
@@ -305,7 +351,7 @@
     $('sum').innerHTML = '<h2>공개 자료로 채웠습니다</h2><dl>' + rows.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl>'
       + (GEN && PL.length > 1 && BN.length ? '<p>' + esc(BN.map(function (i) { return jb(PL[i], i); }).join(', ')) + '에 건물이 있습니다.' + (BN.length > 1 ? ' <b>계약서와 확인설명서에는 ' + esc(jb(PL[BN[0]], BN[0])) + ' 건물만 들어갔으니 나머지는 특약에 적어 주세요.</b>' : ' 계약서와 확인설명서에 넣었습니다.') + '</p>' : '') + (BX.length && GEN ? '<p>' + esc(BX.map(jb).join(', ')) + '은 건물이 있는지 받지 못했습니다. 건축물대장을 확인해 주세요.</p>' : '')
       + (no.length && u && u.dongs ? noDong(u) : no.length ? '<p>' + no.join(', ') + '을 찾지 못해 비워 뒀습니다. 동·호수를 확인해 주세요.</p>' : '') + (M.permit ? '<p>토지거래허가구역입니다. 확인설명서에 표시하고 특약에 허가 조건을 넣었습니다.</p>' : '')
-      + (OFF.f20 && UF.T[TY].conf ? '<p>직거래 계약서입니다. 확인설명서는 넣지 않았습니다.</p>' : !UF.T[TY].conf ? '<p>' + UF.T[TY].n + ' 계약에는 확인설명서가 붙지 않습니다.</p>' : '<p>확인설명서: <b>' + (KIND === 'land' ? '토지 [Ⅲ]' : isII() ? '비주거용 [Ⅱ]' : '주거용 [Ⅰ]') + '</b> · 법정 서식에서 쓰는 쪽만 넣고, 뒤쪽 작성방법 안내는 뺐습니다.</p>' + (KIND === 'ot' ? '<div class="sw" role="group" aria-label="오피스텔 쓰임"><button type="button" data-ot="live"' + (OT === 'live' ? ' class="on"' : '') + '>주거용으로 쓴다</button><button type="button" data-ot="work"' + (OT === 'work' ? ' class="on"' : '') + '>업무용으로 쓴다</button></div>' : '') + (KIND === 'ot' && V['fee.rate'] === '0.5%' ? '<p>중개보수 0.5%는 부엌·화장실·욕실을 갖춘 전용 85㎡ 이하 오피스텔 기준입니다. 갖추지 않았으면 0.9% 이내입니다.</p>' : KIND !== 'house' ? '<p>중개보수는 0.9% 이내에서 협의합니다. 지금은 상한으로 넣었습니다.</p>' : '') + (KIND !== 'house' && TY !== 'lease' && UF.T[TY].conf ? '<p>취득세는 일반 세율(4% · 0.2% · 0.4%)입니다. 중과 여부는 확인해 주세요.</p>' : '') + '<p>' + (V.drate ? '대지권 비율은 공개 자료로 넣었습니다. 소유자·근저당은' : GEN ? '소유자·근저당은' : '대지권·소유자·근저당은') + ' 등기부를 떼야 알 수 있어 비워 뒀습니다.</p>');
+      + (OFF.f20 && UF.T[TY].conf ? '<p>직거래 계약서입니다. 확인설명서는 넣지 않았습니다.</p>' : !UF.T[TY].conf ? '<p>' + UF.T[TY].n + ' 계약에는 확인설명서가 붙지 않습니다.</p>' : '<p>확인설명서: <b>' + (KIND === 'land' ? '토지 [Ⅲ]' : isII() ? '비주거용 [Ⅱ]' : '주거용 [Ⅰ]') + '</b> · 법정 서식에서 쓰는 쪽만 넣고, 뒤쪽 작성방법 안내는 뺐습니다.</p>' + (KIND === 'ot' ? '<div class="sw" role="group" aria-label="오피스텔 쓰임"><button type="button" data-ot="live"' + (OT === 'live' ? ' class="on"' : '') + '>주거용으로 쓴다</button><button type="button" data-ot="work"' + (OT === 'work' ? ' class="on"' : '') + '>업무용으로 쓴다</button></div>' : '') + (KIND === 'ot' && V['fee.rate'] === '0.5%' ? '<p>중개보수 0.5%는 부엌·화장실·욕실을 갖춘 전용 85㎡ 이하 오피스텔 기준입니다. 갖추지 않았으면 0.9% 이내입니다.</p>' : KIND !== 'house' ? '<p>중개보수는 0.9% 이내에서 협의합니다. 지금은 상한으로 넣었습니다.</p>' : '') + taxT() + farmN() + '<p>' + (V.drate ? '대지권 비율은 공개 자료로 넣었습니다. 소유자·근저당은' : GEN ? '소유자·근저당은' : '대지권·소유자·근저당은') + ' 등기부를 떼야 알 수 있어 비워 뒀습니다.</p>');
     [].forEach.call($('sum').querySelectorAll('[data-ot]'), function (b) { b.onclick = function () { OT = b.dataset.ot; summary(build()); draw(); }; });
   }
   $('fm').addEventListener('submit', function (e) {
@@ -390,10 +436,9 @@
   /* 777 — 먼저 무엇을 꺼낼지, 그다음 계약 종류 */
   $('outs').addEventListener('change', function (e) { var k = e.target.dataset.out; if (e.target.checked) delete OFF[k]; else OFF[k] = 1; tyView(); if (G && !$('out').hidden) { if (k === 'pack') attach(G.q); attList(); redraw(); attList(); } });
   $('types').addEventListener('change', function (e) { TY = e.target.value; OV = {}; OM = {}; tyView(); who(); certPut(); if (G && !$('out').hidden) { summary(build()); redraw(); attList(); } });
-  document.querySelector('[name=exf][value=' + EXF + ']').checked = true;
-  $('exF').addEventListener('change', function (e) { EXF = e.target.value; try { localStorage.setItem('kts_exform', EXF); } catch (x) { } who(); again(); });
+  $('exF').addEventListener('change', function (e) { FSEL[fk()] = e.target.value; try { localStorage.setItem(FKEY[fk()], e.target.value); } catch (x) { } who(); again(); });
   function tyView() {
-    $('exQ').hidden = !isX();
+    var X = isX(), has = X || !!window.KTS_TPL[TY] && TY !== 'lb'; $('exQ').hidden = !has; if (has) { document.querySelector('[name=exf][value=' + FSEL[fk()] + ']').checked = true; $('exT').textContent = (X ? '교환' : TY === 'sale' ? '매매' : '임대차') + '계약서 양식'; $('exP').textContent = X ? '당사자용' : '원본 양식'; $('exPs').textContent = X ? '쓰시던 양식 · 1장' : '중개사 칸 있음 · 1장'; $('exW').textContent = X ? '중개사용' : '새 양식'; $('exWs').textContent = '중개사 칸 · 2장'; }
     var F = UF.T[TY]; [].forEach.call(document.querySelectorAll('#fm [data-t]'), function (x) { x.hidden = x.dataset.t.split(' ').indexOf(TY) < 0; });
     $('lPrice').textContent = F.price; $('lDep').textContent = F.dep; $('lBal').textContent = F.bal; $('lSign').textContent = F.sign; $('lLoan').textContent = isX() ? '이 물건 융자 (승계할 금액)' : '융자 (채권최고액)'; $('lWho').textContent = F.a + ' · ' + F.b + (TY === 'sale' || isX() ? ' · 융자' : '');
     [].forEach.call(document.querySelectorAll('.rA'), function (x) { x.textContent = F.a; }); [].forEach.call(document.querySelectorAll('.rB'), function (x) { x.textContent = F.b; });
