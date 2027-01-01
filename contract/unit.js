@@ -262,6 +262,9 @@
 
   /* ---------- 시작 ---------- */
   function say(t) { $('msg').textContent = t || ''; }
+  /* 786 — 그 동이 이 지번에 아예 없을 때: 있는 동을 알려 준다(201, 202 … 265 → 201~265동) */
+  function runs(D) { var o = []; D.map(Number).forEach(function (n) { var l = o[o.length - 1]; if (l && n === l[1] + 1) l[1] = n; else o.push([n, n]); }); return o.slice(0, 8).map(function (x) { return x[0] === x[1] ? x[0] : x[0] + '~' + x[1]; }).join(', ') + '동' + (o.length > 8 ? ' 등' : ''); }
+  function noDong(u) { return '<p><b>이 지번에는 ' + esc(u.dong) + '동이 없습니다.</b> 건축물대장에 있는 동은 ' + runs(u.dongs) + '입니다. 지번이나 동을 확인해 주세요. 전용면적은 비워 뒀습니다.</p>'; }
   function summary(r) {
     var u = G && G.unit, rows = [], no = [];
     rows.push(['물건', get('addr')]); if (V.exar) rows.push(['전용면적', V.exar + (V.pub ? ' · 공용 ' + V.pub : '')]); else if (!GEN) no.push('전용면적'); else rows.push(['토지', PL.length + '필지 · ' + (V.gsum || '')]);
@@ -269,7 +272,7 @@
     if (r.p) rows.push([UF.T[TY].price, wonT(r.p) + (TY === 'sale' ? ' · 잔금 ' + wonT(r.bal) : TY === 'lease' && r.W.rent ? ' · 월 ' + wonT(r.W.rent) : '')]);
     if (isX() && V['x.diff']) rows.push(['보충금', r.W.diff ? V['x.who'] + '이 ' + V['x.to'] + '에게 ' + V['x.diff'] : '없음 (같은 값)']); if (WHO !== 'none' && V['fee.amt']) rows.push(['중개보수', V['fee.rate'] + ' · ' + V['fee.amt'] + ' (상한 기준)']);
     $('sum').innerHTML = '<h2>공개 자료로 채웠습니다</h2><dl>' + rows.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl>'
-      + (no.length ? '<p>' + no.join(', ') + '을 찾지 못해 비워 뒀습니다. 동·호수를 확인해 주세요.</p>' : '') + (M.permit ? '<p>토지거래허가구역입니다. 확인설명서에 표시하고 특약에 허가 조건을 넣었습니다.</p>' : '')
+      + (no.length && u && u.dongs ? noDong(u) : no.length ? '<p>' + no.join(', ') + '을 찾지 못해 비워 뒀습니다. 동·호수를 확인해 주세요.</p>' : '') + (M.permit ? '<p>토지거래허가구역입니다. 확인설명서에 표시하고 특약에 허가 조건을 넣었습니다.</p>' : '')
       + (OFF.f20 && UF.T[TY].conf ? '<p>직거래 계약서입니다. 확인설명서는 넣지 않았습니다.</p>' : !UF.T[TY].conf ? '<p>' + UF.T[TY].n + ' 계약에는 확인설명서가 붙지 않습니다.</p>' : '<p>확인설명서: <b>' + (KIND === 'land' ? '토지 [Ⅲ]' : isII() ? '비주거용 [Ⅱ]' : '주거용 [Ⅰ]') + '</b></p>' + (KIND === 'ot' ? '<div class="sw" role="group" aria-label="오피스텔 쓰임"><button type="button" data-ot="live"' + (OT === 'live' ? ' class="on"' : '') + '>주거용으로 쓴다</button><button type="button" data-ot="work"' + (OT === 'work' ? ' class="on"' : '') + '>업무용으로 쓴다</button></div>' : '') + (KIND === 'ot' && V['fee.rate'] === '0.5%' ? '<p>중개보수 0.5%는 부엌·화장실·욕실을 갖춘 전용 85㎡ 이하 오피스텔 기준입니다. 갖추지 않았으면 0.9% 이내입니다.</p>' : KIND !== 'house' ? '<p>중개보수는 0.9% 이내에서 협의합니다. 지금은 상한으로 넣었습니다.</p>' : '') + (KIND !== 'house' && TY !== 'lease' && UF.T[TY].conf ? '<p>취득세는 일반 세율(4% · 0.2% · 0.4%)입니다. 중과 여부는 확인해 주세요.</p>' : '') + '<p>' + (V.drate ? '대지권 비율은 공개 자료로 넣었습니다. 소유자·근저당은' : GEN ? '소유자·근저당은' : '대지권·소유자·근저당은') + ' 등기부를 떼야 알 수 있어 비워 뒀습니다.</p>');
     [].forEach.call($('sum').querySelectorAll('[data-ot]'), function (b) { b.onclick = function () { OT = b.dataset.ot; summary(build()); draw(); }; });
   }

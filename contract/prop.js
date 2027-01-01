@@ -324,6 +324,27 @@
       return { st: 'OK', items: it };
     }).catch(function () { return { st: 'ERR' } });
   }
+  /* 786 — 그 호를 못 찾았을 때만: 표제부를 끝까지 읽어 '그 동' 자체가 이 지번에 있는지 본다.
+     다 읽었고 숫자 동이 있는데 그 동만 없을 때만 목록을 돌려준다(덜 읽었으면 null — 없다고 단정하지 않는다) */
+  function dongsOf(pnu, dong) {
+    var k = dgk(); if (!pnu || !dong || !k) return Promise.resolve(null);
+    var all = [], got = 0, n = 0;
+    function page(p) {
+      var url = DG + '/getBrTitleInfo?serviceKey=' + ((k.indexOf('%') >= 0) ? k : encodeURIComponent(k)) + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10)
+        + '&platGbCd=' + (pnu.charAt(10) === '2' ? '1' : '0') + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&_type=json&numOfRows=100&pageNo=' + p;
+      return fetch((g.KTS_GOV ? g.KTS_GOV.dg(url) : url), { headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (j) {
+        var b = j.response.body, it = (b.items || {}).item || []; if (!Array.isArray(it)) it = [it];
+        got += it.length; it.forEach(function (x) { var d = nDong(x.dongNm); if (d) all.push(d); });
+        if (got >= +b.totalCount) return true;
+        return it.length && ++n < 5 ? page(p + 1) : false;
+      });
+    }
+    return page(1).then(function (done) {
+      if (!done || all.indexOf(nDong(dong)) >= 0) return null;
+      var N = all.filter(function (x, i) { return /^\d+$/.test(x) && all.indexOf(x) === i; }).sort(function (a, b) { return a - b; });
+      return N.length ? N : null;
+    }).catch(function () { return null; });
+  }
   function expos(pnu, P) {
     var k = dgk();
     if (!pnu || !P || !P.ho || !k) return Promise.resolve({ st: 'FAIL' });
@@ -478,7 +499,8 @@
             if (e.st === 'OK') { base.unit.area = e.area; base.unit.pubArea = e.pubArea; base.unit.purps = e.purps; base.unit.struct = e.struct; base.unit.flr = e.flr; }
             if (pr) { base.unit.price = pr.price; base.unit.priceYr = pr.year; }
             base.ms = Date.now() - t0;
-            return base;
+            if (base.unit.st === 'OK' || !AP.dong) return base;
+            return dongsOf(pnu, AP.dong).then(function (D) { if (D) base.unit.dongs = D; base.ms = Date.now() - t0; return base; });
           });
         });
       });
