@@ -173,7 +173,8 @@
   }
   function redraw() { var v = $('view'), y = v.scrollTop, x = v.scrollLeft; draw(); v.scrollTop = y; v.scrollLeft = x; if (cur && !$('ed').hidden) { cur = document.querySelector('#paper [data-k="' + cur.dataset.k + '"]'); if (cur) cur.classList.add('on'); } }
   function packOf(a, my) {
-    var w = $('work'), t0 = Date.now(); if (w.dataset.q !== a) { w.dataset.q = a; w.src = '/kakao/?q=' + encodeURIComponent(a); }
+    var w = $('work'), t0 = Date.now(); if (w.dataset.q !== a) { w.dataset.q = a; try { w.contentWindow.KTSK.pack = null; } catch (e) { }   /* 앞 주소 화면의 서류가 딸려 오지 않게 */
+      w.src = '/kakao/?q=' + encodeURIComponent(a); }
     return new Promise(function (ok, no) { (function tick() { if (my !== aseq) return no(0); var K = null, l = 'wait'; try { K = w.contentWindow.KTSK; l = K && K.pack ? K.pack.left() : 'wait'; } catch (e) { } if (l === '') return ok(K.pack); if (l === 'err' || Date.now() - t0 > 60000) { w.dataset.q = ''; return no(1); } setTimeout(tick, 300); })(); });
   }
   function attach(a) {
@@ -228,6 +229,7 @@
     if (p && (TY === 'sale' || TY === 'lease') && dep + mid > p) { say('계약금과 중도금을 더한 값이 전체 금액보다 큽니다.'); $('dep').focus(); return; }
     try { var bk = {}; ['co', 'cn', 'cr', 'ct', 'ca'].forEach(function (i) { bk[i] = $(i).value.trim(); }); localStorage.setItem(BK, JSON.stringify(bk)); } catch (x) { }
     if (G && G.q !== a) { OV = {}; OM = {}; }
+    if (G && G.q !== a) { ++aseq; attDrop(function () { return true; }); AT = {}; $('attM').textContent = ''; $('out').hidden = true; $('act').hidden = true; }   /* 새 주소: 앞 물건 서류를 먼저 치운다 */
     $('go').disabled = true; say('토지대장·건축물대장·공시가격을 찾고 있습니다…');
     var P = G && G.q === a ? Promise.resolve(G) : window.KTS_GB.lookup(a);
     P.then(function (r) {
