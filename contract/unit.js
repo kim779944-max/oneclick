@@ -223,7 +223,9 @@
   function wrap2(s) { var i, m = Math.floor(s.length / 2), a = s.lastIndexOf(' ', m), b = s.indexOf(' ', m); i = a < 0 ? b : b < 0 ? a : (m - a < b - m ? a : b); return i < 0 ? s : s.slice(0, i) + '\n' + s.slice(i + 1); }
   function fit(e) {   /* 칸보다 길면 두 줄, 그래도 길면 글씨를 줄인다 */
     var fs = +e.dataset.fs, t = get(e.dataset.k), min = 8; e.textContent = t; e.style.fontSize = fs + 'px';
-    var over = function () { return e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1; };
+    /* 790 — 오른쪽 맞춤 칸은 왼쪽으로 넘쳐 잘려도 scrollWidth 가 모른다 → 글자 폭을 직접 잰다 */
+    var rr = e.classList.contains('rr') && e.closest('.pf'), rg = document.createRange();
+    var over = function () { if (rr) { rg.selectNodeContents(e); if (rg.getBoundingClientRect().width / (e.getBoundingClientRect().width / e.offsetWidth || 1) > e.clientWidth - 1) return true; } return e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1; };
     if (over() && t.indexOf('\n') < 0 && e.clientHeight > 24 && t.indexOf(' ') > 0) { e.textContent = wrap2(t); }
     while (over() && fs > min) { fs -= .4; e.style.fontSize = fs + 'px'; }
   }
