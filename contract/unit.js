@@ -182,9 +182,18 @@
 
   /* ---------- 776 · 계약서 뒤에 붙는 공부 서류 ----------
      /kakao/ 를 뒤에서 같은 주소로 열어(KTSK.pack) 나온 쪽을 그림으로 받는다. 무료 회원은 열람만 — 저장·인쇄에는 계약서와 확인설명서만 나간다 */
-  var ATT = [], AT = {}, aseq = 0, OFF = {}, TOP = [['deedc', '계약서'], ['f20', '확인설명서']], KEYS = [['deed', '등기부'], ['land', '토지대장'], ['bldg', '건축물대장'], ['useplan', '토지이용계획'], ['jijeok', '지적도'], ['cert', '공제증서']];
+  var ATT = [], AT = {}, aseq = 0, OFF = {}, TOP = [['deedc', '계약서'], ['f20', '확인설명서']], KEYS = [['deed', '등기부'], ['land', '토지대장'], ['bldg', '건축물대장'], ['useplan', '토지이용계획'], ['jijeok', '지적도'], ['air', '항공지도'], ['cert', '공제증서']];
   function paid() { try { return !!window.KtsShell.lock.isPaid(); } catch (e) { return false; } }
-  function attList() { $('attL').innerHTML = TOP.filter(function (k) { return k[0] !== 'f20' || UF.T[TY].conf; }).concat(KEYS.filter(function (k) { return k[0] === 'cert' ? WHO === 'pro' && UF.T[TY].conf : !OFF.pack; })).map(function (k) { var top = k[0] === 'deedc' || k[0] === 'f20', n = top ? document.querySelectorAll(k[0] === 'f20' ? '#paper .lg' : '#paper .ct').length || (k[0] === 'f20' ? (KIND === 'land' ? 2 : isII() ? 3 : 4) : 2) : ATT.filter(function (a) { return a.k === k[0]; }).length, on = !OFF[k[0]], t = n ? n + '장' : AT[k[0]] || (k[0] === 'deed' ? '떼면 붙음' : k[0] === 'cert' ? '안 넣음' : '대기'); return '<li' + (n && on ? ' class="ok"' : '') + '><label><input type="checkbox" data-pick="' + k[0] + '"' + (on ? ' checked' : '') + (k[0] === 'f20' && WHO === 'pro' ? ' disabled' : '') + '><span>' + k[1] + '</span><i>' + t + '</i></label></li>'; }).join(''); }
+  function attList() { $('attL').innerHTML = TOP.filter(function (k) { return k[0] !== 'f20' || UF.T[TY].conf; }).concat(KEYS.filter(function (k) { return k[0] === 'cert' ? WHO === 'pro' && UF.T[TY].conf : !OFF.pack; })).map(function (k) { var top = k[0] === 'deedc' || k[0] === 'f20', n = top ? document.querySelectorAll(k[0] === 'f20' ? '#paper .lg' : '#paper .ct').length || (k[0] === 'f20' ? (KIND === 'land' ? 2 : isII() ? 3 : 4) : 2) : ATT.filter(function (a) { return a.k === k[0]; }).length, on = !OFF[k[0]], t = n ? n + '장' : AT[k[0]] || (k[0] === 'deed' ? '떼면 붙음' : k[0] === 'cert' ? '안 넣음' : '대기'); return '<li' + (n && on ? ' class="ok"' : '') + '><label><input type="checkbox" data-pick="' + k[0] + '"' + (on ? ' checked' : '') + (k[0] === 'f20' && WHO === 'pro' ? ' disabled' : '') + '><span>' + k[1] + '</span><i>' + t + '</i></label></li>'; }).join(''); tabs(); }
+  /* 784 — 종이 위에 나온 서류와 장수, 누르면 그 장으로 (대표님: '전에는 나오는것이 표시가 됗는데') */
+  function kindOf(e) { return e.dataset.at ? (ATT[+e.dataset.at] || {}).k : e.classList.contains('lg') ? 'f20' : 'deedc'; }
+  function tabs() {
+    var P = [].map.call(document.querySelectorAll('#paper .pg'), kindOf), h = TOP.concat(KEYS).map(function (k) { var n = P.filter(function (x) { return x === k[0]; }).length, w = !OFF[k[0]] && !OFF.pack && /중$/.test(AT[k[0]] || '') ? AT[k[0]] : ''; return n ? '<button type="button" data-go="' + k[0] + '">' + k[1] + ' <i>' + n + '장</i></button>' : w ? '<span>' + k[1] + ' <i>' + w + '</i></span>' : ''; }).join('');
+    if ($('tabs').innerHTML !== h) { var x = $('tabs').scrollLeft; $('tabs').innerHTML = h; $('tabs').scrollLeft = x; } tabOn();
+  }
+  function tabOn() { var v = $('view').getBoundingClientRect(), now = '', B; [].some.call(document.querySelectorAll('#paper .pg'), function (e) { var r = e.getBoundingClientRect(); if (r.bottom > Math.max(v.top, 0) + 80) { now = kindOf(e); return true; } }); [].forEach.call($('tabs').querySelectorAll('button'), function (b) { var o = b.dataset.go === now; b.classList.toggle('on', o); if (o) B = b; }); if (B && B.dataset.go !== tabOn.k) { tabOn.k = B.dataset.go; $('tabs').scrollLeft = B.offsetLeft - 40; } }
+  $('view').addEventListener('scroll', tabOn, { passive: true }); window.addEventListener('scroll', tabOn, { passive: true });
+  $('tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-go]'), t; if (!b) return; [].some.call(document.querySelectorAll('#paper .pg'), function (x) { if (kindOf(x) === b.dataset.go) { t = x; return true; } }); if (!t) return; var v = $('view'); if (v.scrollHeight > v.clientHeight + 4) v.scrollTop += t.getBoundingClientRect().top - v.getBoundingClientRect().top - 8; else window.scrollBy(0, t.getBoundingClientRect().top - $('tabs').getBoundingClientRect().bottom - 8); tabOn(); });
   function attDrop(f) { ATT = ATT.filter(function (a) { if (f(a)) { URL.revokeObjectURL(a.url); return false; } return true; }); }
   function attAdd(k, P, my) {
     var out = [];
@@ -192,7 +201,7 @@
       if (my !== aseq) return; ATT = ATT.concat(out); var o = KEYS.map(function (z) { return z[0]; }); ATT.sort(function (a, b) { return o.indexOf(a.k) - o.indexOf(b.k); }); attList(); redraw();
     });
   }
-  function redraw() { var v = $('view'), y = v.scrollTop, x = v.scrollLeft; draw(); v.scrollTop = y; v.scrollLeft = x; if (cur && !$('ed').hidden) { cur = document.querySelector('#paper [data-k="' + cur.dataset.k + '"]'); if (cur) cur.classList.add('on'); } }
+  function redraw() { var v = $('view'), y = v.scrollTop, x = v.scrollLeft; draw(); setTimeout(tabs); v.scrollTop = y; v.scrollLeft = x; if (cur && !$('ed').hidden) { cur = document.querySelector('#paper [data-k="' + cur.dataset.k + '"]'); if (cur) cur.classList.add('on'); } }
   function packOf(a, my) {
     var w = $('work'), t0 = Date.now(); if (w.dataset.q !== a) { w.dataset.q = a; try { w.contentWindow.KTSK.pack = null; } catch (e) { }   /* 앞 주소 화면의 서류가 딸려 오지 않게 */
       w.src = '/kakao/?q=' + encodeURIComponent(a); }
@@ -200,21 +209,21 @@
   }
   function attach(a) {
     var my = ++aseq; if (OFF.pack) { attDrop(function (x) { return x.k !== 'cert' && (x.k !== 'deed' || x.q !== a); }); AT = {}; attList(); $('attM').textContent = ''; return; }
-    attDrop(function (x) { return x.k !== 'cert' && (x.k !== 'deed' || x.q !== a); }); AT = { land: '찾는 중', bldg: '찾는 중', useplan: '찾는 중', jijeok: '찾는 중' }; attList(); $('attM').textContent = '공부 서류를 만들고 있습니다. 그동안 계약서를 먼저 고치셔도 됩니다.';
+    attDrop(function (x) { return x.k !== 'cert' && (x.k !== 'deed' || x.q !== a); }); AT = { land: '찾는 중', bldg: '찾는 중', useplan: '찾는 중', jijeok: '찾는 중', air: '찾는 중' }; attList(); $('attM').textContent = '공부 서류를 만들고 있습니다. 그동안 계약서를 먼저 고치셔도 됩니다.';
     if (GEN && PL.length > 1) { manyPack(a, my); return; }
     packOf(a, my).then(function (P) {
       try { var q = P.quota(); if (q && q.st === 'ok') { G.quota = q; summary(build()); } } catch (e) { }
-      return KEYS.slice(1, 5).reduce(function (p, k) { return p.then(function () { AT[k[0]] = '만드는 중'; attList(); return P.pages([k[0]]).then(function (L) { if (!L.length) { AT[k[0]] = '없음'; attList(); return; } return attAdd(k[0], L, my); }).catch(function (e) { if (my === aseq) { AT[k[0]] = e && e.message === 'ho' ? '호 확인 필요' : '받지 못함'; attList(); } }); }); }, Promise.resolve());
-    }).then(function () { if (my === aseq) attSay(); }, function (e) { if (my !== aseq || !e) return; KEYS.slice(1, 5).forEach(function (k) { AT[k[0]] = '받지 못함'; }); attList(); $('attM').textContent = '공부 서류를 받지 못했습니다. [계약서 만들기]를 다시 눌러 주세요.'; });
+      return KEYS.slice(1, 6).reduce(function (p, k) { return p.then(function () { AT[k[0]] = '만드는 중'; attList(); return P.pages([k[0]]).then(function (L) { if (!L.length) { AT[k[0]] = '없음'; attList(); return; } return attAdd(k[0], L, my); }).catch(function (e) { if (my === aseq) { AT[k[0]] = e && e.message === 'ho' ? '호 확인 필요' : '받지 못함'; attList(); } }); }); }, Promise.resolve());
+    }).then(function () { if (my === aseq) attSay(); }, function (e) { if (my !== aseq || !e) return; KEYS.slice(1, 6).forEach(function (k) { AT[k[0]] = '받지 못함'; }); attList(); $('attM').textContent = '공부 서류를 받지 못했습니다. [계약서 만들기]를 다시 눌러 주세요.'; });
   }
   function manyPack(a, my) {   /* 여러 필지: 원클릭 발급 묶음으로 한 번에 */
     var w = $('work'), t0 = Date.now(); w.dataset.q = ''; try { w.contentWindow.KTSK.pack = null; } catch (e) { } w.src = '/kakao/?hanbang=1';
     (function tick() { if (my !== aseq) return; var P = null; try { P = w.contentWindow.KTSK.pack; } catch (e) { } if (!P || !P.many) { if (Date.now() - t0 > 40000) fail(); else setTimeout(tick, 300); return; }
       P.many(PL.map(function (x) { return x.addr; }), function (i, n) { if (my === aseq) $('attM').textContent = '공부 서류를 만들고 있습니다. 필지 담는 중 ' + i + '/' + n; }).then(function (L) {
-        var by = { '토지·임야대장': 'land', '건축물대장': 'bldg', '토지이용계획확인서': 'useplan', '지적도·임야도': 'jijeok' };
-        return KEYS.slice(1, 5).reduce(function (p, k) { return p.then(function () { var A = L.filter(function (x) { return by[x.name] === k[0]; }); AT[k[0]] = A.length ? '만드는 중' : '없음'; attList(); return A.length ? attAdd(k[0], A, my) : 0; }); }, Promise.resolve()); }).then(function () { if (my === aseq) attSay(); }, function () { if (my === aseq) fail(); });
+        var by = { '토지·임야대장': 'land', '건축물대장': 'bldg', '토지이용계획확인서': 'useplan', '지적도·임야도': 'jijeok', '항공지도': 'air' };
+        return KEYS.slice(1, 6).reduce(function (p, k) { return p.then(function () { var A = L.filter(function (x) { return by[x.name] === k[0]; }); AT[k[0]] = A.length ? '만드는 중' : '없음'; attList(); return A.length ? attAdd(k[0], A, my) : 0; }); }, Promise.resolve()); }).then(function () { if (my === aseq) attSay(); }, function () { if (my === aseq) fail(); });
     })();
-    function fail() { KEYS.slice(1, 5).forEach(function (k) { if (!ATT.some(function (a) { return a.k === k[0]; })) AT[k[0]] = '받지 못함'; }); attList(); $('attM').textContent = '공부 서류를 받지 못했습니다. [만들기]를 다시 눌러 주세요.'; }
+    function fail() { KEYS.slice(1, 6).forEach(function (k) { if (!ATT.some(function (a) { return a.k === k[0]; })) AT[k[0]] = '받지 못함'; }); attList(); $('attM').textContent = '공부 서류를 받지 못했습니다. [만들기]를 다시 눌러 주세요.'; }
   }
   function attSay() { $('attM').textContent = !ATT.length ? '공부 서류를 받지 못했습니다.' : paid() ? '계약서와 함께 저장·인쇄됩니다.' : '공부 서류는 열람만 됩니다. 등기부를 저장해야 함께 저장됩니다.'; }
   $('attL').addEventListener('change', function (e) {   /* 776 — 대표님 '선택적으로': 묶음에 넣을 서류를 고른다 */
