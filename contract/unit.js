@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var $ = function (i) { return document.getElementById(i); }, BK = 'kts_unit_broker_v1';
-  var V = {}, OV = {}, M = {}, OM = {}, G = null, zoom = 0, cur = null, KIND = 'house', OT = 'live', TY = 'sale', UF = window.KTS_UF;   /* KIND: house 주택 · ot 오피스텔 · shop 상가·업무·공장   OT: 오피스텔을 live 주거용 / work 업무용으로 */
+  var V = {}, OV = {}, M = {}, OM = {}, G = null, zoom = 0, cur = null, KIND = 'house', OT = 'live', TY = 'sale', UF = window.KTS_UF, WHO = '', BR = null, GEN = false, PL = [], PRE = null;   /* WHO: pro 개설 공인중개사 · none 직거래   GEN: 호가 없는 땅·일반건물   PL: 필지 목록 */   /* KIND: house 주택 · ot 오피스텔 · shop 상가·업무·공장   OT: 오피스텔을 live 주거용 / work 업무용으로 */
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var cm = function (n) { return Number(n).toLocaleString('ko-KR'); }, cut = function (n) { return Math.floor(n * 100 + 1e-6) / 100; };
   var py = function (m) { return cut(m / 3.305785).toFixed(2) + '평'; };
@@ -34,6 +34,7 @@
   function acq(p) { return p <= 6e8 ? 1 : p > 9e8 ? 3 : Math.round((p / 1e8 * 2 / 3 - 3) * 100) / 100; }
 
   /* ---------- 값 채우기 ---------- */
+  var FARM = /^(전|답|과|과수원)$/;
   function build() {
     var I = function (i) { return $(i).value.trim(); }, u = (G && G.unit) || {}, b = (G && G.bld && G.bld.st === 'OK' && G.bld.items && G.bld.items[0]) || {}, tj = (G && G.toji) || {}, ch = (G && G.char) || {}, pr = (G && G.price) || {};
     var A = window.KTS_ADDR.parse(I('addr')), p = won(I('price')), W = { p: p, loan: won(I('loan')), ten: won(I('ten')), op: won(I('oprice')), ol: won(I('oloan')), ot: won(I('oten')), rent: won(I('rent')) }, dep = 0, mid = 0, bal = 0, loan = won(I('loan')), live = $('live').value;
@@ -45,19 +46,24 @@
     var flr = String(u.flr || '').replace(/[^0-9지하B]/g, '') || A.floor || '', land = +(tj.lndpclAr || ch.lndpclAr || 0), jm = ch.lndcgrCodeNm || tj.lndcgrCodeNm || '';
     var unit = [nm, A.dong ? '제' + A.dong + '동' : '', flr ? '제' + flr + '층' : '', A.ho ? '제' + (A.hoRaw || A.ho + '호') : ''].filter(Boolean).join(' ');
     var st = u.struct || b.strctCdNm || '', use = u.purps || b.mainPurpsCdNm || '', zs = ((G && G.use) || []).filter(function (x) { return /포함/.test(x.cnflc || ''); }).map(function (x) { return x.nm; }).filter(Boolean);
+    if (GEN) {
+      land = PL.reduce(function (a, x) { return a + (+x.area || 0); }, 0) || land; land = Math.round(land * 100) / 100; var more = PL.length > 1 ? ' 외 ' + (PL.length - 1) + '필지' : '', mk = PL.map(function (x) { return x.mok; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }); if (mk.length) jm = mk.join(', ');
+      base = base + more; nm = ''; unit = ''; PL.forEach(function (x, i) { s('g' + i + '.a', x.addr); s('g' + i + '.m', x.mok); s('g' + i + '.r', x.area ? cm(x.area) + '㎡' : ''); s('g' + i + '.z', x.zone); });
+      s('gsum', land ? cm(land) + '㎡ (' + py(land) + ')' : ''); if (use) { s('gb', [st, use, b.grndFlrCnt ? '지상 ' + b.grndFlrCnt + '층' : '', +b.totArea ? '연면적 ' + cm(cut(+b.totArea)) + '㎡' : ''].filter(Boolean).join(' · ')); if (+b.totArea) s('bldgArea', cm(cut(+b.totArea))); }
+    }
     s('base', base); s('unit', unit); s('b1', [b.strctCdNm, b.grndFlrCnt ? b.grndFlrCnt + '층' : '', b.mainPurpsCdNm].filter(Boolean).join(' '));
     var ap = String(b.useAprDay || '').trim(); if (/^\d{8}$/.test(ap)) s('apr', +ap.slice(0, 4) + '년 ' + (+ap.slice(4, 6)) + '월 ' + (+ap.slice(6)) + '일'); s('builtYear', /^\d{4}/.test(ap) ? ap.slice(0, 4) + '년' : '');
     s('exno', [flr ? '제' + flr + '층' : '', A.ho ? '제' + (A.hoRaw || A.ho + '호') : ''].filter(Boolean).join(' ')); s('exuse', [st, use].filter(Boolean).join(' · '));
     if (u.st === 'OK') { s('exar', cut(u.area) + '㎡ (' + py(u.area) + ')'); s('bldgArea', cut(u.area)); if (u.pubArea) s('pub', cut(u.pubArea) + '㎡'); }
     s('dland', [base.split(' ').slice(-2).join(' '), jm, land ? cm(land) + '㎡' : ''].filter(Boolean).join(' · '));
-    s('addr', [base, nm, window.KTS_ADDR.unitLabel(A)].filter(Boolean).join(' ')); if (land) s('land', cm(land)); s('jimokBook', jm); s('useBook', use); s('struct', st);
+    s('addr', [base, nm, GEN ? '' : window.KTS_ADDR.unitLabel(A)].filter(Boolean).join(' ')); if (land) s('land', cm(land)); s('jimokBook', jm); s('useBook', use); s('struct', st);
     /* 용도지역은 그 땅의 값만 — 토지특성(prposArea1Nm) 먼저, 없으면 이용계획 '포함'. '접함'은 옆 땅 것이라 쓰지 않는다 */
-    var ZN = /(주거|상업|공업|녹지|관리|농림|자연환경보전)지역$/, z = [ch.prposArea1Nm, ch.prposArea2Nm].filter(function (x) { return ZN.test(x || ''); }); if (!z.length) z = zs.filter(function (x) { return ZN.test(x); }); s('zone', z.join(', '));
+    var ZN = /(주거|상업|공업|녹지|관리|농림|자연환경보전)지역$/, z = [ch.prposArea1Nm, ch.prposArea2Nm].filter(function (x) { return ZN.test(x || ''); }); if (!z.length) z = zs.filter(function (x) { return ZN.test(x); }); if (GEN && PL.length > 1) z = PL.map(function (x) { return x.zone; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }); s('zone', z.join(', '));
     s('zone2', zs.filter(function (x) { return /(경관|고도|방화|방재|보호|취락|개발진흥|특정용도제한|복합용도)지구$/.test(x); }).join(', ')); s('zone3', zs.filter(function (x) { return /^(개발제한구역|도시자연공원구역|시가화조정구역|수산자원보호구역|도시혁신구역|복합용도구역|도시·군계획시설입체복합구역)$/.test(x); }).join(', ')); if (zs.indexOf('지구단위계획구역') >= 0) s('plan2', '지구단위계획구역');
     if (zs.some(function (x) { return /토지거래.*허가구역/.test(x); })) c('permit');
     if (String(b.rserthqkDsgnApplyYn) === '1') s('quake', '적용'); else if (String(b.rserthqkDsgnApplyYn) === '0') s('quake', '미적용'); s('quakeAbl', String(b.rserthqkAblty || '').trim());
     if (+b.rideUseElvtCnt > 0) c('fac.elev.yes'); if (+b.indrAutoUtcnt + +b.oudrAutoUtcnt + +b.indrMechUtcnt + +b.oudrMechUtcnt > 0) c('loc.park.shared');
-    var jg = +(pr.pblntfPclnd || ch.pblntfPclnd || 0); s('jiga', wonT(jg)); s('unitPrice', wonT(u.price));
+    var jg = +(pr.pblntfPclnd || ch.pblntfPclnd || 0); s('jiga', jg ? wonT(jg) + (GEN && PL.length > 1 ? ' (첫 필지)' : '') : ''); s('unitPrice', wonT(u.price));
     var qt = G && G.quota; if (qt && qt.st === 'ok') { s('drate', cm(qt.den) + '분의 ' + cm(qt.n)); if (qt.m2) { s('dshare', cm(qt.n) + '㎡ (' + py(qt.n) + ')'); s('landShare', cm(qt.n)); } }   /* 776 — 공개 자료의 대지권 비율 */
     /* 돈 */
     s('p.h', hanT(p)); s('p.w', wonT(p)); s('d.h', hanT(dep)); s('d.w', wonT(dep)); s('m.h', mid ? hanT(mid) : '해당 없음'); s('m.w', mid ? wonT(mid) : '0원'); s('b.h', hanT(bal)); s('b.w', wonT(bal));
@@ -67,21 +73,23 @@
     s('t.h', live === 'own' || live === 'empty' ? '해당 없음' : ''); s('t.w', live === 'own' || live === 'empty' ? '0원' : ''); s('t.d', live === 'own' ? '매도인 거주 중 (임차인 없음)' : live === 'empty' ? '비어 있음 (임차인 없음)' : live === 'rent' ? '임차인 있음' : '');
     s('right.rel', live === 'own' ? '· 매도인이 거주 중이며 임차인은 없음.' : live === 'empty' ? '· 비어 있으며 임차인은 없음.' : live === 'rent' ? '· 임차인이 거주 중임.' : '');
     if (live === 'own' || live === 'empty') c('renew.na');
-    KIND = /오피스텔/.test(use) ? 'ot' : /주택|아파트|연립|다세대/.test(use) || !use ? 'house' : 'shop'; var house = KIND === 'house';
-    if (p && use && UF.T[TY].conf) { var big = isX() ? Math.max(p, W.op) : p, f = TY === 'lease' ? feeL(p, W.rent, u.area) : house ? fee(big) : feeN(big, u.area); s('fee.rate', f.r + '%'); s('fee.amt', cm(f.w) + '원'); s('fee.won', cm(f.w) + '원 (부가세 별도)'); s('fee.sum', cm(f.w) + '원 (부가세 별도)'); s('fee.cost', '해당 없음'); s('fee.calc', cm(TY === 'lease' ? f.b : big) + '원 × ' + f.r + '%' + (f.cap ? ' (한도액)' : '')); s('fee.calc2', '해당 없음');
+    KIND = GEN && !use ? 'land' : /오피스텔/.test(use) ? 'ot' : /주택|아파트|연립|다세대/.test(use) || !use ? 'house' : 'shop'; var house = KIND === 'house';
+    if (p && (use || KIND === 'land') && UF.T[TY].conf) { var big = isX() ? Math.max(p, W.op) : p, f = TY === 'lease' ? feeL(p, W.rent, u.area) : house ? fee(big) : feeN(big, u.area); s('fee.rate', f.r + '%'); s('fee.amt', cm(f.w) + '원'); s('fee.won', cm(f.w) + '원 (부가세 별도)'); s('fee.sum', cm(f.w) + '원 (부가세 별도)'); s('fee.cost', '해당 없음'); s('fee.calc', cm(TY === 'lease' ? f.b : big) + '원 × ' + f.r + '%' + (f.cap ? ' (한도액)' : '')); s('fee.calc2', '해당 없음');
       if (TY === 'lease') { }
-      else if (!house) { s('tax.acq', 4); s('tax.rural', 0.2); s('tax.edu', 0.4); }
+      else if (!house) { var fm = PL.filter(function (x) { return FARM.test(x.mok); }).length; if (KIND !== 'land' || !fm) { s('tax.acq', 4); s('tax.rural', 0.2); s('tax.edu', 0.4); } else if (fm === PL.length) { s('tax.acq', 3); s('tax.rural', 0.2); s('tax.edu', 0.2); } }
       else if ($('one').checked) { var r = acq(p); s('tax.acq', r); s('tax.edu', Math.round(r * 10) / 100); s('tax.rural', u.st === 'OK' ? (u.area > 85 ? '0.2' : '0') : ''); } }
     s('fee.when', dT($('balD').value) ? dT($('balD').value) + ' (잔금일)' : '');
     if (house) c('chk.house2'); if (KIND === 'ot') c('chk.house3', 'use.biz'); if (KIND === 'shop') c(/공장|창고|지식산업/.test(use) ? 'use.ind' : /업무|사무/.test(use) ? 'use.biz' : 'use.com'); c(TY === 'lease' ? 'chk.lease' : 'chk.deal');
     var d = $('signD').value.split('-'); if (d.length === 3) { s('date.y', d[0]); s('date.m', +d[1]); s('date.d', +d[2]); }
     [['a.name', 'an'], ['a.tel', 'at'], ['a.addr', 'aa'], ['b.name', 'bn'], ['b.tel', 'bt'], ['b.addr', 'ba'], ['c.office', 'co'], ['c.name', 'cn'], ['c.reg', 'cr'], ['c.tel', 'ct'], ['c.addr', 'ca']].forEach(function (x) { s(x[0], I(x[1])); });
-    (UF.terms(TY, { live: house || (KIND === 'ot' && OT === 'live'), house: house, permit: M.permit, biz: !house }) || ['현 시설 상태의 매매로, 매수인은 현장과 공부(등기사항증명서, 건축물대장, 토지대장)를 확인하고 계약한다.',
+    (UF.terms(TY, { land: GEN && KIND === 'land', farm: PL.some(function (x) { return FARM.test(x.mok); }), loan: loan ? cm(loan) + '원' : '', live: house || (KIND === 'ot' && OT === 'live'), house: house, permit: M.permit, biz: !house && KIND !== 'land' }) || ['현 시설 상태의 매매로, 매수인은 현장과 공부(등기사항증명서, 건축물대장, 토지대장)를 확인하고 계약한다.',
       loan ? '매도인은 잔금일에 근저당권(채권최고액 ' + cm(loan) + '원)을 갚고 말소하며, 잔금일까지 새로운 권리를 설정하지 않는다.' : '매도인은 잔금일까지 근저당권 등 새로운 권리를 설정하지 않는다.',
       '관리비와 공과금은 잔금일을 기준으로 정산하고, 관리비예치금(선수관리비)은 잔금일에 매수인이 매도인에게 지급한다.',
       '인도 후 드러난 누수 등 숨은 하자에 대한 책임은 「민법」에 따른다.',
       '매도인은 매수인의 담보대출 절차에 협조하며, 대출금은 잔금 지급에 우선 사용한다.',
       '부동산 거래신고는 계약일부터 30일 이내에 하며, 매수인은 신고에 필요한 자료를 제때 제출한다.'].concat(KIND === 'shop' || (KIND === 'ot' && OT === 'work') ? ['매도인이 부가가치세를 내야 하는 사업자이면 건물분 부가가치세는 매매대금과 별도로 하며, 사업 포괄양수도로 하는 때에는 따로 정한다.'] : [], M.permit ? [house ? '이 부동산은 토지거래허가구역 안에 있으므로, 계약의 효력은 관할 관청의 허가를 받은 때에 생긴다.' : '이 부동산은 토지거래허가구역 안에 있으므로 허가 대상인지를 관할 관청에 확인하고, 허가 대상이면 계약의 효력은 허가를 받은 때에 생긴다.'] : [], ['그 밖의 사항은 「민법」, 「집합건물의 소유 및 관리에 관한 법률」과 부동산 거래 관례에 따른다.'])).forEach(function (t, i) { V['sp' + (i + 1)] = t; });
+    if (WHO !== 'pro') ['c.office', 'c.name', 'c.reg', 'c.tel', 'c.addr'].forEach(function (k) { delete V[k]; });
+    if (GEN) Object.keys(V).forEach(function (k) { if (/^sp\d/.test(k)) V[k] = V[k].replace('「민법」, 「집합건물의 소유 및 관리에 관한 법률」과', '「민법」과').replace('「민법」과 「집합건물의 소유 및 관리에 관한 법률」에', '「민법」에').replace('관리비와 공과금은 잔금일을 기준으로 정산하고, 관리비예치금(선수관리비)은 잔금일에 매수인이 매도인에게 지급한다.', '공과금은 잔금일을 기준으로 정산한다.'); });
     return { p: p, bal: bal, house: house, use: use, W: W };
   }
   var get = function (k) { return k in OV ? OV[k] : (V[k] || ''); }, mk = function (k) { return k in OM ? OM[k] : !!M[k]; };
@@ -98,32 +106,45 @@
     var th = function (t) { return '<th class="s">' + t + '</th>'; }, pay = function (n, k, x, cl) { return '<tr' + (cl || '') + '><th>' + n + '</th><td>' + c(k + '.h') + '</td><td class="r">' + c(k + '.w') + '</td><td>' + x + '</td></tr>'; };
     var jo = function (n, t, x) { return '<p class="jo"><b>제' + n + '조 (' + t + ')</b> ' + x + '</p>'; }, man = function (r, k) { return '<tr><th rowspan="2">' + r + '</th>' + th('주소') + '<td>' + c(k + '.addr') + '</td>' + th('성명') + '<td class="nm">' + c(k + '.name') + '<em>(인)</em></td></tr><tr>' + th('주민등록번호') + '<td>' + c(k + '.id') + '</td>' + th('전화') + '<td>' + c(k + '.tel') + '</td></tr>'; };
     var sp = '', n = 1; while (V['sp' + (n + 1)]) n++; for (var i = 1; i <= n; i++) sp += '<div><i>' + i + '.</i>' + c('sp' + i) + '</div>';
-    function prop(short) { var h = '<table class="t"><colgroup><col style="width:94px"><col style="width:94px"><col><col style="width:88px"><col style="width:156px"></colgroup><tr><th>소재지</th><td colspan="4" class="big">' + c('base') + '<br>' + c('unit') + '</td></tr>'
+    var brk = WHO === 'pro' || !OFF.f20;
+    function prop(short) { if (GEN) return propG(); var h = '<table class="t"><colgroup><col style="width:94px"><col style="width:94px"><col><col style="width:88px"><col style="width:156px"></colgroup><tr><th>소재지</th><td colspan="4" class="big">' + c('base') + '<br>' + c('unit') + '</td></tr>'
       + '<tr><th>1동의 건물</th>' + th('구조 · 용도') + '<td>' + c('b1') + '</td>' + th('사용승인') + '<td>' + c('apr') + '</td></tr><tr><th rowspan="2">전유부분</th>' + th('건물 번호') + '<td>' + c('exno') + '</td>' + th('전용면적') + '<td><b>' + c('exar') + '</b></td></tr><tr>' + th('구조 · 용도') + '<td>' + c('exuse') + '</td>' + th('공용면적') + '<td>' + c('pub') + '</td></tr>'
       + '<tr><th rowspan="2">대지권</th>' + th('목적인 토지') + '<td>' + c('dland') + '</td>' + th('대지권 종류') + '<td>' + c('dkind') + '</td></tr><tr>' + th('대지권 비율') + '<td>' + c('drate') + '</td>' + th('대지지분') + '<td>' + c('dshare') + '</td></tr></table>'; return short ? h.replace(/<tr><th>1동의 건물[\s\S]*?<\/tr>/, '') : h; }
+    function propG() {
+      var many = PL.length > 6, L = many ? PL.slice(0, 1) : PL;
+      return '<table class="t"><colgroup><col style="width:64px"><col><col style="width:70px"><col style="width:116px"><col style="width:150px"></colgroup><tr><th>토지</th><th class="s">소재지</th><th class="s">지목</th><th class="s">면적</th><th class="s">용도지역</th></tr>'
+        + L.map(function (x, i) { return '<tr><th class="s">' + (i + 1) + '</th><td><b>' + c('g' + i + '.a') + '</b>' + (many ? '<br>외 ' + (PL.length - 1) + '필지 (별지 토지 목록과 같음)' : '') + '</td><td>' + c('g' + i + '.m') + '</td><td class="r">' + c('g' + i + '.r') + '</td><td>' + c('g' + i + '.z') + '</td></tr>'; }).join('')
+        + '<tr class="sm"><th>합계</th><td>' + PL.length + '필지</td><td></td><td class="r" colspan="2">' + c('gsum') + '</td></tr>' + (V.gb ? '<tr><th>건물</th><td colspan="4">' + c('gb') + '</td></tr>' : '') + '</table>';
+    }
     function tail(R, brk) { return '<h4>특약사항</h4><div class="sp">' + sp + '</div><p class="ld2" style="margin-top:12px">이 계약을 증명하기 위하여 계약당사자가 이의 없음을 확인하고 각각 서명 또는 날인한 뒤, ' + (TY === 'sale' ? '매도인, 매수인' : '당사자') + (brk ? ', 개업공인중개사가' : '가') + ' 각 1통씩 보관한다. (장마다 간인)</p><p class="dt">' + c('sign') + '</p>'
-      + '<table class="t"><colgroup><col style="width:64px"><col style="width:94px"><col><col style="width:76px"><col style="width:170px"></colgroup>' + R.map(function (x) { return man(x[0], x[1]); }).join('') + (brk ? '<tr><th rowspan="3">개업<br>공인<br>중개사</th>' + th('사무소 소재지') + '<td>' + c('c.addr') + '</td>' + th('등록번호') + '<td>' + c('c.reg') + '</td></tr><tr>' + th('사무소 명칭') + '<td>' + c('c.office') + '</td>' + th('전화') + '<td>' + c('c.tel') + '</td></tr><tr>' + th('대표') + '<td class="nm">' + c('c.name') + '<em>(서명 및 날인)</em></td>' + th('소속<br>공인중개사') + '<td class="nm">' + c('c.sub') + '</td></tr>' : '') + '</table>'; }
-    if (TY !== 'sale') return UF.deed(TY, { c: c, th: th, jo: jo, man: man, prop: prop, tail: tail, live: KIND === 'house' || (KIND === 'ot' && OT === 'live'), kind: KIND === 'house' ? '아파트 · 연립 · 다세대' : KIND === 'ot' ? '오피스텔' : '상가 · 업무시설' });
-    return '<section class="pg ct"><header><h3>부동산매매계약서</h3><p>집합건물 (' + (KIND === 'house' ? '아파트 · 연립 · 다세대' : KIND === 'ot' ? '오피스텔' : '상가 · 업무시설') + ')</p></header><p class="ld2">매도인과 매수인은 아래 표시 부동산에 관하여 다음 내용과 같이 매매계약을 체결한다.</p><h4>1. 부동산의 표시</h4>'
+      + '<table class="t"><colgroup><col style="width:64px"><col style="width:94px"><col><col style="width:76px"><col style="width:170px"></colgroup>' + R.map(function (x) { return man(x[0], x[1]); }).join('') + (brk ? (WHO === 'pro' ? '<tr><th>개업<br>공인<br>중개사</th><td colspan="4" class="np"><div class="npb"><div class="l">' + c('c.addr') + '<b>' + c('c.office') + '</b>등록번호 ' + c('c.reg') + ' · 전화 ' + c('c.tel') + (BR && BR.ge ? '<br>공제(보증) 기간 ' + esc(BR.gb) + ' ~ ' + esc(BR.ge) : '') + '</div><div class="s"><span style="text-align:left">대표</span><b>' + c('c.name') + '</b><span>(서명 및 날인)</span></div></div></td></tr><tr><th class="s">소속</th><td colspan="4" class="nm">' + c('c.sub') + '<em>(서명 및 날인)</em></td></tr>' : '<tr><th rowspan="3">개업<br>공인<br>중개사</th>' + th('사무소 소재지') + '<td>' + c('c.addr') + '</td>' + th('등록번호') + '<td>' + c('c.reg') + '</td></tr><tr>' + th('사무소 명칭') + '<td>' + c('c.office') + '</td>' + th('전화') + '<td>' + c('c.tel') + '</td></tr><tr>' + th('대표') + '<td class="nm">' + c('c.name') + '<em>(서명 및 날인)</em></td>' + th('소속<br>공인중개사') + '<td class="nm">' + c('c.sub') + '</td></tr>') : '') + '</table>'; }
+    if (TY !== 'sale') return UF.deed(TY, { c: c, th: th, jo: jo, man: man, prop: prop, tail: tail, live: KIND === 'house' || (KIND === 'ot' && OT === 'live'), kind: (KIND === 'land' ? '토지' : GEN ? '토지와 건물' : '집합건물 (' + (KIND === 'house' ? '아파트 · 연립 · 다세대' : KIND === 'ot' ? '오피스텔' : '상가 · 업무시설') + ')'), brk: brk, gen: GEN });
+    return '<section class="pg ct"><header><h3>부동산매매계약서</h3><p>' + (KIND === 'land' ? '토지' : GEN ? '토지와 건물' : '집합건물 (' + (KIND === 'house' ? '아파트 · 연립 · 다세대' : KIND === 'ot' ? '오피스텔' : '상가 · 업무시설') + ')') + '</p></header><p class="ld2">매도인과 매수인은 아래 표시 부동산에 관하여 다음 내용과 같이 매매계약을 체결한다.</p><h4>1. 부동산의 표시</h4>'
       + prop()
       + '<h4>2. 계약 내용</h4>' + jo(1, '목적', '위 부동산의 매매에 관하여 매도인과 매수인은 합의에 따라 매매대금을 아래와 같이 지급하기로 한다.')
       + '<table class="t"><colgroup><col style="width:94px"><col style="width:190px"><col style="width:134px"><col></colgroup>' + pay('매매대금', 'p', '', ' class="sm"') + pay('계약금', 'd', '계약 시에 지급하고 영수함.<br>영수자 <b>' + c('a.name') + '</b> (인)') + pay('중도금', 'm', c('m.d')) + pay('잔금', 'b', c('b.d')) + pay('융자금', 'l', c('l.d')) + pay('임대보증금', 't', c('t.d')) + '</table><div class="jos">'
       + jo(2, '소유권 이전 등', '매도인은 매매대금의 잔금을 받음과 동시에 매수인에게 소유권이전등기에 필요한 모든 서류를 교부하고 등기절차에 협력하며, 위 부동산을 <u>' + c('give') + '</u>에 인도한다.')
-      + jo(3, '대지권과 공용부분', '이 매매는 전유부분과 그에 딸린 대지권, 공용부분의 지분을 모두 포함하며, 이를 따로 떼어 처분하지 아니한다.')
+      + (GEN ? jo(3, '매매의 범위', '이 매매는 위 토지와 그 지상의 건물, 정착물을 현 상태대로 모두 포함한다. 제외하는 것이 있으면 특약으로 정한다.') : jo(3, '대지권과 공용부분', '이 매매는 전유부분과 그에 딸린 대지권, 공용부분의 지분을 모두 포함하며, 이를 따로 떼어 처분하지 아니한다.'))
       + jo(4, '제한물권 등의 소멸', '매도인은 위 부동산에 설정된 저당권, 지상권, 임차권 등 소유권의 행사를 제한하는 사유가 있거나 제세공과금 및 그 밖의 부담금을 내지 않은 것이 있을 때에는 잔금일까지 그 권리의 하자와 부담을 없애고 완전한 소유권을 매수인에게 이전한다. 다만, 승계하기로 합의한 권리와 금액은 그러하지 아니하다.')
       + jo(5, '수익과 부담의 귀속', '위 부동산에서 생긴 수익과 관리비, 제세공과금 등의 부담은 인도일을 기준으로 하여 그 전날까지는 매도인, 인도일부터는 매수인에게 귀속한다. 다만, 지방세의 납부의무와 납부책임은 「지방세법」에 따른다.') + '</div><div class="no">1 / 2</div></section>'
       + '<section class="pg ct"><div>' + jo(6, '계약의 해제', '매수인이 매도인에게 중도금(중도금이 없으면 잔금)을 지급하기 전까지 매도인은 계약금의 배액을 상환하고, 매수인은 계약금을 포기하고 이 계약을 해제할 수 있다.')
       + jo(7, '채무불이행과 손해배상', '매도인 또는 매수인이 이 계약의 내용을 이행하지 않을 때에는 그 상대방은 불이행한 자에게 서면으로 이행을 최고하고 계약을 해제할 수 있다. 이 경우 계약당사자는 계약해제에 따른 손해배상을 각각 상대방에게 청구할 수 있으며, 별도의 약정이 없으면 계약금을 손해배상의 기준으로 본다.')
-      + jo(8, '중개보수', '개업공인중개사는 매도인 또는 매수인의 계약 불이행에 대하여 책임을 지지 않는다. 중개보수는 시·도 조례로 정한 한도에서 거래금액의 <u>' + c('fee.rate') + '</u> (금 <u>' + c('fee.amt') + '</u>, 부가가치세 별도)로 하고, 계약당사자가 각각 잔금일에 지급한다. 개업공인중개사의 고의나 과실 없이 이 계약이 무효·취소 또는 해제되어도 중개보수는 지급한다.')
-      + jo(9, '확인·설명서 교부 등', '개업공인중개사는 중개대상물 확인·설명서를 작성하고 업무보증관계증서(공제증서 등) 사본을 첨부하여 <u>' + c('sign') + '</u>에 거래당사자 쌍방에게 교부한다.')
-      + '</div>' + tail([['매도인', 'a'], ['매수인', 'b']], 1) + '<div class="no">2 / 2</div></section>';
+      + (!brk ? '' : jo(8, '중개보수', '개업공인중개사는 매도인 또는 매수인의 계약 불이행에 대하여 책임을 지지 않는다. 중개보수는 시·도 조례로 정한 한도에서 거래금액의 <u>' + c('fee.rate') + '</u> (금 <u>' + c('fee.amt') + '</u>, 부가가치세 별도)로 하고, 계약당사자가 각각 잔금일에 지급한다. 개업공인중개사의 고의나 과실 없이 이 계약이 무효·취소 또는 해제되어도 중개보수는 지급한다.')
+      + jo(9, '확인·설명서 교부 등', '개업공인중개사는 중개대상물 확인·설명서를 작성하고 업무보증관계증서(공제증서 등) 사본을 첨부하여 <u>' + c('sign') + '</u>에 거래당사자 쌍방에게 교부한다.'))
+      + '</div>' + tail([['매도인', 'a'], ['매수인', 'b']], brk) + '<div class="no">2 / 2</div></section>';
   }
   var isII = function () { return KIND === 'shop' || (KIND === 'ot' && OT === 'work'); };
   function f20() {
-    return (isII() ? window.KTS_F202 : window.KTS_F20).map(function (p) {
+    return (KIND === 'land' ? window.KTS_F203 : isII() ? window.KTS_F202 : window.KTS_F20).map(function (p) {
       return '<section class="pg lg"><img alt="" src="legal/' + p.img + '">' + p.f.map(function (f) { var k = TY === 'exB' ? f[0].replace(/^([ab])\./, function (m, x) { return (x === 'a' ? 'b' : 'a') + '.'; }) : f[0], v = get(k), h = f[4] * 11.23; return '<div class="v c' + (f[5] ? ' rr' : '') + (v || OPT.test(k) ? '' : ' e') + '" data-k="' + k + '" data-fs="' + Math.min(13.6, h * .74).toFixed(1) + '" role="button" tabindex="0" aria-label="' + esc(label(k)) + ' 고치기" style="left:' + f[1] + '%;top:' + f[2] + '%;width:' + f[3] + '%;height:' + f[4] + '%">' + esc(v) + '</div>'; }).join('')
         + p.m.map(function (m) { return '<button type="button" class="m' + (mk(m[0]) ? ' y' : '') + '" data-m="' + m[0] + '" aria-pressed="' + mk(m[0]) + '" aria-label="표시" style="left:' + m[1] + '%;top:' + m[2] + '%"></button>'; }).join('') + '</section>';
     }).join('');
+  }
+  /* 필지가 6개를 넘으면 별지 토지 목록 */
+  function annex() {
+    if (!GEN || PL.length <= 6) return ''; var o = '', per = 34;
+    for (var i = 0; i < PL.length; i += per) o += '<section class="pg ct"><header><h3>별지 토지 목록</h3><p>' + PL.length + '필지 · 합계 ' + esc(get('gsum')) + '</p></header><table class="t"><colgroup><col style="width:44px"><col><col style="width:70px"><col style="width:110px"><col style="width:160px"></colgroup><tr><th>번호</th><th>소재지</th><th>지목</th><th>면적</th><th>용도지역</th></tr>' + PL.slice(i, i + per).map(function (x, j) { var k = 'g' + (i + j); return '<tr><td style="text-align:center;padding:3px">' + (i + j + 1) + '</td><td style="padding:3px 8px">' + c(k + '.a') + '</td><td style="padding:3px 8px">' + c(k + '.m') + '</td><td class="r" style="padding:3px 8px">' + c(k + '.r') + '</td><td style="padding:3px 8px">' + c(k + '.z') + '</td></tr>'; }).join('') + '</table><div class="no">별지 ' + (i / per + 1) + '</div></section>';
+    return o;
   }
   function wrap2(s) { var i, m = Math.floor(s.length / 2), a = s.lastIndexOf(' ', m), b = s.indexOf(' ', m); i = a < 0 ? b : b < 0 ? a : (m - a < b - m ? a : b); return i < 0 ? s : s.slice(0, i) + '\n' + s.slice(i + 1); }
   function fit(e) {   /* 칸보다 길면 두 줄, 그래도 길면 글씨를 줄인다 */
@@ -133,7 +154,7 @@
     while (over() && fs > min) { fs -= .4; e.style.fontSize = fs + 'px'; }
   }
   function draw() {
-    $('paper').innerHTML = (OFF.deedc ? '' : deed()) + (OFF.f20 || !UF.T[TY].conf ? '' : f20()) + ATT.map(function (a, i) { return OFF[a.k] ? '' : '<section class="pg ap" data-at="' + i + '"><img alt="' + esc(a.name) + '" src="' + a.url + '"></section>'; }).join('');
+    $('paper').innerHTML = (OFF.deedc ? '' : deed() + annex()) + (OFF.f20 || !UF.T[TY].conf ? '' : f20()) + ATT.map(function (a, i) { return OFF[a.k] ? '' : '<section class="pg ap" data-at="' + i + '"><img alt="' + esc(a.name) + '" src="' + a.url + '"></section>'; }).join('');
     document.querySelectorAll('#paper .v').forEach(fit);
     document.querySelectorAll('#paper .ct').forEach(function (s) { var k = s.querySelector('.no'), l = k.previousElementSibling; s.style.zoom = ''; s.dataset.over = l.offsetTop + l.offsetHeight > k.offsetTop - 4 ? 1 : ''; if (s.dataset.over) s.style.fontSize = '12.6px'; });
     count(); scale();
@@ -161,9 +182,9 @@
 
   /* ---------- 776 · 계약서 뒤에 붙는 공부 서류 ----------
      /kakao/ 를 뒤에서 같은 주소로 열어(KTSK.pack) 나온 쪽을 그림으로 받는다. 무료 회원은 열람만 — 저장·인쇄에는 계약서와 확인설명서만 나간다 */
-  var ATT = [], AT = {}, aseq = 0, OFF = {}, TOP = [['deedc', '계약서'], ['f20', '확인설명서']], KEYS = [['deed', '등기부'], ['land', '토지대장'], ['bldg', '건축물대장'], ['useplan', '토지이용계획'], ['jijeok', '지적도']];
+  var ATT = [], AT = {}, aseq = 0, OFF = {}, TOP = [['deedc', '계약서'], ['f20', '확인설명서']], KEYS = [['deed', '등기부'], ['land', '토지대장'], ['bldg', '건축물대장'], ['useplan', '토지이용계획'], ['jijeok', '지적도'], ['cert', '공제증서']];
   function paid() { try { return !!window.KtsShell.lock.isPaid(); } catch (e) { return false; } }
-  function attList() { $('attL').innerHTML = TOP.filter(function (k) { return k[0] !== 'f20' || UF.T[TY].conf; }).concat(OFF.pack ? [] : KEYS).map(function (k) { var top = k[0] === 'deedc' || k[0] === 'f20', n = top ? document.querySelectorAll(k[0] === 'f20' ? '#paper .lg' : '#paper .ct').length || (k[0] === 'f20' && isII() ? 3 : k[0] === 'f20' ? 4 : 2) : ATT.filter(function (a) { return a.k === k[0]; }).length, on = !OFF[k[0]], t = n ? n + '장' : AT[k[0]] || (k[0] === 'deed' ? '떼면 붙음' : '대기'); return '<li' + (n && on ? ' class="ok"' : '') + '><label><input type="checkbox" data-pick="' + k[0] + '"' + (on ? ' checked' : '') + '><span>' + k[1] + '</span><i>' + t + '</i></label></li>'; }).join(''); }
+  function attList() { $('attL').innerHTML = TOP.filter(function (k) { return k[0] !== 'f20' || UF.T[TY].conf; }).concat(KEYS.filter(function (k) { return k[0] === 'cert' ? WHO === 'pro' && UF.T[TY].conf : !OFF.pack; })).map(function (k) { var top = k[0] === 'deedc' || k[0] === 'f20', n = top ? document.querySelectorAll(k[0] === 'f20' ? '#paper .lg' : '#paper .ct').length || (k[0] === 'f20' ? (KIND === 'land' ? 2 : isII() ? 3 : 4) : 2) : ATT.filter(function (a) { return a.k === k[0]; }).length, on = !OFF[k[0]], t = n ? n + '장' : AT[k[0]] || (k[0] === 'deed' ? '떼면 붙음' : k[0] === 'cert' ? '안 넣음' : '대기'); return '<li' + (n && on ? ' class="ok"' : '') + '><label><input type="checkbox" data-pick="' + k[0] + '"' + (on ? ' checked' : '') + (k[0] === 'f20' && WHO === 'pro' ? ' disabled' : '') + '><span>' + k[1] + '</span><i>' + t + '</i></label></li>'; }).join(''); }
   function attDrop(f) { ATT = ATT.filter(function (a) { if (f(a)) { URL.revokeObjectURL(a.url); return false; } return true; }); }
   function attAdd(k, P, my) {
     var out = [];
@@ -178,12 +199,22 @@
     return new Promise(function (ok, no) { (function tick() { if (my !== aseq) return no(0); var K = null, l = 'wait'; try { K = w.contentWindow.KTSK; l = K && K.pack ? K.pack.left() : 'wait'; } catch (e) { } if (l === '') return ok(K.pack); if (l === 'err' || Date.now() - t0 > 60000) { w.dataset.q = ''; return no(1); } setTimeout(tick, 300); })(); });
   }
   function attach(a) {
-    var my = ++aseq; if (OFF.pack) { attDrop(function (x) { return x.k !== 'deed' || x.q !== a; }); AT = {}; attList(); $('attM').textContent = ''; return; }
-    attDrop(function (x) { return x.k !== 'deed' || x.q !== a; }); AT = { land: '찾는 중', bldg: '찾는 중', useplan: '찾는 중', jijeok: '찾는 중' }; attList(); $('attM').textContent = '공부 서류를 만들고 있습니다. 그동안 계약서를 먼저 고치셔도 됩니다.';
+    var my = ++aseq; if (OFF.pack) { attDrop(function (x) { return x.k !== 'cert' && (x.k !== 'deed' || x.q !== a); }); AT = {}; attList(); $('attM').textContent = ''; return; }
+    attDrop(function (x) { return x.k !== 'cert' && (x.k !== 'deed' || x.q !== a); }); AT = { land: '찾는 중', bldg: '찾는 중', useplan: '찾는 중', jijeok: '찾는 중' }; attList(); $('attM').textContent = '공부 서류를 만들고 있습니다. 그동안 계약서를 먼저 고치셔도 됩니다.';
+    if (GEN && PL.length > 1) { manyPack(a, my); return; }
     packOf(a, my).then(function (P) {
       try { var q = P.quota(); if (q && q.st === 'ok') { G.quota = q; summary(build()); } } catch (e) { }
-      return KEYS.slice(1).reduce(function (p, k) { return p.then(function () { AT[k[0]] = '만드는 중'; attList(); return P.pages([k[0]]).then(function (L) { if (!L.length) { AT[k[0]] = '없음'; attList(); return; } return attAdd(k[0], L, my); }).catch(function (e) { if (my === aseq) { AT[k[0]] = e && e.message === 'ho' ? '호 확인 필요' : '받지 못함'; attList(); } }); }); }, Promise.resolve());
-    }).then(function () { if (my === aseq) attSay(); }, function (e) { if (my !== aseq || !e) return; KEYS.slice(1).forEach(function (k) { AT[k[0]] = '받지 못함'; }); attList(); $('attM').textContent = '공부 서류를 받지 못했습니다. [계약서 만들기]를 다시 눌러 주세요.'; });
+      return KEYS.slice(1, 5).reduce(function (p, k) { return p.then(function () { AT[k[0]] = '만드는 중'; attList(); return P.pages([k[0]]).then(function (L) { if (!L.length) { AT[k[0]] = '없음'; attList(); return; } return attAdd(k[0], L, my); }).catch(function (e) { if (my === aseq) { AT[k[0]] = e && e.message === 'ho' ? '호 확인 필요' : '받지 못함'; attList(); } }); }); }, Promise.resolve());
+    }).then(function () { if (my === aseq) attSay(); }, function (e) { if (my !== aseq || !e) return; KEYS.slice(1, 5).forEach(function (k) { AT[k[0]] = '받지 못함'; }); attList(); $('attM').textContent = '공부 서류를 받지 못했습니다. [계약서 만들기]를 다시 눌러 주세요.'; });
+  }
+  function manyPack(a, my) {   /* 여러 필지: 원클릭 발급 묶음으로 한 번에 */
+    var w = $('work'), t0 = Date.now(); w.dataset.q = ''; try { w.contentWindow.KTSK.pack = null; } catch (e) { } w.src = '/kakao/?hanbang=1';
+    (function tick() { if (my !== aseq) return; var P = null; try { P = w.contentWindow.KTSK.pack; } catch (e) { } if (!P || !P.many) { if (Date.now() - t0 > 40000) fail(); else setTimeout(tick, 300); return; }
+      P.many(PL.map(function (x) { return x.addr; }), function (i, n) { if (my === aseq) $('attM').textContent = '공부 서류를 만들고 있습니다. 필지 담는 중 ' + i + '/' + n; }).then(function (L) {
+        var by = { '토지·임야대장': 'land', '건축물대장': 'bldg', '토지이용계획확인서': 'useplan', '지적도·임야도': 'jijeok' };
+        return KEYS.slice(1, 5).reduce(function (p, k) { return p.then(function () { var A = L.filter(function (x) { return by[x.name] === k[0]; }); AT[k[0]] = A.length ? '만드는 중' : '없음'; attList(); return A.length ? attAdd(k[0], A, my) : 0; }); }, Promise.resolve()); }).then(function () { if (my === aseq) attSay(); }, function () { if (my === aseq) fail(); });
+    })();
+    function fail() { KEYS.slice(1, 5).forEach(function (k) { if (!ATT.some(function (a) { return a.k === k[0]; })) AT[k[0]] = '받지 못함'; }); attList(); $('attM').textContent = '공부 서류를 받지 못했습니다. [만들기]를 다시 눌러 주세요.'; }
   }
   function attSay() { $('attM').textContent = !ATT.length ? '공부 서류를 받지 못했습니다.' : paid() ? '계약서와 함께 저장·인쇄됩니다.' : '공부 서류는 열람만 됩니다. 등기부를 저장해야 함께 저장됩니다.'; }
   $('attL').addEventListener('change', function (e) {   /* 776 — 대표님 '선택적으로': 묶음에 넣을 서류를 고른다 */
@@ -196,7 +227,7 @@
 
   /* ---------- 저장 ---------- */
   function pages() {
-    var ok = paid(); return [].filter.call(document.querySelectorAll('#paper .pg'), function (s) { var a = s.dataset.at && ATT[+s.dataset.at]; return !a || ok || a.k === 'deed'; }).map(function (s) {
+    var ok = paid(); return [].filter.call(document.querySelectorAll('#paper .pg'), function (s) { var a = s.dataset.at && ATT[+s.dataset.at]; return !a || ok || a.k === 'deed' || a.k === 'cert'; }).map(function (s) {
       var a = s.dataset.at && ATT[+s.dataset.at]; if (a) return { name: a.name, w: a.w, h: a.h, draw: function () { return new Promise(function (y, n) { var im = new Image(); im.onload = function () { var c = document.createElement('canvas'); c.width = a.w; c.height = a.h; c.getContext('2d').drawImage(im, 0, 0); y(c); }; im.onerror = n; im.src = a.url; }); } };
       return { name: '', w: 1588, h: 2246, draw: function () {
         var b = document.createElement('div'); b.className = 'shoot'; b.appendChild(s.cloneNode(true)); document.body.appendChild(b);
@@ -212,30 +243,74 @@
   function say(t) { $('msg').textContent = t || ''; }
   function summary(r) {
     var u = G && G.unit, rows = [], no = [];
-    rows.push(['물건', get('addr')]); if (V.exar) rows.push(['전용면적', V.exar + (V.pub ? ' · 공용 ' + V.pub : '')]); else no.push('전용면적');
+    rows.push(['물건', get('addr')]); if (V.exar) rows.push(['전용면적', V.exar + (V.pub ? ' · 공용 ' + V.pub : '')]); else if (!GEN) no.push('전용면적'); else rows.push(['토지', PL.length + '필지 · ' + (V.gsum || '')]);
     if (V.exuse) rows.push(['구조·용도', V.exuse]); if (V.unitPrice) rows.push(['공시가격', V.unitPrice + (u && u.priceYr ? ' (' + u.priceYr + '년)' : '')]); if (V.zone) rows.push(['용도지역', V.zone]);
     if (r.p) rows.push([UF.T[TY].price, wonT(r.p) + (TY === 'sale' ? ' · 잔금 ' + wonT(r.bal) : TY === 'lease' && r.W.rent ? ' · 월 ' + wonT(r.W.rent) : '')]);
     if (isX() && V['x.diff']) rows.push(['보충금', r.W.diff ? V['x.who'] + '이 ' + V['x.to'] + '에게 ' + V['x.diff'] : '없음 (같은 값)']); if (V['fee.amt']) rows.push(['중개보수', V['fee.rate'] + ' · ' + V['fee.amt'] + ' (상한 기준)']);
     $('sum').innerHTML = '<h2>공개 자료로 채웠습니다</h2><dl>' + rows.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl>'
       + (no.length ? '<p>' + no.join(', ') + '을 찾지 못해 비워 뒀습니다. 동·호수를 확인해 주세요.</p>' : '') + (M.permit ? '<p>토지거래허가구역입니다. 확인설명서에 표시하고 특약에 허가 조건을 넣었습니다.</p>' : '')
-      + (!UF.T[TY].conf ? '<p>' + UF.T[TY].n + ' 계약에는 확인설명서가 붙지 않습니다.</p>' : '<p>확인설명서: <b>' + (isII() ? '비주거용 [Ⅱ]' : '주거용 [Ⅰ]') + '</b></p>' + (KIND === 'ot' ? '<div class="sw" role="group" aria-label="오피스텔 쓰임"><button type="button" data-ot="live"' + (OT === 'live' ? ' class="on"' : '') + '>주거용으로 쓴다</button><button type="button" data-ot="work"' + (OT === 'work' ? ' class="on"' : '') + '>업무용으로 쓴다</button></div>' : '') + (KIND === 'ot' && V['fee.rate'] === '0.5%' ? '<p>중개보수 0.5%는 부엌·화장실·욕실을 갖춘 전용 85㎡ 이하 오피스텔 기준입니다. 갖추지 않았으면 0.9% 이내입니다.</p>' : KIND !== 'house' ? '<p>중개보수는 0.9% 이내에서 협의합니다. 지금은 상한으로 넣었습니다.</p>' : '') + (KIND !== 'house' && TY !== 'lease' && UF.T[TY].conf ? '<p>취득세는 일반 세율(4% · 0.2% · 0.4%)입니다. 중과 여부는 확인해 주세요.</p>' : '') + '<p>' + (V.drate ? '대지권 비율은 공개 자료로 넣었습니다. 소유자·근저당은' : '대지권·소유자·근저당은') + ' 등기부를 떼야 알 수 있어 비워 뒀습니다.</p>');
+      + (OFF.f20 && UF.T[TY].conf ? '<p>직거래 계약서입니다. 확인설명서는 넣지 않았습니다.</p>' : !UF.T[TY].conf ? '<p>' + UF.T[TY].n + ' 계약에는 확인설명서가 붙지 않습니다.</p>' : '<p>확인설명서: <b>' + (KIND === 'land' ? '토지 [Ⅲ]' : isII() ? '비주거용 [Ⅱ]' : '주거용 [Ⅰ]') + '</b></p>' + (KIND === 'ot' ? '<div class="sw" role="group" aria-label="오피스텔 쓰임"><button type="button" data-ot="live"' + (OT === 'live' ? ' class="on"' : '') + '>주거용으로 쓴다</button><button type="button" data-ot="work"' + (OT === 'work' ? ' class="on"' : '') + '>업무용으로 쓴다</button></div>' : '') + (KIND === 'ot' && V['fee.rate'] === '0.5%' ? '<p>중개보수 0.5%는 부엌·화장실·욕실을 갖춘 전용 85㎡ 이하 오피스텔 기준입니다. 갖추지 않았으면 0.9% 이내입니다.</p>' : KIND !== 'house' ? '<p>중개보수는 0.9% 이내에서 협의합니다. 지금은 상한으로 넣었습니다.</p>' : '') + (KIND !== 'house' && TY !== 'lease' && UF.T[TY].conf ? '<p>취득세는 일반 세율(4% · 0.2% · 0.4%)입니다. 중과 여부는 확인해 주세요.</p>' : '') + '<p>' + (V.drate ? '대지권 비율은 공개 자료로 넣었습니다. 소유자·근저당은' : GEN ? '소유자·근저당은' : '대지권·소유자·근저당은') + ' 등기부를 떼야 알 수 있어 비워 뒀습니다.</p>');
     [].forEach.call($('sum').querySelectorAll('[data-ot]'), function (b) { b.onclick = function () { OT = b.dataset.ot; summary(build()); draw(); }; });
   }
   $('fm').addEventListener('submit', function (e) {
     e.preventDefault(); var a = $('addr').value.trim(), A = window.KTS_ADDR.parse(a), p = won($('price').value), mid = won($('mid').value), dep = won($('dep').value) || Math.round(p / 10);
     if (OFF.deedc && OFF.pack && (OFF.f20 || !UF.T[TY].conf)) { say('꺼낼 서류를 하나 이상 골라 주세요.'); return; }
-    if (!a) { say('주소와 동·호수를 넣어 주세요.'); $('addr').focus(); return; } if (!A.ho) { say('호수까지 넣어 주세요. 예) 131동 302호'); $('addr').focus(); return; }
+    if (!a) { say('주소와 동·호수를 넣어 주세요.'); $('addr').focus(); return; } if (!WHO) { say('먼저 공인중개사이신지 골라 주세요.'); $('whos').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; } if (WHO === 'pro' && !(BR && BR.ok)) { say('개설등록 번호를 넣고 [찾기]를 눌러 주세요.'); $('cr').focus(); return; }
     if ($('price').value && !p) { say('금액을 읽지 못했습니다. 예) 8억5천'); $('price').focus(); return; } var bad = ['dep', 'mid', 'loan', 'rent', 'oprice', 'oloan', 'oten', 'ten'].filter(function (i) { return $(i).value.trim() && !won($(i).value) && $(i).value.trim() !== '0'; })[0]; if (bad) { say('금액을 읽지 못했습니다. 8500만, 3억처럼 적어 주세요.'); $(bad).closest('details') && ($(bad).closest('details').open = true); $(bad).focus(); return; }
     if (p && (TY === 'sale' || TY === 'lease') && dep + mid > p) { say('계약금과 중도금을 더한 값이 전체 금액보다 큽니다.'); $('dep').focus(); return; }
-    try { var bk = {}; ['co', 'cn', 'cr', 'ct', 'ca'].forEach(function (i) { bk[i] = $(i).value.trim(); }); localStorage.setItem(BK, JSON.stringify(bk)); } catch (x) { }
     if (G && G.q !== a) { OV = {}; OM = {}; }
-    if (G && G.q !== a) { ++aseq; attDrop(function () { return true; }); AT = {}; $('attM').textContent = ''; $('out').hidden = true; $('act').hidden = true; }   /* 새 주소: 앞 물건 서류를 먼저 치운다 */
+    if (G && G.q !== a) { ++aseq; attDrop(function (x) { return x.k !== 'cert'; }); AT = {}; $('attM').textContent = ''; $('out').hidden = true; $('act').hidden = true; }   /* 새 주소: 앞 물건 서류를 먼저 치운다 */
     $('go').disabled = true; say('토지대장·건축물대장·공시가격을 찾고 있습니다…');
     var P = G && G.q === a ? Promise.resolve(G) : window.KTS_GB.lookup(a);
     P.then(function (r) {
       if (!r || r.st !== 'OK') { G = null; say(r && r.st === 'NOT_FOUND' ? '주소를 찾지 못했습니다. 시·군·구부터 적어 주세요.' : '공공 자료 서버가 답하지 않습니다. 잠시 뒤 다시 눌러 주세요.'); return; }
-      r.q = a; G = r; var s = build(); $('out').hidden = false; $('act').hidden = false; say(''); summary(s); draw(); attach(a); $('out').scrollIntoView({ behavior: 'smooth' });
+      r.q = a; G = r; GEN = !A.ho; PL = [];
+      var b0 = r.bld && r.bld.items && r.bld.items[0]; if (GEN && b0 && (b0.regstrGbCdNm === '집합' || String(b0.regstrGbCd) === '2')) { G = null; say('여기는 호마다 주인이 다른 건물입니다. 동·호수까지 넣어 주세요. 예) 131동 302호'); return; }
+      return (GEN ? parcels(r) : Promise.resolve()).then(function () { var s = build(); $('out').hidden = false; $('act').hidden = false; say(''); summary(s); draw(); attach(a); $('out').scrollIntoView({ behavior: 'smooth' }); });
     }).catch(function () { say('만들지 못했습니다. 다시 눌러 주세요.'); }).then(function () { $('go').disabled = false; });
+  });
+  /* 필지 목록: 5대 공부에서 담아 온 것이면 그대로, 아니면 이 주소 한 필지. 용도지역은 필지마다 토지특성으로 다시 묻는다 */
+  function parcels(r) {
+    var t = r.toji || {}, h = r.char || {};
+    if (!PRE || PRE.length < 2) { PL = [{ addr: r.addr, mok: h.lndcgrCodeNm || t.lndcgrCodeNm || '', area: +(t.lndpclAr || h.lndpclAr || 0), zone: h.prposArea1Nm && /지역$/.test(h.prposArea1Nm) ? h.prposArea1Nm : '' }]; return Promise.resolve(); }
+    PL = PRE.map(function (x) { return { addr: x.addr, mok: x.mok || '', area: +x.area || 0, zone: '', pnu: x.pnu }; }); var q = PL.slice(), n = 0;
+    function one() { var x = q.shift(); if (!x) return null; if (!x.pnu) return one(); return window.KTS_GB.char(x.pnu).then(function (c) { n++; say('필지 확인 중 ' + n + '/' + PL.length); if (c) { if (/지역$/.test(c.prposArea1Nm || '')) x.zone = c.prposArea1Nm; if (c.lndcgrCodeNm) x.mok = c.lndcgrCodeNm; if (!x.area) x.area = +c.lndpclAr || 0; } }, function () { }).then(one); }
+    return Promise.all([one(), one(), one()]);
+  }
+
+  /* ---------- 780 · 중개사 (이 기기에 한 번만) ---------- */
+  function bSave() { try { localStorage.setItem('kts_broker_v1', JSON.stringify({ who: WHO, br: BR })); } catch (e) { } }
+  function bShow() {
+    $('proBox').hidden = WHO !== 'pro'; var ok = BR && BR.ok; $('proF').hidden = $('certL').hidden = !ok; if (!ok) return;
+    $('cr').value = BR.reg; $('co').value = BR.office; $('cn').value = BR.rep; $('ca').value = BR.addr; $('ct').value = BR.tel || ''; $('cg').value = BR.ge ? BR.gb + ' ~ ' + BR.ge : '자료 없음';
+    var end = BR.ge && BR.ge < new Date().toISOString().slice(0, 10); $('crM').className = 'nt' + (!BR.open || end ? ' bad' : ''); $('crM').textContent = !BR.open ? '나라 자료에 영업 중이 아닌 곳으로 나옵니다 (' + BR.state + ').' : end ? '공제(보증) 기간이 지난 것으로 나옵니다. 갱신했는지 확인해 주세요.' : '영업 중인 중개사무소로 확인됐습니다. 다음부터는 묻지 않습니다.';
+  }
+  function who() {
+    var conf = UF.T[TY].conf, f = document.querySelector('[data-out="f20"]'), n = '';
+    if (WHO === 'pro' && conf) { delete OFF.f20; f.checked = true; f.disabled = true; n = '개설 공인중개사는 매매·교환·임대에 확인설명서가 꼭 들어갑니다.'; } else { f.disabled = false; if (WHO === 'none' && conf) n = '직거래라 확인설명서는 빼 두었습니다. 필요하면 [확인설명서]를 누르세요. 공인중개사의 서명과 날인이 있어야 효력이 있습니다.'; }
+    $('outN').textContent = n; $('outN').hidden = !n;
+  }
+  $('whos').addEventListener('change', function (e) { WHO = e.target.value; if (WHO === 'none') { OFF.f20 = 1; document.querySelector('[data-out="f20"]').checked = false; } bSave(); bShow(); who(); certs(); again(); });
+  function again() { if (G && !$('out').hidden) { summary(build()); redraw(); attList(); } }
+  $('crGo').addEventListener('click', function () {
+    var v = $('cr').value.replace(/\s/g, ''), m = $('crM'); if (!v) { $('cr').focus(); return; } m.className = 'nt'; m.textContent = '나라 자료에서 찾고 있습니다…'; this.disabled = true; var b = this;
+    window.KTS_GB.office(v).then(function (r) { b.disabled = false; if (r.st !== 'OK') { BR = null; bSave(); bShow(); m.className = 'nt bad'; m.textContent = r.st === 'NONE' ? '이 번호로 등록된 중개사무소가 없습니다. 등록증의 번호를 그대로 넣어 주세요.' : '자료 서버가 답하지 않습니다. 잠시 뒤 다시 눌러 주세요.'; return; } var tel = BR && BR.reg === r.reg ? BR.tel : ''; BR = r; BR.ok = 1; BR.tel = tel || ''; bSave(); bShow(); certs(); again(); });
+  });
+  $('ct').addEventListener('change', function () { if (BR) { BR.tel = this.value.trim(); bSave(); again(); } });
+  /* 공제증서: 그림으로 바꿔 이 기기(IndexedDB)에만 둔다 */
+  var CERT = [];
+  function idb(mode, f) { return new Promise(function (ok, no) { var q = indexedDB.open('kts_broker', 1); q.onupgradeneeded = function () { q.result.createObjectStore('cert'); }; q.onerror = no; q.onsuccess = function () { var t = q.result.transaction('cert', mode), r = f(t.objectStore('cert')); t.oncomplete = function () { q.result.close(); ok(r.result); }; t.onerror = no; }; }); }
+  function certs() {
+    return (WHO === 'pro' && BR && BR.ok ? idb('readonly', function (s) { return s.get(BR.reg); }).catch(function () { return null; }) : Promise.resolve(null)).then(function (L) { CERT = L || []; $('certT').textContent = CERT.length ? '공제증서 바꾸기' : '공제증서 사진·PDF 넣기 (한 번만)'; $('certM').textContent = CERT.length ? '공제증서 ' + CERT.length + '장이 들어 있습니다. 계약서 맨 뒤에 저절로 붙습니다.' : ''; certPut(); });
+  }
+  function certPut() { attDrop(function (a) { return a.k === 'cert'; }); if (WHO === 'pro' && UF.T[TY].conf) CERT.forEach(function (x) { ATT.push({ k: 'cert', name: '공제증서', w: x.w, h: x.h, url: URL.createObjectURL(x.b) }); }); if (G && !$('out').hidden) { attList(); redraw(); } }
+  function a4(im, w, h) { var P = h >= w, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = P ? 1587 : 2245; c.height = P ? 2245 : 1587; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); var k = Math.min(c.width * .94 / w, c.height * .94 / h); x.drawImage(im, (c.width - w * k) / 2, (c.height - h * k) / 2, w * k, h * k); return new Promise(function (ok) { c.toBlob(function (b) { ok({ b: b, w: c.width, h: c.height }); }, 'image/jpeg', .9); }); }
+  $('certF').addEventListener('change', function () {
+    var F = [].slice.call(this.files), out = []; this.value = ''; if (!F.length || !BR) return; $('certM').textContent = '넣는 중…';
+    F.reduce(function (p, f) { return p.then(function () {
+      if (/pdf/i.test(f.type) || /\.pdf$/i.test(f.name)) return new Promise(function (ok, no) { if (window.pdfjsLib) return ok(); var z = document.createElement('script'); z.src = '/rights/vendor/pdf.min.js'; z.onload = ok; z.onerror = no; document.head.appendChild(z); }).then(function () { var L = window.pdfjsLib; L.GlobalWorkerOptions.workerSrc = '/rights/vendor/pdf.worker.min.js'; return f.arrayBuffer().then(function (b) { return L.getDocument({ data: b, isEvalSupported: false, cMapUrl: '/rights/vendor/cmaps/', cMapPacked: true }).promise; }); }).then(function (D) { var q = Promise.resolve(); for (var i = 1; i <= Math.min(D.numPages, 5); i++) (function (i) { q = q.then(function () { return D.getPage(i); }).then(function (g) { var v = g.getViewport({ scale: 2 }), c = document.createElement('canvas'); c.width = v.width; c.height = v.height; return g.render({ canvasContext: c.getContext('2d'), viewport: v }).promise.then(function () { return a4(c, c.width, c.height); }); }).then(function (z) { out.push(z); }); })(i); return q; });
+      return createImageBitmap(f).then(function (im) { return a4(im, im.width, im.height); }).then(function (z) { out.push(z); });
+    }); }, Promise.resolve()).then(function () { return idb('readwrite', function (s) { return s.put(out.slice(0, 5), BR.reg); }); }).then(certs, function () { $('certM').textContent = '열지 못했습니다. 사진이나 PDF로 다시 넣어 주세요.'; });
   });
   $('paper').addEventListener('click', function (e) { var m = e.target.closest('.m'), t = e.target.closest('.c'); if (m) { var k = m.dataset.m; OM[k] = !mk(k); m.classList.toggle('y', OM[k]); m.setAttribute('aria-pressed', OM[k]); } else if (t) edit(t); });
   $('paper').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.classList.contains('c')) { e.preventDefault(); edit(e.target); } });
@@ -244,7 +319,7 @@
   $('zi').onclick = function () { zoom = Math.min(2, scale.z * 1.25); scale(); }; $('zo').onclick = function () { zoom = Math.max(.3, scale.z / 1.25); scale(); }; $('zf').onclick = function () { zoom = 0; scale(); };
   /* 777 — 먼저 무엇을 꺼낼지, 그다음 계약 종류 */
   $('outs').addEventListener('change', function (e) { var k = e.target.dataset.out; if (e.target.checked) delete OFF[k]; else OFF[k] = 1; tyView(); if (G && !$('out').hidden) { if (k === 'pack') attach(G.q); attList(); redraw(); attList(); } });
-  $('types').addEventListener('change', function (e) { TY = e.target.value; OV = {}; OM = {}; tyView(); if (G && !$('out').hidden) { summary(build()); redraw(); attList(); } });
+  $('types').addEventListener('change', function (e) { TY = e.target.value; OV = {}; OM = {}; tyView(); who(); certPut(); if (G && !$('out').hidden) { summary(build()); redraw(); attList(); } });
   function tyView() {
     var F = UF.T[TY]; [].forEach.call(document.querySelectorAll('#fm [data-t]'), function (x) { x.hidden = x.dataset.t.split(' ').indexOf(TY) < 0; });
     $('lPrice').textContent = F.price; $('lDep').textContent = F.dep; $('lBal').textContent = F.bal; $('lSign').textContent = F.sign; $('lLoan').textContent = isX() ? '이 물건 융자 (승계할 금액)' : '융자 (채권최고액)'; $('lWho').textContent = F.a + ' · ' + F.b + (TY === 'sale' || isX() ? ' · 융자' : '');
@@ -253,6 +328,9 @@
   }
   tyView();
   window.addEventListener('resize', function () { if (!$('out').hidden) scale(); });
-  (function () { var d = new Date(), p = function (x) { return ('0' + x).slice(-2); }; $('signD').value = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); try { var b = JSON.parse(localStorage.getItem(BK) || '{}'); Object.keys(b).forEach(function (i) { if ($(i)) $(i).value = b[i]; }); } catch (e) { } var q = new URLSearchParams(location.search).get('q'); if (q) $('addr').value = q; })();
+  (function () { var d = new Date(), p = function (x) { return ('0' + x).slice(-2); }; $('signD').value = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); try { var b = JSON.parse(localStorage.getItem('kts_broker_v1') || 'null'); if (b && b.who) { WHO = b.who; BR = b.br; var ra = document.querySelector('[name=who][value=' + WHO + ']'); if (ra) ra.checked = true; if (WHO === 'none') { OFF.f20 = 1; document.querySelector('[data-out="f20"]').checked = false; } bShow(); certs(); } } catch (e) { } who();
+    var Q = new URLSearchParams(location.search), ty = Q.get('type'); if (UF.T[ty]) { TY = ty; document.querySelector('[name=ty][value=' + ty + ']').checked = true; tyView(); who(); }
+    if (Q.get('from') === 'hb') try { PRE = JSON.parse(sessionStorage.getItem('kts_contract_prefill') || 'null'); if (PRE && PRE.length) { $('addr').value = PRE[0].addr; if (PRE.length > 1) { $('plN').hidden = false; $('plN').textContent = '5대 공부에서 담은 ' + PRE.length + '필지가 모두 들어갑니다.'; $('addr').readOnly = true; } } } catch (e) { }
+    var q = new URLSearchParams(location.search).get('q'); if (q) $('addr').value = q; })();
   window.__unit = { won: won, han: han, fee: fee, kind: function () { return KIND; }, feeL: feeL, acq: acq, pages: pages };
 })();

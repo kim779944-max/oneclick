@@ -1,32 +1,46 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>집합건물 매매계약서 · 확인설명서 — KTS 원클릭</title>
+<title>부동산 계약서 · 확인설명서 — KTS 원클릭</title>
 <meta name="description" content="아파트·빌라·오피스텔·상가 주소에 동·호수만 넣으면 면적·구조·공시가격이 채워진 매매계약서와 중개대상물 확인·설명서가 한 묶음으로 나옵니다.">
 <meta name="theme-color" content="#0b1526">
 <link rel="icon" href="/assets/icons/contract-32.png" sizes="32x32">
 <link rel="stylesheet" href="/shared/kts-shell.css?v=20261231-717d">
-<link rel="stylesheet" href="unit.css?v=777">
+<link rel="stylesheet" href="unit.css?v=780">
 <script src="/shared/gov.js?v=20261218d"></script>
 <script src="/shared/addr-ho.js?v=20261218e"></script>
-<script src="prop.js?v=20270101-775"></script>
+<script src="prop.js?v=20270101-780"></script>
 <script src="/v/ktspdf.js"></script>
 <script src="/shared/print-kit.js"></script>
-<script src="/shared/kts-shell.js?v=20270101-760" data-block="unit" data-title="집합건물 계약서" data-icon="📝" data-mode="replace"></script>
+<script src="/shared/kts-shell.js?v=20270101-760" data-block="unit" data-title="부동산 계약서" data-icon="📝" data-mode="replace"></script>
 </head><body>
 <header></header>
 <main>
-<h1>동·호수만 넣으면 <b>계약서와 확인설명서</b></h1>
-<p class="ld">아파트·빌라·오피스텔·상가용입니다. 면적·구조·공시가격은 저절로 채워지고, 나머지는 종이에서 눌러 고칩니다.</p>
+<h1>주소만 넣으면 <b>계약서와 확인설명서</b></h1>
+<p class="ld">토지, 아파트·빌라, 오피스텔, 상가 모두 됩니다. 면적·용도지역·공시가격은 저절로 채워지고, 나머지는 종이에서 눌러 고칩니다.</p>
 
 <form class="card" id="fm" autocomplete="off">
- <fieldset class="q"><legend><i>1</i>뭘 꺼낼까요?</legend><div class="ch w3" id="outs">
-  <label><input type="checkbox" data-out="deedc" checked><span>계약서</span></label><label><input type="checkbox" data-out="f20" checked><span>확인설명서</span></label><label><input type="checkbox" data-out="pack" checked><span>공부 서류</span></label></div></fieldset>
- <fieldset class="q" id="typeQ"><legend><i>2</i>어떤 계약인가요?</legend><div class="ch" id="types">
+ <fieldset class="q"><legend><i>1</i>공인중개사이신가요?</legend><div class="ch w2" id="whos">
+  <label><input type="radio" name="who" value="pro"><span>개설 공인중개사</span></label><label><input type="radio" name="who" value="none"><span>아니에요 · 직거래</span></label></div>
+  <div id="proBox" hidden>
+   <div class="rw"><label class="f"><span>개설등록 번호</span><input id="cr" placeholder="예) 41820-2025-00002"></label><button type="button" class="b2" id="crGo">찾기</button></div>
+   <p class="nt" id="crM" role="status" aria-live="polite"></p>
+   <div class="g2" id="proF" hidden>
+    <label class="f"><span>상호</span><input id="co" readonly></label><label class="f"><span>대표</span><input id="cn" readonly></label>
+    <label class="f"><span>전화 <em>한 번만 적어 주세요</em></span><input id="ct" inputmode="tel" placeholder="예) 031-000-0000"></label>
+    <label class="f wide"><span>공제(보증) 기간</span><input id="cg" readonly></label>
+    <label class="f wide"><span>사무소 주소</span><input id="ca" readonly></label></div>
+   <label class="up" id="certL" hidden><span id="certT">공제증서 사진·PDF 넣기 (한 번만)</span><input type="file" id="certF" accept="image/*,application/pdf,.pdf" multiple></label>
+   <p class="nt" id="certM"></p>
+  </div></fieldset>
+ <fieldset class="q"><legend><i>2</i>뭘 꺼낼까요?</legend><div class="ch w3" id="outs">
+  <label><input type="checkbox" data-out="deedc" checked><span>계약서</span></label><label><input type="checkbox" data-out="f20" checked><span>확인설명서</span></label><label><input type="checkbox" data-out="pack" checked><span>공부 서류</span></label></div><p class="nt" id="outN" hidden></p></fieldset>
+ <fieldset class="q" id="typeQ"><legend><i>3</i>어떤 계약인가요?</legend><div class="ch" id="types">
   <label><input type="radio" name="ty" value="sale" checked><span>매매</span></label><label><input type="radio" name="ty" value="exA"><span>교환 · 내가 갑</span></label><label><input type="radio" name="ty" value="exB"><span>교환 · 내가 을</span></label><label><input type="radio" name="ty" value="lease"><span>임대</span></label><label><input type="radio" name="ty" value="mort"><span>근저당</span></label><label><input type="radio" name="ty" value="gade"><span>가등기</span></label></div>
   <p class="nt" id="tyN" hidden></p></fieldset>
- <p class="lg3"><i>3</i>주소와 금액</p>
- <label class="f"><span>주소 · 동 · 호수</span><input id="addr" placeholder="예) 잠실동 19 잠실엘스 131동 302호" enterkeyhint="next"></label>
+ <p class="lg3"><i>4</i>주소와 금액</p>
+ <label class="f"><span>주소 <em>아파트·상가는 동·호수까지</em></span><input id="addr" placeholder="예) 조종면 신하리 162  /  잠실엘스 131동 302호" enterkeyhint="next"></label>
+ <p class="nt" id="plN" hidden></p>
  <div class="g2">
   <label class="f"><span id="lPrice">매매대금</span><input id="price" inputmode="text" placeholder="예) 8억5천"></label>
   <label class="f" data-t="sale lease exA exB gade"><span><b id="lDep">계약금</b> <em>비우면 10%</em></span><input id="dep" placeholder="예) 8500만"></label>
@@ -53,13 +67,6 @@
   </div>
   <label class="ck" data-t="sale"><input type="checkbox" id="one"> 주택이면 매수인 1주택 기준으로 취득세율 넣기</label>
  </details>
- <details id="brk"><summary>우리 중개사무소 <small>한 번 쓰면 이 기기가 기억합니다</small></summary>
-  <div class="g2">
-   <label class="f"><span>사무소 이름</span><input id="co"></label><label class="f"><span>대표 이름</span><input id="cn"></label>
-   <label class="f"><span>등록번호</span><input id="cr"></label><label class="f"><span>전화</span><input id="ct" inputmode="tel"></label>
-   <label class="f wide"><span>사무소 주소</span><input id="ca"></label>
-  </div>
- </details>
  <button class="go" id="go">만들기</button>
  <p class="msg" id="msg" role="status" aria-live="polite"></p>
 </form>
@@ -79,6 +86,7 @@
 <iframe id="work" title="공부 서류 만드는 화면" tabindex="-1" aria-hidden="true"></iframe>
 <script src="unit-f20.js?v=773"></script>
 <script src="unit-f202.js?v=775"></script>
-<script src="unit-forms.js?v=777"></script>
-<script src="unit.js?v=779"></script>
+<script src="unit-f203.js?v=780"></script>
+<script src="unit-forms.js?v=780"></script>
+<script src="unit.js?v=780"></script>
 </body></html>

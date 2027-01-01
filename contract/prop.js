@@ -487,7 +487,15 @@
     });
   }
 
-  g.KTS_GB = { lookup: lookup, geo: geo, mapUrl: mapUrl, geocode: geocode, bld: bld, char: nedChar, use: nedUse,
+  /* 780 — 개설등록 번호로 중개사무소 찾기(국토부 부동산중개업자 정보). 상호·대표·주소·상태·보증(공제) 기간 */
+  function office(reg) {
+    return http(NED + '/getEBOfficeInfo?key=' + encodeURIComponent(key()) + '&domain=' + DOMAIN + '&format=json&numOfRows=5&pageNo=1&jurirno=' + encodeURIComponent(reg)).then(function (r) {
+      var o = r && r.EDOffices; if (!o) return { st: 'NET' };
+      var f = arr(o.field).filter(function (x) { return String(x.jurirno || '').replace(/\s/g, '') === reg; }); if (f.length !== 1) return { st: 'NONE' }; f = f[0];
+      return { st: 'OK', reg: reg, office: String(f.bsnmCmpnm || '').trim(), rep: String(f.brkrNm || '').trim(), addr: String(f.rdnmadr || f.mnnmadr || '').trim(), open: /영업/.test(f.sttusSeCodeNm || ''), state: f.sttusSeCodeNm || '', gb: f.estbsBeginDe || '', ge: f.estbsEndDe || '' };
+    }).catch(function () { return { st: 'NET' }; });
+  }
+  g.KTS_GB = { office: office, lookup: lookup, geo: geo, mapUrl: mapUrl, geocode: geocode, bld: bld, char: nedChar, use: nedUse,
     expos: expos, aptPrice: aptPrice, isCollective: isCollective,
     /* 304 — 매물 글·낱개 주소 한 줄로 4대 공부까지 (양식만들기·계약서 공통) */
     addrOf: addrOf, combo: comboText, fill: fillAddr };

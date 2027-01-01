@@ -508,7 +508,7 @@ section[data-step="3"] .hb-ck em{font-size:13px;white-space:nowrap}
 .hx-grid .hb-ck em{display:none}
 .hx-more{margin-top:10px;border-top:1px solid var(--line)}.hx-more>summary{display:flex;align-items:center;min-height:48px;color:#ffc48a;font-size:14px;font-weight:800;cursor:pointer}
 .hx-more>summary::after{content:"";width:8px;height:8px;margin-left:auto;margin-right:4px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}.hx-more[open]>summary::after{transform:rotate(-135deg)}
-#hxNext .btn2{margin-top:8px}
+#hxNext .btn2{margin-top:8px}.hx-ct{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}.hx-ct button{min-height:48px;border:1px solid #ff6b00;border-radius:11px;background:rgba(255,107,0,.12);color:#fff;font:inherit;font-weight:800;font-size:14.5px;cursor:pointer}
 .hx-bar{position:sticky;bottom:0;z-index:30;margin:14px -4px 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));border:1px solid var(--line);border-radius:18px 18px 0 0;background:#0f1a33;box-shadow:0 -10px 30px rgba(4,9,20,.55)}
 .hx-bar .btn{margin-top:8px}
 /* 768 — 아래 줄이 지도 단추·체크칸을 가리지 않게: 담기 전에는 붙지 않고, 담은 뒤에는 한 줄로 낮게 */
@@ -754,8 +754,9 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     <div class="card" id="hxNext" hidden>
       <p class="hb-h">4. 저장하고 보내기</p>
       <button type="button" class="btn2" id="hbGive">손님에게 보내기</button>
-      <div id="hbContractBox"><button type="button" class="btn2" id="hbContract">계약서·확인설명서 이어서 쓰기</button>
-      <p class="s">담은 필지가 전부 별지 명세표로 들어가요.</p></div>
+      <div id="hbContractBox"><p class="hb-h" style="margin-top:14px">계약서도 필요하세요?</p>
+      <div class="hx-ct" id="hbCt"><button type="button" data-ct="sale">매매</button><button type="button" data-ct="exA">교환 · 갑</button><button type="button" data-ct="exB">교환 · 을</button><button type="button" data-ct="lease">임대</button><button type="button" data-ct="mort">근저당</button><button type="button" data-ct="gade">가등기</button></div>
+      <p class="s">누르면 담은 필지가 그대로 계약서에 들어가요.</p><button type="button" class="hx-re" id="hbContract">별지 명세표만 만들기</button></div>
       <button type="button" class="hx-re" id="hxAgain">자료를 처음부터 새로 조회하기</button>
     </div>
 
@@ -3414,7 +3415,8 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       left: function () { var S = K.state || {}; if ($('#kOut .err') || (S.miss && S.miss.parcel)) return 'err'; if (!S.addr || !S.pnu || !mainOn() || mainLeft()) return 'wait'; return S.expoHoWait || S.hoCoWait || S.flrWait || (S.expoWait && !(S.expoHo || []).length) ? 'wait' : ''; },
       quota: function () { return UI.quotaOf(ctxS()); },
       pages: function (keys) { var c = ctxS(), U = (c.parcels || []).length ? c.parcels : [c]; if ((c.expoHo || []).length) { c.expoWait = false; U.forEach(function (u) { u.expoWait = false; }); } if (keys.indexOf('bldg') >= 0 && c.ho && c.ho.ho && UI.isJip(c)) { var hh = UI.hoHit(c); if (!hh || hh.st !== 'ok') return Promise.reject(new Error('ho')); }   /* 다른 호의 대장이 계약서에 붙지 않게 — 정확히 맞을 때만 */ return hbDocPages(Object.assign({}, c, { group: U, around: U, flrs: c.flrs || [] }), keys, true); },
-      deed: function (buf) { return deedDoc(buf); }
+      deed: function (buf) { return deedDoc(buf); },
+      many: function (L, on) { var i = 0; K.hb.clear(); return L.reduce(function (p, a) { return p.then(function () { on(++i, L.length); return K.hb.add(a); }); }, Promise.resolve()).then(function () { if (K.hb.list().length !== L.length) throw new Error('add'); HB.jijeok = true; return K.hb.run(); }).then(function () { HB.jijeok = true; return hbPages(); }); }
     };
     function mainLeft() {   /* 한 필지: 필지 경계·대장·이용계획이 아직이면 기다린다. 실패·예시·등기부만 화면은 기다리지 않는다 */
       var S = K.state || {}; if (!UI || !S.addr || (S.miss && S.miss.parcel) || $('#kOut .err') || $('#kOut .sample') || $('#kVwDown') || $('#kmBox')) return '';
@@ -4680,7 +4682,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       },
       tile: function (v, z, x, y) { return v === 'base' ? new Promise(function (ok) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = 'https://api.vworld.kr/req/wmts/1.0.0/' + VW + '/Base/' + z + '/' + y + '/' + x + '.png'; }) : kTile(z, x, y, 'vworld'); },
       pick: function (pnu) { var mp = HB.map, it = mp && mp.items.filter(function (x) { return x.pnu === pnu; })[0]; if (it) hbToggle(it, mp.pre); return HB.list.some(function (x) { return x.pnu === pnu; }); },
-      from: function () { return HB.from; }, state: hbStateObj, add: hbAdd, addItems: hbAddItems, clear: hbClearAll, open: function () { hbOpen(1); }, run: hbRunFree, list: function () { return HB.list.map(function (x) { return { no: x.no, mok: x.mok, area: x.area, addr: x.addr || ((x.pre ? x.pre + ' ' : '') + x.no), jiga: x.jiga || 0, gosi: x.gosi || '', uses: (x.useAll || []).map(function (u) { return u.nm; }), bldgList: x.bldgList || [] }; }); } };
+      from: function () { return HB.from; }, state: hbStateObj, add: hbAdd, addItems: hbAddItems, clear: hbClearAll, open: function () { hbOpen(1); }, run: hbRunFree, list: function () { return HB.list.map(function (x) { return { pnu: x.pnu, no: x.no, mok: x.mok, area: x.area, addr: x.addr || ((x.pre ? x.pre + ' ' : '') + x.no), jiga: x.jiga || 0, gosi: x.gosi || '', uses: (x.useAll || []).map(function (u) { return u.nm; }), bldgList: x.bldgList || [] }; }); } };
     K.hbSheet = function () { var h = HB.html || ''; return { ok: !!h, len: h.length, imgs: (h.match(/<img/g) || []).length, blocks: (h.match(/class="card"/g) || []).length }; };
   })();
 
@@ -4987,9 +4989,11 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       if (!reg) for (i = 0; i < us.length; i++) if (/지구|구역/.test(us[i])) { reg = us[i]; break; }
       var bl = x.bldgList || [], bc = 0, ba = 0;
       bl.forEach(function (b) { bc++; ba += (+b.totArea || 0); });
-      return { addr: x.addr, jibun: x.no, mok: x.mok || '', area: +x.area || 0, gongsiRate: +x.jiga || 0, gongsiYear: x.gosi || '', use: reg, bldgCount: bc, bldgArea: ba };
+      return { pnu: x.pnu, addr: x.addr, jibun: x.no, mok: x.mok || '', area: +x.area || 0, gongsiRate: +x.jiga || 0, gongsiYear: x.gosi || '', use: reg, bldgCount: bc, bldgArea: ba };
     });
   }
+  var ct = d.getElementById('hbCt');   /* 780 — 5대 공부 뒤 '계약서도 필요하세요?' */
+  if (ct) ct.addEventListener('click', function (e) { var b = e.target.closest('[data-ct]'); if (!b) return; var L = hbDetail(); if (!L.length) { KtsShell.toast('먼저 필지를 담아 주세요'); return; } try { sessionStorage.setItem('kts_contract_prefill', JSON.stringify(L)); } catch (x) { } var W = g; try { if (g.top.location.origin === g.location.origin) W = g.top; } catch (x) { } W.location.href = '/contract/unit?from=hb&type=' + b.dataset.ct; });
   var hc = d.getElementById('hbContract');
   if (hc) hc.addEventListener('click', function () {
     var list = hbDetail();
