@@ -306,6 +306,7 @@
     var h = String(ho || ''), out = [h];
     var m = h.match(/^B(\d+)$/);
     if (m) { out.push('B0' + m[1], '지하' + m[1], 'B' + ('00' + m[1]).slice(-2)); }
+    out.slice().forEach(function (x) { if (x) out.push(x + '호'); });   /* 775 — 대장에 '1401호'처럼 글자까지 적힌 건물 */
     return out.filter(function (x, i, a) { return x && a.indexOf(x) === i; });
   }
   function exposOnce(pnu, k, dong, ho) {
@@ -337,7 +338,7 @@
       if (!ex.length) return null;
       var sum = function (a) { return Math.round(a.reduce(function (s, x) { return s + (+x.area || 0); }, 0) * 100) / 100; };
       var e0 = ex[0];
-      return { st: 'OK', area: sum(ex), pubArea: sum(pb), purps: e0.mainPurpsCdNm || e0.etcPurps || '',
+      return { st: 'OK', area: sum(ex), pubArea: sum(pb), purps: ex.map(function (x) { return x.mainPurpsCdNm || x.etcPurps || ''; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join('·'),
         struct: e0.strctCdNm || '', flr: e0.flrNoNm || '', dongNm: String(e0.dongNm || '').trim(), hoNm: String(e0.hoNm || '').trim() };
     }
     function step() {
