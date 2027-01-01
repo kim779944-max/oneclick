@@ -795,7 +795,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20261229a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/bizcard/vendor/qrcode.js"></script><script src="/shared/multi-parcel.js?v=20270101-756"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/bizcard/vendor/qrcode.js"></script><script src="/shared/multi-parcel.js?v=20270101-776"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script>
 <script src="/shared/give-sheet.js?v=20261229a"></script><!-- 703 — 손님에게 보내기(/give/ 연동) --><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
@@ -3402,6 +3402,13 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         var port = me.port; closePrev(); o.open(port);
       })();
     }
+    /* 776 — 계약서 화면(/contract/unit)이 뒤에서 이 화면을 열어 같은 주소의 공부 서류 쪽을 받아 간다. 돈이 드는 조회는 하지 않는다 */
+    K.pack = {
+      left: function () { var S = K.state || {}; if ($('#kOut .err') || (S.miss && S.miss.parcel)) return 'err'; if (!S.addr || !S.pnu || !mainOn() || mainLeft()) return 'wait'; return S.expoHoWait || S.hoCoWait || S.flrWait || (S.expoWait && !(S.expoHo || []).length) ? 'wait' : ''; },
+      quota: function () { return UI.quotaOf(ctxS()); },
+      pages: function (keys) { var c = ctxS(), U = (c.parcels || []).length ? c.parcels : [c]; if ((c.expoHo || []).length) { c.expoWait = false; U.forEach(function (u) { u.expoWait = false; }); } return hbDocPages(Object.assign({}, c, { group: U, around: U, flrs: c.flrs || [] }), keys, true); },
+      deed: function (buf) { return deedDoc(buf); }
+    };
     function mainLeft() {   /* 한 필지: 필지 경계·대장·이용계획이 아직이면 기다린다. 실패·예시·등기부만 화면은 기다리지 않는다 */
       var S = K.state || {}; if (!UI || !S.addr || (S.miss && S.miss.parcel) || $('#kOut .err') || $('#kOut .sample') || $('#kVwDown') || $('#kmBox')) return '';
       var T = '조회 중 — 끝나면 지도와 서류를 모두 담습니다'; if (!mainOn()) return T; var w = ctxS().wait; return w.parcel || w.book || w.use ? T : '';
@@ -4437,10 +4444,10 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         }).catch(function () { return false; });
       });
     }
-    function hbDocPages(c, keys) {
+    function hbDocPages(c, keys, every) {   /* every: 체크 상자와 상관없이 달라는 서류를 모두(계약서 묶음) */
       var NAMES = { land: '토지·임야대장', bldg: '건축물대장', useplan: '토지이용계획확인서', jijeok: '지적도·임야도', air: '항공지도' };
       var Fsel = hbFree();
-      function grpFor(k) { if (k !== 'land' && k !== 'jijeok') return c; var genK = k === 'land' ? 'toji' : 'jijeok', sanK = k === 'land' ? 'imya' : 'imdo'; var g2 = (c.group || []).filter(function (u) { var san = String(u.pnu || '').charAt(10) === '2' || /^산/.test(String(u.addr || '')); return san ? Fsel.indexOf(sanK) >= 0 : Fsel.indexOf(genK) >= 0; }); var c2 = {}; for (var kk in c) c2[kk] = c[kk]; c2.group = g2; c2.around = g2; return c2; }
+      function grpFor(k) { if (every || (k !== 'land' && k !== 'jijeok')) return c; var genK = k === 'land' ? 'toji' : 'jijeok', sanK = k === 'land' ? 'imya' : 'imdo'; var g2 = (c.group || []).filter(function (u) { var san = String(u.pnu || '').charAt(10) === '2' || /^산/.test(String(u.addr || '')); return san ? Fsel.indexOf(sanK) >= 0 : Fsel.indexOf(genK) >= 0; }); var c2 = {}; for (var kk in c) c2[kk] = c[kk]; c2.group = g2; c2.around = g2; return c2; }
       return keys.reduce(function (p, k) {
         return p.then(function (out) {
           /* 717후속 — 토지이용계획: 기본 세로 A4(유의사항 1~5 포함), 유의사항 제외를 고르면 같은 표·도면으로 가로 A4 한 장 */

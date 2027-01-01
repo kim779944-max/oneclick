@@ -53,6 +53,7 @@
     if (String(b.rserthqkDsgnApplyYn) === '1') s('quake', '적용'); else if (String(b.rserthqkDsgnApplyYn) === '0') s('quake', '미적용'); s('quakeAbl', String(b.rserthqkAblty || '').trim());
     if (+b.rideUseElvtCnt > 0) c('fac.elev.yes'); if (+b.indrAutoUtcnt + +b.oudrAutoUtcnt + +b.indrMechUtcnt + +b.oudrMechUtcnt > 0) c('loc.park.shared');
     var jg = +(pr.pblntfPclnd || ch.pblntfPclnd || 0); s('jiga', wonT(jg)); s('unitPrice', wonT(u.price));
+    var qt = G && G.quota; if (qt && qt.st === 'ok') { s('drate', cm(qt.den) + '분의 ' + cm(qt.n)); if (qt.m2) { s('dshare', cm(qt.n) + '㎡ (' + py(qt.n) + ')'); s('landShare', cm(qt.n)); } }   /* 776 — 공개 자료의 대지권 비율 */
     /* 돈 */
     s('p.h', hanT(p)); s('p.w', wonT(p)); s('d.h', hanT(dep)); s('d.w', wonT(dep)); s('m.h', mid ? hanT(mid) : '해당 없음'); s('m.w', mid ? wonT(mid) : '0원'); s('b.h', hanT(bal)); s('b.w', wonT(bal));
     s('m.d', mid ? (dT($('midD').value) ? dT($('midD').value) + '에 지급한다.' : '') : '—'); s('b.d', dT($('balD').value) ? dT($('balD').value) + '에 지급한다.' : ''); s('give', dT($('balD').value)); s('sign', dT($('signD').value));
@@ -121,7 +122,7 @@
     while (over() && fs > min) { fs -= .4; e.style.fontSize = fs + 'px'; }
   }
   function draw() {
-    $('paper').innerHTML = deed() + f20();
+    $('paper').innerHTML = deed() + f20() + ATT.map(function (a, i) { return '<section class="pg ap" data-at="' + i + '"><img alt="' + esc(a.name) + '" src="' + a.url + '"></section>'; }).join('');
     document.querySelectorAll('#paper .v').forEach(fit);
     document.querySelectorAll('#paper .ct').forEach(function (s) { var k = s.querySelector('.no'), l = k.previousElementSibling; s.style.zoom = ''; s.dataset.over = l.offsetTop + l.offsetHeight > k.offsetTop - 4 ? 1 : ''; if (s.dataset.over) s.style.fontSize = '12.6px'; });
     count(); scale();
@@ -147,9 +148,40 @@
     if (!n) { shut(); return; } n.scrollIntoView({ block: 'center', inline: 'center' }); edit(n);
   }
 
+  /* ---------- 776 · 계약서 뒤에 붙는 공부 서류 ----------
+     /kakao/ 를 뒤에서 같은 주소로 열어(KTSK.pack) 나온 쪽을 그림으로 받는다. 무료 회원은 열람만 — 저장·인쇄에는 계약서와 확인설명서만 나간다 */
+  var ATT = [], AT = {}, aseq = 0, KEYS = [['deed', '등기부'], ['land', '토지대장'], ['bldg', '건축물대장'], ['useplan', '토지이용계획'], ['jijeok', '지적도']];
+  function paid() { try { return !!window.KtsShell.lock.isPaid(); } catch (e) { return false; } }
+  function attList() { $('attL').innerHTML = KEYS.map(function (k) { var n = ATT.filter(function (a) { return a.k === k[0]; }).length, t = n ? n + '장' : AT[k[0]] || (k[0] === 'deed' ? '떼면 붙음' : '대기'); return '<li' + (n ? ' class="ok"' : '') + '><span>' + k[1] + '</span><i>' + t + '</i></li>'; }).join(''); }
+  function attDrop(f) { ATT = ATT.filter(function (a) { if (f(a)) { URL.revokeObjectURL(a.url); return false; } return true; }); }
+  function attAdd(k, P, my) {
+    var out = [];
+    return P.reduce(function (p, x) { return p.then(function () { if (my !== aseq) throw 0; return x.draw(); }).then(function (c) { return new Promise(function (ok) { c.toBlob(function (b) { out.push({ k: k, name: x.name, w: c.width, h: c.height, url: URL.createObjectURL(b) }); c.width = c.height = 0; ok(); }, 'image/png'); }); }); }, Promise.resolve()).then(function () {
+      if (my !== aseq) return; ATT = ATT.concat(out); var o = KEYS.map(function (z) { return z[0]; }); ATT.sort(function (a, b) { return o.indexOf(a.k) - o.indexOf(b.k); }); attList(); redraw();
+    });
+  }
+  function redraw() { var v = $('view'), y = v.scrollTop, x = v.scrollLeft; draw(); v.scrollTop = y; v.scrollLeft = x; if (cur && !$('ed').hidden) { cur = document.querySelector('#paper [data-k="' + cur.dataset.k + '"]'); if (cur) cur.classList.add('on'); } }
+  function packOf(a, my) {
+    var w = $('work'), t0 = Date.now(); if (w.dataset.q !== a) { w.dataset.q = a; w.src = '/kakao/?q=' + encodeURIComponent(a); }
+    return new Promise(function (ok, no) { (function tick() { if (my !== aseq) return no(0); var K = null, l = 'wait'; try { K = w.contentWindow.KTSK; l = K && K.pack ? K.pack.left() : 'wait'; } catch (e) { } if (l === '') return ok(K.pack); if (l === 'err' || Date.now() - t0 > 60000) { w.dataset.q = ''; return no(1); } setTimeout(tick, 300); })(); });
+  }
+  function attach(a) {
+    var my = ++aseq; attDrop(function (x) { return x.k !== 'deed' || x.q !== a; }); AT = { land: '찾는 중', bldg: '찾는 중', useplan: '찾는 중', jijeok: '찾는 중' }; attList(); $('attM').textContent = '공부 서류를 만들고 있습니다. 그동안 계약서를 먼저 고치셔도 됩니다.';
+    packOf(a, my).then(function (P) {
+      try { var q = P.quota(); if (q && q.st === 'ok') { G.quota = q; summary(build()); } } catch (e) { }
+      return KEYS.slice(1).reduce(function (p, k) { return p.then(function () { AT[k[0]] = '만드는 중'; attList(); return P.pages([k[0]]).then(function (L) { if (!L.length) { AT[k[0]] = '없음'; attList(); return; } return attAdd(k[0], L, my); }).catch(function () { if (my === aseq) { AT[k[0]] = '받지 못함'; attList(); } }); }); }, Promise.resolve());
+    }).then(function () { if (my === aseq) attSay(); }, function (e) { if (my !== aseq || !e) return; KEYS.slice(1).forEach(function (k) { AT[k[0]] = '받지 못함'; }); attList(); $('attM').textContent = '공부 서류를 받지 못했습니다. [계약서 만들기]를 다시 눌러 주세요.'; });
+  }
+  function attSay() { $('attM').textContent = !ATT.length ? '공부 서류를 받지 못했습니다.' : paid() ? '계약서와 함께 저장·인쇄됩니다.' : '공부 서류는 열람만 됩니다. 등기부를 저장해야 함께 저장됩니다.'; }
+  $('deedF').addEventListener('change', function () {
+    var f = this.files[0], my = aseq, a = G && G.q; this.value = ''; if (!f || !a) return; AT.deed = '붙이는 중'; attDrop(function (x) { return x.k === 'deed'; }); attList();
+    Promise.all([f.arrayBuffer(), packOf(a, my)]).then(function (r) { return r[1].deed(r[0]); }).then(function (D) { if (!D) throw 0; var L = []; for (var i = 0; i < D.n; i++) (function (i) { L.push({ name: '등기부', draw: function () { return D.draw(i); } }); })(i); return attAdd('deed', L, my); }).then(function () { ATT.forEach(function (x) { if (x.k === 'deed') x.q = a; }); }).catch(function () { AT.deed = '열지 못함'; attList(); });
+  });
+
   /* ---------- 저장 ---------- */
   function pages() {
-    return [].map.call(document.querySelectorAll('#paper .pg'), function (s) {
+    var ok = paid(); return [].filter.call(document.querySelectorAll('#paper .pg'), function (s) { var a = s.dataset.at && ATT[+s.dataset.at]; return !a || ok || a.k === 'deed'; }).map(function (s) {
+      var a = s.dataset.at && ATT[+s.dataset.at]; if (a) return { name: a.name, w: a.w, h: a.h, draw: function () { return new Promise(function (y, n) { var im = new Image(); im.onload = function () { var c = document.createElement('canvas'); c.width = a.w; c.height = a.h; c.getContext('2d').drawImage(im, 0, 0); y(c); }; im.onerror = n; im.src = a.url; }); } };
       return { name: '', w: 1588, h: 2246, draw: function () {
         var b = document.createElement('div'); b.className = 'shoot'; b.appendChild(s.cloneNode(true)); document.body.appendChild(b);
         return Promise.all([document.fonts && document.fonts.ready].concat([].map.call(b.querySelectorAll('img'), function (i) { return i.decode ? i.decode() : 0; }))).then(lib).then(function (f) { return f(b.firstChild, { scale: 2, backgroundColor: '#ffffff', logging: false, width: 794, height: 1123, windowWidth: 900, windowHeight: 1200, ignoreElements: function (e) { return e.parentNode === document.body && e !== b && !/^(STYLE|LINK)$/.test(e.tagName); } }); })
@@ -169,7 +201,7 @@
     if (r.p) rows.push(['매매대금', wonT(r.p) + ' · 잔금 ' + wonT(r.bal)]); if (V['fee.amt']) rows.push(['중개보수', V['fee.rate'] + ' · ' + V['fee.amt'] + ' (상한 기준)']);
     $('sum').innerHTML = '<h2>공개 자료로 채웠습니다</h2><dl>' + rows.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl>'
       + (no.length ? '<p>' + no.join(', ') + '을 찾지 못해 비워 뒀습니다. 동·호수를 확인해 주세요.</p>' : '') + (M.permit ? '<p>토지거래허가구역입니다. 확인설명서에 표시하고 특약에 허가 조건을 넣었습니다.</p>' : '')
-      + ('<p>확인설명서: <b>' + (isII() ? '비주거용 [Ⅱ]' : '주거용 [Ⅰ]') + '</b></p>' + (KIND === 'ot' ? '<div class="sw" role="group" aria-label="오피스텔 쓰임"><button type="button" data-ot="live"' + (OT === 'live' ? ' class="on"' : '') + '>주거용으로 쓴다</button><button type="button" data-ot="work"' + (OT === 'work' ? ' class="on"' : '') + '>업무용으로 쓴다</button></div>' : '') + (KIND === 'ot' && V['fee.rate'] === '0.5%' ? '<p>중개보수 0.5%는 부엌·화장실·욕실을 갖춘 전용 85㎡ 이하 오피스텔 기준입니다. 갖추지 않았으면 0.9% 이내입니다.</p>' : KIND !== 'house' ? '<p>중개보수는 0.9% 이내에서 협의합니다. 지금은 상한으로 넣었습니다.</p>' : '') + (KIND !== 'house' ? '<p>취득세는 일반 세율(4% · 0.2% · 0.4%)입니다. 중과 여부는 확인해 주세요.</p>' : '') + '<p>대지권·소유자·근저당은 등기부를 떼야 알 수 있어 비워 뒀습니다.</p>');
+      + ('<p>확인설명서: <b>' + (isII() ? '비주거용 [Ⅱ]' : '주거용 [Ⅰ]') + '</b></p>' + (KIND === 'ot' ? '<div class="sw" role="group" aria-label="오피스텔 쓰임"><button type="button" data-ot="live"' + (OT === 'live' ? ' class="on"' : '') + '>주거용으로 쓴다</button><button type="button" data-ot="work"' + (OT === 'work' ? ' class="on"' : '') + '>업무용으로 쓴다</button></div>' : '') + (KIND === 'ot' && V['fee.rate'] === '0.5%' ? '<p>중개보수 0.5%는 부엌·화장실·욕실을 갖춘 전용 85㎡ 이하 오피스텔 기준입니다. 갖추지 않았으면 0.9% 이내입니다.</p>' : KIND !== 'house' ? '<p>중개보수는 0.9% 이내에서 협의합니다. 지금은 상한으로 넣었습니다.</p>' : '') + (KIND !== 'house' ? '<p>취득세는 일반 세율(4% · 0.2% · 0.4%)입니다. 중과 여부는 확인해 주세요.</p>' : '') + '<p>' + (V.drate ? '대지권 비율은 공개 자료로 넣었습니다. 소유자·근저당은' : '대지권·소유자·근저당은') + ' 등기부를 떼야 알 수 있어 비워 뒀습니다.</p>');
     [].forEach.call($('sum').querySelectorAll('[data-ot]'), function (b) { b.onclick = function () { OT = b.dataset.ot; summary(build()); draw(); }; });
   }
   $('fm').addEventListener('submit', function (e) {
@@ -183,7 +215,7 @@
     var P = G && G.q === a ? Promise.resolve(G) : window.KTS_GB.lookup(a);
     P.then(function (r) {
       if (!r || r.st !== 'OK') { G = null; say(r && r.st === 'NOT_FOUND' ? '주소를 찾지 못했습니다. 시·군·구부터 적어 주세요.' : '공공 자료 서버가 답하지 않습니다. 잠시 뒤 다시 눌러 주세요.'); return; }
-      r.q = a; G = r; var s = build(); $('out').hidden = false; $('act').hidden = false; say(''); summary(s); draw(); $('out').scrollIntoView({ behavior: 'smooth' });
+      r.q = a; G = r; var s = build(); $('out').hidden = false; $('act').hidden = false; say(''); summary(s); draw(); attach(a); $('out').scrollIntoView({ behavior: 'smooth' });
     }).catch(function () { say('만들지 못했습니다. 다시 눌러 주세요.'); }).then(function () { $('go').disabled = false; });
   });
   $('paper').addEventListener('click', function (e) { var m = e.target.closest('.m'), t = e.target.closest('.c'); if (m) { var k = m.dataset.m; OM[k] = !mk(k); m.classList.toggle('y', OM[k]); m.setAttribute('aria-pressed', OM[k]); } else if (t) edit(t); });
