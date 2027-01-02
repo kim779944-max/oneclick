@@ -363,7 +363,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   function flow() { return K > .5 && mode === 'dusk' || K > .5 && tv && tv.z > 20 && Math.hypot(v.camera.positionCartographic.longitude * 180 / Math.PI - 126.98823, v.camera.positionCartographic.latitude * 180 / Math.PI - 37.55117) < .035; }
   var lf = 0;
   function tune() {
-    if (!v) return; if (!QL) QL = new C.Cartesian2(); QL.x = mob ? [5, 5, 4, 4][lf] : 6; QL.y = mob ? (tou ? 0 : [13, 11, 8, 0][lf]) : 30;
+    if (!v) return; if (!QL) QL = new C.Cartesian2(); QL.x = mob ? [5, 5, 4, 4][lf] : 6; QL.y = mob ? (tou ? 3 : [13, 11, 8, 3][lf]) : 30;
     if (!mob) return; var x = Math.min(tou || Date.now() < flyT ? [1.15, 1, .85, .72][lv] : play ? [1.35, 1.2, 1, .85][lf] : [1.8, 1.5, 1.25, 1][lf], Math.max(1, devicePixelRatio || 1)); if (Math.abs(v.resolutionScale - x) > .02) { v.resolutionScale = x; s.requestRender(); }
   }
   function watch() {
@@ -573,7 +573,9 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     VP = m; syT = performance.now(); paint(); carsDraw(syT); waves(syT, 1);
   }
   /* 움직이는 동안 가림 그림을 몇 장에 한 번 새로 뜬다 */
-  function fresh(skip) { if (LA && carOn && NS && NS.ready && ++syN % (mob ? 8 : 3) === 0) depthPic(skip); }
+  function fresh(skip) { if (!LA || !carOn || !NS || !NS.ready) return; var far = 0, a = {}, b = {};
+    /* 화면이 많이 밀렸으면 횟수를 기다리지 않고 바로 새로 뜬다(새로 드러난 강물이 비지 않게) */
+    if (VD && sync.p) { var m = view(); sync.p.forEach(function (w) { if (pm(m, w, a) && pm(VD, w, b)) far = Math.max(far, Math.hypot(a.x - b.x, a.y - b.y)); }); } if (++syN % (mob ? 8 : 3) === 0 || far > LA.w * .04) { depthPic(skip); syN = 0; } }
   function paint() {
     var c = v.camera, W = LA.w, H = LA.h, R = LA.R;
     var ty = Math.tan(c.frustum.fovy / 2), tx = ty * W / H; LA.k = function (o) { var a = (o.x / W * 2 - 1) * tx, b = (o.y / H * 2 - 1) * ty; return Math.sqrt(1 + a * a + b * b); }; LA.f = H / (2 * ty); LA.dim = 1 - .45 * G;
