@@ -600,11 +600,14 @@
     /* 745 (대표님 지시) — 직인 자리에는 빨간 '참고용' 도장. 관청 이름·관인 모양·발급번호·문서확인번호·바코드는 만들지 않는다 */
     var STAMP = '<span class="kst"><b>열람용</b></span>';
     /* 752 — 아래 까만 띠: 관청 위조방지 바코드를 흉내 내지 않고, 찍으면 이 땅이 다시 열리는 우리 QR */
+    function qrPng(q) {   /* 803 — 같은 그림(칸 8점·여백 16점)을 캔버스로. 예전 방식은 한 장에 12ms 라 180필지면 2초 멈췄다 */
+      try { var n = q.getModuleCount(), c = document.createElement('canvas'), x = c.getContext('2d'), r, k; c.width = c.height = n * 8 + 32; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#000'; for (r = 0; r < n; r++) for (k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect(16 + k * 8, 16 + r * 8, 8, 8); return c.toDataURL('image/png'); } catch (e) { return q.createDataURL(8, 16); }
+    }
     function band(f) {
       var pn = String((f && f.u && f.u.pnu) || ''); if (!window.qrcode || !/^\d{19}$/.test(pn)) return '';
       try {
         var q = window.qrcode(0, 'M'); q.addData((/^siya-/.test(location.hostname) ? location.origin : 'https://autooneclick.com') + '/kakao/?hanbang=1&pnu=' + pn); q.make();
-        return '<div class="kqr"><img alt="" src="' + q.createDataURL(8, 16) + '"><div><b>폰으로 찍으면 이 땅이 바로 열립니다</b><span>최신 자료로 다시 조회합니다</span></div><strong>www.autooneclick.com</strong></div>';
+        return '<div class="kqr"><img alt="" src="' + qrPng(q) + '"><div><b>폰으로 찍으면 이 땅이 바로 열립니다</b><span>최신 자료로 다시 조회합니다</span></div><strong>www.autooneclick.com</strong></div>';
       } catch (e) { return ''; }
     }
     function made(nm) { return '<div class="kmk"><p>' + '국토교통부 공공데이터로 만든 ' + nm + ' 열람용입니다.</p><p>' + ymd().replace(/(\d+)\.(\d+)\.(\d+)/, '$1년 $2월 $3일') + '</p>' + STAMP + '</div>'; }
