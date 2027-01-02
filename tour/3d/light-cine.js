@@ -1,6 +1,7 @@
 /* 820 — 롯데타워 한강 야경판(cine.html 전용). light-lab.js 를 바탕으로 만들었고 본판·시험판은 건드리지 않는다. 건물·길은 실제 자료, 불빛은 연출
    821(시야, 2027-01-02): 움직일 때 불빛 층이 3D와 따로 놀던 것 고침 — 3D를 그린 바로 그 순간 같은 시점으로 불빛·물빛·차를 그린다. 다리 불빛은 실제 상판 높이에 맞춘다
-   823(시야, 2027-01-02): 시작 자리를 북쪽 강변(강변북로)으로 옮김. AI 영상으로 시작해 타워가 겹치는 순간 아래에서 위로 실제 3D가 차오른다 */
+   823(시야, 2027-01-02): 시작 자리를 북쪽 강변(강변북로)으로 옮김. AI 영상으로 시작해 타워가 겹치는 순간 아래에서 위로 실제 3D가 차오른다
+   824(시야, 2027-01-02): 처음 여는 기기에서 50초 얼던 것 고침 — 이 화면에서 안 쓰는 계산(빛기둥·구름·의사당·남산·낮 금빛)을 걷고, 물 반사는 닿은 자리만 찾은 뒤 한 번만 칠한다 */
 /* 075 — 고정밀 3D(브이월드) 위에 얹는 야경·노을·일조. 건물·땅은 브이월드가 그린 그대로 두고, 화면 깊이로 벽을 찾아 창 불빛만 더한다.
    브이월드 자료는 저장하거나 꺼내지 않는다. 출처는 명소 화면에서 버튼판 맨 아래에 작은 글씨로 남긴다. */
 (function () {
@@ -18,40 +19,7 @@ float hs(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return
 float zd(vec2 uv){float d=texture2D(depthTexture,uv).r;if(cam.z<0.){float n=-cam.z;return n*cam.w/(cam.w-d*(cam.w-n));}return exp2(d*log2(cam.w-cam.z+1.))-1.+cam.z;}
 vec3 eye(vec2 uv){float z=zd(uv);return vec3((uv*2.-1.)*cam.xy*z,-z);}
 vec3 sky(float y){return mix(mix(vec3(.072,.112,.215),vec3(.010,.028,.092),1.-exp(-y*6.))+vec3(.030,.024,.022)*exp(-y*34.),mix(vec3(.98,.50,.24),vec3(.17,.20,.40),smoothstep(0.,.55,y)),kk.y);}
-/* 흐르는 색 */
-vec3 rain(float h){vec3 k=.5+.5*cos(6.28318*(h+vec3(0.,.33,.67)));return mix(vec3(dot(k,vec3(.33))),k,1.15)*1.05;}
-/* 타워 발밑에서 하늘로 쏘아 올리는 빛줄기 */
-vec3 beams(vec3 o,vec3 d,float tm){vec3 s=vec3(0.);if(twr.z<20.||twr.z>30.||ql.x<.5)return s;
-vec2 dh=d.xy,oh=twr.xy-o.xy;float dl=max(length(dh),1e-4),al=dot(oh,dh)/dl,off=abs(oh.x*dh.y-oh.y*dh.x)/dl;if(dl>.3&&(al<-150.||off>150.))return s;
-for(int i=0;i<6;i++){if(float(i)>=ql.x)break;float a=float(i)*6.28318/ql.x+hue*.05,tl=.16+.10*sin(hue*.23+float(i)*1.9);vec3 b=vec3(twr.xy+vec2(cos(a),sin(a))*24.,twr.w),u=normalize(vec3(cos(a)*tl,sin(a)*tl,1.)),w=o-b;
-float k=dot(d,u),dw=dot(d,w),uw=dot(u,w),den=max(1.-k*k,.02),tr=(k*uw-dw)/den,l=(uw-k*dw)/den;
-if(l<0.||l>420.||tr<0.||tr>tm)continue;float oc=smoothstep(0.,30.,tm-tr);float wd=2.2+l*.028,ds=length(w+d*tr-u*l);
-s+=oc*rain(hue*.055+float(i)/ql.x)*exp(-ds*ds/(wd*wd))*(1.-l/420.)*(1.-l/420.)*mix(1.,.45,smoothstep(0.,120.,l));}
-return s*.42;}
-/* 681: 구름 낀 노을. sn=해 방향(w=구름 켬), mo=달 방향(w=달빛 세기). 해·달 자리와 달 모양은 계산값, 구름과 색은 연출 */
-float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(vec3(i,1.)),hs(vec3(i+vec2(1.,0.),1.)),f.x),mix(hs(vec3(i+vec2(0.,1.),1.)),hs(vec3(i+vec2(1.,1.),1.)),f.x),f.y);}
-float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<OCT;i++){s+=a*n2(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s+a*.5;}
-float fs(vec2 p){float a=.5,s=0.;for(int i=0;i<OCT;i++){s+=a*n2(p);p=p*2.03+vec2(7.3,3.1);a*=.5;}return s+a*.5;}
-float band(vec2 d,float y){if(y>.13)return 0.;vec2 k=vec2(3.4,30.);float w=smoothstep(.35,.65,d.x*d.x),a=0.,b=0.;y+=(n2(vec2(d.x*4.+d.y*3.,y*9.))-.5)*.012;if(w>.001)a=fs(vec2(d.y*k.x+hue*.004+5.,y*k.y));if(w<.999)b=fs(vec2(d.x*k.x-hue*.004+21.,y*k.y));
-return smoothstep(.385,.54,mix(b,a,w))*smoothstep(.002,.016,y)*smoothstep(.125,.045,y);}
-vec2 high(vec3 r){float y=max(r.z,0.);vec2 q=r.xy/(y+.085);q=vec2(dot(q,vec2(-.88,-.47)),dot(q,vec2(-.47,.88)));q*=vec2(1.35,.60);q+=vec2(hue*.006,hue*.002);float w=fb(q*.55+7.),f=fb(q+w*1.5),f2=fb(q+w*1.5+vec2(.16,.0)),pf=fb(q*3.1+w*2.2+f*2.),dn=f*.80+pf*.20;return vec2(smoothstep(.385,.60,dn)*smoothstep(.012,.055,y),clamp((f-f2)*5.2+(pf-.48)*1.1+.36,0.,1.));}
-/* 구름 없는 바탕 하늘(먼 땅이 녹아드는 색으로도 쓴다) */
-vec3 skb(vec3 r){float y=max(r.z,0.);vec2 d=normalize(r.xy+1e-5),S=normalize(sn.xy);float s=dot(d,S),sp=max(s,0.),g=pow(sp,5.),W=smoothstep(-.10,.01,sn.z);
-vec3 du=mix(mix(vec3(.86,.33,.17),vec3(.98,.52,.24),W),vec3(.52,.27,.37),smoothstep(0.,.12,y));du=mix(du,vec3(.15,.18,.37),smoothstep(.06,.34,y));
-vec3 op=mix(vec3(.40,.31,.44),vec3(.17,.21,.40),smoothstep(.0,.16,y));op=mix(vec3(.24,.24,.38),op,smoothstep(.0,.05,y));du=mix(op,du,smoothstep(-.25,.85,s));
-du+=vec3(1.,.50,.16)*g*exp(-y*12.)*.55*(.45+.55*W)+vec3(1.,.78,.40)*pow(sp,90.)*exp(-y*24.)*.45*W;
-return mix(mix(vec3(.085,.095,.185),vec3(.028,.042,.105),smoothstep(0.,.30,y))+vec3(.150,.085,.050)*exp(-y*20.),du,kk.y);}
-vec3 skc(vec3 r){r=normalize(r);float y=max(r.z,0.);vec2 d=normalize(r.xy+1e-5);vec3 M=normalize(mo.xyz),U=normalize(sn.xyz);float sp=max(dot(d,normalize(sn.xy)),0.),g=pow(sp,5.),D=kk.y,cs=max(dot(r,U),0.),cm=max(dot(r,M),0.),ML=mo.w,W=smoothstep(-.10,.01,sn.z);vec3 b=skb(r);
-b+=vec3(1.,.72,.34)*(pow(cs,1400.)*.8+pow(cs,160.)*.28)*W;b=mix(b,vec3(1.25,1.08,.74),smoothstep(.999880,.999905,cs)*step(-.02,sn.z));
-if(cm>.9&&ML>.001){vec3 X=normalize(cross(vec3(0.,0.,1.),M)),Y=cross(M,X);vec2 u=vec2(dot(r,X),dot(r,Y))/.0138;float q=length(u);b+=mix(vec3(1.,.70,.42),vec3(.80,.86,1.),smoothstep(.03,.17,mo.z))*(pow(cm,2600.)*.38+pow(cm,220.)*.13)*ML;
-if(q<1.1){vec3 N=X*u.x+Y*u.y-M*sqrt(max(1.-q*q,0.));float ph=smoothstep(-.06,.10,dot(N,U)),mr=smoothstep(.42,.62,fb(u*1.15+vec2(4.2,9.4)))*.42;vec3 mc=mix(vec3(1.,.74,.46),vec3(1.,.95,.86),smoothstep(.02,.15,mo.z))*(1.06-mr)*(1.-.18*q*q);b=mix(b,mc,smoothstep(1.03,.95,q)*ph*mix(.92,.55,D));}}
-vec2 h=high(r);float bd=band(d,y),hc=h.x,rim=h.y,br=bd>.001?clamp((band(d,y+.006)-band(d,y-.004))*.5+.5,0.,1.):.5;
-float lit=clamp(.16+1.05*pow(sp,3.2)*exp(-y*1.5)*(.42+.58*W)+.30*rim*sp,0.,1.);
-vec3 hcA=mix(vec3(.25,.18,.31),mix(vec3(.62,.17,.20),vec3(1.,.60,.27),rim),lit),bnA=mix(vec3(.22,.17,.27),mix(vec3(.50,.19,.18),vec3(1.,.56,.26),1.-br),lit);
-vec3 nA=mix(vec3(.050,.055,.095),vec3(.135,.095,.10),exp(-y*10.)),ml=vec3(.55,.60,.72)*ML*pow(cm,26.)*.42;
-vec3 lin=vec3(1.,.80,.46)*W*pow(cs,300.)*.9+vec3(.75,.80,.92)*ML*pow(cm,500.)*.5;
-b=mix(b,mix(nA+ml*rim,hcA,D)+lin*hc*(1.-hc)*3.,hc*mix(.66,.90,D));return mix(b,mix(nA*.85+ml*.5,bnA,D)+lin*bd*(1.-bd)*3.4,bd*mix(.80,.93,D));}
-vec3 skr(vec3 r){return sn.w>.5?skc(r):sky(max(r.z,0.));}
+vec3 skr(vec3 r){return sky(max(r.z,0.));}
 vec3 shade(vec2 uv,out vec3 e,out vec3 p,out float wall,out vec3 c){
 c=texture2D(colorTexture,uv).rgb;float L=dot(c,vec3(.3,.59,.11));
 e=eye(uv);vec3 r=eye(uv+vec2(px.x,0.)),l=eye(uv-vec2(px.x,0.)),t=eye(uv+vec2(0.,px.y)),b=eye(uv-vec2(0.,px.y));
@@ -66,8 +34,8 @@ float fw=dist*px.y*2.*cam.y;
 float lv=exp2(max(0.,floor(log2(fw*2.6/13.)+.5))),cs=13.*lv;vec2 q2=p.xy/cs,i2=floor(q2),f2=fract(q2)-.5;float h3=hs(vec3(i2,5.));
 col+=step(.62,h3)*smoothstep(.24,.05,length(f2+vec2(fract(h3*37.)-.5,fract(h3*71.)-.5)*.52))*grey*smoothstep(700.,1600.,dist)*smoothstep(26000.,5000.,dist)*mix(vec3(1.,.62,.28),vec3(1.,.9,.74),fract(h3*9.))*.70*N;
 float a=floor(atan(n.y,n.x)/.1745+.5)*.1745;float u=dot(p.xy,vec2(-sin(a),cos(a)));
-float tw=step(distance(p.xy,twr.xy),twr.z)*step(twr.w,p.z);
-vec2 ad=p.xy-gvm.xy,au2=vec2(dot(ad,vec2(-.772,-.636)),dot(ad,vec2(.636,-.772)));float ay=p.z-gvm.z,gsm=gvm.w*step(abs(au2.x),77.)*step(abs(au2.y),53.)*step(2.5,ay);
+float tw=0.;
+float gsm=0.;
 float lr=distance(p.xy,lot.xy),lo=step(lr,lot.z)*step(lot.w,p.z);
 float au=step(distance(p.xy,gold.xy),gold.z)*step(kk.z+6.,p.z);
 float sc=exp2(max(0.,floor(log2(fw/1.5)+.5)));vec2 g=vec2(u/mix(3.2,2.4,au),p.z/mix(3.1,3.7,au))/sc,f=fract(g),id=floor(g);
@@ -85,68 +53,33 @@ col=mix(col,vec3(L*.16)+vec3(.030,.026,.030),sd);
 vec3 bw=vec3(1.,.94,.86)*(.300+.34*fin)*(.62+.55*exp(-y*.012)+.75*tp*tp)*(.62+.38*smoothstep(-1.,1.,dot(n.xy,normalize(vec2(-.5,.85)))));
 vec3 wl=mix(vec3(1.,.74,.48),vec3(1.,.92,.82),h2)*win*(step(.80,h)*(.45+.55*h2)+lit*.7);
 col+=N*sd*(bw+wl*.70+vec3(1.,.95,.88)*top*(.75+.30*fin))+N*(1.-sd)*top*vec3(.5,.42,.32);}
-if(gsm>.5){float ar=length(au2),dome=step(ar,36.)*step(42.6,ay),side=smoothstep(.85,.35,abs(n.z));vec3 wm=vec3(1.,.77,.49);
-float body=1.-dome,up1=exp(-max(ay-3.,0.)*.036),pil=max(smoothstep(39.5,41.,abs(au2.y)),smoothstep(63.,65.,abs(au2.x)))*step(ay,38.5);
-/* 지붕·단의 푸른 기운을 빼고, 기둥은 밑에서 올려 비추고, 안쪽 벽은 옅게, 처마는 한 줄로 */
-col=mix(col,vec3(L)*vec3(.19,.165,.15)+vec3(.018,.014,.013),N*(1.-side)*body);
-col+=N*body*side*wm*((.13+.62*pil)*up1+.045)*(L*.5+.5)*step(ay,38.5);
-col+=N*body*wm*side*.24*step(38.5,ay)*step(ay,43.);
-col+=N*body*(1.-side)*step(36.,ay)*wm*.16*exp(-max(ar-34.,0.)*.085);
-/* 돔: 아래 테는 따뜻하게, 위로 갈수록 옅은 청록 */
-float dr=step(ay,49.8),dh=clamp((ay-49.8)/23.,0.,1.);
-vec3 dc=mix(vec3(.86,.88,.68),vec3(.36,.70,.63),smoothstep(0.,.5,dh))*(.50*exp(-dh*1.7)+.20);
-col=mix(col,mix(vec3(L)*vec3(.12,.17,.16)+dc*(.62+.38*L),wm*(.26+.20*exp(-max(ay-43.,0.)*.3)),dr*side),dome*N);}
 col+=wall*(1.-au)*(1.-lo)*(1.-gsm)*(1.-tw)*mix(c*vec3(.020,.024,.034),c*vec3(.20,.15,.13)+vec3(.045,.028,.022),D);
 if(lo>.5)col+=D*smoothstep(.75,.3,abs(n.z))*(c*vec3(.60,.46,.40)+vec3(.13,.070,.045));
-float hill=step(twr.z,30.)*step(20.,twr.z)*smoothstep(1100.,650.,distance(p.xy,twr.xy))*smoothstep(twr.w-150.,twr.w-95.,p.z);
-if(hill>0.&&tw<.5){float near=smoothstep(260.,60.,distance(p.xy,twr.xy)),st=(1.-smoothstep(.05,.17,mx-mn))*smoothstep(.16,.42,L);
-col+=hill*N*mix(1.,.40,smoothstep(twr.w+6.,twr.w+16.,p.z))*(st*vec3(.52,.33,.15)*(.55+.75*near)+(1.-smoothstep(.75,.3,abs(n.z)))*near*vec3(.10,.065,.032)+smoothstep(.75,.3,abs(n.z))*near*vec3(.24,.15,.07));}
-if(tw>.5){float y=p.z-twr.w+6.,sd=smoothstep(.75,.3,abs(n.z));vec3 tc=rain(hue*.055-y*.0036);
-float pod=smoothstep(104.,108.,y)*smoothstep(152.,147.,y),top=smoothstep(149.,154.,y),low=smoothstep(26.,18.,y);
-vec3 wn=mix(vec3(1.,.70,.36),vec3(1.,.90,.72),h2)*(.25+.75*win)*step(.25,h);
-vec3 an=mix(vec3(.85,.88,1.)*.75,vec3(1.,.16,.10)*1.1,step(.62,fract(y/19.)));
-vec3 fl=tc*(L*.7+.30)*(.34+.95*exp(-max(y-18.,0.)/42.)+.30*smoothstep(.80,1.,sin(y*.075-hue*1.7)));
-col+=N*(sd*mix(mix(fl,wn*.85+tc*.16,pod),wn*.7,low)*(1.-top)+top*an*(L*.6+.35));}
-if(sn.w>.5){float SL=smoothstep(-.012,.045,sn.z)*.72;vec3 S3=normalize(vec3(sn.xy,max(sn.z,.03)));col*=mix(1.,.94,D);col+=max(dot(n,S3),0.)*c*vec3(1.05,.55,.24)*SL*.85*(1.-au*.5);col+=max(dot(n,normalize(mo.xyz)),0.)*c*vec3(.13,.16,.23)*mo.w*(1.-D*.7);
-float vs=max(dot(normalize(p.xy-(toL*vec4(0.,0.,0.,1.)).xy),normalize(sn.xy)),0.);col=mix(col,mix(vec3(.115,.10,.15),mix(vec3(.27,.23,.34),mix(vec3(.62,.30,.22),vec3(.86,.48,.27),SL),pow(vs,3.)),D),(1.-exp(-max(dist-1500.,0.)/14000.))*.72);}
-else col=mix(col,sky(.03),(1.-exp(-max(dist-1800.,0.)/9000.))*.72);
+col=mix(col,sky(.03),(1.-exp(-max(dist-1800.,0.)/9000.))*.72);
 return col;}
 /* 폰: 먼 곳은 안개처럼 흐려지며 끊긴다(cam.w = 그리는 끝) */
 /* 낮·일조: 밝은 곳은 두고 그늘 쪽만 들어 올린다 */
 vec3 lift(vec3 q){float a=dot(q,vec3(.3,.59,.11)),b=pow(a,mix(1.,.62,lf));return mix(q,mix(vec3(b)*vec3(.98,.99,1.03),min(q*(b/max(a,.006)),vec3(1.)),mix(.80,.60,smoothstep(.02,.22,q.b-max(q.r,q.g*.92)))),step(.001,lf));}
 /* 명소 둘레만 그릴 때: 땅이 끝나는 곳을 지평선으로 삼아 하늘을 그만큼 내린다 */
 float low(){vec3 o=(toL*vec4(0.,0.,0.,1.)).xyz;return max(o.z,0.)/length(vec2(o.z,length(o.xy-ctr.xy)+ctr.w*.86));}
-vec3 mist(vec3 r,float cl){float y=max(r.z+low(),0.);vec3 q=normalize(vec3(r.xy,y));return mix(mix(vec3(.80,.89,.92),vec3(.36,.58,.79),smoothstep(0.,.42,y)),sn.w>.5?(cl>.5&&kk.x>.001?skc(q):skb(q)):sky(y),kk.x);}
+vec3 mist(vec3 r,float cl){float y=max(r.z+low(),0.);vec3 q=normalize(vec3(r.xy,y));return mix(mix(vec3(.80,.89,.92),vec3(.36,.58,.79),smoothstep(0.,.42,y)),sky(y),kk.x);}
 float far(vec3 p){float d=length(p.xy-ctr.xy),f=clamp((d+max(p.z-45.,0.)*1.5*smoothstep(ctr.z-150.,ctr.z+250.,d)-ctr.z)/(ctr.w-ctr.z),0.,1.);f=1.-f*f*(3.-2.*f);return 1.-f*f;}
 vec3 haze(vec3 q,float z,vec3 p,vec3 e){if(ctr.w<1e5){float fa=far(p);return fa<.004?q:mix(q,mist(mat3(toL)*normalize(e),1.),fa);}if(cam.w>19000.)return q;return mix(q,mix(vec3(.80,.89,.92),sky(0.),kk.x),smoothstep(.45,.96,z/cam.w));}
-/* 낮·노을의 63빌딩: 거뭇한 사진 색을 하늘이 비치는 금빛 유리로. 땅과 지붕은 건드리지 않는다 */
-vec3 day(vec3 c,vec3 p){vec3 o=lift(c);float au=step(distance(p.xy,gold.xy),gold.z)*step(kk.z+6.,p.z);if(au<.5)return o;
-vec2 uv=v_textureCoordinates;vec3 e=eye(uv),r=eye(uv+vec2(px.x,0.)),q=eye(uv-vec2(px.x,0.)),t=eye(uv+vec2(0.,px.y)),b=eye(uv-vec2(0.,px.y));
-vec3 dx=abs(r.z-e.z)<abs(e.z-q.z)?r-e:e-q,dy=abs(t.z-e.z)<abs(e.z-b.z)?t-e:e-b,n=normalize(mat3(toL)*cross(dx,dy)),V=normalize(mat3(toL)*e);if(dot(n,V)>0.)n=-n;if(p.z<kk.z+45.&&distance(p.xy,gold.xy)>43.)return o;
-float wl=smoothstep(.55,.30,abs(n.z));if(wl<.01)return o;float h=clamp((p.z-kk.z)/245.,0.,1.),l=pow(clamp(dot(c,vec3(.3,.59,.11)),0.,1.),.6),f=max(dot(normalize(n.xy+1e-4),vec2(.97,.24)),0.);
-vec3 R=reflect(V,normalize(vec3(n.xy,0.)));float up=clamp(R.z+.18+h*.42,0.,1.);
-vec3 g=mix(vec3(.17,.105,.042),vec3(.90,.62,.235),clamp(.10+.66*f+.34*l,0.,1.));
-float sk=smoothstep(-.30,.60,sin(p.z*.026+dot(p.xy,vec2(.09,-.07))+1.0)+.45*sin(p.z*.071-dot(p.xy,vec2(.05,.11))));
-vec3 rs=mix(vec3(1.,.88,.58),vec3(.92,.86,.70),smoothstep(.10,.55,up));g=mix(g,rs*mix(.60,1.05,f),(.05+.42*sk)*mix(.45,1.,h));
-g+=vec3(1.,.80,.38)*pow(f,3.)*exp(-pow((h-.62)*4.,2.))*.20;
-float a=atan(n.y,n.x),u=dot(p.xy,vec2(-sin(a),cos(a))),nr=smoothstep(1100.,420.,length(e));
-g*=1.-nr*.13*smoothstep(.28,.44,abs(fract((p.z-kk.z)/3.7)-.5));g*=1.-nr*.07*smoothstep(.34,.47,abs(fract(u/3.)-.5));
-g*=.97+.06*hs(vec3(floor((p.z-kk.z)/3.7),floor(u/3.),3.));
-return mix(o,g,wl*smoothstep(8.,14.,p.z-kk.z));}
 void main(){vec2 uv=v_textureCoordinates;if(dbg>.5){float dz=texture2D(depthTexture,uv).r>=1.?1.:clamp(log(max(length(eye(uv)),41.)/40.)/4.6,0.,.985);vec3 c=texture2D(colorTexture,uv).rgb,p=(toL*vec4(eye(uv),1.)).xyz;float w=0.,L=dot(c,vec3(.3,.59,.11));gl_FragColor=vec4(dz,(dz<1.&&(w<.1&&L<.45&&p.z+dot(p.xy,p.xy)/12742000.<wz))?1.:0.,0.,1.);return;}vec3 e,p,c,c0=texture2D(colorTexture,uv).rgb;float w;
 float lk=clamp(min(c0.r,c0.b)-c0.g,0.,1.);if(lk>.30&&abs(c0.r-c0.b)<.12&&(ctr.w>1e5||texture2D(depthTexture,uv).r<1.)){e=eye(uv);p=(toL*vec4(e,1.)).xyz;c=mix(vec3(.10,.085,.075),mix(vec3(.105,.066,.036),vec3(.95,.70,.40)*(1.-kk.y*.12),smoothstep(.55,.95,lk)),kk.x);gl_FragColor=vec4(ctr.w<1e5&&texture2D(depthTexture,uv).r<1.?haze(c,-e.z,p,e):c,1.);return;}
-if(texture2D(depthTexture,uv).r>=1.){vec3 rd=mat3(toL)*normalize(vec3((uv*2.-1.)*cam.xy,-1.));if(cam.w<19000.)c0=mix(vec3(.80,.89,.92),vec3(.36,.58,.79),smoothstep(0.,.42,rd.z));if(ctr.w<1e5){gl_FragColor=vec4(mist(rd,1.)+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(rd),1e6)*(1.-.5*kk.y)*kk.x,1.);return;}gl_FragColor=vec4(mix(c0,skr(rd)+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(rd),1e6)*(1.-.5*kk.y),kk.x),1.);return;}
-if(kk.x<=0.){e=eye(uv);gl_FragColor=vec4(haze(day(c0,(toL*vec4(e,1.)).xyz),-e.z,(toL*vec4(e,1.)).xyz,e),1.);return;}
+if(texture2D(depthTexture,uv).r>=1.){vec3 rd=mat3(toL)*normalize(vec3((uv*2.-1.)*cam.xy,-1.));if(cam.w<19000.)c0=mix(vec3(.80,.89,.92),vec3(.36,.58,.79),smoothstep(0.,.42,rd.z));if(ctr.w<1e5){gl_FragColor=vec4(mist(rd,1.),1.);return;}gl_FragColor=vec4(mix(c0,skr(rd),kk.x),1.);return;}
+if(kk.x<=0.){e=eye(uv);gl_FragColor=vec4(haze(lift(c0),-e.z,(toL*vec4(e,1.)).xyz,e),1.);return;}
 vec3 col=shade(uv,e,p,w,c);float L=dot(c,vec3(.3,.59,.11));
 if(ql.y>1.&&(w<.1&&L<.45&&p.z+dot(p.xy,p.xy)/12742000.<wz)){
 vec3 up=normalize(vec3(toL[0].z,toL[1].z,toL[2].z)),V=normalize(e);
 vec2 rp=vec2(hs(vec3(floor(p.xy*vec2(.5,.5)),1.)),hs(vec3(floor(p.xy*.5),2.)))-.5;
 vec3 fwd=normalize(V-up*dot(V,up));vec3 up2=normalize(up+rp.x*cross(fwd,up)*.006+(rp.y+.10*sin(p.x*.21+p.y*.33+hue*1.1))*fwd*.045);vec3 R=reflect(V,up2);
 vec3 rl=skr(mat3(toL)*R);float t=5.,fr=.18+.62*pow(1.-max(dot(-V,up),0.),3.);
-for(int i=0;i<30;i++){if(float(i)>=ql.y)break;vec3 s=e+R*t;if(s.z>-1.)break;vec2 su=s.xy/(-s.z)/cam.xy*.5+.5;if(su.x<0.||su.x>1.||su.y>1.||su.y<0.)break;
-float z=zd(su);if(-s.z>z+1.&&-s.z<z+6.+t*.30){vec3 a1,a2,a4;float a3;rl=shade(su,a1,a2,a3,a4);break;}t*=(ql.y>20.?1.21:1.42);}
+vec2 hu=vec2(-1.);for(int i=0;i<30;i++){if(float(i)>=ql.y)break;vec3 s=e+R*t;if(s.z>-1.)break;vec2 su=s.xy/(-s.z)/cam.xy*.5+.5;if(su.x<0.||su.x>1.||su.y>1.||su.y<0.)break;
+float z=zd(su);if(-s.z>z+1.&&-s.z<z+6.+t*.30){hu=su;break;}t*=(ql.y>20.?1.21:1.42);}
+if(hu.x>=0.){vec3 a1,a2,a4;float a3;rl=shade(hu,a1,a2,a3,a4);}
 col=mix(vec3(.014,.028,.062),rl*1.25,fr);}
-gl_FragColor=vec4(haze(mix(day(c0,p),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(mat3(toL)*e),length(e))*(1.-.5*kk.y)*kk.x,1.);}`;
+gl_FragColor=vec4(haze(mix(lift(c0),col,kk.x),-e.z,p,e),1.);}`;
   var css = document.createElement('style');
   css.textContent = 'html.see #lt,html.see .dt-api-map--tool,html.lm .dt-api-map--tool,html.see #lz,html:not(.lm) #lz,html:not(.ctl) #lz,html.see #lo,html:not(.lm) #lo,html.lm #footer3d{display:none!important}#lc{font:400 10px/1.2 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#b9c7db;opacity:.7;text-align:right;padding:2px 2px 0}#lz{position:absolute;right:10px;bottom:calc(var(--lb,0px) + 64px);z-index:49;display:grid;grid-template-columns:46px 46px;gap:8px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#lo{position:absolute;right:10px;bottom:calc(var(--lb,0px) + 10px);z-index:49;width:46px;height:46px;border:1px solid #22324e;border-radius:12px;background:#0b1526a6;color:#e9effb;font:700 12px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer;touch-action:manipulation;padding:0}html.ctl #lo{border-color:#ff6b00;color:#ffa347}#lz button{width:46px;height:46px;border:1px solid #22324e;border-radius:12px;background:#0b1526c4;color:#e9effb;font:700 20px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer;touch-action:manipulation;padding:0}#lz #l0,#lz #lq{font-size:12px;line-height:1.35}#lz #lu,#lz #ld{font-size:15px}#lz #lq{font-size:11px;line-height:1.22}#lq span{display:block;opacity:.42}#lq span.on{opacity:1;color:#ffa347}#lz #lq:active span{color:#fff}#lz button:active{background:#ff6b00}#lw{position:absolute;left:10px;bottom:46px;z-index:51;min-height:44px;padding:0 16px;border:1px solid #22324e;border-radius:22px;background:#0b1526b8;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer}html:not(.see) #lw{display:none}' + '#vmap{bottom:var(--lb,0px)!important;height:auto!important}html,body{touch-action:none;overscroll-behavior:none}#lt{touch-action:manipulation;position:absolute;left:0;right:0;bottom:0;z-index:50;background:#0f1c30;border-top:1px solid #22324e;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:6px 8px;box-sizing:border-box}' +
     '#lt .r{display:flex;gap:6px;align-items:center}#lt .r+.r{margin-top:6px}#lt button[data-m=auto]{flex:1.5}#lt button{flex:1;min-width:0;min-height:38px;border:1px solid #22324e;border-radius:9px;background:#0b1526;color:#e9effb;font:inherit;cursor:pointer;white-space:nowrap;padding:0 4px}#lt button[aria-pressed=true]{background:#ff6b00;border-color:#ff6b00;color:#fff}#lt button:focus-visible,#lt input:focus-visible{outline:2px solid #ffa347}' +
@@ -453,19 +386,19 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   var IN = null;
   function intro(again) {
     var bx = $('iv'), vd = bx && bx.querySelector('video'); if (!bx || IN) return; rideStop(); var fx = bx.querySelector('canvas'), ms = bx.querySelector('span'), t0 = performance.now(), ended = 0, w0 = 0, sp = []; IN = 1;
-    bx.style.display = ''; bx.style.opacity = 1; vd.style.webkitMaskImage = vd.style.maskImage = 'none'; ms.textContent = ''; vd.playbackRate = .8; try { vd.currentTime = 0; } catch (e) { } var pl = vd.play(); if (pl) pl.catch(function () { ended = 1; }); vd.onended = function () { ended = 1; }; vd.onerror = function () { ended = 1; };
+    bx.style.display = ''; bx.style.opacity = 1; vd.style.webkitMaskImage = vd.style.maskImage = 'none'; ms.textContent = ''; vd.playbackRate = 1; try { vd.currentTime = 0; } catch (e) { } var pl = vd.play(); if (pl) pl.catch(function () { ended = 1; }); vd.onended = function () { ended = 1; }; vd.onerror = function () { ended = 1; };
     var skip = 0; bx.onclick = function () { skip = 1; };
-    function ready() { return carOn && E && now && NS && NS.ready && Date.now() > flyT && dmx > 8 && TS && (TS._processingQueue.length < 5 && s.globe.tilesLoaded || performance.now() - t0 > 30000 && dmx > 25 && TS._processingQueue.length < 14); }
+    function ready() { dmx = Math.max(dmx, drawn()); return E && now && NS && NS.ready && roads && roads.L && TS && dmx > (mob ? 10 : 18) && (TS._processingQueue.length < 10 || performance.now() - t0 > 20000); }   /* 824 — 타워와 강 건너가 서면 바로 넘어간다. 나머지는 차오르는 동안 들어온다 */
     (function f(n) {
       n = performance.now(); var q = cover(), D = vd.duration || 14, k = clp(vd.currentTime / D, 0, 1), e = k * k * (3 - 2 * k); if (ended) e = 1; var ox = shape().a < 1 ? q.ox * e : q.ox; /* 세로 화면은 강변북로에서 타워 쪽으로 천천히 훑는다 */
       vd.style.width = q.W + 'px'; vd.style.height = q.H + 'px'; vd.style.left = -ox + 'px';
       if (!w0) {
-        var ok = ready(), late = n - t0 > 50000; if (ended && !ok) ms.textContent = '실제 서울로 바뀌는 중입니다'; if ((ended || skip) && !ok && !late && ready.t !== (n / 400 | 0)) { ready.t = n / 400 | 0; s.requestRender(); lights(); }
-        if ((ended || skip) && (ok || late)) { ns.forEach(clearTimeout); clearTimeout(stT); v.camera.cancelFlight(); flyT = 0; hand = 1; home(); E = pose(0); W2 = Object.assign({}, E); put(E); v.render(); lkey = ''; lights(); w0 = n + 350; ms.textContent = ''; if (skip && !ended) { vd.pause(); } }
+        var ok = ready(), late = n - t0 > 30000; if (ended && !ok) ms.textContent = '실제 서울로 바뀌는 중입니다'; if ((ended || skip) && !ok && !late && ready.t !== (n / 400 | 0)) { ready.t = n / 400 | 0; s.requestRender(); lights(); }
+        if ((ended || skip) && (ok || late)) { ns.forEach(clearTimeout); clearTimeout(stT); v.camera.cancelFlight(); flyT = 0; hand = 1; home(); E = pose(0); W2 = Object.assign({}, E); put(E); v.render(); lkey = ''; lights(); w0 = n + 120; ms.textContent = ''; if (skip && !ended) { vd.pause(); } }
         requestAnimationFrame(f); return;
       }
       /* 차오르는 동안 */
-      var u = clp((n - w0) / 3600, 0, 1), y = (u < .5 ? 2 * u * u : 1 - Math.pow(2 - 2 * u, 2) / 2), Z = shape(), H = Z.h, W = Z.w, top1 = H * (1 - y * 1.22), m = 'linear-gradient(to bottom,#000 ' + (top1 / q.H * 100 - 9).toFixed(2) + '%,transparent ' + (top1 / q.H * 100 + 9).toFixed(2) + '%)'; vd.style.webkitMaskImage = vd.style.maskImage = m;
+      var u = clp((n - w0) / 3000, 0, 1), y = (u < .5 ? 2 * u * u : 1 - Math.pow(2 - 2 * u, 2) / 2), Z = shape(), H = Z.h, W = Z.w, top1 = H * (1 - y * 1.22), m = 'linear-gradient(to bottom,#000 ' + (top1 / q.H * 100 - 9).toFixed(2) + '%,transparent ' + (top1 / q.H * 100 + 9).toFixed(2) + '%)'; vd.style.webkitMaskImage = vd.style.maskImage = m;
       if (fx.width !== W || fx.height !== H) { fx.width = W; fx.height = H; } var x = fx.getContext('2d'); x.clearRect(0, 0, W, H); x.globalCompositeOperation = 'lighter';
       if (u > 0 && u < .97) for (var i = 0; i < (mob ? 7 : 14); i++) sp.push([Math.random() * W, top1 + (Math.random() - .5) * H * .13, (Math.random() - .5) * 14, -20 - Math.random() * 60, n, 700 + Math.random() * 900, .6 + Math.random() * 1.5]);
       sp = sp.filter(function (p) { return n - p[4] < p[5]; }); sp.forEach(function (p) { var a = (n - p[4]) / p[5], g = Math.sin(Math.PI * a); x.fillStyle = 'rgba(255,' + (190 + 40 * g | 0) + ',' + (110 + 80 * g | 0) + ',' + (g * .85).toFixed(3) + ')'; x.beginPath(); x.arc(p[0] + p[2] * a, p[1] + p[3] * a, p[6], 0, 7); x.fill(); });
