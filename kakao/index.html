@@ -4362,10 +4362,12 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       var FNAME = { land: '토지·임야대장', bldg: '건축물대장', use: '토지이용계획' }, jobs = [];
       L.forEach(function (it, i) { FK.forEach(function (k) { jobs.push([i, k]); }); });
       total = jobs.length;
-      return pool(jobs, 6, function (j) {   /* 796 — 여섯 건씩 동시에 */
+      function ask(j) {
         var it = L[j[0]];
         return FN[j[1]](it).then(function (h) { res[j[0]][j[1]] = h; }, function () { res[j[0]][j[1]] = NA; }).then(function () { done++; prog.textContent = '조회 중 ' + done + '/' + total + ' — ' + hbShort(it) + ' ' + FNAME[j[1]]; if (K.hb.onprog) K.hb.onprog(j[1], done, total); });
-      }).then(function () {
+      }
+      /* 796 — 브이월드는 여섯 건씩, 건축물대장 서버는 두 건씩(셋부터는 429 로 거절한다 — 2027-01-02 실측) */
+      return Promise.all([pool(jobs.filter(function (j) { return j[1] !== 'bldg'; }), 6, ask), pool(jobs.filter(function (j) { return j[1] === 'bldg'; }), 2, ask)]).then(function () {
         var jm = FK.indexOf('land') >= 0 ? L.filter(function (it) { return !it.jiga; }).length : 0;
         var jn2 = L.filter(function (it) { return !it.jiga && /미등재/.test(it.jigaWhy || ''); }).length;
         prog.textContent = L.length + '필지 × 자료 ' + FK.length + '가지(' + FK.map(function (k) { return { land: '대장', bldg: '건축물', use: '이용계획' }[k]; }).join('·') + ') = ' + total + '건 확인' + (jm ? ' · 공시지가 ' + (jn2 ? '미등재 ' + jn2 + '필지' : '') + (jm - jn2 ? (jn2 ? ' · ' : '') + '미조회 ' + (jm - jn2) + '필지' : '') : '');
