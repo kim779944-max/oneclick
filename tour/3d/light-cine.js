@@ -402,7 +402,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
       n = performance.now(); var q = cover(), D = vd.duration || 14, k = clp(vd.currentTime / D, 0, 1), e = k * k * (3 - 2 * k); if (ended) e = 1; var ox = shape().a < 1 ? q.ox * e : q.ox; /* 세로 화면은 강변북로에서 타워 쪽으로 천천히 훑는다 */
       vd.style.width = q.W + 'px'; vd.style.height = q.H + 'px'; vd.style.left = -ox + 'px';
       if (!w0) {
-        var ok = ready(), late = n - t0 > 30000; if (ended && !ok) ms.textContent = '실제 서울로 바뀌는 중입니다'; if ((ended || skip) && !ok && !late && ready.t !== (n / 400 | 0)) { ready.t = n / 400 | 0; s.requestRender(); lights(); }
+        var ok = ready(), late = n - t0 > 30000, rt1 = ok ? 1.6 : vd.currentTime > 6.5 ? .5 : 1; if (!ended && Math.abs(vd.playbackRate - rt1) > .01) vd.playbackRate = rt1;   /* 3D가 섰으면 영상을 빨리 마치고, 아직이면 천천히 돌려 멈춘 화면이 안 보이게 */ if (ended && !ok) ms.textContent = '실제 서울로 바뀌는 중입니다'; if ((ended || skip) && !ok && !late && ready.t !== (n / 400 | 0)) { ready.t = n / 400 | 0; s.requestRender(); lights(); }
         if ((ended || skip) && (ok || late)) { ns.forEach(clearTimeout); clearTimeout(stT); v.camera.cancelFlight(); flyT = 0; hand = 1; home(); E = pose(0); W2 = Object.assign({}, E); put(E); v.render(); lkey = ''; lights(); w0 = n + 120; ms.textContent = ''; if (skip && !ended) { vd.pause(); } }
         requestAnimationFrame(f); return;
       }
