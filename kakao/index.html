@@ -1157,6 +1157,8 @@ body.ktsh-block-kakao #kRecent{display:none!important}
   /* 797 — 건축물대장 서버는 짧은 동안 몰아 물으면 한동안 429 로 거절한다. 0.16초 간격으로 줄 세우고, 거절당하면 모두 쉬었다 간다 */
   var hubAt = 0;
   function hubTurn() { var n = Date.now(), t = Math.max(n, hubAt); hubAt = t + 160; return t > n ? wait(t - n) : Promise.resolve(); }
+  /* 825 — 정부 서버가 한 번 빈 답을 주면 중계 서버가 그 빈 답을 1시간 기억해, 몇 번을 다시 물어도 똑같이 비었다(봉명동 538-8 전유부 3쪽). 두 번째부터는 주소 끝을 바꿔 새로 받아 온다 */
+  function hubNew(u, k) { u = String(u).replace(/&_c=\w+/, ''); return k ? u + '&_c=' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) : u; }
   function hubRest(ms) { hubAt = Math.max(hubAt, Date.now() + ms); }
   /* 797·803 — 필지가 여럿이면 건축물대장을 묶어서 받아 필지별로 나눈다. 동네(법정동) 통째와 본번 묶음(629번지 전체) 중 덜 묻는 쪽을 고른다.
      구례리 33필지: 33번 → 2번(동네) · 창신동 180필지: 180번 → 17번(본번). 받은 수가 안 맞으면 그 묶음만 예전처럼 한 필지씩 묻는다
@@ -1172,7 +1174,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         var sent = 0, back = 0, end = false, tm = null;
         function shoot() {
           if (end || sent >= 9) return; sent++; clearTimeout(tm);
-          hubTurn().then(function () { if (end) throw new Error('end'); clearTimeout(tm); tm = setTimeout(shoot, 600); return fetch((window.KTS_GOV ? KTS_GOV.dg(u) : u), { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined }); }).then(function (r) { if (r.status === 429) hubRest(3000); return r.json(); }).then(function (j) {
+          hubTurn().then(function () { if (end) throw new Error('end'); clearTimeout(tm); tm = setTimeout(shoot, 600); var v = hubNew(u, back); return fetch((window.KTS_GOV ? KTS_GOV.dg(v) : v), { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined }); }).then(function (r) { if (r.status === 429) hubRest(3000); return r.json(); }).then(function (j) {
             var b = j.response && j.response.body; if (!b) throw new Error('hub'); if (end) return; end = true; clearTimeout(tm); ok({ t: +b.totalCount, a: [].concat((b.items && b.items.item) || []) });
           }).catch(function () { back++; if (end) return; if (back >= 9) { end = true; no(new Error('hub')); } else shoot(); });
         }
@@ -1205,7 +1207,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     var u = HUB + '?serviceKey=' + DG + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu.charAt(10) === '2' ? 1 : 0) + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&_type=json&numOfRows=30&pageNo=1';
     function go(left) {
       var busy = 0;
-      return hubTurn().then(function () { return fetch((window.KTS_GOV?KTS_GOV.dg(u):u), { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(left ? 2500 : 10000) : undefined }); }).then(function (r) { if (r.status === 429) { busy = 1; hubRest(3000); } return r.json(); }).then(function (j) {
+      return hubTurn().then(function () { var v = hubNew(u, left < 4); return fetch((window.KTS_GOV?KTS_GOV.dg(v):v), { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(left ? 2500 : 10000) : undefined }); }).then(function (r) { if (r.status === 429) { busy = 1; hubRest(3000); } return r.json(); }).then(function (j) {
         var b = j.response && j.response.body; if (!b) throw new Error('hub'); return [].concat((b.items && b.items.item) || []);
       }).catch(function (e) { if (!left) throw e; return wait(busy ? 3000 : left > 2 ? 250 : 900).then(function () { return go(left - 1); }); });
     }
@@ -1263,7 +1265,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     return (a || []).concat((b || []).filter(function (x) { return !seen[sig(x)]; }));
   }
   function dgJson(u, left) {
-    return fetch(window.KTS_GOV ? KTS_GOV.dg(u) : u, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined }).then(function (r) { return r.json(); }).catch(function (e) { if (!left) throw e; return wait(900).then(function () { return dgJson(u, left - 1); }); });
+    return fetch(window.KTS_GOV ? KTS_GOV.dg(u) : u, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined }).then(function (r) { return r.json(); }).catch(function (e) { if (!left) throw e; return wait(900).then(function () { return dgJson(hubNew(u, 1), left - 1); }); });
   }
   function hub(op, pnu, more) {
     return dgJson('https://apis.data.go.kr/1613000/BldRgstHubService/' + op + '?serviceKey=' + ((window.KTS_GOV || {}).dgKey || '') + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu.charAt(10) === '2' ? 1 : 0) + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + (more || '') + '&_type=json&numOfRows=100&pageNo=1', 1).then(function (j) {
@@ -1286,7 +1288,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         var sent = 0, back = 0, end = false, tm = null;
         function shoot() {
           if (end || sent >= 14) return; sent++; clearTimeout(tm);
-          hubTurn().then(function () { if (end) throw new Error('end'); clearTimeout(tm); tm = setTimeout(shoot, 1500); return fetch(window.KTS_GOV ? KTS_GOV.dg(u) : u, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined }); }).then(function (r) { if (r.status === 429) hubRest(3000); return r.json(); }).then(function (j) {
+          hubTurn().then(function () { if (end) throw new Error('end'); clearTimeout(tm); tm = setTimeout(shoot, 1500); var v = hubNew(u, back); return fetch(window.KTS_GOV ? KTS_GOV.dg(v) : v, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined }); }).then(function (r) { if (r.status === 429) hubRest(3000); return r.json(); }).then(function (j) {
             var b = j.response && j.response.body; if (!b) throw new Error('hub'); if (end) return; end = true; clearTimeout(tm); ok({ t: +b.totalCount || 0, a: [].concat((b.items && b.items.item) || []) });
           }).catch(function () { back++; if (end) return; if (back >= 14) { end = true; no(new Error('hub')); } else if (back >= sent) { clearTimeout(tm); tm = setTimeout(shoot, Math.min(2500, 250 * back)); }   /* 824 — 빈 답(502)이 몇 초씩 이어질 때가 있어 쉬었다 묻는다 */ });
         }
