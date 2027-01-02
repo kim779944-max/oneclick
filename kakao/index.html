@@ -4143,12 +4143,20 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     function hbStateObj() { return { parcels: HB.list.length, free: hbFree().length, paid: hbPaid().length, total: hbTotal(), state: HB.st }; }
 
     /* ---------- 화면 다시 그리기(바구니·합산·버튼·dataset) ---------- */
+    var HB_CHG = '담은 필지나 서류가 바뀌어 앞의 미리보기를 닫았습니다 — 아래 단추로 다시 조회해 주세요';
     function hbSync(keep) {
       hbAuto(); hbMapScaleTxt();
       var n2 = HB.list.length, F = hbFree(), Pd = hbPaid(), tot = hbTotal(), docs = F.length + Pd.length;
       var outEl = hbEl('hbOut'); if (outEl) { var ol = F.map(function (k) { return HB_FREE[k] + (k === 'toji' || k === 'jijeok' ? ' (일반 번지)' : k === 'imya' || k === 'imdo' ? ' (산 번지)' : k === 'bldg' ? ' (없으면 없음 안내)' : ''); }).concat(Pd.map(function (k) { return HB_PAID[k] + (HB.payOn ? ' (유료)' : ' (유료 예정)'); })); outEl.innerHTML = '<b>② 실제로 나오는 것</b>' + (ol.length ? '<ol>' + ol.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' : '<p>체크한 서류가 없습니다</p>'); }
       /* 813 — 담은 필지나 서류가 바뀌면 지난번 조회·저장 글('40필지 × …', 'PDF 32쪽 저장')을 지운다 */
-      var sg = HB.list.map(function (it) { return it.pnu; }).join() + '|' + F.join(); if (!HB.run && HB.sg !== undefined && HB.sg !== sg) hbEl('hbProg').textContent = ''; HB.sg = sg;
+      var sg = HB.list.map(function (it) { return it.pnu; }).join() + '|' + F.join(); if (HB.sg !== undefined && HB.sg !== sg) {
+        if (!HB.run) hbEl('hbProg').textContent = '';
+        if (PV && PV.o.hb) {   /* 817 (파라오 5차) — 필지를 더하거나 빼면 열려 있던 옛 미리보기를 닫는다. 그대로 저장하면 옛 묶음이 나왔다 */
+          PV.back = null; closePrev(); HB.shut = 1;
+          if (n2 && !HB.run) hbEl('hbProg').textContent = HB_CHG;
+        }
+      }
+      HB.sg = sg;
       if (!keep) HB.st = !n2 || !docs ? 'idle' : Pd.length ? 'paid-wait' : 'ready';
       D.hbParcels = n2; D.hbFree = F.length; D.hbPaid = Pd.length; D.hbTotal = tot; D.hbState = HB.st;
       var area = HB.list.reduce(function (t, it) { return t + (it.area || 0); }, 0);
@@ -4564,7 +4572,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       if (HB.run) return;
       var F = hbFree(), L = HB.list.slice();
       if (!F.length || !L.length) { toast(!L.length ? '필지를 먼저 담아 주세요' : '무료 서류를 체크해 주세요'); return; }
-      HB.run = true; HB.shut = 0; hbSync(true);
+      HB.run = true; HB.shut = 0; hbSync(true); var sg0 = HB.sg;
       var prog = hbEl('hbProg'), total = 0, done = 0, res = L.map(function () { return {}; });
       var maps = {};
       function hbShot(k, own) { return g.KTS_HBMAP.make({ own: own, feat: K.feat, tile: kTile, items: mapItems }).then(function (m) { maps[k] = m; }, function () { }); }   /* 684 — 합본에 지도 */
@@ -4585,6 +4593,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         var jn2 = L.filter(function (it) { return !it.jiga && /미등재/.test(it.jigaWhy || ''); }).length;
         prog.textContent = L.length + '필지 × 자료 ' + FK.length + '가지(' + FK.map(function (k) { return { land: '대장', bldg: '건축물', use: '이용계획' }[k]; }).join('·') + ') = ' + total + '건 확인' + (jm ? ' · 공시지가 ' + (jn2 ? '미등재 ' + jn2 + '필지' : '') + (jm - jn2 ? (jn2 ? ' · ' : '') + '미조회 ' + (jm - jn2) + '필지' : '') : '');
         HB.html = '';
+        if (HB.sg !== sg0) { HB.run = false; hbSync(); prog.textContent = HB.list.length ? HB_CHG : ''; return; }   /* 817 — 조회하는 사이 필지가 바뀌면 조회 안 된 땅까지 '나온 서류' 로 치지 않는다 */
         HB.run = false; HB.st = 'free-ok'; hbSync(true);
         if (!$('#kPrev') && !HB.shut) hbPrevOpen(); hbEl('hxNext').scrollIntoView({ block: 'center' });   /* 733 — 닫으면 바로 다음 할 일이 보이게 */
       }).catch(function () {
@@ -4796,7 +4805,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       HB.jijeok = hbFree().indexOf('jijeok') >= 0 || hbFree().indexOf('imdo') >= 0;
       hbPrevClose();
       var U = hbUnits(); if (!U.length) return;
-      openPrev({ label: '원클릭 발급 합본', addr: U[0].addr + (HB.list.length > 1 ? ' 외 ' + (HB.list.length - 1) + '필지' : ''), port: false, noOrient: true, hc: null, parts: hbParts,
+      openPrev({ label: '원클릭 발급 합본', addr: U[0].addr + (HB.list.length > 1 ? ' 외 ' + (HB.list.length - 1) + '필지' : ''), port: false, noOrient: true, hc: null, hb: 1, parts: hbParts,
         plan: function () { return hbPages(); } });
       /* 717후속 — 토지이용계획: 기본은 유의사항 포함 세로, 유의사항을 빼면 가로로 바뀐다 */
       var hd = document.querySelector('#kPrev .pvh1'), tg = document.createElement('div');
