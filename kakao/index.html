@@ -1123,15 +1123,16 @@ body.ktsh-block-kakao #kRecent{display:none!important}
   function titleBulk(pnus) {
     var by = {}, out = {}; pnus.forEach(function (p) { var k = String(p || '').slice(0, 10); if (/^\d{19}$/.test(p)) (by[k] = by[k] || []).push(p); });
     return Promise.all(Object.keys(by).filter(function (k) { return by[k].length > 3; }).map(function (k) {
-      function page(n) {
+      function page(n, left) {   /* 799 — 이 서버는 보통 0.3초 안에 오는데 가끔 5초 붙들다 503 을 준다. 2.5초 넘으면 끊고 다시 묻는다 */
+        if (left == null) left = 3;
         var u = 'https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo?serviceKey=' + ((window.KTS_GOV || {}).dgKey || '') + '&sigunguCd=' + k.slice(0, 5) + '&bjdongCd=' + k.slice(5) + '&_type=json&numOfRows=100&pageNo=' + n;
-        return hubTurn().then(function () { return fetch((window.KTS_GOV ? KTS_GOV.dg(u) : u), { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined }); }).then(function (r) { if (r.status === 429) hubRest(3000); return r.json(); }).then(function (j) {
+        return hubTurn().then(function () { return fetch((window.KTS_GOV ? KTS_GOV.dg(u) : u), { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(left ? 2500 : 10000) : undefined }); }).then(function (r) { if (r.status === 429) hubRest(3000); return r.json(); }).then(function (j) {
           var b = j.response && j.response.body; if (!b) throw new Error('hub'); return { t: +b.totalCount, a: [].concat((b.items && b.items.item) || []) };
-        });
+        }).catch(function (e) { if (!left) throw e; return page(n, left - 1); });
       }
       return page(1).then(function (f) {
         var n = Math.ceil(f.t / 100), no = [], i; if (!(f.t >= 0) || n > Math.min(by[k].length, 12)) throw new Error('many'); for (i = 2; i <= n; i++) no.push(i);
-        return pool(no, 2, page).then(function (r) {
+        return pool(no, 2, function (x) { return page(x); }).then(function (r) {
           var all = r.reduce(function (o, x) { return o.concat(x.a); }, f.a), m = {}; if (all.length !== f.t) throw new Error('short');
           all.forEach(function (x) { if (!/^[01]$/.test(String(x.platGbCd))) return; var q = (String(x.platGbCd) === '1' ? '2' : '1') + ('0000' + x.bun).slice(-4) + ('0000' + x.ji).slice(-4); (m[q] = m[q] || []).push(x); });
           by[k].forEach(function (p) { out[p] = m[p.slice(10)] || []; });
