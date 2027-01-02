@@ -3792,7 +3792,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         var n = P.length; P.forEach(function (x, i) { x._f.firstChild.textContent = (i + 1) + '쪽' + (left ? '' : ' / ' + n + '쪽') + ' · A4 ' + (x.h > x.w ? '세로' : '가로'); var m = x._f.querySelector('img'); if (m) m.alt = (i + 1) + '쪽 ' + x.name; });
         if (left) { if (n) info.textContent = '지금 ' + n + '쪽 · 나머지 ' + S.filter(function (x) { return !x.L; }).map(function (x) { return x.name; }).join('·') + ' 받는 중'; tabs(); return; }
         if (!n) { info.textContent = '담을 내용이 없습니다'; sv.textContent = '이미지 저장'; tabs(); return; }
-        info.innerHTML = '<b>총 ' + n + '쪽 · ' + (P.some(function (x) { return (x.h > x.w) !== me.port; }) ? 'A4 가로·세로' : dir + ' ' + (me.port ? '210×297mm' : '297×210mm')) + '</b><span>' + names().map(function (t) { return (t.a === t.b ? t.a : t.a + '~' + t.b) + '쪽 ' + esc(t.name); }).join(' · ') + '</span>'; tabs();
+        info.innerHTML = '<b>총 ' + n + '쪽 · ' + (P.some(function (x) { return (x.h > x.w) !== me.port; }) ? 'A4 가로·세로' : dir + ' ' + (me.port ? '210×297mm' : '297×210mm')) + '</b><span>' + names().map(function (t) { return (t.a === t.b ? t.a : t.a + '~' + t.b) + '쪽 ' + esc(t.name); }).join(' · ') + '</span>'; if (me.o.hb) { HB.pg = { n: n, L: names() }; var pe = document.getElementById('hbPg'); if (pe) pe.innerHTML = hbPgT(); } tabs();
         if (me.pan) me.pan.info(n); if (sel && sel.deed) { rg.innerHTML = esc(REGI_PV); rg.hidden = false; }
         sv.textContent = '이미지 저장'; me.all = !S.some(function (x) { return x.bad; }); if (me.all && !me.busy) lock(false);   /* 796 — 그림을 다 기다리지 않고 바로 저장할 수 있다. 아직 없는 쪽은 저장할 때 그린다 */
       }
@@ -4154,6 +4154,10 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     function hbStateObj() { return { parcels: HB.list.length, free: hbFree().length, paid: hbPaid().length, total: hbTotal(), state: HB.st }; }
 
     /* ---------- 화면 다시 그리기(바구니·합산·버튼·dataset) ---------- */
+    function hbPgT() {
+      var g9 = HB.pg; if (!g9) return '쪽수는 조회하면 나옵니다 · 필지마다 서류가 나오고, 건축물대장은 건물이 있는 땅만 나와요';
+      return '<b>모두 ' + g9.n + '쪽</b> = ' + g9.L.map(function (t) { return esc(t.name) + ' ' + (t.b - t.a + 1) + '쪽'; }).join(' + ');
+    }
     var HB_CHG = '담은 필지나 서류가 바뀌어 앞의 미리보기를 닫았습니다 — 아래 단추로 다시 조회해 주세요';
     /* 819 — 땅을 하나도 안 담았고 지도도 안 열렸으면 지도·편집 단추를 감춘다: 첫 화면엔 주소 칸과 [담기]만 */
     function hbNoMap() { var e = hbEl('hbAddr').closest('section'); if (e) e.classList.toggle('nomap', !HB.map && !HB.list.length); }
@@ -4163,6 +4167,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       var outEl = hbEl('hbOut'); if (outEl) { var ol = F.map(function (k) { return HB_FREE[k] + (k === 'toji' || k === 'jijeok' ? ' (일반 번지)' : k === 'imya' || k === 'imdo' ? ' (산 번지)' : k === 'bldg' ? ' (없으면 없음 안내)' : ''); }).concat(docs && hbAir() ? ['항공지도 (필지마다 한 쪽)'] : []).concat(Pd.map(function (k) { return HB_PAID[k] + (HB.payOn ? ' (유료)' : ' (유료 예정)'); })); outEl.innerHTML = '<b>② 실제로 나오는 것</b>' + (ol.length ? '<ol>' + ol.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' : '<p>체크한 서류가 없습니다</p>'); }
       /* 813 — 담은 필지나 서류가 바뀌면 지난번 조회·저장 글('40필지 × …', 'PDF 32쪽 저장')을 지운다 */
       var sg = HB.list.map(function (it) { return it.pnu; }).join() + '|' + F.join() + '|' + hbAir(); if (HB.sg !== undefined && HB.sg !== sg) {
+        HB.pg = null;
         if (!HB.run) hbEl('hbProg').textContent = '';
         if (PV && PV.o.hb) {   /* 817 (파라오 5차) — 필지를 더하거나 빼면 열려 있던 옛 미리보기를 닫는다. 그대로 저장하면 옛 묶음이 나왔다 */
           PV.back = null; closePrev(); HB.shut = 1;
@@ -4186,7 +4191,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         s = Pd.map(function (k) { return '<p>' + HB_PAID[k] + ' ' + n2 + '건 × ' + num(HB_PRICE[k]) + '원 = ' + num(n2 * HB_PRICE[k]) + '원</p>'; }).join('');
         s += Pd.length ? '<p class="hb-tot">합계 ' + num(tot) + '원<span class="hb-vat">부가세 별도</span>' + (HB.payOn ? '' : '<span class="hb-vat">예정</span>') + '</p>'
           : '<p class="hb-tot">0원 (열람·브리핑용 무료)</p>';
-        var dn = docs + (F.length && hbAir() ? 1 : 0); s += '<p class="s">' + n2 + '필지 × ' + dn + '서류 = ' + (n2 * dn) + '건</p>';
+        if (F.length) s += '<p class="s" id="hbPg">' + hbPgT() + '</p>';   /* 820 — '10필지 × 5서류 = 50건' 은 실제 48쪽과 달라 헷갈렸다. 나온 쪽수를 그대로 적는다 */
         if (Pd.indexOf('deed') >= 0) s += '<p class="s">등기부 토지·건물 따로 · 1통 ' + num(HB_PRICE.deed) + '원 (부가세 별도)' + (HB.payOn ? ' · 건물이 있으면 1통 더해져요' : '') + '</p>';
       }
       hbEl('hbSum').innerHTML = s;
@@ -4208,7 +4213,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       var dock = pv && document.body.classList.contains('pc-dock');
       if (hbEl('hbF-toji').closest('.card').getBoundingClientRect().top < H * .5) now = 2;
       if (!nx.hidden && nx.getBoundingClientRect().top < H - bar - 70) now = 3;
-      if (HB.run || (pv && !dock)) now = 3;
+      if (HB.run || done || (pv && !dock)) now = 3;   /* 820 — 서류가 다 나왔으면 화면을 어디로 밀어도 3단계 */
       Array.prototype.forEach.call(document.querySelectorAll('#hxRail li'), function (li) {
         var k = +li.getAttribute('data-s'), ok = (k === 1 && n) || (k === 2 && n && (now > 2 || done)) || (k === 3 && done);
         li.className = k === now ? 'on' : ok ? 'ok' : ''; if (k === now) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
