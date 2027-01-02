@@ -3566,14 +3566,24 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     }
     /* 802 — html2canvas 는 부를 때마다 화면 전체를 복사한다(쪽당 0.1초). 같이 기다리는 쪽들을 한 장에 모아 한 번만 부르고 잘라 쓴다.
        SNAPN: 지금 그리는 중이라고 알린 쪽 수. 다 모이거나 0.08초가 지나면 그린다. 아이폰은 캔버스 상한(1,670만 점) 안쪽으로 묶는다 */
+    /* 805 — 브라우저는 가려진 창의 타이머를 1초~1분씩 재운다. 저장을 눌러 놓고 다른 창을 보면 멈춘 듯 느려졌다. 일꾼(worker)의 타이머는 재우지 않으므로 그걸로 잰다.
+       html2canvas 안의 50ms 기다리기도 그리는 동안만 이걸로 바꿔 더 빨리 잡는다 */
+    var WTK = null, wtN = 0, wtF = {}, h2on = 0, rawSI = g.setInterval, rawCI = g.clearInterval;
+    function wtOn() { if (WTK !== null) return WTK; try { WTK = new Worker(URL.createObjectURL(new Blob(['var T={};onmessage=function(e){var d=e.data;if(d.ms){T[d.i]=setInterval(function(){postMessage(d.i)},d.ms)}else{clearInterval(T[d.i]);delete T[d.i]}}'], { type: 'text/javascript' }))); WTK.onmessage = function (e) { var f = wtF[e.data]; if (f) f(); }; WTK.onerror = function () { WTK = false; }; } catch (e) { WTK = false; } return WTK; }
+    function wtSet(f, ms) { var i = 'kw' + (++wtN); wtF[i] = f; WTK.postMessage({ i: i, ms: ms }); return i; }
+    function wtClear(i) { delete wtF[i]; if (WTK) WTK.postMessage({ i: i }); }
+    function soon(f, ms) { if (!wtOn()) return setTimeout(f, ms); var i = wtSet(function () { wtClear(i); f(); }, ms); return i; }
+    function unsoon(i) { if (typeof i === 'string') wtClear(i); else clearTimeout(i); }
+    g.setInterval = function (f, ms) { return h2on > 0 && ms === 50 && typeof f === 'function' && wtOn() ? wtSet(f, 6) : rawSI.apply(g, arguments); };
+    g.clearInterval = function (i) { if (typeof i === 'string' && /^kw\d+$/.test(i)) wtClear(i); else rawCI.call(g, i); };
     var SNQ = [], SNT = null, SNAPN = 0, SNMAX = (navigator.maxTouchPoints > 1 ? 15e6 : 60e6);
-    function snap(t) { return new Promise(function (ok, no) { t.ok = ok; t.no = no; SNQ.push(t); clearTimeout(SNT); if (SNQ.length >= SNAPN) snapGo(); else SNT = setTimeout(snapGo, 80); }); }
-    function inBatch(f) { SNAPN++; function end() { SNAPN--; if (SNQ.length && SNQ.length >= SNAPN) { clearTimeout(SNT); SNT = setTimeout(snapGo); } } var p; try { p = f(); } catch (e) { end(); throw e; } p.then(end, end); return p; }
+    function snap(t) { return new Promise(function (ok, no) { t.ok = ok; t.no = no; SNQ.push(t); unsoon(SNT); if (SNQ.length >= SNAPN) snapGo(); else SNT = soon(snapGo, 80); }); }
+    function inBatch(f) { SNAPN++; function end() { SNAPN--; if (SNQ.length && SNQ.length >= SNAPN) { unsoon(SNT); SNT = soon(snapGo, 4); } } var p; try { p = f(); } catch (e) { end(); throw e; } p.then(end, end); return p; }
     function snapGo() {
-      clearTimeout(SNT); var Q = SNQ; SNQ = [];
+      unsoon(SNT); SNT = null; var Q = SNQ; SNQ = [];
       while (Q.length) { var A = [Q.shift()], w = A[0].box.offsetWidth, px = w * A[0].box.offsetHeight * 4, hh = A[0].box.offsetHeight; while (Q.length && A.length < 6 && Math.abs(Q[0].w - A[0].w) < 2) { var bh = Q[0].box.offsetHeight, a = w * bh * 4; if (px + a > SNMAX || hh + bh > 7800) break; px += a; hh += bh; A.push(Q.shift()); } snapDraw(A); }
     }
-    function h2(el, w, h, vw, vh, top) { return lib().then(function (h2c) { return h2c(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, width: w, height: h, windowWidth: vw, windowHeight: vh, ignoreElements: function (e) { return e.parentNode === document.body && e !== top && !/^(STYLE|LINK)$/.test(e.tagName); } }); }); }
+    function h2(el, w, h, vw, vh, top) { h2on++; function off() { h2on--; } var r = lib().then(function (h2c) { return h2c(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, width: w, height: h, windowWidth: vw, windowHeight: vh, ignoreElements: function (e) { return e.parentNode === document.body && e !== top && !/^(STYLE|LINK)$/.test(e.tagName); } }); }); r.then(off, off); return r; }
     function snapDraw(A) {
       function one(t) { if (t.box.parentNode !== document.body) { t.box.style.position = t.box.style.left = t.box.style.top = ''; document.body.appendChild(t.box); } return h2(t.el, t.w, t.h, t.w + 40, t.h + 40, t.box).then(function (im) { t.ok({ im: im, x: 0, y: 0 }); }, t.no); }
       if (A.length < 2) return one(A[0]);
