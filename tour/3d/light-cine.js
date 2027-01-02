@@ -72,7 +72,7 @@ float sc=exp2(max(0.,floor(log2(fw/1.5)+.5)));vec2 g=vec2(u/mix(3.2,2.4,au),p.z/
 float cr=.82;
 float win=smoothstep(.14,.24,f.x)*smoothstep(.86,.76,f.x)*smoothstep(.2,.3,f.y)*smoothstep(.85,.75,f.y);
 vec3 q=vec3(id,a*7.+sc);float h=hs(q),h2=hs(q+17.3),blk=hs(vec3(floor(p.xy/60.),3.));
-float cool=step(.60,hs(vec3(floor(p.xy/110.),11.)));float on=step(1.-mix(.13+.34*blk*blk,.82,au)*mix(kk.w,1.,au*.6),h);on=max(on,step(.90,hs(vec3(id.y,a*3.,floor(blk*50.))))*step(.30,h)*cool*(1.-au));
+float cool=step(.70,hs(vec3(floor(p.xy/110.),11.)));float on=step(1.-mix(.13+.34*blk*blk,.82,au)*mix(kk.w,1.,au*.6),h);on=max(on,step(.90,hs(vec3(id.y,a*3.,floor(blk*50.))))*step(.30,h)*cool*(1.-au));
 vec3 lc=mix(mix(vec3(1.,.66,.32),vec3(1.,.88,.68),h2),vec3(.80,.90,1.),max(step(.90,hs(q+5.1)),cool*.85)*(1.-au));lc=mix(lc,vec3(1.,.64,.25),au*.7);
 col+=wall*lc*mix(mix(.022,.44,au)*kk.w,win*on*mix(.42+1.35*h2*h2*h2,.65+.85*h2,au),cr)*mix(1.,1.2,au)*N*(1.-tw)*(1.-lo)*(1.-.72*gsm);
 /* 63빌딩: 금빛 유리 몸체에 도는 빛 */
@@ -143,7 +143,7 @@ vec3 fwd=normalize(V-up*dot(V,up));vec3 up2=normalize(up+rp.x*cross(fwd,up)*.006
 vec3 rl=skr(mat3(toL)*R);float t=5.,fr=.18+.62*pow(1.-max(dot(-V,up),0.),3.);
 for(int i=0;i<30;i++){if(float(i)>=ql.y)break;vec3 s=e+R*t;if(s.z>-1.)break;vec2 su=s.xy/(-s.z)/cam.xy*.5+.5;if(su.x<0.||su.x>1.||su.y>1.||su.y<0.)break;
 float z=zd(su);if(-s.z>z+1.&&-s.z<z+6.+t*.30){vec3 a1,a2,a4;float a3;rl=shade(su,a1,a2,a3,a4);break;}t*=(ql.y>20.?1.21:1.42);}
-col=mix(vec3(.010,.020,.044),rl*1.2,fr);}
+col=mix(vec3(.014,.028,.062),rl*1.25,fr);}
 gl_FragColor=vec4(haze(mix(day(c0,p),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(mat3(toL)*e),length(e))*(1.-.5*kk.y)*kk.x,1.);}`;
   var css = document.createElement('style');
   css.textContent = 'html.see #lt,html.see .dt-api-map--tool,html.lm .dt-api-map--tool,html.see #lz,html:not(.lm) #lz,html:not(.ctl) #lz,html.see #lo,html:not(.lm) #lo,html.lm #footer3d{display:none!important}#lc{font:400 10px/1.2 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#b9c7db;opacity:.7;text-align:right;padding:2px 2px 0}#lz{position:absolute;right:10px;bottom:calc(var(--lb,0px) + 64px);z-index:49;display:grid;grid-template-columns:46px 46px;gap:8px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#lo{position:absolute;right:10px;bottom:calc(var(--lb,0px) + 10px);z-index:49;width:46px;height:46px;border:1px solid #22324e;border-radius:12px;background:#0b1526a6;color:#e9effb;font:700 12px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer;touch-action:manipulation;padding:0}html.ctl #lo{border-color:#ff6b00;color:#ffa347}#lz button{width:46px;height:46px;border:1px solid #22324e;border-radius:12px;background:#0b1526c4;color:#e9effb;font:700 20px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer;touch-action:manipulation;padding:0}#lz #l0,#lz #lq{font-size:12px;line-height:1.35}#lz #lu,#lz #ld{font-size:15px}#lz #lq{font-size:11px;line-height:1.22}#lq span{display:block;opacity:.42}#lq span.on{opacity:1;color:#ffa347}#lz #lq:active span{color:#fff}#lz button:active{background:#ff6b00}#lw{position:absolute;left:10px;bottom:46px;z-index:51;min-height:44px;padding:0 16px;border:1px solid #22324e;border-radius:22px;background:#0b1526b8;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer}html:not(.see) #lw{display:none}' + '#vmap{bottom:var(--lb,0px)!important;height:auto!important}html,body{touch-action:none;overscroll-behavior:none}#lt{touch-action:manipulation;position:absolute;left:0;right:0;bottom:0;z-index:50;background:#0f1c30;border-top:1px solid #22324e;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:6px 8px;box-sizing:border-box}' +
@@ -245,7 +245,7 @@ gl_FragColor=vec4(haze(mix(day(c0,p),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0
     if (!road.at || Math.hypot((la - road.at[0]) * 110950, (lo - road.at[1]) * 88000) > 700) { road.at = [la, lo]; road(la, lo); } s.requestRender();
   }
   /* [위도, 경도, 바라볼 높이m, 거리m, 방위, 숙임] */
-  var GO = { '63빌딩': [37.5198, 126.9402, 125, 900, 215, -7, 14], '국회의사당': [37.5319, 126.9141, 30, 620, 300, -16, 20], '롯데타워': [37.5125, 127.1025, 130, mob ? 2700 : 2550, 160, -7, 20], '남산타워': [37.5512, 126.9882, 300, 1050, 25, -13, 170] };
+  var GO = { '63빌딩': [37.5198, 126.9402, 125, 900, 215, -7, 14], '국회의사당': [37.5319, 126.9141, 30, 620, 300, -16, 20], '롯데타워': [37.5125, 127.1025, 130, mob ? 2500 : 2400, 160, -7, 20], '남산타워': [37.5512, 126.9882, 300, 1050, 25, -13, 170] };
   /* 명소를 (방위, 거리)에서 바라본다. 브이월드는 화면이 움직여야 건물을 보내 주므로, 도착 뒤에도 몇 번 다가갔다 온다 */
   var now = null, ns = [], again = 0;
   /* 브이월드가 첫 신호를 놓쳐 건물이 하나도 안 들어왔으면 다시 부른다(두 번까지) */
@@ -412,7 +412,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   function eSet(g, h, d) { E = { la: g[0], lo: g[1], z: g[2], h: h, p: g[5], d: d }; W2 = Object.assign({}, E); }
   /* 영상처럼: 한강 위를 낮게 미끄러져 타워로 다가간다. 손을 대면 멈춘다 */
   function rideStop() { if (!RD) return; cancelAnimationFrame(RD); RD = 0; $('rd').textContent = '▶ 영상처럼 날아가기'; lkey = ''; stN = 0; still(); }
-  function pose(t) { var g = now.g, e = t * t * (3 - 2 * t), q = .5 * t + .5 * e; return { la: g[0], lo: g[1], z: g[2] + 120 * q, h: g[4] - 11 * q, p: g[5] + 1.5 * q, d: g[3] + (1250 - g[3]) * q }; }
+  function pose(t) { var g = now.g, e = t * t * (3 - 2 * t), q = .5 * t + .5 * e; return { la: g[0], lo: g[1], z: g[2] + 120 * q, h: g[4] - 11 * q, p: g[5] + 1.5 * q, d: g[3] + (1500 - g[3]) * q }; }
   function ride() {
     if (!E || !now) return; ns.forEach(clearTimeout); hand = 1; flyT = 0; v.camera.cancelFlight(); clearTimeout(stT); var t0 = 0, D = 26000; $('rd').textContent = '❚❚ 멈추기';
     RD = requestAnimationFrame(function f(n) { if (!RD) return; if (!t0) t0 = n; var t = Math.min(1, (n - t0) / D); E = pose(t); W2 = Object.assign({}, E); put(E); v.render(); lights(); if (t < 1) RD = requestAnimationFrame(f); else rideStop(); });
@@ -516,7 +516,9 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     var x = WS.getContext('2d'), a = {}, N = new C.Cartesian3(), P = new C.Cartesian3(); x.setTransform(R, 0, 0, R, 0, 0); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H); x.globalCompositeOperation = 'lighter'; if (!SP.s) { SP.s = streakPic(255, 158, 70); SP.s2 = streakPic(255, 214, 160); SP.s3 = streakPic(255, 70, 40); }
     C.Ellipsoid.WGS84.geodeticSurfaceNormal(C.Cartesian3.fromDegrees(CC[1], CC[0]), N);
     roads.H.forEach(function (q, i) { if (q.t === 0 && i % 3) return; var k = C.Cartesian3.dot(C.Cartesian3.subtract(q.w, road.wp || (road.wp = C.Cartesian3.fromDegrees(127.0985, 37.5245, wh)), P), N); /* 지구 곡면 보정 */ var dx = C.Cartesian3.magnitude(P); k += dx * dx / 12742000; C.Cartesian3.multiplyByScalar(N, -2 * Math.max(k, 3), P); C.Cartesian3.add(q.w, P, P); if (!pj(P, a)) return;
-      var z = clp(7 * LA.f / a.d, 1.6, 9), h = clp((q.t === 3 ? 95 : q.t === 2 ? 80 : 50) * (LA.h / 700) * clp(1900 / a.d, .45, 1.7), 14, 210), o = { x: a.x, y: a.y + h * .12 }; if (!wet(a) && !wet(o)) return; x.globalAlpha = [.20, .25, .42, .62][q.t] * clp((RL - q.r) / 900, 0, 1); x.drawImage(i % 11 === 0 ? SP.s3 : i % 5 === 0 ? SP.s2 : SP.s, a.x - z, a.y - h * .10, z * 2, h); });
+      var z = clp(7 * LA.f / a.d, 1.6, 9), h = clp((q.t === 3 ? 95 : q.t === 2 ? 80 : 50) * (LA.h / 700) * clp(1900 / a.d, .45, 1.7), 14, 210), far = 1; if (!wet(a)) { /* 둔치에 가린 몫은 물가부터 비친다 */ var y0 = a.y, e = Math.min(LA.h * .11, 90), g = 0; for (g = 3; g < e; g += 3) { a.y = y0 + g; if (wet(a)) break; } if (g >= e) return; far = .9 - .5 * g / e; } x.globalAlpha = far * [.16, .25, .46, .62][q.t] * clp((RL - q.r) / 900, 0, 1); x.drawImage(i % 11 === 0 ? SP.s3 : i % 5 === 0 ? SP.s2 : SP.s, a.x - z, a.y - h * .10, z * 2, h); });
+    /* 타워가 물에 비친 빛 */
+    for (var t = 0; t < 26; t++) { C.Cartesian3.fromDegrees(127.10272, 37.51251, 2 * wh - 20 - t * 21.5, undefined, P); if (!pj(P, a)) continue; var f = .5 + .5 * t / 25, z2 = clp((42 - t * .9) * LA.f / a.d, 3, 60); x.globalAlpha = .16 * f + (t > 22 ? .22 : 0); x.drawImage(SP.w2 || (SP.w2 = streakPic(255, 236, 206)), a.x - z2, a.y - 8, z2 * 2, clp(70 * LA.f / a.d, 20, 90)); }
     if (WM) { x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.imageSmoothingEnabled = true; x.drawImage(WM, 0, 0, W, H); } x.globalCompositeOperation = 'source-over';
   }
   var wT = 0;
@@ -538,7 +540,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     /* 길바닥에 번지는 옅은 빛 */
     roads.L.forEach(function (k) { if (!k.big && !k.br) return; for (var i = 1; i < k.P.length; i++) { var u = k.P[i - 1], w = k.P[i], f = clp((RL - w.r) / 900, 0, 1); if (!f) continue; var u1 = pj(u.w, a), w1 = pj(w.w, b); if (!u1 && !w1 || a.d < 5 || b.d < 5) continue; if (!seen(a) || !seen(b)) continue; x.strokeStyle = 'rgba(255,140,58,' + ((k.hw ? .10 : .09) * f).toFixed(3) + ')'; x.lineWidth = clp((k.hw ? 20 : 12) * LA.f / b.d, 1, 22); x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke();
       /* 긴 노출로 찍은 듯한 차량 빛줄기: 다가오는 쪽은 흰빛, 멀어지는 쪽은 붉은빛 */
-      var wt = b.d < a.d, lw = clp((k.hw ? 2.8 : 1.8) * LA.f / b.d, .6, 5); x.strokeStyle = wt ? 'rgba(255,222,172,' + ((k.hw ? .50 : .26) * f).toFixed(3) + ')' : 'rgba(255,48,26,' + ((k.hw ? .60 : .26) * f).toFixed(3) + ')'; x.lineWidth = lw; x.stroke(); if (k.hw) { x.strokeStyle = wt ? 'rgba(255,240,214,' + (.45 * f).toFixed(3) + ')' : 'rgba(255,110,70,' + (.40 * f).toFixed(3) + ')'; x.lineWidth = lw * .35; x.stroke(); } } });
+      f *= clp(a.d / 1500, .35, 1); var wt = b.d < a.d, lw = clp((k.hw ? 2.8 : 1.8) * LA.f / b.d, .6, 5); x.strokeStyle = wt ? 'rgba(255,222,172,' + ((k.hw ? .50 : .26) * f).toFixed(3) + ')' : 'rgba(255,48,26,' + ((k.hw ? .60 : .26) * f).toFixed(3) + ')'; x.lineWidth = lw; x.stroke(); x.globalAlpha = .16; x.lineWidth = lw * 4.5; x.stroke(); x.globalAlpha = 1; if (k.hw) { x.strokeStyle = wt ? 'rgba(255,240,214,' + (.45 * f).toFixed(3) + ')' : 'rgba(255,110,70,' + (.40 * f).toFixed(3) + ')'; x.lineWidth = lw * .35; x.stroke(); } } });
     /* 가로등 */
     roads.H.forEach(function (q) { var f = clp((RL - q.r) / 900, 0, 1); if (!f || !pj(q.w, a) || !seen(a)) return; var z = clp([5, 5.5, 7.5, 8][q.t] * LA.f / a.d, 1.7, 15); x.globalAlpha = [.55, .6, .85, .9][q.t] * f * LA.dim; x.drawImage(SP.l, a.x - z, a.y - z, z * 2, z * 2); });
     /* 63빌딩 둘레에 번지는 금빛 */
