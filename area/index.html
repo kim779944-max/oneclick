@@ -193,6 +193,8 @@ main{padding:10px 12px 0}
 .btn.main{background:linear-gradient(135deg,var(--amber),var(--amber2));border:0;color:var(--on)}
 .btn.ghost{background:rgba(255,107,0,.10);border-color:rgba(255,107,0,.5);color:var(--amber2)}
 .btn b{color:inherit}
+.took{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:8px 10px;border:1px solid var(--line2);border-radius:11px;font-size:12.5px;color:#fff}.took[hidden],.took [hidden]{display:none}.took .b{display:flex;gap:6px}
+.took button{min-height:44px;padding:4px 12px;border:1px solid var(--line2);border-radius:10px;background:#0F1B33;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer}
 .go5{width:100%;min-height:50px;margin-top:9px;font-size:15px}
 .setrow{display:flex;gap:6px;margin-top:9px}
 .setrow a{flex:1;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:11px;border:1px solid var(--line2);
@@ -320,6 +322,7 @@ body:not(.has-items) .need-items{display:none!important}
       <button class="btn need-items" type="button" id="addAll">이 화면 필지 모두 담기</button>
       <button class="btn need-sel" type="button" id="clearAll">선택 모두 비우기</button>
     </div>
+    <div class="took" id="took" role="status" hidden><span id="tookT"></span><span class="b"><button type="button" id="noRoad" hidden></button><button type="button" id="undoAll">되돌리기</button></span></div>
   </section>
 
   <section class="card">
@@ -618,7 +621,7 @@ function bboxOf(rings){
 }
 function parcelRange(b){
   var url=DATA+'?service=data&request=GetFeature&version=2.0&data=LP_PA_CBND_BUBUN'
-    +'&key='+encodeURIComponent(S.key)+'&domain='+DOMAIN+'&format=json&size=300&page=1&geometry=true&attribute=true&crs=EPSG:4326'
+    +'&key='+encodeURIComponent(S.key)+'&domain='+DOMAIN+'&format=json&size=1000&page=1&geometry=true&attribute=true&crs=EPSG:4326'
     +'&geomFilter='+encodeURIComponent('BOX('+b.minx.toFixed(6)+','+b.miny.toFixed(6)+','+b.maxx.toFixed(6)+','+b.maxy.toFixed(6)+')');
   return withRetry(function(){return jsonp(url,14000)},2,[700]).then(function(r){
     if(st(r)!=='OK') return [];
@@ -1029,7 +1032,7 @@ function syncRange(force){
     parcelRange(outBox(vb,0.35)).then(function(list){
       S.F.busy=false;
       if(!list.length){ $('#mapSt').textContent='필지 자료를 받지 못했습니다 · 확대해 보세요'; return }
-      S.F.items=list; S.F.box=outBox(vb,0.35); S.F.full=list.length>=299;
+      S.F.items=list; S.F.box=outBox(vb,0.35); S.F.full=list.length>=999;
       document.body.classList.toggle('has-items', list.length>0);
       mapStat(true);
       render();
@@ -1087,8 +1090,8 @@ function paintSum(s){
 /* 808 (대표님 지시) — 지도 왼쪽 아래 글: 담고 뺄 때마다 담은 수·면적이 바로 바뀐다. 불러오는 중·못 찾음 안내가 떠 있을 때는 덮지 않는다 */
 function mapStat(force){
   var e=$('#mapSt'); if(!force&&!/^담은 /.test(e.textContent)) return;
-  var s=sumOf(), n=(S.F.items||[]).length;
-  e.textContent=(s.nIn?'담은 '+s.nIn+'필지 · '+num(s.inS,0)+'㎡':'담은 필지 없음')+(s.nOut?' · 뺀 '+s.nOut+'필지':'')+(S.F.full?' · 화면에 너무 많음, 확대하세요':' · 화면 '+n+'필지');
+  var s=sumOf();
+  e.textContent=(s.nIn?'담은 '+s.nIn+'필지 · '+num(s.inS,0)+'㎡':'담은 필지 없음')+(s.nOut?' · 뺀 '+s.nOut+'필지':'')+(S.F.full?' · 확대하면 더 정확':'');
 }
 function paintList(){
   mapStat();
@@ -2200,17 +2203,32 @@ $('#zout').addEventListener('click',function(){ zoomBy(-0.6) });
 $('#zfit').addEventListener('click',fitSel);
 $('#addAll').addEventListener('click',function(){
   if(S.F.full){ toast('필지가 너무 많습니다 — 확대한 뒤 다시 눌러 주세요'); return }
-  var vb=viewBox(), n=0;
+  var vb=viewBox(), n=0, L=[];
   (S.F.items||[]).forEach(function(f){
-    if(n>=60) return;
     var c=centroid(f.rings);
     if(c[0]<vb.minx||c[0]>vb.maxx||c[1]<vb.miny||c[1]>vb.maxy) return;
     if(S.sel[f.pnu]) return;
-    selAdd(f,'in'); n++;
+    L.push(f);
   });
-  toast(n?n+'필지 담았습니다 · 뺄 필지는 [빼기]로 톡'+(n>=60?' (한 번에 60필지까지)':''):'새로 담을 필지가 없습니다');
+  /* 810 (대표님 지시) — 원클릭 발급 지도와 같은 규칙: 200필지까지, 넘으면 일부만 담지 않고 안내. 도로·하천 빼기·되돌리기 */
+  n=sumOf().nIn+L.length;
+  if(n>200){ toast('이 화면을 담으면 모두 '+n+'필지입니다 — 한 번에 200필지까지라 담지 않았습니다. 확대해 주세요'); return }
+  L.forEach(function(f){ selAdd(f,'in') }); tookShow(L); n=L.length;
+  toast(n?n+'필지 담았습니다 · 뺄 필지는 [빼기]로 톡':'새로 담을 필지가 없습니다');
 });
+var TOOK=[];
+function tookRoad(f){ return /^[도천구제철]/.test(f.jmokHint||'') }
+function tookShow(L){
+  TOOK=L||[]; var e=$('#took'); e.hidden=!TOOK.length; if(!TOOK.length) return;
+  var n=TOOK.filter(tookRoad).length, b=$('#noRoad');
+  $('#tookT').innerHTML='<b>'+TOOK.length+'필지</b>를 담았습니다'+(n?' · 도로·하천 등 '+n+'필지 포함':'');
+  b.hidden=!n; b.textContent='도로·하천 '+n+'필지 빼기';
+}
+function tookDrop(L){ var k={}; L.forEach(function(f){ k[f.pnu]=1; delete S.sel[f.pnu] }); S.order=S.order.filter(function(p){ return !k[p] }); paintList(); render(); updateNav() }
+$('#noRoad').addEventListener('click',function(){ var R=TOOK.filter(tookRoad); tookDrop(R); tookShow(TOOK.filter(function(f){ return !tookRoad(f) })) });
+$('#undoAll').addEventListener('click',function(){ tookDrop(TOOK); tookShow([]) });
 $('#clearAll').addEventListener('click',function(){
+  tookShow([]);
   S.sel={}; S.order=[]; S.gids=[]; S.gmap={}; paintList(); render(); toast('선택을 모두 비웠습니다');
 });
 $('#saveA4').addEventListener('click',function(){ openSheet(); areaPushLater(900) });

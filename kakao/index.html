@@ -159,6 +159,17 @@ html.hb-only .hb-mapstick{top:0}
 .hb-mapscale{position:absolute;left:8px;bottom:8px;z-index:3;padding:3px 9px;border-radius:8px;background:rgba(25,25,25,.74);color:#fff;font-size:11.5px}
 .hb-mapscale{line-height:1.3}.hb-mapscale b{display:block;font-size:13px;color:#ffb066}
 .hb-mapstick .hb-mapmove{bottom:54px}
+.hb-mode{display:flex;gap:6px;margin-top:12px}.hb-mode button{flex:1;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--mute);font-family:inherit;font-size:14px;font-weight:800;cursor:pointer}
+.hb-mode em,.hb-edge em{font-style:normal;font-size:11.5px;font-weight:700;color:var(--mute);margin-left:5px}
+.hb-mode button.on{background:rgba(226,58,46,.18);border-color:#e23a2e;color:var(--ink)}.hb-mode button.on.out{background:rgba(127,178,255,.16);border-color:#5c86c8}
+.hb-edge{width:100%;min-height:46px;margin-top:8px;border:1px solid var(--acc);border-radius:12px;background:var(--panel);color:var(--ink);font-family:inherit;font-size:14px;font-weight:800;cursor:pointer}.hb-edge.on{background:rgba(255,107,0,.18)}
+.hb-leg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:12px;font-weight:700;color:var(--mute)}.hb-leg i{display:inline-block;width:14px;height:10px;margin-right:5px;border:1px solid var(--mute);border-radius:2px;vertical-align:-1px}
+.hb-leg i.in{background:rgba(226,58,46,.28);border:2px solid #e23a2e}.hb-leg i.in.edge{background:none;border-width:3px}.hb-leg i.out{border:1.5px dashed #8fa6c4}
+#hbMapMode button{flex:none}@media(max-width:600px){#hbMapMode{max-width:calc(100% - 12px);gap:3px}#hbMapMode button{padding:4px 6px;font-size:11px}}
+/* 810 — PC: 지도를 붙잡아 두지 않는다(아래 단추를 가림). 지도 틀은 그림 너비에 맞춘다 */
+@media(min-width:601px){html.hb-only section[data-step="3"] .card .hb-mapstick,section[data-step="3"] .card .hb-mapstick{position:static!important}.hb-mapstick .mapwrap,body.pc-dock .hb-mapstick .mapwrap{width:fit-content;max-width:100%;max-height:none!important;margin:0 auto}.hb-mapstick #hbMap,body.pc-dock .hb-mapstick #hbMap{display:block;width:auto;height:auto;max-width:100%;max-height:68vh!important;margin:0!important}}
+.hb-two{display:flex;gap:8px}.hb-two .hb-allin{flex:1.35}.hb-two .hb-allin.no{flex:1;border:1px solid var(--line)}
+#hbMapMode button.tg.on{background:#ff6b00;border-color:#ff6b00;color:#0b1526}
 .hb-allin{display:block;width:100%;min-height:50px;margin-top:8px;border:2px solid var(--acc);border-radius:12px;background:var(--panel);color:var(--ink);font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .hb-allin:disabled{opacity:.65;cursor:default}
 .hb-took{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);font-size:13px}
@@ -717,18 +728,21 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       </div>
       <p class="err" id="hbErr" role="alert" hidden></p>
       <div class="hx-ways"><a href="/area/">지도에서 여러 필지 담기</a><a href="/area/">사진·문자로 담기</a></div>
-      <div class="hb-mapstick"><div class="mapwrap"><canvas id="hbMap" width="720" height="520" aria-label="원클릭 발급 지도 — 필지를 누르면 담기, 손가락을 밀면 페이지 스크롤"></canvas>
-        <div class="mapmode" id="hbMapMode" role="group" aria-label="지도 종류"><button type="button" data-v="line" class="on" aria-pressed="true">지적도</button><button type="button" data-v="sat" aria-pressed="false">항공지도</button><button type="button" data-v="plan" aria-pressed="false">토지이용계획</button></div>
+      <!-- 810 (대표님 지시) — 면적 그리기(/area/)와 같은 단추·같은 이름·같은 순서로 통일 -->
+      <div class="hb-mode" id="hbMode" role="group" aria-label="누른 필지 처리"><button type="button" data-m="in" class="on" aria-pressed="true">담기<em>빨강</em></button><button type="button" data-m="out" class="out" aria-pressed="false">빼기<em>점선</em></button></div>
+      <button type="button" class="hb-edge" id="hbEdge" aria-pressed="false"><span>안쪽 선 없애기</span><em>바깥 테두리만 남김</em></button>
+      <div class="hb-mapstick"><div class="mapwrap"><canvas id="hbMap" width="760" height="700" aria-label="원클릭 발급 지도 — 필지를 누르면 담기, 손가락을 밀면 페이지 스크롤"></canvas>
+        <div class="mapmode" id="hbMapMode" role="group" aria-label="지도 종류"><button type="button" data-v="line" class="on" aria-pressed="true">지적도</button><button type="button" data-v="sat" aria-pressed="false">위성</button><button type="button" data-v="base" aria-pressed="false">일반</button><button type="button" data-v="plan" aria-pressed="false">토지이용계획</button><button type="button" id="hbNum" class="tg" aria-pressed="false" aria-label="지번 표시·숨김 전환">지번 표시</button></div>
         <div class="hb-maplegend" id="hbMapLegend" hidden></div>
         <button type="button" class="hb-mapmove" id="hbMapMove" aria-pressed="false">지도 움직이기</button>
         <div class="hb-mapctl" role="group" aria-label="지도 보기"><button type="button" id="hbMapIn" aria-label="지도 확대">+</button><button type="button" id="hbMapOut" aria-label="지도 축소">−</button><button type="button" id="hbMapAll">전체</button><button type="button" id="hbMapLg" aria-pressed="false">범례</button></div>
         <i class="hx-aim" id="hxAim" aria-hidden="true" hidden></i><button type="button" class="hx-pick" id="hxPick" hidden>가운데 땅 담기</button>
         <div class="hb-mapscale" id="hbMapScale"><b>담은 필지 없음</b>축척 —</div>
-        <div class="mapst" id="hbMapSt">주소를 넣어 담으면 지도가 열립니다</div></div>
-        <p class="s">지도에서 필지를 누르면 담기고, 다시 누르면 빠져요.</p>
-        <div class="hb-mapbtns"><button type="button" id="hbMapBack">뒤로가기</button><button type="button" id="hbMapSave">지도 저장</button><button type="button" id="hbMapPrint">지도 인쇄</button></div></div>
-      <button type="button" class="hb-allin" id="hbAllIn">이 화면 필지 모두 담기</button>
+        <div class="mapst" id="hbMapSt">주소를 넣어 담으면 지도가 열립니다</div></div></div>
+      <div class="hb-leg"><span><i class="in" id="hbLgI"></i><span id="hbLgT">담은 필지(빨강)</span></span><span><i class="out"></i>뺀 필지</span><span><i></i>아직 안 고른 필지</span></div>
+      <div class="hb-two"><button type="button" class="hb-allin" id="hbAllIn">이 화면 필지 모두 담기</button><button type="button" class="hb-allin no" id="hbNone">선택 모두 비우기</button></div>
       <div class="hb-took" id="hbTook" role="status" hidden><span id="hbTookT"></span><span class="b"><button type="button" id="hbNoRoad" hidden></button><button type="button" id="hbUndo">되돌리기</button></span></div>
+      <div class="hb-mapbtns"><button type="button" id="hbMapBack">뒤로가기</button><button type="button" id="hbMapSave">지도 저장</button><button type="button" id="hbMapPrint">지도 인쇄</button></div>
       <div class="hb-cnt"><span id="hbCount">담은 필지 0곳</span><button type="button" id="hbClear" hidden>전체 비우기</button></div>
       <ul class="hb-list" id="hbList"></ul>
     </div>
@@ -2568,7 +2582,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     mapTiles[k] = new Promise(function (ok) {
       var im = new Image(); im.crossOrigin = 'anonymous';
       im.onload = function () { ok(im); }; im.onerror = function () { ok(null); };
-      im.src = src === 'esri' ? ESRI + Math.min(z, 18) + '/' + y + '/' + x
+      im.src = src === 'base' ? 'https://api.vworld.kr/req/wmts/1.0.0/' + VW + '/Base/' + Math.min(z, 19) + '/' + y + '/' + x + '.png' : src === 'esri' ? ESRI + Math.min(z, 18) + '/' + y + '/' + x
         : 'https://api.vworld.kr/req/wmts/1.0.0/' + VW + '/Satellite/' + Math.min(z, 19) + '/' + y + '/' + x + '.jpeg';
     });
     return mapTiles[k];
@@ -2828,6 +2842,41 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     });
   }
   /* 캠버스 한 장에 그리기 — 화면(#kMap)과 저장용 사본이 같은 함수를 쓴다(534) */
+  /* 810 — 원클릭 발급 지도의 땅 그리기: 면적 그리기(/area/)와 같은 색·굵기. 담은 땅 빨강, 뺀 땅 점선, 안쪽 선 없애기, 지번 숨김 */
+  function hbCen(rs) {
+    var best = null, ba = 0;
+    rs.forEach(function (r) { var a = 0, x = 0, y = 0, o = r[0]; if (!o || r.length < 3) return; r.forEach(function (p, i) { var q = r[(i + 1) % r.length], f = (p[0] - o[0]) * (q[1] - o[1]) - (q[0] - o[0]) * (p[1] - o[1]); a += f; x += (p[0] + q[0] - 2 * o[0]) * f; y += (p[1] + q[1] - 2 * o[1]) * f; }); if (Math.abs(a) > ba) { ba = Math.abs(a); best = [o[0] + x / (3 * a), o[1] + y / (3 * a)]; } });
+    var b = bboxOfRings(rs), m = [(b.minx + b.maxx) / 2, (b.miny + b.maxy) / 2];
+    return best && (inRings(best[0], best[1], rs) || !inRings(m[0], m[1], rs)) ? best : m;
+  }
+  function hbInk(g, o) {
+    var mp = o.mp, z = o.z, px = o.px, W = o.W, H = o.H, dark = o.view !== 'line' && o.view !== 'plan', out = mp.out || {}, edge = PMAP.edge, F = '"Noto Sans KR","Malgun Gothic",-apple-system,"Apple SD Gothic Neo",sans-serif', labs = [];
+    function path(rs) { g.beginPath(); rs.forEach(function (r) { r.forEach(function (v, i) { var q = px(v[0], v[1]); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.closePath(); }); }
+    function see(it) { var a = px(it.bb.minx, it.bb.maxy), b = px(it.bb.maxx, it.bb.miny); return a[0] < W && b[0] > 0 && a[1] < H && b[1] > 0 ? { w: b[0] - a[0], h: b[1] - a[1] } : null; }
+    function stroke(c, w, d) { g.strokeStyle = c; g.lineWidth = w; g.setLineDash(d || []); g.stroke(); g.setLineDash([]); }
+    g.lineJoin = 'round';
+    var vis = mp.items.filter(see), non = vis.filter(function (it) { return !mp.sel[it.pnu] && !out[it.pnu]; }), ins = vis.filter(function (it) { return mp.sel[it.pnu]; }), outs = vis.filter(function (it) { return !mp.sel[it.pnu] && out[it.pnu]; });
+    non.forEach(function (it) { path(it.rings); if (o.view !== 'plan') { g.fillStyle = dark ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.34)'; g.fill(); } stroke(dark ? 'rgba(255,255,255,.85)' : 'rgba(30,42,66,.55)', 1.2); });
+    outs.forEach(function (it) { path(it.rings); g.fillStyle = dark ? 'rgba(10,18,36,.55)' : 'rgba(120,135,158,.30)'; g.fill(); stroke('rgba(255,255,255,.9)', 4); stroke(dark ? '#7FB2FF' : '#5C86C8', 2.6, [7, 5]); });
+    if (!edge) ins.forEach(function (it) { path(it.rings); g.fillStyle = 'rgba(226,58,46,.22)'; g.fill(); stroke('rgba(255,255,255,.95)', 7); stroke('#E23A2E', 6); });
+    else if (ins.length) drawRing(g, unionRing(g, ins, px, 7, '#E53935'));
+    if (!PMAP.num) { g.lineWidth = 1; return; }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    function lab(it, k) {
+      var s = see(it), fs = k ? 25 : 20, c = hbCen(it.rings), q = px(c[0], c[1]); if (s.w < (k ? 34 : 50) || s.h < (k ? 18 : 24)) return;
+      function w() { g.font = '900 ' + fs + 'px ' + F; return g.measureText(it.no).width; }
+      var tw = w(); while (fs > 13 && tw + 12 > s.w) { fs -= 1; tw = w(); }
+      if (tw > s.w * 1.3) return;
+      labs.push({ t: it.no, x: q[0], y: q[1], w: tw + 10, h: fs * 1.35, fs: fs, bg: k === 1 && !edge ? '#E23A2E' : k === 2 ? '#4A5C7A' : dark ? 'rgba(6,14,30,.72)' : 'rgba(255,255,255,.86)', fg: (k === 1 && !edge) || k === 2 ? '#fff' : dark ? '#EAF1FB' : '#16233D' });
+    }
+    ins.forEach(function (it) { lab(it, 1); }); outs.forEach(function (it) { lab(it, 2); }); non.forEach(function (it) { lab(it, 0); });
+    var put = [];
+    labs.forEach(function (b) {
+      if (put.some(function (a) { return Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2; })) return;
+      put.push(b); g.fillStyle = b.bg; g.fillRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h); g.font = '900 ' + b.fs + 'px ' + F; g.fillStyle = b.fg; g.fillText(b.t, b.x, b.y);
+    });
+    g.lineWidth = 1;
+  }
   function paintMap(cv, mp, view, token) {
     if (!cv || !mp) return Promise.resolve(0);
     token = token || { my: ++mapSeq, screen: true };
@@ -2840,37 +2889,17 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     g.setTransform(R, 0, 0, R, 0, 0); g.fillStyle = '#F7F3EA'; g.fillRect(0, 0, W, H);
     function overlay() {
       if (!alive()) return;
-      if (!mp.hb) return mapInk(g, { W: W, H: H, z: z, px: px, view: view, items: mp.items, sel: mp.sel, role: mp.role || {}, own: (S.parcels || []).map(function (p) { var it = mp.items.filter(function (x) { return x.pnu === p.pnu; })[0] || {}; return { pnu: p.pnu, no: it.no || p.jibun, mok: it.mok || (p.pnu === S.pnu ? String(S.jimok || '').replace(/^임야$/, '임') : ''), rings: p.rings }; }), u: token.t || 1, lat: cam.cy });   /* 089 — 그림 위 글씨까지 한 함수로 */
-      mp.items.forEach(function (it) {
-        var st = roleStyle(view, !!mp.sel[it.pnu], (mp.role || {})[it.pnu]);
-        g.beginPath();
-        it.rings.forEach(function (r) { for (var i = 0; i < r.length; i++) { var q = px(r[i][0], r[i][1]); if (i === 0) g.moveTo(q[0], q[1]); else g.lineTo(q[0], q[1]); } g.closePath(); });
-        g.setLineDash(st.dash || []);
-        g.fillStyle = st.f; g.strokeStyle = st.c; g.fill(); g.lineWidth = st.w; g.stroke(); g.setLineDash([]);
-      });
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      mp.items.forEach(function (it) {
-        var b = it.bb, w = lon2x(b.maxx, z) - lon2x(b.minx, z), h = lat2y(b.miny, z) - lat2y(b.maxy, z);
-        if (w < 44 || h < 20) return;
-        var c = px((b.minx + b.maxx) / 2, (b.miny + b.maxy) / 2);
-        if (c[0] < -30 || c[0] > W + 30 || c[1] < -30 || c[1] > H + 30) return;
-        g.font = '800 16px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
-        var tw = g.measureText(it.no).width;
-        g.fillStyle = view === 'line' ? 'rgba(255,255,255,.78)' : 'rgba(6,14,30,.62)';
-        g.fillRect(c[0] - tw / 2 - 4, c[1] - 11, tw + 8, 22);
-        g.fillStyle = view === 'line' ? '#16233D' : '#EAF1FB';
-        g.fillText(it.no, c[0], c[1]);
-      });
-      g.lineWidth = 1;
+      if (mp.hb) return hbInk(g, { W: W, H: H, z: z, px: px, view: view, mp: mp });
+      return mapInk(g, { W: W, H: H, z: z, px: px, view: view, items: mp.items, sel: mp.sel, role: mp.role || {}, own: (S.parcels || []).map(function (p) { var it = mp.items.filter(function (x) { return x.pnu === p.pnu; })[0] || {}; return { pnu: p.pnu, no: it.no || p.jibun, mok: it.mok || (p.pnu === S.pnu ? String(S.jimok || '').replace(/^임야$/, '임') : ''), rings: p.rings }; }), u: token.t || 1, lat: cam.cy });   /* 089 — 그림 위 글씨까지 한 함수로 */
     }
-    if (view !== 'sat') { overlay(); return Promise.resolve(0); }
+    if (view !== 'sat' && view !== 'base') { overlay(); return Promise.resolve(0); }
     var tz = Math.min(mp.src === 'esri' ? 18 : 19, Math.round(z)), ts = Math.pow(2, z - tz), tl = 256 * ts;
     var tx0 = Math.floor(t.x / tl), tx1 = Math.floor((t.x + W) / tl), ty0 = Math.floor(t.y / tl), ty1 = Math.floor((t.y + H) / tl), n2 = Math.pow(2, tz), jobs = [], miss = 0;
     for (var tx = tx0; tx <= tx1; tx++) for (var ty = ty0; ty <= ty1; ty++) {
       (function (tx, ty) {
         if (ty < 0 || ty >= n2) return;
         var mx = ((tx % n2) + n2) % n2;
-        jobs.push(kTile(tz, mx, ty, mp.src === 'esri' ? 'esri' : 'vworld').then(function (im) { if (im && alive()) g.drawImage(im, tx * tl - t.x, ty * tl - t.y, tl + 0.6, tl + 0.6); if (!im) miss++; }));
+        jobs.push(kTile(tz, mx, ty, view === 'base' ? 'base' : mp.src === 'esri' ? 'esri' : 'vworld').then(function (im) { if (im && alive()) g.drawImage(im, tx * tl - t.x, ty * tl - t.y, tl + 0.6, tl + 0.6); if (!im) miss++; }));
       })(tx, ty);
     }
     return Promise.all(jobs).then(function () { overlay(); return miss; });
@@ -4176,15 +4205,15 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     /* ---------- 지도(위성·지적도) — 기존 paintMap 재사용, 상태는 HB.map ---------- */
     function hbZ(mp) { return Math.min(mp.z || 19, mp.src === 'esri' ? 18.4 : 19.4); }
     function hbSt(t) { var e = hbEl('hbMapSt'); if (e) e.textContent = t; }
-    function hbStView() { var v = HB.map ? HB.map.view : 'line'; hbSt(v === 'plan' ? '토지이용계획' : v === 'line' ? '지적도' : '항공지도'); }
+    function hbStView() { var v = HB.map ? HB.map.view : 'line'; hbSt(v === 'plan' ? '토지이용계획' : v === 'line' ? '지적도' : v === 'base' ? '일반' : '위성'); }
     function hbMapEnsure(cx, cy) {
-      if (!HB.map) HB.map = { cx: cx, cy: cy, z: 19, view: 'line', src: 'vworld', items: [], sel: {}, role: {}, bb: null, pre: '', hb: 1 };
+      if (!HB.map) HB.map = { cx: cx, cy: cy, z: 19, view: 'line', src: 'vworld', items: [], sel: {}, role: {}, bb: null, pre: '', hb: 1, out: {} };
       return HB.map;
     }
     function hbFit(bb) {
       var mp = HB.map; mp.cx = (bb.minx + bb.maxx) / 2; mp.cy = (bb.miny + bb.maxy) / 2;
-      var z = 20;
-      for (; z > 14; z--) { var w = lon2x(bb.maxx, z) - lon2x(bb.minx, z), h = lat2y(bb.miny, z) - lat2y(bb.maxy, z); if (w <= MAPW * 0.6 && h <= MAPH * 0.6) break; }
+      var z = 19;   /* 810 — 처음 보이는 넓이도 면적 그리기와 같게 */
+      for (; z > 14; z -= .25) { var w = lon2x(bb.maxx, z) - lon2x(bb.minx, z), h = lat2y(bb.miny, z) - lat2y(bb.maxy, z); if (w <= 760 * 0.8 && h <= 700 * 0.8) break; }
       mp.z = z;
     }
     /* 733 (대표님 지시) — 지도는 담은 땅 주변에서만 가만히 보인다: 이미 보이는 땅이면 안 움직이고, 벗어날 때만 전체가 보이게 맞춘다 */
@@ -4203,7 +4232,9 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       var mp = HB.map; if (!mp) return;
       var have = {}; mp.items.forEach(function (it) { have[it.pnu] = 1; });
       mp.sel = {};
+      Object.keys(mp.out).forEach(function (k) { if (!have[k]) { mp.items.push(mp.out[k]); have[k] = 1; } });
       HB.list.forEach(function (p) {
+        delete mp.out[p.pnu];
         mp.sel[p.pnu] = p;
         if (!have[p.pnu] && p.rings && p.rings.length) { mp.items.push({ pnu: p.pnu, jibun: p.no, no: p.no, mok: p.mok, jiga: p.jiga, gosi: p.gosi, rings: p.rings, bb: p.bb, fa: p.fa }); have[p.pnu] = 1; }
       });
@@ -4222,7 +4253,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     }
     function hbMapScaleTxt() {
       var mp = HB.map, cv = hbEl('hbMap'), e = hbEl('hbMapScale'); if (!e) return;
-      var nT = HB.list.length, top = '<b>' + (nT ? '담은 ' + num(nT) + '필지' : '담은 필지 없음') + '</b>';   /* 809 (대표님 지시) — 지도 왼쪽 아래에 담은 수를 늘 보여 준다 */
+      var nT = HB.list.length, nO = mp ? Object.keys(mp.out).filter(function (k) { return !HB.list.some(function (x) { return x.pnu === k; }); }).length : 0, top = '<b>' + (nT ? '담은 ' + num(nT) + '필지 · ' + num(HB.list.reduce(function (t, x) { return t + (x.area || 0); }, 0), 0) + '㎡' : '담은 필지 없음') + (nO ? ' · 뺀 ' + nO + '필지' : '') + '</b>';   /* 809 (대표님 지시) — 지도 왼쪽 아래에 담은 수를 늘 보여 준다 */
       if (!mp || !cv || !cv.clientWidth) { e.innerHTML = top + '축척 —'; return; }
       var ground = 156543.03392 * Math.cos(mp.cy * RAD) / Math.pow(2, hbZ(mp)) * cv.width; /* 지도 폭의 실제 m */
       var den = Math.round(ground * 1000 / (cv.clientWidth * 0.2646) / 10) * 10;
@@ -4232,7 +4263,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       var mp = HB.map, v = mp ? mp.view : 'line', h = '';
       if (v === 'plan' && HB.zoneLegend && HB.zoneLegend.length) h += HB.zoneLegend.map(function (x) { return '<div><i style="background:' + x.c + '"></i>' + esc(x.nm) + '</div>'; }).join('');
       else if (v === 'plan') h += '<div>토지이용계획 색도면 받는 중</div>';
-      h += '<div><i style="background:#ff6b00"></i>담은 필지</div><div><i style="background:#fff"></i>필지 경계·지번</div>';
+      h += '<div><i style="background:#e23a2e"></i>담은 필지</div><div><i style="background:#fff"></i>필지 경계·지번</div>';
       return h;
     }
     function hbLegendSync() { var e = hbEl('hbMapLegend'); if (!e) return; e.hidden = !HB.mapLegend; if (HB.mapLegend) { var lh = hbLegendHtml(); if (e._lh !== lh) { e._lh = lh; e.innerHTML = lh; } } var b = hbEl('hbMapLg'); if (b) b.setAttribute('aria-pressed', String(!!HB.mapLegend)); }
@@ -4258,18 +4289,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         var vb = { minx: x2lon(x0, z), maxx: x2lon(x0 + W, z), miny: y2lat(y0 + H, z), maxy: y2lat(y0, z) };
         zones.forEach(function (zn) { if (zn.bb && (zn.bb.maxx < vb.minx || zn.bb.minx > vb.maxx || zn.bb.maxy < vb.miny || zn.bb.miny > vb.maxy)) { if (!legend.some(function (x) { return x.nm === zn.nm; })) legend.push({ nm: zn.nm, c: hbZoneColor(zn.nm) }); return; } pp(zn.rings); g.fillStyle = hbZoneColor(zn.nm); g.globalAlpha = .88; g.fill(); g.globalAlpha = 1; g.strokeStyle = 'rgba(60,60,60,.55)'; g.lineWidth = 1.4; g.stroke(); if (!legend.some(function (x) { return x.nm === zn.nm; })) legend.push({ nm: zn.nm, c: hbZoneColor(zn.nm) }); });
         HB.zoneLegend = legend; hbLegendSync();
-        (mp.items || []).forEach(function (it) { if (it.bb && (it.bb.maxx < vb.minx || it.bb.minx > vb.maxx || it.bb.maxy < vb.miny || it.bb.miny > vb.maxy)) return; pp(it.rings); var sel = !!mp.sel[it.pnu]; g.strokeStyle = sel ? '#ff6b00' : '#333'; g.lineWidth = sel ? 3.6 : 1.2; g.stroke(); });
-        g.textAlign = 'center'; g.textBaseline = 'middle';
-        (mp.items || []).forEach(function (it) {
-          var b = it.bb, w = lon2x(b.maxx, z) - lon2x(b.minx, z), h = lat2y(b.miny, z) - lat2y(b.maxy, z);
-          if (w < 44 || h < 20) return;
-          var c = px((b.minx + b.maxx) / 2, (b.miny + b.maxy) / 2);
-          if (c[0] < -30 || c[0] > W + 30 || c[1] < -30 || c[1] > H + 30) return;
-          g.font = '800 16px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
-          var tw = g.measureText(it.no).width;
-          g.fillStyle = 'rgba(255,255,255,.78)'; g.fillRect(c[0] - tw / 2 - 4, c[1] - 11, tw + 8, 22);
-          g.fillStyle = '#16233D'; g.fillText(it.no, c[0], c[1]);
-        });
+        hbInk(g, { W: W, H: H, z: z, px: px, view: 'plan', mp: mp });
       }
       render(HB.zoneLast || []); /* 색도면이 오기 전에도 경계부터 그려 끌면 바로 움직인다 */
       var dA = H / 2 * 156543.03392 * Math.cos(mp.cy * RAD) / Math.pow(2, z) / 111132, dO = W / 2 * 156543.03392 / Math.pow(2, z) / 111320;
@@ -4300,8 +4320,8 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     function hbDraw() {
       if (HB.mapMove && HB.map) { var am = hxAimed(); hbEl('hxPick').textContent = am ? (HB.map.sel[am.pnu] && HB.list.some(function (x) { return x.pnu === am.pnu; }) ? '가운데 땅 빼기' : '가운데 땅 담기') : '땅에 맞춰 주세요'; }
       var mp = HB.map, cv = hbEl('hbMap'); if (!mp || !cv) return Promise.resolve();
-      hbMerge(); hbMapScaleTxt(); hbLegendSync();
-      var stEl = hbEl('hbMapSt'); if (stEl && /^(지적도|항공지도|토지이용계획)$|주소를 넣어 담으면|필지를 받는 중/.test(stEl.textContent)) hbStView(); /* 담기 직후에도 보는 지도 이름대로 */
+      if (HB.inkSync) HB.inkSync(); hbMerge(); hbMapScaleTxt(); hbLegendSync();
+      var stEl = hbEl('hbMapSt'); if (stEl && /^(지적도|위성|일반|토지이용계획)$|주소를 넣어 담으면|필지를 받는 중/.test(stEl.textContent)) hbStView(); /* 담기 직후에도 보는 지도 이름대로 */
       var my = ++HB.seq;
       if (mp.view === 'plan') return hbDrawPlan(cv, mp, my);
       var off = document.createElement('canvas'); off.width = cv.width; off.height = cv.height;
@@ -4348,8 +4368,8 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       er.hidden = true; hbTook(null); b.disabled = true; b.textContent = '화면의 필지를 찾는 중…';
       return K.feat('LP_PA_CBND_BUBUN', 'BOX(' + [v.minx, v.miny, v.maxx, v.maxy].map(function (n) { return n.toFixed(7); }).join(',') + ')', 1000).then(function (fs) {
         if (HB.map !== mp) return 0;
-        var all = mapItems(fs || []), L = all.filter(function (x) { var cx = (x.bb.minx + x.bb.maxx) / 2, cy = (x.bb.miny + x.bb.maxy) / 2; return cx >= v.minx && cx <= v.maxx && cy >= v.miny && cy <= v.maxy; });
-        var nw = L.filter(function (x) { return !HB.list.some(function (y) { return y.pnu === x.pnu; }); });
+        var all = mapItems(fs || []), L = all.filter(function (x) { var c = hbCen(x.rings); return c[0] >= v.minx && c[0] <= v.maxx && c[1] >= v.miny && c[1] <= v.maxy; });
+        var nw = L.filter(function (x) { return !mp.out[x.pnu] && !HB.list.some(function (y) { return y.pnu === x.pnu; }); });
         if ((fs || []).length >= 1000) return say('이 화면에 필지가 너무 많습니다 — 지도를 확대한 뒤 다시 눌러 주세요');
         if (HB.list.length + nw.length > ALL_MAX) return say('이 화면을 담으면 모두 ' + (HB.list.length + nw.length) + '필지입니다 — 한 번에 ' + ALL_MAX + '필지까지라 아직 담지 않았습니다. 지도를 확대해 주세요');
         if (!nw.length) return say(L.length ? '이 화면의 필지는 이미 다 담겨 있습니다' : '이 화면에 담을 필지가 없습니다');
@@ -4383,7 +4403,9 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     }
     function hbToggle(src, pre) {
       var i = -1; HB.list.forEach(function (x, j) { if (x.pnu === src.pnu) i = j; });
-      if (i >= 0) HB.list.splice(i, 1); else hbAddItem(src, hbPreOf(src, pre));
+      var out = HB.map ? HB.map.out : {};
+      if (HB.mode === 'out') { if (i >= 0) HB.list.splice(i, 1); if (out[src.pnu] && i < 0) delete out[src.pnu]; else out[src.pnu] = src; }   /* 810 — [빼기]: 점선으로 남기고 모두 담기에서도 건너뛴다. 한 번 더 누르면 풀린다 */
+      else if (i >= 0) HB.list.splice(i, 1); else { delete out[src.pnu]; hbAddItem(src, hbPreOf(src, pre)); }
       hbSync(); hbDraw();
     }
     function hbMapClick(ev) {
@@ -4430,7 +4452,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         er.hidden = false; return false;
       }).then(function (v) { go.disabled = false; return v; });
     }
-    function hbClearAll() { HB.list = []; hbTook(null); hbEl('hbMsg').hidden = true; hbEl('hbProg').textContent = ''; hbSync(); hbDraw(); }
+    function hbClearAll() { HB.list = []; if (HB.map) HB.map.out = {}; hbTook(null); hbEl('hbMsg').hidden = true; hbEl('hbProg').textContent = ''; hbSync(); hbDraw(); }
 
     /* ---------- 들어가기 · 나가기 ---------- */
     function hbOpen(from) {
@@ -4816,8 +4838,8 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       hbEl('hbMapMode').addEventListener('click', function (e) {
         var b = e.target && e.target.closest ? e.target.closest('button[data-v]') : null; if (!b) return;
         var mp = HB.map; if (!mp) { toast('주소를 넣어 필지를 담으면 지도가 열립니다'); return; }
-        var v = b.getAttribute('data-v'); mp.view = v === 'line' || v === 'plan' ? v : 'sat';
-        Array.prototype.forEach.call(document.querySelectorAll('#hbMapMode button'), function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+        var v = b.getAttribute('data-v'); mp.view = v === 'line' || v === 'plan' || v === 'base' ? v : 'sat';
+        Array.prototype.forEach.call(document.querySelectorAll('#hbMapMode button[data-v]'), function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
         hbStView();
         hbDraw();
       });
@@ -4830,6 +4852,21 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         hbFit(bboxOfRings([].concat.apply([], HB.list.map(function (x) { return x.rings; })))); hbDraw(); hbLoad().then(hbDraw);
       });
       hbEl('hbAllIn').addEventListener('click', hbTakeView);
+      hbEl('hbNone').addEventListener('click', hbClearAll);
+      hbEl('hbMode').addEventListener('click', function (e) {
+        var b = e.target && e.target.closest ? e.target.closest('button[data-m]') : null; if (!b) return; HB.mode = b.getAttribute('data-m');
+        Array.prototype.forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+        toast(HB.mode === 'out' ? '누른 필지를 뺍니다 (점선으로 표시)' : '누른 필지를 담습니다 (한 번 더 누르면 빠짐)'); if (HB.map) hbDraw();
+      });
+      /* 안쪽 선·지번은 서류 지도(인쇄·저장)와 같은 값을 쓴다 — 지도에서 본 그대로 나온다 */
+      function hbInkSync() {
+        var e = hbEl('hbEdge'), n = hbEl('hbNum'), d = PMAP.edge; e.classList.toggle('on', d); e.setAttribute('aria-pressed', String(d)); e.firstChild.textContent = d ? '안쪽 선 다시 보기' : '안쪽 선 없애기'; e.lastChild.textContent = d ? '지금 바깥 테두리만' : '바깥 테두리만 남김';
+        hbEl('hbLgI').classList.toggle('edge', d); hbEl('hbLgT').textContent = d ? '담은 필지(바깥 빨간 선)' : '담은 필지(빨강)';
+        n.classList.toggle('on', !PMAP.num); n.setAttribute('aria-pressed', String(!PMAP.num)); n.textContent = PMAP.num ? '지번 표시' : '지번 숨김';
+      }
+      HB.inkSync = hbInkSync; hbInkSync();
+      hbEl('hbEdge').addEventListener('click', function () { PMAP.edge = !PMAP.edge; pmapSave(); hbInkSync(); hbSync(); hbDraw(); });
+      hbEl('hbNum').addEventListener('click', function () { PMAP.num = !PMAP.num; pmapSave(); hbInkSync(); hbSync(); hbDraw(); });
       hbEl('hbNoRoad').addEventListener('click', function () { var L = HB.took || [], R = L.filter(function (x) { return ROAD.test(x.mok); }); hbDrop(R); hbTook(L.filter(function (x) { return R.indexOf(x) < 0; })); });
       hbEl('hbUndo').addEventListener('click', function () { hbDrop(HB.took || []); hbTook(null); });
       Array.prototype.forEach.call(document.querySelectorAll('.hx-ways a'), function (a) { a.addEventListener('click', hbKeep); });
