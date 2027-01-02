@@ -50,12 +50,12 @@ col+=wall*au*N*(vec3(1.,.60,.20)*(.12+.12*smoothstep(-1.,1.,dot(n.xy,vec2(.6,.8)
 /* 825 — 롯데월드타워 불빛(대표님 지시: 영상·실제처럼). 몸통은 어두운 유리, 바깥 모서리와 가운데 골 두 줄은 흰 선, 꼭대기 두 갈래는 환하게, 몇 층만 가로로 켜지고 밑동은 따뜻하게 */
 if(lo>.5){float y=p.z-lot.w+4.,tp=clamp(y/555.,0.,1.),sd=smoothstep(.75,.3,abs(n.z));vec2 tq=p.xy-lot.xy,SD=vec2(-.875,.485),SP=vec2(.485,.875);
 float k1=max(1.1,1.0/fw),z0=-e.z,ed=0.;ed=max(step(45.,zd(uv+vec2(px.x*k1,0.))-z0),step(45.,zd(uv-vec2(px.x*k1,0.))-z0));ed=max(ed,.45*max(step(45.,zd(uv+vec2(px.x*k1*2.1,0.))-z0),step(45.,zd(uv-vec2(px.x*k1*2.1,0.))-z0)));
-float q=dot(tq,SP)-SEAM,w0=mix(2.6,5.2,smoothstep(.55,.95,tp)),lw=max(.55,fw*.62),front=step(0.,abs(dot(normalize(n.xy+1e-4),SD))-.35),sm=front*smoothstep(lw*1.9,lw*.7,abs(abs(q)-w0)),in1=front*step(abs(q),w0);
+float q=dot(tq,SP)-SEAM,w0=mix(mix(5.4,2.7,smoothstep(.26,.46,tp)),5.2,smoothstep(.55,.95,tp)),lw=max(.55,fw*.62),front=max(step(.35,abs(dot(normalize(n.xy+1e-4),SD))),step(tp,.46)),sm=front*smoothstep(lw*1.9,lw*.7,abs(abs(q)-w0)),in1=front*step(abs(q),w0);
 float fl=floor(p.z/4.4),rg=step(.5,fract(p.z/mix(8.8,13.2,step(fw,2.5))))*in1*.20;
 vec3 wh=mix(vec3(1.,.84,.60),vec3(.90,.94,1.),smoothstep(.0,.30,tp));
 float cr2=smoothstep(.885,.905,tp)*(1.-in1);
-vec3 body=vec3(.026,.032,.054)+vec3(L*.05)+vec3(.30,.215,.120)*exp(-y*.017)+vec3(.030,.032,.040)*(.5+.5*dot(n.xy,normalize(vec2(-.5,.85))));
-float fh=hs(vec3(fl,3.,1.)),seg=floor(u/11.),sh=hs(vec3(fl,seg,a*5.)),bar=step(.80,fh)*step(.42,sh)*step(tp,.86)*smoothstep(.10,.22,fract(p.z/4.4))*smoothstep(.92,.80,fract(p.z/4.4));
+vec3 body=vec3(.060,.066,.096)+vec3(L*.05)+vec3(.40,.285,.155)*exp(-y*.015)+vec3(.030,.032,.040)*(.5+.5*dot(n.xy,normalize(vec2(-.5,.85))));
+float fh=hs(vec3(fl,3.,floor(a*1.9))),seg=floor(u/11.),sh=hs(vec3(fl,seg,a*5.)),bar=step(.84,fh)*step(.50,sh)*step(tp,.86)*smoothstep(.10,.22,fract(p.z/4.4))*smoothstep(.92,.80,fract(p.z/4.4));
 float dotw=step(.965,hs(vec3(fl,floor(u/3.2),a*3.+9.)))*step(tp,.88)*smoothstep(.2,.35,fract(p.z/4.4))*smoothstep(.9,.75,fract(p.z/4.4));
 vec3 tc2=body*(1.-.55*in1)+vec3(1.,.90,.74)*(bar*.50*(.6+.4*sh)+dotw*.42)*(1.-in1)+wh*rg;
 tc2+=wh*(sm*.80+ed*.92)+vec3(.94,.97,1.)*cr2*(.62+.38*smoothstep(.90,.985,tp));
