@@ -47,12 +47,19 @@ vec3 lc=mix(mix(vec3(1.,.66,.32),vec3(1.,.88,.68),h2),vec3(.80,.90,1.),max(step(
 col+=wall*lc*mix(mix(.022,.44,au)*kk.w,win*on*mix(.42+1.35*h2*h2*h2,.65+.85*h2,au),cr)*mix(1.,1.2,au)*N*(1.-tw)*(1.-lo)*(1.-.72*gsm);
 /* 63빌딩: 금빛 유리 몸체에 도는 빛 */
 col+=wall*au*N*(vec3(1.,.60,.20)*(.12+.12*smoothstep(-1.,1.,dot(n.xy,vec2(.6,.8))))*(.75+.6*exp(-max(p.z,0.)*.012))+vec3(1.,.73,.32)*win*step(.30,h)*.24);
-if(lo>.5){float y=p.z-lot.w+4.,tp=clamp(y/555.,0.,1.),sd=smoothstep(.75,.3,abs(n.z)),s2=exp2(max(0.,floor(log2(fw/1.1)+.5))),fx=abs(fract(u/(3.*s2))-.5),fin=smoothstep(.30,.5,fx);
-float top=smoothstep(.86,.985,tp),lit=step(.86,hs(vec3(floor(p.z/3.9/sc),7.,sc)))*.45;
-col=mix(col,vec3(L*.16)+vec3(.030,.026,.030),sd);
-vec3 bw=vec3(1.,.94,.86)*(.300+.34*fin)*(.62+.55*exp(-y*.012)+.75*tp*tp)*(.62+.38*smoothstep(-1.,1.,dot(n.xy,normalize(vec2(-.5,.85)))));
-vec3 wl=mix(vec3(1.,.74,.48),vec3(1.,.92,.82),h2)*win*(step(.80,h)*(.45+.55*h2)+lit*.7);
-col+=N*sd*(bw+wl*.70+vec3(1.,.95,.88)*top*(.75+.30*fin))+N*(1.-sd)*top*vec3(.5,.42,.32);}
+/* 825 — 롯데월드타워 불빛(대표님 지시: 영상·실제처럼). 몸통은 어두운 유리, 바깥 모서리와 가운데 골 두 줄은 흰 선, 꼭대기 두 갈래는 환하게, 몇 층만 가로로 켜지고 밑동은 따뜻하게 */
+if(lo>.5){float y=p.z-lot.w+4.,tp=clamp(y/555.,0.,1.),sd=smoothstep(.75,.3,abs(n.z));vec2 tq=p.xy-lot.xy,SD=vec2(-.875,.485),SP=vec2(.485,.875);
+float k1=max(1.1,1.0/fw),z0=-e.z,ed=0.;ed=max(step(45.,zd(uv+vec2(px.x*k1,0.))-z0),step(45.,zd(uv-vec2(px.x*k1,0.))-z0));ed=max(ed,.45*max(step(45.,zd(uv+vec2(px.x*k1*2.1,0.))-z0),step(45.,zd(uv-vec2(px.x*k1*2.1,0.))-z0)));
+float q=dot(tq,SP)-SEAM,w0=mix(2.6,5.2,smoothstep(.55,.95,tp)),lw=max(.55,fw*.62),front=step(0.,abs(dot(normalize(n.xy+1e-4),SD))-.35),sm=front*smoothstep(lw*1.9,lw*.7,abs(abs(q)-w0)),in1=front*step(abs(q),w0);
+float fl=floor(p.z/4.4),rg=step(.5,fract(p.z/mix(8.8,13.2,step(fw,2.5))))*in1*.20;
+vec3 wh=mix(vec3(1.,.84,.60),vec3(.90,.94,1.),smoothstep(.0,.30,tp));
+float cr2=smoothstep(.885,.905,tp)*(1.-in1);
+vec3 body=vec3(.026,.032,.054)+vec3(L*.05)+vec3(.30,.215,.120)*exp(-y*.017)+vec3(.030,.032,.040)*(.5+.5*dot(n.xy,normalize(vec2(-.5,.85))));
+float fh=hs(vec3(fl,3.,1.)),seg=floor(u/11.),sh=hs(vec3(fl,seg,a*5.)),bar=step(.80,fh)*step(.42,sh)*step(tp,.86)*smoothstep(.10,.22,fract(p.z/4.4))*smoothstep(.92,.80,fract(p.z/4.4));
+float dotw=step(.965,hs(vec3(fl,floor(u/3.2),a*3.+9.)))*step(tp,.88)*smoothstep(.2,.35,fract(p.z/4.4))*smoothstep(.9,.75,fract(p.z/4.4));
+vec3 tc2=body*(1.-.55*in1)+vec3(1.,.90,.74)*(bar*.50*(.6+.4*sh)+dotw*.42)*(1.-in1)+wh*rg;
+tc2+=wh*(sm*.80+ed*.92)+vec3(.94,.97,1.)*cr2*(.62+.38*smoothstep(.90,.985,tp));
+col=mix(col,tc2,sd)+(1.-sd)*smoothstep(.86,.985,tp)*vec3(.42,.43,.46);}
 col+=wall*(1.-au)*(1.-lo)*(1.-gsm)*(1.-tw)*mix(c*vec3(.020,.024,.034),c*vec3(.20,.15,.13)+vec3(.045,.028,.022),D);
 if(lo>.5)col+=D*smoothstep(.75,.3,abs(n.z))*(c*vec3(.60,.46,.40)+vec3(.13,.070,.045));
 col=mix(col,sky(.03),(1.-exp(-max(dist-1800.,0.)/9000.))*.72);
@@ -325,7 +332,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     /* 남산이 보이는 밤에는 멈춰 있어도 타워 색이 흐른다 */
     setInterval(function () { if (!play && !document.hidden && !tou && flow()) { if (mob) beat(); s.requestRender(); } }, mob ? 320 : 60);
     if (!SN) dusk(); var M = new C.Matrix4(), P = new C.Cartesian2(), W = new C.Cartesian4(), KK = new C.Cartesian4();
-    NS = new C.PostProcessStage({ fragmentShader: '#define OCT ' + (mob ? 4 : 6) + '\n' + FS, uniforms: {
+    NS = new C.PostProcessStage({ fragmentShader: '#define SEAM 0.\n' + FS, uniforms: {
       sn: function () { SN.w = mode === 'dusk' || mode === 'auto' ? 1 : 0; return SN; }, mo: function () { return MN; }, gold: function () { return gv; }, twr: function () { return tv; }, lot: function () { return LO; }, ctr: function () { return area() || AR0; }, gvm: function () { return AS; }, lf: function () { return LF; }, wz: function () { return wh + 1.1 - g0; }, dbg: function () { return DBG; }, ql: function () { return QL; }, hue: function () { return performance.now() / 1000 % 3600; }, toL: function () { return C.Matrix4.multiplyTransformation(inv, v.camera.inverseViewMatrix, M); },
       kk: function () { KK.x = K; KK.y = G; KK.z = zmin; KK.w = LIT; return KK; },
       px: function () { P.x = 1 / s.drawingBufferWidth; P.y = 1 / s.drawingBufferHeight; return P; },
