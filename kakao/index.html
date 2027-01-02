@@ -3654,10 +3654,11 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       if (PV) { dropUrls(); wipePrint(); document.body.style.overflow = PV.ov; if (PV.back && PV.back.isConnected) PV.back.focus({ preventScroll: true }); }
       PV = null;
     }
+    function prevAt() { var K0 = $('#kPrev'), sh = $('#kPvShot'), C = sh ? sh.children : [], i, hb; if (!K0 || K0.scrollTop < 40 || C.length < 2) return 0; hb = K0.querySelector('.pvhd').getBoundingClientRect().bottom; for (i = 0; i < C.length; i++) if (C[i].getBoundingClientRect().bottom > hb + 30) return i; return 0; }
     function openPrev(o) {   /* o: { label, addr, port, full, wait, plan(port, full) → 쪽 목록 } */
       closePrev();
       var dock = pcDock(), host = (dock && $('#kPcBody')) || document.body;
-      PV = { o: o, port: !!o.port, z: 1, pages: [], run: 0, ov: document.body.style.overflow, back: document.activeElement, dock: dock };
+      PV = { o: o, keepI: o.keepI || 0, port: !!o.port, z: 1, pages: [], run: 0, ov: document.body.style.overflow, back: document.activeElement, dock: dock };
       var p = document.createElement('div');
       p.id = 'kPrev'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-label', '미리보기');
       p.innerHTML = '<div class="pvbox"><div class="pvhd"><div class="pvh1"><b>미리보기' + (o.label ? '<span>' + esc(o.label) + '</span>' : '') + '</b>'
@@ -3771,7 +3772,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       function live() { return PV === me && me.run === run; }
       function lock(v) { pr.forEach(function (b) { b.disabled = v; }); }
       function warn(t, f) { var w = document.createElement('p'); w.className = 'pvwarn'; w.innerHTML = esc(t) + ' <button type="button" class="pkb">다시 만들기</button>'; w.querySelector('button').addEventListener('click', f); shot.parentNode.insertBefore(w, shot); me.warnEl.push(w); }
-      (function () { var K0 = $('#kPrev'), C = shot.children, i, hb; if (!K0 || K0.scrollTop < 40 || C.length < 2) return; hb = K0.querySelector('.pvhd').getBoundingClientRect().bottom; for (i = 0; i < C.length; i++) if (C[i].getBoundingClientRect().bottom > hb + 30) { me.keepI = i; break; } })();   /* 823 (척척이) — 설정을 바꿔 다시 그려도 보던 쪽에 머문다 */
+      me.keepI = prevAt() || me.keepI || 0;   /* 823 (척척이) — 설정을 바꿔 다시 그려도 보던 쪽에 머문다 */
       dropUrls(); me.pages = []; me.all = false; (me.warnEl || []).forEach(function (w) { w.remove(); }); me.warnEl = []; clearInterval(me.tick); lock(true); sv.textContent = '그림 만드는 중…'; rg.hidden = true; info.textContent = '쪽수 계산 중…'; shot.innerHTML = '';
       if (me.o.hold) {   /* 683 — 조회가 끝나기를 기다리는 중 */
         sv.textContent = '조회 중…'; info.textContent = '조회 중…'; shot.innerHTML = '<p class="pvwarn">지도와 토지·임야대장, 지적도, 토지이용계획을 받는 중입니다 <button type="button" class="pkb">받은 것만 먼저 보기</button></p>'; shot.querySelector('button').addEventListener('click', function () { me.skip = 1; });
@@ -4179,6 +4180,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
           if (n2 && !HB.run) hbEl('hbProg').textContent = HB_CHG;
         }
       }
+      if (!keep && HB.st === 'free-ok' && HB.sg === sg && n2 && docs && !Pd.length) keep = true;   /* 823 — 바뀐 것이 없으면(이미 담은 땅 등) 다시 조회하라고 하지 않는다 */
       HB.sg = sg;
       if (!keep) HB.st = !n2 || !docs ? 'idle' : Pd.length ? 'paid-wait' : 'ready';
       D.hbParcels = n2; D.hbFree = F.length; D.hbPaid = Pd.length; D.hbTotal = tot; D.hbState = HB.st;
@@ -4946,9 +4948,10 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     function hbPrevOpen() {
       if (!HB.list.length) return;
       HB.jijeok = hbFree().indexOf('jijeok') >= 0 || hbFree().indexOf('imdo') >= 0;
+      var at9 = PV && PV.o.hb ? prevAt() : 0;
       hbPrevClose();
       var U = hbUnits(); if (!U.length) return;
-      openPrev({ label: '원클릭 발급 합본', addr: U[0].addr + (HB.list.length > 1 ? ' 외 ' + (HB.list.length - 1) + '필지' : ''), port: false, noOrient: true, hc: null, hb: 1, parts: hbParts,
+      openPrev({ label: '원클릭 발급 합본', addr: U[0].addr + (HB.list.length > 1 ? ' 외 ' + (HB.list.length - 1) + '필지' : ''), port: false, noOrient: true, hc: null, hb: 1, keepI: at9, parts: hbParts,
         plan: function () { return hbPages(); } });
       /* 717후속 — 토지이용계획: 기본은 유의사항 포함 세로, 유의사항을 빼면 가로로 바뀐다 */
       var hd = document.querySelector('#kPrev .pvh1'), tg = document.createElement('div');
