@@ -1022,7 +1022,8 @@ function syncRange(force){
   clearTimeout(fetchT);
   fetchT=setTimeout(function(){
     var vb=viewBox();
-    if(!force&&S.F.box&&inside(outBox(vb,-0.02),S.F.box)) return;
+    if(!force&&!S.F.full&&S.F.box&&inside(   /* 807 — 300필지로 잘렸으면 확대 뒤 다시 받는다(안 그러면 확대해도 '너무 많습니다'가 안 풀림) */
+      outBox(vb,-0.02),S.F.box)) return;
     if(S.F.busy) return;
     S.F.busy=true; $('#mapSt').textContent='주변 필지 불러오는 중…';
     parcelRange(outBox(vb,0.35)).then(function(list){
