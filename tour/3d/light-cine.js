@@ -295,7 +295,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
       var c = new C.PointPrimitiveCollection(), R = { a: c, b: null, show: true, raw: raw, pts: pts, at: [la, lo] }, near = new C.NearFarScalar(250, 1, 3500, .6), key = new C.Color(1, 0, 1, 1);
       pts.forEach(function (p) { c.add({ position: C.Cartesian3.fromDegrees(p[0], p[1], g0 + 8), color: key, pixelSize: (p[2] ? 2.3 : p[3] ? 3.3 : p[4] ? 2.15 : 1.6) * (v.resolutionScale || 1), scaleByDistance: near }); }); s.primitives.add(c); roads = R;
       var lift = function () { if (roads !== R) return; pts.forEach(function (p, i) { var h = gh(p[0], p[1]); if (h !== undefined) c.get(i).position = C.Cartesian3.fromDegrees(p[0], p[1], h + (p[3] ? 18 : 7)); }); geo(R); s.requestRender(); };
-      lift(); [2500, 7000, 15000, 28000].forEach(function (m) { setTimeout(lift, m); });
+      lift(); [2500, 7000].forEach(function (m) { setTimeout(lift, m); }); clearInterval(road.iv); var sg = ''; road.iv = setInterval(function () { if (roads !== R) return; if (RD || tou || document.hidden || !s.globe.tilesLoaded) return; var z = [[37.5185, 127.090], [37.5205, 127.096], [37.5225, 127.101], [37.5250, 127.106], [37.5290, 127.112], [37.5330, 127.092], [37.5150, 127.100], [37.5345, 127.101]].map(function (p) { var h = gh(p[1], p[0]); return h === undefined ? '' : Math.round(h); }).join(); if (z !== sg) { sg = z; lift(); } }, 2500);
       C.GroundPolylinePrimitive.initializeTerrainHeights().then(function () {
         if (roads !== R || !C.GroundPolylinePrimitive.isSupported(s)) return;
         R.b = new C.GroundPolylinePrimitive({ asynchronous: true, classificationType: C.ClassificationType.TERRAIN, appearance: new C.PolylineColorAppearance({ translucent: false }), geometryInstances: ins.map(function (q) {
@@ -412,7 +412,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   function eSet(g, h, d) { E = { la: g[0], lo: g[1], z: g[2], h: h, p: g[5], d: d }; W2 = Object.assign({}, E); }
   /* 영상처럼: 한강 위를 낮게 미끄러져 타워로 다가간다. 손을 대면 멈춘다 */
   function rideStop() { if (!RD) return; cancelAnimationFrame(RD); RD = 0; $('rd').textContent = '▶ 영상처럼 날아가기'; lkey = ''; stN = 0; still(); }
-  function pose(t) { var g = now.g, e = t * t * (3 - 2 * t), q = .5 * t + .5 * e; return { la: g[0], lo: g[1], z: g[2] + 120 * q, h: g[4] - 11 * q, p: g[5] + 1.5 * q, d: g[3] + (1500 - g[3]) * q }; }
+  function pose(t) { var g = now.g, e = t * t * (3 - 2 * t), q = .5 * t + .5 * e; return { la: g[0], lo: g[1], z: g[2] + 120 * q, h: g[4] - 11 * q, p: g[5] + 1.5 * q, d: g[3] * 1.18 + (1480 - g[3] * 1.18) * q }; }
   function ride() {
     if (!E || !now) return; ns.forEach(clearTimeout); hand = 1; flyT = 0; v.camera.cancelFlight(); clearTimeout(stT); var t0 = 0, D = 26000; $('rd').textContent = '❚❚ 멈추기';
     RD = requestAnimationFrame(function f(n) { if (!RD) return; if (!t0) t0 = n; var t = Math.min(1, (n - t0) / D); E = pose(t); W2 = Object.assign({}, E); put(E); v.render(); lights(); if (t < 1) RD = requestAnimationFrame(f); else rideStop(); });
@@ -494,7 +494,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     R.raw.forEach(function (q) {
       var l = q[0], P = [], n = 0, o = q[3] ? 4.6 : 2.6; if (Math.hypot((l[0][0] - cx[1]) * m, (l[0][1] - cx[0]) * 110950) > RL + 100) return;
       for (var i = 0; i < l.length; i++) { var a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], tx = (b[0] - a[0]) * m, ty = (b[1] - a[1]) * 110950, t = Math.hypot(tx, ty) || 1, x = l[i][0] + ty / t * o / m, y = l[i][1] - tx / t * o / 110950;
-        var h = gh(l[i][0], l[i][1]); if (h === undefined) h = g0; h += q[2] ? 18 : 1.4; var w = C.Cartesian3.fromDegrees(x, y, h); if (i) n += C.Cartesian3.distance(w, P[P.length - 1].w); P.push({ w: w, s: n, r: Math.hypot((x - cx[1]) * m, (y - cx[0]) * 110950) }); }
+        var h = gh(l[i][0], l[i][1]); if (h === undefined) h = l[i].h === undefined ? g0 : l[i].h; else l[i].h = h; h += q[2] ? 18 : 2.2; var w = C.Cartesian3.fromDegrees(x, y, h); if (i) n += C.Cartesian3.distance(w, P[P.length - 1].w); P.push({ w: w, s: n, r: Math.hypot((x - cx[1]) * m, (y - cx[0]) * 110950) }); }
       if (n < 12) return; var k = { P: P, n: n, star: q[1], big: q[3], br: q[2], hw: q[4], e: Math.round(l[l.length - 1][0] * 8e3) + ',' + Math.round(l[l.length - 1][1] * 1e4) }, b0 = Math.round(l[0][0] * 8e3) + ',' + Math.round(l[0][1] * 1e4); (at[b0] = at[b0] || []).push(k); L.push(k);
     });
     R.L = L; R.at2 = at; R.H = R.pts.map(function (p, i) { return { w: R.a.get(i).position, r: Math.hypot((p[0] - cx[1]) * m, (p[1] - cx[0]) * 110950), t: p[2] ? 1 : p[3] ? 3 : p[4] ? 2 : 0 }; }).filter(function (q) { return q.r < RL; });
