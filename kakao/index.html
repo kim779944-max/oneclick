@@ -415,6 +415,9 @@ html[data-kadm="0"] #rooms .room[data-r="deed"],html[data-kadm="0"] #rooms .room
 #kPrev.v2 #kPvInfo{text-align:center;font-size:14px}#kPrev.v2 #kPvInfo b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#kPrev.v2 #kPvInfo span{display:none}
 .pvtabs{display:flex;gap:2px;margin:2px -8px 0;padding:0 8px;overflow-x:auto;scrollbar-width:none}.pvtabs::-webkit-scrollbar{display:none}
 .pvtabs button{flex:none;min-height:42px;padding:0 11px;border:0;border-bottom:3px solid transparent;background:none;color:var(--mute);font-family:inherit;font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer}.pvtabs button.on{border-color:var(--acc);color:var(--ink)}.pvtabs i{font-style:normal;font-size:12px;opacity:.75}
+/* 801 — 서류별 칸: 된 것은 [저장][인쇄], 아직인 것은 몇 건째 */
+.pvtabs .pt{flex:none;display:flex;align-items:center;gap:4px;margin:0 2px 4px 0;padding:0 6px 0 2px;border:1px solid var(--line,#22324e);border-radius:12px}.pvtabs .pt.on{border-color:var(--acc)}.pvtabs .pt.on button{border-color:transparent}.pvtabs .pt.wait{padding:0 12px;min-height:44px;border-style:dashed;color:var(--mute);font-size:14px;font-weight:700;white-space:nowrap}
+.pvtabs .pt button{min-height:44px}.pvtabs .pt button[data-sv],.pvtabs .pt button[data-pr]{min-height:34px;padding:0 10px;border:0;border-radius:9px;background:rgba(255,107,0,.16);color:var(--ink);font-size:13px}.pvtabs .pt button:disabled{opacity:.55}#kPrev.locked .pvtabs [data-sv]::before,#kPrev.locked .pvtabs [data-pr]::before{content:'🔒';margin-right:3px;font-size:.8em}
 .pvset{max-height:52vh;overflow:auto;margin:0 -8px;padding:10px 12px 12px;border-top:1px solid var(--line);background:var(--panel)}
 #kPrev.v2 .pvset .pvor{display:grid;grid-template-columns:92px 1fr 1fr;gap:6px;width:100%;margin:0 0 6px;border:0;border-radius:0;overflow:visible}#kPrev.v2 .pvset #kPvOrient:not([hidden]){grid-template-columns:1fr 1fr}#kPrev.v2 .pvset [hidden]{display:none}
 #kPrev.v2 .pvset .pvor>span{align-self:center;margin:0!important;color:var(--ink);font-size:13.5px!important;font-weight:700}
@@ -527,7 +530,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
 .kts-free a{color:#fff;font-weight:900;text-decoration:none;white-space:nowrap}
 </style>
 <link rel="stylesheet" href="/shared/kts-shell.css?v=20261231-717d">
-<script src="/shared/kts-shell.js?v=20270101-760" data-block="kakao" data-title="1초 진단 (카카오)" data-title-hanbang="원클릭 발급 · 5대 서류" data-icon="⚡" data-mode="fixed" data-recent="1" data-clear="1" data-recent-at="#kForm" data-input="#kAddr"></script>
+<script src="/shared/kts-shell.js?v=20270102-801" data-block="kakao" data-title="1초 진단 (카카오)" data-title-hanbang="원클릭 발급 · 5대 서류" data-icon="⚡" data-mode="fixed" data-recent="1" data-clear="1" data-recent-at="#kForm" data-input="#kAddr"></script>
 <script src="/shared/kts-member.js?v=732" data-auto="1"></script>
 </head>
 <body>
@@ -3536,7 +3539,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     document.addEventListener('keydown', function (e) {   /* 초점이 어디로 가 있든 Esc 는 맨 위 화면만 닫는다 */
       if (e.key !== 'Escape' || !(PV || $('#kMapView'))) return; e.preventDefault(); e.stopImmediatePropagation(); if (PV) closePrev(); else mapClose();
     }, true);
-    function dropUrls() { if (PV) (PV.shots || []).forEach(function (x) { if (x) URL.revokeObjectURL(x.url); }); }
+    function dropUrls() { if (PV) (PV.pages || []).forEach(function (x) { if (x._s) { URL.revokeObjectURL(x._s.url); x._s = null; } }); }
     function wipePrint() { var p = $('#kPrint'); if (p) p.innerHTML = ''; }
     function closePrev() {
       var p = $('#kPrev'); if (p && p.parentNode) p.parentNode.removeChild(p);
@@ -3546,7 +3549,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     function openPrev(o) {   /* o: { label, addr, port, full, wait, plan(port, full) → 쪽 목록 } */
       closePrev();
       var dock = pcDock(), host = (dock && $('#kPcBody')) || document.body;
-      PV = { o: o, port: !!o.port, z: 1, shots: [], pages: [], run: 0, ov: document.body.style.overflow, back: document.activeElement, dock: dock };
+      PV = { o: o, port: !!o.port, z: 1, pages: [], run: 0, ov: document.body.style.overflow, back: document.activeElement, dock: dock };
       var p = document.createElement('div');
       p.id = 'kPrev'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-label', '미리보기');
       p.innerHTML = '<div class="pvbox"><div class="pvhd"><div class="pvh1"><b>미리보기' + (o.label ? '<span>' + esc(o.label) + '</span>' : '') + '</b>'
@@ -3576,7 +3579,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         h1.insertBefore(q('#kPvBack'), h1.firstChild); h1.insertBefore(q('#kPvInfo'), q('#kPvX')); h1.insertBefore(gb, q('#kPvX')); hd.appendChild(tb); hd.appendChild(st);
         (matchMedia('(pointer:coarse)').matches ? st : q('.pvft')).appendChild(q('.pvz'));   /* 764 — 폰에서는 크기 단추가 도장을 가려서 보기 설정 안으로 */ q('.pvinf').remove(); q('#kPvBack').textContent = '← 뒤로'; q('#kPvPdf').textContent = 'PDF 저장';
         q('#kPvPrint').addEventListener('click', function () { p.classList.add('ask'); });
-        tb.addEventListener('click', function (e) { var b = e.target.closest('button'), f = b && q('#kPvShot').children[+b.getAttribute('data-i')]; if (f) p.scrollTo({ top: p.scrollTop + f.getBoundingClientRect().top - hd.getBoundingClientRect().bottom - 6, behavior: 'smooth' }); });
+        tb.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && (b.hasAttribute('data-sv') || b.hasAttribute('data-pr'))) return partOut(b); var f = b && q('#kPvShot').children[+b.getAttribute('data-i')]; if (f) p.scrollTo({ top: p.scrollTop + f.getBoundingClientRect().top - hd.getBoundingClientRect().bottom - 6, behavior: 'smooth' }); });
         p.addEventListener('scroll', function () { var y = hd.getBoundingClientRect().bottom + 60, F = q('#kPvShot').children, n = 0, i; for (i = 0; i < F.length; i++) if (F[i].getBoundingClientRect().top < y) n = i; var on = null; Array.prototype.forEach.call(tb.children, function (b) { if (+b.getAttribute('data-i') <= n) on = b; }); if (on && !on.classList.contains('on')) { Array.prototype.forEach.call(tb.children, function (b) { b.classList.toggle('on', b === on); }); tb.scrollLeft = on.offsetLeft - 40; } }, { passive: true });
         /* 두 손가락으로 벌려 크게 */
         var sh = q('#kPvShot'), g0 = null; function ds(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
@@ -3611,8 +3614,9 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         });
         var ps2 = $('#kPvSet'); if (ps2) ps2.insertBefore(tg2, ps2.firstChild);
       }
-      $('#kPvX').addEventListener('click', closePrev);
-      $('#kPvBack').addEventListener('click', closePrev);   /* 033 — 미리보기 닫기 = 결과로 복귀(1단계 이탈 금지) */
+      function byHand() { HB.shut = 1; closePrev(); }   /* 801 — 손님이 닫은 것은 다시 열지 않는다 */
+      $('#kPvX').addEventListener('click', byHand);
+      $('#kPvBack').addEventListener('click', byHand);   /* 033 — 미리보기 닫기 = 결과로 복귀(1단계 이탈 금지) */
       $('#kPvSave').addEventListener('click', savePng);
       $('#kPvPdf').addEventListener('click', savePdf);
       $('#kPvPrint').addEventListener('click', doPrint);
@@ -3648,45 +3652,66 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       build();
     }
     function blobOf(cv) { return KP.encode(cv, 'image/png').then(function (b) { return { blob: b, url: URL.createObjectURL(b) }; }); }   /* 796 — 압축은 뒤쪽 일꾼이 */
+    /* 801 (대표님 지시) — 서류는 여러 묶음(parts)으로 온다. 먼저 된 묶음부터 붙이고, 나중 것은 제자리에 끼우되 보던 쪽은 움직이지 않는다.
+       묶음이 하나뿐인 미리보기(o.plan)도 같은 길로 간다 */
     function build() {
       var me = PV, run = ++me.run, shot = $('#kPvShot'), info = $('#kPvInfo'), sv = $('#kPvSave'), pr = [sv, $('#kPvPdf'), $('#kPvPrint')], sel = me.sel && KP.pick(me.sel, me.o.avail), rg = $('#kPvRegi'), dir = me.port ? 'A4 세로' : 'A4 가로';
       function live() { return PV === me && me.run === run; }
       function lock(v) { pr.forEach(function (b) { b.disabled = v; }); }
-      dropUrls(); me.shots = []; me.pages = []; if (me.warnEl) { me.warnEl.remove(); me.warnEl = null; } lock(true); sv.textContent = '그림 만드는 중…'; rg.hidden = true; info.textContent = '쪽수 계산 중…'; shot.innerHTML = '';
+      function warn(t, f) { var w = document.createElement('p'); w.className = 'pvwarn'; w.innerHTML = esc(t) + ' <button type="button" class="pkb">다시 만들기</button>'; w.querySelector('button').addEventListener('click', f); shot.parentNode.insertBefore(w, shot); me.warnEl.push(w); }
+      dropUrls(); me.pages = []; me.all = false; (me.warnEl || []).forEach(function (w) { w.remove(); }); me.warnEl = []; clearInterval(me.tick); lock(true); sv.textContent = '그림 만드는 중…'; rg.hidden = true; info.textContent = '쪽수 계산 중…'; shot.innerHTML = '';
       if (me.o.hold) {   /* 683 — 조회가 끝나기를 기다리는 중 */
         sv.textContent = '조회 중…'; info.textContent = '조회 중…'; shot.innerHTML = '<p class="pvwarn">지도와 토지·임야대장, 지적도, 토지이용계획을 받는 중입니다 <button type="button" class="pkb">받은 것만 먼저 보기</button></p>'; shot.querySelector('button').addEventListener('click', function () { me.skip = 1; });
       }
       Array.prototype.forEach.call(document.querySelectorAll('#kPvOrient button'), function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-o') === 'port') === me.port)); });
       if (me.o.hold) return;
-      fonts().then(function () { return me.o.plan(me.port, false, sel); }).then(function (P) {
-        if (!live()) return; me.pages = P; if (me.pan) me.pan.info(P.length); var n = P.length;
-        if (!n) { info.textContent = '담을 내용이 없습니다'; sv.textContent = '이미지 저장'; return; }
-        var list = []; P.forEach(function (x, i) { var t = list[list.length - 1]; if (t && t.name === x.name) t.b = i + 1; else list.push({ name: x.name, a: i + 1, b: i + 1 }); });
-        info.innerHTML = '<b>총 ' + n + '쪽 · ' + (P.some(function (x) { return (x.h > x.w) !== me.port; }) ? 'A4 가로·세로' : dir + ' ' + (me.port ? '210×297mm' : '297×210mm')) + '</b><span>' + list.map(function (t) { return (t.a === t.b ? t.a : t.a + '~' + t.b) + '쪽 ' + esc(t.name); }).join(' · ') + '</span>';
-        var tbs = $('#kPvTabs'); if (tbs) tbs.innerHTML = list.map(function (t, i) { return '<button type="button" data-i="' + (t.a - 1) + '"' + (i ? '' : ' class="on"') + '>' + esc(t.name.replace('토지이용계획확인서', '토지이용계획')) + (t.b > t.a ? ' <i>' + (t.b - t.a + 1) + '</i>' : '') + '</button>'; }).join('');
-        if (sel && sel.deed) { rg.innerHTML = esc(REGI_PV); rg.hidden = false; }
-        shot.className = 'pvshot' + (me.port ? ' port' : '');
-        shot.innerHTML = P.map(function (x, i) { return '<figure class="pvpg' + (x.h > x.w ? ' tall' : '') + '"><figcaption>' + (i + 1) + '쪽 / ' + n + '쪽 · A4 ' + (x.h > x.w ? '세로' : '가로') + '</figcaption><div class="pvpp" style="aspect-ratio:' + x.w + '/' + x.h + '"><span>그림 만드는 중…</span></div></figure>'; }).join('');
-        var box = shot.querySelectorAll('.pvpp'), bad = 0;
-        sv.textContent = '이미지 저장'; lock(false);   /* 796 — 그림을 다 기다리지 않고 바로 저장할 수 있다. 아직 없는 쪽은 저장할 때 그린다 */
-        function want() {   /* 지금 보고 있는 쪽 → 그 아래 → 나머지 */
-          var n0 = 0, y = innerHeight, i; for (i = 0; i < box.length; i++) if (box[i].getBoundingClientRect().bottom > 0) { n0 = i; break; }
-          for (i = n0; i < P.length; i++) if (!me.shots[i] && !box[i]._no) return i; for (i = 0; i < n0; i++) if (!me.shots[i] && !box[i]._no) return i; return -1;
-        }
-        function paint(i) {
-          for (var k = i + 1; k < i + 4; k++) if (P[k] && P[k].warm && !me.shots[k]) P[k].warm();
-          return P[i].draw().then(blobOf).then(function (b) { if (!live()) return URL.revokeObjectURL(b.url); me.shots[i] = b; box[i].innerHTML = '<img alt="' + (i + 1) + '쪽 ' + esc(P[i].name) + '" src="' + b.url + '">'; })
-            .catch(function () { if (!live()) return; box[i]._no = 1; bad++; box[i].innerHTML = '<span>이 쪽 그림을 만들지 못했습니다</span>'; });
-        }
-        (function fill() {
-          if (!live()) return; if (me.busy) { setTimeout(fill, 200); return; }   /* 저장·인쇄하는 동안은 비켜 준다 */
-          var i = want(); if (i < 0) { if (bad) { var w = document.createElement('p'); w.className = 'pvwarn'; w.innerHTML = bad + '쪽의 그림을 만들지 못했습니다 <button type="button" class="pkb">다시 만들기</button>'; w.querySelector('button').addEventListener('click', build); shot.parentNode.insertBefore(w, shot); me.warnEl = w; } return; }
-          me.cur = paint(i); me.cur.then(function () { setTimeout(fill, 16); });
-        })();
-      }).catch(function () {
-        if (!live()) return; sv.textContent = '이미지 저장';
-        var w = document.createElement('p'); w.className = 'pvwarn'; w.innerHTML = '미리보기 그림을 만들지 못했습니다 <button type="button" class="pkb">다시 만들기</button>'; w.querySelector('button').addEventListener('click', build); shot.insertBefore(w, shot.firstChild);
+      var P = me.pages, parts = me.o.parts ? me.o.parts() : null, S = parts || [{ ready: Promise.resolve(), pages: function () { return me.o.plan(me.port, false, sel); } }], left = S.length, bad = 0; me.parts = parts;
+      shot.className = 'pvshot' + (me.port ? ' port' : '');
+      if (parts) { info.textContent = '서류를 받는 중 — 된 것부터 보여 드려요'; shot.innerHTML = '<p class="pvwarn" id="kPvWait">서류를 받는 중입니다 — 먼저 된 서류부터 여기에 붙습니다</p>'; tabs(); me.tick = setInterval(function () { if (!live() || !left) return clearInterval(me.tick); S.forEach(function (x, i) { var e = !x.L && document.querySelector('#kPvTabs [data-w="' + i + '"]'); if (e) e.textContent = x.say(); }); }, 250); }
+      function tabs() {
+        var t = $('#kPvTabs'); if (!t) return; if (me.busy) { me.late = tabs; return; }   /* 저장하는 동안은 단추를 바꾸지 않는다 */
+        var x0 = t.scrollLeft, at = 0;
+        if (parts) t.innerHTML = S.map(function (x, i) {
+          if (!x.L) return '<span class="pt wait" data-i="999999">' + esc(x.name) + '&nbsp;<i data-w="' + i + '">' + esc(x.bad ? '실패' : x.say()) + '</i></span>'; var a = at; at += x.L.length; if (!x.L.length) return '';
+          return '<span class="pt" data-i="' + a + '"><button type="button" data-i="' + a + '">' + esc(x.name) + ' <i>' + x.L.length + '쪽</i></button><button type="button" data-sv="' + i + '" aria-label="' + esc(x.name) + ' 저장">저장</button><button type="button" data-pr="' + i + '" aria-label="' + esc(x.name) + ' 인쇄">인쇄</button></span>';
+        }).join('');
+        else t.innerHTML = names().map(function (x) { return '<button type="button" data-i="' + (x.a - 1) + '">' + esc(x.name.replace('토지이용계획확인서', '토지이용계획')) + (x.b > x.a ? ' <i>' + (x.b - x.a + 1) + '</i>' : '') + '</button>'; }).join('');
+        var f = t.querySelector('[data-i]:not([data-i="999999"])'); if (f) f.classList.add('on'); t.scrollLeft = x0;
+      }
+      function names() { var list = []; P.forEach(function (x, i) { var t = list[list.length - 1]; if (t && t.name === x.name) t.b = i + 1; else list.push({ name: x.name, a: i + 1, b: i + 1 }); }); return list; }
+      function paper() {   /* 쪽 번호와 위쪽 글을 지금 쪽수에 맞춘다 */
+        var n = P.length; P.forEach(function (x, i) { x._f.firstChild.textContent = (i + 1) + '쪽' + (left ? '' : ' / ' + n + '쪽') + ' · A4 ' + (x.h > x.w ? '세로' : '가로'); var m = x._f.querySelector('img'); if (m) m.alt = (i + 1) + '쪽 ' + x.name; });
+        if (left) { if (n) info.textContent = '지금 ' + n + '쪽 · 나머지 ' + S.filter(function (x) { return !x.L; }).map(function (x) { return x.name; }).join('·') + ' 받는 중'; tabs(); return; }
+        if (!n) { info.textContent = '담을 내용이 없습니다'; sv.textContent = '이미지 저장'; tabs(); return; }
+        info.innerHTML = '<b>총 ' + n + '쪽 · ' + (P.some(function (x) { return (x.h > x.w) !== me.port; }) ? 'A4 가로·세로' : dir + ' ' + (me.port ? '210×297mm' : '297×210mm')) + '</b><span>' + names().map(function (t) { return (t.a === t.b ? t.a : t.a + '~' + t.b) + '쪽 ' + esc(t.name); }).join(' · ') + '</span>'; tabs();
+        if (me.pan) me.pan.info(n); if (sel && sel.deed) { rg.innerHTML = esc(REGI_PV); rg.hidden = false; }
+        sv.textContent = '이미지 저장'; me.all = !S.some(function (x) { return x.bad; }); if (me.all && !me.busy) lock(false);   /* 796 — 그림을 다 기다리지 않고 바로 저장할 수 있다. 아직 없는 쪽은 저장할 때 그린다 */
+      }
+      function put(si, L) {
+        var at = 0, k, box = document.getElementById('kPrev'), eye = null, y0 = 0; for (k = 0; k < si; k++) if (S[k].L) at += S[k].L.length;
+        if (box.scrollTop > 40) for (k = 0; k < P.length; k++) { var r = P[k]._f.getBoundingClientRect(); if (r.bottom > 80) { eye = P[k]._f; y0 = r.top; break; } }   /* 보던 쪽을 기억 */
+        var w = $('#kPvWait'); if (w && L.length) w.remove();
+        L.forEach(function (x) { var f = document.createElement('figure'); f.className = 'pvpg' + (x.h > x.w ? ' tall' : ''); f.innerHTML = '<figcaption></figcaption><div class="pvpp" style="aspect-ratio:' + x.w + '/' + x.h + '"><span>그림 만드는 중…</span></div>'; x._f = f; });
+        var next = P[at] && P[at]._f; L.forEach(function (x) { shot.insertBefore(x._f, next || null); }); Array.prototype.splice.apply(P, [at, 0].concat(L)); S[si].L = L; left--; paper();
+        if (eye) box.scrollTop += eye.getBoundingClientRect().top - y0;
+      }
+      S.forEach(function (x, si) {
+        x.L = null; x.bad = 0; Promise.all([x.ready, fonts()]).then(function () { if (live()) return x.pages(); }).then(function (L) { if (live()) put(si, L || []); }).catch(function () { if (!live()) return; x.bad = 1; left--; paper(); warn((x.name || '미리보기') + ' 그림을 만들지 못했습니다', build); });
       });
+      function want() {   /* 지금 보고 있는 쪽 → 그 아래 → 나머지 */
+        var n0 = 0, i; for (i = 0; i < P.length; i++) if (P[i]._f.getBoundingClientRect().bottom > 0) { n0 = i; break; }
+        for (i = n0; i < P.length; i++) if (!P[i]._s && !P[i]._no) return P[i]; for (i = 0; i < n0; i++) if (!P[i]._s && !P[i]._no) return P[i]; return null;
+      }
+      function paint(x) {
+        for (var i = P.indexOf(x), k = i + 1; k < i + 4; k++) if (P[k] && P[k].warm && !P[k]._s) P[k].warm(); var bx = x._f.lastChild;
+        return x.draw().then(blobOf).then(function (b) { if (!live()) return URL.revokeObjectURL(b.url); x._s = b; bx.innerHTML = '<img alt="' + (P.indexOf(x) + 1) + '쪽 ' + esc(x.name) + '" src="' + b.url + '">'; })
+          .catch(function () { if (!live()) return; x._no = 1; bad++; bx.innerHTML = '<span>이 쪽 그림을 만들지 못했습니다</span>'; });
+      }
+      (function fill() {
+        if (!live()) return; if (me.busy) { setTimeout(fill, 200); return; }   /* 저장·인쇄하는 동안은 비켜 준다 */
+        var x = want(); if (!x) { if (left) setTimeout(fill, 80); else if (bad) warn(bad + '쪽의 그림을 만들지 못했습니다', build); return; }
+        me.cur = paint(x); me.cur.then(function () { setTimeout(fill, 16); });
+      })();
     }
 
     /* ---------- 저장(쪽마다 PNG) · 인쇄 — 미리보기 안에서만 ---------- */
@@ -3695,28 +3720,31 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     }
     var KP = g.KTS_PRINT, REGI_PV = '인터넷등기소 원본 PDF 그대로 — 열람은 내용 확인용, 발급은 전자관인이 찍힌 제출용 문서입니다. 조회를 신청하는 즉시 크레딧에서 선결제돼요. 조회에 실패하면 자동으로 환불됩니다. 등기부등본 열람은 비동기로 처리됩니다. 요청 시 id가 반환되며, 이후 해당 id로 결과를 폴링합니다. 처리 완료까지 수 분이 소요될 수 있습니다.';
     /* 677 — 미리보기에 보이는 그 그림(shots)을 세 출력이 같이 쓴다 */
-    function shotPages(a, at) {
-      return a.map(function (x, i) { i += at || 0; return { name: PV.pages[i].name, w: PV.pages[i].w, h: PV.pages[i].h, doc: PV.pages[i].doc, draw: function () {
-        return new Promise(function (ok, no) { var im = new Image(); im.onload = function () { var cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(im, 0, 0); ok(cv); }; im.onerror = function () { no(new Error('shot')); }; im.src = x.url; });
-      } }; });
+    function shotDraw(u) { return new Promise(function (ok, no) { var im = new Image(); im.onload = function () { var cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(im, 0, 0); ok(cv); }; im.onerror = function () { no(new Error('shot')); }; im.src = u; }); }
+    function shotPages(a) { return a.map(function (x, i) { return { name: PV.pages[i].name, w: PV.pages[i].w, h: PV.pages[i].h, doc: PV.pages[i].doc, draw: function () { return shotDraw(x.url); } }; }); }
+    function outPages(P) {   /* 796 — 이미 만든 쪽은 그대로, 아직인 쪽은 그 자리에서 그려 쓴다(내용은 같다) */
+      return P.map(function (x, i) { return { name: x.name, w: x.w, h: x.h, doc: x.doc, draw: function () { for (var k = i + 1; k < i + 5; k++) if (P[k] && P[k].warm && !P[k]._s) P[k].warm(); return x._s ? shotDraw(x._s.url) : x.draw(); } }; });
     }
-    function outPages(me) {   /* 796 — 이미 만든 쪽은 그대로, 아직인 쪽은 그 자리에서 그려 쓴다(내용은 같다) */
-      var P = me.pages; return P.map(function (x, i) { return me.shots[i] ? shotPages([me.shots[i]], i)[0] : { name: x.name, w: x.w, h: x.h, doc: x.doc, draw: function () { for (var k = i + 1; k < i + 5; k++) if (P[k] && P[k].warm && !me.shots[k]) P[k].warm(); return me.shots[i] ? shotPages([me.shots[i]], i)[0].draw() : x.draw(); } }; });
-    }
-    function outOf(f, id) {   /* 만드는 동안 단추를 잠그고, 미리보기를 닫으면 멈춘다 */
-      var me = PV; if (!me || !me.pages.length || me.busy) return; var B = ['#kPvSave', '#kPvPdf', '#kPvPrint'].map(function (s) { return $(s); }), run = me.run, eb = $(id), t0 = eb.textContent;
+    function outOf(f, eb) {   /* 만드는 동안 단추를 잠그고, 미리보기를 닫으면 멈춘다 */
+      var me = PV; if (!me || !me.pages.length) return; if (me.busy) return toast('지금 만드는 중입니다 — 끝나면 눌러 주세요'); if (typeof eb === 'string') eb = $(eb);
+      var B = ['#kPvSave', '#kPvPdf', '#kPvPrint'].map(function (s) { return $(s); }), run = me.run, t0 = eb.textContent;
       B.forEach(function (b) { b.disabled = true; }); me.busy = true; eb.textContent = '준비 중…';
       function ok() { return PV === me && me.run === run; }
-      return Promise.resolve(me.cur).then(function () { if (!ok()) return; return f(me, { say: toast, step: function (i, n) { if (!ok()) throw new Error('closed'); if (n) eb.textContent = (i + 1) + ' / ' + n + '쪽'; } }); }).catch(function () { }).then(function () { me.busy = false; eb.textContent = t0; if (ok()) B.forEach(function (b) { b.disabled = false; }); });
+      return Promise.resolve(me.cur).then(function () { if (!ok()) return; return f(me, { say: toast, step: function (i, n) { if (!ok()) throw new Error('closed'); if (n) eb.textContent = (i + 1) + ' / ' + n + '쪽'; } }); }).catch(function () { }).then(function () { me.busy = false; eb.textContent = t0; if (me.late) { var l = me.late; me.late = null; if (ok()) l(); } if (ok() && me.all) B.forEach(function (b) { b.disabled = false; }); });
+    }
+    function partOut(b) {   /* 801 — 서류 한 종류만 저장·인쇄. 다른 서류가 아직이어도 된다 */
+      var si = b.hasAttribute('data-sv') ? 'data-sv' : 'data-pr', x = PV && PV.parts && PV.parts[+b.getAttribute(si)]; if (!x || !x.L || !x.L.length) return;
+      var nm = pdfName().replace(/(_\d{8}\.pdf)$/, '_' + clean(x.name) + '$1');
+      outOf(function (me, o) { return si === 'data-sv' ? KP.savePdf(outPages(x.L), nm, o) : Promise.resolve(KP.print(outPages(x.L), nm, Object.assign({ targetId: 'kPrint' }, o))).catch(function () { toast('인쇄 창을 열지 못했습니다 — [저장]을 받아 인쇄해 주세요'); }); }, b);
     }
     function pdfName() { var d = new Date(), a = clean(PV.o.addr); return '1초진단' + (a ? '_' + a : '') + '_' + (PV.o.avail ? '5대서류' : clean(PV.o.label || PV.pages[0].name)) + '_' + d.getFullYear() + d2(d.getMonth() + 1) + d2(d.getDate()) + '.pdf'; }
-    function savePng() { outOf(function (me, o) { return KP.savePng(outPages(me), fname, o); }, '#kPvSave'); }
-    function savePdf() { outOf(function (me, o) { return KP.savePdf(outPages(me), pdfName(), o); }, '#kPvPdf'); }
+    function savePng() { outOf(function (me, o) { return KP.savePng(outPages(me.pages), fname, o); }, '#kPvSave'); }
+    function savePdf() { outOf(function (me, o) { return KP.savePdf(outPages(me.pages), pdfName(), o); }, '#kPvPdf'); }
     function doPrint() {
       outOf(function (me, o) {
         var full = me.o.full, tmp = [];
         return (full ? me.o.plan(me.port, true).then(function (P) { return chain(P, function (x) { return x.draw().then(blobOf); }); }).then(function (a) { return (tmp = a); }) : Promise.resolve(null)).then(function (a) {
-          return KP.print(a ? shotPages(a) : outPages(me), pdfName(), Object.assign({ targetId: 'kPrint' }, o));
+          return KP.print(a ? shotPages(a) : outPages(me.pages), pdfName(), Object.assign({ targetId: 'kPrint' }, o));
         }).then(function () {
           if (full) { me.o.full = false; if (UI) UI.rrnOff(); setTimeout(function () { wipePrint(); tmp.forEach(function (x) { URL.revokeObjectURL(x.url); }); }, 1500); }   /* 064 — 제출용은 인쇄 1회만 */
         }).catch(function () { toast('인쇄 창을 열지 못했습니다 — [PDF 저장]을 받아 인쇄해 주세요'); });
@@ -3988,7 +4016,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       });
     } catch (e) { }
     K.saveReset = function () { SNAP = null; if (pickOn) exitPick(); if ($('#kPrev')) closePrev(); };
-    K.saveInfo = function () { return { items: pickables().map(function (x) { return x.id; }), pick: pickOn, pages: PV ? PV.pages.map(function (x) { return x.name; }) : [], ready: PV ? PV.shots.filter(Boolean).length : 0 }; };
+    K.saveInfo = function () { return { items: pickables().map(function (x) { return x.id; }), pick: pickOn, pages: PV ? PV.pages.map(function (x) { return x.name; }) : [], ready: PV ? PV.pages.filter(function (x) { return x._s; }).length : 0 }; };
     K.saveSheet = function (label) { try { var h = sheetHTML(pickables(), label || '한페이지'); return { ok: true, len: h.length, imgs: (h.match(/data:image/g) || []).length }; } catch (e) { return { ok: false, err: String((e && e.stack) || e).slice(0, 300) }; } };
 
     /* ============================================================
@@ -4373,7 +4401,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       if (HB.run) return;
       var F = hbFree(), L = HB.list.slice();
       if (!F.length || !L.length) { toast(!L.length ? '필지를 먼저 담아 주세요' : '무료 서류를 체크해 주세요'); return; }
-      HB.run = true; hbSync(true);
+      HB.run = true; HB.shut = 0; hbSync(true);
       var prog = hbEl('hbProg'), total = 0, done = 0, res = L.map(function () { return {}; });
       var maps = {};
       function hbShot(k, own) { return g.KTS_HBMAP.make({ own: own, feat: K.feat, tile: kTile, items: mapItems }).then(function (m) { maps[k] = m; }, function () { }); }   /* 684 — 합본에 지도 */
@@ -4381,11 +4409,12 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       var FN = { land: hbLand, bldg: hbBldg, use: hbUse }, FK = ['land'];   /* 710 — 1쪽 ①·④ 합계에 늘 쓰므로 대장·공시지가는 항상 조회 */ if (F.indexOf('bldg') >= 0) FK.push('bldg'); if (F.indexOf('use') >= 0) FK.push('use');
       var FNAME = { land: '토지·임야대장', bldg: '건축물대장', use: '토지이용계획' }, jobs = [];
       L.forEach(function (it, i) { FK.forEach(function (k) { jobs.push([i, k]); }); });
-      total = jobs.length;
+      total = jobs.length; HB.cnt = {}; HB.rdy = {}; HB.go = {}; FK.forEach(function (k) { HB.cnt[k] = [0, L.length]; HB.rdy[k] = new Promise(function (ok) { HB.go[k] = ok; }); });   /* 801 */
+      setTimeout(function () { if (HB.run) hbPrevOpen(); });   /* 801 (대표님 지시) — 누르면 바로 저장·인쇄 화면. 된 서류부터 붙는다 */
       var bulk = F.indexOf('bldg') >= 0 && L.length > 3 ? titleBulk(L.map(function (it) { return it.pnu; })) : null;   /* 797 */
       function ask(j) {
         var it = L[j[0]];
-        return FN[j[1]](it, bulk).then(function (h) { res[j[0]][j[1]] = h; }, function () { res[j[0]][j[1]] = NA; }).then(function () { done++; prog.textContent = '조회 중 ' + done + '/' + total + ' — ' + hbShort(it) + ' ' + FNAME[j[1]]; if (K.hb.onprog) K.hb.onprog(j[1], done, total); });
+        return FN[j[1]](it, bulk).then(function (h) { res[j[0]][j[1]] = h; }, function () { res[j[0]][j[1]] = NA; }).then(function () { done++; if (++HB.cnt[j[1]][0] === HB.cnt[j[1]][1]) HB.go[j[1]](); prog.textContent = '조회 중 ' + done + '/' + total + ' — ' + hbShort(it) + ' ' + FNAME[j[1]]; if (K.hb.onprog) K.hb.onprog(j[1], done, total); });
       }
       /* 796 — 브이월드는 여섯 건씩, 건축물대장 서버는 따로 줄을 세운다(몰아 물으면 429 로 거절한다 — 2027-01-02 실측) */
       return Promise.all([pool(jobs.filter(function (j) { return j[1] !== 'bldg'; }), 6, ask), pool(jobs.filter(function (j) { return j[1] === 'bldg'; }), 2, ask)]).then(function () {
@@ -4394,7 +4423,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         prog.textContent = L.length + '필지 × 자료 ' + FK.length + '가지(' + FK.map(function (k) { return { land: '대장', bldg: '건축물', use: '이용계획' }[k]; }).join('·') + ') = ' + total + '건 확인' + (jm ? ' · 공시지가 ' + (jn2 ? '미등재 ' + jn2 + '필지' : '') + (jm - jn2 ? (jn2 ? ' · ' : '') + '미조회 ' + (jm - jn2) + '필지' : '') : '');
         HB.html = '';
         HB.run = false; HB.st = 'free-ok'; hbSync(true);
-        hbPrevOpen(); hbEl('hxNext').scrollIntoView({ block: 'center' });   /* 733 — 닫으면 바로 다음 할 일이 보이게 */
+        if (!$('#kPrev') && !HB.shut) hbPrevOpen(); hbEl('hxNext').scrollIntoView({ block: 'center' });   /* 733 — 닫으면 바로 다음 할 일이 보이게 */
       }).catch(function () {
         HB.run = false; hbSync(true);
         prog.textContent = '조회를 마치지 못했습니다 — 잠시 뒤 다시 눌러 주세요';
@@ -4439,7 +4468,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       });
       HB.flrs = flrs; return U;
     }
-    function hbPages() {
+    function hbPages(only) {   /* only: 'sum' 이면 요약만, 서류 이름이면 그 서류만(801) */
       var U = hbUnits(); if (!U.length) return Promise.resolve([]);
       var F = hbFree(), c = { mode: 'multi', group: U, wait: {}, st: '', pnu: '', flrs: HB.flrs, addr: U[0].addr }, area = 0, jiga = 0, jn = 0, zs = {};
       U.forEach(function (u) { if (u.area) area += u.area; if (u.area && u.jiga) { jiga += u.area * u.jiga; jn++; } (u.use || []).forEach(function (x) { if (x.law === '국토법' && (x.cn === '포함' || x.cn === '저촉')) zs[x.nm] = (zs[x.nm] || 0) + 1; }); });
@@ -4449,12 +4478,23 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       var addrT = U[0].addr + (HB.list.length > 1 ? ' 외 ' + (HB.list.length - 1) + '필지' : '');
       var res = { counts: { ok: 0, info: 0, warn: 0, bad: 0, none: 0 }, rooms: [], bad: [], lit: UI.DEF.length };
       /* 698 — 1쪽은 지금 그대로(5대 요약 sumBook·지도 포함) — 2~6쪽은 확인 조서(lawBook) 대신 064 실물 양식(흑백 공문서)을 쓴다 */
-      var sum = UI.pagesOf(c, res, false, paintSheetMap, { sel: q, law: false, addr: addrT, verdict: verdict });
+      var sum = only && only !== 'sum' ? [] : UI.pagesOf(c, res, false, paintSheetMap, { sel: q, law: false, addr: addrT, verdict: verdict });
+      if (only === 'sum') return Promise.resolve(sum);
       c.around = U;   /* 698 — 확인도면에 같은 묶음의 다른 필지 경계도 함께 */
       var keys = ['land', 'bldg', 'useplan'].filter(function (k, i) { return [q.land, q.bldg, q.useplan][i]; });
       /* 726 — 지적도 장과 항공(위성) 장을 각각 별도로 넣는다. 인쇄 설정에서 고른 지도가 먼저 */
       var mk = []; if (HB.jijeok) mk.push('jijeok'); mk.push('air'); if (PMAP.kind === 'sat') mk.reverse(); keys = keys.concat(mk);
+      if (only) keys = keys.filter(function (k) { return k === only; });
       return hbDocPages(c, keys).then(function (d) { return sum.concat(d); });
+    }
+    /* 801 — 서류별 묶음. 토지대장·건축물대장 양식에는 용도지역도 들어가므로 이용계획 조회까지 끝나야 '됨'이다 */
+    function hbParts() {
+      var F = hbFree(), y = HB.rdy || {}, N = HB.cnt || {}, ok = Promise.resolve();
+      function has() { return Array.prototype.some.call(arguments, function (k) { return F.indexOf(k) >= 0; }); }
+      function say(k) { return function () { var a = k.map(function (q) { return N[q]; }).filter(Boolean), d = 0, t = 0; a.forEach(function (v) { d += v[0]; t += v[1]; }); return t && d < t ? d + '/' + t : '만드는 중'; }; }
+      function one(key, name, k) { return { key: key, name: name, say: say(k), ready: Promise.all(k.map(function (q) { return y[q] || ok; })), pages: function () { return hbPages(key); } }; }
+      var mk = []; if (HB.jijeok) mk.push(one('jijeok', '지적도', ['land', 'use'])); mk.push(one('air', '항공지도', ['land', 'use'])); if (PMAP.kind === 'sat') mk.reverse();
+      return [one('sum', '5대 요약', ['land', 'use', 'bldg'])].concat(has('toji', 'imya') ? [one('land', '토지·임야대장', ['land', 'use'])] : [], has('bldg') ? [one('bldg', '건축물대장', ['bldg', 'use'])] : [], has('use') ? [one('useplan', '토지이용계획', ['land', 'use'])] : [], mk);
     }
     /* 698 — 2~6쪽: 064 실물 양식(01 토지·임야대장 → 02 건축물대장 → 04 토지이용계획확인서) · 자료 없는 서류는 쪽을 만들지 않는다(건축물 없는 필지는 자동 생략) */
     /* 698 — 04 확인도면: 1쪽 요약과 같은 paintSheetMap(실제 타일 + 주변 필지·지번 + 해당 필지 오렌지 경계)을 필지마다 그려 양식에 넣는다. 실패하면 기존 경계 도면으로 떨어진다 */
@@ -4590,7 +4630,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       HB.jijeok = hbFree().indexOf('jijeok') >= 0 || hbFree().indexOf('imdo') >= 0;
       hbPrevClose();
       var U = hbUnits(); if (!U.length) return;
-      openPrev({ label: '원클릭 발급 합본', addr: U[0].addr + (HB.list.length > 1 ? ' 외 ' + (HB.list.length - 1) + '필지' : ''), port: false, noOrient: true, hc: null,
+      openPrev({ label: '원클릭 발급 합본', addr: U[0].addr + (HB.list.length > 1 ? ' 외 ' + (HB.list.length - 1) + '필지' : ''), port: false, noOrient: true, hc: null, parts: hbParts,
         plan: function () { return hbPages(); } });
       /* 717후속 — 토지이용계획: 기본은 유의사항 포함 세로, 유의사항을 빼면 가로로 바뀐다 */
       var hd = document.querySelector('#kPrev .pvh1'), tg = document.createElement('div');
@@ -4704,7 +4744,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       document.querySelector('section[data-step="3"]').addEventListener('change', function (e) {
         if (e.target && /^hb[FP]-/.test(e.target.id || '')) { if (/^hbF-/.test(e.target.id)) HB.touched[e.target.id.slice(4)] = 1; hbSync(); }
       });
-      hbEl('hbRun').addEventListener('click', function () { if (HB.st === 'free-ok') hbPrevOpen(); else hbRunFree(); });   /* 733 — 나온 뒤에는 다시 조회하지 않고 받은 서류를 연다 */
+      hbEl('hbRun').addEventListener('click', function () { if (HB.st === 'free-ok' || HB.run) hbPrevOpen(); else hbRunFree(); });   /* 733 — 나온 뒤에는 다시 조회하지 않고 받은 서류를 연다 */
       hbEl('hbRunFree').addEventListener('click', hbRunFree); hbEl('hxAgain').addEventListener('click', hbRunFree);
       /* 731 (시야) — 서버가 '열림'이라고 할 때만 발급 화면(/pay/)으로 넘긴다. 닫혀 있으면 아래 '준비 중' 안내 그대로 */
       var PAYON = null;
