@@ -69,21 +69,49 @@
   }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   /* 796 — 그림 압축은 뒤쪽 일꾼(worker)이 한다. toBlob 은 화면이 바쁘거나 가려지면 1초까지 밀린다. 일꾼을 못 쓰는 브라우저는 예전 방식 */
+  /* 802 — 일꾼은 최대 셋. t 가 'pdf' 면 PDF 에 넣을 모양으로 줄인다: 글자·선 서류는 색표(64색)+무손실, 사진은 JPEG — 둘 중 작은 쪽 */
+  function workerMain() {
+    function pack(c, q) {
+      var W = c.width, H = c.height, n = W * H, D = new Uint32Array(c.getContext('2d').getImageData(0, 0, W, H).data.buffer), N = new Uint32Array(4096), R = new Float64Array(4096), G = new Float64Array(4096), B = new Float64Array(4096), i, v, k, m;
+      function jpg() { return c.convertToBlob({ type: 'image/jpeg', quality: q }).then(function (b) { return b.arrayBuffer(); }).then(function (a) { return { bytes: new Uint8Array(a) }; }); }
+      if (typeof CompressionStream === 'undefined') return jpg();
+      for (i = 0; i < n; i++) { v = D[i]; k = (v >> 4 & 15) << 8 | (v >> 12 & 15) << 4 | (v >> 20 & 15); N[k]++; R[k] += v & 255; G[k] += v >> 8 & 255; B[k] += v >> 16 & 255; }
+      var U = [], E = [], M = new Uint8Array(4096), P = []; for (k = 0; k < 4096; k++) if (N[k]) { U.push(k); R[k] /= N[k]; G[k] /= N[k]; B[k] /= N[k]; E.push(1e9); }
+      for (m = 0; m < 64; m++) {   /* 많이 쓰이고 지금 색표에서 먼 색부터 */
+        var best = -1, bv = 0; for (i = 0; i < U.length; i++) { v = N[U[i]] * E[i]; if (v > bv) { bv = v; best = U[i]; } } if (best < 0 || bv < 1) break; P.push(best);
+        for (i = 0; i < U.length; i++) { k = U[i]; v = (R[k] - R[best]) * (R[k] - R[best]) + (G[k] - G[best]) * (G[k] - G[best]) + (B[k] - B[best]) * (B[k] - B[best]); if (v < E[i]) { E[i] = v; M[k] = m; } }
+      }
+      var err = 0; for (i = 0; i < U.length; i++) err += E[i] * N[U[i]]; if (err / n > 24) return jpg();   /* 사진 */
+      var O = new Uint8Array(n), pal = new Uint8Array(P.length * 3); P.forEach(function (k, i) { pal[i * 3] = Math.round(R[k]); pal[i * 3 + 1] = Math.round(G[k]); pal[i * 3 + 2] = Math.round(B[k]); });
+      for (i = 0; i < n; i++) { v = D[i]; O[i] = M[(v >> 4 & 15) << 8 | (v >> 12 & 15) << 4 | (v >> 20 & 15)]; }
+      return new Response(new Blob([O]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer().then(function (a) {
+        var z = { bytes: new Uint8Array(a), pal: pal }; return a.byteLength < 200000 ? z : jpg().then(function (x) { return x.bytes.length < a.byteLength ? x : z; });
+      });
+    }
+    onmessage = function (e) {
+      var d = e.data, b = d.b, i = d.i;
+      try { var c = new OffscreenCanvas(b.width, b.height); c.getContext('2d', { willReadFrequently: d.t === 'pdf' }).drawImage(b, 0, 0); b.close(); (d.t === 'pdf' ? pack(c, d.q) : c.convertToBlob({ type: d.t, quality: d.q })).then(function (r) { postMessage({ i: i, r: r }); }, function () { postMessage({ i: i }); }); } catch (x) { postMessage({ i: i }); }
+    };
+  }
   var ENC = null, encN = 0, encW = {};
   function encoder() {
     if (ENC !== null) return ENC; ENC = false;
     try {
       if (!g.OffscreenCanvas || !g.createImageBitmap || !g.Worker) return ENC;
-      ENC = new g.Worker(g.URL.createObjectURL(new g.Blob(['onmessage=function(e){var d=e.data,b=d.b,i=d.i;try{var c=new OffscreenCanvas(b.width,b.height);c.getContext("2d").drawImage(b,0,0);b.close();c.convertToBlob({type:d.t,quality:d.q}).then(function(r){postMessage({i:i,r:r})},function(){postMessage({i:i})})}catch(x){postMessage({i:i})}}'], { type: 'text/javascript' })));
-      ENC.onmessage = function (e) { var f = encW[e.data.i]; delete encW[e.data.i]; if (f) f(e.data.r || null); };
-      ENC.onerror = function () { var w = encW; encW = {}; ENC = false; Object.keys(w).forEach(function (k) { w[k](null); }); };
+      var u = g.URL.createObjectURL(new g.Blob(['(' + workerMain + ')()'], { type: 'text/javascript' })), L = [], n = Math.max(1, Math.min(3, ((g.navigator || {}).hardwareConcurrency || 2) - 1));
+      for (var k = 0; k < n; k++) { var w = new g.Worker(u); w.onmessage = function (e) { var f = encW[e.data.i]; delete encW[e.data.i]; if (f) f(e.data.r || null); }; w.onerror = function () { var o = encW; encW = {}; ENC = false; Object.keys(o).forEach(function (k) { o[k](null); }); }; L.push(w); }
+      ENC = L;
     } catch (e) { ENC = false; }
     return ENC;
   }
+  function send(cv, type, q) { return g.createImageBitmap(cv).then(function (b) { if (!ENC) return null; return new Promise(function (ok) { var i = ++encN; encW[i] = ok; ENC[i % ENC.length].postMessage({ i: i, b: b, t: type, q: q }, [b]); }); }, function () { return null; }); }
   function blobOf(cv, type, q) {
     function old() { return new Promise(function (ok, no) { cv.toBlob(function (b) { if (b && b.size) ok(b); else no(new Error('blob')); }, type, q); }); }
-    if (!encoder()) return old();
-    return g.createImageBitmap(cv).then(function (b) { return new Promise(function (ok) { var i = ++encN; encW[i] = ok; ENC.postMessage({ i: i, b: b, t: type, q: q }, [b]); }); }).then(function (b) { return b && b.size ? b : old(); }, old);
+    return encoder() ? send(cv, type, q).then(function (b) { return b && b.size ? b : old(); }) : old();
+  }
+  function packOf(cv, q) {   /* → { bytes, pal? } */
+    function old() { return blobOf(cv, 'image/jpeg', q).then(function (b) { return b.arrayBuffer(); }).then(function (a) { return { bytes: new Uint8Array(a) }; }); }
+    return encoder() ? send(cv, 'pdf', .75).then(function (r) { return r && r.bytes && r.bytes.length ? r : old(); }) : old();
   }
   function quality(n) { return n > 40 ? 0.85 : 0.95; }
   var busy = false;
@@ -100,6 +128,23 @@
     return Promise.resolve().then(next).then(end).then(function () { return n; }).catch(function (e) { if (!e || e.message !== 'closed') out(bad); return 0; })
       .then(function (r) { busy = false; return r; });
   }
+  /* 802 — 몇 쪽씩 한꺼번에 그리고, 압축은 뒤에서 하는 동안 다음 묶음을 그린다. 쪽 순서는 each 의 i 로 지킨다 */
+  function runMany(pages, o, bad, each, end) {
+    o = o || {}; var out = o.say || say, n = (pages || []).length, W = o.batch || ((g.navigator || {}).maxTouchPoints > 1 ? 3 : 6), done = 0, prev = Promise.resolve();
+    if (busy) { out('지금 만드는 중입니다 — 잠시만 기다려 주세요'); return Promise.resolve(0); }
+    if (!n) { out('담을 내용이 없습니다'); return Promise.resolve(0); }
+    busy = true;
+    function next(at) {
+      if (at >= n) return prev; if (o.step) o.step(Math.min(done, n - 1), n);
+      return Promise.all(pages.slice(at, at + W).map(function (p) { return p.draw(); })).then(function (C) {
+        var before = prev, now = Promise.all(C.map(function (cv, k) { return Promise.resolve(each(cv, pages[at + k], at + k)).then(function () { cv.width = cv.height = 0; done++; if (o.step) o.step(Math.min(done, n - 1), n); }); }));
+        now.catch(function () { }); prev = before.then(function () { return now; }); prev.catch(function () { });
+        return before.then(function () { return next(at + W); });
+      });
+    }
+    return Promise.resolve().then(function () { return next(0); }).then(end).then(function () { return n; }).catch(function (e) { if (!e || e.message !== 'closed') out(bad); return 0; })
+      .then(function (r) { busy = false; return r; });
+  }
   function down(blob, name) {
     var u = g.URL.createObjectURL(blob), a = D.createElement('a'); setTimeout(function () { g.URL.revokeObjectURL(u); }, 60000);
     if (!('download' in a)) { if (!g.open(u, '_blank')) throw new Error('blocked'); return false; }
@@ -110,9 +155,9 @@
   function savePdf(pages, name, o) {
     o = o || {}; var P = g.KTS_PDF, out = [], q = quality((pages || []).length);
     if (!P) { (o.say || say)(NO_PDF); return Promise.resolve(0); }
-    return run(pages, o, NO_PDF, function (cv) {
+    return runMany(pages, o, NO_PDF, function (cv, p, i) {
       var w = cv.width, h = cv.height, land = w > h;
-      return blobOf(cv, 'image/jpeg', q).then(function (b) { return b.arrayBuffer(); }).then(function (a) { out.push({ bytes: new Uint8Array(a), w: w, h: h, ptW: land ? P.A4H : P.A4W, ptH: land ? P.A4W : P.A4H }); });
+      return packOf(cv, q).then(function (a) { out[i] = { bytes: a.bytes, pal: a.pal, w: w, h: h, ptW: land ? P.A4H : P.A4W, ptH: land ? P.A4W : P.A4H }; });
     }, function () { down(P.build(out, {}), String(name).replace(/\.pdf$/i, '') + '.pdf'); (o.say || say)('PDF ' + out.length + '쪽을 저장했습니다 · 다운로드 폴더를 보세요'); });
   }
   function pngName(name, i, n, page) { return typeof name === 'function' ? name(i, page) : String(name).replace(/\.png$/i, '') + (n > 1 ? '_' + (i + 1) + '쪽' : '') + '.png'; }
@@ -124,10 +169,11 @@
   }
   function print(pages, name, o) {   /* name 은 시스템 인쇄 창이 PDF 이름으로 쓴다 */
     o = o || {}; css(); var urls = [], cls = [], first = null, q = quality((pages || []).length), box, st, title = D.title;
-    return run(pages, o, NO_PRN, function (cv) {
-      var port = cv.height > cv.width; if (first === null) first = port; cls.push(port);
-      return blobOf(cv, 'image/jpeg', q).then(function (b) { urls.push(g.URL.createObjectURL(b)); });
+    return runMany(pages, o, NO_PRN, function (cv, p, i) {
+      cls[i] = cv.height > cv.width;
+      return blobOf(cv, 'image/jpeg', q).then(function (b) { urls[i] = g.URL.createObjectURL(b); });
     }, function () {
+      first = cls[0];
       var id = o.targetId || 'kPrint'; box = D.getElementById(id);
       if (!box) { box = D.createElement('div'); box.id = id; box.setAttribute('aria-hidden', 'true'); D.body.appendChild(box); }
       if (o.plain) { var one = box.querySelector('img'); Array.prototype.slice.call(box.children).forEach(function (x) { if (x !== one) x.remove(); }); urls.forEach(function (u, i) { var im = i || !one ? D.createElement('img') : one; im.alt = ''; im.src = u; if (im !== one) box.appendChild(im); }); }

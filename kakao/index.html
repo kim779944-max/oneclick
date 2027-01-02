@@ -796,9 +796,9 @@ body.ktsh-block-kakao #kRecent{display:none!important}
 <script src="/shared/vision-ocr.js?v=20261225a"></script>
 <script src="/shared/recent-addr.js?v=20261225a"></script><!--064: 최근 조회 주소-->
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
-<script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
-<script src="/shared/print-kit.js?v=20270102a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/bizcard/vendor/qrcode.js"></script><script src="/shared/multi-parcel.js?v=20270102-799m"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/v/ktspdf.js?v=20270102-802"></script><!--677: PDF 파일 만들기(기기 안)-->
+<script src="/shared/print-kit.js?v=20270102-802"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
+<script src="/bizcard/vendor/qrcode.js"></script><script src="/shared/multi-parcel.js?v=20270102-796"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script>
 <script src="/shared/give-sheet.js?v=20261229a"></script><!-- 703 — 손님에게 보내기(/give/ 연동) --><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
@@ -3528,10 +3528,30 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       if (!port && el.matches && el.matches('.kdoc') && el.offsetHeight / el.offsetWidth > .682) {   /* 764 — 이력이 많아 세로가 길면 통째로 줄어 양옆이 비었다. 폭을 늘려 종이에 꽉 차게 */
         el.style.aspectRatio = 'auto'; for (var q = 0; q < 4; q++) { el.style.minHeight = '0'; var hh = el.offsetHeight, ww = Math.max(1080, Math.round(hh / .681)); el.style.width = ww + 'px'; el.style.padding = ww * .012 + 'px ' + ww * .01067 + 'px ' + ww * .00667 + 'px'; }   /* 769 — 대표님 지시 '사이즈 잠가': 줄 수가 달라도 틀의 네 변은 종이의 같은 자리 */ el.style.minHeight = Math.floor(el.offsetWidth * .681) + 'px';
       }
-      return lib().then(function (h2c) { var w = el.offsetWidth, h = el.offsetHeight; return h2c(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, width: w, height: h, windowWidth: w + 40, windowHeight: h + 40, ignoreElements: function (e) { return e.parentNode === document.body && e !== box && !/^(STYLE|LINK)$/.test(e.tagName); } }).then(function (im) {
+      var w = el.offsetWidth, h = el.offsetHeight;
+      return snap({ el: el, box: box, w: w, h: h }).then(function (r) {
         var cv = document.createElement('canvas'), x = cv.getContext('2d'), mm = 2 * 96 / 25.4, mx = (port ? 12 : 9) * mm, my = (port ? 12 : 10) * mm; cv.width = port ? 1587 : 2245; cv.height = port ? 2245 : 1587; x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
-        var aw = cv.width - mx * 2, ah = cv.height - my * 2, k = Math.min(aw / (W || w), ah / Math.max(H, h)); x.imageSmoothingQuality = 'high'; x.drawImage(im, mx + (W ? 0 : (aw - w * k) / 2), my, w * k, h * k); return cv;
-      }); }).then(function (cv) { box.remove(); return cv; }, function (e) { box.remove(); throw e; });
+        var aw = cv.width - mx * 2, ah = cv.height - my * 2, k = Math.min(aw / (W || w), ah / Math.max(H, h)); x.imageSmoothingQuality = 'high'; x.drawImage(r.im, r.x, r.y, w * 2, h * 2, mx + (W ? 0 : (aw - w * k) / 2), my, w * k, h * k); return cv;
+      }).then(function (cv) { box.remove(); return cv; }, function (e) { box.remove(); throw e; });
+    }
+    /* 802 — html2canvas 는 부를 때마다 화면 전체를 복사한다(쪽당 0.1초). 같이 기다리는 쪽들을 한 장에 모아 한 번만 부르고 잘라 쓴다.
+       SNAPN: 지금 그리는 중이라고 알린 쪽 수. 다 모이거나 0.08초가 지나면 그린다. 아이폰은 캔버스 상한(1,670만 점) 안쪽으로 묶는다 */
+    var SNQ = [], SNT = null, SNAPN = 0, SNMAX = (navigator.maxTouchPoints > 1 ? 15e6 : 60e6);
+    function snap(t) { return new Promise(function (ok, no) { t.ok = ok; t.no = no; SNQ.push(t); clearTimeout(SNT); if (SNQ.length >= SNAPN) snapGo(); else SNT = setTimeout(snapGo, 80); }); }
+    function inBatch(f) { SNAPN++; function end() { SNAPN--; if (SNQ.length && SNQ.length >= SNAPN) { clearTimeout(SNT); SNT = setTimeout(snapGo); } } var p; try { p = f(); } catch (e) { end(); throw e; } p.then(end, end); return p; }
+    function snapGo() {
+      clearTimeout(SNT); var Q = SNQ; SNQ = [];
+      while (Q.length) { var A = [Q.shift()], w = A[0].box.offsetWidth, px = w * A[0].box.offsetHeight * 4, hh = A[0].box.offsetHeight; while (Q.length && A.length < 6 && Math.abs(Q[0].w - A[0].w) < 2) { var bh = Q[0].box.offsetHeight, a = w * bh * 4; if (px + a > SNMAX || hh + bh > 7800) break; px += a; hh += bh; A.push(Q.shift()); } snapDraw(A); }
+    }
+    function h2(el, w, h, vw, vh, top) { return lib().then(function (h2c) { return h2c(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, width: w, height: h, windowWidth: vw, windowHeight: vh, ignoreElements: function (e) { return e.parentNode === document.body && e !== top && !/^(STYLE|LINK)$/.test(e.tagName); } }); }); }
+    function snapDraw(A) {
+      function one(t) { if (t.box.parentNode !== document.body) { t.box.style.position = t.box.style.left = t.box.style.top = ''; document.body.appendChild(t.box); } return h2(t.el, t.w, t.h, t.w + 40, t.h + 40, t.box).then(function (im) { t.ok({ im: im, x: 0, y: 0 }); }, t.no); }
+      if (A.length < 2) return one(A[0]);
+      var wrap = document.createElement('div'), y = 0, W = 0; wrap.style.cssText = 'position:fixed;left:-20000px;top:0;background:#fff';
+      document.body.appendChild(wrap); A.forEach(function (t) { var bw = t.box.offsetWidth, bh = t.box.offsetHeight; t.box.style.cssText += ';position:absolute;left:0;top:' + y + 'px'; wrap.appendChild(t.box); y += bh; W = Math.max(W, bw); }); wrap.style.width = W + 'px'; wrap.style.height = y + 'px';
+      var o = wrap.getBoundingClientRect(), P = A.map(function (t) { var r = t.el.getBoundingClientRect(); return [(r.left - o.left) * 2, (r.top - o.top) * 2]; });
+      if (A.some(function (t) { return t.el.offsetWidth !== t.w || t.el.offsetHeight !== t.h; })) { var q = A.reduce(function (p, t) { return p.then(function () { return one(t); }); }, Promise.resolve()); q.then(function () { wrap.remove(); }); return q; }   /* 모으다가 모양이 달라지면 예전처럼 한 쪽씩 */
+      return h2(wrap, W, y, A[0].w + 40, y + 40, wrap).then(function (im) { A.forEach(function (t, i) { t.ok({ im: im, x: P[i][0], y: P[i][1] }); }); setTimeout(function () { wrap.remove(); }); }, function () { return A.reduce(function (p, t) { return p.then(function () { return one(t); }); }, Promise.resolve()).then(function () { wrap.remove(); }); });
     }
     function clean(a) { return String(a || '').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 26); }
 
@@ -3700,17 +3720,18 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       });
       function want() {   /* 지금 보고 있는 쪽 → 그 아래 → 나머지 */
         var n0 = 0, i; for (i = 0; i < P.length; i++) if (P[i]._f.getBoundingClientRect().bottom > 0) { n0 = i; break; }
-        for (i = n0; i < P.length; i++) if (!P[i]._s && !P[i]._no) return P[i]; for (i = 0; i < n0; i++) if (!P[i]._s && !P[i]._no) return P[i]; return null;
+        for (i = n0; i < P.length; i++) if (!P[i]._s && !P[i]._no && !P[i]._ing) return P[i]; for (i = 0; i < n0; i++) if (!P[i]._s && !P[i]._no && !P[i]._ing) return P[i]; return null;
       }
       function paint(x) {
         for (var i = P.indexOf(x), k = i + 1; k < i + 4; k++) if (P[k] && P[k].warm && !P[k]._s) P[k].warm(); var bx = x._f.lastChild;
-        return x.draw().then(blobOf).then(function (b) { if (!live()) return URL.revokeObjectURL(b.url); x._s = b; bx.innerHTML = '<img alt="' + (P.indexOf(x) + 1) + '쪽 ' + esc(x.name) + '" src="' + b.url + '">'; })
-          .catch(function () { if (!live()) return; x._no = 1; bad++; bx.innerHTML = '<span>이 쪽 그림을 만들지 못했습니다</span>'; });
+        x._ing = 1; return inBatch(x.draw).then(blobOf).then(function (b) { x._ing = 0; if (!live()) return URL.revokeObjectURL(b.url); x._s = b; bx.innerHTML = '<img alt="' + (P.indexOf(x) + 1) + '쪽 ' + esc(x.name) + '" src="' + b.url + '">'; })
+          .catch(function () { x._ing = 0; if (!live()) return; x._no = 1; bad++; bx.innerHTML = '<span>이 쪽 그림을 만들지 못했습니다</span>'; });
       }
       (function fill() {
         if (!live()) return; if (me.busy) { setTimeout(fill, 200); return; }   /* 저장·인쇄하는 동안은 비켜 준다 */
         var x = want(); if (!x) { if (left) setTimeout(fill, 80); else if (bad) warn(bad + '쪽의 그림을 만들지 못했습니다', build); return; }
-        me.cur = paint(x); me.cur.then(function () { setTimeout(fill, 16); });
+        var G = [x], y; G[0] = paint(x); while (G.length < 3 && (y = want())) G.push(paint(y));   /* 802 — 세 쪽씩 한 번에 */
+        me.cur = Promise.all(G); me.cur.then(function () { setTimeout(fill, 16); });
       })();
     }
 
@@ -3723,7 +3744,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     function shotDraw(u) { return new Promise(function (ok, no) { var im = new Image(); im.onload = function () { var cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(im, 0, 0); ok(cv); }; im.onerror = function () { no(new Error('shot')); }; im.src = u; }); }
     function shotPages(a) { return a.map(function (x, i) { return { name: PV.pages[i].name, w: PV.pages[i].w, h: PV.pages[i].h, doc: PV.pages[i].doc, draw: function () { return shotDraw(x.url); } }; }); }
     function outPages(P) {   /* 796 — 이미 만든 쪽은 그대로, 아직인 쪽은 그 자리에서 그려 쓴다(내용은 같다) */
-      return P.map(function (x, i) { return { name: x.name, w: x.w, h: x.h, doc: x.doc, draw: function () { for (var k = i + 1; k < i + 5; k++) if (P[k] && P[k].warm && !P[k]._s) P[k].warm(); return x._s ? shotDraw(x._s.url) : x.draw(); } }; });
+      return P.map(function (x, i) { return { name: x.name, w: x.w, h: x.h, doc: x.doc, draw: function () { for (var k = i + 1; k < i + 5; k++) if (P[k] && P[k].warm && !P[k]._s) P[k].warm(); return x._s ? shotDraw(x._s.url) : inBatch(x.draw); } }; });
     }
     function outOf(f, eb) {   /* 만드는 동안 단추를 잠그고, 미리보기를 닫으면 멈춘다 */
       var me = PV; if (!me || !me.pages.length) return; if (me.busy) return toast('지금 만드는 중입니다 — 끝나면 눌러 주세요'); if (typeof eb === 'string') eb = $(eb);
