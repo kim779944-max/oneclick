@@ -801,7 +801,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20270102-802"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20270102-802"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/bizcard/vendor/qrcode.js"></script><script src="/shared/multi-parcel.js?v=20270102-796"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/bizcard/vendor/qrcode.js"></script><script src="/shared/multi-parcel.js?v=20270102-803"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script>
 <script src="/shared/give-sheet.js?v=20261229a"></script><!-- 703 — 손님에게 보내기(/give/ 연동) --><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
@@ -899,8 +899,8 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       s.src = (window.KTS_GOV ? KTS_GOV.vw(url + '&callback=' + cb) : url + '&callback=' + cb); document.head.appendChild(s);   /* 034 — 서버 브이월드 통로가 열리면 프록시 */
     });
   }
-  /* 796 — 한 건씩 줄 세우던 것을 동시에 6건으로(실측 건당 164ms → 22ms, 오류 0). 끊기거나 '잠시 몰림' 응답이면 두 번 더 묻는다 */
-  var VWN = 6, vwOn = 0, vwQ = [];
+  /* 796 — 한 건씩 줄 세우던 것을 동시에 10건으로(실측 건당 164ms → 6건 22ms · 12건 11ms, 오류 0). 끊기거나 '잠시 몰림' 응답이면 두 번 더 묻는다 */
+  var VWN = 10, vwOn = 0, vwQ = [];
   function vwNext() { while (vwOn < VWN && vwQ.length) (function (f) { vwOn++; f().then(function () { vwOn--; vwNext(); }); })(vwQ.shift()); }
   K.vw = function (path, q) {
     var url = 'https://api.vworld.kr/' + path + '?' + Object.keys(q).map(function (k) { return k + '=' + encodeURIComponent(q[k]); }).join('&') + '&format=json&key=' + VW + '&domain=' + DOM;
@@ -1120,39 +1120,51 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     });
   };
   K.jigaTest = function (it, CH) { var o = jigaPick(it.jiga, it.gosi, CH.pblntfPclnd, CH.stdrYear); return o.jg ? num(o.jg) + '원/㎡' + (o.yr ? ' (' + o.yr + ')' : '') : ''; };
-  /* 797 — 건축물대장 서버는 짧은 동안 몰아 물으면 한동안 429 로 거절한다. 0.25초 간격으로 줄 세우고, 거절당하면 모두 쉬었다 간다 */
+  /* 797 — 건축물대장 서버는 짧은 동안 몰아 물으면 한동안 429 로 거절한다. 0.16초 간격으로 줄 세우고, 거절당하면 모두 쉬었다 간다 */
   var hubAt = 0;
-  function hubTurn() { var n = Date.now(), t = Math.max(n, hubAt); hubAt = t + 250; return t > n ? wait(t - n) : Promise.resolve(); }
+  function hubTurn() { var n = Date.now(), t = Math.max(n, hubAt); hubAt = t + 160; return t > n ? wait(t - n) : Promise.resolve(); }
   function hubRest(ms) { hubAt = Math.max(hubAt, Date.now() + ms); }
-  /* 797 — 같은 동네(법정동) 필지가 여럿이면 동네 건축물을 통째로 받아 필지별로 나눈다(구례리 33필지: 33번 → 2번).
-     동네 건물이 너무 많거나 받은 수가 안 맞으면 null — 예전처럼 한 필지씩 묻는다 */
-  function titleBulk(pnus) {
-    var by = {}, out = {}; pnus.forEach(function (p) { var k = String(p || '').slice(0, 10); if (/^\d{19}$/.test(p)) (by[k] = by[k] || []).push(p); });
-    return Promise.all(Object.keys(by).filter(function (k) { return by[k].length > 3; }).map(function (k) {
-      /* 800 — 이 서버는 0.3초 안에 오기도 하고, 5초 붙들다 503 을 주거나 200 인데 빈 글을 주기도 한다(2027-01-02 실측).
-         실패하면 바로, 늦으면 0.6초 뒤에 같은 것을 하나 더 물어 먼저 제대로 온 답을 쓴다(많아야 9번) */
-      function page(n) {
-        var u = 'https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo?serviceKey=' + ((window.KTS_GOV || {}).dgKey || '') + '&sigunguCd=' + k.slice(0, 5) + '&bjdongCd=' + k.slice(5) + '&_type=json&numOfRows=100&pageNo=' + n;
-        return new Promise(function (ok, no) {
-          var sent = 0, back = 0, end = false, tm = null;
-          function shoot() {
-            if (end || sent >= 9) return; sent++; clearTimeout(tm); tm = setTimeout(shoot, 600);
-            hubTurn().then(function () { if (end) throw new Error('end'); return fetch((window.KTS_GOV ? KTS_GOV.dg(u) : u), { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined }); }).then(function (r) { if (r.status === 429) hubRest(3000); return r.json(); }).then(function (j) {
-              var b = j.response && j.response.body; if (!b) throw new Error('hub'); if (end) return; end = true; clearTimeout(tm); ok({ t: +b.totalCount, a: [].concat((b.items && b.items.item) || []) });
-            }).catch(function () { back++; if (end) return; if (back >= 9) { end = true; no(new Error('hub')); } else shoot(); });
-          }
-          shoot();
-        });
-      }
-      return page(1).then(function (f) {
-        var n = Math.ceil(f.t / 100), no = [], i; if (!(f.t >= 0) || n > Math.min(by[k].length, 12)) throw new Error('many'); for (i = 2; i <= n; i++) no.push(i);
-        return pool(no, 2, function (x) { return page(x); }).then(function (r) {
-          var all = r.reduce(function (o, x) { return o.concat(x.a); }, f.a), m = {}; if (all.length !== f.t) throw new Error('short');
-          all.forEach(function (x) { if (!/^[01]$/.test(String(x.platGbCd))) return; var q = (String(x.platGbCd) === '1' ? '2' : '1') + ('0000' + x.bun).slice(-4) + ('0000' + x.ji).slice(-4); (m[q] = m[q] || []).push(x); });
-          by[k].forEach(function (p) { out[p] = m[p.slice(10)] || []; });
-        });
-      }).catch(function () { });
-    })).then(function () { return out; });
+  /* 797·803 — 필지가 여럿이면 건축물대장을 묶어서 받아 필지별로 나눈다. 동네(법정동) 통째와 본번 묶음(629번지 전체) 중 덜 묻는 쪽을 고른다.
+     구례리 33필지: 33번 → 2번(동네) · 창신동 180필지: 180번 → 17번(본번). 받은 수가 안 맞으면 그 묶음만 예전처럼 한 필지씩 묻는다
+     돌려주는 값: { 필지번호: [표제부…], _f: 필지번호 → 층별(묶음) } */
+  function bldgBulk(pnus) {
+    var out = {}, by = {}; pnus.forEach(function (p) { p = String(p || ''); if (!/^\d{10}[12]\d{8}$/.test(p)) return; var k = p.slice(0, 10), q = p.slice(10, 15); by[k] = by[k] || {}; (by[k][q] = by[k][q] || []).push(p); });
+    function qs(q) { return q ? '&platGbCd=' + (q.charAt(0) === '2' ? 1 : 0) + '&bun=' + q.slice(1) : ''; }
+    /* 800 — 이 서버는 0.3초 안에 오기도 하고, 5초 붙들다 503 을 주거나 200 인데 빈 글을 주기도 한다(2027-01-02 실측).
+       실패하면 바로, 늦으면 0.6초 뒤에 같은 것을 하나 더 물어 먼저 제대로 온 답을 쓴다(많아야 9번) */
+    function page(op, k, q, n) {
+      var u = 'https://apis.data.go.kr/1613000/BldRgstHubService/' + op + '?serviceKey=' + ((window.KTS_GOV || {}).dgKey || '') + '&sigunguCd=' + k.slice(0, 5) + '&bjdongCd=' + k.slice(5) + qs(q) + '&_type=json&numOfRows=100&pageNo=' + n;
+      return new Promise(function (ok, no) {
+        var sent = 0, back = 0, end = false, tm = null;
+        function shoot() {
+          if (end || sent >= 9) return; sent++; clearTimeout(tm);
+          hubTurn().then(function () { if (end) throw new Error('end'); clearTimeout(tm); tm = setTimeout(shoot, 600); return fetch((window.KTS_GOV ? KTS_GOV.dg(u) : u), { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined }); }).then(function (r) { if (r.status === 429) hubRest(3000); return r.json(); }).then(function (j) {
+            var b = j.response && j.response.body; if (!b) throw new Error('hub'); if (end) return; end = true; clearTimeout(tm); ok({ t: +b.totalCount, a: [].concat((b.items && b.items.item) || []) });
+          }).catch(function () { back++; if (end) return; if (back >= 9) { end = true; no(new Error('hub')); } else shoot(); });
+        }
+        shoot();
+      });
+    }
+    function rest(op, k, q, f, max) {   /* 첫 쪽(f) 다음을 마저 받아 합친다 */
+      var n = Math.ceil(f.t / 100), no = [], i; if (!(f.t >= 0) || n > max) throw new Error('many'); for (i = 2; i <= n; i++) no.push(i);
+      return pool(no, 3, function (x) { return page(op, k, q, x); }).then(function (r) { var all = r.reduce(function (o, x) { return o.concat(x.a); }, f.a); if (all.length !== f.t) throw new Error('short'); return all; });
+    }
+    function split19(all, P, m) { var h = {}; all.forEach(function (x) { if (!/^[01]$/.test(String(x.platGbCd))) return; var q = (String(x.platGbCd) === '1' ? '2' : '1') + ('0000' + x.bun).slice(-4) + ('0000' + x.ji).slice(-4); (h[q] = h[q] || []).push(x); }); P.forEach(function (p) { m[p.slice(10)] = h[p.slice(10)] || []; }); }
+    return Promise.all(Object.keys(by).map(function (k) {
+      var Q = Object.keys(by[k]), all = [].concat.apply([], Q.map(function (q) { return by[k][q]; })), m = {}, T = 'getBrTitleInfo';
+      function done() { all.forEach(function (p) { if (m[p.slice(10)]) out[p] = m[p.slice(10)]; }); }
+      function byBun() { return pool(Q, 3, function (q) { var P = by[k][q]; return page(T, k, q, 1).then(function (f) { return rest(T, k, q, f, Math.max(2, P.length)); }).then(function (a) { split19(a, P, m); }).catch(function () { }); }).then(done); }
+      if (all.length < 4) return 0; if (Q.length < 4) return byBun();
+      return page(T, k, '', 1).then(function (f) { if (Math.ceil(f.t / 100) > Q.length) return byBun(); return rest(T, k, '', f, 60).then(function (a) { split19(a, all, m); done(); }, byBun); }, byBun);
+    })).then(function () {
+      var F = {}, own = {}; Object.keys(out).forEach(function (p) { if (out[p].length) (own[p.slice(0, 15)] = own[p.slice(0, 15)] || []).push(p); });
+      out._f = function (p) {   /* 층별 — 같은 본번에 건물 있는 필지가 둘 이상이면 묶어서 */
+        var g = p.slice(0, 15), P = own[g] || [], one = function () { return hubTurn().then(function () { return flrInfo(p); }); }; if (P.length < 2) return one();
+        if (!F[g]) F[g] = page('getBrFlrOulnInfo', p.slice(0, 10), p.slice(10, 15), 1).then(function (f) { return rest('getBrFlrOulnInfo', p.slice(0, 10), p.slice(10, 15), f, Math.max(3, P.length)); }).then(function (a) { var m = {}; split19(a, P, m); return m; });
+        return F[g].then(function (m) { return m[p.slice(10)]; }, one);
+      };
+      return out;
+    });
   }
   function title(pnu) {
     var HUB = 'https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo', DG = ((window.KTS_GOV||{}).dgKey||'');
@@ -4406,7 +4418,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       }, function () { it.ladMiss = 1; return NA; });
     }
     function hbBldg(it, bulk) {
-      return (bulk || Promise.resolve({})).then(function (m) { return m[it.pnu] || title(it.pnu); }).then(function (a) {
+      var M = {}; return (bulk || Promise.resolve({})).then(function (m) { M = m; return m[it.pnu] || title(it.pnu); }).then(function (a) {
         it.bldgMiss = 0; it.bldgTitles = a; it.bldgList = UI.bldgs(a);   /* 697 — 낱장 양식(건축물대장)에 그대로 넘긴다 */
         if (!a.length) return '<p>건축물 없음(나대지·임야)</p>';
         function html() {
@@ -4423,7 +4435,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
           ]);
           return (h || NA) + (a.length > 1 ? '<p class="s">건물 ' + a.length + '동 중 가장 큰 동</p>' : '') + '<p class="s">' + useLine(a) + '</p>';
         }
-        return flrInfo(it.pnu).then(function (f) { it.flrs = f || []; return html(); }, function () { it.flrMiss = 1; return html(); });
+        return (M._f ? M._f(it.pnu) : flrInfo(it.pnu)).then(function (f) { it.flrs = f || []; return html(); }, function () { it.flrMiss = 1; return html(); });
       }, function () { it.bldgMiss = 1; return NA; });
     }
     function hbUse(it) {
@@ -4450,13 +4462,13 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       L.forEach(function (it, i) { FK.forEach(function (k) { jobs.push([i, k]); }); });
       total = jobs.length; HB.cnt = {}; HB.rdy = {}; HB.go = {}; FK.forEach(function (k) { HB.cnt[k] = [0, L.length]; HB.rdy[k] = new Promise(function (ok) { HB.go[k] = ok; }); });   /* 801 */
       setTimeout(function () { if (HB.run) hbPrevOpen(); });   /* 801 (대표님 지시) — 누르면 바로 저장·인쇄 화면. 된 서류부터 붙는다 */
-      var bulk = F.indexOf('bldg') >= 0 && L.length > 3 ? titleBulk(L.map(function (it) { return it.pnu; })) : null;   /* 797 */
+      var bulk = F.indexOf('bldg') >= 0 && L.length > 3 ? bldgBulk(L.map(function (it) { return it.pnu; })) : null;   /* 797 */
       function ask(j) {
         var it = L[j[0]];
         return FN[j[1]](it, bulk).then(function (h) { res[j[0]][j[1]] = h; }, function () { res[j[0]][j[1]] = NA; }).then(function () { done++; if (++HB.cnt[j[1]][0] === HB.cnt[j[1]][1]) HB.go[j[1]](); prog.textContent = '조회 중 ' + done + '/' + total + ' — ' + hbShort(it) + ' ' + FNAME[j[1]]; if (K.hb.onprog) K.hb.onprog(j[1], done, total); });
       }
       /* 796 — 브이월드는 여섯 건씩, 건축물대장 서버는 따로 줄을 세운다(몰아 물으면 429 로 거절한다 — 2027-01-02 실측) */
-      return Promise.all([pool(jobs.filter(function (j) { return j[1] !== 'bldg'; }), 6, ask), pool(jobs.filter(function (j) { return j[1] === 'bldg'; }), 2, ask)]).then(function () {
+      return Promise.all([pool(jobs.filter(function (j) { return j[1] !== 'bldg'; }), 8, ask), pool(jobs.filter(function (j) { return j[1] === 'bldg'; }), 6, ask)]).then(function () {
         var jm = FK.indexOf('land') >= 0 ? L.filter(function (it) { return !it.jiga; }).length : 0;
         var jn2 = L.filter(function (it) { return !it.jiga && /미등재/.test(it.jigaWhy || ''); }).length;
         prog.textContent = L.length + '필지 × 자료 ' + FK.length + '가지(' + FK.map(function (k) { return { land: '대장', bldg: '건축물', use: '이용계획' }[k]; }).join('·') + ') = ' + total + '건 확인' + (jm ? ' · 공시지가 ' + (jn2 ? '미등재 ' + jn2 + '필지' : '') + (jm - jn2 ? (jn2 ? ' · ' : '') + '미조회 ' + (jm - jn2) + '필지' : '') : '');
@@ -4607,9 +4619,9 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     function hbLazy(ck, k, o, port, nm) {
       var n = ck.group.length;
       return pool(ck.group, 1, function (u, i) {
-        if (k === 'useplan' && !(u.use || []).length) return htmlPages(hbLost(nm, k, u, ''), port, nm);
+        if (k === 'useplan' ? !(u.use || []).length : k === 'land' && (u.ladMiss || !u.lad || !Object.keys(u.lad).length)) return htmlPages(hbLost(nm, k, u, ''), port, nm);
         var c1 = Object.assign({}, ck, { group: [u], ui: i + 1, un: n }), w = null;
-        function warm() { return w || (w = (k === 'useplan' ? hbPlanImgs(c1, o) : k === 'jijeok' ? hbJijeokImgs(c1) : hbAirImgs(c1)).catch(function () { })); }
+        function warm() { return w || (w = (k === 'land' ? Promise.resolve() : k === 'useplan' ? hbPlanImgs(c1, o) : k === 'jijeok' ? hbJijeokImgs(c1) : hbAirImgs(c1)).catch(function () { })); }
         return [{ name: nm, w: port ? 1587 : 2245, h: port ? 2245 : 1587, warm: warm, draw: function () {
           return warm().then(function () { return htmlPages(UI.docHTML(c1, k, o), port, nm); }).then(function (a) { if (a.length !== 1) throw new Error('page'); return a[0].draw(); });
         } }];
@@ -4625,6 +4637,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
           var isPlan = k === 'useplan', port = (isPlan && HB.planOrient !== 'land') || k === 'jijeok' || k === 'air';
           var ck = grpFor(k); if ((k === 'land' || k === 'jijeok') && !ck.group.length) return out;
           if ((isPlan || k === 'jijeok' || k === 'air') && c.mode === 'multi' && ck.group.length > 1 && !(c.wait || {}).use) return hbLazy(ck, k, isPlan && !port ? 'plan-land' : 'port', port, NAMES[k]).then(function (a) { return out.concat(a); });
+          if (k === 'land' && HB.landOne && c.mode === 'multi' && ck.group.length > 1 && !(c.wait || {}).book) return hbLazy(ck, k, 'land-one', false, NAMES[k]).then(function (a) { return out.concat(a); });   /* 803 — 180필지면 한꺼번에 만드느라 3.7초 멈췄다 */
           return (isPlan ? hbPlanImgs(ck, port ? 'port' : 'plan-land') : k === 'jijeok' ? hbJijeokImgs(ck) : k === 'air' ? hbAirImgs(ck) : Promise.resolve()).then(function () {
             var h = UI.docHTML(ck, k, isPlan ? (port ? 'port' : 'plan-land') : k === 'bldg' && HB.bldgOrig ? 'bldg-orig' : (k === 'land' && HB.landOne ? 'land-one' : 'land')); if (!h) return out;   /* 698 — 토지대장은 원본 한 쪽이 기본(6쪽 가로 합본) */
             var b = document.createElement('div'); b.innerHTML = h;
