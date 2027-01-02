@@ -1279,21 +1279,21 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     return B.reduce(function (p, h) { return p.then(function (a) { return a.length ? a : hub('getBrExposPubuseAreaInfo', pnu, dq + '&hoNm=' + encodeURIComponent(h)); }); }, Promise.resolve([]));
   }
   /* 822 — 100줄이 넘어도 끝까지 받는다(최대 max쪽) */
-  function hubAll(op, pnu, more, max) {
+  function hubAll(op, pnu, more, max, soft) {   /* soft: 끝내 못 받은 쪽은 빼고 준다(part = 못 받은 쪽 수) */
     function pg(n) {   /* 800 과 같은 방식: 거절당하면 다시, 늦으면 하나 더 물어 먼저 온 답을 쓴다 */
       var u = 'https://apis.data.go.kr/1613000/BldRgstHubService/' + op + '?serviceKey=' + ((window.KTS_GOV || {}).dgKey || '') + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu.charAt(10) === '2' ? 1 : 0) + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + (more || '') + '&_type=json&numOfRows=100&pageNo=' + n;
       return new Promise(function (ok, no) {
         var sent = 0, back = 0, end = false, tm = null;
         function shoot() {
-          if (end || sent >= 9) return; sent++; clearTimeout(tm);
+          if (end || sent >= 14) return; sent++; clearTimeout(tm);
           hubTurn().then(function () { if (end) throw new Error('end'); clearTimeout(tm); tm = setTimeout(shoot, 1500); return fetch(window.KTS_GOV ? KTS_GOV.dg(u) : u, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined }); }).then(function (r) { if (r.status === 429) hubRest(3000); return r.json(); }).then(function (j) {
             var b = j.response && j.response.body; if (!b) throw new Error('hub'); if (end) return; end = true; clearTimeout(tm); ok({ t: +b.totalCount || 0, a: [].concat((b.items && b.items.item) || []) });
-          }).catch(function () { back++; if (end) return; if (back >= 9) { end = true; no(new Error('hub')); } else shoot(); });
+          }).catch(function () { back++; if (end) return; if (back >= 14) { end = true; no(new Error('hub')); } else if (back >= sent) { clearTimeout(tm); tm = setTimeout(shoot, Math.min(2500, 250 * back)); }   /* 824 — 빈 답(502)이 몇 초씩 이어질 때가 있어 쉬었다 묻는다 */ });
         }
         shoot();
       });
     }
-    return pg(1).then(function (f) { var n = Math.min(max || 8, Math.ceil(f.t / 100)), no = [], i; for (i = 2; i <= n; i++) no.push(i); if (!no.length) return f.a; return pool(no, 3, pg).then(function (R) { return R.reduce(function (o, x) { return o.concat(x.a); }, f.a); }); });
+    return pg(1).then(function (f) { var n = Math.min(max || 8, Math.ceil(f.t / 100)), no = [], i; for (i = 2; i <= n; i++) no.push(i); if (!no.length) return f.a; var bad = 0; return pool(no, 3, soft ? function (x) { return pg(x).catch(function () { bad++; return { a: [] }; }); } : pg).then(function (R) { var all = R.reduce(function (o, x) { return o.concat(x.a); }, f.a); all.part = bad; return all; }); });
   }
   function flrInfo(pnu) { return hubAll('getBrFlrOulnInfo', pnu, '', 8); }
   function hoRowsOf(r) {   /* 응답 어디에 있든 호 목록 배열을 찾는다. 오류 응답이면 null */
@@ -4755,17 +4755,17 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         function mark(n) { var T = toks(n); Array.prototype.forEach.call(n.querySelectorAll('.hol [data-h]'), function (b) { var on = T.indexOf(b.getAttribute('data-h')) >= 0 || T.indexOf(b.getAttribute('data-f')) >= 0 || T.indexOf('전체') >= 0; b.setAttribute('aria-pressed', String(on)); }); }
         function list(n, it, dong) {
           var box = n.querySelector('.hol'); box.innerHTML = '<p class="s">호 목록을 불러오는 중…</p>'; it.hoL = it.hoL || {};
-          var k = dong || '', q = it.hoL[k] ? Promise.resolve(it.hoL[k]) : hubAll('getBrExposPubuseAreaInfo', it.pnu, dong ? '&dongNm=' + encodeURIComponent(dong) : '', 60);
+          var k = dong || '', q = it.hoL[k] ? Promise.resolve(it.hoL[k]) : hubAll('getBrExposPubuseAreaInfo', it.pnu, dong ? '&dongNm=' + encodeURIComponent(dong) : '', 60, true);
           return q.then(function (a) {
-            it.hoL[k] = a; if (!dong && a.length < 6000) it.hoAll = a; if (!box.isConnected) return;
+            if (!a.part) { it.hoL[k] = a; if (!dong && a.length < 6000) it.hoAll = a; } if (!box.isConnected) return;
             var F = {}, O = [], seen = {}, n9 = 0; a.forEach(function (x) { if (String(x.exposPubuseGbCd) !== '1' || !String(x.hoNm || '').trim() || seen[hoKey(x)]) return; seen[hoKey(x)] = 1; n9++; var f = String(x.flrNoNm || '').trim() || '층 표시 없음'; if (!F[f]) { F[f] = []; O.push(f); } F[f].push(x); });
             if (!n9) { box.innerHTML = '<p class="s">호 목록이 대장에 없습니다 — 위 칸에 호를 적어 주세요</p>'; return; }
             O.sort(function (p, q) { return (+hoFl(p) || 999) - (+hoFl(q) || 999); }); var pre = dong ? dong + ' ' : '';
-            box.innerHTML = '<p class="s">모두 ' + num(n9) + '호 · 눌러서 고르세요</p>' + O.map(function (f) {
+            box.innerHTML = '<p class="s">' + (a.part ? num(n9) + '호까지 받았습니다 · 정부 서버가 일부를 안 줬어요 <button type="button" class="hoa" data-re="1">나머지 불러오기</button>' : '모두 ' + num(n9) + '호 · 눌러서 고르세요') + '</p>' + O.map(function (f) {
               var fl = hoFl(f) ? pre + (hoFl(f) < 0 ? '지하' + -hoFl(f) : +hoFl(f)) + '층' : '';
               return '<div class="hof"><b>' + esc(f) + '</b>' + (fl && F[f].length > 1 ? '<button type="button" data-h="' + esc(fl) + '" aria-pressed="false">이 층 모두</button>' : '') + F[f].sort(function (p, q) { return String(p.hoNm).localeCompare(String(q.hoNm), 'ko', { numeric: true }); }).map(function (x) { var h = String(x.hoNm).trim(); return '<button type="button" data-h="' + esc(pre + h) + '" data-f="' + esc(fl) + '" aria-pressed="false">' + esc(h) + '</button>'; }).join('') + '</div>';
             }).join(''); mark(n);
-          }, function () { box.innerHTML = '<p class="s">호 목록을 못 받았습니다 — 위 칸에 호를 적어 주세요</p>'; });
+          }, function () { box.innerHTML = '<p class="s">정부 서버가 답하지 않습니다 <button type="button" class="hoa" data-re="1">다시 불러오기</button><br>급하시면 위 칸에 호를 적으셔도 됩니다</p>'; });
         }
         J.forEach(function (it, i) { if ((it.tt || []).length < 2 && J.length < 6) list(S[i], it, ''); });
         w.addEventListener('change', function (e) { if (e.target.classList.contains('hod')) { var n = e.target.closest('section'); n.querySelector('[value=ho]').checked = true; if (e.target.value) list(n, J[+n.getAttribute('data-i')], e.target.value); else n.querySelector('.hol').innerHTML = ''; } });
@@ -4774,6 +4774,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         w.addEventListener('focusin', function (e) { if (e.target.type === 'text') e.target.closest('section').querySelector('[value=ho]').checked = true; });
         w.addEventListener('click', function (e) {
           if (e.target === w && !busy) return end(false);
+          if (e.target.getAttribute('data-re')) { var n7 = e.target.closest('section'), d7 = n7.querySelector('.hod'); list(n7, J[+n7.getAttribute('data-i')], d7 ? d7.value : ''); return; }
           if (e.target.classList.contains('hoa')) { var q = e.target.closest('section'); q.querySelector('[type=text]').value = '전체'; q.querySelector('[value=ho]').checked = true; mark(q); return; }
           var b = e.target.closest('[data-a]'); if (!b || busy) return; var a = b.getAttribute('data-a'); if (a === 'x') return end(false);
           if (a === 't') { J.forEach(function (it) { setTop(it, ''); }); return end(true); }
