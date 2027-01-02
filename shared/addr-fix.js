@@ -111,14 +111,15 @@
   }
   function norm(t) { return String(t).replace(/(\d가)(?:제?\d*동)$/, '$1').replace(/제?[\d·.]+동$/, '동').replace(/동(?=\d가$)/, ''); }
   function sameDong(a, b) { a = norm(a); b = norm(b); return a === b || (/동$/.test(a) && new RegExp('^' + a.slice(0, -1) + '\\d가$').test(b)); }   /* '성수동'처럼 가를 안 적은 것은 성수동1가·2가 둘 다 될 수 있다 */
+  function textOf(r) { return String((r && (r.addr || r.name)) || ''); }   /* 화면마다 이름이 다르다(경사도는 name) */
   function lotOf(r) {
     var p = String((r && r.pnu) || ''), m; if (/^\d{19}$/.test(p)) return { san: p.charAt(10) === '2', bun: +p.slice(11, 15), ji: +p.slice(15) };
-    m = want(r && r.addr); return m;
+    m = want(textOf(r)); return m;
   }
   function sameNo(w, l) { return !!l && w.san === l.san && w.bun === l.bun && w.ji === l.ji; }
   function same(q, r) {
-    var w = want(q); if (!w) return true; if (!r) return false;
-    return String(r.addr || '').split(/\s+/).some(function (t) { return /(?:동|리|가|읍|면)$/.test(t) && sameDong(w.dong, t); }) && sameNo(w, lotOf(r));
+    var w = want(q); if (!w) return true; if (!r) return false; if (!textOf(r)) return true;   /* 대조할 글이 없으면 판단하지 않는다 */
+    return textOf(r).split(/\s+/).some(function (t) { return /(?:동|리|가|읍|면)$/.test(t) && sameDong(w.dong, t); }) && sameNo(w, lotOf(r));
   }
   /* 지도에서 집은 필지(pnu)까지 한 번 더 — 좌표가 옆 필지에 떨어지는 경우 */
   function sameLot(q, c, pnu) {
