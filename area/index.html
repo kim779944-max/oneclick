@@ -2203,18 +2203,19 @@ $('#zout').addEventListener('click',function(){ zoomBy(-0.6) });
 $('#zfit').addEventListener('click',fitSel);
 $('#addAll').addEventListener('click',function(){
   if(S.F.full){ toast('필지가 너무 많습니다 — 확대한 뒤 다시 눌러 주세요'); return }
-  var vb=viewBox(), n=0, L=[];
+  var vb=viewBox(), n=0, L=[], bad=0;
   (S.F.items||[]).forEach(function(f){
     var c=centroid(f.rings);
     if(c[0]<vb.minx||c[0]>vb.maxx||c[1]<vb.miny||c[1]>vb.maxy) return;
     if(S.sel[f.pnu]) return;
+    if(/^\d{19}$/.test(f.pnu)&&(!/[12]/.test(f.pnu.charAt(10))||f.pnu.slice(11,15)==='0000')){ bad++; return }   /* 811 — 지적도에만 있고 대장이 없는 땅(종암동 0-7). 꼭 필요하면 눌러서 담을 수 있다 */
     L.push(f);
   });
   /* 810 (대표님 지시) — 원클릭 발급 지도와 같은 규칙: 200필지까지, 넘으면 일부만 담지 않고 안내. 도로·하천 빼기·되돌리기 */
   n=sumOf().nIn+L.length;
   if(n>200){ toast('이 화면을 담으면 모두 '+n+'필지입니다 — 한 번에 200필지까지라 담지 않았습니다. 확대해 주세요'); return }
   L.forEach(function(f){ selAdd(f,'in') }); tookShow(L); n=L.length;
-  toast(n?n+'필지 담았습니다 · 뺄 필지는 [빼기]로 톡':'새로 담을 필지가 없습니다');
+  toast(n?n+'필지 담았습니다'+(bad?' · 대장 없는 땅 '+bad+'곳은 뺐습니다':'')+' · 뺄 필지는 [빼기]로 톡':'새로 담을 필지가 없습니다');
 });
 var TOOK=[];
 function tookRoad(f){ return /^[도천구제철]/.test(f.jmokHint||'') }
