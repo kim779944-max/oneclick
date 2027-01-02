@@ -157,6 +157,12 @@ html.hb-only .hb-mapstick{top:0}
 .hb-maplegend{position:absolute;left:8px;top:54px;z-index:3;max-width:62%;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.96);color:#14213d;font-size:12px;line-height:1.65;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .hb-maplegend i{display:inline-block;width:14px;height:10px;margin-right:6px;border:1px solid rgba(0,0,0,.35);vertical-align:-1px}
 .hb-mapscale{position:absolute;left:8px;bottom:8px;z-index:3;padding:3px 9px;border-radius:8px;background:rgba(25,25,25,.74);color:#fff;font-size:11.5px}
+.hb-allin{display:block;width:100%;min-height:50px;margin-top:8px;border:2px solid var(--acc);border-radius:12px;background:var(--panel);color:var(--ink);font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hb-allin:disabled{opacity:.65;cursor:default}
+.hb-took{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);font-size:13px}
+.hb-took[hidden]{display:none}.hb-took .b{display:flex;gap:6px}
+.hb-took button{min-height:44px;padding:4px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:700 12.5px inherit;font-family:inherit;cursor:pointer}
+.hb-took button[hidden]{display:none}
 .hb-mapbtns{display:flex;gap:6px;margin-top:8px}
 .hb-mapbtns button{flex:1 1 0;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font-family:inherit;font-size:14px;font-weight:800;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .hb-mapbtns button:disabled{background:#26324a;color:#cdd8e8;cursor:default}
@@ -717,6 +723,8 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         <i class="hx-aim" id="hxAim" aria-hidden="true" hidden></i><button type="button" class="hx-pick" id="hxPick" hidden>가운데 땅 담기</button>
         <div class="hb-mapscale" id="hbMapScale">축척 —</div>
         <div class="mapst" id="hbMapSt">주소를 넣어 담으면 지도가 열립니다</div></div>
+        <button type="button" class="hb-allin" id="hbAllIn">이 화면 필지 모두 담기</button>
+        <div class="hb-took" id="hbTook" role="status" hidden><span id="hbTookT"></span><span class="b"><button type="button" id="hbNoRoad" hidden></button><button type="button" id="hbUndo">되돌리기</button></span></div>
         <p class="s">지도에서 필지를 누르면 담기고, 다시 누르면 빠져요.</p>
         <div class="hb-mapbtns"><button type="button" id="hbMapBack">뒤로가기</button><button type="button" id="hbMapSave">지도 저장</button><button type="button" id="hbMapPrint">지도 인쇄</button></div></div>
       <div class="hb-cnt"><span id="hbCount">담은 필지 0곳</span><button type="button" id="hbClear" hidden>전체 비우기</button></div>
@@ -2872,7 +2880,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       var pr = f.properties || {}, rs = featRings(f); if (!pr.pnu || !rs.length || seen[pr.pnu]) return;
       seen[pr.pnu] = 1;
       var jb = split(pr.jibun);
-      out.push({ pnu: pr.pnu, jibun: pr.jibun, no: jb.no, mok: jb.mok, jiga: +pr.jiga || 0, gosi: pr.gosi_year || '', rings: rs, bb: bboxOfRings(rs) });
+      out.push({ pnu: pr.pnu, jibun: pr.jibun, no: jb.no, mok: jb.mok, jiga: +pr.jiga || 0, gosi: pr.gosi_year || '', rings: rs, bb: bboxOfRings(rs), fa: pr.addr || '' });
     });
     return out;
   }
@@ -4177,7 +4185,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       mp.sel = {};
       HB.list.forEach(function (p) {
         mp.sel[p.pnu] = p;
-        if (!have[p.pnu] && p.rings && p.rings.length) { mp.items.push({ pnu: p.pnu, jibun: p.no, no: p.no, mok: p.mok, jiga: p.jiga, gosi: p.gosi, rings: p.rings, bb: p.bb }); have[p.pnu] = 1; }
+        if (!have[p.pnu] && p.rings && p.rings.length) { mp.items.push({ pnu: p.pnu, jibun: p.no, no: p.no, mok: p.mok, jiga: p.jiga, gosi: p.gosi, rings: p.rings, bb: p.bb, fa: p.fa }); have[p.pnu] = 1; }
       });
     }
     function hbLoad() {
@@ -4296,15 +4304,65 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     }
     function hbAddItem(src, pre) {
       if (HB.list.some(function (x) { return x.pnu === src.pnu; })) return null;
-      var it = { pnu: src.pnu, no: src.no, mok: src.mok, jiga: src.jiga || 0, gosi: src.gosi || '', rings: src.rings, bb: src.bb, pre: pre || '', area: 0, addr: src.addr || ((pre ? pre + ' ' : '') + src.no) };
+      var it = { pnu: src.pnu, no: src.no, mok: src.mok, jiga: src.jiga || 0, gosi: src.gosi || '', rings: src.rings, bb: src.bb, fa: src.fa || '', pre: pre || '', area: 0, addr: src.addr || ((pre ? pre + ' ' : '') + src.no) };
       it.area = src.area > 0 ? src.area : ringArea(it.rings, (it.bb.miny + it.bb.maxy) / 2);
       HB.list.push(it); HB.list.sort(function (a, b) { return a.pnu < b.pnu ? -1 : a.pnu > b.pnu ? 1 : 0; });   /* 685 — 고유번호 순 = 동·리 → 일반 → 산 → 본번 → 부번 */
       hbRefine(it);
       return it;
     }
+    /* 807 — 지도에서 집은 땅의 동 이름: 고유번호 앞 10자리(동·리)가 같은 담은 땅 → 그 땅의 주소 → 없으면 지도를 연 동. 동 경계 너머 땅에 옆 동 이름이 붙지 않게 */
+    function hbPreOf(src, pre) {
+      var d = String(src.pnu || '').slice(0, 10), s = HB.list.filter(function (x) { return x.pre && String(x.pnu).slice(0, 10) === d; })[0];
+      return s ? s.pre : src.fa ? hbPre(src.fa) : pre;
+    }
+    /* 807 (대표님 지시) — [이 화면 필지 모두 담기]: 지금 지도에 보이는 땅(가운데가 화면 안)을 한 번에. 너무 많으면 일부만 담지 않고 확대하라고 안내 */
+    var ALL_MAX = 200, ROAD = /^(도|천|구|제|철)$/;
+    function hbTakeView() {
+      var mp = HB.map, cv = hbEl('hbMap'), b = hbEl('hbAllIn'), er = hbEl('hbErr');
+      if (!mp || !cv) { er.textContent = '주소를 먼저 하나 담으면 지도가 열립니다'; er.hidden = false; return Promise.resolve(0); }
+      if (b.disabled || HB.run) return Promise.resolve(0);
+      var z = hbZ(mp), x0 = lon2x(mp.cx, z) - cv.width / 2, y0 = lat2y(mp.cy, z) - cv.height / 2;
+      var v = { minx: x2lon(x0, z), maxx: x2lon(x0 + cv.width, z), miny: y2lat(y0 + cv.height, z), maxy: y2lat(y0, z) };
+      var t0 = b.textContent, say = function (t) { er.textContent = t; er.hidden = false; return 0; };
+      er.hidden = true; hbTook(null); b.disabled = true; b.textContent = '화면의 필지를 찾는 중…';
+      return K.feat('LP_PA_CBND_BUBUN', 'BOX(' + [v.minx, v.miny, v.maxx, v.maxy].map(function (n) { return n.toFixed(7); }).join(',') + ')', 1000).then(function (fs) {
+        if (HB.map !== mp) return 0;
+        var all = mapItems(fs || []), L = all.filter(function (x) { var cx = (x.bb.minx + x.bb.maxx) / 2, cy = (x.bb.miny + x.bb.maxy) / 2; return cx >= v.minx && cx <= v.maxx && cy >= v.miny && cy <= v.maxy; });
+        var nw = L.filter(function (x) { return !HB.list.some(function (y) { return y.pnu === x.pnu; }); });
+        if ((fs || []).length >= 1000) return say('이 화면에 필지가 너무 많습니다 — 지도를 확대한 뒤 다시 눌러 주세요');
+        if (HB.list.length + nw.length > ALL_MAX) return say('이 화면을 담으면 모두 ' + (HB.list.length + nw.length) + '필지입니다 — 한 번에 ' + ALL_MAX + '필지까지라 아직 담지 않았습니다. 지도를 확대해 주세요');
+        if (!nw.length) return say(L.length ? '이 화면의 필지는 이미 다 담겨 있습니다' : '이 화면에 담을 필지가 없습니다');
+        var have = {}; mp.items.forEach(function (x) { have[x.pnu] = 1; }); all.forEach(function (x) { if (!have[x.pnu]) mp.items.push(x); });
+        nw.forEach(function (x) { hbAddItem(x, hbPreOf(x, mp.pre)); });
+        hbSync(); hbDraw(); hbTook(nw); return nw.length;
+      }, function () { return say('지도 서버가 답하지 않아 담지 못했습니다 — 잠시 뒤 다시 눌러 주세요'); }).then(function (n) { b.disabled = false; b.textContent = t0; return n; });
+    }
+    /* 방금 담은 묶음 안내 — 도로·하천 등만 빼기, 통째로 되돌리기 */
+    function hbTook(L) {
+      var e = hbEl('hbTook'); HB.took = L; if (!L || !L.length) { e.hidden = true; return; }
+      var n = L.filter(function (x) { return ROAD.test(x.mok); }).length;
+      hbEl('hbTookT').innerHTML = '<b>' + L.length + '필지</b>를 담았습니다' + (n ? ' · 도로·하천 등 ' + n + '필지 포함' : '');
+      var b = hbEl('hbNoRoad'); b.hidden = !n; b.textContent = '도로·하천 ' + n + '필지 빼기'; e.hidden = false;
+    }
+    function hbDrop(L) { var k = {}; L.forEach(function (x) { k[x.pnu] = 1; }); HB.list = HB.list.filter(function (x) { return !k[x.pnu]; }); hbSync(); hbDraw(); }
+    /* 807 — 면적 그리기(/area/)에서 담은 땅을 받아 그대로 담는다. 먼저 담아 둔 땅(kts_keep)도 잃지 않는다. 이 탭 안에서만 오가고 읽으면 지운다 */
+    function hbPack(x) { return { pnu: x.pnu, no: x.no, mok: x.mok || '', rings: x.rings, fa: x.fa || '', pre: x.pre || '' }; }
+    function hbKeep() { try { if (HB.list.length) sessionStorage.setItem('kts_keep', JSON.stringify(HB.list.map(hbPack))); else sessionStorage.removeItem('kts_keep'); } catch (e) { } }
+    function hbArrive() {
+      function rd(k) { try { var a = JSON.parse(sessionStorage.getItem(k) || '[]'); sessionStorage.removeItem(k); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+      var old = rd('kts_keep'), nw = rd('kts_pick'), took = [], n = 0;
+      old.concat(nw).forEach(function (x, i) {
+        if (!x || !/^\d{19}$/.test(x.pnu || '') || !Array.isArray(x.rings) || !x.rings.length) return;
+        var it = { pnu: x.pnu, no: String(x.no || ''), mok: String(x.mok || ''), rings: x.rings, bb: bboxOfRings(x.rings), fa: String(x.fa || '') };
+        if (hbAddItem(it, x.pre || hbPreOf(it, ''))) { n++; if (i >= old.length) took.push(it); }
+      });
+      if (!n) { var er = hbEl('hbErr'); er.textContent = '넘어온 필지가 없습니다 — 주소를 넣어 담아 주세요'; er.hidden = false; return 0; }
+      var bb = hbBox(); hbMapEnsure((bb.minx + bb.maxx) / 2, (bb.miny + bb.maxy) / 2); hbFit(bb); HB.map.pre = HB.list[0].pre;
+      hbSync(); hbDraw(); hbLoad().then(hbDraw); hbTook(took); return n;
+    }
     function hbToggle(src, pre) {
       var i = -1; HB.list.forEach(function (x, j) { if (x.pnu === src.pnu) i = j; });
-      if (i >= 0) HB.list.splice(i, 1); else hbAddItem(src, pre);
+      if (i >= 0) HB.list.splice(i, 1); else hbAddItem(src, hbPreOf(src, pre));
       hbSync(); hbDraw();
     }
     function hbMapClick(ev) {
@@ -4351,7 +4409,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         er.hidden = false; return false;
       }).then(function (v) { go.disabled = false; return v; });
     }
-    function hbClearAll() { HB.list = []; hbEl('hbMsg').hidden = true; hbEl('hbProg').textContent = ''; hbSync(); hbDraw(); }
+    function hbClearAll() { HB.list = []; hbTook(null); hbEl('hbMsg').hidden = true; hbEl('hbProg').textContent = ''; hbSync(); hbDraw(); }
 
     /* ---------- 들어가기 · 나가기 ---------- */
     function hbOpen(from) {
@@ -4750,6 +4808,10 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         var mp = HB.map; if (!mp || !HB.list.length) { toast('담은 필지가 없습니다'); return; }
         hbFit(bboxOfRings([].concat.apply([], HB.list.map(function (x) { return x.rings; })))); hbDraw(); hbLoad().then(hbDraw);
       });
+      hbEl('hbAllIn').addEventListener('click', hbTakeView);
+      hbEl('hbNoRoad').addEventListener('click', function () { var L = HB.took || [], R = L.filter(function (x) { return ROAD.test(x.mok); }); hbDrop(R); hbTook(L.filter(function (x) { return R.indexOf(x) < 0; })); });
+      hbEl('hbUndo').addEventListener('click', function () { hbDrop(HB.took || []); hbTook(null); });
+      Array.prototype.forEach.call(document.querySelectorAll('.hx-ways a'), function (a) { a.addEventListener('click', hbKeep); });
       hbEl('hbMapLg').addEventListener('click', function () { HB.mapLegend = !HB.mapLegend; hbLegendSync(); });
       hbEl('hbMapMove').addEventListener('click', function () {
         HB.mapMove = !HB.mapMove;
@@ -4848,7 +4910,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       },
       tile: function (v, z, x, y) { return v === 'base' ? new Promise(function (ok) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = 'https://api.vworld.kr/req/wmts/1.0.0/' + VW + '/Base/' + z + '/' + y + '/' + x + '.png'; }) : kTile(z, x, y, 'vworld'); },
       pick: function (pnu) { var mp = HB.map, it = mp && mp.items.filter(function (x) { return x.pnu === pnu; })[0]; if (it) hbToggle(it, mp.pre); return HB.list.some(function (x) { return x.pnu === pnu; }); },
-      from: function () { return HB.from; }, state: hbStateObj, add: hbAdd, look: hbLook, addAll: hbAddAll, addItems: hbAddItems, clear: hbClearAll, open: function () { hbOpen(1); }, run: hbRunFree, list: function () { return HB.list.map(function (x) { return { no: x.no, mok: x.mok, area: x.area, addr: x.addr || ((x.pre ? x.pre + ' ' : '') + x.no), jiga: x.jiga || 0, gosi: x.gosi || '', uses: (x.useAll || []).map(function (u) { return u.nm; }), bldgList: x.bldgList || [] }; }); } };
+      from: function () { return HB.from; }, state: hbStateObj, add: hbAdd, look: hbLook, addAll: hbAddAll, addItems: hbAddItems, takeView: hbTakeView, arrive: hbArrive, clear: hbClearAll, open: function () { hbOpen(1); }, run: hbRunFree, list: function () { return HB.list.map(function (x) { return { no: x.no, mok: x.mok, area: x.area, addr: x.addr || ((x.pre ? x.pre + ' ' : '') + x.no), jiga: x.jiga || 0, gosi: x.gosi || '', uses: (x.useAll || []).map(function (u) { return u.nm; }), bldgList: x.bldgList || [] }; }); } };
     K.hbSheet = function () { var h = HB.html || ''; return { ok: !!h, len: h.length, imgs: (h.match(/<img/g) || []).length, blocks: (h.match(/class="card"/g) || []).length }; };
   })();
 
@@ -5087,7 +5149,8 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     try { document.title = 'KTS 원클릭 발급 — 5대 서류 한 번에'; } catch (e) { }
     if (K.hb) K.hb.open();
     var landQs = P.get('from') === 'land' ? String(P.get('q') || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean) : [];
-    if (landQs.length && K.hb) K.hb.addAll(landQs); /* 713 — /land/에서 담은 필지 전체를 순서대로 담는다 */
+    if (P.get('from') === 'area' && K.hb) K.hb.arrive();   /* 807 */
+    else if (landQs.length && K.hb) K.hb.addAll(landQs); /* 713 — /land/에서 담은 필지 전체를 순서대로 담는다 */
     else if (/^\d{19}$/.test(P.get('pnu') || '') && K.hb) { K.ned('ladfrlList', P.get('pnu'), 'ladfrlVOList').then(function (a) { var x = a[0] || {}; if (!x.ldCodeNm || !x.mnnmSlno) throw 0; return K.hb.add(x.ldCodeNm + ' ' + (P.get('pnu').charAt(10) === '2' && !/^산/.test(x.mnnmSlno) ? '산' : '') + x.mnnmSlno); }).catch(function () { var er = document.getElementById('hbErr'); if (er) { er.textContent = '땅을 바로 불러오지 못했습니다 — 주소를 넣어 주세요'; er.hidden = false; } }); }   /* 752 — 서류 아래 QR: 땅 고유번호로 바로 담기 */
     else if (PQK.length >= 2 && PQK.length <= 100) { var ha = document.getElementById('hbAddr'); if (ha) ha.value = PQK; }
   } else if (PQK.length >= 2 && PQK.length <= 100) { $('#kAddr').value = PQK; ready(); go(); }

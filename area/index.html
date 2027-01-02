@@ -193,6 +193,7 @@ main{padding:10px 12px 0}
 .btn.main{background:linear-gradient(135deg,var(--amber),var(--amber2));border:0;color:var(--on)}
 .btn.ghost{background:rgba(255,107,0,.10);border-color:rgba(255,107,0,.5);color:var(--amber2)}
 .btn b{color:inherit}
+.go5{width:100%;min-height:50px;margin-top:9px;font-size:15px}
 .setrow{display:flex;gap:6px;margin-top:9px}
 .setrow a{flex:1;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:11px;border:1px solid var(--line2);
  background:#0D1830;color:#fff;text-decoration:none;font-size:12.5px;font-weight:900;letter-spacing:-.3px}
@@ -341,12 +342,13 @@ body:not(.has-items) .need-items{display:none!important}
 
   <section class="card">
     <h2><i>4</i>이 필지로 바로 넘어가기<small>1호 세트</small></h2>
+    <button class="btn main need-sel go5" type="button" id="go5">이 필지로 5대 서류 뽑기 →</button>
     <div class="setrow">
       <a href="/slope/" id="goSlope"><span>경사도 분석</span><small>주소 그대로 넘김</small></a>
       <a href="/gongbu/" id="goGongbu"><span>4대 공부</span><small>토지·건축물대장</small></a>
       <a href="/listing/poster.html" id="goPoster"><span>물건표</span><small>필지·면적 그대로</small></a>
     </div>
-    <p class="note">담은 필지 중 <b>첫 필지 주소</b>가 그대로 넘어갑니다. 경사도는 필지마다 따로 보는 것이 정확합니다.</p>
+    <p class="note"><b>5대 서류</b>에는 담은 필지가 <b>모두</b> 넘어가고, 아래 세 곳에는 <b>첫 필지 주소</b>가 넘어갑니다. 경사도는 필지마다 따로 보는 것이 정확합니다.</p>
   </section>
 
   <p class="foot">경계·지번은 <b>지적도(참고용)</b>, 면적은 토지대장 요약 자료입니다. <b>본 자료는 참고용이며 법적 효력이 없습니다.</b> 법적 면적·경계는 지적공부 원본과 담당 관청 확인이 기준입니다.<br>autooneclick.com/area/</p>
@@ -2225,6 +2227,18 @@ $('#copyAddr').addEventListener('click',function(){
   copyText(a).then(function(ok){ toast(ok?'주소를 복사했습니다':'주소: '+a) });
 });
 $('#copyLink').addEventListener('click',copyLink);
+/* 807 (대표님 지시) — 담은 필지를 모두 원클릭 발급으로 넘긴다(뺀 필지는 빼고). 이 탭 안에서만 오가고 그쪽이 읽으면 지운다 */
+$('#go5').addEventListener('click',function(){
+  var L=S.order.map(function(p){return S.sel[p]}).filter(function(x){return x&&x.state==='in'&&/^\d{19}$/.test(x.pnu||'')});
+  if(!L.length){ toast('먼저 필지를 담아 주세요'); return }
+  if(L.length>200){ toast('5대 서류는 한 번에 200필지까지입니다 — 지금 '+L.length+'필지'); return }
+  try{
+    sessionStorage.setItem('kts_pick',JSON.stringify(L.map(function(x){
+      return {pnu:x.pnu,no:(x.pnu.charAt(10)==='2'?'산 ':'')+String(x.jibun||'').replace(/^산\s*/,''),mok:String(x.jmokHint||'').charAt(0),fa:x.addr||'',rings:x.rings.map(function(r){return r.map(function(c){return [+c[0].toFixed(8),+c[1].toFixed(8)]})})};
+    })));
+  }catch(e){ toast('필지를 넘기지 못했습니다 — 수를 줄여 다시 눌러 주세요'); return }
+  location.href='/kakao/?hanbang=1&from=area';
+});
 $('#shareX').addEventListener('click',function(){ $('#shareBar').hidden=true });
 function copyText(t){
   return new Promise(function(res){
