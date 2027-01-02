@@ -270,6 +270,7 @@ body:not(.has-items) .need-items{display:none!important}
       <input id="q" type="search" inputmode="search" placeholder="예) 조종면 신하리 162-9" aria-label="지번 또는 주소" autocomplete="off">
       <button type="submit" id="go">담기</button>
     </form>
+    <p id="qErr" role="alert" hidden style="margin:8px 0 0;padding:9px 12px;border:1px solid #ff6b00;border-radius:11px;background:rgba(255,107,0,.14);color:#ffd2a8;font-size:14px;font-weight:700;line-height:1.5;word-break:keep-all"></p><!-- 821 — 못 찾은 지번은 주소 칸 바로 밑에 남겨 둔다 -->
     <div class="chips" id="chips" aria-label="최근 조회 주소"></div>
     <div class="rbar" id="rbar" hidden><span>최근 조회 <b id="rcount">0</b>개</span><button type="button" id="rclear">전체 지우기</button></div>
     <p class="note">여러 필지는 <b>쉼표</b>로 한 번에: <b>신하리 162-9, 162-10, 산 12-1</b> · 뒷 필지는 앞 주소의 동·리를 이어받습니다.</p>
@@ -1462,7 +1463,7 @@ function addMany(q){
   var toks=splitTokens(q);
   if(!toks.length){ toast('지번이나 주소를 한 줄 넣어 주세요'); return }
   S.geoMsg='';
-  $('#go').disabled=true; $('#go').textContent='찾는 중';
+  $('#go').disabled=true; $('#go').textContent='찾는 중'; $('#qErr').hidden=true;
   var ok=0, fail=[], first=null, chain=Promise.resolve();
   toks.forEach(function(t){
     chain=chain.then(function(){
@@ -1476,7 +1477,7 @@ function addMany(q){
     if(ok){ fitSel(); $('#q').value=fail.join(', '); } /* 813 — 담은 지번은 칸에서 비우고, 못 찾은 것만 남긴다 */
     if(ok) toast(ok+'필지 담았습니다'+(fail.length?' · 못 찾은 주소 '+fail.length+'개':''))
     else toast(S.geoMsg||'주소를 찾지 못했습니다 — 지번(예: 조종면 신하리 162-9)으로 넣어 보세요');
-    if(fail.length) $('#mapSt').textContent='못 찾음: '+fail.join(' / ');
+    if(fail.length){ $('#mapSt').textContent='못 찾음: '+fail.join(' / '); $('#qErr').textContent='못 찾은 지번: '+fail.join(', ')+' — '+(ok?'나머지 '+ok+'필지는 담았습니다. ':'')+(S.geoMsg||'지번을 확인해 다시 담아 주세요'); $('#qErr').hidden=false }
     paintList();
   });
 }
