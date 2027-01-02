@@ -1,4 +1,5 @@
-/* 820 — 롯데타워 한강 야경판(cine.html 전용). light-lab.js 를 바탕으로 만들었고 본판·시험판은 건드리지 않는다. 건물·길은 실제 자료, 불빛은 연출 */
+/* 820 — 롯데타워 한강 야경판(cine.html 전용). light-lab.js 를 바탕으로 만들었고 본판·시험판은 건드리지 않는다. 건물·길은 실제 자료, 불빛은 연출
+   821(시야, 2027-01-02): 움직일 때 불빛 층이 3D와 따로 놀던 것 고침 — 3D를 그린 바로 그 순간 같은 시점으로 불빛·물빛·차를 그린다. 다리 불빛은 실제 상판 높이에 맞춘다 */
 /* 075 — 고정밀 3D(브이월드) 위에 얹는 야경·노을·일조. 건물·땅은 브이월드가 그린 그대로 두고, 화면 깊이로 벽을 찾아 창 불빛만 더한다.
    브이월드 자료는 저장하거나 꺼내지 않는다. 출처는 명소 화면에서 버튼판 맨 아래에 작은 글씨로 남긴다. */
 (function () {
@@ -278,6 +279,16 @@ gl_FragColor=vec4(haze(mix(day(c0,p),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0
   function jsonp(u) { return new Promise(function (ok, no) { var n = 'kl' + Math.random().toString(36).slice(2), e = document.createElement('script'); window[n] = function (d) { ok(d); e.remove(); }; e.onerror = no; e.src = u + '&callback=' + n; document.head.appendChild(e); setTimeout(no, 15000); }); }
   /* 점은 어둑해질 때부터, 길바닥의 옅은 빛은 완전히 밤일 때만 */
   function lamps() { if (roads) { var o = K > .93 && LIT > .3, n = K > .97 && G < .35; if (roads.a.show !== o) roads.a.show = o; if (roads.b && roads.b.show !== n) roads.b.show = n; } }
+  /* 다리 상판 높이: 화면의 3D 다리에서 그때그때 재어 쓴다(저장하지 않음). 재기 전에는 강물에서 19m 위로 본다 */
+  var DK = {}, dq = [], dd = 0;
+  function dkey(p) { return p[0].toFixed(6) + ',' + p[1].toFixed(6); }
+  function deck(p) { var z = DK[dkey(p)]; if (z !== undefined) return z; var g = gh(p[0], p[1]); return g === undefined ? 25.3 : Math.max(g + 1, Math.min(25.3, g + 19)); }
+  function decks() {
+    if (!dq.length || !roads || RD || tou || document.hidden || Date.now() < flyT || drawn() < 8 || TS._processingQueue.length > 4 || !s.sampleHeightSupported) return; var o = [roads.a.show, roads.b && roads.b.show]; roads.a.show = false; if (roads.b) roads.b.show = false;
+    for (var i = 0; i < (mob ? 2 : 5) && dq.length; i++) { var q = dq.shift(), g = gh(q.p[0], q.p[1]), h; try { h = s.sampleHeight(C.Cartographic.fromDegrees(q.p[0], q.p[1])); } catch (e) { h = undefined; } if (typeof h === 'number' && h > 4 && h < 45 && (g === undefined || h > g - 2)) { DK[dkey(q.p)] = h + .6; dd = 1; } else if (++q.n < 4) dq.push(q); }
+    roads.a.show = o[0]; if (roads.b) roads.b.show = o[1]; s.requestRender();
+  }
+  setInterval(function () { if (s) decks(); }, 350);
   function road(la, lo) {
     la = CC[0]; lo = CC[1];
     var k = (window.KTS_GOV || {}).vwKey, dx = RL / 88300, dy = RL / 110950, me = road.id = (road.id || 0) + 1; if (!k) return;
@@ -288,14 +299,15 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
         var q = x.properties, star = /소월로|소파로|남산공원/.test(q.road_name); if (/터널|지하/.test(q.rd_type_h)) return; var br = /교량|고가/.test(q.rd_type_h), big = !star && (/대로$|강변북로|국도|고속/.test(q.road_name) || /국도/.test(q.rd_rank_h));
         x.geometry.coordinates.forEach(function (l) {
           if (l.length < 2) return; raw.push([l, star, br, big, /강변북로|올림픽대로/.test(q.road_name)]); if (!br) ins.push([l, star]); var acc = 0, st = star ? 30 : br ? 27 : big ? 33 : 70;
-          for (var i = 1; i < l.length; i++) { var ax = l[i - 1], bx = l[i], len = Math.hypot((bx[0] - ax[0]) * 88000, (bx[1] - ax[1]) * 110950), o = st - acc; while (o < len) { pts.push([ax[0] + (bx[0] - ax[0]) * o / len, ax[1] + (bx[1] - ax[1]) * o / len, star, br, big]); o += st; } acc = (acc + len) % st; }
+          for (var i = 1; i < l.length; i++) { var ax = l[i - 1], bx = l[i], len = Math.hypot((bx[0] - ax[0]) * 88000, (bx[1] - ax[1]) * 110950), o = st - acc; while (o < len) { pts.push([ax[0] + (bx[0] - ax[0]) * o / len, ax[1] + (bx[1] - ax[1]) * o / len, star, br, big, ax, bx, o / len]); o += st; } acc = (acc + len) % st; }
         });
       });
       if (roads) { s.primitives.remove(roads.a); if (roads.b) s.primitives.remove(roads.b); }
       var c = new C.PointPrimitiveCollection(), R = { a: c, b: null, show: true, raw: raw, pts: pts, at: [la, lo] }, near = new C.NearFarScalar(250, 1, 3500, .6), key = new C.Color(1, 0, 1, 1);
       pts.forEach(function (p) { c.add({ position: C.Cartesian3.fromDegrees(p[0], p[1], g0 + 8), color: key, pixelSize: (p[2] ? 2.3 : p[3] ? 3.3 : p[4] ? 2.15 : 1.6) * (v.resolutionScale || 1), scaleByDistance: near }); }); s.primitives.add(c); roads = R;
-      var lift = function () { if (roads !== R) return; pts.forEach(function (p, i) { var h = gh(p[0], p[1]); if (h !== undefined) c.get(i).position = C.Cartesian3.fromDegrees(p[0], p[1], h + (p[3] ? 18 : 7)); }); geo(R); s.requestRender(); };
-      lift(); [2500, 7000].forEach(function (m) { setTimeout(lift, m); }); clearInterval(road.iv); var sg = ''; road.iv = setInterval(function () { if (roads !== R) return; if (RD || tou || document.hidden || !s.globe.tilesLoaded) return; var z = [[37.5185, 127.090], [37.5205, 127.096], [37.5225, 127.101], [37.5250, 127.106], [37.5290, 127.112], [37.5330, 127.092], [37.5150, 127.100], [37.5345, 127.101]].map(function (p) { var h = gh(p[1], p[0]); return h === undefined ? '' : Math.round(h); }).join(); if (z !== sg) { sg = z; lift(); } }, 2500);
+      var lift = function () { if (roads !== R) return; pts.forEach(function (p, i) { var h = gh(p[0], p[1]); if (p[3]) h = deck(p[5]) * (1 - p[7]) + deck(p[6]) * p[7]; if (h !== undefined) c.get(i).position = C.Cartesian3.fromDegrees(p[0], p[1], h + 7); }); geo(R); s.requestRender(); };
+      dq = []; raw.forEach(function (q) { if (q[2]) q[0].forEach(function (p) { dq.push({ p: p, n: 0 }); }); });
+      lift(); [2500, 7000].forEach(function (m) { setTimeout(lift, m); }); clearInterval(road.iv); var sg = ''; road.iv = setInterval(function () { if (roads !== R) return; if (RD || tou || document.hidden || !s.globe.tilesLoaded) return; var z = [[37.5185, 127.090], [37.5205, 127.096], [37.5225, 127.101], [37.5250, 127.106], [37.5290, 127.112], [37.5330, 127.092], [37.5150, 127.100], [37.5345, 127.101]].map(function (p) { var h = gh(p[1], p[0]); return h === undefined ? '' : Math.round(h); }).join(); if (z !== sg || dd) { sg = z; dd = 0; lift(); } }, 2500);
       C.GroundPolylinePrimitive.initializeTerrainHeights().then(function () {
         if (roads !== R || !C.GroundPolylinePrimitive.isSupported(s)) return;
         R.b = new C.GroundPolylinePrimitive({ asynchronous: true, classificationType: C.ClassificationType.TERRAIN, appearance: new C.PolylineColorAppearance({ translucent: false }), geometryInstances: ins.map(function (q) {
@@ -359,7 +371,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     gap = gap ? gap * .9 + d * .1 : d; if (++cnt > 25 && gap > 70) { lv++; cnt = 0; gap = 0; tune(); }
   }
   function stage() {
-    tune(); s.postRender.addEventListener(watch); s.postRender.addEventListener(fxGrab); setInterval(tune, 700); depth(); s.preUpdate.addEventListener(depth);
+    tune(); s.postRender.addEventListener(watch); s.postRender.addEventListener(fxGrab); s.postRender.addEventListener(sync); setInterval(tune, 700); depth(); s.preUpdate.addEventListener(depth);
     /* 남산이 보이는 밤에는 멈춰 있어도 타워 색이 흐른다 */
     setInterval(function () { if (!play && !document.hidden && !tou && flow()) { if (mob) beat(); s.requestRender(); } }, mob ? 320 : 60);
     if (!SN) dusk(); var M = new C.Matrix4(), P = new C.Cartesian2(), W = new C.Cartesian4(), KK = new C.Cartesian4();
@@ -415,9 +427,9 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   function pose(t) { var g = now.g, e = t * t * (3 - 2 * t), q = .5 * t + .5 * e; return { la: g[0], lo: g[1], z: g[2] + 120 * q, h: g[4] - 11 * q, p: g[5] + 1.5 * q, d: g[3] * 1.18 + (1480 - g[3] * 1.18) * q }; }
   function ride() {
     if (!E || !now) return; ns.forEach(clearTimeout); hand = 1; flyT = 0; v.camera.cancelFlight(); clearTimeout(stT); var t0 = 0, D = 26000; $('rd').textContent = '❚❚ 멈추기';
-    RD = requestAnimationFrame(function f(n) { if (!RD) return; if (!t0) t0 = n; var t = Math.min(1, (n - t0) / D); E = pose(t); W2 = Object.assign({}, E); put(E); v.render(); lights(); if (t < 1) RD = requestAnimationFrame(f); else rideStop(); });
+    RD = requestAnimationFrame(function f(n) { if (!RD) return; if (!t0) t0 = n; var t = Math.min(1, (n - t0) / D); E = pose(t); W2 = Object.assign({}, E); put(E); if (!carOn) lights(); fresh(1); v.render(); if (t < 1) RD = requestAnimationFrame(f); else rideStop(); });
   }
-  function grab() { if (!E) return; rideStop(); LK = null; hand = 1; psOff(); if (Date.now() < flyT) { v.camera.cancelFlight(); flyT = 0; } clearTimeout(tou); clearTimeout(stT); if (tou !== 1) { tou = 1; fxOff(); lightsOff(); tune(); } if (!raf) { rt = performance.now(); raf = requestAnimationFrame(glide); } }
+  function grab() { if (!E) return; rideStop(); LK = null; hand = 1; psOff(); if (Date.now() < flyT) { v.camera.cancelFlight(); flyT = 0; } clearTimeout(tou); clearTimeout(stT); if (tou !== 1) { tou = 1; fxOff(); tune(); } if (!raf) { rt = performance.now(); raf = requestAnimationFrame(glide); } }
   function letgo() { if (tou === 1) tou = setTimeout(function () { tou = 0; tune(); stN = 0; still(); }, 380); }
   function put(e) {
     var d = Math.PI / 180, b = e.d * Math.cos(e.p * d), la = e.la - b * Math.cos(e.h * d) / 110950, lo = e.lo - b * Math.sin(e.h * d) / (111320 * Math.cos(e.la * d)), g = gh(lo, la) || 0;
@@ -427,7 +439,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   /* 손끝을 부드럽게 따라가고 스르르 멈춘다 */
   function glide(n) {
     var dt = Math.min(80, n - rt); rt = n; var k = 1 - Math.exp(-dt / 85), far = 0; ['la', 'lo', 'z', 'h', 'p'].forEach(function (q) { var x = W2[q] - E[q]; E[q] += x * k; far = Math.max(far, Math.abs(x) * (q === 'la' || q === 'lo' ? 1e5 : 1) / (q === 'z' ? 4 : 1)); }); var y = Math.log(W2.d / E.d); E.d *= Math.exp(y * k); far = Math.max(far, Math.abs(y) * 200);
-    if (LK) aim(); put(E); if (far > .06 || Object.keys(ptr).length) raf = requestAnimationFrame(glide); else { raf = 0; letgo(); }
+    if (LK) aim(); put(E); fresh(0); if (far > .06 || Object.keys(ptr).length) raf = requestAnimationFrame(glide); else { raf = 0; letgo(); }
   }
   /* 시선(mv=2): 선 자리는 그대로 두고 고개만 돌린다. 바라보는 땅 위의 점을 새 중심으로 잡아 두면, 이어서 이동해도 그 각도와 높이가 유지된다 */
   var LK = null, P2 = null;
@@ -494,16 +506,20 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     R.raw.forEach(function (q) {
       var l = q[0], P = [], n = 0, o = q[3] ? 4.6 : 2.6; if (Math.hypot((l[0][0] - cx[1]) * m, (l[0][1] - cx[0]) * 110950) > RL + 100) return;
       for (var i = 0; i < l.length; i++) { var a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], tx = (b[0] - a[0]) * m, ty = (b[1] - a[1]) * 110950, t = Math.hypot(tx, ty) || 1, x = l[i][0] + ty / t * o / m, y = l[i][1] - tx / t * o / 110950;
-        var h = gh(l[i][0], l[i][1]); if (h === undefined) h = l[i].h === undefined ? g0 : l[i].h; else l[i].h = h; h += q[2] ? 18 : 2.2; var w = C.Cartesian3.fromDegrees(x, y, h); if (i) n += C.Cartesian3.distance(w, P[P.length - 1].w); P.push({ w: w, s: n, r: Math.hypot((x - cx[1]) * m, (y - cx[0]) * 110950) }); }
+        var h = gh(l[i][0], l[i][1]); if (h === undefined) h = l[i].h === undefined ? g0 : l[i].h; else l[i].h = h; h = q[2] ? deck(l[i]) + .8 : h + 2.2; var w = C.Cartesian3.fromDegrees(x, y, h); if (i) n += C.Cartesian3.distance(w, P[P.length - 1].w); P.push({ w: w, s: n, r: Math.hypot((x - cx[1]) * m, (y - cx[0]) * 110950) }); }
       if (n < 12) return; var k = { P: P, n: n, star: q[1], big: q[3], br: q[2], hw: q[4], e: Math.round(l[l.length - 1][0] * 8e3) + ',' + Math.round(l[l.length - 1][1] * 1e4) }, b0 = Math.round(l[0][0] * 8e3) + ',' + Math.round(l[0][1] * 1e4); (at[b0] = at[b0] || []).push(k); L.push(k);
     });
     R.L = L; R.at2 = at; R.H = R.pts.map(function (p, i) { return { w: R.a.get(i).position, r: Math.hypot((p[0] - cx[1]) * m, (p[1] - cx[0]) * 110950), t: p[2] ? 1 : p[3] ? 3 : p[4] ? 2 : 0 }; }).filter(function (q) { return q.r < RL; });
     cars = []; var N = mob ? 420 : 900, tot = 0; L.forEach(function (k) { k.c = k.n * (k.big ? 1 : k.star ? .55 : k.br ? 1 : .3); tot += k.c; }); if (tot) for (var j = 0; j < Math.min(N, tot / 42); j++) { var z = Math.random() * tot, q = 0; while (q < L.length - 1 && (z -= L[q].c) > 0) q++; cars.push({ k: L[q], s: Math.random() * L[q].n, v: (L[q].big || L[q].br ? 14 : 8) * (.75 + Math.random() * .5), a: 0 }); } lkey = ''; if (now && NS) { stN = 0; clearTimeout(stT); stT = setTimeout(still, 200); }
   }
-  function lightsOff() { lkey = ''; carOn = 0; if (LA) LA.forEach(function (c) { c.style.opacity = 0; }); }
+  function lightsOff() { lkey = ''; carOn = 0; if (LA) LA.forEach(function (c) { c.style.transition = 'none'; c.style.opacity = 0; }); }
   function pj(w, o) { var m = VP, x = w.x, y = w.y, z = w.z, q = m[3] * x + m[7] * y + m[11] * z + m[15]; o.d = q; if (q < 5) return false; o.x = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / q * .5 + .5) * LA.w; o.y = (.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / q * .5) * LA.h; return o.x > -20 && o.x < LA.w + 20 && o.y > -20 && o.y < LA.h + 20; }
   /* 건물 뒤에 가린 불빛은 뺀다 */
-  function seen(o) { if (!dmap) return true; var i = clp(o.x / LA.w * dW | 0, 0, dW - 1), j = clp(o.y / LA.h * dH | 0, 0, dH - 1), q = dmap[(j * dW + i) * 4]; return q > 252 || o.d * LA.k(o) < 40 * Math.exp(q / 255 * 4.6) * 1.06 + 8; }
+  /* 가림 그림은 몇 장에 한 번만 새로 뜬다. 그 사이에는 '뜰 때의 시점(VD)'으로 되짚어 보므로 불빛이 밀리지 않는다 */
+  var VD = null, O9 = {};
+  function pm(m, w, o) { var x = w.x, y = w.y, z = w.z, q = m[3] * x + m[7] * y + m[11] * z + m[15]; o.d = q; if (q < 5) return false; o.x = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / q * .5 + .5) * LA.w; o.y = (.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / q * .5) * LA.h; return true; }
+  function view() { var c = v.camera; return C.Matrix4.toArray(C.Matrix4.multiply(c.frustum.projectionMatrix, c.viewMatrix, new C.Matrix4())); }
+  function seen(w) { if (!dmap || !VD) return true; var o = O9; if (!pm(VD, w, o) || o.x < 0 || o.y < 0 || o.x > LA.w || o.y > LA.h) return true; var i = clp(o.x / LA.w * dW | 0, 0, dW - 1), j = clp(o.y / LA.h * dH | 0, 0, dH - 1), q = dmap[(j * dW + i) * 4]; return q > 252 || o.d * LA.k(o) < 40 * Math.exp(q / 255 * 4.6) * 1.06 + 8; }
   /* 물 자리만 남기는 가림판 */
   var WM = null, WS = null, RP = null;
   function wmask() { WM = WM || document.createElement('canvas'); WM.width = dW; WM.height = dH; var x = WM.getContext('2d'), m = x.createImageData(dW, dH), d = m.data; for (var i = 0; i < d.length; i += 4) d[i + 3] = dmap[i + 1] > 128 ? 255 : 0; x.putImageData(m, 0, 0); }
@@ -511,50 +527,76 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   function streakPic(r, g, b) { var c = document.createElement('canvas'); c.width = 16; c.height = 128; var x = c.getContext('2d'), m = x.createImageData(16, 128); for (var j = 0; j < 128; j++) for (var i = 0; i < 16; i++) { var u = (i - 7.5) / 7.5, t = j / 127, k = Math.exp(-u * u * 3.2) * Math.min(1, t * 7) * Math.pow(1 - t, 1.5), q = (j * 16 + i) * 4; m.data[q] = r; m.data[q + 1] = g; m.data[q + 2] = b; m.data[q + 3] = 255 * k; } x.putImageData(m, 0, 0); return c; }
   /* 잔물결: 가로로 짧게 끊기는 무늬 */
   function ripple() { var c = document.createElement('canvas'); c.width = 256; c.height = 256; var x = c.getContext('2d'); for (var i = 0; i < 1500; i++) { var w = 4 + Math.random() * 26, X = Math.random() * 256, Y = Math.random() * 256; x.fillStyle = 'rgba(0,0,0,' + (.25 + Math.random() * .6) + ')'; [0, 256].forEach(function (o) { x.fillRect(X - o, Y, w, .7 + Math.random() * 1.3); }); } return c; }
+  /* 물 가림판을 강물 면을 따라 지금 시점으로 옮긴다 */
+  function slide() {
+    if (!VD || VD === VP || !road.wp) return null; var I = C.Matrix4.inverse(C.Matrix4.fromArray(VD), new C.Matrix4()), N = C.Ellipsoid.WGS84.geodeticSurfaceNormal(road.wp, new C.Cartesian3()), A = [], B = [];
+    var S = [[.15, .88], [.85, .88], [.5, .68]]; for (var i = 0; i < 3; i++) { var nx = S[i][0] * 2 - 1, ny = 1 - S[i][1] * 2, p = [-.5, .9].map(function (z) { var q = C.Matrix4.multiplyByVector(I, new C.Cartesian4(nx, ny, z, 1), new C.Cartesian4()); return new C.Cartesian3(q.x / q.w, q.y / q.w, q.z / q.w); }), d = C.Cartesian3.subtract(p[1], p[0], new C.Cartesian3()), k = C.Cartesian3.dot(C.Cartesian3.subtract(road.wp, p[0], new C.Cartesian3()), N) / C.Cartesian3.dot(d, N), o = {}; if (!(k > 0) || !isFinite(k)) return null; C.Cartesian3.multiplyByScalar(d, k, d); C.Cartesian3.add(p[0], d, d); if (!pm(VP, d, o)) return null; A.push([S[i][0] * LA.w, S[i][1] * LA.h]); B.push([o.x, o.y]); }
+    var x1 = A[1][0] - A[0][0], y1 = A[1][1] - A[0][1], x2 = A[2][0] - A[0][0], y2 = A[2][1] - A[0][1], D = x1 * y2 - x2 * y1, g = function (j) { var u = B[1][j] - B[0][j], w = B[2][j] - B[0][j]; return [(u * y2 - w * y1) / D, (w * x1 - u * x2) / D]; }, X = g(0), Y = g(1); return [X[0], Y[0], X[1], Y[1], B[0][0] - X[0] * A[0][0] - X[1] * A[0][1], B[0][1] - Y[0] * A[0][0] - Y[1] * A[0][1]];
+  }
   function water() {
     if (wh === null) { var h = gh(127.0985, 37.5245); if (h === undefined) return; wh = h; } var W = LA.w, H = LA.h, R = LA.R; WS = WS || document.createElement('canvas'); if (WS.width !== LA[0].width || WS.height !== LA[0].height) { WS.width = LA[0].width; WS.height = LA[0].height; }
-    var x = WS.getContext('2d'), a = {}, N = new C.Cartesian3(), P = new C.Cartesian3(); x.setTransform(R, 0, 0, R, 0, 0); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H); x.globalCompositeOperation = 'lighter'; if (!SP.s) { SP.s = streakPic(255, 158, 70); SP.s2 = streakPic(255, 214, 160); SP.s3 = streakPic(255, 70, 40); }
+    var x = WS.getContext('2d'), a = {}, a0 = {}, N = new C.Cartesian3(), P = new C.Cartesian3(); x.setTransform(R, 0, 0, R, 0, 0); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H); x.globalCompositeOperation = 'lighter'; if (!SP.s) { SP.s = streakPic(255, 158, 70); SP.s2 = streakPic(255, 214, 160); SP.s3 = streakPic(255, 70, 40); }
     C.Ellipsoid.WGS84.geodeticSurfaceNormal(C.Cartesian3.fromDegrees(CC[1], CC[0]), N);
-    roads.H.forEach(function (q, i) { if (q.t === 0 && i % 3) return; var k = C.Cartesian3.dot(C.Cartesian3.subtract(q.w, road.wp || (road.wp = C.Cartesian3.fromDegrees(127.0985, 37.5245, wh)), P), N); /* 지구 곡면 보정 */ var dx = C.Cartesian3.magnitude(P); k += dx * dx / 12742000; C.Cartesian3.multiplyByScalar(N, -2 * Math.max(k, 3), P); C.Cartesian3.add(q.w, P, P); if (!pj(P, a)) return;
-      var z = clp(7 * LA.f / a.d, 1.6, 9), h = clp((q.t === 3 ? 95 : q.t === 2 ? 80 : 50) * (LA.h / 700) * clp(1900 / a.d, .45, 1.7), 14, 210), far = 1; if (!wet(a)) { /* 둔치에 가린 몫은 물가부터 비친다 */ var y0 = a.y, e = Math.min(LA.h * .11, 90), g = 0; for (g = 3; g < e; g += 3) { a.y = y0 + g; if (wet(a)) break; } if (g >= e) return; far = .9 - .5 * g / e; } x.globalAlpha = far * [.16, .25, .46, .62][q.t] * clp((RL - q.r) / 900, 0, 1); x.drawImage(i % 11 === 0 ? SP.s3 : i % 5 === 0 ? SP.s2 : SP.s, a.x - z, a.y - h * .10, z * 2, h); });
+    roads.H.forEach(function (q, i) { if (q.t === 0 && i % 3) return; var k = C.Cartesian3.dot(C.Cartesian3.subtract(q.w, road.wp || (road.wp = C.Cartesian3.fromDegrees(127.0985, 37.5245, wh)), P), N); /* 지구 곡면 보정 */ var dx = C.Cartesian3.magnitude(P); k += dx * dx / 12742000; C.Cartesian3.multiplyByScalar(N, -2 * Math.max(k, 3), P); C.Cartesian3.add(q.w, P, P); if (!pj(P, a) || !pm(VD || VP, P, a0)) return;
+      var z = clp(7 * LA.f / a.d, 1.6, 9), h = clp((q.t === 3 ? 95 : q.t === 2 ? 80 : 50) * (LA.h / 700) * clp(1900 / a.d, .45, 1.7), 14, 210), far = 1; if (!wet(a0)) { /* 둔치에 가린 몫은 물가부터 비친다 */ var y0 = a0.y, e = Math.min(LA.h * .11, 90), g = 0; for (g = 3; g < e; g += 3) { a0.y = y0 + g; if (wet(a0)) break; } if (g >= e) return; a.y += g; far = .9 - .5 * g / e; } x.globalAlpha = far * [.16, .25, .46, .62][q.t] * clp((RL - q.r) / 900, 0, 1); x.drawImage(i % 11 === 0 ? SP.s3 : i % 5 === 0 ? SP.s2 : SP.s, a.x - z, a.y - h * .10, z * 2, h); });
     /* 타워가 물에 비친 빛 */
     for (var t = 0; t < 26; t++) { C.Cartesian3.fromDegrees(127.10272, 37.51251, 2 * wh - 20 - t * 21.5, undefined, P); if (!pj(P, a)) continue; var f = .5 + .5 * t / 25, z2 = clp((42 - t * .9) * LA.f / a.d, 3, 60); x.globalAlpha = .16 * f + (t > 22 ? .22 : 0); x.drawImage(SP.w2 || (SP.w2 = streakPic(255, 236, 206)), a.x - z2, a.y - 8, z2 * 2, clp(70 * LA.f / a.d, 20, 90)); }
-    if (WM) { x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.imageSmoothingEnabled = true; x.drawImage(WM, 0, 0, W, H); } x.globalCompositeOperation = 'source-over';
+    if (WM) { x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.imageSmoothingEnabled = true; var T = slide(); if (T) x.setTransform(R * T[0], R * T[1], R * T[2], R * T[3], R * T[4], R * T[5]); x.drawImage(WM, 0, 0, W, H); x.setTransform(R, 0, 0, R, 0, 0); } x.globalCompositeOperation = 'source-over';
   }
   var wT = 0;
-  function waves(n) { if (!WS || n - wT < 66) return; wT = n; RP = RP || ripple(); var x = LA[2].getContext('2d'), R = LA.R; x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, LA[2].width, LA[2].height); x.drawImage(WS, 0, 0); x.globalCompositeOperation = 'destination-out'; var p = x.createPattern(RP, 'repeat'); x.setTransform(R, 0, 0, R, 8 * Math.sin(n / 1900) * R, (n / 130 % 256) * R); x.fillStyle = p; x.fillRect(-20, -256, LA.w + 40, LA.h + 512); x.setTransform(R * 1.37, 0, 0, R * .8, -9 * Math.sin(n / 1500) * R, -(n / 210 % 205) * R); x.fillRect(-20, 0, LA.w + 40, LA.h * 1.3 + 512); }
-  function depthPic() {
+  function waves(n, now1) {
+    if (!WS || !now1 && n - wT < 66) return; wT = n; RP = RP || ripple(); var x = LA[2].getContext('2d'), R = LA.R, o = {}, ox = 0, oy = 0; if (road.wp && pm(VP, road.wp, o)) { ox = o.x; oy = o.y; }
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, LA[2].width, LA[2].height); x.drawImage(WS, 0, 0); x.globalCompositeOperation = 'destination-out'; x.fillStyle = waves.p || (waves.p = x.createPattern(RP, 'repeat'));
+    x.setTransform(R, 0, 0, R, (ox + 8 * Math.sin(n / 1900)) % 256 * R, (oy + n / 130) % 256 * R); x.fillRect(-300, -300, LA.w + 600, LA.h + 600); x.setTransform(R * 1.37, 0, 0, R * .8, (ox - 9 * Math.sin(n / 1500)) % 350.72 * R, (oy - n / 210) % 204.8 * R); x.fillRect(-300, -300, LA.w + 600, LA.h * 1.3 + 600);
+  }
+  function depthPic(skip) {
     dW = mob ? 300 : 520; dH = Math.max(40, Math.round(dW * LA.h / LA.w)); var c = depthPic.c = depthPic.c || document.createElement('canvas'); if (c.width !== dW || c.height !== dH) { c.width = dW; c.height = dH; } var x = c.getContext('2d', { willReadFrequently: true });
-    DBG = 1; try { s.requestRender(); v.render(); x.imageSmoothingEnabled = false; x.drawImage(s.canvas, 0, 0, dW, dH); dmap = x.getImageData(0, 0, dW, dH).data; wmask(); } catch (e) { dmap = null; } DBG = 0; if (!mob || !(FX && FX.on)) { s.requestRender(); v.render(); }
+    DBG = 1; try { s.requestRender(); v.render(); VD = view(); x.imageSmoothingEnabled = false; x.drawImage(s.canvas, 0, 0, dW, dH); dmap = x.getImageData(0, 0, dW, dH).data; wmask(); } catch (e) { dmap = null; } DBG = 0; if (!skip && (!mob || !(FX && FX.on))) { s.requestRender(); v.render(); }
   }
   function lights() {
-    if (!v || !now || !roads || !roads.L || tou || Date.now() < flyT || K < .9 || LIT < .3 || !NS || !NS.ready) { if (LA && carOn) lightsOff(); return; }
+    if (!v || !now || !roads || !roads.L || Date.now() < flyT || K < .9 || LIT < .3 || !NS || !NS.ready) { if (LA && carOn) lightsOff(); return; }
     var c = v.camera, p = c.positionWC, key = [p.x.toFixed(1), p.y.toFixed(1), p.z.toFixed(1), c.heading.toFixed(4), c.pitch.toFixed(4), s.canvas.clientWidth, s.canvas.clientHeight].join(), dk = TS && TS.statistics ? TS.statistics.selected + '/' + TS.statistics.numberOfTilesWithContentReady : '';
-    if (key === lkey && dk === lights.dk) return; var mvd = (play || RD) && lights.n % 5; lights.n = (lights.n || 0) + 1; lkey = key; lights.dk = dk;
+    if (tou || key === lkey && dk === lights.dk) return; lkey = key; lights.dk = dk;
     if (!LA) { var bx = document.createElement('div'); bx.style.cssText = 'position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden'; var af = FX ? FX.c[0].parentNode : s.canvas; af.parentNode.insertBefore(bx, af.nextSibling); LA = [0, 1, 2].map(function () { var q = document.createElement('canvas'); q.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;transition:opacity .35s'; bx.appendChild(q); return q; }); SP = { l: sprite(255, 168, 84), w: sprite(255, 236, 200, 1), r: sprite(255, 44, 26), g: sprite(255, 176, 70) }; }
     else if (FX && LA[0].parentNode.previousSibling !== FX.c[0].parentNode) { var fb = FX.c[0].parentNode; fb.parentNode.insertBefore(LA[0].parentNode, fb.nextSibling); }
     var W = s.canvas.clientWidth, H = s.canvas.clientHeight, R = Math.min(2, devicePixelRatio || 1); LA.w = W; LA.h = H; LA.R = R; LA.forEach(function (q) { if (q.width !== Math.round(W * R) || q.height !== Math.round(H * R)) { q.width = Math.round(W * R); q.height = Math.round(H * R); } });
-    if (!dmap || !mvd) depthPic(); VP = C.Matrix4.toArray(C.Matrix4.multiply(c.frustum.projectionMatrix, c.viewMatrix, new C.Matrix4()));
+    depthPic(); VP = VD || view(); paint(); waves(performance.now(), 1);
+    LA.forEach(function (q) { q.style.transition = 'opacity .35s'; q.style.opacity = 1; }); if (!carOn) { carOn = 1; carT = performance.now(); requestAnimationFrame(drive); }
+  }
+  /* 3D 한 장이 그려질 때마다 불린다. 시점이 움직였으면 같은 순간에 불빛도 그 시점으로 다시 그린다 */
+  var syT = 0, syN = 0;
+  function sync() {
+    if (DBG || !LA || !carOn || !VP || K < .9) return; if (LA.w !== s.canvas.clientWidth || LA.h !== s.canvas.clientHeight) { lkey = ''; return; } var m = view(), a = {}, b = {}, mv1 = 0;
+    (sync.p = sync.p || [C.Cartesian3.fromDegrees(127.1027, 37.5125, 500), C.Cartesian3.fromDegrees(127.0985, 37.5245, 6), C.Cartesian3.fromDegrees(127.094, 37.521, 25)]).forEach(function (w) { if (pm(m, w, a) !== pm(VP, w, b) || Math.hypot(a.x - b.x, a.y - b.y) > .12) mv1 = 1; }); if (!mv1) return;
+    VP = m; syT = performance.now(); paint(); carsDraw(syT); waves(syT, 1);
+  }
+  /* 움직이는 동안 가림 그림을 몇 장에 한 번 새로 뜬다 */
+  function fresh(skip) { if (LA && carOn && NS && NS.ready && ++syN % (mob ? 8 : 3) === 0) depthPic(skip); }
+  function paint() {
+    var c = v.camera, W = LA.w, H = LA.h, R = LA.R;
     var ty = Math.tan(c.frustum.fovy / 2), tx = ty * W / H; LA.k = function (o) { var a = (o.x / W * 2 - 1) * tx, b = (o.y / H * 2 - 1) * ty; return Math.sqrt(1 + a * a + b * b); }; LA.f = H / (2 * ty); LA.dim = 1 - .45 * G;
     var x = LA[0].getContext('2d'), a = {}, b = {}; x.setTransform(R, 0, 0, R, 0, 0); x.clearRect(0, 0, W, H); x.globalCompositeOperation = 'lighter'; x.lineCap = 'butt';
     /* 길바닥에 번지는 옅은 빛 */
-    roads.L.forEach(function (k) { if (!k.big && !k.br) return; for (var i = 1; i < k.P.length; i++) { var u = k.P[i - 1], w = k.P[i], f = clp((RL - w.r) / 900, 0, 1); if (!f) continue; var u1 = pj(u.w, a), w1 = pj(w.w, b); if (!u1 && !w1 || a.d < 5 || b.d < 5) continue; if (!seen(a) || !seen(b)) continue; x.strokeStyle = 'rgba(255,140,58,' + ((k.hw ? .10 : .09) * f).toFixed(3) + ')'; x.lineWidth = clp((k.hw ? 20 : 12) * LA.f / b.d, 1, 22); x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke();
+    roads.L.forEach(function (k) { if (!k.big && !k.br) return; for (var i = 1; i < k.P.length; i++) { var u = k.P[i - 1], w = k.P[i], f = clp((RL - w.r) / 900, 0, 1); if (!f) continue; var u1 = pj(u.w, a), w1 = pj(w.w, b); if (!u1 && !w1 || a.d < 5 || b.d < 5) continue; if (!seen(u.w) || !seen(w.w)) continue; x.strokeStyle = 'rgba(255,140,58,' + ((k.hw ? .10 : .09) * f).toFixed(3) + ')'; x.lineWidth = clp((k.hw ? 20 : 12) * LA.f / b.d, 1, 22); x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke();
       /* 긴 노출로 찍은 듯한 차량 빛줄기: 다가오는 쪽은 흰빛, 멀어지는 쪽은 붉은빛 */
       f *= clp(a.d / 1500, .35, 1); var wt = b.d < a.d, lw = clp((k.hw ? 2.8 : 1.8) * LA.f / b.d, .6, 5); x.strokeStyle = wt ? 'rgba(255,222,172,' + ((k.hw ? .50 : .26) * f).toFixed(3) + ')' : 'rgba(255,48,26,' + ((k.hw ? .60 : .26) * f).toFixed(3) + ')'; x.lineWidth = lw; x.stroke(); x.globalAlpha = .16; x.lineWidth = lw * 4.5; x.stroke(); x.globalAlpha = 1; if (k.hw) { x.strokeStyle = wt ? 'rgba(255,240,214,' + (.45 * f).toFixed(3) + ')' : 'rgba(255,110,70,' + (.40 * f).toFixed(3) + ')'; x.lineWidth = lw * .35; x.stroke(); } } });
     /* 가로등 */
-    roads.H.forEach(function (q) { var f = clp((RL - q.r) / 900, 0, 1); if (!f || !pj(q.w, a) || !seen(a)) return; var z = clp([5, 5.5, 7.5, 8][q.t] * LA.f / a.d, 1.7, 15); x.globalAlpha = [.55, .6, .85, .9][q.t] * f * LA.dim; x.drawImage(SP.l, a.x - z, a.y - z, z * 2, z * 2); });
+    roads.H.forEach(function (q) { var f = clp((RL - q.r) / 900, 0, 1); if (!f || !pj(q.w, a) || !seen(q.w)) return; var z = clp([5, 5.5, 7.5, 8][q.t] * LA.f / a.d, 1.7, 15); x.globalAlpha = [.55, .6, .85, .9][q.t] * f * LA.dim; x.drawImage(SP.l, a.x - z, a.y - z, z * 2, z * 2); });
     /* 63빌딩 둘레에 번지는 금빛 */
     if (now.k === '63빌딩' && pj(C.Cartesian3.fromDegrees(126.9402, 37.5198, 140), a)) { var z = 175 * LA.f / a.d; x.globalAlpha = .20 * LA.dim; x.drawImage(SP.g, a.x - z * .62, a.y - z * 1.12, z * 1.24, z * 2.24); }
-    water(); x.globalAlpha = 1; LA.forEach(function (q) { q.style.opacity = 1; }); if (!carOn) { carOn = 1; carT = performance.now(); requestAnimationFrame(drive); }
+    x.globalAlpha = 1; water();
   }
   function along(k, d, o) { var P = k.P, i = 1; while (i < P.length - 1 && P[i].s < d) i++; var u = P[i - 1], w = P[i], t = clp((d - u.s) / (w.s - u.s || 1), -.5, 1.5); o.x = u.w.x + (w.w.x - u.w.x) * t; o.y = u.w.y + (w.w.y - u.w.y) * t; o.z = u.w.z + (w.w.z - u.w.z) * t; o.r = u.r + (w.r - u.r) * t; return o; }
   function drive(n) {
-    if (!carOn || !LA) return; requestAnimationFrame(drive); var dt = n - carT; if (dt < 30 || document.hidden) return; carT = n; dt = Math.min(dt, 120) / 1000; waves(n);
+    if (!carOn || !LA) return; requestAnimationFrame(drive); n = performance.now(); if (n - carT < 30 || n - syT < 60 || document.hidden) return; waves(n); carsDraw(n);
+  }
+  function carsDraw(n) {
+    var dt = Math.max(0, Math.min(n - carT, 120)) / 1000; carT = n;
     var x = LA[1].getContext('2d'), a = {}, b = {}, q = {}, still1 = matchMedia('(prefers-reduced-motion:reduce)').matches; x.setTransform(LA.R, 0, 0, LA.R, 0, 0); x.clearRect(0, 0, LA.w, LA.h); x.globalCompositeOperation = 'lighter'; x.lineCap = 'round';
     cars.forEach(function (c) {
       if (!still1) c.s += c.v * dt; c.a = Math.min(1, c.a + dt * 1.6);
       if (c.s > c.k.n) { var t = roads.at2[c.k.e], m = t && t[Math.random() * t.length | 0]; if (m) { c.s -= c.k.n; c.k = m; } else { c.k = roads.L[Math.random() * roads.L.length | 0]; c.s = 0; c.a = 0; } }
-      along(c.k, c.s, q); var f = clp((RL - q.r) / 900, 0, 1) * c.a; if (!f || !pj(q, a) || !seen(a)) return; along(c.k, c.s - 9, q); if (!pj(q, b)) return;
+      along(c.k, c.s, q); var f = clp((RL - q.r) / 900, 0, 1) * c.a; if (!f || !pj(q, a) || !seen(q)) return; along(c.k, c.s - 9, q); if (!pj(q, b)) return;
       var w = b.d > a.d, z = clp(3.6 * LA.f / a.d, 1.5, 12); x.globalAlpha = f * LA.dim * .5; x.strokeStyle = w ? 'rgb(255,226,176)' : 'rgb(255,52,30)'; x.lineWidth = Math.max(.8, z * .42); x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke(); x.globalAlpha = f * LA.dim; x.drawImage(w ? SP.w : SP.r, a.x - z, a.y - z, z * 2, z * 2);
     });
   }
@@ -565,7 +607,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     v.shadowMap.size = mob ? 1024 : 2048; v.shadowMap.maximumDistance = 2500; v.shadowMap.darkness = .35;
     try { var bl = new vw.Map().getLayerElement('facility_build'); if (bl && bl._tileset) { bl._tileset.cullRequestsWhileMoving = false; bl._tileset.maximumScreenSpaceError = mob ? 17 : 14; } } catch (e) { }
     if (mob) try { v.resolutionScale = Math.min(1.3, Math.max(1, devicePixelRatio || 1)); } catch (e) { }
-    fit(); window.KTSLight = { set: set, at: function (t) { rideStop(); E = pose(t); W2 = Object.assign({}, E); hand = 1; put(E); v.render(); lkey = ''; lights(); }, st: function () { return { roads: roads && roads.H && roads.H.length, drawn: drawn(), wh: wh, g0: g0, q: TS && TS._processingQueue.length }; }, stage: function () { return NS; } };
+    fit(); window.KTSLight = { set: set, at: function (t) { rideStop(); E = pose(t); W2 = Object.assign({}, E); hand = 1; put(E); v.render(); lkey = ''; lights(); }, mv: function (o) { Object.assign(E, o); W2 = Object.assign({}, E); put(E); fresh(1); v.render(); }, E: function () { return E; }, pj: function (lo, la, h) { var a = {}; pm(view(), C.Cartesian3.fromDegrees(lo, la, h), a); return [a.x, a.y]; }, st: function () { return { dq: dq.length, dk: Object.keys(DK).length, car: carOn, roads: roads && roads.H && roads.H.length, drawn: drawn(), wh: wh, g0: g0, q: TS && TS._processingQueue.length }; }, stage: function () { return NS; } };
     if (top && GO[Q.get('go')]) { var g1 = GO[Q.get('go')]; now = { g: g1, h: g1[4], t: Infinity }; }
     origin(LAT, LON);
     var c0 = [LAT, LON], n = 0;
