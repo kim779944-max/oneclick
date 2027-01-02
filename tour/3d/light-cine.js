@@ -250,7 +250,7 @@ gl_FragColor=vec4(haze(mix(day(c0,p),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0
   /* [위도, 경도, 바라볼 높이m, 거리m, 방위, 숙임] */
   var GO = { '63빌딩': [37.5198, 126.9402, 125, 900, 215, -7, 14], '국회의사당': [37.5319, 126.9141, 30, 620, 300, -16, 20], '롯데타워': [37.5125, 127.1025, 130, mob ? 2500 : 2400, 160, -7, 20], '남산타워': [37.5512, 126.9882, 300, 1050, 25, -13, 170] };
   /* 823: 카메라 자리 c=[경도,위도,높이]에서 타워 꼭대기·밑동이 화면의 (x, y0~y1)에 오도록 방위·숙임·화각을 푼다 */
-  var TW = [127.10272, 37.51251, 20, 575], HOME = [127.0575, 37.5312, 175], VF = null;
+  var TW = [127.10272, 37.51251, 20, 575], HOME = [127.0785, 37.5335, 230], VF = null;
   function shape() { var q = $('vmap'), w = q && q.clientWidth || innerWidth, h = q && q.clientHeight || innerHeight; return { w: w, h: h, a: w / h }; }
   /* 영상은 화면을 꽉 채운다(넘치는 쪽은 잘림). 마지막 장면의 타워 자리가 화면 어디인지 */
   function cover() { var z = shape(), va = 1280 / 708, W = z.a > va ? z.w : z.h * va, H = z.a > va ? z.w / va : z.h, ex = W - z.w, ox = clp(.659 * W - z.w * (z.a < 1 ? .5 : .62), 0, Math.max(0, ex)); return { W: W, H: H, ox: ox, ex: ex, x: (.659 * W - ox) / z.w, y0: .024 * H / z.h, y1: .530 * H / z.h }; }
@@ -262,7 +262,8 @@ gl_FragColor=vec4(haze(mix(day(c0,p),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0
     var R = L / Math.cos(P[1] * d), b = L; return { la: c[1] + b * Math.cos(P[0] * d) / 110950, lo: c[0] + b * Math.sin(P[0] * d) / (111320 * Math.cos(c[1] * d)), z: c[2] - 25 + R * Math.sin(P[1] * d), h: P[0], p: P[1], d: R, vf: 2 * Math.atan(P[2]) };
   }
   function lens(vf) { if (vf) VF = vf; if (!VF || !v) return; var f = v.camera.frustum, a = f.aspectRatio || shape().a, w = a > 1 ? 2 * Math.atan(Math.tan(VF / 2) * a) : VF; if (Math.abs(f.fov - w) > 1e-5) f.fov = w; }
-  function home() { var q = cover(), e = aim3(HOME, q.x, q.y0, q.y1); GO['롯데타워'] = [e.la, e.lo, e.z, e.d, e.h, e.p, 20]; lens(e.vf); return e; }
+  /* 브이월드는 기본으로 3.5km 밖 건물을 빼므로 그리는 거리를 늘린다(안 그러면 강 건너 타워가 안 선다) */
+  function home() { v.camera.wsFarDistanceFor3DTiles = mob ? 5000 : 6000; var q = cover(), e = aim3(HOME, q.x, q.y0, q.y1); GO['롯데타워'] = [e.la, e.lo, e.z, e.d, e.h, e.p, 20]; lens(e.vf); return e; }
   /* 명소를 (방위, 거리)에서 바라본다. 브이월드는 화면이 움직여야 건물을 보내 주므로, 도착 뒤에도 몇 번 다가갔다 온다 */
   var now = null, ns = [], again = 0;
   /* 브이월드가 첫 신호를 놓쳐 건물이 하나도 안 들어왔으면 다시 부른다(두 번까지) */
@@ -477,7 +478,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   function put(e) {
     var d = Math.PI / 180, b = e.d * Math.cos(e.p * d), la = e.la - b * Math.cos(e.h * d) / 110950, lo = e.lo - b * Math.sin(e.h * d) / (111320 * Math.cos(e.la * d)), g = gh(lo, la) || 0;
     if (25 + e.z - e.d * Math.sin(e.p * d) < g + 9) { e.p = -Math.asin(clp((g + 9 - 25 - e.z) / e.d, -1, 1)) / d; if (e === E && W2.p > e.p) W2.p = e.p; }
-    lens(e.vf); v.camera.setView(see([e.la, e.lo, e.z, 0, 0, e.p], e.h, e.d)); s.requestRender();
+    v.camera.wsFarDistanceFor3DTiles = mob ? 5000 : 6000; lens(e.vf); v.camera.setView(see([e.la, e.lo, e.z, 0, 0, e.p], e.h, e.d)); s.requestRender();
   }
   /* 손끝을 부드럽게 따라가고 스르르 멈춘다 */
   function glide(n) {
