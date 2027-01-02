@@ -1280,8 +1280,20 @@ body.ktsh-block-kakao #kRecent{display:none!important}
   }
   /* 822 — 100줄이 넘어도 끝까지 받는다(최대 max쪽) */
   function hubAll(op, pnu, more, max) {
-    function pg(n) { return dgJson('https://apis.data.go.kr/1613000/BldRgstHubService/' + op + '?serviceKey=' + ((window.KTS_GOV || {}).dgKey || '') + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu.charAt(10) === '2' ? 1 : 0) + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + (more || '') + '&_type=json&numOfRows=100&pageNo=' + n, 2).then(function (j) { var b = j.response && j.response.body; if (!b) throw new Error('hub'); return { t: +b.totalCount || 0, a: [].concat((b.items && b.items.item) || []) }; }); }
-    return pg(1).then(function (f) { var n = Math.min(max || 8, Math.ceil(f.t / 100)), no = [], i; for (i = 2; i <= n; i++) no.push(i); if (!no.length) return f.a; return pool(no, 4, pg).then(function (R) { return R.reduce(function (o, x) { return o.concat(x.a); }, f.a); }); });
+    function pg(n) {   /* 800 과 같은 방식: 거절당하면 다시, 늦으면 하나 더 물어 먼저 온 답을 쓴다 */
+      var u = 'https://apis.data.go.kr/1613000/BldRgstHubService/' + op + '?serviceKey=' + ((window.KTS_GOV || {}).dgKey || '') + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu.charAt(10) === '2' ? 1 : 0) + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + (more || '') + '&_type=json&numOfRows=100&pageNo=' + n;
+      return new Promise(function (ok, no) {
+        var sent = 0, back = 0, end = false, tm = null;
+        function shoot() {
+          if (end || sent >= 9) return; sent++; clearTimeout(tm);
+          hubTurn().then(function () { if (end) throw new Error('end'); clearTimeout(tm); tm = setTimeout(shoot, 1500); return fetch(window.KTS_GOV ? KTS_GOV.dg(u) : u, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined }); }).then(function (r) { if (r.status === 429) hubRest(3000); return r.json(); }).then(function (j) {
+            var b = j.response && j.response.body; if (!b) throw new Error('hub'); if (end) return; end = true; clearTimeout(tm); ok({ t: +b.totalCount || 0, a: [].concat((b.items && b.items.item) || []) });
+          }).catch(function () { back++; if (end) return; if (back >= 9) { end = true; no(new Error('hub')); } else shoot(); });
+        }
+        shoot();
+      });
+    }
+    return pg(1).then(function (f) { var n = Math.min(max || 8, Math.ceil(f.t / 100)), no = [], i; for (i = 2; i <= n; i++) no.push(i); if (!no.length) return f.a; return pool(no, 3, pg).then(function (R) { return R.reduce(function (o, x) { return o.concat(x.a); }, f.a); }); });
   }
   function flrInfo(pnu) { return hubAll('getBrFlrOulnInfo', pnu, '', 8); }
   function hoRowsOf(r) {   /* 응답 어디에 있든 호 목록 배열을 찾는다. 오류 응답이면 null */
