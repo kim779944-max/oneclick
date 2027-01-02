@@ -346,7 +346,7 @@
   };
 
   /* ---------- 723 — 저장·인쇄 잠금: 무료는 화면 보기까지, 저장·인쇄는 등기부 발급 시에만 ---------- */
-  var PAY_SEL = '#kPvPdf,#kPvSave,#kPvPrint,#kPvHwpx,#hbMapSave,#hbMapPrint,#kRegiPdf';
+  var PAY_SEL = '#kPvTabs [data-sv],#kPvTabs [data-pr],#kPvPdf,#kPvSave,#kPvPrint,#kPvHwpx,#hbMapSave,#hbMapPrint,#kRegiPdf';
   /* 730 — 한방 열람(#hbRun·#hbRunFree)은 무료 손님도 된다. 잠그는 것은 저장·이미지·인쇄뿐 */
   var paidHook = null;
   function isKakao() { return !!(d.body && d.body.classList && d.body.classList.contains('ktsh-block-kakao')); }
