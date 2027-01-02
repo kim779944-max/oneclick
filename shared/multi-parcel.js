@@ -593,7 +593,7 @@
               : 'spec:' + [clean(f.plat || ''), clean(f.lot || ''), clean(f.name || ''), clean(f.ho || ''), (f.spec && f.spec.area) || '', (f.spec && f.spec.up) || '', (f.spec && f.spec.dn) || ''].join('|');
             if (seenB[bk]) return; seenB[bk] = 1;
           }
-          f.jb = jibunOf(u, c); f.ui = i + 1; f.un = L.length; f.first = !k; m.push(f); }); });
+          f.jb = jibunOf(u, c); f.ui = c.ui || i + 1; f.un = c.un || L.length;   /* 796 — 한 필지씩 그려도 전체 번호를 지킨다 */  f.first = !k; m.push(f); }); });
         return m;
       } };
     }
