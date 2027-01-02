@@ -4210,7 +4210,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       hbEl('hxLine').innerHTML = !n ? '필지를 먼저 담아 주세요' : '<b>' + n + '필지</b> · ' + (Pd.length ? '정식 발급 ' + Pd.length + '종 · <b>' + num(tot) + '원' + (HB.payOn ? '' : ' 예정') + '</b>' : F.length ? '서류 ' + (F.length + (hbAir() ? 1 : 0)) + '종 · <b>0원</b>' : '서류를 골라 주세요');
       hbEl('hxNext').hidden = !(n && done);
       var bar = hbEl('hxBar'); if (n > hxN) { bar.classList.remove('pop'); void bar.offsetWidth; bar.classList.add('pop'); }
-      var was = HB.seen || {}, add = HB.list.filter(function (x) { return !was[x.pnu]; }), ok = hbEl('hxOkay'), cut = n < hxN;   /* 819 — 담기면 주소 칸 바로 밑에 무엇이 담겼는지 적고, 지도가 아래 줄에 가리지 않게 올린다 */
+      var was = HB.bat || HB.seen || {}, add = HB.list.filter(function (x) { return !was[x.pnu]; }), ok = hbEl('hxOkay'), cut = n < hxN;   /* 819 — 담기면 주소 칸 바로 밑에 무엇이 담겼는지 적고, 지도가 아래 줄에 가리지 않게 올린다 */
       HB.seen = {}; HB.list.forEach(function (x) { HB.seen[x.pnu] = 1; });
       if (add.length) { ok.innerHTML = '<b>✓ 담았습니다</b> · ' + (add.length === 1 ? esc(hbShort(add[0])) : add.length + '필지') + (n > add.length ? ' (모두 ' + n + '필지)' : ''); ok.hidden = false; if (!hxN) requestAnimationFrame(hxLift); }
       else if (cut || !n) ok.hidden = true;
@@ -4446,8 +4446,9 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     /* ---------- 주소로 담기 ---------- */
     function hbLook(q) { var c = null, p = K.geo(q).then(function (r) { c = r; return K.feat('LP_PA_CBND_BUBUN', 'POINT(' + c.lon + ' ' + c.lat + ')', 1); }).then(function (fs) { return { c: c, fs: fs }; }); p.catch(function () { }); return p; }
     function hbAddAll(L) {   /* 796 — 찾기는 동시에, 담기는 적은 순서대로 */
-      var J = L.map(hbLook), lost = [], dup = 0, n0 = HB.list.length;
+      var J = L.map(hbLook), lost = [], dup = 0, n0 = HB.list.length; HB.bat = HB.seen || {};   /* 819 — 한 번에 여러 필지면 모두 몇 필지 담겼는지로 적는다 */
       return L.reduce(function (p, q, i) { return p.then(function (ok) { return hbAdd(q, J[i]).then(function (v) { if (!v) { if (!hbEl('hbErr').hidden) lost.push(q); else dup++; } return ok || !!v; }); }); }, Promise.resolve(false)).then(function (ok) {
+        HB.bat = null;
         if (HB.map && HB.list.length) { hbFit(hbBox()); hbDraw(); hbLoad().then(hbDraw); }
         var got = HB.list.length - n0;   /* 813 — 적은 수와 담긴 수를 늘 함께 알린다 */
         if (lost.length) { HB.miss = lost.slice(); var er = hbEl('hbErr'); er.textContent = L.length + '필지 중 ' + got + '필지를 담았습니다' + (dup ? ' · 이미 담긴 땅 등 ' + dup + '곳' : '') + ' · 못 찾은 지번 ' + lost.length + '곳: ' + hbMissT() + ' — 지번을 확인해 다시 담아 주세요'; er.hidden = false; }
