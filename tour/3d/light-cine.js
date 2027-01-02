@@ -17,7 +17,7 @@ float hs(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return
 /* cam.z>0 로그 깊이, cam.z<0 보통 깊이(로그 깊이를 못 쓰는 폰) */
 float zd(vec2 uv){float d=texture2D(depthTexture,uv).r;if(cam.z<0.){float n=-cam.z;return n*cam.w/(cam.w-d*(cam.w-n));}return exp2(d*log2(cam.w-cam.z+1.))-1.+cam.z;}
 vec3 eye(vec2 uv){float z=zd(uv);return vec3((uv*2.-1.)*cam.xy*z,-z);}
-vec3 sky(float y){return mix(mix(vec3(.100,.128,.208),vec3(.020,.035,.082),1.-exp(-y*5.5))+vec3(.055,.034,.020)*exp(-y*30.),mix(vec3(.98,.50,.24),vec3(.17,.20,.40),smoothstep(0.,.55,y)),kk.y);}
+vec3 sky(float y){return mix(mix(vec3(.072,.112,.215),vec3(.010,.028,.092),1.-exp(-y*6.))+vec3(.030,.024,.022)*exp(-y*34.),mix(vec3(.98,.50,.24),vec3(.17,.20,.40),smoothstep(0.,.55,y)),kk.y);}
 /* 흐르는 색 */
 vec3 rain(float h){vec3 k=.5+.5*cos(6.28318*(h+vec3(0.,.33,.67)));return mix(vec3(dot(k,vec3(.33))),k,1.15)*1.05;}
 /* 타워 발밑에서 하늘로 쏘아 올리는 빛줄기 */
@@ -82,7 +82,7 @@ col+=wall*au*N*(vec3(1.,.60,.20)*(.12+.12*smoothstep(-1.,1.,dot(n.xy,vec2(.6,.8)
 if(lo>.5){float y=p.z-lot.w+4.,tp=clamp(y/555.,0.,1.),sd=smoothstep(.75,.3,abs(n.z)),s2=exp2(max(0.,floor(log2(fw/1.1)+.5))),fx=abs(fract(u/(3.*s2))-.5),fin=smoothstep(.30,.5,fx);
 float top=smoothstep(.86,.985,tp),lit=step(.86,hs(vec3(floor(p.z/3.9/sc),7.,sc)))*.45;
 col=mix(col,vec3(L*.16)+vec3(.030,.026,.030),sd);
-vec3 bw=vec3(1.,.93,.84)*(.150+.20*fin)*(.62+.55*exp(-y*.012)+.75*tp*tp)*(.62+.38*smoothstep(-1.,1.,dot(n.xy,normalize(vec2(-.5,.85)))));
+vec3 bw=vec3(1.,.94,.86)*(.300+.34*fin)*(.62+.55*exp(-y*.012)+.75*tp*tp)*(.62+.38*smoothstep(-1.,1.,dot(n.xy,normalize(vec2(-.5,.85)))));
 vec3 wl=mix(vec3(1.,.74,.48),vec3(1.,.92,.82),h2)*win*(step(.80,h)*(.45+.55*h2)+lit*.7);
 col+=N*sd*(bw+wl*.70+vec3(1.,.95,.88)*top*(.75+.30*fin))+N*(1.-sd)*top*vec3(.5,.42,.32);}
 if(gsm>.5){float ar=length(au2),dome=step(ar,36.)*step(42.6,ay),side=smoothstep(.85,.35,abs(n.z));vec3 wm=vec3(1.,.77,.49);
@@ -250,7 +250,7 @@ gl_FragColor=vec4(haze(mix(day(c0,p),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0
   /* [위도, 경도, 바라볼 높이m, 거리m, 방위, 숙임] */
   var GO = { '63빌딩': [37.5198, 126.9402, 125, 900, 215, -7, 14], '국회의사당': [37.5319, 126.9141, 30, 620, 300, -16, 20], '롯데타워': [37.5125, 127.1025, 130, mob ? 2500 : 2400, 160, -7, 20], '남산타워': [37.5512, 126.9882, 300, 1050, 25, -13, 170] };
   /* 823: 카메라 자리 c=[경도,위도,높이]에서 타워 꼭대기·밑동이 화면의 (x, y0~y1)에 오도록 방위·숙임·화각을 푼다 */
-  var TW = [127.10272, 37.51251, 20, 575], HOME = [127.0785, 37.5335, 230], VF = null;
+  var TW = [127.10272, 37.51251, 20, 575], HOME = [127.0655, 37.5320, 200], VF = null;
   function shape() { var q = $('vmap'), w = q && q.clientWidth || innerWidth, h = q && q.clientHeight || innerHeight; return { w: w, h: h, a: w / h }; }
   /* 영상은 화면을 꽉 채운다(넘치는 쪽은 잘림). 마지막 장면의 타워 자리가 화면 어디인지 */
   function cover() { var z = shape(), va = 1280 / 708, W = z.a > va ? z.w : z.h * va, H = z.a > va ? z.w / va : z.h, ex = W - z.w, ox = clp(.659 * W - z.w * (z.a < 1 ? .5 : .62), 0, Math.max(0, ex)); return { W: W, H: H, ox: ox, ex: ex, x: (.659 * W - ox) / z.w, y0: .024 * H / z.h, y1: .530 * H / z.h }; }
@@ -455,12 +455,12 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     var bx = $('iv'), vd = bx && bx.querySelector('video'); if (!bx || IN) return; rideStop(); var fx = bx.querySelector('canvas'), ms = bx.querySelector('span'), t0 = performance.now(), ended = 0, w0 = 0, sp = []; IN = 1;
     bx.style.display = ''; bx.style.opacity = 1; vd.style.webkitMaskImage = vd.style.maskImage = 'none'; ms.textContent = ''; vd.playbackRate = .8; try { vd.currentTime = 0; } catch (e) { } var pl = vd.play(); if (pl) pl.catch(function () { ended = 1; }); vd.onended = function () { ended = 1; }; vd.onerror = function () { ended = 1; };
     var skip = 0; bx.onclick = function () { skip = 1; };
-    function ready() { return carOn && E && now && NS && NS.ready && Date.now() > flyT && dmx > 8 && TS && TS._processingQueue.length < 5 && s.globe.tilesLoaded; }
+    function ready() { return carOn && E && now && NS && NS.ready && Date.now() > flyT && dmx > 8 && TS && (TS._processingQueue.length < 5 && s.globe.tilesLoaded || performance.now() - t0 > 30000 && dmx > 25 && TS._processingQueue.length < 14); }
     (function f(n) {
       n = performance.now(); var q = cover(), D = vd.duration || 14, k = clp(vd.currentTime / D, 0, 1), e = k * k * (3 - 2 * k); if (ended) e = 1; var ox = shape().a < 1 ? q.ox * e : q.ox; /* 세로 화면은 강변북로에서 타워 쪽으로 천천히 훑는다 */
       vd.style.width = q.W + 'px'; vd.style.height = q.H + 'px'; vd.style.left = -ox + 'px';
       if (!w0) {
-        var ok = ready(), late = n - t0 > 60000; if (ended && !ok) ms.textContent = '실제 서울로 바뀌는 중입니다'; if ((ended || skip) && !ok && !late && ready.t !== (n / 400 | 0)) { ready.t = n / 400 | 0; s.requestRender(); lights(); }
+        var ok = ready(), late = n - t0 > 50000; if (ended && !ok) ms.textContent = '실제 서울로 바뀌는 중입니다'; if ((ended || skip) && !ok && !late && ready.t !== (n / 400 | 0)) { ready.t = n / 400 | 0; s.requestRender(); lights(); }
         if ((ended || skip) && (ok || late)) { ns.forEach(clearTimeout); clearTimeout(stT); v.camera.cancelFlight(); flyT = 0; hand = 1; home(); E = pose(0); W2 = Object.assign({}, E); put(E); v.render(); lkey = ''; lights(); w0 = n + 350; ms.textContent = ''; if (skip && !ended) { vd.pause(); } }
         requestAnimationFrame(f); return;
       }
