@@ -1031,7 +1031,7 @@ function syncRange(force){
       if(!list.length){ $('#mapSt').textContent='필지 자료를 받지 못했습니다 · 확대해 보세요'; return }
       S.F.items=list; S.F.box=outBox(vb,0.35); S.F.full=list.length>=299;
       document.body.classList.toggle('has-items', list.length>0);
-      $('#mapSt').textContent=list.length+'필지 표시 중'+(S.F.full?' · 확대하면 더 정확':'');
+      mapStat(true);
       render();
     }).catch(function(){ S.F.busy=false; $('#mapSt').textContent='필지 자료를 받지 못했습니다'; });
   },force?0:420);
@@ -1084,7 +1084,14 @@ function paintSum(s){
     +tr('차이<small>전체−포함</small>',s.nOut,s.allA-s.inS,s.allVal-s.inVal)
     +(s.noVal?'<tr><td colspan="5"><small>공시지가가 없는 '+s.noVal+'필지는 총액에서 빠져 있습니다</small></td></tr>':'');
 }
+/* 808 (대표님 지시) — 지도 왼쪽 아래 글: 담고 뺄 때마다 담은 수·면적이 바로 바뀐다. 불러오는 중·못 찾음 안내가 떠 있을 때는 덮지 않는다 */
+function mapStat(force){
+  var e=$('#mapSt'); if(!force&&!/^담은 /.test(e.textContent)) return;
+  var s=sumOf(), n=(S.F.items||[]).length;
+  e.textContent=(s.nIn?'담은 '+s.nIn+'필지 · '+num(s.inS,0)+'㎡':'담은 필지 없음')+(s.nOut?' · 뺀 '+s.nOut+'필지':'')+(S.F.full?' · 화면에 너무 많음, 확대하세요':' · 화면 '+n+'필지');
+}
 function paintList(){
+  mapStat();
   var el=$('#list'), s=sumOf();
   if(!S.order.length){ el.innerHTML='<div class="empty">아직 담은 필지가 없습니다.<br>지번을 넣거나 지도에서 필지를 톡 누르세요.</div>' }
   else{
