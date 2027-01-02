@@ -83,12 +83,12 @@
       pnu: a.b_code && a.main_address_no ? a.b_code + (a.mountain_yn === 'Y' ? '2' : '1') + pad4(a.main_address_no) + pad4(a.sub_address_no) : ''
     };
   }
-  function byAddress(q) { return get('address', q).then(function (d) { return d ? shape(d, q) : null; }); }
+  function byAddress(q) { return get('address', q).then(function (d) { var r = d ? shape(d, q) : null; return r && same(q, r) ? r : null; }); }
   function byKeyword(q) {   /* 지번을 넣었는데 다른 번지가 나오면 쓰지 않는다 */
     return get('keyword', q).then(function (d) {
       if (!d) return null;
       var no = q.match(/\d+(?:-\d+)?/g), last = no && no[no.length - 1], r = shape(d, q);
-      return last && (r.addr + ' ' + (d.road_address_name || '')).split(/[^\d-]+/).indexOf(last) < 0 ? null : r;
+      return last && (r.addr + ' ' + (d.road_address_name || '')).split(/[^\d-]+/).indexOf(last) < 0 || !same(q, r) ? null : r;
     });
   }
   function mark(r, c) { if (r && c) { r.fix = { from: c.from, to: c.to }; r.q = c.q; } return r; }
@@ -100,7 +100,34 @@
     });
   }
 
-  function geo(q, vw) {
+  /* ---------- 806 — 찾은 땅이 입력한 땅인지 대조 (2027-01-02 대표님 지적) ----------
+     브이월드는 없는 번지를 물으면 비슷한 옆 땅을 '찾음'으로 준다: 성수동2가 274 → 성수동1가 274-2.
+     지번으로 물었으면 동(리·가)과 산·본번·부번이 모두 같아야 쓴다. 도로명·건물 이름으로 물은 것은 대조하지 않는다.
+     행정동으로 적은 것(장안1동·성수2가제1동)은 법정동(장안동·성수동2가)과 같다고 본다 */
+  var JB = /(?:^|\s)([가-힣][가-힣0-9·.]*(?:동|리|가|읍|면))\s*(산)?\s*(\d+)(?:\s*-\s*(\d+))?(?![\d-])(?!\s*(?:동|호|층|가|번?길|로)(?![가-힣]))/;
+  function want(q) {
+    var m = JB.exec(String(q || '').replace(/동\s+(\d)\s*가(?=\s|산|\d)/g, '동$1가').replace(/[－–—~]/g, '-').replace(/번지/g, ' '));
+    return m ? { dong: m[1], san: !!m[2], bun: +m[3], ji: +m[4] || 0 } : null;
+  }
+  function norm(t) { return String(t).replace(/(\d가)(?:제?\d*동)$/, '$1').replace(/제?[\d·.]+동$/, '동').replace(/동(?=\d가$)/, ''); }
+  function sameDong(a, b) { a = norm(a); b = norm(b); return a === b || (/동$/.test(a) && new RegExp('^' + a.slice(0, -1) + '\\d가$').test(b)); }   /* '성수동'처럼 가를 안 적은 것은 성수동1가·2가 둘 다 될 수 있다 */
+  function lotOf(r) {
+    var p = String((r && r.pnu) || ''), m; if (/^\d{19}$/.test(p)) return { san: p.charAt(10) === '2', bun: +p.slice(11, 15), ji: +p.slice(15) };
+    m = want(r && r.addr); return m;
+  }
+  function sameNo(w, l) { return !!l && w.san === l.san && w.bun === l.bun && w.ji === l.ji; }
+  function same(q, r) {
+    var w = want(q); if (!w) return true; if (!r) return false;
+    return String(r.addr || '').split(/\s+/).some(function (t) { return /(?:동|리|가|읍|면)$/.test(t) && sameDong(w.dong, t); }) && sameNo(w, lotOf(r));
+  }
+  /* 지도에서 집은 필지(pnu)까지 한 번 더 — 좌표가 옆 필지에 떨어지는 경우 */
+  function sameLot(q, c, pnu) {
+    var w = want(q), a = String((c && c.pnu) || ''); if (!w) return true;
+    return sameNo(w, lotOf({ pnu: pnu })) && (!/^\d{10}/.test(a) || a.slice(0, 10) === String(pnu).slice(0, 10));
+  }
+
+  function geo(q, vw0) {
+    function vw(x) { return vw0(x).then(function (r) { if (!same(x, r)) throw new Error('addr'); return r; }); }
     return vw(q).catch(function (e) {
       var c = cand(q);
       if (e && e.message === 'addr') {
@@ -118,7 +145,7 @@
   var LINKS = '<a href="https://www.vworld.kr/notice/serviceNotice.html" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:700;text-decoration:underline">브이월드 점검 안내 보기</a>'
     + ' <span style="white-space:nowrap">· 대체: <a href="https://map.ngii.go.kr" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:700;text-decoration:underline">국토정보플랫폼(map.ngii.go.kr)</a></span>';
   w.KTS_ADDR = {
-    cand: cand, geo: geo, links: LINKS,
+    cand: cand, geo: geo, want: want, same: same, sameLot: sameLot, links: LINKS,
     down: '브이월드(국토교통부 지도 서버)가 응답하지 않습니다 — 서버 점검 중일 수 있습니다. 잠시 뒤 다시 조회해 주세요.',
     partial: '브이월드(국토교통부 지도 서버)가 점검 중일 수 있습니다. 주소 위치는 확인했지만 지적·경사·공부 자료는 지금 받을 수 없습니다. 잠시 뒤 다시 조회하거나 국토정보플랫폼(map.ngii.go.kr)에서 확인하세요.'
   };
