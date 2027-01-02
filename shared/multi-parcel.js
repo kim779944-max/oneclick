@@ -736,6 +736,16 @@
 
     /* 698 별도 선택 — 일반건축물대장 원본 틀(갑·을): 기존 표제부/전유·공용 쪽은 그대로 두고 고를 때만.
        문서확인번호·관인·발급자·QR은 만들지 않고 참고용 표시를 유지한다. 자료 없는 칸은 비우거나 미조회. */
+    /* 816 — 한 땅의 연면적 합계. 부속건축물 면적이 주건물 연면적에 이미 들어 있으면 두 번 더하지 않는다.
+       inc: 1 들어 있음 · 0 들어 있지 않음 · -1 알 수 없음 · null 부속 없음 */
+    function bldTotal(list, flrs) {
+      var L = list || [], S9 = function (a) { return a.reduce(function (t, x) { return t + (+x.area || 0); }, 0); }, at = L.filter(function (x) { return /^부속/.test(x.atch || ''); }), all = S9(L);
+      if (!at.length || at.length === L.length) return { sum: all, inc: null };
+      var m = L.filter(function (x) { return at.indexOf(x) < 0; }), b = m[0], a9 = S9(at), inc = -1;
+      var f9 = S9((flrs || []).filter(function (x) { return b.id && String(x.mgmBldrgstPk) === String(b.id); })), near = function (p, q) { return Math.abs(p - q) < Math.max(1, q * .002); };
+      if (f9 > 0 && near(f9 + a9, b.area)) inc = 1; else if (f9 > 0 && near(f9, b.area)) inc = 0;
+      return { sum: inc === 1 ? all - a9 : all, inc: inc };
+    }
     function bldgOrigSheet(f, M, total) {
       var B = f.spec || {}, E = '- 이하여백 -', own = f.own;
       function lv(a, v) { return '<td><div class="klv"><i>' + a + '</i><span>' + cell(v == null ? '' : v) + '</span></div></td>'; }
@@ -798,9 +808,19 @@
         + '<tr>' + lv('조경면적', '') + lv('공개 공지·공개 공간의 면적', '') + lv('지붕', B.roof || '') + lv('부속건축물', B.atchCnt != null ? B.atchCnt + '동' + (B.atchArea > 0 ? ' ' + num(B.atchArea, 2) + '㎡' : '') : '') + '</tr>'
         + '<tr>' + lv('※구역', B.guyuk || zn(2)) + lv('건축선 후퇴면적', '') + lv('건축선 후퇴거리', '') + lv('특이사항', '미조회 (원본 확인)') + '</tr>'
         + '<tr>' + lv('지하수위', '') + lv('기초형식', '') + lv('설계지내력(지내력기초인 경우)', '') + lv('구조설계 해석법', '') + '</tr>');
-      var byul = 0, fl = (f.flrs || []).slice().sort(function (a, b) { return (+a.flrNo || 0) - (+b.flrNo || 0); });
+      var byul = '', fl = (f.flrs || []).slice().sort(function (a, b) { return (+a.flrNo || 0) - (+b.flrNo || 0); });
       var cur = fl.length ? fl.map(function (x) { return ['주', clean(x.flrNoNm) || (x.flrNo ? x.flrNo + '층' : '-'), clean(x.etcStrct) || clean(x.strctCdNm) || '-', clean(x.etcPurps) || clean(x.mainPurpsCdNm) || '-', +x.area ? num(+x.area, 2) : '-']; }) : f.ex;
-      if (fl.length && !f.jip && (f.list || []).length > 1) { var more7 = (f.list || []).filter(function (x) { return x !== f.spec; }).map(function (x) { return [/^부속/.test(x.atch || '') ? '부속' : '별동', [x.dn ? '지하 ' + x.dn + '층' : '', x.up ? '지상 ' + x.up + '층' : ''].filter(Boolean).join('/') || '-', x.strct || '-', (x.dong ? x.dong + ' · ' : '') + (x.purps || x.etc || '-'), x.area ? num(x.area, 2) : '-']; }); if (cur.length + more7.length <= 11) { cur = cur.concat(more7); byul = more7.length; } else cur = f.ex; }   /* 811 (대표님 검수 · 종암동 57-88) — 같은 땅의 다른 건물을 층인 것처럼 '-' 로 적던 것을 '별동' 으로 밝히고 아래에 설명을 단다 */   /* 728 — 층별 자료가 오면 제일 큰 동의 층만 실려 나머지 동이 빠졌다. 큰 동의 층 + 나머지 동을 함께, 다 못 실으면 동 목록으로 */
+      /* 816 (파라오 4차 · 태안 안면초·부안 변산초) — 811 은 줄이 많으면 구분이 '-' 인 동 목록으로 되돌아가며 설명까지 빠졌고, 부속 면적이 이미 든 연면적에도 '들어 있지 않다' 고 적었다.
+         층+다른 동이 다 들어가면 그대로, 넘치면 동별 한 줄씩(주·별동·부속). 부속이 연면적에 들었는지는 층 합계로 따져 보고, 모르면 모른다고 적는다 */
+      if (!f.jip && (f.list || []).length > 1) {
+        var bt = bldTotal(f.list, f.flrs), rest8 = f.list.filter(function (x) { return x !== B; }), kind8 = function (x) { return /^부속/.test(x.atch || '') ? '부속' : '별동'; };
+        var row8 = function (x, k) { return [k, [x.dn ? '지하 ' + x.dn + '층' : '', x.up ? '지상 ' + x.up + '층' : ''].filter(Boolean).join('/') || '-', x.strct || '-', (x.dong ? x.dong + ' · ' : '') + (x.purps || x.etc || '-'), x.area ? num(x.area, 2) : '-']; };
+        cur = (fl.length && cur.length + rest8.length <= 11 ? cur : [row8(B, '주')]).concat(rest8.map(function (x) { return row8(x, kind8(x)); }));
+        var by8 = rest8.filter(function (x) { return kind8(x) === '별동'; }), at8 = rest8.filter(function (x) { return kind8(x) === '부속'; }), ar8 = function (a) { return num(a.reduce(function (t, x) { return t + (+x.area || 0); }, 0), 2) + '㎡'; };
+        byul = '※ ' + (by8.length ? '‘별동’ ' + by8.length + '동(' + ar8(by8) + ')은 같은 땅의 다른 건물로, 위 연면적에 들어 있지 않습니다. ' : '')
+          + (at8.length ? '‘부속’ ' + at8.length + '동(' + ar8(at8) + ')은 ' + (bt.inc === 1 ? '위 연면적에 이미 들어 있습니다. ' : bt.inc === 0 ? '위 연면적에 들어 있지 않습니다. ' : '위 연면적에 들어 있는지 원본에서 확인하세요. ') : '')
+          + (bt.inc === -1 ? '' : '이 땅 건물 ' + f.list.length + '동의 연면적 합계는 ' + num(bt.sum, 2) + '㎡입니다. ') + (by8.length ? '다른 건물의 대장은 정부24에서 따로 확인하세요.' : '') + '<br>';
+      }
       var body = '', denG = cur.length <= 2 ? ' kbf-sparse' : cur.length <= 4 ? ' kbf-mid' : ' kbf-full', CAPG = 12, rowsG = Math.max(3, Math.min(CAPG, cur.length + 1)); if (cur.length > CAPG) cur = cur.slice(0, CAPG - 1).concat([['', '', '외 ' + (cur.length - CAPG + 1) + '건 — 원본 확인', '', '']]);   /* 727 — 6줄에서 말없이 잘려 7번째 동·층이 빠졌다. 12줄까지 싣고, 넘치면 몇 건 빠졌는지 적는다 */   /* 698 정정 — 현황 행 수만큼만 표를 잡고, 많을 때만 쪽에 맞춰 채운다 */
       for (var i = 0; i < rowsG; i++) {
         var r = cur[i] || ['', '', i === cur.length ? E : '', '', ''];
@@ -811,7 +831,7 @@
       return top + spec + table('kb kbo ks2' + denG, [4, 7, 14, 17, 8, 13, 19, 8, 10], body,
         tr([th('건축물 현황', 5), th('소유자 현황', 4)])
         + tr(['구분', '층별', '구조', '용도', '면적(㎡)', '성명(명칭) 주민(법인)등록번호', '주소', '소유권 지분', '변동일/변동원인'].map(function (x) { return th(x); })))
-        + '<p class="kbn">' + (byul ? '※ ‘별동·부속’은 같은 땅에 있는 다른 건물 ' + byul + '동입니다(건물 전체 면적). 위 연면적에는 들어 있지 않으니, 다른 건물의 대장은 정부24에서 따로 확인하세요.<br>' : '') + '※ 표시 항목은 총괄표제부가 있는 경우에는 기재하지 않을 수 있습니다. 소유자·특이사항 등 미조회 칸은 정부24·세움터 원본에서 확인하세요.</p>';
+        + '<p class="kbn">' + byul + '※ 표시 항목은 총괄표제부가 있는 경우에는 기재하지 않을 수 있습니다. 소유자·특이사항 등 미조회 칸은 정부24·세움터 원본에서 확인하세요.</p>';
     }
     var DRAW = {
       land: function (f, P, M, n, one) {
@@ -1624,7 +1644,7 @@
         if (!port && on.useplan && need > room) { var n3 = mm(6) * 2 + G * 2 + (B0.length ? mm(6) : noB ? mm(6) : 0), q3 = 2 + L.length * 2 + (B0.length ? 1 + B0.length : noB ? 1 : 0), r3 = Math.floor((room - n3 - mm(.6)) / q3 * 10) / 10; if (r3 >= mm(4.3) && r3 < rh) rh = r3; }   /* 813 — ①②③이 한두 줄 차이로 잘려 다음 쪽에 한 줄만 남지 않게 */
         var S0 = function (x, k) { var w0 = waitOr(x, c, c.wait.book); return w0 ? [V7(jibunOf(x, c), { bold: 1 }), V7(w0, { span: k - 1 })] : null; };
         T('① ' + ladT(c, L), L.map(function (x) { var f = facts5(c, x); return S0(x, 5) || [V7(f.jb, { bold: 1 }), V7(f.mok), V7((x.calc ? '지적도 계산 ' : '') + f.areaT, { a: 'right' }), V7(f.own), V7(f.zone === '미확인' ? '미조회' : f.zone)]; }), [.16, .1, .26, .2, .28], [B9('지번'), B9('지목'), B9('면적', { a: 'right' }), B9('소유구분'), B9('용도지역')]);
-        if (on.bldg) T('② 건축물대장', B0.map(function (x) { var b = x.bldg && !x.bldg.miss && x.bldg.list || [], m = b[0]; return S0(x, 4) || (m ? [V7(jibunOf(x, c), { bold: 1 }), V7(purp(m) + (b.length > 1 ? ' 외 ' + (b.length - 1) + '동' : '')), V7(flT(m)), V7(m.area ? (b.length > 1 ? '합계 ' : '') + sq(sum(b, function (q) { return +q.area || 0; })) : '-', { a: 'right' })] : [V7(jibunOf(x, c), { bold: 1 }), V7('', { span: 3 })]); }), [.16, .38, .22, .24], [B9('지번'), B9('주용도'), B9('층수'), B9('연면적', { a: 'right' })]);
+        if (on.bldg) T('② 건축물대장', B0.map(function (x) { var b = x.bldg && !x.bldg.miss && x.bldg.list || [], m = b[0]; return S0(x, 4) || (m ? [V7(jibunOf(x, c), { bold: 1 }), V7(purp(m) + (b.length > 1 ? ' 외 ' + (b.length - 1) + '동' : '')), V7(flT(m)), V7(m.area ? (b.length > 1 ? '합계 ' : '') + sq(bldTotal(b, c.flrs).sum) : '-', { a: 'right' })] : [V7(jibunOf(x, c), { bold: 1 }), V7('', { span: 3 })]); }), [.16, .38, .22, .24], [B9('지번'), B9('주용도'), B9('층수'), B9('연면적', { a: 'right' })]);
         if (noB) T('② 건축물대장 (' + (ms ? '미조회' : '없음') + ')', [[V7(ms ? (ms < L.length ? (L.length - ms) + '필지 건축물 없음 · ' : '') + ms + '필지 미조회 (정부24·세움터 원본 확인)' : (L.length > 1 ? L.length + '필지 모두 ' : '') + '등록된 건축물 없음')]], [1]);
         if (on.useplan) T('③ 토지이용계획', L.map(function (x) { var f = facts5(c, x), z = dedupeUses(x.use); return S0(x, 3) || (z.length ? [V7(f.jb, { bold: 1 }), V7(uniq(z.map(function (q, i) { return [cautRank(q.nm) + (q.cn === '접함' ? 60 : 0), i, q]; }).sort(function (p, q) { return p[0] - q[0] || p[1] - q[1]; }).map(function (q) { return clean(q[2].nm).replace('토지거래계약에관한허가구역', '토지거래허가구역') + (q[2].cn === '포함' ? '' : '(' + q[2].cn + ')'); })).slice(0, 2).join(' · ') + (z.length > 2 ? ' 외 ' + (z.length - 2) + '건' : '')), V7(f.lim ? f.lim.b + '% · ' + f.lim.v + '% 이하' : '-')] : [V7(f.jb, { bold: 1 }), V7('미조회 (토지이음 원본 확인)', { span: 2 })]); }), [.16, .56, .28], [B9('지번'), B9('지역·지구·구역'), B9('건폐율·용적률 한도')]);
         /* 710 — 합계는 실제로 더한 필지 수를 그대로 적는다. 한 필지라도 빠지면 '총 N필지'라고 쓰지 않는다 */

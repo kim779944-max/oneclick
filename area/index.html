@@ -602,7 +602,7 @@ function featToItem(ft,latC){
   var pr=ft.properties||{}, jp=jibunParts(pr.jibun||'');
   var bb=bboxOf(rings), geom=geomClosed(gm);
   rings.geom=geom;                                 /* 담은 필지(S.sel)는 rings 만 물려받는다 — 원본 도형도 함께 따라가게 */
-  return {pnu:pr.pnu||('x'+bb.minx.toFixed(6)+'_'+bb.miny.toFixed(6)),jibun:jp.no,jm:jp.jm,jmokHint:jp.jmokHint||'',
+  return {pnu:pr.pnu||('x'+bb.minx.toFixed(6)+'_'+bb.miny.toFixed(6)),jibun:jp.no,jm:jp.jm,jmokHint:jp.jmokHint||'',gj:+pr.jiga||0,gy:String(pr.gosi_year||''),
     addr:pr.addr||'',rings:rings,geom:geom,area:areaTurf(geom,rings,latC||(bb.miny+bb.maxy)/2),bb:bb};
 }
 /* 지적도는 임야 지번을 '산 102임'처럼 산 표시·지목 한 글자를 붙여 준다 — 지번과 지목을 떼어 낸다 */
@@ -1066,7 +1066,9 @@ function selAdd(item,state,group){
   infoPnu(pnu).then(function(o){
     var cur=S.sel[pnu]; if(!cur||!o) return;
     if(o.yongdo) cur.yongdo=o.yongdo;
-    if(o.unit){ cur.unit=o.unit; cur.year=o.year } else cur.noUnit=true;
+    if(o.unit){ cur.unit=o.unit; cur.year=o.year }
+    else if(item.gj>0){ cur.unit=item.gj; cur.year=item.gy }   /* 816 (파라오 4차 · 격포리 산 4필지) — 최근 4년 공시가 없으면 지적도에 적힌 마지막 공시지가를 쓴다(원클릭 발급과 같은 값). 기준연도를 함께 적는다 */
+    else cur.noUnit=true;
     paintList();
   });
 }
@@ -1762,7 +1764,7 @@ function sheetRows(){
     var it=S.sel[S.order[i]]; if(!it) continue;
     var a=it.official||it.area||0, unit=it.unit||0;
     var o={addr:shortAddr(it), jibun:(it.jm==='산'?'산 ':'')+(it.jibun||''), jmok:it.jmok||it.jmokHint||'',
-           yongdo:it.yongdo||'', group:it.group?gLabel(it.group):'', area:a, pyeong:pyeong(a), unit:unit, val:unit*a, tag:it.official?'공부':'도면'};
+           yongdo:it.yongdo||'', group:it.group?gLabel(it.group):'', area:a, pyeong:pyeong(a), unit:unit, year:it.year||'', val:unit*a, tag:it.official?'공부':'도면'};
     if(it.state==='in') ins.push(o); else outs.push(o);
   }
   return {ins:ins,outs:outs};
@@ -1908,7 +1910,11 @@ function drawAreaSheet(d,mp,L,pi){
     g.restore();
     cell(num(q.area,0),colAt(4),15,0);
     cell(num(q.pyeong),colAt(5),15,0);
-    cell(q.unit?num(q.unit):'—',colAt(6),15,0);
+    if(q.unit&&+q.year&&+q.year<new Date().getFullYear()-3){   /* 816 — 오래된 공시지가는 기준연도를 밑에 적는다 */
+      var c6=colAt(6); g.save(); g.textAlign='right';
+      sf(g,15,0,'#111'); g.fillText(num(q.unit),c6.x+c6.w-7,yy+rh/2-1);
+      sf(g,11,0,'#333'); g.fillText(q.year+'년 기준',c6.x+c6.w-7,yy+rh/2+15); g.restore();
+    } else cell(q.unit?num(q.unit):'—',colAt(6),15,0);
     cell(q.val?num(Math.round(q.val)):'—',colAt(7),14,0);
     if(hasG) cell(q.group||'—',colAt(8),14,0);
     yy+=rh;
