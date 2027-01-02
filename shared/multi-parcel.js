@@ -1587,6 +1587,7 @@
         out.push({ s: 'warn', label: label, name: name, todo: who + todo, caut: 1 });
       }
       function mok(u) { return String(u.mok || '').replace(/\s+/g, ''); }
+      var nb = c.noBook || []; if (nb.length) out.push({ s: 'warn', label: '주의', name: '대장 없는 땅 ' + nb.length + '곳', todo: nb.slice(0, 3).map(function (x) { return x.no; }).join(', ') + (nb.length > 3 ? ' 외 ' + (nb.length - 3) : '') + ' · 합계에서 뺌 · 구청에 대장·소유자 확인', caut: 1 });   /* 812 — 지적도에만 있는 땅 */
       CAUT.forEach(function (k) { put('주의', k[0], A.filter(function (u) { return (u.use || []).some(function (x) { return x.cn !== '접함' && k[1].test(String(x.nm || '').replace(/\s+/g, '')); }); }), k[2]); });
       if (!(c.wait && c.wait.use)) put('확인', '토지이용계획 미조회', A.filter(function (u) { return !(u.use || []).length; }), '토지이음에서 규제 확인');
       put('확인', '공유 토지', A.filter(function (u) { return +((u.lad || {}).cnrsPsnCo) > 0; }), '공유자 전원 동의·지분 확인');
@@ -1612,11 +1613,12 @@
       var fr = [.18, .34, .18, .30], bs = [], H = (many ? L : [c]).map(function (x, i) { return hasDoc(c, x, i); }), on = docAvail(c);   /* 요약 본문은 문서 선택(sel)이 아니라 자료 유무로만 켠다 — sel:{sum:true}로 부르면 본문이 통째로 비던 원인 */
       function own(k) { return L.filter(function (x, i) { return H[i][k]; }); }   /* ② 건축물대장만 — 건물이 있는 필지 */
       /* 710 — 묶음 표는 필지를 '외 N건'으로 자르지 않는다. 첫 쪽(아래 '문제·주의' 칸 위)까지 채우고 넘치면 다음 쪽 '(이어서)' */
-      function T(title, rows, f2, head) { bk.table(a, { title: title, fr: f2 || fr, rh: rh, gap: G, rows: rows, head: head, keep: 1, lim: many ? function (k) { return k ? bk.LIM : bk.LIM - mm(15.5); } : null }); }
+      var nbk = c.noBook || [], hB = mm(nbk.length ? 22 : 15.5);   /* 812 — 아래 설명 줄이 있으면 첫 쪽 표를 그만큼 일찍 끊는다 */
+      function T(title, rows, f2, head) { bk.table(a, { title: title, fr: f2 || fr, rh: rh, gap: G, rows: rows, head: head, keep: 1, lim: many ? function (k) { return k ? bk.LIM : bk.LIM - hB; } : null }); }
       if (many) {
         on.land = on.jiga = true; if (!o.sel || o.sel.useplan !== false) on.useplan = true;   /* 710 — 못 받은 필지도 표에서 빼지 않고 '미조회'로 적는다(고르지 않은 토지이용계획은 '미조회'로 만들지 않는다) */
         var noB = !on.bldg && (!o.sel || o.sel.bldg !== false), ms = noB ? L.filter(function (x) { return x.st || !x.bldg || x.bldg.miss || x.bldg.raw; }).length : 0;   /* 711 — 건물이 하나도 없어도 ②를 한 줄로 남긴다. 못 받은 필지는 '없음'으로 적지 않는다 */
-        var B0 = own('bldg'), need = mm(6) * 3 + rh * (2 + L.length * 3 + 1) + G * 2 + (B0.length ? mm(6) + rh * (1 + B0.length) + G : noB ? mm(6) + rh + G : 0), room = bk.LIM - mm(15.5) - bk.top;
+        var B0 = own('bldg'), need = mm(6) * 3 + rh * (2 + L.length * 3 + 1) + G * 2 + (B0.length ? mm(6) + rh * (1 + B0.length) + G : noB ? mm(6) + rh + G : 0), room = bk.LIM - hB - bk.top;
         if (!port && need > room) rh = Math.max(mm(4.6), Math.floor(rh * room / need * 10) / 10 - .1);   /* 살짝 넘칠 때만 줄 높이를 줄인다(글자 크기는 그대로) */
         var S0 = function (x, k) { var w0 = waitOr(x, c, c.wait.book); return w0 ? [V7(jibunOf(x, c), { bold: 1 }), V7(w0, { span: k - 1 })] : null; };
         T('① ' + ladT(c, L), L.map(function (x) { var f = facts5(c, x); return S0(x, 5) || [V7(f.jb, { bold: 1 }), V7(f.mok), V7((x.calc ? '지적도 계산 ' : '') + f.areaT, { a: 'right' }), V7(f.own), V7(f.zone === '미확인' ? '미조회' : f.zone)]; }), [.16, .1, .26, .2, .28], [B9('지번'), B9('지목'), B9('면적', { a: 'right' }), B9('소유구분'), B9('용도지역')]);
@@ -1643,7 +1645,7 @@
         if (on.deed) T('⑤ 등기부', deedRows(c));
       }
       /* 지도 · 확인할 것 */
-      var hB = mm(15.5), bot = bk.LIM - hB, ck = res.rooms.filter(function (x) { return (x.s === 'bad' || x.s === 'warn') && !(jip && XTRA.indexOf(x.key) >= 0); }).sort(function (p, q) { return (p.s === 'bad' ? 0 : 1) - (q.s === 'bad' ? 0 : 1); });
+      var bot = bk.LIM - hB, ck = res.rooms.filter(function (x) { return (x.s === 'bad' || x.s === 'warn') && !(jip && XTRA.indexOf(x.key) >= 0); }).sort(function (p, q) { return (p.s === 'bad' ? 0 : 1) - (q.s === 'bad' ? 0 : 1); });
       if (o.checks) ck = o.checks;
       var cau = cautions(c, many ? L : [c]);   /* 727 — 규제·공유는 필지를 묶어 한 줄로. 같은 뜻의 칸(문화재·군사 / 상수원·하천)은 겹치므로 뺀다 */
       ck = ck.filter(function (x) { return x.s === 'bad' || !/(문화재·군사|상수원·하천)$/.test(x.name); });
@@ -1661,6 +1663,7 @@
         sect(g, x0, bot + mm(4), '문제 · 주의'); g.strokeStyle = '#111'; g.lineWidth = 1; g.strokeRect(x0 + .5, bot + mm(6) + .5, bk.W - mm(24) - 1, mm(8) - 1);
         var left = DEF.length - res.lit, bad = res.bad.filter(function (x) { return !(jip && XTRA.indexOf(x.key) >= 0); });
         ptxt(g, o.verdict ? (ck.length ? '확인할 것 ' + ck.length + '가지' + (cauT ? ' (' + cauT + ')' : '') + '   ·   ' : '') + o.verdict.replace(/문제 \d+ · 주의 \d+\s+·\s+/, '') : ('문제 ' + nBad + ' · 주의 ' + nWarn + ' — ' + (bad.length ? bad.map(function (x) { return x.name; }).join(', ') + '부터 해결해야 합니다' : n.warn ? '문제 항목은 없고 주의 ' + nWarn + '건을 확인하세요' : left ? '조회가 끝나면 다시 확인하세요' : '걸린 항목 없음 — 원본 확인') + '   ·   자료 없음 ' + n.none + '칸' + (left ? '   ·   조회 중 ' + left + '칸' : '')), x0, bot + mm(6), bk.W - mm(24), mm(8), 20, 1);
+        if (nbk.length) ptxt(g, '※ ' + nbk.slice(0, 5).map(function (x) { return x.no; }).join(', ') + (nbk.length > 5 ? ' 외 ' + (nbk.length - 5) + '곳' : '') + ' — 지적도에는 그려져 있으나 토지·임야대장 자료가 없는 땅입니다. 필지 수·면적·공시지가 합계와 아래 서류에서 뺐습니다. 대장 유무와 소유자는 관할 구청·군청 지적 부서에 확인하세요.', x0, bot + mm(14.3), bk.W - mm(24), mm(7), 18, 1);   /* 812 (대표님 지시) — 왜 뺐는지 서류에 적는다 */
       });
       return bk;
     }
