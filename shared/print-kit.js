@@ -68,7 +68,23 @@
     D.body.appendChild(e); setTimeout(function () { e.remove(); }, 4200);
   }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  function blobOf(cv, type, q) { return new Promise(function (ok, no) { cv.toBlob(function (b) { if (b && b.size) ok(b); else no(new Error('blob')); }, type, q); }); }
+  /* 796 — 그림 압축은 뒤쪽 일꾼(worker)이 한다. toBlob 은 화면이 바쁘거나 가려지면 1초까지 밀린다. 일꾼을 못 쓰는 브라우저는 예전 방식 */
+  var ENC = null, encN = 0, encW = {};
+  function encoder() {
+    if (ENC !== null) return ENC; ENC = false;
+    try {
+      if (!g.OffscreenCanvas || !g.createImageBitmap || !g.Worker) return ENC;
+      ENC = new g.Worker(g.URL.createObjectURL(new g.Blob(['onmessage=function(e){var d=e.data,b=d.b,i=d.i;try{var c=new OffscreenCanvas(b.width,b.height);c.getContext("2d").drawImage(b,0,0);b.close();c.convertToBlob({type:d.t,quality:d.q}).then(function(r){postMessage({i:i,r:r})},function(){postMessage({i:i})})}catch(x){postMessage({i:i})}}'], { type: 'text/javascript' })));
+      ENC.onmessage = function (e) { var f = encW[e.data.i]; delete encW[e.data.i]; if (f) f(e.data.r || null); };
+      ENC.onerror = function () { var w = encW; encW = {}; ENC = false; Object.keys(w).forEach(function (k) { w[k](null); }); };
+    } catch (e) { ENC = false; }
+    return ENC;
+  }
+  function blobOf(cv, type, q) {
+    function old() { return new Promise(function (ok, no) { cv.toBlob(function (b) { if (b && b.size) ok(b); else no(new Error('blob')); }, type, q); }); }
+    if (!encoder()) return old();
+    return g.createImageBitmap(cv).then(function (b) { return new Promise(function (ok) { var i = ++encN; encW[i] = ok; ENC.postMessage({ i: i, b: b, t: type, q: q }, [b]); }); }).then(function (b) { return b && b.size ? b : old(); }, old);
+  }
   function quality(n) { return n > 40 ? 0.85 : 0.95; }
   var busy = false;
   /* 쪽을 하나씩 그려 넘기고 바로 비운다. o.step(i, n) 이 'closed' 를 던지면 조용히 멈춘다 */
@@ -185,5 +201,5 @@
   }
   function hint() { css(); return '<p class="kts-hint">' + HINT + '</p>'; }
 
-  g.KTS_PRINT = { DOCS: DOCS, KEY: KEY, load: load, save: save, pick: pick, toggle: toggle, filter: filter, panel: panel, savePdf: savePdf, savePng: savePng, print: print, htmlPages: htmlPages, hint: hint, HINT: HINT };
+  g.KTS_PRINT = { encode: blobOf, DOCS: DOCS, KEY: KEY, load: load, save: save, pick: pick, toggle: toggle, filter: filter, panel: panel, savePdf: savePdf, savePng: savePng, print: print, htmlPages: htmlPages, hint: hint, HINT: HINT };
 })(typeof window !== 'undefined' ? window : globalThis);

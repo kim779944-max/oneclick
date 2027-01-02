@@ -797,7 +797,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
 <script src="/shared/recent-addr.js?v=20261225a"></script><!--064: 최근 조회 주소-->
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20261228a"></script><!--677: PDF 파일 만들기(기기 안)-->
-<script src="/shared/print-kit.js?v=20261229a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
+<script src="/shared/print-kit.js?v=20270102a"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
 <script src="/bizcard/vendor/qrcode.js"></script><script src="/shared/multi-parcel.js?v=20270102-796"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script>
@@ -1117,13 +1117,39 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     });
   };
   K.jigaTest = function (it, CH) { var o = jigaPick(it.jiga, it.gosi, CH.pblntfPclnd, CH.stdrYear); return o.jg ? num(o.jg) + '원/㎡' + (o.yr ? ' (' + o.yr + ')' : '') : ''; };
+  /* 797 — 건축물대장 서버는 짧은 동안 몰아 물으면 한동안 429 로 거절한다. 0.25초 간격으로 줄 세우고, 거절당하면 모두 쉬었다 간다 */
+  var hubAt = 0;
+  function hubTurn() { var n = Date.now(), t = Math.max(n, hubAt); hubAt = t + 250; return t > n ? wait(t - n) : Promise.resolve(); }
+  function hubRest(ms) { hubAt = Math.max(hubAt, Date.now() + ms); }
+  /* 797 — 같은 동네(법정동) 필지가 여럿이면 동네 건축물을 통째로 받아 필지별로 나눈다(구례리 33필지: 33번 → 2번).
+     동네 건물이 너무 많거나 받은 수가 안 맞으면 null — 예전처럼 한 필지씩 묻는다 */
+  function titleBulk(pnus) {
+    var by = {}, out = {}; pnus.forEach(function (p) { var k = String(p || '').slice(0, 10); if (/^\d{19}$/.test(p)) (by[k] = by[k] || []).push(p); });
+    return Promise.all(Object.keys(by).filter(function (k) { return by[k].length > 3; }).map(function (k) {
+      function page(n) {
+        var u = 'https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo?serviceKey=' + ((window.KTS_GOV || {}).dgKey || '') + '&sigunguCd=' + k.slice(0, 5) + '&bjdongCd=' + k.slice(5) + '&_type=json&numOfRows=100&pageNo=' + n;
+        return hubTurn().then(function () { return fetch((window.KTS_GOV ? KTS_GOV.dg(u) : u), { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined }); }).then(function (r) { if (r.status === 429) hubRest(3000); return r.json(); }).then(function (j) {
+          var b = j.response && j.response.body; if (!b) throw new Error('hub'); return { t: +b.totalCount, a: [].concat((b.items && b.items.item) || []) };
+        });
+      }
+      return page(1).then(function (f) {
+        var n = Math.ceil(f.t / 100), no = [], i; if (!(f.t >= 0) || n > Math.min(by[k].length, 12)) throw new Error('many'); for (i = 2; i <= n; i++) no.push(i);
+        return pool(no, 2, page).then(function (r) {
+          var all = r.reduce(function (o, x) { return o.concat(x.a); }, f.a), m = {}; if (all.length !== f.t) throw new Error('short');
+          all.forEach(function (x) { if (!/^[01]$/.test(String(x.platGbCd))) return; var q = (String(x.platGbCd) === '1' ? '2' : '1') + ('0000' + x.bun).slice(-4) + ('0000' + x.ji).slice(-4); (m[q] = m[q] || []).push(x); });
+          by[k].forEach(function (p) { out[p] = m[p.slice(10)] || []; });
+        });
+      }).catch(function () { });
+    })).then(function () { return out; });
+  }
   function title(pnu) {
     var HUB = 'https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo', DG = ((window.KTS_GOV||{}).dgKey||'');
     var u = HUB + '?serviceKey=' + DG + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu.charAt(10) === '2' ? 1 : 0) + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&_type=json&numOfRows=30&pageNo=1';
     function go(left) {
-      return fetch((window.KTS_GOV?KTS_GOV.dg(u):u), { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined }).then(function (r) { return r.json(); }).then(function (j) {
+      var busy = 0;
+      return hubTurn().then(function () { return fetch((window.KTS_GOV?KTS_GOV.dg(u):u), { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined }); }).then(function (r) { if (r.status === 429) { busy = 1; hubRest(3000); } return r.json(); }).then(function (j) {
         var b = j.response && j.response.body; if (!b) throw new Error('hub'); return [].concat((b.items && b.items.item) || []);
-      }).catch(function (e) { if (!left) throw e; return wait(900).then(function () { return go(left - 1); }); });
+      }).catch(function (e) { if (!left) throw e; return wait(busy ? 3000 : 900).then(function () { return go(left - 1); }); });
     }
     return go(2);
   }
@@ -3630,22 +3656,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       $('#kPvX').focus({ preventScroll: true });
       build();
     }
-    /* 796 — 그림 압축은 뒤쪽 일꾼(worker)이 한다. toBlob 은 화면이 바쁘면 1초까지 밀린다. 일꾼을 못 쓰는 브라우저는 예전 방식 */
-    var ENC = null, encN = 0, encW = {};
-    function encGo() {
-      if (ENC !== null) return ENC; ENC = false;
-      try {
-        if (!g.OffscreenCanvas || !g.createImageBitmap || !g.Worker) return ENC;
-        ENC = new Worker(URL.createObjectURL(new Blob(['onmessage=function(e){var b=e.data.b,i=e.data.i;try{var c=new OffscreenCanvas(b.width,b.height);c.getContext("2d").drawImage(b,0,0);b.close();c.convertToBlob({type:"image/png"}).then(function(r){postMessage({i:i,r:r})},function(){postMessage({i:i})})}catch(x){postMessage({i:i})}}'], { type: 'text/javascript' })));
-        ENC.onmessage = function (e) { var f = encW[e.data.i]; delete encW[e.data.i]; if (f) f(e.data.r || null); };
-        ENC.onerror = function () { var w = encW; encW = {}; ENC = false; Object.keys(w).forEach(function (k) { w[k](null); }); };
-      } catch (e) { ENC = false; }
-      return ENC;
-    }
-    function blobOf(cv) {
-      function old() { return new Promise(function (ok, no) { cv.toBlob(function (b) { if (b) ok(b); else no(new Error('png')); }, 'image/png'); }); }
-      return (encGo() ? createImageBitmap(cv).then(function (b) { return new Promise(function (ok) { var i = ++encN; encW[i] = ok; ENC.postMessage({ i: i, b: b }, [b]); }); }).then(function (b) { return b || old(); }, old) : old()).then(function (b) { return { blob: b, url: URL.createObjectURL(b) }; });
-    }
+    function blobOf(cv) { return KP.encode(cv, 'image/png').then(function (b) { return { blob: b, url: URL.createObjectURL(b) }; }); }   /* 796 — 압축은 뒤쪽 일꾼이 */
     function build() {
       var me = PV, run = ++me.run, shot = $('#kPvShot'), info = $('#kPvInfo'), sv = $('#kPvSave'), pr = [sv, $('#kPvPdf'), $('#kPvPrint')], sel = me.sel && KP.pick(me.sel, me.o.avail), rg = $('#kPvRegi'), dir = me.port ? 'A4 세로' : 'A4 가로';
       function live() { return PV === me && me.run === run; }
@@ -4336,8 +4347,8 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         return h || NA;
       }, function () { it.ladMiss = 1; return NA; });
     }
-    function hbBldg(it) {
-      return title(it.pnu).then(function (a) {
+    function hbBldg(it, bulk) {
+      return (bulk || Promise.resolve({})).then(function (m) { return m[it.pnu] || title(it.pnu); }).then(function (a) {
         it.bldgMiss = 0; it.bldgTitles = a; it.bldgList = UI.bldgs(a);   /* 697 — 낱장 양식(건축물대장)에 그대로 넘긴다 */
         if (!a.length) return '<p>건축물 없음(나대지·임야)</p>';
         function html() {
@@ -4380,11 +4391,12 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       var FNAME = { land: '토지·임야대장', bldg: '건축물대장', use: '토지이용계획' }, jobs = [];
       L.forEach(function (it, i) { FK.forEach(function (k) { jobs.push([i, k]); }); });
       total = jobs.length;
+      var bulk = F.indexOf('bldg') >= 0 && L.length > 3 ? titleBulk(L.map(function (it) { return it.pnu; })) : null;   /* 797 */
       function ask(j) {
         var it = L[j[0]];
-        return FN[j[1]](it).then(function (h) { res[j[0]][j[1]] = h; }, function () { res[j[0]][j[1]] = NA; }).then(function () { done++; prog.textContent = '조회 중 ' + done + '/' + total + ' — ' + hbShort(it) + ' ' + FNAME[j[1]]; if (K.hb.onprog) K.hb.onprog(j[1], done, total); });
+        return FN[j[1]](it, bulk).then(function (h) { res[j[0]][j[1]] = h; }, function () { res[j[0]][j[1]] = NA; }).then(function () { done++; prog.textContent = '조회 중 ' + done + '/' + total + ' — ' + hbShort(it) + ' ' + FNAME[j[1]]; if (K.hb.onprog) K.hb.onprog(j[1], done, total); });
       }
-      /* 796 — 브이월드는 여섯 건씩, 건축물대장 서버는 두 건씩(셋부터는 429 로 거절한다 — 2027-01-02 실측) */
+      /* 796 — 브이월드는 여섯 건씩, 건축물대장 서버는 따로 줄을 세운다(몰아 물으면 429 로 거절한다 — 2027-01-02 실측) */
       return Promise.all([pool(jobs.filter(function (j) { return j[1] !== 'bldg'; }), 6, ask), pool(jobs.filter(function (j) { return j[1] === 'bldg'; }), 2, ask)]).then(function () {
         var jm = FK.indexOf('land') >= 0 ? L.filter(function (it) { return !it.jiga; }).length : 0;
         var jn2 = L.filter(function (it) { return !it.jiga && /미등재/.test(it.jigaWhy || ''); }).length;
