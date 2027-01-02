@@ -5,17 +5,17 @@
   'use strict';
   var Q = new URLSearchParams(location.search), LAT = +Q.get('lat'), LON = +Q.get('lon'), C, v, s, NS, mode = 'day', T = 840, LIT = 1, lit = null, tv = null, LO = null, AS = null, AR = null, AR0 = null, DBG = 0, LF = 0, LZ = 0, LT = 0, FAR0 = 0, roads = null, baseLight, K = 0, KT = 0, G = 0, play = 0, zmin = 5, zmax = 14, g0 = 0, inv = null, gv = null, top = window === parent, mob = innerWidth < 760;
   /* 한강 가운데. 그리는 범위와 길·가로등은 여기를 중심으로 잡는다 */
-  var CC = [37.5235, 127.0985], RL = mob ? 2300 : 3300, wh = null, RD = 0;
+  var CC = [37.5235, 127.0985], RL = mob ? 2300 : 3300, wh = 6.4, RD = 0;
   /* 금빛 유리로 이름난 건물만 따로 물들인다 [위도, 경도, 반경m] */
   var GOLD = [[37.5198, 126.9402, 46]];
   var FS = `
 uniform sampler2D colorTexture;uniform highp sampler2D depthTexture;varying vec2 v_textureCoordinates;
-uniform mat4 toL;uniform vec4 cam;uniform vec2 px;uniform vec4 kk;uniform vec4 gold;uniform vec4 twr;uniform float hue;uniform vec2 ql;uniform vec4 lot;uniform vec4 ctr;uniform vec4 gvm;uniform float lf;uniform float dbg;uniform vec4 sn;uniform vec4 mo;
+uniform mat4 toL;uniform vec4 cam;uniform vec2 px;uniform vec4 kk;uniform vec4 gold;uniform vec4 twr;uniform float hue;uniform vec2 ql;uniform vec4 lot;uniform vec4 ctr;uniform vec4 gvm;uniform float lf;uniform float dbg;uniform float wz;uniform vec4 sn;uniform vec4 mo;
 float hs(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 /* cam.z>0 로그 깊이, cam.z<0 보통 깊이(로그 깊이를 못 쓰는 폰) */
 float zd(vec2 uv){float d=texture2D(depthTexture,uv).r;if(cam.z<0.){float n=-cam.z;return n*cam.w/(cam.w-d*(cam.w-n));}return exp2(d*log2(cam.w-cam.z+1.))-1.+cam.z;}
 vec3 eye(vec2 uv){float z=zd(uv);return vec3((uv*2.-1.)*cam.xy*z,-z);}
-vec3 sky(float y){return mix(mix(vec3(.058,.072,.118),vec3(.012,.020,.048),1.-exp(-y*5.))+vec3(.060,.040,.030)*exp(-y*26.),mix(vec3(.98,.50,.24),vec3(.17,.20,.40),smoothstep(0.,.55,y)),kk.y);}
+vec3 sky(float y){return mix(mix(vec3(.100,.128,.208),vec3(.020,.035,.082),1.-exp(-y*5.5))+vec3(.055,.034,.020)*exp(-y*30.),mix(vec3(.98,.50,.24),vec3(.17,.20,.40),smoothstep(0.,.55,y)),kk.y);}
 /* 흐르는 색 */
 vec3 rain(float h){vec3 k=.5+.5*cos(6.28318*(h+vec3(0.,.33,.67)));return mix(vec3(dot(k,vec3(.33))),k,1.15)*1.05;}
 /* 타워 발밑에서 하늘로 쏘아 올리는 빛줄기 */
@@ -56,7 +56,7 @@ e=eye(uv);vec3 r=eye(uv+vec2(px.x,0.)),l=eye(uv-vec2(px.x,0.)),t=eye(uv+vec2(0.,
 vec3 dx=abs(r.z-e.z)<abs(e.z-l.z)?r-e:e-l,dy=abs(t.z-e.z)<abs(e.z-b.z)?t-e:e-b;
 vec3 n=normalize(mat3(toL)*cross(dx,dy));p=(toL*vec4(e,1.)).xyz;float dist=-e.z,D=kk.y;
 wall=smoothstep(.45,.25,abs(n.z))*step(kk.z,p.z)*step(dist,9000.);
-vec3 col=mix(mix(c*vec3(.060,.078,.115)+vec3(.004,.007,.015),c*vec3(.046,.054,.076)+vec3(.007,.010,.018)+vec3(.060,.034,.014)*exp(-max(p.z-kk.z,0.)*.075),wall),c*vec3(.78,.55,.50)+vec3(.06,.028,.025),D);
+vec3 col=mix(mix(c*vec3(.085,.112,.165)+vec3(.006,.011,.022),c*vec3(.070,.086,.128)+vec3(.010,.015,.028)+vec3(.060,.034,.014)*exp(-max(p.z-kk.z,0.)*.075),wall),c*vec3(.78,.55,.50)+vec3(.06,.028,.025),D);
 float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),grey=(1.-smoothstep(.03,.15,mx-mn))*smoothstep(.2,.5,L)*(1.-wall);
 float N=1.-D*.30;
 col+=grey*vec3(.085,.046,.018)*step(p.z,gold.w)*N*smoothstep(7000.,900.,dist);
@@ -72,9 +72,9 @@ float sc=exp2(max(0.,floor(log2(fw/1.5)+.5)));vec2 g=vec2(u/mix(3.2,2.4,au),p.z/
 float cr=.82;
 float win=smoothstep(.14,.24,f.x)*smoothstep(.86,.76,f.x)*smoothstep(.2,.3,f.y)*smoothstep(.85,.75,f.y);
 vec3 q=vec3(id,a*7.+sc);float h=hs(q),h2=hs(q+17.3),blk=hs(vec3(floor(p.xy/60.),3.));
-float cool=step(.60,hs(vec3(floor(p.xy/110.),11.)));float on=step(1.-mix(.07+.24*blk*blk,.82,au)*mix(kk.w,1.,au*.6),h);on=max(on,step(.90,hs(vec3(id.y,a*3.,floor(blk*50.))))*step(.30,h)*cool*(1.-au));
+float cool=step(.60,hs(vec3(floor(p.xy/110.),11.)));float on=step(1.-mix(.13+.34*blk*blk,.82,au)*mix(kk.w,1.,au*.6),h);on=max(on,step(.90,hs(vec3(id.y,a*3.,floor(blk*50.))))*step(.30,h)*cool*(1.-au));
 vec3 lc=mix(mix(vec3(1.,.66,.32),vec3(1.,.88,.68),h2),vec3(.80,.90,1.),max(step(.90,hs(q+5.1)),cool*.85)*(1.-au));lc=mix(lc,vec3(1.,.64,.25),au*.7);
-col+=wall*lc*mix(mix(.022,.44,au)*kk.w,win*on*mix(.34+1.25*h2*h2*h2,.65+.85*h2,au),cr)*mix(1.,1.2,au)*N*(1.-tw)*(1.-lo)*(1.-.72*gsm);
+col+=wall*lc*mix(mix(.022,.44,au)*kk.w,win*on*mix(.42+1.35*h2*h2*h2,.65+.85*h2,au),cr)*mix(1.,1.2,au)*N*(1.-tw)*(1.-lo)*(1.-.72*gsm);
 /* 63빌딩: 금빛 유리 몸체에 도는 빛 */
 col+=wall*au*N*(vec3(1.,.60,.20)*(.12+.12*smoothstep(-1.,1.,dot(n.xy,vec2(.6,.8))))*(.75+.6*exp(-max(p.z,0.)*.012))+vec3(1.,.73,.32)*win*step(.30,h)*.24);
 if(lo>.5){float y=p.z-lot.w+4.,tp=clamp(y/555.,0.,1.),sd=smoothstep(.75,.3,abs(n.z)),s2=exp2(max(0.,floor(log2(fw/1.1)+.5))),fx=abs(fract(u/(3.*s2))-.5),fin=smoothstep(.30,.5,fx);
@@ -82,7 +82,7 @@ float top=smoothstep(.86,.985,tp),lit=step(.86,hs(vec3(floor(p.z/3.9/sc),7.,sc))
 col=mix(col,vec3(L*.16)+vec3(.030,.026,.030),sd);
 vec3 bw=vec3(1.,.93,.84)*(.150+.20*fin)*(.62+.55*exp(-y*.012)+.75*tp*tp)*(.62+.38*smoothstep(-1.,1.,dot(n.xy,normalize(vec2(-.5,.85)))));
 vec3 wl=mix(vec3(1.,.74,.48),vec3(1.,.92,.82),h2)*win*(step(.80,h)*(.45+.55*h2)+lit*.7);
-col+=N*sd*(bw+wl*.70+vec3(1.,.95,.88)*top*(.52+.30*fin))+N*(1.-sd)*top*vec3(.5,.42,.32);}
+col+=N*sd*(bw+wl*.70+vec3(1.,.95,.88)*top*(.75+.30*fin))+N*(1.-sd)*top*vec3(.5,.42,.32);}
 if(gsm>.5){float ar=length(au2),dome=step(ar,36.)*step(42.6,ay),side=smoothstep(.85,.35,abs(n.z));vec3 wm=vec3(1.,.77,.49);
 float body=1.-dome,up1=exp(-max(ay-3.,0.)*.036),pil=max(smoothstep(39.5,41.,abs(au2.y)),smoothstep(63.,65.,abs(au2.x)))*step(ay,38.5);
 /* 지붕·단의 푸른 기운을 빼고, 기둥은 밑에서 올려 비추고, 안쪽 벽은 옅게, 처마는 한 줄로 */
@@ -131,19 +131,19 @@ float a=atan(n.y,n.x),u=dot(p.xy,vec2(-sin(a),cos(a))),nr=smoothstep(1100.,420.,
 g*=1.-nr*.13*smoothstep(.28,.44,abs(fract((p.z-kk.z)/3.7)-.5));g*=1.-nr*.07*smoothstep(.34,.47,abs(fract(u/3.)-.5));
 g*=.97+.06*hs(vec3(floor((p.z-kk.z)/3.7),floor(u/3.),3.));
 return mix(o,g,wl*smoothstep(8.,14.,p.z-kk.z));}
-void main(){vec2 uv=v_textureCoordinates;if(dbg>.5){float dz=texture2D(depthTexture,uv).r>=1.?1.:clamp(log(max(length(eye(uv)),41.)/40.)/4.6,0.,.985);vec3 c=texture2D(colorTexture,uv).rgb,p=(toL*vec4(eye(uv),1.)).xyz;float w=0.,L=dot(c,vec3(.3,.59,.11));gl_FragColor=vec4(dz,(dz<1.&&(w<.1&&L<.34&&c.r<c.g*1.02&&c.b>c.g*.86&&p.z<WZ))?1.:0.,0.,1.);return;}vec3 e,p,c,c0=texture2D(colorTexture,uv).rgb;float w;
+void main(){vec2 uv=v_textureCoordinates;if(dbg>.5){float dz=texture2D(depthTexture,uv).r>=1.?1.:clamp(log(max(length(eye(uv)),41.)/40.)/4.6,0.,.985);vec3 c=texture2D(colorTexture,uv).rgb,p=(toL*vec4(eye(uv),1.)).xyz;float w=0.,L=dot(c,vec3(.3,.59,.11));gl_FragColor=vec4(dz,(dz<1.&&(w<.1&&L<.45&&p.z+dot(p.xy,p.xy)/12742000.<wz))?1.:0.,0.,1.);return;}vec3 e,p,c,c0=texture2D(colorTexture,uv).rgb;float w;
 float lk=clamp(min(c0.r,c0.b)-c0.g,0.,1.);if(lk>.30&&abs(c0.r-c0.b)<.12&&(ctr.w>1e5||texture2D(depthTexture,uv).r<1.)){e=eye(uv);p=(toL*vec4(e,1.)).xyz;c=mix(vec3(.10,.085,.075),mix(vec3(.105,.066,.036),vec3(.95,.70,.40)*(1.-kk.y*.12),smoothstep(.55,.95,lk)),kk.x);gl_FragColor=vec4(ctr.w<1e5&&texture2D(depthTexture,uv).r<1.?haze(c,-e.z,p,e):c,1.);return;}
 if(texture2D(depthTexture,uv).r>=1.){vec3 rd=mat3(toL)*normalize(vec3((uv*2.-1.)*cam.xy,-1.));if(cam.w<19000.)c0=mix(vec3(.80,.89,.92),vec3(.36,.58,.79),smoothstep(0.,.42,rd.z));if(ctr.w<1e5){gl_FragColor=vec4(mist(rd,1.)+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(rd),1e6)*(1.-.5*kk.y)*kk.x,1.);return;}gl_FragColor=vec4(mix(c0,skr(rd)+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(rd),1e6)*(1.-.5*kk.y),kk.x),1.);return;}
 if(kk.x<=0.){e=eye(uv);gl_FragColor=vec4(haze(day(c0,(toL*vec4(e,1.)).xyz),-e.z,(toL*vec4(e,1.)).xyz,e),1.);return;}
 vec3 col=shade(uv,e,p,w,c);float L=dot(c,vec3(.3,.59,.11));
-if(ql.y>1.&&(w<.1&&L<.34&&c.r<c.g*1.02&&c.b>c.g*.86&&p.z<WZ)){
+if(ql.y>1.&&(w<.1&&L<.45&&p.z+dot(p.xy,p.xy)/12742000.<wz)){
 vec3 up=normalize(vec3(toL[0].z,toL[1].z,toL[2].z)),V=normalize(e);
 vec2 rp=vec2(hs(vec3(floor(p.xy*vec2(.5,.5)),1.)),hs(vec3(floor(p.xy*.5),2.)))-.5;
 vec3 fwd=normalize(V-up*dot(V,up));vec3 up2=normalize(up+rp.x*cross(fwd,up)*.006+(rp.y+.35*sin(p.x*.21+p.y*.33+hue*1.1))*fwd*.045);vec3 R=reflect(V,up2);
 vec3 rl=skr(mat3(toL)*R);float t=5.,fr=.18+.62*pow(1.-max(dot(-V,up),0.),3.);
 for(int i=0;i<30;i++){if(float(i)>=ql.y)break;vec3 s=e+R*t;if(s.z>-1.)break;vec2 su=s.xy/(-s.z)/cam.xy*.5+.5;if(su.x<0.||su.x>1.||su.y>1.||su.y<0.)break;
 float z=zd(su);if(-s.z>z+1.&&-s.z<z+6.+t*.30){vec3 a1,a2,a4;float a3;rl=shade(su,a1,a2,a3,a4);break;}t*=(ql.y>20.?1.21:1.42);}
-col=mix(vec3(.006,.011,.024),rl*1.15,fr);}
+col=mix(vec3(.010,.020,.044),rl*1.2,fr);}
 gl_FragColor=vec4(haze(mix(day(c0,p),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0.,1.)).xyz,normalize(mat3(toL)*e),length(e))*(1.-.5*kk.y)*kk.x,1.);}`;
   var css = document.createElement('style');
   css.textContent = 'html.see #lt,html.see .dt-api-map--tool,html.lm .dt-api-map--tool,html.see #lz,html:not(.lm) #lz,html:not(.ctl) #lz,html.see #lo,html:not(.lm) #lo,html.lm #footer3d{display:none!important}#lc{font:400 10px/1.2 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#b9c7db;opacity:.7;text-align:right;padding:2px 2px 0}#lz{position:absolute;right:10px;bottom:calc(var(--lb,0px) + 64px);z-index:49;display:grid;grid-template-columns:46px 46px;gap:8px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#lo{position:absolute;right:10px;bottom:calc(var(--lb,0px) + 10px);z-index:49;width:46px;height:46px;border:1px solid #22324e;border-radius:12px;background:#0b1526a6;color:#e9effb;font:700 12px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer;touch-action:manipulation;padding:0}html.ctl #lo{border-color:#ff6b00;color:#ffa347}#lz button{width:46px;height:46px;border:1px solid #22324e;border-radius:12px;background:#0b1526c4;color:#e9effb;font:700 20px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer;touch-action:manipulation;padding:0}#lz #l0,#lz #lq{font-size:12px;line-height:1.35}#lz #lu,#lz #ld{font-size:15px}#lz #lq{font-size:11px;line-height:1.22}#lq span{display:block;opacity:.42}#lq span.on{opacity:1;color:#ffa347}#lz #lq:active span{color:#fff}#lz button:active{background:#ff6b00}#lw{position:absolute;left:10px;bottom:46px;z-index:51;min-height:44px;padding:0 16px;border:1px solid #22324e;border-radius:22px;background:#0b1526b8;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;cursor:pointer}html:not(.see) #lw{display:none}' + '#vmap{bottom:var(--lb,0px)!important;height:auto!important}html,body{touch-action:none;overscroll-behavior:none}#lt{touch-action:manipulation;position:absolute;left:0;right:0;bottom:0;z-index:50;background:#0f1c30;border-top:1px solid #22324e;color:#e9effb;font:600 13px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:6px 8px;box-sizing:border-box}' +
@@ -245,7 +245,7 @@ gl_FragColor=vec4(haze(mix(day(c0,p),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0
     if (!road.at || Math.hypot((la - road.at[0]) * 110950, (lo - road.at[1]) * 88000) > 700) { road.at = [la, lo]; road(la, lo); } s.requestRender();
   }
   /* [위도, 경도, 바라볼 높이m, 거리m, 방위, 숙임] */
-  var GO = { '63빌딩': [37.5198, 126.9402, 125, 900, 215, -7, 14], '국회의사당': [37.5319, 126.9141, 30, 620, 300, -16, 20], '롯데타워': [37.5125, 127.1025, 130, mob ? 2700 : 2950, 166, -7.5, 20], '남산타워': [37.5512, 126.9882, 300, 1050, 25, -13, 170] };
+  var GO = { '63빌딩': [37.5198, 126.9402, 125, 900, 215, -7, 14], '국회의사당': [37.5319, 126.9141, 30, 620, 300, -16, 20], '롯데타워': [37.5125, 127.1025, 130, mob ? 2700 : 2550, 160, -7, 20], '남산타워': [37.5512, 126.9882, 300, 1050, 25, -13, 170] };
   /* 명소를 (방위, 거리)에서 바라본다. 브이월드는 화면이 움직여야 건물을 보내 주므로, 도착 뒤에도 몇 번 다가갔다 온다 */
   var now = null, ns = [], again = 0;
   /* 브이월드가 첫 신호를 놓쳐 건물이 하나도 안 들어왔으면 다시 부른다(두 번까지) */
@@ -363,8 +363,8 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     /* 남산이 보이는 밤에는 멈춰 있어도 타워 색이 흐른다 */
     setInterval(function () { if (!play && !document.hidden && !tou && flow()) { if (mob) beat(); s.requestRender(); } }, mob ? 320 : 60);
     if (!SN) dusk(); var M = new C.Matrix4(), P = new C.Cartesian2(), W = new C.Cartesian4(), KK = new C.Cartesian4();
-    NS = new C.PostProcessStage({ fragmentShader: '#define OCT ' + (mob ? 4 : 6) + '\n#define WZ -6.\n' + FS, uniforms: {
-      sn: function () { SN.w = mode === 'dusk' || mode === 'auto' ? 1 : 0; return SN; }, mo: function () { return MN; }, gold: function () { return gv; }, twr: function () { return tv; }, lot: function () { return LO; }, ctr: function () { return area() || AR0; }, gvm: function () { return AS; }, lf: function () { return LF; }, dbg: function () { return DBG; }, ql: function () { return QL; }, hue: function () { return performance.now() / 1000 % 3600; }, toL: function () { return C.Matrix4.multiplyTransformation(inv, v.camera.inverseViewMatrix, M); },
+    NS = new C.PostProcessStage({ fragmentShader: '#define OCT ' + (mob ? 4 : 6) + '\n' + FS, uniforms: {
+      sn: function () { SN.w = mode === 'dusk' || mode === 'auto' ? 1 : 0; return SN; }, mo: function () { return MN; }, gold: function () { return gv; }, twr: function () { return tv; }, lot: function () { return LO; }, ctr: function () { return area() || AR0; }, gvm: function () { return AS; }, lf: function () { return LF; }, wz: function () { return wh + 1.1 - g0; }, dbg: function () { return DBG; }, ql: function () { return QL; }, hue: function () { return performance.now() / 1000 % 3600; }, toL: function () { return C.Matrix4.multiplyTransformation(inv, v.camera.inverseViewMatrix, M); },
       kk: function () { KK.x = K; KK.y = G; KK.z = zmin; KK.w = LIT; return KK; },
       px: function () { P.x = 1 / s.drawingBufferWidth; P.y = 1 / s.drawingBufferHeight; return P; },
       cam: function () { var f = v.camera.frustum, l = s._view.frustumCommandsList[0]; W.y = Math.tan(f.fovy / 2); W.x = W.y * f.aspectRatio; W.z = (l ? l.near : .1) * (s.logarithmicDepthBuffer ? 1 : -1); W.w = l ? l.far : 5e5; return W; } } });
@@ -536,9 +536,9 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     var ty = Math.tan(c.frustum.fovy / 2), tx = ty * W / H; LA.k = function (o) { var a = (o.x / W * 2 - 1) * tx, b = (o.y / H * 2 - 1) * ty; return Math.sqrt(1 + a * a + b * b); }; LA.f = H / (2 * ty); LA.dim = 1 - .45 * G;
     var x = LA[0].getContext('2d'), a = {}, b = {}; x.setTransform(R, 0, 0, R, 0, 0); x.clearRect(0, 0, W, H); x.globalCompositeOperation = 'lighter'; x.lineCap = 'butt';
     /* 길바닥에 번지는 옅은 빛 */
-    roads.L.forEach(function (k) { if (!k.big && !k.br) return; for (var i = 1; i < k.P.length; i++) { var u = k.P[i - 1], w = k.P[i], f = clp((RL - w.r) / 900, 0, 1); if (!f) continue; var u1 = pj(u.w, a), w1 = pj(w.w, b); if (!u1 && !w1 || a.d < 5 || b.d < 5) continue; if (!seen(a) || !seen(b)) continue; x.strokeStyle = 'rgba(255,140,58,' + ((k.hw ? .16 : .10) * f).toFixed(3) + ')'; x.lineWidth = clp((k.hw ? 20 : 12) * LA.f / b.d, 1, 22); x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke();
+    roads.L.forEach(function (k) { if (!k.big && !k.br) return; for (var i = 1; i < k.P.length; i++) { var u = k.P[i - 1], w = k.P[i], f = clp((RL - w.r) / 900, 0, 1); if (!f) continue; var u1 = pj(u.w, a), w1 = pj(w.w, b); if (!u1 && !w1 || a.d < 5 || b.d < 5) continue; if (!seen(a) || !seen(b)) continue; x.strokeStyle = 'rgba(255,140,58,' + ((k.hw ? .10 : .09) * f).toFixed(3) + ')'; x.lineWidth = clp((k.hw ? 20 : 12) * LA.f / b.d, 1, 22); x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke();
       /* 긴 노출로 찍은 듯한 차량 빛줄기: 다가오는 쪽은 흰빛, 멀어지는 쪽은 붉은빛 */
-      var wt = b.d < a.d, lw = clp((k.hw ? 3.4 : 2) * LA.f / b.d, .6, 5); x.strokeStyle = wt ? 'rgba(255,222,172,' + ((k.hw ? .62 : .26) * f).toFixed(3) + ')' : 'rgba(255,48,26,' + ((k.hw ? .66 : .26) * f).toFixed(3) + ')'; x.lineWidth = lw; x.stroke(); if (k.hw) { x.strokeStyle = wt ? 'rgba(255,240,214,' + (.45 * f).toFixed(3) + ')' : 'rgba(255,110,70,' + (.40 * f).toFixed(3) + ')'; x.lineWidth = lw * .35; x.stroke(); } } });
+      var wt = b.d < a.d, lw = clp((k.hw ? 2.8 : 1.8) * LA.f / b.d, .6, 5); x.strokeStyle = wt ? 'rgba(255,222,172,' + ((k.hw ? .50 : .26) * f).toFixed(3) + ')' : 'rgba(255,48,26,' + ((k.hw ? .60 : .26) * f).toFixed(3) + ')'; x.lineWidth = lw; x.stroke(); if (k.hw) { x.strokeStyle = wt ? 'rgba(255,240,214,' + (.45 * f).toFixed(3) + ')' : 'rgba(255,110,70,' + (.40 * f).toFixed(3) + ')'; x.lineWidth = lw * .35; x.stroke(); } } });
     /* 가로등 */
     roads.H.forEach(function (q) { var f = clp((RL - q.r) / 900, 0, 1); if (!f || !pj(q.w, a) || !seen(a)) return; var z = clp([5, 5.5, 7.5, 8][q.t] * LA.f / a.d, 1.7, 15); x.globalAlpha = [.55, .6, .85, .9][q.t] * f * LA.dim; x.drawImage(SP.l, a.x - z, a.y - z, z * 2, z * 2); });
     /* 63빌딩 둘레에 번지는 금빛 */
