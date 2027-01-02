@@ -753,8 +753,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       <div class="hb-grp">
         <b>무료로 보기</b>
         <small>공공자료 참고용이에요. 산 번지를 담으면 임야대장과 임야도가 저절로 켜져요.</small>
-        <div class="hx-grid"><label class="hb-ck" for="hbF-toji"><input type="checkbox" id="hbF-toji" checked><span>토지대장</span><em>0원</em></label><label class="hb-ck" for="hbF-imya"><input type="checkbox" id="hbF-imya"><span>임야대장</span><em>0원</em></label><label class="hb-ck" for="hbF-bldg"><input type="checkbox" id="hbF-bldg" checked><span>건축물대장</span><em>0원</em></label><label class="hb-ck" for="hbF-use"><input type="checkbox" id="hbF-use" checked><span>토지이용계획</span><em>0원</em></label><label class="hb-ck" for="hbF-jijeok"><input type="checkbox" id="hbF-jijeok" checked><span>지적도</span><em>0원</em></label><label class="hb-ck" for="hbF-imdo"><input type="checkbox" id="hbF-imdo"><span>임야도</span><em>0원</em></label><label class="hb-ck" for="hbF-air"><input type="checkbox" id="hbF-air" checked><span>항공지도</span><em>0원</em></label></div>
-        <p class="hx-hint" id="hbAirSay" hidden></p>
+        <div class="hx-grid"><label class="hb-ck" for="hbF-toji"><input type="checkbox" id="hbF-toji" checked><span>토지대장</span><em>0원</em></label><label class="hb-ck" for="hbF-imya"><input type="checkbox" id="hbF-imya"><span>임야대장</span><em>0원</em></label><label class="hb-ck" for="hbF-bldg"><input type="checkbox" id="hbF-bldg" checked><span>건축물대장</span><em>0원</em></label><label class="hb-ck" for="hbF-use"><input type="checkbox" id="hbF-use" checked><span>토지이용계획</span><em>0원</em></label><label class="hb-ck" for="hbF-jijeok"><input type="checkbox" id="hbF-jijeok" checked><span>지적도</span><em>0원</em></label><label class="hb-ck" for="hbF-imdo"><input type="checkbox" id="hbF-imdo"><span>임야도</span><em>0원</em></label></div>
       </div>
       <details class="hb-grp hx-paid" id="hbPaidBox">
         <summary><b>직인 찍힌 정식 발급 <em>유료</em></b><span>필요할 때만 펼치세요</span></summary>
@@ -4135,8 +4134,6 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     var HB_PAID = { deed: '등기부등본', bldg: '건축물대장(세움터)', land: '토지·임야대장', map: '지적도·임야도', use: '토지이용계획확인원(정부24)' };
     function hbEl(id) { return document.getElementById(id); }
     function hbChecked(pre, keys) { return keys.filter(function (k) { var e = hbEl(pre + k); return !!(e && e.checked); }); }
-    /* 815 (시야) — 항공지도를 뺄 수 있게: 필지마다 한 쪽이라 50필지면 50쪽이 저절로 붙고 파일이 무거웠다. 처음에는 지금처럼 켜 둔다 */
-    function hbAir() { var e = hbEl('hbF-air'); return !e || e.checked; }
     function hbFree() { return hbChecked('hbF-', ['toji', 'imya', 'bldg', 'use', 'jijeok', 'imdo']); }
     function hbPaid() { return hbChecked('hbP-', ['deed', 'bldg', 'land', 'map', 'use']); }
     function hbTotal() { var n2 = HB.list.length; return hbPaid().reduce(function (t, k) { return t + n2 * HB_PRICE[k]; }, 0); }
@@ -4151,8 +4148,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       var n2 = HB.list.length, F = hbFree(), Pd = hbPaid(), tot = hbTotal(), docs = F.length + Pd.length;
       var outEl = hbEl('hbOut'); if (outEl) { var ol = F.map(function (k) { return HB_FREE[k] + (k === 'toji' || k === 'jijeok' ? ' (일반 번지)' : k === 'imya' || k === 'imdo' ? ' (산 번지)' : k === 'bldg' ? ' (없으면 없음 안내)' : ''); }).concat(Pd.map(function (k) { return HB_PAID[k] + (HB.payOn ? ' (유료)' : ' (유료 예정)'); })); outEl.innerHTML = '<b>② 실제로 나오는 것</b>' + (ol.length ? '<ol>' + ol.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' : '<p>체크한 서류가 없습니다</p>'); }
       /* 813 — 담은 필지나 서류가 바뀌면 지난번 조회·저장 글('40필지 × …', 'PDF 32쪽 저장')을 지운다 */
-      var sg = HB.list.map(function (it) { return it.pnu; }).join() + '|' + F.join() + '|' + hbAir(); if (!HB.run && HB.sg !== undefined && HB.sg !== sg) hbEl('hbProg').textContent = ''; HB.sg = sg;
-      var as = hbEl('hbAirSay'); if (as) { as.hidden = !(n2 > 10 && hbAir()); as.textContent = '항공지도는 필지마다 한 쪽이라 ' + n2 + '쪽이 들어갑니다. 손님께 보낼 파일을 가볍게 하려면 항공지도를 빼세요.'; }
+      var sg = HB.list.map(function (it) { return it.pnu; }).join() + '|' + F.join(); if (!HB.run && HB.sg !== undefined && HB.sg !== sg) hbEl('hbProg').textContent = ''; HB.sg = sg;
       if (!keep) HB.st = !n2 || !docs ? 'idle' : Pd.length ? 'paid-wait' : 'ready';
       D.hbParcels = n2; D.hbFree = F.length; D.hbPaid = Pd.length; D.hbTotal = tot; D.hbState = HB.st;
       var area = HB.list.reduce(function (t, it) { return t + (it.area || 0); }, 0);
@@ -4650,7 +4646,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       c.around = U;   /* 698 — 확인도면에 같은 묶음의 다른 필지 경계도 함께 */
       var keys = ['land', 'bldg', 'useplan'].filter(function (k, i) { return [q.land, q.bldg, q.useplan][i]; });
       /* 726 — 지적도 장과 항공(위성) 장을 각각 별도로 넣는다. 인쇄 설정에서 고른 지도가 먼저 */
-      var mk = []; if (HB.jijeok) mk.push('jijeok'); if (hbAir()) mk.push('air'); if (PMAP.kind === 'sat') mk.reverse(); keys = keys.concat(mk);
+      var mk = []; if (HB.jijeok) mk.push('jijeok'); mk.push('air'); if (PMAP.kind === 'sat') mk.reverse(); keys = keys.concat(mk);
       if (only) keys = keys.filter(function (k) { return k === only; });
       return hbDocPages(c, keys).then(function (d) { return sum.concat(d); });
     }
@@ -4660,7 +4656,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       function has() { return Array.prototype.some.call(arguments, function (k) { return F.indexOf(k) >= 0; }); }
       function say(k) { return function () { var a = k.map(function (q) { return N[q]; }).filter(Boolean), d = 0, t = 0; a.forEach(function (v) { d += v[0]; t += v[1]; }); return t && d < t ? d + '/' + t : '만드는 중'; }; }
       function one(key, name, k) { return { key: key, name: name, say: say(k), ready: Promise.all(k.map(function (q) { return y[q] || ok; })), pages: function () { return hbPages(key); } }; }
-      var mk = []; if (HB.jijeok) mk.push(one('jijeok', '지적도', ['land', 'use'])); if (hbAir()) mk.push(one('air', '항공지도', ['land', 'use'])); if (PMAP.kind === 'sat') mk.reverse();
+      var mk = []; if (HB.jijeok) mk.push(one('jijeok', '지적도', ['land', 'use'])); mk.push(one('air', '항공지도', ['land', 'use'])); if (PMAP.kind === 'sat') mk.reverse();
       return [one('sum', '5대 요약', ['land', 'use', 'bldg'])].concat(has('toji', 'imya') ? [one('land', '토지·임야대장', ['land', 'use'])] : [], has('bldg') ? [one('bldg', '건축물대장', ['bldg', 'use'])] : [], has('use') ? [one('useplan', '토지이용계획', ['land', 'use'])] : [], mk);
     }
     /* 698 — 2~6쪽: 064 실물 양식(01 토지·임야대장 → 02 건축물대장 → 04 토지이용계획확인서) · 자료 없는 서류는 쪽을 만들지 않는다(건축물 없는 필지는 자동 생략) */
