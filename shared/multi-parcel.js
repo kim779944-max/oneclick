@@ -572,14 +572,14 @@
         if (!L.length) return { none: (u.useMiss ? NA : '자료 없음') + ' — 토지이음(eum.go.kr)에서 확인하세요.' };
         var z = [[], [], []];
         L.forEach(function (x) { if (x.law === '국토법') z[isZone(x.nm) ? 0 : /지구$/.test(clean(x.nm)) ? 1 : 2].push(clean(x.nm) + (x.cn === '포함' ? '' : ' (' + x.cn + ')')); });
-        return { u: u, title: '토지이용계획확인서', rings: u.rings || (c.mode !== 'multi' && !i ? c.rings : null), around: c.around || [], mapImg: /^data:image\//.test(u.planImg || '') ? u.planImg : '', mapScale: +u.planScale || 0, mapLegend: u.planLegend || null, uses: L, no: jibunOf(u, c), site: siteOf(u, c), z: z, etc: L.filter(function (x) { return x.law !== '국토법'; }) };   /* 698 — 묶음 확인도면에도 같은 묶음 다른 필지 경계를 함께 */
+        return { u: u, title: '토지이용계획확인서', rings: u.rings || (c.mode !== 'multi' && !i ? c.rings : null), around: c.around || [], mapImg: /^(data:image\/|blob:)/.test(u.planImg || '') ? u.planImg : '', mapScale: +u.planScale || 0, mapLegend: u.planLegend || null, uses: L, no: jibunOf(u, c), site: siteOf(u, c), z: z, etc: L.filter(function (x) { return x.law !== '국토법'; }) };   /* 698 — 묶음 확인도면에도 같은 묶음 다른 필지 경계를 함께 */
       },
       jijeok: function (u, c, i) {   /* 698 별도 선택 — 지적도·임야도 원본 틀 쪽. 기본 합본에는 넣지 않는다 */
         var san = sanOf(u, c);
-        return { u: u, title: san ? '임야도' : '지적도', san: san, rings: u.rings || (c.mode !== 'multi' && !i ? c.rings : null), around: c.around || [], mapImg: /^data:image\//.test(u.jijeokImg || '') ? u.jijeokImg : '', no: jibunOf(u, c), site: siteOf(u, c), scale: clean((u.lad || {}).ladFrtlScNm), outScale: +u.jijeokScale || 0, at: u.at || c.at };
+        return { u: u, title: san ? '임야도' : '지적도', san: san, rings: u.rings || (c.mode !== 'multi' && !i ? c.rings : null), around: c.around || [], mapImg: /^(data:image\/|blob:)/.test(u.jijeokImg || '') ? u.jijeokImg : '', no: jibunOf(u, c), site: siteOf(u, c), scale: clean((u.lad || {}).ladFrtlScNm), outScale: +u.jijeokScale || 0, at: u.at || c.at };
       },
       air: function (u, c, i) {   /* 700 — 06 항공지도: 실제 항공(위성) 그림에 필지 경계·지번을 겹친 쪽 */
-        return { u: u, title: '항공지도', rings: u.rings || (c.mode !== 'multi' && !i ? c.rings : null), around: c.around || [], mapImg: /^data:image\//.test(u.airImg || '') ? u.airImg : '', no: jibunOf(u, c), site: siteOf(u, c), at: u.at || c.at };
+        return { u: u, title: '항공지도', rings: u.rings || (c.mode !== 'multi' && !i ? c.rings : null), around: c.around || [], mapImg: /^(data:image\/|blob:)/.test(u.airImg || '') ? u.airImg : '', no: jibunOf(u, c), site: siteOf(u, c), at: u.at || c.at };
       }
     };
     function docOf(key, c) {   /* 시트를 열 때만 계산한다 */
