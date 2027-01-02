@@ -384,11 +384,20 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   }
   /* 영상 → 3D: 영상이 끝난 자리와 3D 타워 자리가 같아졌을 때, 아래(강물)에서 위(타워 꼭대기)로 실제가 차오른다 */
   var IN = null;
+  /* 영상이 나오는 동안은 거친 건물부터 빨리 세우고, 넘어간 뒤에 곱게 채운다 */
+  function fine(k) { var t = TS || (function () { for (var i = 0; i < s.primitives.length; i++) { var q = s.primitives.get(i); if (q instanceof C.Cesium3DTileset && !poi(q)) return q; } })(); if (t) t.maximumScreenSpaceError = k ? (mob ? 17 : 14) : (mob ? 26 : 22); }
   function intro(again) {
     var bx = $('iv'), vd = bx && bx.querySelector('video'); if (!bx || IN) return; rideStop(); var fx = bx.querySelector('canvas'), ms = bx.querySelector('span'), t0 = performance.now(), ended = 0, w0 = 0, sp = []; IN = 1;
     bx.style.display = ''; bx.style.opacity = 1; vd.style.webkitMaskImage = vd.style.maskImage = 'none'; ms.textContent = ''; vd.playbackRate = 1; try { vd.currentTime = 0; } catch (e) { } var pl = vd.play(); if (pl) pl.catch(function () { ended = 1; }); vd.onended = function () { ended = 1; }; vd.onerror = function () { ended = 1; };
     var skip = 0; bx.onclick = function () { skip = 1; };
-    function ready() { dmx = Math.max(dmx, drawn()); return E && now && NS && NS.ready && roads && roads.L && TS && dmx > (mob ? 10 : 18) && (TS._processingQueue.length < 10 || performance.now() - t0 > 20000); }   /* 824 — 타워와 강 건너가 서면 바로 넘어간다. 나머지는 차오르는 동안 들어온다 */
+    /* 824 — 롯데타워가 섰으면 바로 넘어간다. 나머지 건물은 차오르는 동안과 그 뒤에 들어온다 */
+    var up = 0, upT = 0, endT = 0;
+    function ready() {
+      dmx = Math.max(dmx, drawn()); if (!E || !now || !NS || !NS.ready || !roads || !roads.L || !TS || dmx < (mob ? 8 : 14)) return false; var n = performance.now(); if (!endT && (ended || skip)) endT = n;
+      if (!up && n - upT > 450) { upT = n; try { up = s.sampleHeightSupported ? +(s.sampleHeight(C.Cartographic.fromDegrees(127.10272, 37.51251)) > 250) : 1; } catch (e) { up = 1; } }
+      return up || endT && n - endT > 7000;
+    }
+    fine(0);
     (function f(n) {
       n = performance.now(); var q = cover(), D = vd.duration || 14, k = clp(vd.currentTime / D, 0, 1), e = k * k * (3 - 2 * k); if (ended) e = 1; var ox = shape().a < 1 ? q.ox * e : q.ox; /* 세로 화면은 강변북로에서 타워 쪽으로 천천히 훑는다 */
       vd.style.width = q.W + 'px'; vd.style.height = q.H + 'px'; vd.style.left = -ox + 'px';
@@ -403,7 +412,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
       if (u > 0 && u < .97) for (var i = 0; i < (mob ? 7 : 14); i++) sp.push([Math.random() * W, top1 + (Math.random() - .5) * H * .13, (Math.random() - .5) * 14, -20 - Math.random() * 60, n, 700 + Math.random() * 900, .6 + Math.random() * 1.5]);
       sp = sp.filter(function (p) { return n - p[4] < p[5]; }); sp.forEach(function (p) { var a = (n - p[4]) / p[5], g = Math.sin(Math.PI * a); x.fillStyle = 'rgba(255,' + (190 + 40 * g | 0) + ',' + (110 + 80 * g | 0) + ',' + (g * .85).toFixed(3) + ')'; x.beginPath(); x.arc(p[0] + p[2] * a, p[1] + p[3] * a, p[6], 0, 7); x.fill(); });
       if (u < 1 || sp.length) { requestAnimationFrame(f); return; }
-      bx.style.display = 'none'; vd.pause(); IN = null; ride();
+      bx.style.display = 'none'; vd.pause(); IN = null; fine(1); ride();
     })();
   }
   function grab() { if (!E) return; rideStop(); LK = null; hand = 1; psOff(); if (Date.now() < flyT) { v.camera.cancelFlight(); flyT = 0; } clearTimeout(tou); clearTimeout(stT); if (tou !== 1) { tou = 1; fxOff(); tune(); } if (!raf) { rt = performance.now(); raf = requestAnimationFrame(glide); } }
@@ -520,11 +529,11 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
       var z = clp(7 * LA.f / a.d, 1.6, 9), h = clp((q.t === 3 ? 95 : q.t === 2 ? 80 : 50) * (LA.h / 700) * clp(1900 / a.d, .45, 1.7), 14, 210), far = 1; if (!wet(a0)) { /* 둔치에 가린 몫은 물가부터 비친다 */ var y0 = a0.y, e = Math.min(LA.h * .11, 90), g = 0; for (g = 3; g < e; g += 3) { a0.y = y0 + g; if (wet(a0)) break; } if (g >= e) return; a.y += g; far = .9 - .5 * g / e; } x.globalAlpha = far * [.16, .25, .46, .62][q.t] * clp((RL - q.r) / 900, 0, 1); x.drawImage(i % 11 === 0 ? SP.s3 : i % 5 === 0 ? SP.s2 : SP.s, a.x - z, a.y - h * .10, z * 2, h); });
     /* 타워가 물에 비친 빛 */
     for (var t = 0; t < 26; t++) { C.Cartesian3.fromDegrees(127.10272, 37.51251, 2 * wh - 20 - t * 21.5, undefined, P); if (!pj(P, a)) continue; var f = .5 + .5 * t / 25, z2 = clp((42 - t * .9) * LA.f / a.d, 3, 60); x.globalAlpha = .16 * f + (t > 22 ? .22 : 0); x.drawImage(SP.w2 || (SP.w2 = streakPic(255, 236, 206)), a.x - z2, a.y - 8, z2 * 2, clp(70 * LA.f / a.d, 20, 90)); }
-    if (WM) { x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.imageSmoothingEnabled = true; var T = slide(); if (T) x.setTransform(R * T[0], R * T[1], R * T[2], R * T[3], R * T[4], R * T[5]); x.drawImage(WM, 0, 0, W, H); x.setTransform(R, 0, 0, R, 0, 0); } x.globalCompositeOperation = 'source-over';
+    if (WM && WM.width && WM.height) { x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.imageSmoothingEnabled = true; var T = slide(); if (T) x.setTransform(R * T[0], R * T[1], R * T[2], R * T[3], R * T[4], R * T[5]); x.drawImage(WM, 0, 0, W, H); x.setTransform(R, 0, 0, R, 0, 0); } x.globalCompositeOperation = 'source-over';
   }
   var wT = 0;
   function waves(n, now1) {
-    if (!WS || !now1 && n - wT < 66) return; wT = n; RP = RP || ripple(); var x = LA[2].getContext('2d'), R = LA.R, o = {}, ox = 0, oy = 0; if (road.wp && pm(VP, road.wp, o)) { ox = o.x; oy = o.y; }
+    if (!WS || !WS.width || !LA[2].width || !now1 && n - wT < 66) return; wT = n; RP = RP || ripple(); var x = LA[2].getContext('2d'), R = LA.R, o = {}, ox = 0, oy = 0; if (road.wp && pm(VP, road.wp, o)) { ox = o.x; oy = o.y; }
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, LA[2].width, LA[2].height); x.drawImage(WS, 0, 0); x.globalCompositeOperation = 'destination-out'; x.fillStyle = waves.p || (waves.p = x.createPattern(RP, 'repeat'));
     x.setTransform(R, 0, 0, R, (ox + 8 * Math.sin(n / 1900)) % 256 * R, (oy + n / 130) % 256 * R); x.fillRect(-300, -300, LA.w + 600, LA.h + 600); x.setTransform(R * 1.37, 0, 0, R * .8, (ox - 9 * Math.sin(n / 1500)) % 350.72 * R, (oy - n / 210) % 204.8 * R); x.fillRect(-300, -300, LA.w + 600, LA.h * 1.3 + 600);
   }
@@ -586,7 +595,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     if (!window.Cesium || !window.ws3d || !ws3d.viewer || !ws3d.viewer.scene) return;
     clearInterval(w8); C = Cesium; v = ws3d.viewer; s = v.scene; baseLight = s.light;
     v.shadowMap.size = mob ? 1024 : 2048; v.shadowMap.maximumDistance = 2500; v.shadowMap.darkness = .35;
-    try { var bl = new vw.Map().getLayerElement('facility_build'); if (bl && bl._tileset) { bl._tileset.cullRequestsWhileMoving = false; bl._tileset.maximumScreenSpaceError = mob ? 17 : 14; } } catch (e) { }
+    try { var bl = new vw.Map().getLayerElement('facility_build'); if (bl && bl._tileset) { bl._tileset.cullRequestsWhileMoving = false; bl._tileset.maximumScreenSpaceError = mob ? 26 : 22; } } catch (e) { }
     if (mob) try { v.resolutionScale = Math.min(1.3, Math.max(1, devicePixelRatio || 1)); } catch (e) { }
     fit(); window.KTSLight = { home: function (c) { HOME = c; home(); E = pose(0); W2 = Object.assign({}, E); hand = 1; ns.forEach(clearTimeout); put(E); v.render(); return E; }, pose: function (t) { E = pose(t); W2 = Object.assign({}, E); put(E); v.render(); return E; }, intro: function () { return IN; }, cov: cover, set: set, at: function (t) { rideStop(); E = pose(t); W2 = Object.assign({}, E); hand = 1; put(E); v.render(); lkey = ''; lights(); }, mv: function (o) { Object.assign(E, o); W2 = Object.assign({}, E); put(E); fresh(1); v.render(); }, E: function () { return E; }, pj: function (lo, la, h) { var a = {}; pm(view(), C.Cartesian3.fromDegrees(lo, la, h), a); return [a.x, a.y]; }, st: function () { return { dq: dq.length, dk: Object.keys(DK).length, car: carOn, roads: roads && roads.H && roads.H.length, drawn: dmx = Math.max(dmx, drawn()), wh: wh, g0: g0, q: TS && TS._processingQueue.length }; }, stage: function () { return NS; } };
     home(); addEventListener('resize', function () { setTimeout(function () { lens(); if (!hand && now && E) { var e = home(); now.g = GO['롯데타워']; now.h = now.g[4]; eSet(now.g, now.g[4], now.g[3]); put(E); } }, 60); });
