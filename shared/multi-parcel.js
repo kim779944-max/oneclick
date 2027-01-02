@@ -798,9 +798,9 @@
         + '<tr>' + lv('조경면적', '') + lv('공개 공지·공개 공간의 면적', '') + lv('지붕', B.roof || '') + lv('부속건축물', B.atchCnt != null ? B.atchCnt + '동' + (B.atchArea > 0 ? ' ' + num(B.atchArea, 2) + '㎡' : '') : '') + '</tr>'
         + '<tr>' + lv('※구역', B.guyuk || zn(2)) + lv('건축선 후퇴면적', '') + lv('건축선 후퇴거리', '') + lv('특이사항', '미조회 (원본 확인)') + '</tr>'
         + '<tr>' + lv('지하수위', '') + lv('기초형식', '') + lv('설계지내력(지내력기초인 경우)', '') + lv('구조설계 해석법', '') + '</tr>');
-      var fl = (f.flrs || []).slice().sort(function (a, b) { return (+a.flrNo || 0) - (+b.flrNo || 0); });
+      var byul = 0, fl = (f.flrs || []).slice().sort(function (a, b) { return (+a.flrNo || 0) - (+b.flrNo || 0); });
       var cur = fl.length ? fl.map(function (x) { return ['주', clean(x.flrNoNm) || (x.flrNo ? x.flrNo + '층' : '-'), clean(x.etcStrct) || clean(x.strctCdNm) || '-', clean(x.etcPurps) || clean(x.mainPurpsCdNm) || '-', +x.area ? num(+x.area, 2) : '-']; }) : f.ex;
-      if (fl.length && !f.jip && (f.list || []).length > 1) { var more7 = f.ex.slice(1); cur = cur.length + more7.length <= 11 ? cur.concat(more7) : f.ex; }   /* 728 — 층별 자료가 오면 제일 큰 동의 층만 실려 나머지 동이 빠졌다. 큰 동의 층 + 나머지 동을 함께, 다 못 실으면 동 목록으로 */
+      if (fl.length && !f.jip && (f.list || []).length > 1) { var more7 = (f.list || []).filter(function (x) { return x !== f.spec; }).map(function (x) { return [/^부속/.test(x.atch || '') ? '부속' : '별동', [x.dn ? '지하 ' + x.dn + '층' : '', x.up ? '지상 ' + x.up + '층' : ''].filter(Boolean).join('/') || '-', x.strct || '-', (x.dong ? x.dong + ' · ' : '') + (x.purps || x.etc || '-'), x.area ? num(x.area, 2) : '-']; }); if (cur.length + more7.length <= 11) { cur = cur.concat(more7); byul = more7.length; } else cur = f.ex; }   /* 811 (대표님 검수 · 종암동 57-88) — 같은 땅의 다른 건물을 층인 것처럼 '-' 로 적던 것을 '별동' 으로 밝히고 아래에 설명을 단다 */   /* 728 — 층별 자료가 오면 제일 큰 동의 층만 실려 나머지 동이 빠졌다. 큰 동의 층 + 나머지 동을 함께, 다 못 실으면 동 목록으로 */
       var body = '', denG = cur.length <= 2 ? ' kbf-sparse' : cur.length <= 4 ? ' kbf-mid' : ' kbf-full', CAPG = 12, rowsG = Math.max(3, Math.min(CAPG, cur.length + 1)); if (cur.length > CAPG) cur = cur.slice(0, CAPG - 1).concat([['', '', '외 ' + (cur.length - CAPG + 1) + '건 — 원본 확인', '', '']]);   /* 727 — 6줄에서 말없이 잘려 7번째 동·층이 빠졌다. 12줄까지 싣고, 넘치면 몇 건 빠졌는지 적는다 */   /* 698 정정 — 현황 행 수만큼만 표를 잡고, 많을 때만 쪽에 맞춰 채운다 */
       for (var i = 0; i < rowsG; i++) {
         var r = cur[i] || ['', '', i === cur.length ? E : '', '', ''];
@@ -811,7 +811,7 @@
       return top + spec + table('kb kbo ks2' + denG, [4, 7, 14, 17, 8, 13, 19, 8, 10], body,
         tr([th('건축물 현황', 5), th('소유자 현황', 4)])
         + tr(['구분', '층별', '구조', '용도', '면적(㎡)', '성명(명칭) 주민(법인)등록번호', '주소', '소유권 지분', '변동일/변동원인'].map(function (x) { return th(x); })))
-        + '<p class="kbn">※ 표시 항목은 총괄표제부가 있는 경우에는 기재하지 않을 수 있습니다. 소유자·특이사항 등 미조회 칸은 정부24·세움터 원본에서 확인하세요.</p>';
+        + '<p class="kbn">' + (byul ? '※ ‘별동·부속’은 같은 땅에 있는 다른 건물 ' + byul + '동입니다(건물 전체 면적). 위 연면적에는 들어 있지 않으니, 다른 건물의 대장은 정부24에서 따로 확인하세요.<br>' : '') + '※ 표시 항목은 총괄표제부가 있는 경우에는 기재하지 않을 수 있습니다. 소유자·특이사항 등 미조회 칸은 정부24·세움터 원본에서 확인하세요.</p>';
     }
     var DRAW = {
       land: function (f, P, M, n, one) {
@@ -1794,7 +1794,7 @@
 
     return { isJip: isJip, pagesOf: pagesOf, planColor: planColor, docAvail: docAvail, onePage: onePage, docHTML: function (c, key, o) { return docHTML(docOf(key, c), o); }, XTRA: XTRA, GR: GR, DEF: DEF, sheetFont: SHF, hoTop: hoTop, hoHit: hoHit, quotaOf: function (c) { var h = hoHit(c); return h && h.st === 'ok' ? quota(c, h.g) : { st: h ? h.st : 'none' }; }, hoSet: function (p, k) { HO[p] = k; HO.v = (HO.v || 0) + 1; }, ext: ext, hxAct: hxAct, hxSel: hxSel, hxReset: function () { V.unit = 'p'; V.more = {}; }, clean: clean, maskRRN: maskRRN, dedupeUses: dedupeUses, movesOf: movesOf, rrnOff: rrnOff, sum2: sum2, rooms: rooms, board: board, tabs: tabs, tabWire: tabWire, rings: rings, facts: facts, paperOne: paperOne, acts: acts, SY: SY, esc: esc, ymd: ymd, bldgs: function (a) {
       return (a || []).map(function (t) { var s = function (x) { return String(x || '').trim(); }, q = function (x) { x = String(x == null ? '' : x).trim(); return x === '' || !isFinite(+x) ? null : +x; }; return { elvRide: q(t.rideUseElvtCnt), elvEmer: q(t.emgenUseElvtCnt), pkInAuto: q(t.indrAutoUtcnt), pkOutAuto: q(t.oudrAutoUtcnt), pkInMech: q(t.indrMechUtcnt), pkOutMech: q(t.oudrMechUtcnt), totPkng: q(t.totPkngCnt), bcRat: q(t.bcRat), vlRat: q(t.vlRat), platArea: q(t.platArea), archArea: q(t.archArea), hoCnt: q(t.hoCnt), hhldCnt: q(t.hhldCnt), fmlyCnt: q(t.fmlyCnt), useApr: s(t.useAprDay), pmsDay: s(t.pmsDay), dong: s(t.dongNm) || s(t.bldNm), purps: s(t.mainPurpsCdNm), etc: s(t.etcPurps), strct: s(t.strctCdNm), up: +t.grndFlrCnt || 0, dn: +t.ugrndFlrCnt || 0, ht: +t.heit || 0, area: +t.totArea || 0, apr: s(t.useAprDay), id: s(t.mgmBldrgstPk), plat: s(t.platPlc), road: s(t.newPlatPlc), bylot: +t.bylotCnt || 0, gb: s(t.regstrGbCdNm) || s(t.regstrGbCd), bld: s(t.bldNm),
-        vlArea: q(t.vlRatEstmTotArea), roof: s(t.roofCdNm) || s(t.etcRoof), atchCnt: q(t.atchBldCnt), atchArea: q(t.atchBldArea),
+        atch: s(t.mainAtchGbCdNm), vlArea: q(t.vlRatEstmTotArea), roof: s(t.roofCdNm) || s(t.etcRoof), atchCnt: q(t.atchBldCnt), atchArea: q(t.atchBldArea),
         jiyuk: s(t.jiyukCdNm), jigu: s(t.jiguCdNm), guyuk: s(t.guyukCdNm), stcnsDay: s(t.stcnsDay),
         engrGrade: s(t.engrGrade), engrRat: q(t.engrRat), engrEpi: q(t.engrEpi), gnGrade: s(t.gnBldGrade), gnCert: s(t.gnBldCert),
         itgGrade: s(t.itgBldGrade), itgCert: s(t.itgBldCert), quakeYn: s(t.rserthqkDsgnApplyYn), quakeAbl: s(t.rserthqkAblty),
