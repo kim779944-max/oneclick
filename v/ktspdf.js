@@ -58,7 +58,7 @@
 
       beginObj();
       s('<< /Type /Page /Parent 2 0 R /MediaBox [ 0 0 ' + r2(pw) + ' ' + r2(ph) + ' ] ' +
-        '/Resources << /XObject << /Im0 ' + imgNum + ' 0 R >> /ProcSet [/PDF /ImageC] >> ' +
+        '/Resources << /XObject << /Im0 ' + imgNum + ' 0 R >> /ProcSet [/PDF /ImageC /ImageI] >> ' +
         '/Contents ' + contNum + ' 0 R >>\n');
       endObj();
 
@@ -68,7 +68,8 @@
 
       beginObj();
       s('<< /Type /XObject /Subtype /Image /Width ' + iw + ' /Height ' + ih +
-        ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + pg.bytes.length + ' >>\nstream\n');
+        (pg.pal ? ' /ColorSpace [/Indexed /DeviceRGB ' + (pg.pal.length / 3 - 1) + ' <' + hex(pg.pal) + '>] /BitsPerComponent 8 /Filter /FlateDecode'   /* 802 — 글자 서류: 색표 + 무손실 */
+          : ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode') + ' /Length ' + pg.bytes.length + ' >>\nstream\n');
       w(pg.bytes);
       s('\nendstream\n');
       endObj();
@@ -87,6 +88,7 @@
     return new Blob([out], { type: 'application/pdf' });
   }
 
+  function hex(b) { var o = ''; for (var i = 0; i < b.length; i++) o += (b[i] < 16 ? '0' : '') + b[i].toString(16); return o; }
   function r2(v) { return Math.round(v * 100) / 100; }
 
   g.KTS_PDF = { version: VERSION, build: build, A4W: A4W, A4H: A4H };
