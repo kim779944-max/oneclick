@@ -2729,7 +2729,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
   function paintSheetMap(ref, wmm, hmm, want) {   /* 683 — want 'line' 이면 위성을 받지 않고 지적도로 */
     var u = ref.u || ref.c, own = (ref.all || [u]).filter(function (x) { return x.rings && x.rings.length; }).map(function (x) { return { pnu: x.pnu, no: String(x.no || '').match(/(산\s*)?\d+(-\d+)?$/) ? String(x.no).match(/(산\s*)?\d+(-\d+)?$/)[0].replace(/^산\s*/, '산 ') : x.no, mok: String(x.mok || '').replace(/^임야$/, '임'), rings: x.rings }; });
     if (!own.length) return Promise.resolve(null);
-    var m = 760 / 109, W = Math.round(wmm * m), H = Math.round(hmm * m), b = bboxOfRings([].concat.apply([], own.map(function (x) { return x.rings; }))), cx = (b.minx + b.maxx) / 2, cy = (b.miny + b.maxy) / 2, z = 21.5;
+    var m = 760 / 109, W = Math.round(wmm * m), H = Math.round(hmm * m), b = bboxOfRings([].concat.apply([], own.map(function (x) { return x.rings; }))), cx = (b.minx + b.maxx) / 2, cy = (b.miny + b.maxy) / 2, z = want === 'jijeok' || want === 'plan' || want === 'line' ? 21.5 : 20.25;   /* 826 — 항공사진은 19단계까지만 있다. 더 키우면 흐려지기만 해서 둘레를 넓혀 선명하게 */
     for (; z > 13; z -= .25) if (lon2x(b.maxx, z) - lon2x(b.minx, z) < W * .62 && lat2y(b.miny, z) - lat2y(b.maxy, z) < H * .62) break;
     var x0 = lon2x(cx, z) - W / 2, y0 = lat2y(cy, z) - H / 2, cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = W * 2; cv.height = H * 2; g.setTransform(2, 0, 0, 2, 0, 0);
     function px(lon, lat) { return [lon2x(lon, z) - x0, lat2y(lat, z) - y0]; }
@@ -2804,18 +2804,18 @@ body.ktsh-block-kakao #kRecent{display:none!important}
           var t2 = it.no + (it.mok || ''), ce2 = lab3(it.rings, own); if (!ce2) return;   /* 제 필지 안 자리가 없으면 엉뚱한 곳에 찍지 않는다 */
           var tx2 = ce2[0], ty2 = ce2[1];
           if (tx2 < 18 || tx2 > W - 18 || ty2 < 10 || ty2 > H - 10) return;
-          var fs2 = c2[0] - a2[0] >= 54 ? 15 : 13;
+          var fs2 = c2[0] - a2[0] >= 70 ? 20 : c2[0] - a2[0] >= 46 ? 16 : 13;   /* 826 — 종이에서 2mm 라 읽기 어려웠다 */
           g.font = '700 ' + fs2 + 'px "Noto Sans KR","Malgun Gothic",sans-serif';
           var w2 = g.measureText(t2).width + 6; if (c2[0] - a2[0] > w2 + 4) tx2 = Math.max(a2[0] + w2 / 2 + 2, Math.min(c2[0] - w2 / 2 - 2, tx2));
           tx2 = Math.max(w2 / 2 + 4, Math.min(W - w2 / 2 - 4, tx2)); ty2 = Math.max(12, Math.min(H - 12, ty2));   /* 698 — 글자 너비만큼 틀 안으로 당긴다(오른쪽 끝 이웃 지번 잘림 원인: 중심만 18px 검사) */
           var q3 = (it.rings || []).map(function (rr) { return rr.map(function (v) { return px(v[0], v[1]); }); });
           if (!q3.some(function (rr) { return inRing3(tx2, ty2, rr); })) return;   /* 당긴 자리가 제 필지 밖이면 찍지 않는다 */
           if (own.some(function (p) { return (p.rings || []).some(function (rr) { return inRing3(tx2, ty2, rr.map(function (v) { return px(v[0], v[1]); })); }); })) return;
-          if (placed3.some(function (q) { return Math.abs(q[0] - tx2) < (q[2] + w2) / 2 && Math.abs(q[1] - ty2) < 16; })) return;
+          if (placed3.some(function (q) { return Math.abs(q[0] - tx2) < (q[2] + w2) / 2 && Math.abs(q[1] - ty2) < fs2 + 4; })) return;
           placed3.push([tx2, ty2, w2]);
           g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.9)'; g.strokeText(t2, tx2, ty2); g.fillStyle = '#111'; g.fillText(t2, tx2, ty2);
         });
-        own.forEach(function (p, pi) { var b3 = bboxOfRings(p.rings), a3 = px(b3.minx, b3.maxy), c3 = px(b3.maxx, b3.miny), ce3 = ownLab3[pi] || cen3(p.rings), tx3 = ce3 ? ce3[0] : (a3[0] + c3[0]) / 2, ty3 = ce3 ? ce3[1] : (a3[1] + c3[1]) / 2, t3 = p.no + (p.mok || ''); g.font = '900 17px "Noto Sans KR","Malgun Gothic",sans-serif'; var w3 = g.measureText(t3).width + 6; if (c3[0] - a3[0] > w3 + 4) tx3 = Math.max(a3[0] + w3 / 2 + 2, Math.min(c3[0] - w3 / 2 - 2, tx3)); tx3 = Math.max(w3 / 2 + 4, Math.min(W - w3 / 2 - 4, tx3)); ty3 = Math.max(14, Math.min(H - 14, ty3)); g.lineWidth = 4; g.strokeStyle = 'rgba(191,224,247,.95)'; g.strokeText(t3, tx3, ty3); g.fillStyle = '#111'; g.fillText(t3, tx3, ty3); });
+        own.forEach(function (p, pi) { var b3 = bboxOfRings(p.rings), a3 = px(b3.minx, b3.maxy), c3 = px(b3.maxx, b3.miny), ce3 = ownLab3[pi] || cen3(p.rings), tx3 = ce3 ? ce3[0] : (a3[0] + c3[0]) / 2, ty3 = ce3 ? ce3[1] : (a3[1] + c3[1]) / 2, t3 = p.no + (p.mok || ''); g.font = '900 25px "Noto Sans KR","Malgun Gothic",sans-serif'; var w3 = g.measureText(t3).width + 6; if (c3[0] - a3[0] > w3 + 4) tx3 = Math.max(a3[0] + w3 / 2 + 2, Math.min(c3[0] - w3 / 2 - 2, tx3)); tx3 = Math.max(w3 / 2 + 4, Math.min(W - w3 / 2 - 4, tx3)); ty3 = Math.max(18, Math.min(H - 18, ty3)); g.lineWidth = 5; g.strokeStyle = 'rgba(191,224,247,.95)'; g.strokeText(t3, tx3, ty3); g.fillStyle = '#111'; g.fillText(t3, tx3, ty3); });
         }
         g.fillStyle = '#111'; g.font = '900 24px "Noto Sans KR","Malgun Gothic",sans-serif'; g.fillText('N', W - 34, 30);
         g.beginPath(); g.moveTo(W - 34, 42); g.lineTo(W - 46, 118); g.lineTo(W - 34, 104); g.lineTo(W - 22, 118); g.closePath(); g.fill();
@@ -2827,8 +2827,10 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         var mine2 = {}; own.forEach(function (p) { if (p.pnu) mine2[p.pnu] = 1; });
         g.lineJoin = 'round';
         legend = [];
+        /* 826 (봉명동·고잔동) — 도면 밖에 있는 구역(자연녹지지역)까지 범례에 적혔다. 도면 안을 촘촘히 찍어 실제로 보이는 것만 적는다 */
+        function seen9(zn) { for (var a9 = 0; a9 <= 40; a9++) for (var b9 = 0; b9 <= 40; b9++) if (inRings(cx - dO + dO * 2 * (a9 + .01) / 40.02, cy - dA + dA * 2 * (b9 + .01) / 40.02, zn.rings)) return true; return false; }
         /* 717후속 — 별표 3: 21개 용도지역은 배경색만(경계선 투명), 그 밖의 구역은 배경 없이 2pt 선만 */
-        (r[1] || []).forEach(function (zn) { var zk = zoneColor(zn.nm); if (!zk.line) { pp(zn.rings); g.fillStyle = zk.c; g.fill(); } if (!legend.some(function (x) { return x.nm === zn.nm; })) legend.push({ nm: zn.nm }); });
+        (r[1] || []).forEach(function (zn) { var zk = zoneColor(zn.nm); if (!zk.line) { pp(zn.rings); g.fillStyle = zk.c; g.fill(); } if (!legend.some(function (x) { return x.nm === zn.nm; }) && seen9(zn)) legend.push({ nm: zn.nm }); });
         if (!(r[1] || []).length && zone) { own.forEach(function (p) { var zk = zoneColor(zone); if (!zk.line) { pp(p.rings); g.fillStyle = zk.c; g.fill(); } }); legend = [{ nm: zone }]; }
         (r[0] || []).forEach(function (it) { if (mine2[it.pnu]) return; pp(it.rings); g.strokeStyle = '#333'; g.lineWidth = 1.2; g.stroke(); });
         (r[1] || []).forEach(function (zn) { var zk = zoneColor(zn.nm); if (zk.line) { pp(zn.rings); g.strokeStyle = zk.c; g.lineWidth = m * .7056; g.stroke(); } });
@@ -2846,17 +2848,17 @@ body.ktsh-block-kakao #kRecent{display:none!important}
           if (c2[0] - a2[0] < 16 || c2[1] - a2[1] < 10) return;
           var t2 = it.no + (it.mok || ''), tx2 = (a2[0] + c2[0]) / 2, ty2 = (a2[1] + c2[1]) / 2;
           if (tx2 < 18 || tx2 > W - 18 || ty2 < 10 || ty2 > H - 10) return;   /* 중심이 도면 밖인 필지는 엉뚱한 자리에 찍지 않는다 */
-          var fs2 = c2[0] - a2[0] >= 54 ? 15 : 13;
+          var fs2 = c2[0] - a2[0] >= 70 ? 20 : c2[0] - a2[0] >= 46 ? 16 : 13;   /* 826 — 종이에서 2mm 라 읽기 어려웠다 */
           g.font = '700 ' + fs2 + 'px "Noto Sans KR","Malgun Gothic",sans-serif';
           var w2 = g.measureText(t2).width + 6;
           tx2 = Math.max(w2 / 2 + 10, Math.min(W - w2 / 2 - 10, tx2)); ty2 = Math.max(16, Math.min(H - 16, ty2));   /* 710 — 끝 지번(예: 538-21임)이 도면 틀에 걸치지 않게 글자 너비만큼 안으로 */
-          if (placed2.some(function (q) { return Math.abs(q[0] - tx2) < (q[2] + w2) / 2 && Math.abs(q[1] - ty2) < 16; })) return;
+          if (placed2.some(function (q) { return Math.abs(q[0] - tx2) < (q[2] + w2) / 2 && Math.abs(q[1] - ty2) < fs2 + 4; })) return;
           placed2.push([tx2, ty2, w2]);
           g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.9)'; g.strokeText(t2, tx2, ty2); g.fillStyle = '#111'; g.fillText(t2, tx2, ty2);
         });
-        own.forEach(function (p) { var b3 = bboxOfRings(p.rings), a3 = px(b3.minx, b3.maxy), c3 = px(b3.maxx, b3.miny), tx3 = (a3[0] + c3[0]) / 2, ty3 = (a3[1] + c3[1]) / 2, t3 = p.no + (p.mok || ''); g.font = '900 16px "Noto Sans KR","Malgun Gothic",sans-serif'; var w3 = g.measureText(t3).width; g.font = '800 13px "Noto Sans KR","Malgun Gothic",sans-serif'; var wz = zone ? g.measureText(zone).width : 0, rx = Math.max(w3, wz) / 2 + 26, ry = zone ? 42 : Math.max(17, Math.min(44, w3 * .74)), cy3 = zone ? ty3 + 13 : ty3; tx3 = Math.max(rx + 2, Math.min(W - rx - 2, tx3)); cy3 = Math.max(ry + 2, Math.min(H - ry - 2, cy3)); ty3 = zone ? cy3 - 13 : cy3; g.beginPath(); if (g.ellipse) g.ellipse(tx3, cy3, rx, ry, 0, 0, Math.PI * 2); else g.arc(tx3, cy3, rx, 0, Math.PI * 2); g.strokeStyle = '#e23a2e'; g.lineWidth = 2.2; g.stroke(); g.font = '900 16px "Noto Sans KR","Malgun Gothic",sans-serif'; g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(t3, tx3, ty3); g.fillStyle = '#111'; g.fillText(t3, tx3, ty3); if (zone) { g.font = '800 13px "Noto Sans KR","Malgun Gothic",sans-serif'; g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(zone, tx3, ty3 + 26); g.fillStyle = '#e23a2e'; g.fillText(zone, tx3, ty3 + 26); } });   /* 빨간 원이 지번·용도지역 두 줄을 함께 감싸 글자를 가로지르지 않게 */
+        own.forEach(function (p) { var b3 = bboxOfRings(p.rings), a3 = px(b3.minx, b3.maxy), c3 = px(b3.maxx, b3.miny), tx3 = (a3[0] + c3[0]) / 2, ty3 = (a3[1] + c3[1]) / 2, t3 = p.no + (p.mok || ''); g.font = '900 22px "Noto Sans KR","Malgun Gothic",sans-serif'; var w3 = g.measureText(t3).width; g.font = '800 17px "Noto Sans KR","Malgun Gothic",sans-serif'; var wz = zone ? g.measureText(zone).width : 0, rx = Math.max(w3, wz) / 2 + 32, ry = zone ? 54 : Math.max(17, Math.min(44, w3 * .74)), cy3 = zone ? ty3 + 16 : ty3; tx3 = Math.max(rx + 2, Math.min(W - rx - 2, tx3)); cy3 = Math.max(ry + 2, Math.min(H - ry - 2, cy3)); ty3 = zone ? cy3 - 16 : cy3; g.beginPath(); if (g.ellipse) g.ellipse(tx3, cy3, rx, ry, 0, 0, Math.PI * 2); else g.arc(tx3, cy3, rx, 0, Math.PI * 2); g.strokeStyle = '#e23a2e'; g.lineWidth = 2.2; g.stroke(); g.font = '900 22px "Noto Sans KR","Malgun Gothic",sans-serif'; g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(t3, tx3, ty3); g.fillStyle = '#111'; g.fillText(t3, tx3, ty3); if (zone) { g.font = '800 17px "Noto Sans KR","Malgun Gothic",sans-serif'; g.lineWidth = 3.5; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(zone, tx3, ty3 + 32); g.fillStyle = '#e23a2e'; g.fillText(zone, tx3, ty3 + 32); } });   /* 빨간 원이 지번·용도지역 두 줄을 함께 감싸 글자를 가로지르지 않게 */
         }
-      } else mapInk(g, { W: W, H: H, z: z, px: px, view: mode, items: r[0], own: own, lat: cy, mm: m, hideNums: !PMAP.num, edgeOnly: PMAP.edge });
+      } else mapInk(g, { W: W, H: H, z: z, px: px, view: mode, items: r[0], own: own, lat: cy, mm: m, hideNums: !PMAP.num, edgeOnly: PMAP.edge, u: own.length > 20 ? 1 : own.length > 6 ? 1.25 : 1.6 });
       return { cv: cv, mode: mode, legend: legend, scale: Math.max(100, Math.round(W * 156543.03392 * Math.cos(cy * RAD) / Math.pow(2, z) / (wmm / 1000) / 10) * 10) };
     });
   }
