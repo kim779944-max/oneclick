@@ -1823,12 +1823,13 @@
     function ask(it, M) {   /* M.stop 이 바뀌면 남은 요청을 더 보내지 않는다(676 중지) */
       var c, tk = M.tk; function go() { if (M.tk !== tk) throw new Error('stop'); }
       return K.cap(K.geo(it.q), 15000).catch(function (e) {
-        throw e && e.message === 'addr' ? why('주소를 찾지 못했습니다 — 시·군·동을 함께 넣어 주세요') : down();
+        throw e && e.message === 'addr' ? why(w.KTS_ADDR.want && w.KTS_ADDR.want(it.q) ? '입력한 지번을 찾지 못했습니다 — 지번을 확인해 다시 담아 주세요' : '주소를 찾지 못했습니다 — 시·군·동을 함께 넣어 주세요') : down();
       }).then(function (r) {
         c = r; go();
         return K.cap(K.feat('LP_PA_CBND_BUBUN', 'POINT(' + c.lon + ' ' + c.lat + ')', 1), 15000).catch(function () { throw down(); });
       }).then(function (f) {
         go(); if (!f || !f.length) throw why('이 지점의 지적 자료를 받지 못했습니다 — 지번을 확인해 주세요');
+        if (w.KTS_ADDR.sameLot && !w.KTS_ADDR.sameLot(it.q, c, f[0].properties.pnu)) throw why('입력한 지번을 찾지 못했습니다 — 지번을 확인해 다시 담아 주세요');   /* 806 — 옆 동·옆 번지가 대신 담기지 않게 */
         var pr = f[0].properties, rings = [].concat.apply([], A.polys(f[0].geometry)), jb = K.split(pr.jibun), bad = {};
         function got(k, p) { return K.cap(p, 15000).catch(function () { bad[k] = 1; return []; }); }
         var mvP = NEW ? got('move', K.ned('getLandMoveAttr', pr.pnu, 'landMoves', { numOfRows: 60 }, true)) : [];   /* 064 — 01·04 양식의 토지이동 사유(/kakao/ 만) */

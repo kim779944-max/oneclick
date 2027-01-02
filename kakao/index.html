@@ -791,14 +791,14 @@ body.ktsh-block-kakao #kRecent{display:none!important}
 <script src="/shared/gov.js?v=20261219a"></script><!--034: 공공 API 공통 접속기(키 한 곳)-->
 <script src="/shared/hb-map.js?v=20261228a"></script><!--684: 원클릭 발급 합본 지도-->
 <script src="/shared/use-classify.js?v=20261227b"></script><!--041: 실거래 대조·토지 선례·용도 판정-->
-<script src="/shared/addr-fix.js?v=20261225a"></script><!--037: 읍·면·동 오타 보정 + 백업 주소 조회-->
+<script src="/shared/addr-fix.js?v=20270102-806"></script><!--037: 읍·면·동 오타 보정 + 백업 주소 조회-->
 <script src="/shared/jibun-bulk.js?v=20261229a"></script>
 <script src="/shared/vision-ocr.js?v=20261225a"></script>
 <script src="/shared/recent-addr.js?v=20261225a"></script><!--064: 최근 조회 주소-->
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20270102-802"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20270102-802"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/bizcard/vendor/qrcode.js"></script><script src="/shared/multi-parcel.js?v=20270102-805m"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/bizcard/vendor/qrcode.js"></script><script src="/shared/multi-parcel.js?v=20270102-806m"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script>
 <script src="/shared/give-sheet.js?v=20261229a"></script><!-- 703 — 손님에게 보내기(/give/ 연동) --><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
@@ -4339,7 +4339,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       er.hidden = true; go.disabled = true;
       var c = null;
       return (job || hbLook(q)).then(function (r) { c = r.c; var fs = r.fs;
-        var src = mapItems(fs || [])[0]; if (!src) throw new Error('addr');
+        var src = mapItems(fs || [])[0]; if (!src || !KTS_ADDR.sameLot(q, c, src.pnu)) throw new Error('addr');   /* 806 — 입력한 동·지번과 다른 땅은 담지 않는다 */
         var pre = hbPre(c.addr || q);
         var had = !!HB.map && HB.list.length; hbMapEnsure(c.lon, c.lat); if (!had) hbFit(src.bb); else if (!hbSee(src.bb)) hbFit(hbBox(src.rings)); HB.map.pre = pre;
         var ok = !!hbAddItem(src, pre);
@@ -4347,7 +4347,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         hbSync(); if (!job) { hbDraw(); hbLoad().then(hbDraw); }
         return ok;
       }).catch(function (e) {
-        er.textContent = e && e.message === 'addr' ? '주소를 찾지 못했습니다 — 지번까지 넣어 주세요 (예: 서울 동대문구 장안동 310-4)' : '브이월드(국토교통부 지도 서버)가 응답하지 않습니다 — 서버 점검 중일 수 있습니다. 잠시 뒤 다시 담아 주세요';
+        er.textContent = e && e.message === 'addr' ? (KTS_ADDR.want(q) ? '입력한 지번을 찾지 못했습니다 — 지번을 확인해 다시 담아 주세요' : '주소를 찾지 못했습니다 — 지번까지 넣어 주세요 (예: 서울 동대문구 장안동 310-4)') : '브이월드(국토교통부 지도 서버)가 응답하지 않습니다 — 서버 점검 중일 수 있습니다. 잠시 뒤 다시 담아 주세요';
         er.hidden = false; return false;
       }).then(function (v) { go.disabled = false; return v; });
     }
