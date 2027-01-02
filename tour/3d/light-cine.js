@@ -199,7 +199,8 @@ gl_FragColor=vec4(haze(mix(day(c0,p),col,kk.x),-e.z,p,e)+beams((toL*vec4(0.,0.,0
   /* 하루 24시간을 50초에 한 바퀴. 폰이 버거우면 화소를 낮춘다 */
   /* 폰: 24시간과 남산 밤은 장면을 1초에 서너 번만 그리고, 두 장을 겹쳐 서서히 넘긴다(넘기는 일은 폰이 따로 맡아 끊기지 않는다). 손을 대면 바로 진짜 화면으로 돌아온다 */
   var FX = null, shot = 0, tou = 0, flyT = 0, GAP = 280, beatT = 0, cost = 0;
-  function fxOk() { return mob && !tou && Date.now() > flyT && (!now || Date.now() > now.t); }
+  /* 822(시야): 이 화면에서는 멈춤 사진을 쓰지 않는다. 날아갈 때 3D를 덮어 뒤만 멈춰 보였다 */
+  function fxOk() { return false && mob && !tou && Date.now() > flyT && (!now || Date.now() > now.t); }
   function fxOff() { shot = 0; if (FX && FX.on) { FX.on = 0; FX.c.forEach(function (c) { c.style.transition = 'none'; c.style.opacity = 0; }); } }
   function fxGrab() {
     if (!shot) return; shot = 0; if (!fxOk()) { fxOff(); return; } var q = s.canvas;
@@ -426,7 +427,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   function rideStop() { if (!RD) return; cancelAnimationFrame(RD); RD = 0; $('rd').textContent = '▶ 영상처럼 날아가기'; lkey = ''; stN = 0; still(); }
   function pose(t) { var g = now.g, e = t * t * (3 - 2 * t), q = .5 * t + .5 * e; return { la: g[0], lo: g[1], z: g[2] + 120 * q, h: g[4] - 11 * q, p: g[5] + 1.5 * q, d: g[3] * 1.18 + (1480 - g[3] * 1.18) * q }; }
   function ride() {
-    if (!E || !now) return; ns.forEach(clearTimeout); hand = 1; flyT = 0; v.camera.cancelFlight(); clearTimeout(stT); var t0 = 0, D = 26000; $('rd').textContent = '❚❚ 멈추기';
+    if (!E || !now) return; ns.forEach(clearTimeout); hand = 1; flyT = 0; v.camera.cancelFlight(); clearTimeout(stT); fxOff(); var t0 = 0, D = 26000; $('rd').textContent = '❚❚ 멈추기';
     RD = requestAnimationFrame(function f(n) { if (!RD) return; if (!t0) t0 = n; var t = Math.min(1, (n - t0) / D); E = pose(t); W2 = Object.assign({}, E); put(E); if (!carOn) lights(); fresh(1); v.render(); if (t < 1) RD = requestAnimationFrame(f); else rideStop(); });
   }
   function grab() { if (!E) return; rideStop(); LK = null; hand = 1; psOff(); if (Date.now() < flyT) { v.camera.cancelFlight(); flyT = 0; } clearTimeout(tou); clearTimeout(stT); if (tou !== 1) { tou = 1; fxOff(); tune(); } if (!raf) { rt = performance.now(); raf = requestAnimationFrame(glide); } }
@@ -496,7 +497,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     clearTimeout(stT); if (!v || !now || tou) return; if (Date.now() < flyT) { stT = setTimeout(still, 300); return; }
     if (E && !hand && !play && mode !== 'auto' && C.Cartesian3.distance(v.camera.positionWC, see([E.la, E.lo, E.z, 0, 0, E.p], E.h, E.d).destination) > E.d * .5) put(E);
     tune(); var k = (TS && TS.statistics ? TS.statistics.selected + '/' + TS._processingQueue.length : '') + s.globe.tilesLoaded; if (k !== stK) { stK = k; stN = 0; } stN++;
-    if (!play && !(flow() && mob)) { if (mob) beat(); else setTimeout(lights, 60); s.requestRender(); } if (stN < 7) stT = setTimeout(still, 1100);
+    if (!play && !(flow() && mob)) { setTimeout(lights, 60); s.requestRender(); } if (stN < 7) stT = setTimeout(still, 1100);
   }
   /* ── 불빛 층: 화면 위에 따로 그려서 3D가 멈춰 있어도 자동차가 달린다. 길은 실제 도로 자료, 차는 연출이다 ── */
   var LA = null, cars = [], VP = null, dmap = null, dW = 0, dH = 0, lkey = '', carOn = 0, carT = 0, SP = {};
