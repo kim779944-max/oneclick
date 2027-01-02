@@ -372,6 +372,7 @@ body:not(.has-items) .need-items{display:none!important}
   <p class="pvhint">두 손가락으로 확대해 확인한 뒤 저장하세요 · Esc 닫기</p>
 </div>
 <script src="../v/ktspdf.js?v=20261125a"></script>
+<script src="/shared/addr-fix.js?v=20270102-806"></script><!-- 814 — 찾은 땅이 입력한 지번과 같은지 대조(원클릭 발급과 같은 규칙) -->
 <script src="/shared/jibun-bulk.js?v=20270101-781"></script><!-- 059 지번 묶음 파서 -->
 <script src="./turf-lite.min.js?v=20261226a"></script><!-- 090 Turf.js 7.5.1 측지면적·둘레 (MIT · TURF-LICENSE.txt) -->
 <script>
@@ -481,17 +482,21 @@ function withRetry(fn,tries,waits){
   }
   return step();
 }
+/* 814 (파라오 검수) — 지번으로 물었는데 도로명으로 잘못 걸려 옆 땅이 담기던 것: 은행동 100 → 목척5길 100 → 은행동 4-21.
+   지번이면 도로명으로는 찾지 않고, 동·산·본번·부번이 모두 같은 답만 쓴다 */
+function lotWant(t){ return window.KTS_ADDR&&KTS_ADDR.want?KTS_ADDR.want(t):null }
+function lotOk(t,g){ return !lotWant(t)||KTS_ADDR.same(t,{addr:g.text,pnu:g.pnu||''}) }
 function geocode(q){
   var t=normQ(q);
   function pick(r,type){
-    if(st(r)!=='OK') return null;
+    if(!r||st(r)!=='OK') return null;
     var rs=r.response.result; if(!rs||!rs.point) return null;
     var ref=(r.response.refined&&r.response.refined.text)||t;
     return {lat:+rs.point.y,lon:+rs.point.x,text:ref,type:type};
   }
   return withRetry(function(){return once(t,'parcel')},3,[500,1100]).then(function(r){
-    var g=pick(r,'parcel'); if(g) return g;
-    return withRetry(function(){return once(t,'road')},3,[500,1100]).then(function(r2){
+    var g=pick(r,'parcel'); if(g&&lotOk(t,g)) return g;
+    return (lotWant(t)?Promise.resolve(null):withRetry(function(){return once(t,'road')},3,[500,1100])).then(function(r2){
       var g2=pick(r2,'road'); if(g2) return g2;
       /* 부분 주소(동+번지)는 검색 API 가 더 잘 찾는다 */
       var su=VW+'/req/search?service=search&request=search&version=2.0&crs=EPSG:4326&size=5&page=1'
@@ -499,6 +504,7 @@ function geocode(q){
         +'&key='+encodeURIComponent(S.key)+'&domain='+DOMAIN;
       return withRetry(function(){return jsonp(su,11000)},3,[500,1100]).then(function(r3){
         var it=(r3&&r3.response&&r3.response.result&&r3.response.result.items)||[];
+        it=it.filter(function(a){ return lotOk(t,{text:(a.address&&(a.address.parcel||a.address.road))||t,pnu:a.id||''}) });
         if(it.length){
           var a=it[0];
           return {lat:+a.point.y,lon:+a.point.x,text:(a.address&&(a.address.parcel||a.address.road))||t,type:'search',pnu:a.id||''};
@@ -1025,18 +1031,21 @@ function syncRange(force){
   clearTimeout(fetchT);
   fetchT=setTimeout(function(){
     var vb=viewBox();
-    if(!force&&!S.F.full&&S.F.box&&inside(   /* 807 — 300필지로 잘렸으면 확대 뒤 다시 받는다(안 그러면 확대해도 '너무 많습니다'가 안 풀림) */
+    if(!force&&!S.F.err&&!S.F.full&&S.F.box&&inside(   /* 807 — 300필지로 잘렸으면 확대 뒤 다시 받는다(안 그러면 확대해도 '너무 많습니다'가 안 풀림) */
       outBox(vb,-0.02),S.F.box)) return;
-    if(S.F.busy) return;
+    if(S.F.busy){ S.F.again=true; return }   /* 814 — 받는 중에 누른 확대·전체는 끝나고 이어서 */
     S.F.busy=true; $('#mapSt').textContent='주변 필지 불러오는 중…';
     parcelRange(outBox(vb,0.35)).then(function(list){
-      S.F.busy=false;
-      if(!list.length){ $('#mapSt').textContent='필지 자료를 받지 못했습니다 · 확대해 보세요'; return }
+      S.F.busy=false; S.F.err=!list.length; var ag=S.F.again; S.F.again=false; if(ag) syncRange(true);
+      if(!list.length){ $('#mapSt').textContent='필지 자료를 받지 못했습니다 · 확대나 전체를 누르면 다시 받습니다'; return }
+      S.F.try=0;
       S.F.items=list; S.F.box=outBox(vb,0.35); S.F.full=list.length>=999;
       document.body.classList.toggle('has-items', list.length>0);
       mapStat(true);
       render();
-    }).catch(function(){ S.F.busy=false; $('#mapSt').textContent='필지 자료를 받지 못했습니다'; });
+    }).catch(function(){ S.F.busy=false; S.F.err=true; S.F.again=false; S.F.try=(S.F.try||0)+1;
+      if(S.F.try<3){ $('#mapSt').textContent='필지 자료를 다시 받는 중…'; setTimeout(function(){ syncRange(true) },2500*S.F.try) }
+      else $('#mapSt').textContent='필지 자료를 받지 못했습니다 · 확대나 전체를 누르면 다시 받습니다'; });   /* 814 — 실패하면 두 번 더 스스로 받고, 그 뒤에도 단추를 누르면 다시 받는다 */
   },force?0:420);
 }
 /* ---------- 선택 ----------
@@ -1439,6 +1448,7 @@ function addOne(tok){
     if(!g) return null;
     return parcelAt(g.lat,g.lon).then(function(it){
       if(!it) return null;
+      if(lotWant(tok.q)&&it.pnu&&!KTS_ADDR.sameLot(normQ(tok.q),{pnu:g.pnu||''},it.pnu)) return null;   /* 814 — 좌표가 옆 필지에 떨어진 것도 담지 않는다 */
       if(!it.addr) it.addr=g.text;
       it.jibun=it.jibun||jibunParts(g.text).no;
       selAdd(it,tok.state||'in',tok.gid||'');
