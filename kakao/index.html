@@ -157,6 +157,8 @@ html.hb-only .hb-mapstick{top:0}
 .hb-maplegend{position:absolute;left:8px;top:54px;z-index:3;max-width:62%;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.96);color:#14213d;font-size:12px;line-height:1.65;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .hb-maplegend i{display:inline-block;width:14px;height:10px;margin-right:6px;border:1px solid rgba(0,0,0,.35);vertical-align:-1px}
 .hb-mapscale{position:absolute;left:8px;bottom:8px;z-index:3;padding:3px 9px;border-radius:8px;background:rgba(25,25,25,.74);color:#fff;font-size:11.5px}
+.hb-mapscale{line-height:1.3}.hb-mapscale b{display:block;font-size:13px;color:#ffb066}
+.hb-mapstick .hb-mapmove{bottom:54px}
 .hb-allin{display:block;width:100%;min-height:50px;margin-top:8px;border:2px solid var(--acc);border-radius:12px;background:var(--panel);color:var(--ink);font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .hb-allin:disabled{opacity:.65;cursor:default}
 .hb-took{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);font-size:13px}
@@ -721,12 +723,12 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         <button type="button" class="hb-mapmove" id="hbMapMove" aria-pressed="false">지도 움직이기</button>
         <div class="hb-mapctl" role="group" aria-label="지도 보기"><button type="button" id="hbMapIn" aria-label="지도 확대">+</button><button type="button" id="hbMapOut" aria-label="지도 축소">−</button><button type="button" id="hbMapAll">전체</button><button type="button" id="hbMapLg" aria-pressed="false">범례</button></div>
         <i class="hx-aim" id="hxAim" aria-hidden="true" hidden></i><button type="button" class="hx-pick" id="hxPick" hidden>가운데 땅 담기</button>
-        <div class="hb-mapscale" id="hbMapScale">축척 —</div>
+        <div class="hb-mapscale" id="hbMapScale"><b>담은 필지 없음</b>축척 —</div>
         <div class="mapst" id="hbMapSt">주소를 넣어 담으면 지도가 열립니다</div></div>
-        <button type="button" class="hb-allin" id="hbAllIn">이 화면 필지 모두 담기</button>
-        <div class="hb-took" id="hbTook" role="status" hidden><span id="hbTookT"></span><span class="b"><button type="button" id="hbNoRoad" hidden></button><button type="button" id="hbUndo">되돌리기</button></span></div>
         <p class="s">지도에서 필지를 누르면 담기고, 다시 누르면 빠져요.</p>
         <div class="hb-mapbtns"><button type="button" id="hbMapBack">뒤로가기</button><button type="button" id="hbMapSave">지도 저장</button><button type="button" id="hbMapPrint">지도 인쇄</button></div></div>
+      <button type="button" class="hb-allin" id="hbAllIn">이 화면 필지 모두 담기</button>
+      <div class="hb-took" id="hbTook" role="status" hidden><span id="hbTookT"></span><span class="b"><button type="button" id="hbNoRoad" hidden></button><button type="button" id="hbUndo">되돌리기</button></span></div>
       <div class="hb-cnt"><span id="hbCount">담은 필지 0곳</span><button type="button" id="hbClear" hidden>전체 비우기</button></div>
       <ul class="hb-list" id="hbList"></ul>
     </div>
@@ -4094,7 +4096,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
 
     /* ---------- 화면 다시 그리기(바구니·합산·버튼·dataset) ---------- */
     function hbSync(keep) {
-      hbAuto();
+      hbAuto(); hbMapScaleTxt();
       var n2 = HB.list.length, F = hbFree(), Pd = hbPaid(), tot = hbTotal(), docs = F.length + Pd.length;
       var outEl = hbEl('hbOut'); if (outEl) { var ol = F.map(function (k) { return HB_FREE[k] + (k === 'toji' || k === 'jijeok' ? ' (일반 번지)' : k === 'imya' || k === 'imdo' ? ' (산 번지)' : k === 'bldg' ? ' (없으면 없음 안내)' : ''); }).concat(Pd.map(function (k) { return HB_PAID[k] + (HB.payOn ? ' (유료)' : ' (유료 예정)'); })); outEl.innerHTML = '<b>② 실제로 나오는 것</b>' + (ol.length ? '<ol>' + ol.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' : '<p>체크한 서류가 없습니다</p>'); }
       if (!keep) HB.st = !n2 || !docs ? 'idle' : Pd.length ? 'paid-wait' : 'ready';
@@ -4202,10 +4204,11 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     }
     function hbMapScaleTxt() {
       var mp = HB.map, cv = hbEl('hbMap'), e = hbEl('hbMapScale'); if (!e) return;
-      if (!mp || !cv || !cv.clientWidth) { e.textContent = '축척 —'; return; }
+      var nT = HB.list.length, top = '<b>' + (nT ? '담은 ' + num(nT) + '필지' : '담은 필지 없음') + '</b>';   /* 809 (대표님 지시) — 지도 왼쪽 아래에 담은 수를 늘 보여 준다 */
+      if (!mp || !cv || !cv.clientWidth) { e.innerHTML = top + '축척 —'; return; }
       var ground = 156543.03392 * Math.cos(mp.cy * RAD) / Math.pow(2, hbZ(mp)) * cv.width; /* 지도 폭의 실제 m */
       var den = Math.round(ground * 1000 / (cv.clientWidth * 0.2646) / 10) * 10;
-      e.textContent = '축척 약 1/' + num(den);
+      e.innerHTML = top + '축척 약 1/' + num(den);
     }
     function hbLegendHtml() {
       var mp = HB.map, v = mp ? mp.view : 'line', h = '';
