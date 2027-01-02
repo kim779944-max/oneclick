@@ -507,6 +507,8 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
       var l = q[0], P = [], n = 0, o = q[3] ? 4.6 : 2.6; if (Math.hypot((l[0][0] - cx[1]) * m, (l[0][1] - cx[0]) * 110950) > RL + 100) return;
       for (var i = 0; i < l.length; i++) { var a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], tx = (b[0] - a[0]) * m, ty = (b[1] - a[1]) * 110950, t = Math.hypot(tx, ty) || 1, x = l[i][0] + ty / t * o / m, y = l[i][1] - tx / t * o / 110950;
         var h = gh(l[i][0], l[i][1]); if (h === undefined) h = l[i].h === undefined ? g0 : l[i].h; else l[i].h = h; h = q[2] ? deck(l[i]) + .8 : h + 2.2; var w = C.Cartesian3.fromDegrees(x, y, h); if (i) n += C.Cartesian3.distance(w, P[P.length - 1].w); P.push({ w: w, s: n, r: Math.hypot((x - cx[1]) * m, (y - cx[0]) * 110950) }); }
+      /* 긴 구간은 잘게 나눈다: 한쪽 끝이 화면 밖이어도 빛줄기가 비지 않게 */
+      if (q[3] || q[2]) { var Z = [P[0]]; for (var j1 = 1; j1 < P.length; j1++) { var u = P[j1 - 1], w1 = P[j1], m1 = Math.ceil((w1.s - u.s) / 70); for (var t1 = 1; t1 <= m1; t1++) { var e1 = t1 / m1; Z.push(t1 === m1 ? w1 : { w: C.Cartesian3.lerp(u.w, w1.w, e1, new C.Cartesian3()), s: u.s + (w1.s - u.s) * e1, r: u.r + (w1.r - u.r) * e1 }); } } P = Z; }
       if (n < 12) return; var k = { P: P, n: n, star: q[1], big: q[3], br: q[2], hw: q[4], e: Math.round(l[l.length - 1][0] * 8e3) + ',' + Math.round(l[l.length - 1][1] * 1e4) }, b0 = Math.round(l[0][0] * 8e3) + ',' + Math.round(l[0][1] * 1e4); (at[b0] = at[b0] || []).push(k); L.push(k);
     });
     R.L = L; R.at2 = at; R.H = R.pts.map(function (p, i) { return { w: R.a.get(i).position, r: Math.hypot((p[0] - cx[1]) * m, (p[1] - cx[0]) * 110950), t: p[2] ? 1 : p[3] ? 3 : p[4] ? 2 : 0 }; }).filter(function (q) { return q.r < RL; });
@@ -516,7 +518,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
   function pj(w, o) { var m = VP, x = w.x, y = w.y, z = w.z, q = m[3] * x + m[7] * y + m[11] * z + m[15]; o.d = q; if (q < 5) return false; o.x = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / q * .5 + .5) * LA.w; o.y = (.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / q * .5) * LA.h; return o.x > -20 && o.x < LA.w + 20 && o.y > -20 && o.y < LA.h + 20; }
   /* 건물 뒤에 가린 불빛은 뺀다 */
   /* 가림 그림은 몇 장에 한 번만 새로 뜬다. 그 사이에는 '뜰 때의 시점(VD)'으로 되짚어 보므로 불빛이 밀리지 않는다 */
-  var VD = null, O9 = {};
+  var VD = null, O9 = {}, dmx = 0;
   function pm(m, w, o) { var x = w.x, y = w.y, z = w.z, q = m[3] * x + m[7] * y + m[11] * z + m[15]; o.d = q; if (q < 5) return false; o.x = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / q * .5 + .5) * LA.w; o.y = (.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / q * .5) * LA.h; return true; }
   function view() { var c = v.camera; return C.Matrix4.toArray(C.Matrix4.multiply(c.frustum.projectionMatrix, c.viewMatrix, new C.Matrix4())); }
   function seen(w) { if (!dmap || !VD) return true; var o = O9; if (!pm(VD, w, o) || o.x < 0 || o.y < 0 || o.x > LA.w || o.y > LA.h) return true; var i = clp(o.x / LA.w * dW | 0, 0, dW - 1), j = clp(o.y / LA.h * dH | 0, 0, dH - 1), q = dmap[(j * dW + i) * 4]; return q > 252 || o.d * LA.k(o) < 40 * Math.exp(q / 255 * 4.6) * 1.06 + 8; }
@@ -607,7 +609,7 @@ var part = function (pg) { return jsonp('https://api.vworld.kr/req/data?service=
     v.shadowMap.size = mob ? 1024 : 2048; v.shadowMap.maximumDistance = 2500; v.shadowMap.darkness = .35;
     try { var bl = new vw.Map().getLayerElement('facility_build'); if (bl && bl._tileset) { bl._tileset.cullRequestsWhileMoving = false; bl._tileset.maximumScreenSpaceError = mob ? 17 : 14; } } catch (e) { }
     if (mob) try { v.resolutionScale = Math.min(1.3, Math.max(1, devicePixelRatio || 1)); } catch (e) { }
-    fit(); window.KTSLight = { set: set, at: function (t) { rideStop(); E = pose(t); W2 = Object.assign({}, E); hand = 1; put(E); v.render(); lkey = ''; lights(); }, mv: function (o) { Object.assign(E, o); W2 = Object.assign({}, E); put(E); fresh(1); v.render(); }, E: function () { return E; }, pj: function (lo, la, h) { var a = {}; pm(view(), C.Cartesian3.fromDegrees(lo, la, h), a); return [a.x, a.y]; }, st: function () { return { dq: dq.length, dk: Object.keys(DK).length, car: carOn, roads: roads && roads.H && roads.H.length, drawn: drawn(), wh: wh, g0: g0, q: TS && TS._processingQueue.length }; }, stage: function () { return NS; } };
+    fit(); window.KTSLight = { set: set, at: function (t) { rideStop(); E = pose(t); W2 = Object.assign({}, E); hand = 1; put(E); v.render(); lkey = ''; lights(); }, mv: function (o) { Object.assign(E, o); W2 = Object.assign({}, E); put(E); fresh(1); v.render(); }, E: function () { return E; }, pj: function (lo, la, h) { var a = {}; pm(view(), C.Cartesian3.fromDegrees(lo, la, h), a); return [a.x, a.y]; }, st: function () { return { dq: dq.length, dk: Object.keys(DK).length, car: carOn, roads: roads && roads.H && roads.H.length, drawn: dmx = Math.max(dmx, drawn()), wh: wh, g0: g0, q: TS && TS._processingQueue.length }; }, stage: function () { return NS; } };
     if (top && GO[Q.get('go')]) { var g1 = GO[Q.get('go')]; now = { g: g1, h: g1[4], t: Infinity }; }
     origin(LAT, LON);
     var c0 = [LAT, LON], n = 0;
