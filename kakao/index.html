@@ -801,7 +801,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
 <script src="/shared/term-help.js?v=20261226a"></script><!--113: 맹지·지구단위·건축신고/허가·배수 풀이-->
 <script src="/v/ktspdf.js?v=20270102-802"></script><!--677: PDF 파일 만들기(기기 안)-->
 <script src="/shared/print-kit.js?v=20270102-802"></script><!--677: PDF·PNG·인쇄 + 문서 고르기-->
-<script src="/bizcard/vendor/qrcode.js"></script><script src="/shared/multi-parcel.js?v=20270102-803"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
+<script src="/bizcard/vendor/qrcode.js"></script><script src="/shared/multi-parcel.js?v=20270102-804"></script><!--059: 다필지 묶음 · 사진·PDF 지번 읽기-->
 <script src="/shared/kordoc-form.js?v=20261226a"></script><!--106: 한글(.hwpx) 서식 보존 채우기 — kordoc 4.26.16 (MIT) -->
 <script src="/master.js?v=20261218a"></script>
 <script src="/shared/give-sheet.js?v=20261229a"></script><!-- 703 — 손님에게 보내기(/give/ 연동) --><!--673·674: 대표님(관리자) 판별 — KTS.isMaster · PIN 서버 검증 -->
@@ -2678,7 +2678,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
     })(ix, iy);
     return Promise.all(jobs).then(function (a) {
       var seen = {}, out = [];
-      [].concat.apply([], a).forEach(function (x) { if (x.b.minx > x2 || x.b.maxx < x1 || x.b.miny > y2 || x.b.maxy < y1) return; var pr = x.f.properties || {}, k2 = pr.pnu || pr.mgmBldrgstPk || JSON.stringify(x.f.geometry || {}).slice(0, 200); if (!seen[k2]) { seen[k2] = 1; out.push(x.f); } });
+      [].concat.apply([], a).forEach(function (x) { if (x.b.minx > x2 || x.b.maxx < x1 || x.b.miny > y2 || x.b.maxy < y1) return; var pr = x.f.properties || {}, k2 = x.k || (x.k = pr.pnu || pr.mgmBldrgstPk || JSON.stringify(x.f.geometry || {}).slice(0, 200)); if (!seen[k2]) { seen[k2] = 1; out.push(x.f); } });
       return out;
     });
   }
@@ -4560,6 +4560,8 @@ body.ktsh-block-kakao #kRecent{display:none!important}
       });
       box.remove(); return a;
     }
+    /* 804 — 지도 그림은 뒤쪽 일꾼이 압축해 blob 주소로. toDataURL 은 한 장에 0.13초씩 화면을 붙잡았다 */
+    function mapUrl(cv, t, q) { return KP.encode(cv, t, q).then(function (b) { cv.width = cv.height = 0; return URL.createObjectURL(b); }); }
     function hbPlanImgs(c, o) {
       function pass() {
         var S = hbPlanSizes(c, o), n = -1; if (S.length !== c.group.length) S = [];
@@ -4571,7 +4573,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
           /* 698 — 확인도면은 위성이 아니라 지적 경계·주변 지번·지역지구 색 도면(원틀). 실패하면 경계·지번 도면으로 떨어진다 */
           return paintSheetMap({ u: u, all: [u] }, s[0], s[1], 'plan').then(function (r) {
             if (!r || !r.cv) return;
-            u.planImg = r.cv.toDataURL('image/png'); u.planScale = r.scale || 0; u.planLegend = r.legend || null; if (u.pnu) HB.planCache[key] = { img: u.planImg, scale: u.planScale, legend: u.planLegend };
+            return mapUrl(r.cv, 'image/png').then(function (url) { u.planImg = url; u.planScale = r.scale || 0; u.planLegend = r.legend || null; if (u.pnu) HB.planCache[key] = { img: u.planImg, scale: u.planScale, legend: u.planLegend }; });
           }).catch(function () { u.planImg = ''; });
         });
       }
@@ -4589,7 +4591,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         if (u.jijeokImg || !u.rings || !u.rings.length) return null;
         return paintSheetMap({ u: u, all: [u] }, s[0], s[1], 'jijeok').then(function (r) {
           if (!r || !r.cv) return false;
-          try { u.jijeokImg = r.cv.toDataURL('image/png'); u.jijeokScale = r.scale || 0; if (u.pnu) HB.jjCache[ck] = { img: u.jijeokImg, scale: u.jijeokScale }; return true; } catch (e) { return false; }
+          return mapUrl(r.cv, 'image/png').then(function (url) { u.jijeokImg = url; u.jijeokScale = r.scale || 0; if (u.pnu) HB.jjCache[ck] = { img: url, scale: u.jijeokScale }; return true; });
         }).catch(function () { return false; });
       });
     }
@@ -4605,7 +4607,7 @@ body.ktsh-block-kakao #kRecent{display:none!important}
         if (u.airImg || !u.rings || !u.rings.length) return null;
         return paintSheetMap({ u: u, all: [u] }, s[0], s[1]).then(function (r) {
           if (!r || !r.cv) return false;
-          try { u.airImg = r.cv.toDataURL('image/jpeg', .95);   /* 796 — 사진이라 JPEG. PNG 로는 33장이 수백 MB 라 화면이 11초 얼었다 */ if (u.pnu) HB.airCache[ck] = u.airImg; return true; } catch (e) { return false; }
+          return mapUrl(r.cv, 'image/jpeg', .95).then(function (url) { u.airImg = url; if (u.pnu) HB.airCache[ck] = url; return true; });   /* 796 — 사진이라 JPEG */
         }).catch(function () { return false; });
       });
     }
