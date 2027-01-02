@@ -160,7 +160,8 @@
   Object.keys(window.KTS_PARTY.lb).forEach(function (k) { LB[k] = window.KTS_PARTY.lb[k]; });
   function where() {
     var o = '';
-    if (GEN) { o = PL.length <= 3 ? (PL[0] ? PL[0].addr : '') + (PL.length > 1 || PL[0] && PL[0].area ? PL.map(function (x, i) { return (i ? ', ' + jb(x, i) : '') + '(' + [x.mok, x.area ? cm(x.area) + '㎡' : ''].filter(Boolean).join(' ') + ')'; }).join('') : '') : get('base') + ' (별지 토지 목록과 같음)'; if (PL.length > 1) o += ' 합계 ' + get('gsum'); if (V.gb) o += ', 건물: ' + V.gb; }
+    if (GEN) { o = PL.length <= 3 ? (PL[0] ? PL[0].addr : '') + (PL.length > 1 || PL[0] && PL[0].area ? PL.map(function (x, i) { var d = [x.mok, x.area ? cm(x.area) + '㎡' : ''].filter(Boolean).join(' '); return (i ? ', ' + jb(x, i) : '') + (d ? '(' + d + ')' : ''); }).join('') : '') : get('base') + ' (별지 토지 목록과 같음)'; if (PL.length > 1 && get('gsum')) o += ' 합계 ' + get('gsum');   /* 795 — 토지 자료를 못 받으면 빈 괄호·빈 합계를 찍지 않는다 */
+      if (V.gb) o += ', 건물: ' + V.gb; }
     else o = [get('base'), get('unit'), V.exar ? '전용 ' + V.exar : ''].filter(Boolean).join(' ');
     return o;
   }
@@ -353,7 +354,7 @@
   function noDong(u) { return '<p><b>이 지번에는 ' + esc(u.dong) + '동이 없습니다.</b> 건축물대장에 있는 동은 ' + runs(u.dongs) + '입니다. 지번이나 동을 확인해 주세요. 전용면적은 비워 뒀습니다.</p>'; }
   function summary(r) {
     var u = G && G.unit, rows = [], no = [];
-    rows.push(['물건', get('addr')]); if (V.exar) rows.push(['전용면적', V.exar + (V.pub ? ' · 공용 ' + V.pub : '')]); else if (!GEN) no.push('전용면적'); else rows.push(['토지', PL.length + '필지 · ' + (V.gsum || '')]);
+    rows.push(['물건', get('addr')]); if (V.exar) rows.push(['전용면적', V.exar + (V.pub ? ' · 공용 ' + V.pub : '')]); else if (!GEN) no.push('전용면적'); else rows.push(['토지', PL.length + '필지' + (V.gsum ? ' · ' + V.gsum : '')]);
     if (V.exuse) rows.push(['구조·용도', V.exuse]); if (V.unitPrice) rows.push(['공시가격', V.unitPrice + (u && u.priceYr ? ' (' + u.priceYr + '년)' : '')]); if (V.zone) rows.push(['용도지역', V.zone]);
     if (r.p) rows.push([UF.T[TY].price, wonT(r.p) + (TY === 'sale' ? ' · 잔금 ' + wonT(r.bal) : TY === 'lease' && r.W.rent ? ' · 월 ' + wonT(r.W.rent) : '')]);
     if (isX() && V['x.diff']) rows.push(['보충금', r.W.diff ? V['x.who'] + '이 ' + V['x.to'] + '에게 ' + V['x.diff'] : '없음 (같은 값)']); if (WHO !== 'none' && V['fee.amt']) rows.push(['중개보수', V['fee.rate'] + ' · ' + V['fee.amt'] + ' (상한 기준)']);
